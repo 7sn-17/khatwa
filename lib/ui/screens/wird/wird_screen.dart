@@ -1,13 +1,13 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:khatwa/l10n/app_localizations.dart';
+import 'package:material_ui/material_ui.dart';
 
-import '../../../l10n/app_localizations.dart';
-
-/// Placeholder today's-wird screen. The "I finished my wird" action is wired in
-/// Phase 1.3 and writes through the logic/data layers only.
+/// Placeholder today's-wird screen. Wired in Phase 1.3.
 class WirdScreen extends ConsumerWidget {
+  /// Creates a [WirdScreen] for [groupId].
   const WirdScreen({super.key, required this.groupId});
 
+  /// The group this wird belongs to.
   final String groupId;
 
   @override
@@ -16,10 +16,7 @@ class WirdScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: Text(l10n.wirdTitle)),
       body: Center(
-        child: FilledButton(
-          onPressed: null, // Enabled in Phase 1.3.
-          child: Text(l10n.markWirdDone),
-        ),
+        child: FilledButton(onPressed: null, child: Text(l10n.markWirdDone)),
       ),
     );
   }

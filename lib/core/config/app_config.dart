@@ -1,34 +1,43 @@
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
-/// Reads client configuration from `.env`.
+/// Reads client configuration from the gitignored `.env` (see `.env.example`).
 ///
-/// Only non-secret, client-safe values live here. The Supabase publishable
-/// (anon) key and Firebase config are shipped inside the app by design; the
-/// Supabase service_role key and Firebase service-account keys must NEVER be
-/// placed here (PRD §3.2, tasks Phase 0).
+/// Only non-secret, client-safe values live here. Never place the Supabase
+/// `service_role` key or a Firebase service-account key in `.env` for the app.
 class AppConfig {
   AppConfig._();
 
   static bool _initialized = false;
 
+  /// Enables reads; call after `dotenv.load`.
   static void initialize() => _initialized = true;
 
+  /// Supabase project URL.
   static String get supabaseUrl => _read('SUPABASE_URL');
 
+  /// Supabase publishable (anon) key — client-safe.
   static String get supabaseAnonKey => _read('SUPABASE_ANON_KEY');
 
+  /// OAuth deep-link redirect for the Android app.
   static String get googleOAuthRedirect => _read(
     'GOOGLE_OAUTH_REDIRECT',
     fallback: 'com.hasan.khatwa://login-callback',
   );
 
-  // Firebase client config. Kept in `.env` (gitignored) so no keys live in the
-  // repository, per the confidentiality policy in AGENTS.md.
+  /// Firebase API key (client-safe; restricted by package + SHA).
   static String get firebaseApiKey => _read('FIREBASE_API_KEY');
+
+  /// Firebase Android app id.
   static String get firebaseAppId => _read('FIREBASE_APP_ID');
+
+  /// Firebase messaging sender id.
   static String get firebaseMessagingSenderId =>
       _read('FIREBASE_MESSAGING_SENDER_ID');
+
+  /// Firebase project id.
   static String get firebaseProjectId => _read('FIREBASE_PROJECT_ID');
+
+  /// Firebase storage bucket.
   static String get firebaseStorageBucket => _read('FIREBASE_STORAGE_BUCKET');
 
   static String _read(String key, {String fallback = ''}) {

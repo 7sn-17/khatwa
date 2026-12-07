@@ -1,11 +1,22 @@
-include: package:flutter_lints/flutter.yaml
+include: package:very_good_analysis/analysis_options.yaml
+
+# riverpod_lint 3.x uses the new analyzer-plugin system (top-level `plugins`).
+plugins:
+  riverpod_lint: ^3.2.0
+
+# Keep local `dart format` identical to CI. Set explicitly (not only via the
+# include) because the include is unresolved before `pub get`.
+formatter:
+  page_width: 80
+  trailing_commas: automate
 
 analyzer:
-  # Generated code is excluded from analysis/format checks.
   exclude:
     - "**/*.g.dart"
-    - "lib/l10n/app_localizations*.dart"
+    - "**/*.freezed.dart"
+    - lib/l10n/app_localizations*.dart
 
 linter:
   rules:
-    prefer_single_quotes: true
+    # Internal app, not a published package: skip per-member doc enforcement.
+    public_member_api_docs: false

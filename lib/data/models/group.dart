@@ -1,40 +1,29 @@
-/// Maps a row of the `groups` table (PRD §14.2).
+import 'package:freezed_annotation/freezed_annotation.dart';
+
+part 'group.freezed.dart';
+part 'group.g.dart';
+
+/// Whether a group is invite-only or discoverable (PRD §6.3).
 enum GroupType { private, public }
 
+/// Lifecycle state of a group (PRD §14.2).
 enum GroupStatus { active, finished, deleted }
 
-class Group {
-  const Group({
-    required this.id,
-    required this.name,
-    required this.type,
-    required this.inviteCode,
-    required this.pagesPerDay,
-    required this.currentGroupPage,
-    required this.adminId,
-    required this.status,
-  });
+/// A group and its group-wide page pointer (maps `groups`, PRD §14.2).
+@freezed
+abstract class Group with _$Group {
+  /// Creates a group.
+  const factory Group({
+    required String id,
+    required String name,
+    required GroupType type,
+    required String inviteCode,
+    required int pagesPerDay,
+    required int currentGroupPage,
+    required String adminId,
+    required GroupStatus status,
+  }) = _Group;
 
-  final String id;
-  final String name;
-  final GroupType type;
-  final String inviteCode;
-  final int pagesPerDay;
-
-  /// Group-wide page pointer, independent of each member's personal pointer.
-  final int currentGroupPage;
-
-  final String adminId;
-  final GroupStatus status;
-
-  factory Group.fromMap(Map<String, dynamic> map) => Group(
-    id: map['id'] as String,
-    name: map['name'] as String,
-    type: GroupType.values.byName(map['type'] as String),
-    inviteCode: map['invite_code'] as String,
-    pagesPerDay: map['pages_per_day'] as int,
-    currentGroupPage: (map['current_group_page'] ?? 1) as int,
-    adminId: map['admin_id'] as String,
-    status: GroupStatus.values.byName((map['status'] ?? 'active') as String),
-  );
+  /// Decodes a `groups` row.
+  factory Group.fromJson(Map<String, Object?> json) => _$GroupFromJson(json);
 }

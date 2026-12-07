@@ -1,12 +1,11 @@
 import 'package:go_router/go_router.dart';
+import 'package:khatwa/ui/screens/groups/groups_screen.dart';
+import 'package:khatwa/ui/screens/login/login_screen.dart';
+import 'package:khatwa/ui/screens/profile/profile_screen.dart';
+import 'package:khatwa/ui/screens/wird/wird_screen.dart';
 
-import '../../ui/screens/groups/groups_screen.dart';
-import '../../ui/screens/login/login_screen.dart';
-import '../../ui/screens/profile/profile_screen.dart';
-import '../../ui/screens/wird/wird_screen.dart';
-
-/// Route table. Screens are thin; they call the logic layer only.
-final appRouter = GoRouter(
+/// Route table. Screens are thin and call the logic layer only.
+final GoRouter appRouter = GoRouter(
   initialLocation: '/login',
   routes: [
     GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),

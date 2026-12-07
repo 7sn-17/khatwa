@@ -1,32 +1,20 @@
-/// Maps a row of the `profiles` table (PRD §14.1).
-class Profile {
-  const Profile({
-    required this.id,
-    required this.displayName,
-    this.avatarUrl,
-    this.totalPointsLifetime = 0,
-  });
+import 'package:freezed_annotation/freezed_annotation.dart';
 
-  final String id;
-  final String displayName;
+part 'profile.freezed.dart';
+part 'profile.g.dart';
 
-  /// Google profile URL, or an ImageKit URL in a later phase. Text only.
-  final String? avatarUrl;
+/// A user's profile (maps the `profiles` table, PRD §14.1).
+@freezed
+abstract class Profile with _$Profile {
+  /// Creates a profile.
+  const factory Profile({
+    required String id,
+    required String displayName,
+    String? avatarUrl,
+    @Default(0) int totalPointsLifetime,
+  }) = _Profile;
 
-  /// Stored for the future; NOT used for ranking (PRD §11.2).
-  final int totalPointsLifetime;
-
-  factory Profile.fromMap(Map<String, dynamic> map) => Profile(
-    id: map['id'] as String,
-    displayName: (map['display_name'] ?? '') as String,
-    avatarUrl: map['avatar_url'] as String?,
-    totalPointsLifetime: (map['total_points_lifetime'] ?? 0) as int,
-  );
-
-  Profile copyWith({String? displayName, String? avatarUrl}) => Profile(
-    id: id,
-    displayName: displayName ?? this.displayName,
-    avatarUrl: avatarUrl ?? this.avatarUrl,
-    totalPointsLifetime: totalPointsLifetime,
-  );
+  /// Decodes a `profiles` row.
+  factory Profile.fromJson(Map<String, Object?> json) =>
+      _$ProfileFromJson(json);
 }

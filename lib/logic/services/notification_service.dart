@@ -5,8 +5,10 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 class NotificationService {
   NotificationService._();
 
+  /// The app-wide instance.
   static final NotificationService instance = NotificationService._();
 
+  /// Requests notification permission and registers with FCM.
   Future<void> initialize() async {
     final messaging = FirebaseMessaging.instance;
     await messaging.requestPermission();

@@ -21,12 +21,15 @@ Android SDK** — only Dart 3.14, Java 17, git, gh, node, firebase CLI. So:
 
 ## Commands (run where Flutter exists; same as CI)
 ```
-./tool/bootstrap.sh                 # generate android/, copy .env, pub get, gen-l10n
+./tool/bootstrap.sh                 # generate android/, copy .env, pub get
+dart run build_runner build --delete-conflicting-outputs   # codegen
 dart format lib test                # format
-flutter analyze                     # lints
+flutter analyze                     # very_good_analysis + riverpod_lint
 flutter test                        # tests
 ```
-CI = `.github/workflows/ci.yml`, triggered on push/PR to `main` and `dev`.
+Generated `*.g.dart` / `*.freezed.dart` are gitignored — rerun `build_runner`
+after changing models or `@riverpod` providers. CI =
+`.github/workflows/ci.yml` (format → pub get → build_runner → analyze → test).
 
 ## Confidentiality (never commit)
 This is a **public** repo. Only client-safe code and docs belong here. Never
@@ -47,11 +50,15 @@ Strict downward dependency: **ui → logic → data**. Do not skip layers.
 - `lib/core/` — config, constants, theme, router.
 - Strings live in `lib/l10n/*.arb` (Arabic-first). Generated
   `app_localizations*.dart` is gitignored; produced by `flutter pub get`.
-- **Imports:** use `package:material_ui/material_ui.dart` (not the deprecated
-  `package:flutter/material.dart`) and `package:cupertino_ui/cupertino_ui.dart`
+- **Imports:** use absolute `package:khatwa/...` imports (never relative), and
+  `package:material_ui/material_ui.dart` (not the deprecated
+  `package:flutter/material.dart`); `package:cupertino_ui/cupertino_ui.dart`
   for Cupertino. Both are official `flutter.dev` packages since Flutter 3.47;
   `GlobalMaterialLocalizations` comes from `material_ui`,
   `GlobalCupertinoLocalizations` from `cupertino_ui`.
+- **Codegen:** models are `freezed` + `json_serializable` (snake_case via
+  `build.yaml`); providers are `@riverpod`. Edit annotated source, then run
+  `build_runner`. Lints are `very_good_analysis` (strict) + `riverpod_lint`.
 
 ## Cloud resources (already created)
 - Supabase project `khatwa`, ref `nauuumdjpdqnqgcdtwkb`, `eu-central-1`;

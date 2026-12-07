@@ -6,6 +6,11 @@
 build/
 coverage/
 
+# --- Generated code (produced by build_runner / gen-l10n) ---
+*.g.dart
+*.freezed.dart
+lib/l10n/app_localizations*.dart
+
 # --- IDE / OS ---
 .idea/
 .vscode/
@@ -29,6 +34,3 @@ android/app/release/
 android/key.properties
 *.jks
 *.keystore
-
-# --- Generated localization (created by `flutter pub get` / `flutter gen-l10n`) ---
-lib/l10n/app_localizations*.dart

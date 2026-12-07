@@ -1,0 +1,28 @@
+name: Feature request
+description: Propose a feature (check tasks.md phases first).
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What problem does this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+    validations:
+      required: true
+  - type: dropdown
+    id: phase
+    attributes:
+      label: Target phase
+      options:
+        - Phase 1 (MVP)
+        - Phase 2
+        - Phase 3
+        - Phase 4+
+    validations:
+      required: true

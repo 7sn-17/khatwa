@@ -1,12 +1,11 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:khatwa/l10n/app_localizations.dart';
+import 'package:material_ui/material_ui.dart';
 
-import '../../../l10n/app_localizations.dart';
-
-/// Placeholder group list. Real data (Phase 1.2) goes through the logic layer —
-/// this screen must never call Supabase directly.
+/// Placeholder group list. Real data lands in Phase 1.2.
 class GroupsScreen extends ConsumerWidget {
+  /// Creates a [GroupsScreen].
   const GroupsScreen({super.key});
 
   @override

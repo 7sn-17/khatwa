@@ -1,22 +1,21 @@
-import 'dart:async';
-
+import 'package:khatwa/core/config/app_config.dart';
+import 'package:khatwa/data/supabase/supabase_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-
-import '../../core/config/app_config.dart';
-import '../supabase/supabase_service.dart';
 
 /// Authentication against Supabase. Google only (PRD §5.1).
 class AuthRepository {
   GoTrueClient get _auth => SupabaseService.client.auth;
 
+  /// The signed-in user, or null.
   User? get currentUser => _auth.currentUser;
 
+  /// The active session, or null.
   Session? get currentSession => _auth.currentSession;
 
   /// Emits on sign-in, sign-out and token refresh.
   Stream<AuthState> get authStateChanges => _auth.onAuthStateChange;
 
-  /// Opens the Google consent screen and returns via [AppConfig.googleOAuthRedirect].
+  /// Opens the Google consent screen and returns via the OAuth redirect.
   Future<void> signInWithGoogle() async {
     await _auth.signInWithOAuth(
       OAuthProvider.google,
@@ -24,10 +23,10 @@ class AuthRepository {
     );
   }
 
+  /// Signs the current user out.
   Future<void> signOut() => _auth.signOut();
 
-  /// Account deletion is server-side (RLS + admin transfer happen in a
-  /// database function/Edge Function). Implemented in Phase 1.1 — PRD §5.3.
+  /// Deletes the account server-side (Phase 1.1 — PRD §5.3).
   Future<void> deleteAccount() async {
     await SupabaseService.client.functions.invoke('delete-account');
   }

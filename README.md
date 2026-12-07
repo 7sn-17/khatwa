@@ -32,6 +32,7 @@ the Flutter SDK:
 
 ```bash
 ./tool/bootstrap.sh      # generates android/, resolves deps, makes .env
+dart run build_runner build --delete-conflicting-outputs
 flutter run
 ```
 
@@ -42,6 +43,7 @@ FCM and signing steps.
 
 ```bash
 dart format lib test
+dart run build_runner build --delete-conflicting-outputs
 flutter analyze
 flutter test
 ```

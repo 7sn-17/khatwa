@@ -1,13 +1,15 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:khatwa/data/models/profile.dart';
+import 'package:khatwa/data/repositories/profile_repository.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-import '../../data/models/profile.dart';
-import '../../data/repositories/profile_repository.dart';
+part 'profile_provider.g.dart';
 
-final profileRepositoryProvider = Provider<ProfileRepository>(
-  (ref) => ProfileRepository(),
-);
+/// The profile repository.
+@riverpod
+ProfileRepository profileRepository(Ref ref) => ProfileRepository();
 
-/// Loads a profile by user id. Requires the `profiles` table (Phase 1.1).
-final profileProvider = FutureProvider.family<Profile?, String>(
-  (ref, userId) => ref.watch(profileRepositoryProvider).fetchProfile(userId),
-);
+/// Loads a profile by user id (requires the `profiles` table, Phase 1.1).
+@riverpod
+Future<Profile?> profile(Ref ref, String userId) =>
+    ref.watch(profileRepositoryProvider).fetchProfile(userId);

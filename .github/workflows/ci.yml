@@ -18,18 +18,25 @@ jobs:
           channel: stable
           cache: true
 
-      # Run before pub get so generated l10n Dart files don't exist yet.
-      - run: dart format --output=none --set-exit-if-changed lib test
+      # Before pub get / codegen so generated Dart isn't format-checked.
+      - name: Check formatting
+        run: dart format --output=none --set-exit-if-changed lib test
 
       # flutter_dotenv loads `.env` as an asset; `.env` is gitignored.
       - name: Provide .env
         run: cp .env.example .env
 
-      - run: flutter pub get
+      - name: Resolve dependencies
+        run: flutter pub get
 
-      - run: flutter analyze
-      - run: flutter test
+      - name: Generate code (freezed, riverpod, json)
+        run: dart run build_runner build --delete-conflicting-outputs
 
-      # NOTE: APK builds are intentionally not run here. They need the Android
-      # SDK, the google-services plugin and signing config; add a separate
-      # release workflow once signing secrets exist.
+      - name: Analyze
+        run: flutter analyze
+
+      - name: Test
+        run: flutter test
+
+      # APK builds need the Android SDK, signing config and FCM setup; add a
+      # separate release workflow once signing secrets exist.

@@ -27,9 +27,13 @@ Prereqs: Flutter `3.50.2` (stable), Android SDK, Java 17.
 
 ```bash
 ./tool/bootstrap.sh   # generates android/, copies .env, runs pub get
+dart run build_runner build --delete-conflicting-outputs   # codegen
+flutter run
 ```
 
-`android/` is not committed; `tool/bootstrap.sh` regenerates it.
+`android/` is not committed; `tool/bootstrap.sh` regenerates it. Generated
+`*.g.dart` / `*.freezed.dart` / l10n Dart are gitignored and produced by
+`build_runner` / `flutter pub get`.
 
 ## 2. Android config (manual)
 

@@ -2,14 +2,14 @@ import 'package:cupertino_ui/cupertino_ui.dart'
     show GlobalCupertinoLocalizations;
 import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
+import 'package:khatwa/core/router/app_router.dart';
+import 'package:khatwa/core/theme/app_theme.dart';
+import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'core/router/app_router.dart';
-import 'core/theme/app_theme.dart';
-import 'l10n/app_localizations.dart';
-
-/// Root widget. Holds theme, localization and routing only — no business logic.
+/// Root widget: theme, localization and routing only — no business logic.
 class KhatwaApp extends StatelessWidget {
+  /// Creates the root widget.
   const KhatwaApp({super.key});
 
   @override
@@ -20,8 +20,7 @@ class KhatwaApp extends StatelessWidget {
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       // Arabic is the launch language; the structure is ready for English
-      // later (PRD §1). Do not hardcode user-facing strings in widgets — use
-      // AppLocalizations.
+      // later (PRD §1). Do not hardcode user-facing strings in widgets.
       locale: const Locale('ar'),
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: const [
