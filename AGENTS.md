@@ -19,6 +19,14 @@ Android SDK** — only Dart 3.14, Java 17, git, gh, node, firebase CLI. So:
   with Flutter 3.50.2) creates it and resolves deps. Google sign-in, FCM gradle
   edits and signing are manual — see `docs/SETUP.md`.
 
+## Repository & branches
+- The repo is **private by design**: pre-launch product plans, third-party QCF
+  font licensing (KFGQPC), and no chosen open-source license yet. Do not make
+  it public without the owner's explicit decision and a font/licensing plan.
+- `main` = stable/default branch (release-ready; CI must be green).
+  `dev` = integration branch: feature work merges into `dev`, then `dev` → `main`
+  at release points. Dependabot targets `dev`.
+
 ## Commands (run where Flutter exists; same as CI)
 ```
 ./tool/bootstrap.sh                 # generate android/, copy .env, pub get
