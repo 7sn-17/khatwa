@@ -112,7 +112,8 @@ jobs:
                      FIREBASE_MESSAGING_SENDER_ID FIREBASE_PROJECT_ID \
                      FIREBASE_STORAGE_BUCKET; do
             if ! grep -qE "^${key}=.+" .env; then
-              echo "::warning::.env has no ${key}; Firebase/FCM will be disabled"
+              echo "::error::.env is missing a value for ${key}; a release needs Firebase (FCM/Analytics/Crashlytics)"
+              status=1
             fi
           done
           exit "$status"
@@ -133,19 +134,50 @@ jobs:
           cp -R "$tmp/app/android/." ./android/
           rm -rf "$tmp"
 
-      # Optional: enables Firebase/FCM. The file is gitignored and never
-      # committed; keep its contents in this secret. The app runs without it.
-      - name: Write google-services.json (optional)
+      # Firebase (FCM/Analytics/Crashlytics) needs the native config, which is
+      # gitignored and never committed; it comes from a multiline secret. A
+      # missing file, or one that disagrees with `.env`, fails the release
+      # loudly instead of shipping an app that cannot reach Firebase.
+      - name: Write and verify google-services.json
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
           set -euo pipefail
-          if [ -n "${GOOGLE_SERVICES_JSON:-}" ]; then
-            printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
-            echo "google-services.json written"
-          else
-            echo "::notice::GOOGLE_SERVICES_JSON is not set; Firebase/FCM stay off."
+          if [ -z "${GOOGLE_SERVICES_JSON:-}" ]; then
+            echo "::error::GOOGLE_SERVICES_JSON secret is missing. Add the full android/app/google-services.json (project khatwa-quran)."
+            exit 1
           fi
+          printf '%s' "$GOOGLE_SERVICES_JSON" | tr -d '\r' > android/app/google-services.json
+          test -s android/app/google-services.json || { echo "::error::google-services.json is empty."; exit 1; }
+          jq -e . android/app/google-services.json >/dev/null || { echo "::error::google-services.json is not valid JSON."; exit 1; }
+
+          json_project="$(jq -r '.project_info.project_id // empty' android/app/google-services.json)"
+          pkgs="$(jq -r '.client[].client_info.android_client_info.package_name // empty' android/app/google-services.json)"
+          json_app="$(jq -r --arg pkg com.hasan.khatwa '.client[] | select(.client_info.android_client_info.package_name==$pkg) | .client_info.mobilesdk_app_id' android/app/google-services.json | head -n1)"
+          json_key="$(jq -r --arg pkg com.hasan.khatwa '.client[] | select(.client_info.android_client_info.package_name==$pkg) | .api_key[0].current_key' android/app/google-services.json | head -n1)"
+          echo "google-services.json: project=${json_project} packages=$(echo "$pkgs" | tr '\n' ' ')"
+
+          env_project="$(grep -E '^FIREBASE_PROJECT_ID=' .env | cut -d= -f2- || true)"
+          env_app="$(grep -E '^FIREBASE_APP_ID=' .env | cut -d= -f2- || true)"
+          env_key="$(grep -E '^FIREBASE_API_KEY=' .env | cut -d= -f2- || true)"
+
+          status=0
+          if [ "$json_project" != "$env_project" ]; then
+            echo "::error::google-services.json project_id (${json_project}) does not match FIREBASE_PROJECT_ID (${env_project}) in .env"
+            status=1
+          fi
+          if [ -z "$json_app" ]; then
+            echo "::error::google-services.json has no Android client for com.hasan.khatwa"
+            status=1
+          elif [ "$json_app" != "$env_app" ]; then
+            echo "::error::google-services.json mobilesdk_app_id (${json_app}) does not match FIREBASE_APP_ID (${env_app}) in .env"
+            status=1
+          fi
+          if [ -n "$json_key" ] && [ "$json_key" != "$env_key" ]; then
+            echo "::error::google-services.json current_key does not match FIREBASE_API_KEY in .env"
+            status=1
+          fi
+          exit "$status"
 
       - name: Configure Android release (minSdk, deep link, keystore)
         env:

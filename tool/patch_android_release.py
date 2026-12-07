@@ -8,13 +8,16 @@
   * add the INTERNET and POST_NOTIFICATIONS permissions the Flutter template
     only declares for debug/profile builds (without INTERNET a release APK
     cannot reach Supabase at all),
+  * add the FCM installation-id meta-data the release build needs,
   * register the Google OAuth deep link and the Arabic app label,
-  * apply the Google Services Gradle plugin when `google-services.json` exists
-    (it is gitignored; the release workflow writes it from a secret),
+  * apply the Google Services Gradle plugin and require `google-services.json`
+    for a release build (it is gitignored; the release workflow writes it from a
+    secret and validates it against `.env`),
   * write `key.properties` and decode the upload keystore from a secret.
 
 Pass `--skip-keystore` for local debug builds: it patches minSdk, the deep link
-and the label but leaves signing alone (Gradle's debug key is used).
+and the label but leaves signing and Firebase alone (Gradle's debug key is used,
+and a missing `google-services.json` is not fatal).
 
 The APK is signed after the build with `apksigner` (see the workflow), so we do
 not depend on the generated Gradle template's signing block. All inputs come
@@ -120,6 +123,13 @@ MANIFEST_PERMISSIONS = (
     "android.permission.POST_NOTIFICATIONS",
 )
 
+# <meta-data> entries merged into the release <application>. firebase_messaging
+# uses the Firebase Installations API; without this the "API disabled" error
+# aborts the FCM token fetch.
+MANIFEST_META_DATA = (
+    ("firebase_messaging_installation_id_enabled", "true"),
+)
+
 GOOGLE_SERVICES_PLUGIN_VERSION = "4.4.2"
 
 
@@ -161,9 +171,24 @@ def patch_manifest() -> None:
         text = text.replace('android:label="khatwa"', 'android:label="خطوة"')
         print("patched AndroidManifest.xml (deep link + label)")
 
+    added_meta = []
+    for name, value in MANIFEST_META_DATA:
+        if f'android:name="{name}"' in text:
+            continue
+        tag = f'    <meta-data android:name="{name}" android:value="{value}" />\n'
+        text = re.sub(
+            r"(<application\b[^>]*>)",
+            lambda match, tag=tag: f"{match.group(1)}\n{tag}",
+            text,
+            count=1,
+        )
+        added_meta.append(name)
+
     manifest.write_text(text, encoding="utf-8")
     if added_permissions:
         print(f"added permissions: {', '.join(added_permissions)}")
+    if added_meta:
+        print(f"added meta-data: {', '.join(added_meta)}")
 
 
 def _insert_into_plugins_block(text: str, line: str) -> str:
@@ -184,9 +209,14 @@ def _insert_into_plugins_block(text: str, line: str) -> str:
     return text[:closing] + line + text[closing:]
 
 
-def patch_google_services() -> None:
+def patch_google_services(require: bool) -> None:
     services = ANDROID / "app" / "google-services.json"
     if not services.exists():
+        if require:
+            fail(
+                "google-services.json is missing; a release build needs Firebase "
+                "(FCM/Analytics/Crashlytics). Set the GOOGLE_SERVICES_JSON secret."
+            )
         print(
             "no google-services.json: skipping the Firebase Android plugin "
             "(Firebase/FCM stay off, the app still starts)"
@@ -233,7 +263,7 @@ def main() -> None:
         write_keystore_and_properties()
     patch_gradle()
     patch_manifest()
-    patch_google_services()
+    patch_google_services(require=not args.skip_keystore)
     print("android configuration ready")
 
 

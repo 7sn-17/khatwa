@@ -187,6 +187,16 @@ Because Phase 1 has many tasks, it is split into sub-phases: 1.1, 1.2, 1.3, 1.4,
 > stay in Phase 4 (PRD §10–§11, §15.1): the midnight job deliberately does not
 > compute them yet.
 
+> **Firebase/FCM enablement (2026-12-08, 0.3.1+5):** The `GOOGLE_SERVICES_JSON`
+> secret is set, so the release now writes `google-services.json`, cross-checks it
+> against `.env` (project id / Android app id / API key) and fails loudly when it
+> is missing or mismatched; `tool/patch_android_release.py` applies the Google
+> Services Gradle plugin (now required for a release) and adds the
+> `firebase_messaging_installation_id_enabled` meta-data to the release manifest.
+> Analytics and Crashlytics initialize through `FirebaseBootstrap`. Notification
+> delivery itself (token handling, the permission prompt, the four messages) is
+> still Phase 1.5.
+
 ### **Phase 1.5: Notifications, Realtime, Offline, Free Tier, and Backup**
 
 #### Tasks

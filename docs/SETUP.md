@@ -56,14 +56,16 @@ unless Python is missing — then add the intent-filter to
 The application id is `com.hasan.khatwa` (from `--org com.hasan --project-name
 khatwa`). Changing it later is expensive — do it before the first Play publish.
 
-For FCM (Phase 1.5): download `android/app/google-services.json` from the
-Firebase console (it is **gitignored — never commit it**). The release workflow
-writes it from the `GOOGLE_SERVICES_JSON` secret, and
-`tool/patch_android_release.py` applies the Google services plugin **only when
-that file exists** — so a build without it still succeeds and the app still
-starts (Firebase/FCM are non-critical). Firebase runtime config otherwise comes
-from `.env` via `lib/firebase_options.dart`, so this is not needed to test
-Google sign-in.
+For FCM: download `android/app/google-services.json` from the Firebase console
+(it is **gitignored — never commit it**). The release workflow writes it from
+the `GOOGLE_SERVICES_JSON` secret and **checks it against `.env`** (project id,
+Android app id, API key), so a mismatch fails the build instead of shipping an
+app that cannot reach Firebase. `tool/patch_android_release.py` applies the
+Google services Gradle plugin and adds the FCM installation-id meta-data
+(`firebase_messaging_installation_id_enabled`); a release build now **fails
+loudly** when `google-services.json` is missing (pass `--skip-keystore` for
+local debug builds, where it stays optional). Firebase runtime config comes from
+`.env` via `lib/firebase_options.dart`.
 
 `tool/patch_android_release.py` also adds the `INTERNET` and
 `POST_NOTIFICATIONS` permissions to the release manifest. The Flutter template
@@ -124,10 +126,11 @@ Common errors:
 a manual dispatch) and builds, signs and publishes the APK (`Khatwa.apk` +
 `update.json`) to a GitHub Release.
 
-Secrets: `ENV_FILE` (the whole `.env`), `GOOGLE_SERVICES_JSON` (optional —
-enables Firebase/FCM) and the `ANDROID_*` keystore variables. Before building,
-the release job validates that `.env` contains the Supabase + Google keys and
-fails fast with a clear message if one is missing.
+Secrets: `ENV_FILE` (the whole `.env`), `GOOGLE_SERVICES_JSON` (the full
+`android/app/google-services.json` — required for a release) and the
+`ANDROID_*` keystore variables. Before building, the release job validates that
+`.env` contains the Supabase + Firebase keys **and** that `google-services.json`
+agrees with them, and fails fast with a clear message otherwise.
 
 ## 7. Startup errors on device
 
