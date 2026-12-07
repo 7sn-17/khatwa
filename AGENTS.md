@@ -1,38 +1,84 @@
 # AGENTS.md
 
 ## What this repo is
-Planning-only repository for the **Group Quran Wird** app (daily group Quran reading with personal + group streaks).
+**Khatwa** (خطوة) — a daily group Quran-wird app: a group picks a daily number of
+pages, the app hands out the wird, members mark it done, and personal + group
+streaks keep everyone going. Android only, Arabic only (i18n ready for English),
+**free tier only**, no monetization.
 
-There is **no source code yet** — Phase 0 (Flutter/Supabase setup) has not started. Do not look for a Flutter project, manifests, lockfiles, CI, or test scripts; they do not exist. Do not invent a project structure.
+Flutter app scaffold + planning docs. Requirements: `PRD.md` (authority for
+behavior). Sequence: `tasks.md` (authority for order; mark done as `[x]`). Keep
+the two in sync when requirements change.
 
-Intended stack (from the docs, not yet implemented): Flutter, **Android only**, Supabase backend, free tier only. Arabic-first with i18n structure from day one.
+## Environment reality (important)
+This checkout lives on **Termux (Android arm64)** and has **no Flutter SDK and no
+Android SDK** — only Dart 3.14, Java 17, git, gh, node, firebase CLI. So:
+- You **cannot** run `flutter pub get` / `analyze` / `test` / `run` here.
+- `dart format lib test` **does** work and is what CI checks.
+- `android/` is **generated, not committed**; `./tool/bootstrap.sh` (on a machine
+  with Flutter 3.50.2) creates it and resolves deps. Google sign-in, FCM gradle
+  edits and signing are manual — see `docs/SETUP.md`.
 
-## Sources of truth
-- `PRD.md` — full product and back-end requirements (translated from Arabic). Authority for behavior.
-- `tasks.md` — phased task checklist derived from the PRD. Authority for sequence. Mark work done as `[x]`; leave untouched items `[ ]`.
+## Commands (run where Flutter exists; same as CI)
+```
+./tool/bootstrap.sh                 # generate android/, copy .env, pub get, gen-l10n
+dart format lib test                # format
+flutter analyze                     # lints
+flutter test                        # tests
+```
+CI = `.github/workflows/ci.yml`, triggered on push/PR to `main` and `dev`.
 
-Keep the two in sync: a requirement change means editing `PRD.md` and the matching `tasks.md` tasks.
+## Architecture (enforce this)
+Strict downward dependency: **ui → logic → data**. Do not skip layers.
+- `lib/ui/` — screens/widgets only. **Never import `data/` or `supabase_flutter`**;
+  call logic providers instead. This lets the whole UI be replaced (Phase 7)
+  without touching the backend.
+- `lib/logic/` — Riverpod providers/controllers and services. Talks to `data/`.
+- `lib/data/` — `models/`, `repositories/`, and the only `SupabaseClient`
+  (`supabase/supabase_service.dart`). Only this layer touches Supabase/Firebase.
+- `lib/core/` — config, constants, theme, router.
+- Strings live in `lib/l10n/*.arb` (Arabic-first). Generated
+  `app_localizations*.dart` is gitignored; produced by `flutter pub get`.
 
-High-value PRD sections (read these instead of the whole file):
-- §8 streak logic · §10.4 daily points formula · §14 data model · §15 back-end logic · §16 **binding edge cases** · §18 acceptance criteria · Appendix A **mushaf/QCF rendering spec**.
+## Cloud resources (already created)
+- Supabase project `khatwa`, ref `nauuumdjpdqnqgcdtwkb`, `eu-central-1`;
+  `pg_cron` + `pg_net` enabled. URL/keys go in `.env`.
+- Firebase project `khatwa-quran`; Android app `com.hasan.khatwa`
+  (`lib/firebase_options.dart` + `android/app/google-services.json`).
+- GitHub `https://github.com/7sn-17/khatwa` (public). App id `com.hasan.khatwa`.
+- `.env` is gitignored (copy `.env.example`). The publishable/anon key is
+  client-safe; **never** commit the Supabase `service_role` key or a Firebase
+  service-account JSON.
 
-## Hard constraints (easy to violate)
-- **Free tier only, by design.** No paid service, no ads, no monetization. Cache aggressively, no polling, batch jobs, no `SELECT *`, paginate long lists.
-- **Cloudflare is never used** — no domain, no infrastructure for it.
-- **Supabase is the only source of truth** (Postgres, Google Auth, Realtime, Edge Functions, `pg_cron`). **Firebase = FCM/Analytics/Crashlytics only** — never Firestore, never Firebase Auth.
-- **Mushaf is 100% local** in the app (604 pages, `QCF_P001`–`QCF_P604`). The server never sends mushaf data. Never render mushaf pages with a system font.
-- **Syria time (`Asia/Damascus`) from the server is the only time authority.** Never trust the device clock. Exactly **two** scheduled jobs per day: 06:00 (distribute wird) and 00:00 (streaks/points) — no per-group or per-user jobs.
-- The user's `personal_page_pointer` is independent of the group's `current_group_page`. No number from the phone (pages, time) is trusted; the server recalculates.
-- Login is **Google only**. The app is **Arabic only** now, but build the i18n layer from the start.
+## Hard product constraints (easy to violate)
+- **Free tier by design:** cache aggressively, no polling, batch jobs, no
+  `SELECT *`, paginate lists, precomputed leaderboards. Alerts at 70%/90% usage.
+- **Supabase is the only source of truth** (Postgres, Google Auth, Realtime,
+  Edge Functions, pg_cron). **Firebase = FCM/Analytics/Crashlytics only** — never
+  Firestore, never Firebase Auth. **Cloudflare is never used.**
+- **Mushaf is 100% local** (604 pages, `QCF_P001`–`QCF_P604`); the server never
+  sends mushaf data, and mushaf pages are never rendered with a system font.
+- **Server `Asia/Damascus` time is the only time authority** (`AppConstants.timeZone`)
+  — never the device clock. Exactly two jobs/day: 06:00 (wird) and 00:00
+  (streaks/points).
+- `personal_page_pointer` is independent of the group's `current_group_page`.
 
 ## Logic that is load-bearing (do not "simplify" away)
-- Personal streak breaks on any missed day. Group streak **freezes** (does not break) when exactly one member misses; it **breaks** only on 2+ misses, or the same person missing two consecutive days.
-- **Bidding is future reading, not days off.** Extra pages advance the personal pointer; the user must still read every day until the group catches up.
-- Daily points = `pages_read × 10` + speed points (1st 40 / 2nd 30 / 3rd 20 / others 10) + 20 if finished before 12:00. Ranking uses period points (daily/weekly/monthly), never the lifetime total.
-- Each completion carries an `idempotency_key` (prevents double-count on double press / reconnect). Offline completions sync with their real client time, but server midnight still decides the day.
-- On admin leaving without a successor, the **oldest member becomes admin** automatically.
+- Personal streak breaks on any missed day. Group streak **freezes** (not breaks)
+  on exactly one miss; **breaks** on 2+ misses or the same person missing two
+  days running.
+- Bidding is future reading, **not days off**; the user still reads daily.
+- Daily points = `pages_read × 10` + speed (1st 40 / 2nd 30 / 3rd 20 / else 10)
+  + 20 if done before 12:00. Ranking uses period points, never lifetime total.
+- Completions carry an `idempotency_key`; offline syncs use real client time but
+  server midnight still decides the day.
+- Admin leaves without a successor → **oldest member becomes admin**.
 
 ## Scope boundaries
-- The PRD is **back end only**. Screen/UX design is a separate later phase owned by the product owner — do not add UI/design specs.
-- **Not in MVP / not Phase 0–1:** bidding, points, freeze, public groups, reporting/banning, advanced admin features, ImageKit, khatmah certificate/certificate details. Build them in their own phases (tasks.md Phases 4–6).
-- Out of scope entirely: iOS/Apple login, website/domain, monetization, audio/tafsir/translation in v1.
+- PRD is **back end only**; screen/UX design is a later phase owned by the
+  product owner. Do not add design specs.
+- **Not in MVP (Phases 0–1):** bidding, points, freeze, public groups,
+  reporting/banning, advanced admin, ImageKit, khatmah certificate. Those are
+  `tasks.md` Phases 4–6.
+- Out of scope entirely: iOS/Apple login, website/domain, monetization,
+  audio/tafsir/translation in v1.

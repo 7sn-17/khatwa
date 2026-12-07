@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main, dev]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.2
+          channel: stable
+          cache: true
+
+      # flutter_dotenv loads `.env` as an asset; `.env` is gitignored.
+      - name: Provide .env
+        run: cp .env.example .env
+
+      - run: flutter pub get
+
+      # Keep formatting and analysis green; run `dart format .` locally.
+      - run: dart format --output=none --set-exit-if-changed lib test
+      - run: flutter analyze
+      - run: flutter test
+
+      # NOTE: APK builds are intentionally not run here. They need the Android
+      # SDK, the google-services plugin and signing config; add a separate
+      # release workflow once signing secrets exist.

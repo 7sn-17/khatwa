@@ -1,0 +1,11 @@
+{
+  "@@locale": "en",
+  "appTitle": "Khatwa",
+  "loginWithGoogle": "Continue with Google",
+  "groupsTitle": "My groups",
+  "groupsEmpty": "No groups yet",
+  "wirdTitle": "Today's wird",
+  "markWirdDone": "I finished my wird",
+  "profileTitle": "Profile",
+  "signOut": "Sign out"
+}

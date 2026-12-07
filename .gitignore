@@ -1,0 +1,33 @@
+# --- Dart / Flutter ---
+.dart_tool/
+.packages
+.flutter-plugins
+.flutter-plugins-dependencies
+build/
+coverage/
+
+# --- IDE / OS ---
+.idea/
+.vscode/
+*.iml
+.DS_Store
+
+# --- Secrets: never commit these ---
+.env
+.env.*
+!.env.example
+*serviceAccount*.json
+firebase-debug.log
+
+# --- Android ---
+android/.gradle/
+android/local.properties
+android/app/debug/
+android/app/profile/
+android/app/release/
+android/key.properties
+*.jks
+*.keystore
+
+# --- Generated localization (created by `flutter pub get` / `flutter gen-l10n`) ---
+lib/l10n/app_localizations*.dart

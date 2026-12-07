@@ -1,0 +1,50 @@
+name: khatwa
+description: "Khatwa — a daily group Quran wird app with personal and group streaks."
+publish_to: "none"
+version: 0.1.0+1
+
+environment:
+  sdk: ">=3.9.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+
+  # Arabic-first, English-ready (PRD §1, tasks Phase 0).
+  intl: ^0.20.3
+  cupertino_icons: ^2.0.0
+
+  # DATA LAYER — the only source of truth is Supabase (PRD §4).
+  supabase_flutter: ^2.18.3
+
+  # Notifications / analytics / crash reporting. Firebase is used for these
+  # three only — never Firestore, never Firebase Auth (PRD §4).
+  firebase_core: ^5.2.0
+  firebase_messaging: ^17.1.0
+  firebase_analytics: ^13.1.0
+  firebase_crashlytics: ^6.1.0
+
+  # LOGIC LAYER — state management / controllers.
+  flutter_riverpod: ^3.5.0
+
+  # Navigation.
+  go_router: ^18.1.5
+
+  # Client config from `.env` (non-secret values only — see `.env.example`).
+  flutter_dotenv: ^6.0.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+  # Kept in sync with the version used by GitHub Actions CI (analysis_options).
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  # Generates lib/l10n/app_localizations*.dart from lib/l10n/*.arb.
+  generate: true
+  assets:
+    - .env

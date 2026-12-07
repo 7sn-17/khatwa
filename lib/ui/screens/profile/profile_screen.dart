@@ -1,0 +1,33 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../l10n/app_localizations.dart';
+import '../../../logic/providers/auth_provider.dart';
+
+/// Minimal profile screen: name/picture come from Google (PRD §5.2).
+class ProfileScreen extends ConsumerWidget {
+  const ProfileScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final user = ref.watch(authStateChangesProvider).valueOrNull?.session?.user;
+
+    return Scaffold(
+      appBar: AppBar(title: Text(l10n.profileTitle)),
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(user?.email ?? ''),
+            const SizedBox(height: 16),
+            OutlinedButton(
+              onPressed: () => ref.read(authRepositoryProvider).signOut(),
+              child: Text(l10n.signOut),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

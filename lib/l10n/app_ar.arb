@@ -1,0 +1,11 @@
+{
+  "@@locale": "ar",
+  "appTitle": "خطوة",
+  "loginWithGoogle": "الدخول بحساب Google",
+  "groupsTitle": "مجموعاتي",
+  "groupsEmpty": "لا توجد مجموعات بعد",
+  "wirdTitle": "وِرد اليوم",
+  "markWirdDone": "أنهيت وِردي",
+  "profileTitle": "الملف الشخصي",
+  "signOut": "تسجيل الخروج"
+}
