@@ -15,5 +15,18 @@
   "updateNow": "تحديث الآن",
   "updateLater": "لاحقًا",
   "updateSkip": "تخطَّ هذا الإصدار",
-  "updateLaunchFailed": "تعذّر فتح رابط التحديث."
+  "updateLaunchFailed": "تعذّر فتح رابط التحديث.",
+  "loginFailed": "تعذّر تسجيل الدخول. حاول مرة أخرى.",
+  "profileEditName": "الاسم",
+  "profileSave": "حفظ",
+  "profileSaved": "تم حفظ الاسم",
+  "profileSaveFailed": "تعذّر حفظ الاسم. حاول مرة أخرى.",
+  "profileNameEmpty": "لا يمكن أن يكون الاسم فارغًا.",
+  "profileDeleteAccount": "حذف الحساب",
+  "profileDeleteConfirmTitle": "حذف الحساب؟",
+  "profileDeleteConfirmBody": "سيُحذف حسابك وبياناتك، وستُزال عضويتك من كل المجموعات، ولا يمكن التراجع عن ذلك.",
+  "profileDeleteFailed": "تعذّر حذف الحساب. حاول مرة أخرى.",
+  "profileLoadFailed": "تعذّر تحميل الملف الشخصي.",
+  "commonCancel": "إلغاء",
+  "commonDelete": "حذف"
 }

@@ -47,17 +47,29 @@ Because Phase 1 has many tasks, it is split into sub-phases: 1.1, 1.2, 1.3, 1.4,
 ### **Phase 1.1: Database, Auth, and Profiles**
 
 #### Tasks
-- [ ] Create the core database tables only: `profiles`, `groups`, `group_members`, `daily_assignments`, `completions`, `streaks`, `daily_stats`.
-- [ ] Create RLS policies for each table: each user sees only their groups, and cannot write about others.
-- [ ] Implement Google login only, and save the profile: name is editable and saved, picture is the Google URL only (text, without file upload).
-- [ ] Implement account deletion: delete personal data, remove membership, and transfer admin before deletion if the user is an admin.
-- [ ] Set up the i18n structure and the folder separation from Phase 0, and confirm that no interface code calls Supabase directly.
+- [x] Create the core database tables only: `profiles`, `groups`, `group_members`, `daily_assignments`, `completions`, `streaks`, `daily_stats`.
+- [x] Create RLS policies for each table: each user sees only their groups, and cannot write about others.
+- [x] Implement Google login only, and save the profile: name is editable and saved, picture is the Google URL only (text, without file upload).
+- [x] Implement account deletion: delete personal data, remove membership, and transfer admin before deletion if the user is an admin.
+- [x] Set up the i18n structure and the folder separation from Phase 0, and confirm that no interface code calls Supabase directly.
 
 #### Exit Criteria for Phase 1.1
 - A new user logs in with Google in less than 10 seconds, and their name and picture appear correctly.
 - The profile name can be edited, and the new name remains after logout and login.
 - RLS blocks a user from reading or editing a group they are not in.
 - Account deletion works, and admin is transferred before deletion.
+
+> **Phase 1.1 status (2026-12-07):** Applied to Supabase
+> (`nauuumdjpdqnqgcdtwkb`) and verified with SQL-level tests:
+> the 7 core tables + RLS (a non-member sees 0 groups, cannot read or edit
+> another group, cannot edit another profile, can edit their own), the
+> `on_auth_user_created` trigger (Google name/picture saved), and account
+> deletion (`delete_my_account` RPC + `delete-account` Edge Function, with admin
+> handed to the oldest member, or the group ended when nobody is left).
+> The app profile layer (repository → controller → UI, with tests) is done and
+> the UI calls only the logic layer. Remaining manual step: configure Google
+> sign-in in Google Cloud + Supabase (Phase 0) and confirm the <10s login on a
+> device.
 
 ### **Phase 1.2: Groups and Invite Code**
 

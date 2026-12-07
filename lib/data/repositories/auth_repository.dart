@@ -26,8 +26,10 @@ class AuthRepository {
   /// Signs the current user out.
   Future<void> signOut() => _auth.signOut();
 
-  /// Deletes the account server-side (Phase 1.1 — PRD §5.3).
+  /// Deletes the account server-side (Edge Function) and clears the session.
+  /// The function transfers group admin to the oldest member first (PRD §5.3).
   Future<void> deleteAccount() async {
     await SupabaseService.client.functions.invoke('delete-account');
+    await _auth.signOut();
   }
 }

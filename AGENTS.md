@@ -86,6 +86,9 @@ Strict downward dependency: **ui → logic → data**. Do not skip layers.
 - **Codegen:** models are `freezed` + `json_serializable` (snake_case via
   `build.yaml`); providers are `@riverpod`. Edit annotated source, then run
   `build_runner`. Lints are `very_good_analysis` (strict) + `riverpod_lint`.
+- **Backend:** `supabase/migrations/` holds the schema applied to the remote
+  project, and `supabase/functions/` the Edge Functions (see
+  `supabase/README.md`). Never hand-edit the remote schema without a migration.
 
 ## Cloud resources (already created)
 - Supabase project `khatwa`, ref `nauuumdjpdqnqgcdtwkb`, `eu-central-1`;

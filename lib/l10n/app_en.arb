@@ -20,5 +20,18 @@
   "updateNow": "Update now",
   "updateLater": "Later",
   "updateSkip": "Skip this version",
-  "updateLaunchFailed": "Couldn't open the update link."
+  "updateLaunchFailed": "Couldn't open the update link.",
+  "loginFailed": "Couldn't sign in. Try again.",
+  "profileEditName": "Name",
+  "profileSave": "Save",
+  "profileSaved": "Name saved",
+  "profileSaveFailed": "Couldn't save your name. Try again.",
+  "profileNameEmpty": "The name can't be empty.",
+  "profileDeleteAccount": "Delete account",
+  "profileDeleteConfirmTitle": "Delete account?",
+  "profileDeleteConfirmBody": "Your account and data will be deleted, and you'll be removed from all groups. This can't be undone.",
+  "profileDeleteFailed": "Couldn't delete the account. Try again.",
+  "profileLoadFailed": "Couldn't load the profile.",
+  "commonCancel": "Cancel",
+  "commonDelete": "Delete"
 }
