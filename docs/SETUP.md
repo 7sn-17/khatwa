@@ -68,10 +68,12 @@ local debug builds, where it stays optional). Firebase runtime config comes from
 `.env` via `lib/firebase_options.dart`.
 
 **Test a notification (temporary):** the app asks for the notification
-permission at startup and the profile screen shows the device's FCM token (with
-a copy button and a re-request button). Paste that token into *Firebase console
-→ Messaging → Send test message* to confirm delivery; a message that arrives
-while the app is open shows as a snackbar. The four real messages are Phase 1.5.
+permission at startup and the profile screen shows the device's FCM
+registration id — a Firebase Installation ID (FID) — with a copy button and a
+re-request button. Paste it into *Firebase console → Messaging → Send test
+message* (that field accepts an FID or a registration token) to confirm
+delivery; a message that arrives while the app is open shows as a snackbar. The
+four real messages are Phase 1.5.
 
 `tool/patch_android_release.py` also adds the `INTERNET` and
 `POST_NOTIFICATIONS` permissions to the release manifest. The Flutter template

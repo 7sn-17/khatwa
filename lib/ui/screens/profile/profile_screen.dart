@@ -199,7 +199,7 @@ class _NotificationTestCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final tokenState = ref.watch(fcmTokenProvider);
+    final tokenState = ref.watch(pushRegistrationIdProvider);
 
     return Card(
       child: Padding(
@@ -257,7 +257,7 @@ class _NotificationTestCard extends ConsumerWidget {
             ),
             const SizedBox(width: 8),
             TextButton(
-              onPressed: () => ref.invalidate(fcmTokenProvider),
+              onPressed: () => ref.invalidate(pushRegistrationIdProvider),
               child: Text(l10n.pushRefreshToken),
             ),
           ],

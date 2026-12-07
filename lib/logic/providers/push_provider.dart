@@ -5,13 +5,15 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'push_provider.g.dart';
 
 /// The push (FCM) service.
-@riverpod
+@Riverpod(keepAlive: true)
 PushService pushService(Ref ref) => PushService();
 
-/// This device's FCM token, or null when Firebase is unavailable. Shown in the
-/// profile so a notification can be tested from the Firebase console.
+/// This device's FCM registration id, or null when Firebase is unavailable.
+/// Shown in the profile so a notification can be tested from the Firebase
+/// console.
 @riverpod
-Future<String?> fcmToken(Ref ref) => ref.watch(pushServiceProvider).token();
+Future<String?> pushRegistrationId(Ref ref) =>
+    ref.watch(pushServiceProvider).registrationId();
 
 /// Messages that arrive while the app is open (shown as a snackbar). Kept alive
 /// so the FCM stream is subscribed to exactly once.
