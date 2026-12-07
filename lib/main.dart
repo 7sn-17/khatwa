@@ -1,32 +1,33 @@
-import 'package:flutter_dotenv/flutter_dotenv.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:khatwa/app.dart';
-import 'package:khatwa/core/config/app_config.dart';
-import 'package:khatwa/core/storage/shared_preferences_provider.dart';
-import 'package:khatwa/data/supabase/supabase_service.dart';
-import 'package:khatwa/logic/services/firebase_bootstrap.dart';
-import 'package:khatwa/logic/services/notification_service.dart';
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:khatwa/core/bootstrap/app_bootstrap.dart';
+import 'package:khatwa/core/bootstrap/startup_crash_screen.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 /// Application entry point.
-Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
+///
+/// Startup work happens inside [AppBootstrap] so a failure shows an on-screen
+/// error instead of hanging on the native splash screen — users install signed
+/// APKs and have no `adb logcat` to read.
+void main() {
+  runZonedGuarded(
+    () {
+      WidgetsFlutterBinding.ensureInitialized();
 
-  // `.env` is copied from `.env.example` (see docs/SETUP.md) and gitignored.
-  await dotenv.load();
-  AppConfig.initialize();
+      FlutterError.onError = (details) {
+        FlutterError.presentError(details);
+        debugPrint('FlutterError: ${details.exceptionAsString()}');
+      };
 
-  final preferences = await SharedPreferences.getInstance();
+      // A failed build must show the message, not a grey box or a frozen frame.
+      ErrorWidget.builder = (details) =>
+          StartupCrashScreen(message: details.exceptionAsString());
 
-  await FirebaseBootstrap.initialize();
-  await SupabaseService.initialize();
-  await NotificationService.instance.initialize();
-
-  runApp(
-    ProviderScope(
-      overrides: [sharedPreferencesProvider.overrideWithValue(preferences)],
-      child: const KhatwaApp(),
-    ),
+      runApp(const AppBootstrap());
+    },
+    (error, stack) {
+      debugPrint('Uncaught error: $error\n$stack');
+    },
   );
 }

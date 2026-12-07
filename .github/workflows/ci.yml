@@ -93,7 +93,29 @@ jobs:
         run: |
           set -euo pipefail
           test -n "${ENV_FILE:-}" || { echo "::error::ENV_FILE secret is missing."; exit 1; }
-          printf '%s' "$ENV_FILE" > .env
+          # Strip CR so a pasted secret with CRLF endings cannot corrupt values.
+          printf '%s\n' "$ENV_FILE" | tr -d '\r' > .env
+          echo "Wrote .env ($(wc -l < .env) lines)"
+
+      # Fail fast on a broken secret instead of hanging at runtime on the phone.
+      - name: Verify .env keys
+        run: |
+          set -euo pipefail
+          status=0
+          for key in SUPABASE_URL SUPABASE_ANON_KEY GOOGLE_WEB_CLIENT_ID; do
+            if ! grep -qE "^${key}=.+" .env; then
+              echo "::error::.env is missing a value for ${key}"
+              status=1
+            fi
+          done
+          for key in FIREBASE_API_KEY FIREBASE_APP_ID \
+                     FIREBASE_MESSAGING_SENDER_ID FIREBASE_PROJECT_ID \
+                     FIREBASE_STORAGE_BUCKET; do
+            if ! grep -qE "^${key}=.+" .env; then
+              echo "::warning::.env has no ${key}; Firebase/FCM will be disabled"
+            fi
+          done
+          exit "$status"
 
       - name: Resolve dependencies
         run: flutter pub get
@@ -110,6 +132,20 @@ jobs:
           mkdir -p android
           cp -R "$tmp/app/android/." ./android/
           rm -rf "$tmp"
+
+      # Optional: enables Firebase/FCM. The file is gitignored and never
+      # committed; keep its contents in this secret. The app runs without it.
+      - name: Write google-services.json (optional)
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          set -euo pipefail
+          if [ -n "${GOOGLE_SERVICES_JSON:-}" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+            echo "google-services.json written"
+          else
+            echo "::notice::GOOGLE_SERVICES_JSON is not set; Firebase/FCM stay off."
+          fi
 
       - name: Configure Android release (minSdk, deep link, keystore)
         env:

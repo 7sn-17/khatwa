@@ -69,5 +69,11 @@
   "errorNotMember": "أنت لست عضوًا في هذه المجموعة.",
   "errorInvalidName": "الاسم غير صالح.",
   "errorInvalidPages": "عدد الصفحات غير صالح.",
-  "errorGeneric": "حدث خطأ. حاول مرة أخرى."
+  "errorGeneric": "حدث خطأ. حاول مرة أخرى.",
+  "startupErrorTitle": "تعذّر تشغيل التطبيق",
+  "startupErrorBody": "حدث خطأ أثناء تهيئة التطبيق. انسخ التفاصيل التالية وأرسلها للمطوّر.",
+  "startupRetry": "إعادة المحاولة",
+  "startupCopy": "نسخ التفاصيل",
+  "startupCopied": "تم نسخ التفاصيل",
+  "startupContinue": "المتابعة على أي حال"
 }

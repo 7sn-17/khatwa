@@ -105,5 +105,11 @@
   "errorNotMember": "You are not a member of this group.",
   "errorInvalidName": "Invalid name.",
   "errorInvalidPages": "Invalid number of pages.",
-  "errorGeneric": "Something went wrong. Try again."
+  "errorGeneric": "Something went wrong. Try again.",
+  "startupErrorTitle": "Khatwa could not start",
+  "startupErrorBody": "Something failed while starting the app. Copy the details below and send them to the developer.",
+  "startupRetry": "Retry",
+  "startupCopy": "Copy details",
+  "startupCopied": "Details copied",
+  "startupContinue": "Continue anyway"
 }

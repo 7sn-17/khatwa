@@ -1,0 +1,158 @@
+import 'dart:async';
+
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:khatwa/app.dart';
+import 'package:khatwa/core/bootstrap/startup_error_screen.dart';
+import 'package:khatwa/core/bootstrap/startup_failure.dart';
+import 'package:khatwa/core/config/app_config.dart';
+import 'package:khatwa/core/storage/shared_preferences_provider.dart';
+import 'package:khatwa/core/theme/app_theme.dart';
+import 'package:khatwa/data/supabase/supabase_service.dart';
+import 'package:khatwa/logic/services/firebase_bootstrap.dart';
+import 'package:khatwa/logic/services/notification_service.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// Runs the app's startup sequence and never leaves the user on the native
+/// splash screen.
+///
+/// Every step runs with a timeout and its own error handling. A critical
+/// failure (`.env`, local storage, Supabase) shows a copyable error screen; a
+/// non-critical failure (Firebase, FCM — Phase 1.5) can be skipped so the app
+/// still opens.
+class AppBootstrap extends StatefulWidget {
+  /// Creates an [AppBootstrap].
+  const AppBootstrap({super.key});
+
+  @override
+  State<AppBootstrap> createState() => _AppBootstrapState();
+}
+
+class _AppBootstrapState extends State<AppBootstrap> {
+  static const _prefsTimeout = Duration(seconds: 10);
+  static const _serviceTimeout = Duration(seconds: 30);
+
+  SharedPreferences? _preferences;
+  List<StartupFailure> _failures = const [];
+  bool _running = true;
+  bool _proceeded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_run());
+  }
+
+  Future<void> _run() async {
+    setState(() {
+      _running = true;
+      _failures = const [];
+      _proceeded = false;
+    });
+
+    final failures = <StartupFailure>[];
+
+    // 1. `.env` (critical): every service below reads its config from it.
+    try {
+      await dotenv.load();
+      AppConfig.initialize();
+    } on Object catch (error) {
+      failures.add(
+        StartupFailure(step: 'env', critical: true, message: '$error'),
+      );
+    }
+
+    if (failures.isEmpty) {
+      // 2. Local storage (critical): the provider scope needs the instance.
+      try {
+        _preferences = await SharedPreferences.getInstance().timeout(
+          _prefsTimeout,
+        );
+      } on Object catch (error) {
+        failures.add(
+          StartupFailure(step: 'storage', critical: true, message: '$error'),
+        );
+      }
+
+      // 3. Supabase (critical): the only source of truth.
+      try {
+        await SupabaseService.initialize().timeout(_serviceTimeout);
+      } on Object catch (error) {
+        failures.add(
+          StartupFailure(step: 'supabase', critical: true, message: '$error'),
+        );
+      }
+
+      // 4-5. Firebase / FCM (non-critical until Phase 1.5): never block the
+      // app on them. Failing here is exactly what used to hang the splash.
+      try {
+        await FirebaseBootstrap.initialize().timeout(_serviceTimeout);
+      } on Object catch (error) {
+        failures.add(
+          StartupFailure(step: 'firebase', critical: false, message: '$error'),
+        );
+      }
+
+      try {
+        await NotificationService.instance.initialize().timeout(
+          _serviceTimeout,
+        );
+      } on Object catch (error) {
+        failures.add(
+          StartupFailure(
+            step: 'notifications',
+            critical: false,
+            message: '$error',
+          ),
+        );
+      }
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _running = false;
+      _failures = failures;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_running) return const _BootLoadingScreen();
+
+    final preferences = _preferences;
+    final hasCritical = _failures.any((failure) => failure.critical);
+
+    if (preferences != null &&
+        !hasCritical &&
+        (_failures.isEmpty || _proceeded)) {
+      return ProviderScope(
+        overrides: [sharedPreferencesProvider.overrideWithValue(preferences)],
+        child: const KhatwaApp(),
+      );
+    }
+
+    final canContinue = preferences != null && !hasCritical;
+    return StartupErrorScreen(
+      failures: _failures,
+      onRetry: () => unawaited(_run()),
+      onContinue: canContinue ? () => setState(() => _proceeded = true) : null,
+    );
+  }
+}
+
+/// A branded loading screen that replaces the native splash immediately, so a
+/// slow step shows progress instead of a frozen logo.
+class _BootLoadingScreen extends StatelessWidget {
+  const _BootLoadingScreen();
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: AppTheme.light,
+      darkTheme: AppTheme.dark,
+      home: const Scaffold(body: Center(child: CircularProgressIndicator())),
+    );
+  }
+}

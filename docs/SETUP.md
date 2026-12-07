@@ -57,9 +57,18 @@ The application id is `com.hasan.khatwa` (from `--org com.hasan --project-name
 khatwa`). Changing it later is expensive — do it before the first Play publish.
 
 For FCM (Phase 1.5): download `android/app/google-services.json` from the
-Firebase console (it is **gitignored — never commit it**) and apply the Google
-services plugin. Firebase runtime config otherwise comes from `.env` via
-`lib/firebase_options.dart`, so this is not needed to test Google sign-in.
+Firebase console (it is **gitignored — never commit it**). The release workflow
+writes it from the `GOOGLE_SERVICES_JSON` secret, and
+`tool/patch_android_release.py` applies the Google services plugin **only when
+that file exists** — so a build without it still succeeds and the app still
+starts (Firebase/FCM are non-critical). Firebase runtime config otherwise comes
+from `.env` via `lib/firebase_options.dart`, so this is not needed to test
+Google sign-in.
+
+`tool/patch_android_release.py` also adds the `INTERNET` and
+`POST_NOTIFICATIONS` permissions to the release manifest. The Flutter template
+declares them only for debug/profile builds, so a release APK without them
+cannot reach Supabase (nor post notifications on Android 13+).
 
 ## 3. Google sign-in (manual — one-time)
 
@@ -109,9 +118,25 @@ Common errors:
 
 ## 5. CI
 
-`.github/workflows/ci.yml` runs on pushes/PRs to `main` and `dev`:
-`dart format` → `flutter pub get` → `build_runner` → `flutter analyze` →
-`flutter test`. Keep it green before merging into `main`.
+`.github/workflows/ci.yml` has two jobs. `verify` runs `dart format` →
+`flutter pub get` → `build_runner` → `flutter analyze` → `flutter test`.
+`release` runs only when `verify` is green (on a `v*` tag, a push to `main`, or
+a manual dispatch) and builds, signs and publishes the APK (`Khatwa.apk` +
+`update.json`) to a GitHub Release.
+
+Secrets: `ENV_FILE` (the whole `.env`), `GOOGLE_SERVICES_JSON` (optional —
+enables Firebase/FCM) and the `ANDROID_*` keystore variables. Before building,
+the release job validates that `.env` contains the Supabase + Google keys and
+fails fast with a clear message if one is missing.
+
+## 7. Startup errors on device
+
+`lib/main.dart` hands off to `lib/core/bootstrap/`, which runs every startup
+step with a timeout and its own error handling. If a step fails the app shows an
+error screen (never a frozen splash) with the exact message, a **Retry** button
+and a **Copy details** button — so a device with no `adb logcat` can still
+report the cause. Supabase and local storage are critical; Firebase and FCM are
+not (off until Phase 1.5), so they can be skipped with **Continue anyway**.
 
 ## 6. Release signing (already created)
 

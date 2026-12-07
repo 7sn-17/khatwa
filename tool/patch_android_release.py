@@ -5,7 +5,12 @@
 `flutter create`, then runs this script to:
 
   * raise minSdk to 24 (needed by firebase_messaging and modern plugins),
+  * add the INTERNET and POST_NOTIFICATIONS permissions the Flutter template
+    only declares for debug/profile builds (without INTERNET a release APK
+    cannot reach Supabase at all),
   * register the Google OAuth deep link and the Arabic app label,
+  * apply the Google Services Gradle plugin when `google-services.json` exists
+    (it is gitignored; the release workflow writes it from a secret),
   * write `key.properties` and decode the upload keystore from a secret.
 
 Pass `--skip-keystore` for local debug builds: it patches minSdk, the deep link
@@ -107,29 +112,110 @@ def patch_gradle() -> None:
     print(f"patched {gradle.name} (minSdk 24 + release lint disabled)")
 
 
+# The Flutter template declares these only in the debug/profile manifests, or
+# not at all. A release build without INTERNET cannot reach Supabase; Android
+# 13+ needs POST_NOTIFICATIONS to post FCM notifications.
+MANIFEST_PERMISSIONS = (
+    "android.permission.INTERNET",
+    "android.permission.POST_NOTIFICATIONS",
+)
+
+GOOGLE_SERVICES_PLUGIN_VERSION = "4.4.2"
+
+
 def patch_manifest() -> None:
     manifest = ANDROID / "app" / "src" / "main" / "AndroidManifest.xml"
     if not manifest.exists():
         fail("AndroidManifest.xml not found")
     text = manifest.read_text(encoding="utf-8")
-    if 'android:scheme="com.hasan.khatwa"' in text:
-        print("manifest already patched")
-        return
-    link = (
-        "        <intent-filter>\n"
-        '            <action android:name="android.intent.action.VIEW" />\n'
-        '            <category android:name="android.intent.category.DEFAULT" />\n'
-        '            <category android:name="android.intent.category.BROWSABLE" />\n'
-        '            <data android:scheme="com.hasan.khatwa"\n'
-        '                android:host="login-callback" />\n'
-        "        </intent-filter>\n"
-    )
-    text = re.sub(
-        r"(\s*)</activity>", lambda match: link + match.group(0), text, count=1
-    )
-    text = text.replace('android:label="khatwa"', 'android:label="خطوة"')
+    added_permissions = []
+
+    for permission in MANIFEST_PERMISSIONS:
+        if f'android:name="{permission}"' in text:
+            continue
+        tag = f'    <uses-permission android:name="{permission}" />\n'
+        text = re.sub(
+            r"(<application)",
+            lambda match, tag=tag: tag + match.group(1),
+            text,
+            count=1,
+        )
+        added_permissions.append(permission.rsplit(".", 1)[-1])
+
+    if 'android:scheme="com.hasan.khatwa"' not in text:
+        link = (
+            "        <intent-filter>\n"
+            '            <action android:name="android.intent.action.VIEW" />\n'
+            '            <category android:name="android.intent.category.DEFAULT" />\n'
+            '            <category android:name="android.intent.category.BROWSABLE" />\n'
+            '            <data android:scheme="com.hasan.khatwa"\n'
+            '                android:host="login-callback" />\n'
+            "        </intent-filter>\n"
+        )
+        text = re.sub(
+            r"(\s*)</activity>",
+            lambda match: link + match.group(0),
+            text,
+            count=1,
+        )
+        text = text.replace('android:label="khatwa"', 'android:label="خطوة"')
+        print("patched AndroidManifest.xml (deep link + label)")
+
     manifest.write_text(text, encoding="utf-8")
-    print("patched AndroidManifest.xml (deep link + label)")
+    if added_permissions:
+        print(f"added permissions: {', '.join(added_permissions)}")
+
+
+def _insert_into_plugins_block(text: str, line: str) -> str:
+    """Insert `line` just before the closing brace of the `plugins { }` block."""
+    match = re.search(r"(?m)^plugins\s*\{", text)
+    if match is None:
+        return text
+    depth = 1
+    index = match.end()
+    while index < len(text) and depth > 0:
+        char = text[index]
+        if char == "{":
+            depth += 1
+        elif char == "}":
+            depth -= 1
+        index += 1
+    closing = index - 1
+    return text[:closing] + line + text[closing:]
+
+
+def patch_google_services() -> None:
+    services = ANDROID / "app" / "google-services.json"
+    if not services.exists():
+        print(
+            "no google-services.json: skipping the Firebase Android plugin "
+            "(Firebase/FCM stay off, the app still starts)"
+        )
+        return
+
+    settings = ANDROID / "settings.gradle.kts"
+    app_gradle = ANDROID / "app" / "build.gradle.kts"
+    if not settings.exists() or not app_gradle.exists():
+        fail("expected Kotlin Gradle files for the google-services plugin")
+
+    settings_text = settings.read_text(encoding="utf-8")
+    if "com.google.gms.google-services" not in settings_text:
+        settings_text = _insert_into_plugins_block(
+            settings_text,
+            '    id("com.google.gms.google-services") '
+            f'version "{GOOGLE_SERVICES_PLUGIN_VERSION}" apply false\n',
+        )
+        settings.write_text(settings_text, encoding="utf-8")
+
+    gradle_text = app_gradle.read_text(encoding="utf-8")
+    if "com.google.gms.google-services" not in gradle_text:
+        gradle_text = _insert_into_plugins_block(
+            gradle_text,
+            '    id("com.google.gms.google-services")\n',
+        )
+        app_gradle.write_text(gradle_text, encoding="utf-8")
+
+    print("applied the google-services Gradle plugin")
 
 
 def main() -> None:
@@ -147,6 +233,7 @@ def main() -> None:
         write_keystore_and_properties()
     patch_gradle()
     patch_manifest()
+    patch_google_services()
     print("android configuration ready")
 
 

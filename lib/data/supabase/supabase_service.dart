@@ -8,12 +8,28 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 class SupabaseService {
   SupabaseService._();
 
+  static bool _initialized = false;
+
+  /// Whether [initialize] has completed successfully.
+  static bool get isInitialized => _initialized;
+
   /// Initializes the Supabase client from `.env`.
+  ///
+  /// Idempotent: safe to call again on a retry. Throws a readable error when
+  /// the configuration is missing, so the startup error screen can show it.
   static Future<void> initialize() async {
-    await Supabase.initialize(
-      url: AppConfig.supabaseUrl,
-      publishableKey: AppConfig.supabaseAnonKey,
-    );
+    if (_initialized) return;
+
+    final url = AppConfig.supabaseUrl;
+    final key = AppConfig.supabaseAnonKey;
+    if (url.isEmpty || key.isEmpty) {
+      throw StateError(
+        'SUPABASE_URL / SUPABASE_ANON_KEY are missing from .env.',
+      );
+    }
+
+    await Supabase.initialize(url: url, publishableKey: key);
+    _initialized = true;
   }
 
   /// The shared, already-initialized client.
