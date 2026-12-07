@@ -1,4 +1,3 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khatwa/data/models/profile.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
 import 'package:khatwa/logic/providers/profile_provider.dart';
@@ -21,11 +20,12 @@ class ProfileController extends _$ProfileController {
     final existing = await repository.fetchProfile(account.id);
     if (existing != null) return existing;
 
-    return repository.upsertProfile(
+    final created = await repository.upsertProfile(
       id: account.id,
       displayName: account.name,
       avatarUrl: account.avatarUrl,
     );
+    return created;
   }
 
   /// Saves a new display name (trimmed) and updates the local state.

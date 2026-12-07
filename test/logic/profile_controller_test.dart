@@ -8,9 +8,9 @@ import 'package:khatwa/logic/providers/profile_controller.dart';
 import 'package:khatwa/logic/providers/profile_provider.dart';
 import 'package:mocktail/mocktail.dart';
 
-class _MockProfileRepository extends Mock implements ProfileRepository {}
+class _MockProfileRepository extends Mock implements ProfileRepository;
 
-class _MockAuthRepository extends Mock implements AuthRepository {}
+class _MockAuthRepository extends Mock implements AuthRepository;
 
 void main() {
   late _MockProfileRepository repository;
