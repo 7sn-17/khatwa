@@ -20,3 +20,7 @@ linter:
   rules:
     # Internal app, not a published package: skip per-member doc enforcement.
     public_member_api_docs: false
+    # Dart 3.13 introduced `new()` constructor declarations. Freezed 4 and its
+    # docs still use `factory Class(...)`; forcing the new form risks codegen
+    # incompatibility, so keep the classic syntax for now.
+    unnecessary_type_name_in_constructor: false

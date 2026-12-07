@@ -1,4 +1,3 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khatwa/data/models/profile.dart';
 import 'package:khatwa/data/repositories/profile_repository.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';

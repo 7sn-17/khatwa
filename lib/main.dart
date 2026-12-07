@@ -12,7 +12,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   // `.env` is copied from `.env.example` (see docs/SETUP.md) and gitignored.
-  await dotenv.load(fileName: '.env');
+  await dotenv.load();
   AppConfig.initialize();
 
   await FirebaseBootstrap.initialize();
