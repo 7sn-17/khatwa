@@ -59,7 +59,7 @@ class PendingCompletion {
 /// It is deliberately dumb: the idempotency key means replaying an entry can
 /// never double-count, so a repeated or late sync is harmless.
 class PendingWirdStore {
-  /// Creates a store over [preferences].
+  /// Creates a store over the given preferences.
   PendingWirdStore(this._preferences);
 
   final SharedPreferences _preferences;

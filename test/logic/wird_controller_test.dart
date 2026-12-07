@@ -9,7 +9,7 @@ import 'package:khatwa/logic/services/pending_completions_store.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-class _MockWirdRepository extends Mock implements WirdRepository {}
+class _MockWirdRepository extends Mock implements WirdRepository;
 
 DailyAssignment _assignmentWith({
   AssignmentStatus status = AssignmentStatus.pending,
@@ -56,7 +56,7 @@ void main() {
     ).thenAnswer((_) async => result);
   }
 
-  test('loads and exposes today\'s assignment', () async {
+  test("loads and exposes today's assignment", () async {
     when(() => repository.fetchToday('g1'))
         .thenAnswer((_) async => _assignmentWith());
 
