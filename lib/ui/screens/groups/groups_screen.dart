@@ -214,10 +214,13 @@ class _KhatmahRail extends StatelessWidget {
   final int total;
   final String label;
 
+  static const double _zero = 0;
+  static const double _one = 1;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final fraction = math.min(1.0, math.max(0.0, page / total));
+    final fraction = math.min(_one, math.max(_zero, page / total));
 
     return Semantics(
       label: label,
@@ -233,8 +236,8 @@ class _KhatmahRail extends StatelessWidget {
                 final width = constraints.maxWidth;
                 final filled = value * width;
                 final left = math.min(
-                  math.max(0.0, width - 12),
-                  math.max(0.0, filled - 6),
+                  math.max(_zero, width - 12),
+                  math.max(_zero, filled - 6),
                 );
                 return SizedBox(
                   height: 18,
