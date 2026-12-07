@@ -1,7 +1,7 @@
 # Setup
 
-Everything below is Phase 0. Cloud resources were created via automation; the
-steps marked **(manual)** require console access and cannot be scripted here.
+The cloud resources below are already created. The steps marked **(manual)**
+require console access and cannot be scripted from here.
 
 ## Cloud resources (already created)
 
@@ -39,9 +39,10 @@ flutter run
 
 `tool/bootstrap.sh` generates `android/` and then runs
 `python3 tool/patch_android_release.py --skip-keystore`, which sets `minSdk 24`,
-adds the OAuth return deep link and the Arabic app label, and disables the
-Android release lint that crashes on `firebase_core`. Nothing to do by hand
-unless Python is missing — then add the intent-filter to
+adds the OAuth return deep link, the Arabic app label, the `INTERNET` and
+`POST_NOTIFICATIONS` permissions and the FCM installation-id meta-data, and
+disables the Android release lint that crashes on `firebase_core`. Nothing to do
+by hand unless Python is missing — then add the intent-filter to
 `android/app/src/main/AndroidManifest.xml` yourself:
 
 ```xml
@@ -120,7 +121,10 @@ Common errors:
 ## 4. Free-tier guardrails (do not bypass)
 
 - No polling; Supabase Realtime on events only, one channel per group.
-- Exactly two `pg_cron` jobs per day: 06:00 and 00:00 `Asia/Damascus`.
+- Exactly two `pg_cron` jobs a day, both already scheduled:
+  `khatwa_distribute_daily_wird` (06:00 `Asia/Damascus` = 03:00 UTC) and
+  `khatwa_midnight_job` (00:00 `Asia/Damascus` = 21:00 UTC). See
+  `supabase/README.md`.
 - Leaderboards are precomputed; never compute them on read.
 - No `SELECT *`; paginate long lists; cache in the app.
 - Record daily usage; alert at 70% and 90% of any free-plan limit.
@@ -131,25 +135,28 @@ Common errors:
 `.github/workflows/ci.yml` has two jobs. `verify` runs `dart format` →
 `flutter pub get` → `build_runner` → `flutter analyze` → `flutter test`.
 `release` runs only when `verify` is green (on a `v*` tag, a push to `main`, or
-a manual dispatch) and builds, signs and publishes the APK (`Khatwa.apk` +
-`update.json`) to a GitHub Release.
+a manual dispatch). It writes `.env` and validates its keys, generates
+`android/`, writes `google-services.json` from a secret and cross-checks it with
+`.env`, patches `android/` (see §2), builds the arm64 APK, signs it and verifies
+the certificate, then publishes `Khatwa.apk` + `update.json` to a GitHub
+Release. See `docs/RELEASING.md`.
 
 Secrets: `ENV_FILE` (the whole `.env`), `GOOGLE_SERVICES_JSON` (the full
 `android/app/google-services.json` — required for a release) and the
-`ANDROID_*` keystore variables. Before building, the release job validates that
-`.env` contains the Supabase + Firebase keys **and** that `google-services.json`
-agrees with them, and fails fast with a clear message otherwise.
+`ANDROID_*` keystore variables. Any missing or mismatched value fails the build
+fast with a clear message.
 
-## 7. Startup errors on device
+## 6. Startup errors on device
 
 `lib/main.dart` hands off to `lib/core/bootstrap/`, which runs every startup
 step with a timeout and its own error handling. If a step fails the app shows an
 error screen (never a frozen splash) with the exact message, a **Retry** button
 and a **Copy details** button — so a device with no `adb logcat` can still
-report the cause. Supabase and local storage are critical; Firebase and FCM are
-not (off until Phase 1.5), so they can be skipped with **Continue anyway**.
+report the cause. Supabase and local storage are critical; Firebase/FCM and the
+in-app update check are non-critical, so they can be skipped with **Continue
+anyway** even on a build without Firebase configured.
 
-## 6. Release signing (already created)
+## 7. Release signing (already created)
 
 An RSA-4096 upload keystore exists **outside the repo** (never commit it):
 

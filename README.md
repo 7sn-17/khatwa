@@ -4,30 +4,51 @@ A daily **group Quran wird** app: a group chooses a daily number of pages, the
 app hands out the wird, members mark it done, and personal + group streaks keep
 everyone going.
 
-Read the requirements in [`PRD.md`](PRD.md) (product + backend) and the phase
-plan in [`tasks.md`](tasks.md). Agent guidance is in [`AGENTS.md`](AGENTS.md).
+Read the requirements in [`PRD.md`](PRD.md) (product + backend), the phase plan in
+[`tasks.md`](tasks.md) (finished work is marked `[x]`), and the repo/agent rules
+in [`AGENTS.md`](AGENTS.md).
 
 - Platform: **Android only** for launch.
 - Language: **Arabic only** now, English-ready i18n from day one.
 - Backend: **Supabase** (single source of truth); **Firebase** for FCM /
   Analytics / Crashlytics only. Free tier only. No Cloudflare, no domain.
 
+## Status
+
+Phase 1 is nearly done. This works today on a signed APK:
+
+- **Accounts** (1.1) — Google sign-in, profile, account deletion.
+- **Groups** (1.2) — create or join by 6-digit code, invite code, members,
+  transfer admin, leave, end.
+- **Daily wird** (1.3) — the 06:00 `Asia/Damascus` distribution, today's pages,
+  "I finished my wird" (idempotent), undo before midnight, and an offline finish
+  that is queued and synced later with its real time.
+- **Streaks** (1.4) — personal and group streaks with the new logic, the 00:00
+  `Asia/Damascus` job (idempotent and catch-up safe), who finished today, and
+  the group-streak freeze day.
+- **Firebase/FCM** — wired for release builds (Analytics + Crashlytics, FID
+  registration); the profile has a temporary card to send a test notification.
+
+Not built yet: the four real notifications + Realtime + local cache (1.5),
+points / bidding / freeze (4), public groups (5), and the mushaf (2).
+
 ## Layout
 
 ```
 lib/
-  core/     cross-cutting: config, constants, theme, router
-  data/     DATA layer  — Supabase client, models, repositories
-  logic/    LOGIC layer — providers/controllers, services
-  ui/       INTERFACE layer — screens & widgets (no backend calls)
-  l10n/     .arb sources (generated dart is gitignored)
+  core/      cross-cutting: bootstrap, config, constants, models, theme, router
+  data/      DATA layer  — Supabase client, models, repositories
+  logic/     LOGIC layer — providers/controllers, services
+  ui/        INTERFACE layer — screens & widgets (no backend calls)
+  features/  self-contained features (in-app updates)
+  l10n/      .arb sources (generated Dart is gitignored)
 ```
 
-A screen can be replaced without touching `data/` or `logic/`.
+A screen can be replaced without touching `data/` or `logic/` (see `AGENTS.md`).
 
 ## Development
 
-The `android/` platform folder is generated (not committed). On a machine with
+The `android/` platform folder is generated, not committed. On a machine with
 the Flutter SDK:
 
 ```bash
@@ -35,10 +56,6 @@ the Flutter SDK:
 dart run build_runner build --delete-conflicting-outputs
 flutter run
 ```
-
-See [`docs/SETUP.md`](docs/SETUP.md) for the cloud projects, Google sign-in,
-FCM and signing steps, and [`docs/RELEASING.md`](docs/RELEASING.md) for the
-automated APK release and in-app update flow.
 
 ## Checks (same as CI)
 
@@ -48,3 +65,14 @@ dart run build_runner build --delete-conflicting-outputs
 flutter analyze
 flutter test
 ```
+
+## Docs
+
+- [`docs/SETUP.md`](docs/SETUP.md) — cloud projects, Google sign-in, Firebase/FCM,
+  release signing, and on-device startup diagnostics.
+- [`docs/RELEASING.md`](docs/RELEASING.md) — the automated signed-APK release and
+  the in-app update flow.
+- [`supabase/README.md`](supabase/README.md) — the database schema and the two
+  scheduled jobs.
+- [`CONTRIBUTING.md`](CONTRIBUTING.md) · [`SECURITY.md`](SECURITY.md) ·
+  [`PRODUCT.md`](PRODUCT.md)

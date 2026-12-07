@@ -10,15 +10,32 @@ Flutter app scaffold + planning docs. Requirements: `PRD.md` (authority for
 behavior). Sequence: `tasks.md` (authority for order; mark done as `[x]`). Keep
 the two in sync when requirements change.
 
+## Docs follow every change (do not skip)
+After **every** modification, update the related files and documentation in the
+same change — never leave them stale. A change is not finished until the code and
+the docs that describe it agree:
+
+- requirements/behaviour changed → `PRD.md` and the phase note in `tasks.md`;
+- a task finished → mark it `[x]` in `tasks.md` (and add/adjust the phase's
+  status note);
+- schema, RPC, or scheduled job changed → the migration file **and**
+  `supabase/README.md`;
+- setup, CI, secrets, or signing changed → `README.md`, `docs/SETUP.md`,
+  `docs/RELEASING.md`, and this file;
+- a release → bump `pubspec.yaml` and write `release_notes/ar.txt`.
+
 ## Environment reality (important)
 This checkout lives on **Termux (Android arm64)** and has **no Flutter SDK and no
 Android SDK** — only Dart 3.14, Java 17, git, gh, node, firebase CLI. So:
 - You **cannot** run `flutter pub get` / `analyze` / `test` / `run` here.
 - `dart format lib test` **does** work and is what CI checks.
 - `android/` is **generated, not committed**; `./tool/bootstrap.sh` (on a machine
-  with Flutter 3.50.2) creates it, patches minSdk/the OAuth deep link/the label,
-  and resolves deps. Google sign-in console setup and FCM gradle edits are
-  manual — see `docs/SETUP.md`.
+  with Flutter 3.50.2) creates it and `tool/patch_android_release.py` patches it
+  (minSdk 24, the OAuth deep link, the Arabic label, the `INTERNET` /
+  `POST_NOTIFICATIONS` permissions, the FCM installation-id meta-data, and the
+  Google Services Gradle plugin) before resolving deps. Only the console steps
+  stay manual (OAuth clients, `google-services.json`, the FCM API) — see
+  `docs/SETUP.md`.
 
 ## Repository & branches
 - The repo is **public** (owner's decision) and is used to distribute the app.
@@ -48,8 +65,10 @@ after changing models or `@riverpod` providers. CI =
   build_runner → analyze → test) gates a `release` job that builds and signs the
   arm64 `Khatwa.apk`, writes `update.json`, and publishes a GitHub Release. The
   build starts **only if `verify` passes**. Trigger it with a `vX.Y.Z` tag, a
-  push to `main`, or `gh workflow run ci.yml`. Needs the `ENV_FILE` + `ANDROID_*`
-  secrets (already configured).
+  push to `main`, or `gh workflow run ci.yml`. Needs the `ENV_FILE`,
+  `GOOGLE_SERVICES_JSON` and `ANDROID_*` secrets (already configured); the
+  release writes `google-services.json`, cross-checks it with `.env`, and fails
+  loudly when it is missing or mismatched.
 - In-app updater lives in `lib/features/updates/` (domain → data → application →
   presentation). Waterfall: GitHub Releases API → Atom feed; 60-minute cooldown
   + ETag; compares semantic version then Android `versionCode`; "Update now"
@@ -65,7 +84,7 @@ service-account JSONs, `google-services.json`, keystores (`*.jks`/`*.keystore`),
 `.env`; commit only placeholders in `.env.example`. If you are unsure whether a
 file is sensitive, keep it out of the repo and document how to obtain it locally.
 The release upload keystore lives **outside** the repo at
-`~/keys/khatwa/khatwa-upload.jks`; see `docs/SETUP.md` §6 for fingerprints.
+`~/keys/khatwa/khatwa-upload.jks`; see `docs/SETUP.md` §7 for fingerprints.
 
 ## Architecture (enforce this)
 Strict downward dependency: **ui → logic → data**. Do not skip layers.
@@ -90,12 +109,18 @@ Strict downward dependency: **ui → logic → data**. Do not skip layers.
 - **Backend:** `supabase/migrations/` holds the schema applied to the remote
   project, and `supabase/functions/` the Edge Functions (see
   `supabase/README.md`). Never hand-edit the remote schema without a migration.
+- **Firebase/FCM:** the only entry point is `lib/logic/services/`. Use the FID
+  flow (`FirebaseMessaging.instance.register()` + `onRegistered`); `getToken()`
+  is deprecated in `firebase_messaging` 17. The profile token card is a
+  temporary test harness — Phase 1.5 replaces it with the real notifications.
 
 ## Cloud resources (already created)
 - Supabase project `khatwa`, ref `nauuumdjpdqnqgcdtwkb`, `eu-central-1`;
   `pg_cron` + `pg_net` enabled. URL/keys go in `.env`.
 - Firebase project `khatwa-quran`; Android app `com.hasan.khatwa`
-  (`lib/firebase_options.dart` + `android/app/google-services.json`).
+  (`lib/firebase_options.dart` reads the SDK values from `.env`; the native
+  `android/app/google-services.json` is gitignored and supplied by the
+  `GOOGLE_SERVICES_JSON` secret at release time).
 - GitHub `https://github.com/7sn-17/khatwa` (public). App id `com.hasan.khatwa`.
 - `.env` is gitignored (copy `.env.example`). The publishable/anon key is
   client-safe; **never** commit the Supabase `service_role` key or a Firebase

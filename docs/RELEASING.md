@@ -9,7 +9,7 @@ and publishes a GitHub Release.
 Edit `pubspec.yaml`:
 
 ```yaml
-version: 0.1.1+2
+version: 0.3.2+6
 ```
 
 - `X.Y.Z` is the marketing version shown in the update dialog.
@@ -41,19 +41,27 @@ Everything lives in the single workflow `.github/workflows/ci.yml`:
 - **`release`** — `needs: verify` (the APK is never built if `verify` fails),
   and runs only for a `v*` tag, a push to `main`, or a manual dispatch. It:
 
-1. writes `.env` from the `ENV_FILE` secret,
+1. writes `.env` from the `ENV_FILE` secret and fails if a required key is
+   missing,
 2. resolves deps and runs `build_runner`,
 3. generates `android/` with `flutter create`,
-4. runs `tool/patch_android_release.py` to set `minSdk = 24`, register the
-   Google OAuth deep link and the Arabic app label, and write the keystore,
-5. builds `flutter build apk --release --split-per-abi --target-platform
+4. writes `android/app/google-services.json` from the `GOOGLE_SERVICES_JSON`
+   secret, validates it, and cross-checks it against `.env` (project id, Android
+   app id, API key) so Firebase cannot be silently misconfigured,
+5. runs `tool/patch_android_release.py` to set `minSdk = 24`, register the
+   Google OAuth deep link and the Arabic app label, add the `INTERNET` /
+   `POST_NOTIFICATIONS` permissions and the FCM installation-id meta-data, apply
+   the Google Services Gradle plugin (it requires `google-services.json`), and
+   write the keystore,
+6. builds `flutter build apk --release --split-per-abi --target-platform
    android-arm64`,
-6. zipaligns and re-signs the APK with `apksigner` using the upload keystore,
+7. zipaligns and re-signs the APK with `apksigner` using the upload keystore,
    then verifies the certificate fingerprint,
-7. writes `update.json`, uploads the build artifact, and publishes the GitHub
+8. writes `update.json`, uploads the build artifact, and publishes the GitHub
    Release with `Khatwa.apk` + `update.json`.
 
-Required repository secrets: `ENV_FILE`, `ANDROID_KEYSTORE_BASE64`,
+Required repository secrets: `ENV_FILE`, `GOOGLE_SERVICES_JSON` (the full
+`android/app/google-services.json`) and `ANDROID_KEYSTORE_BASE64`,
 `ANDROID_STORE_PASSWORD`, `ANDROID_KEY_PASSWORD`, `ANDROID_KEY_ALIAS`.
 
 ## 5. How the in-app updater works

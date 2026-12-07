@@ -22,4 +22,7 @@ flutter analyze
 flutter test
 ```
 
-CI runs the same checks on `main` and `dev`.
+CI runs the same checks on every push to `main` and on pull requests into
+`main`. When a task is finished, mark it `[x]` in `tasks.md`; when behaviour,
+setup or the release pipeline changes, update the docs that describe it
+(`README.md`, `docs/`, `AGENTS.md`, `supabase/README.md`).

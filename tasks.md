@@ -20,7 +20,7 @@
 ### Tasks
 - [ ] Clone the starter project `flutter-quran-app` (https://github.com/Epic-Apps-Hub/flutter-quran-app) as the starting point, and study the end project `quran-app` (https://github.com/Epic-Apps-Hub/quran-app) and Skoon (https://github.com/Epic-Apps-Hub/Skoon-Flutter-Islamic-App). The full QCF technical foundation, what to reuse, what to fix, and what to improve is in Appendix A of `PRD.md` — do not rely on watching the tutorial video, the knowledge is written there.
 - [x] Create a new Flutter project (package `com.hasan.khatwa`, app name «خطوة»), with Android support only at first.
-- [x] Connect the project to GitHub (https://github.com/7sn-17/khatwa), with `main` and `dev` branches. Public per product owner's decision.
+- [x] Connect the project to GitHub (https://github.com/7sn-17/khatwa), trunk-based on `main` (a short-lived `dev` branch was later removed). Public per product owner's decision.
 - [x] Create a new Supabase project (free plan, `khatwa`, eu-central-1), and enable Postgres, Auth, Realtime, Edge Functions, and `pg_cron` (+`pg_net`).
 - [x] Create a new Firebase project (free plan, `khatwa-quran`), and enable FCM, Analytics, and Crashlytics only. No Firestore, no Firebase Auth.
 - [ ] Set up Google Login in Supabase Auth and in Google Cloud Console, and test login with a test account.
@@ -35,7 +35,7 @@
 - There is no secret key in the code or in GitHub.
 - The layer separation is clear, and a whole screen can be changed without changing any Back End code.
 
-> **Phase 0 status (2026-12-07):** Cloud projects, GitHub repo, CI, env config, folder structure and i18n are done. Remaining manual steps (see `docs/SETUP.md`): clone/study the starter project, run `./tool/bootstrap.sh` to generate `android/`, configure Google sign-in in Google Cloud + Supabase and test it, and apply the Android/Firebase gradle + deep-link edits.
+> **Phase 0 status (2026-12-07):** Cloud projects, GitHub repo, CI, env config, folder structure and i18n are done. Remaining manual steps (see `docs/SETUP.md`): clone/study the starter project, run `./tool/bootstrap.sh` to generate `android/`, and configure Google sign-in in Google Cloud + Supabase and test it. The Android deep-link, permission and Firebase-plugin edits are now automated by `tool/patch_android_release.py`.
 
 ---
 

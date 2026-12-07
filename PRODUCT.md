@@ -36,7 +36,8 @@ phone clock cannot cheat it (PRD §7.3, §10.2).
 ## Operating Context
 
 - A **6:00 AM** Syrian-time job hands out the day's wird; a **midnight** job
-  settles streaks, points, and the group page pointer. Exactly two jobs a day.
+  settles the streaks and the group page pointer (points join it in Phase 4).
+  Exactly two jobs a day.
 - The **mushaf is 100% local** in the app (604 QCF pages); the server never
   sends Qur'an pages.
 - Reading happens offline as often as online; a finish is kept locally and
@@ -50,6 +51,8 @@ phone clock cannot cheat it (PRD §7.3, §10.2).
   never Firestore, never Firebase Auth. **Cloudflare is never used.**
 - **Android only**; **Arabic first** (structure ready for English). A signed
   APK released via GitHub Releases, with an in-app updater.
+- **Firebase Cloud Messaging** is wired for release builds (Analytics and
+  Crashlytics too); the four real notifications land in Phase 1.5.
 - **Free tier only, by design:** cache aggressively, no polling, batch jobs,
   no `SELECT *`, paginate, precompute leaderboards.
 - Auth is **Google only** (native, no browser hop).

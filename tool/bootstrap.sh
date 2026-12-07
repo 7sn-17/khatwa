@@ -37,8 +37,10 @@ fi
 cat <<'EOF'
 
 Done. Manual follow-ups (see docs/SETUP.md):
-  1. For FCM: apply the com.google.gms.google-services plugin and download
-     android/app/google-services.json locally (gitignored — never commit it).
-  2. Configure the Google provider in Supabase Auth (§3) and test sign-in.
-  3. Fill in real values in the generated `.env` (see `.env.example`).
+  1. Configure the Google provider in Supabase Auth (§3) and test sign-in.
+  2. Fill in real values in the generated `.env` (see `.env.example`).
+  3. For release builds keep android/app/google-services.json in the
+     GOOGLE_SERVICES_JSON GitHub secret (gitignored — never commit it): the
+     release pipeline writes it and patch_android_release.py applies the
+     google-services Gradle plugin. A local debug build works without it.
 EOF
