@@ -1,0 +1,246 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:khatwa/core/errors/group_exception.dart';
+import 'package:khatwa/l10n/app_localizations.dart';
+import 'package:khatwa/logic/providers/auth_provider.dart';
+import 'package:khatwa/logic/providers/group_provider.dart';
+import 'package:khatwa/ui/screens/groups/group_messages.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// A single group: invite code, members, and the admin actions (PRD §6).
+/// Deliberately plain; the real design is a later phase.
+class GroupScreen extends ConsumerWidget {
+  /// Creates a [GroupScreen] for [groupId].
+  const GroupScreen({super.key, required this.groupId});
+
+  /// The group to show.
+  final String groupId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final groupState = ref.watch(groupProvider(groupId));
+    final membersState = ref.watch(groupMembersProvider(groupId));
+    final myId = ref.watch(accountUserProvider)?.id;
+
+    return Scaffold(
+      appBar: AppBar(title: Text(groupState.value?.name ?? l10n.groupsTitle)),
+      body: groupState.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (error, stackTrace) => Center(child: Text(l10n.errorGeneric)),
+        data: (group) {
+          if (group == null) return Center(child: Text(l10n.errorGeneric));
+          final isAdmin = myId != null && group.adminId == myId;
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    children: [
+                      Text(
+                        l10n.groupInviteCode,
+                        style: Theme.of(context).textTheme.labelLarge,
+                      ),
+                      const SizedBox(height: 4),
+                      SelectableText(
+                        group.inviteCode,
+                        style: Theme.of(context).textTheme.headlineMedium
+                            ?.copyWith(letterSpacing: 4),
+                      ),
+                      Text(l10n.groupPagesPerDay(group.pagesPerDay)),
+                      if (isAdmin)
+                        TextButton.icon(
+                          onPressed: () => unawaited(_regenerate(context, ref)),
+                          icon: const Icon(Icons.refresh),
+                          label: Text(l10n.groupRegenerate),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                l10n.groupMembersTitle,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              membersState.when(
+                loading: () => const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Center(child: CircularProgressIndicator()),
+                ),
+                error: (error, stackTrace) => Text(l10n.errorGeneric),
+                data: (members) => Column(
+                  children: [
+                    for (final member in members)
+                      ListTile(
+                        leading: CircleAvatar(
+                          foregroundImage:
+                              (member.avatarUrl != null &&
+                                  member.avatarUrl!.isNotEmpty)
+                              ? NetworkImage(member.avatarUrl!)
+                              : null,
+                          child: const Icon(Icons.person),
+                        ),
+                        title: Text(member.displayName),
+                        subtitle: Text(
+                          member.isAdmin
+                              ? l10n.groupRoleAdmin
+                              : l10n.groupRoleMember,
+                        ),
+                        trailing: isAdmin && !member.isAdmin
+                            ? IconButton(
+                                icon: const Icon(Icons.admin_panel_settings),
+                                tooltip: l10n.groupMakeAdmin,
+                                onPressed: () => unawaited(
+                                  _transfer(
+                                    context,
+                                    ref,
+                                    member.userId,
+                                    member.displayName,
+                                  ),
+                                ),
+                              )
+                            : null,
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 24),
+              OutlinedButton.icon(
+                onPressed: () => unawaited(_leave(context, ref)),
+                icon: const Icon(Icons.logout),
+                label: Text(l10n.groupLeave),
+              ),
+              if (isAdmin) ...[
+                const SizedBox(height: 12),
+                TextButton.icon(
+                  onPressed: () => unawaited(_end(context, ref)),
+                  icon: Icon(
+                    Icons.stop_circle,
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                  label: Text(
+                    l10n.groupEnd,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> _regenerate(BuildContext context, WidgetRef ref) async {
+    final l10n = AppLocalizations.of(context);
+    try {
+      await ref.read(myGroupsProvider.notifier).regenerate(groupId);
+      if (context.mounted) _show(context, l10n.groupCodeRegenerated);
+    } on GroupException catch (error) {
+      if (context.mounted) _show(context, groupErrorText(l10n, error.error));
+    } on Object {
+      if (context.mounted) _show(context, l10n.errorGeneric);
+    }
+  }
+
+  Future<void> _transfer(
+    BuildContext context,
+    WidgetRef ref,
+    String userId,
+    String name,
+  ) async {
+    final l10n = AppLocalizations.of(context);
+    final confirmed = await _confirm(
+      context,
+      title: l10n.groupMakeAdmin,
+      body: l10n.groupMakeAdminConfirm(name),
+    );
+    if (confirmed != true || !context.mounted) return;
+    try {
+      await ref.read(myGroupsProvider.notifier).transferAdmin(groupId, userId);
+      if (context.mounted) _show(context, l10n.groupRoleAdmin);
+    } on GroupException catch (error) {
+      if (context.mounted) _show(context, groupErrorText(l10n, error.error));
+    } on Object {
+      if (context.mounted) _show(context, l10n.errorGeneric);
+    }
+  }
+
+  Future<void> _leave(BuildContext context, WidgetRef ref) async {
+    final l10n = AppLocalizations.of(context);
+    final confirmed = await _confirm(
+      context,
+      title: l10n.groupLeave,
+      body: l10n.groupLeaveConfirm,
+    );
+    if (confirmed != true || !context.mounted) return;
+    try {
+      await ref.read(myGroupsProvider.notifier).leave(groupId);
+      if (!context.mounted) return;
+      _show(context, l10n.groupLeft);
+      context.go('/groups');
+    } on GroupException catch (error) {
+      if (context.mounted) _show(context, groupErrorText(l10n, error.error));
+    } on Object {
+      if (context.mounted) _show(context, l10n.errorGeneric);
+    }
+  }
+
+  Future<void> _end(BuildContext context, WidgetRef ref) async {
+    final l10n = AppLocalizations.of(context);
+    final confirmed = await _confirm(
+      context,
+      title: l10n.groupEnd,
+      body: l10n.groupEndConfirm,
+    );
+    if (confirmed != true || !context.mounted) return;
+    try {
+      await ref.read(myGroupsProvider.notifier).end(groupId);
+      if (!context.mounted) return;
+      _show(context, l10n.groupEnded);
+      context.go('/groups');
+    } on GroupException catch (error) {
+      if (context.mounted) _show(context, groupErrorText(l10n, error.error));
+    } on Object {
+      if (context.mounted) _show(context, l10n.errorGeneric);
+    }
+  }
+
+  Future<bool?> _confirm(
+    BuildContext context, {
+    required String title,
+    required String body,
+  }) {
+    final l10n = AppLocalizations.of(context);
+    return showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: Text(body),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(l10n.commonCancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(l10n.commonConfirm),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _show(BuildContext context, String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+}

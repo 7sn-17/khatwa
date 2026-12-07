@@ -33,5 +33,77 @@
   "profileDeleteFailed": "Couldn't delete the account. Try again.",
   "profileLoadFailed": "Couldn't load the profile.",
   "commonCancel": "Cancel",
-  "commonDelete": "Delete"
+  "commonDelete": "Delete",
+  "commonConfirm": "Confirm",
+  "groupRetry": "Retry",
+  "groupCreateAction": "Create group",
+  "groupJoinAction": "Join with code",
+  "groupCreateTitle": "New group",
+  "groupNameLabel": "Group name",
+  "groupPagesLabel": "Pages per day",
+  "groupCreateConfirm": "Create",
+  "groupJoinTitle": "Join a group",
+  "groupCodeLabel": "6-digit code",
+  "groupJoinConfirm": "Join",
+  "groupPagesPerDay": "{count} pages/day",
+  "@groupPagesPerDay": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "groupInviteCode": "Invite code",
+  "groupRegenerate": "Regenerate code",
+  "groupCodeRegenerated": "New code created",
+  "groupMembersTitle": "Members",
+  "groupRoleAdmin": "Admin",
+  "groupRoleMember": "Member",
+  "groupMakeAdmin": "Make admin",
+  "groupMakeAdminConfirm": "Make {name} the group admin?",
+  "@groupMakeAdminConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "groupLeave": "Leave group",
+  "groupLeaveConfirm": "Leaving does not affect the group's streak. Leave?",
+  "groupEnd": "End group",
+  "groupEndConfirm": "Ending cannot be undone and the group will not return.",
+  "groupCreated": "Group created",
+  "groupJoined": "Joined the group",
+  "groupsEmptyBody": "Create a group with friends, or join one with an invite code, and read a daily portion together.",
+  "groupTodayRange": "Today · pages {start}–{end}",
+  "@groupTodayRange": {
+    "placeholders": {
+      "start": {
+        "type": "int"
+      },
+      "end": {
+        "type": "int"
+      }
+    }
+  },
+  "groupPageProgress": "Page {page} of 604",
+  "@groupPageProgress": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "groupPagesHint": "10 = half a juz, 20 = a juz",
+  "groupLeft": "You left the group",
+  "groupEnded": "Group ended",
+  "errorInvalidCode": "Invalid code.",
+  "errorGroupFull": "The group is full (max 10 members).",
+  "errorTooManyGroups": "You've reached the maximum number of groups.",
+  "errorTooManyAdminGroups": "You can create at most 3 groups.",
+  "errorNotAdmin": "Only the admin can do this.",
+  "errorNotMember": "You are not a member of this group.",
+  "errorInvalidName": "Invalid name.",
+  "errorInvalidPages": "Invalid number of pages.",
+  "errorGeneric": "Something went wrong. Try again."
 }

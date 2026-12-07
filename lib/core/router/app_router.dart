@@ -1,4 +1,5 @@
 import 'package:go_router/go_router.dart';
+import 'package:khatwa/ui/screens/group/group_screen.dart';
 import 'package:khatwa/ui/screens/groups/groups_screen.dart';
 import 'package:khatwa/ui/screens/login/login_screen.dart';
 import 'package:khatwa/ui/screens/profile/profile_screen.dart';
@@ -16,6 +17,11 @@ final GoRouter appRouter = GoRouter(
   routes: [
     GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
     GoRoute(path: '/groups', builder: (context, state) => const GroupsScreen()),
+    GoRoute(
+      path: '/groups/:groupId',
+      builder: (context, state) =>
+          GroupScreen(groupId: state.pathParameters['groupId']!),
+    ),
     GoRoute(
       path: '/groups/:groupId/wird',
       builder: (context, state) =>

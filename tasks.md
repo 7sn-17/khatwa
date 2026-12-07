@@ -74,13 +74,13 @@ Because Phase 1 has many tasks, it is split into sub-phases: 1.1, 1.2, 1.3, 1.4,
 ### **Phase 1.2: Groups and Invite Code**
 
 #### Tasks
-- [ ] Implement creating a private group: name, daily number of pages (free number + quick options 1, 2, 5, 10, half a Juz, a Juz), start always from page 1.
-- [ ] Implement group limits: minimum 2, maximum 10, creation limit 3 groups as admin and 5 groups as a member.
-- [ ] Implement the 6-digit invite code, immediate joining without approval, and code regeneration.
-- [ ] Implement joining in the middle of a khatmah: start from the current day's wird, without asking them to read what has passed.
-- [ ] Implement admin transfer: the admin chooses a successor, and if they leave without choosing, the oldest member becomes admin automatically.
-- [ ] Implement a member leaving: the streak stays as it is, and does not break because of their leaving.
-- [ ] Implement ending a group by the admin: no temporary pause, pausing means ending.
+- [x] Implement creating a private group: name, daily number of pages (free number + quick options 1, 2, 5, 10, half a Juz, a Juz), start always from page 1.
+- [x] Implement group limits: minimum 2, maximum 10, creation limit 3 groups as admin and 5 groups as a member.
+- [x] Implement the 6-digit invite code, immediate joining without approval, and code regeneration.
+- [x] Implement joining in the middle of a khatmah: start from the current day's wird, without asking them to read what has passed.
+- [x] Implement admin transfer: the admin chooses a successor, and if they leave without choosing, the oldest member becomes admin automatically.
+- [x] Implement a member leaving: the streak stays as it is, and does not break because of their leaving.
+- [x] Implement ending a group by the admin: no temporary pause, pausing means ending.
 
 #### Exit Criteria for Phase 1.2
 - Creating a group of 2 to 10 members works, and the 6-digit code works.
@@ -89,6 +89,20 @@ Because Phase 1 has many tasks, it is split into sub-phases: 1.1, 1.2, 1.3, 1.4,
 - A person joining in the middle starts from today's wird, and their personal streak starts from the day they joined.
 - If the admin leaves without choosing a successor, the oldest member becomes admin automatically.
 - If a member leaves, the group streak is not affected by their leaving.
+
+> **Phase 1.2 status (2026-12-07):** The group RPCs are applied to Supabase
+> (`phase_1_2_groups`) and verified with SQL-level tests as real users:
+> create with the 3-groups-as-admin limit, join by 6-digit code (immediate,
+> idempotent, format-checked), the 10-member cap, the 5-groups-as-member limit,
+> mid-khatmah join (pointer = the group's current page, today's assignment
+> created at `current_group_page + 1`), code regeneration with the old code
+> dying at once, admin transfer, admin-leave-without-successor → the oldest
+> member, member-leave clearing the membership and streak row, ending a group
+> (finished, cannot be joined), and RLS isolation. The app layer (repository →
+> `MyGroups` controller → groups list, create/join dialogs, group screen with
+> invite code/members/leave/transfer/end) is implemented with tests. Note: the
+> "minimum 2" is a product guideline, not enforced at creation (the creator
+> starts alone; the cap of 10 is enforced on join).
 
 ### **Phase 1.3: Daily Wird and Completion**
 
