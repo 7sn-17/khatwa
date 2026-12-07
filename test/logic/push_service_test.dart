@@ -27,4 +27,27 @@ void main() {
     expect(const PushMessage(body: 'only').text, 'only');
     expect(const PushMessage().text, '');
   });
+
+  test('keeps the data payload for routing', () {
+    final message = PushService.fromParts(
+      notification: const RemoteNotification(title: 'T', body: 'B'),
+      data: const <String, dynamic>{
+        'type': 'friend_finished',
+        'group_id': 'g1',
+      },
+    );
+
+    expect(message.type, 'friend_finished');
+    expect(message.groupId, 'g1');
+    expect(message.data['group_id'], 'g1');
+  });
+
+  test('a missing group id and type are null', () {
+    final message = PushService.fromParts(
+      data: const <String, dynamic>{'type': ''},
+    );
+
+    expect(message.type, isNull);
+    expect(message.groupId, isNull);
+  });
 }

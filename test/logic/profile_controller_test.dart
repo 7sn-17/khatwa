@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:khatwa/core/storage/shared_preferences_provider.dart';
 import 'package:khatwa/data/models/profile.dart';
 import 'package:khatwa/data/repositories/auth_repository.dart';
 import 'package:khatwa/data/repositories/profile_repository.dart';
@@ -7,16 +8,22 @@ import 'package:khatwa/logic/providers/auth_provider.dart';
 import 'package:khatwa/logic/providers/profile_controller.dart';
 import 'package:khatwa/logic/providers/profile_provider.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _MockProfileRepository extends Mock implements ProfileRepository;
 
 class _MockAuthRepository extends Mock implements AuthRepository;
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   late _MockProfileRepository repository;
   late _MockAuthRepository auth;
+  late SharedPreferences preferences;
 
-  setUp(() {
+  setUp(() async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    preferences = await SharedPreferences.getInstance();
     repository = _MockProfileRepository();
     auth = _MockAuthRepository();
   });
@@ -27,6 +34,7 @@ void main() {
         profileRepositoryProvider.overrideWithValue(repository),
         authRepositoryProvider.overrideWithValue(auth),
         accountUserProvider.overrideWithValue(account),
+        sharedPreferencesProvider.overrideWithValue(preferences),
       ],
     );
     addTearDown(container.dispose);

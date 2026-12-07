@@ -1,10 +1,13 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:khatwa/core/errors/wird_exception.dart';
+import 'package:khatwa/core/models/day_status.dart';
 import 'package:khatwa/core/storage/shared_preferences_provider.dart';
 import 'package:khatwa/data/models/daily_assignment.dart';
 import 'package:khatwa/data/repositories/wird_repository.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
+import 'package:khatwa/logic/services/group_day_store.dart';
 import 'package:khatwa/logic/services/pending_completions_store.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -50,22 +53,57 @@ class WirdView {
 /// that were made offline (PRD §7.4).
 @riverpod
 class TodayWird extends _$TodayWird {
+  bool _disposed = false;
+
   @override
   Future<WirdView> build(String groupId) async {
+    ref.onDispose(() => _disposed = true);
+
     final repository = ref.watch(wirdRepositoryProvider);
     final store = ref.watch(pendingWirdStoreProvider);
+    final cache = ref.watch(groupDayStoreProvider);
 
-    // Best effort: push anything queued while offline before reading.
+    // A cached wird paints at once; the server answer follows (PRD §15.4).
+    final cached = cache.readAssignment(groupId);
+    if (cached != null) {
+      unawaited(_refresh(groupId, repository, store, cache));
+      return WirdView(assignment: cached, pending: store.forGroup(groupId));
+    }
+    return _load(groupId, repository, store, cache);
+  }
+
+  /// Pushes any finish made offline, then reads today from the server.
+  Future<WirdView> _load(
+    String groupId,
+    WirdRepository repository,
+    PendingWirdStore store,
+    GroupDayStore cache,
+  ) async {
     await _sync(groupId, repository, store);
-
     final pending = store.forGroup(groupId);
     try {
       final assignment = await repository.fetchToday(groupId);
+      await cache.writeAssignment(groupId, assignment);
       return WirdView(assignment: assignment, pending: pending);
     } on Object {
       // Offline with a saved finish: still show it instead of an error.
       if (pending != null) return WirdView(pending: pending);
       rethrow;
+    }
+  }
+
+  /// Refreshes in the background, keeping whatever the screen already shows.
+  Future<void> _refresh(
+    String groupId,
+    WirdRepository repository,
+    PendingWirdStore store,
+    GroupDayStore cache,
+  ) async {
+    try {
+      final view = await _load(groupId, repository, store, cache);
+      if (!_disposed) state = AsyncData(view);
+    } on Object {
+      // Keep the cached view rather than replacing it with an error.
     }
   }
 
@@ -87,6 +125,8 @@ class TodayWird extends _$TodayWird {
         clientTime: clientTime,
       );
       state = AsyncData(WirdView(assignment: updated));
+      await ref.read(groupDayStoreProvider).writeAssignment(groupId, updated);
+      await _markDay(assignment.userId, DayStatus.finished);
       // Who finished changed, so the group's day view must refresh (PRD §8.3).
       ref.invalidate(groupDayProvider(groupId));
     } on WirdException {
@@ -123,8 +163,15 @@ class TodayWird extends _$TodayWird {
     if (assignment == null) return;
     final updated = await ref.read(wirdRepositoryProvider).undo(assignment.id);
     state = AsyncData(WirdView(assignment: updated));
+    await ref.read(groupDayStoreProvider).writeAssignment(groupId, updated);
+    await _markDay(assignment.userId, DayStatus.pending);
     ref.invalidate(groupDayProvider(groupId));
   }
+
+  /// Patches the cached day view so the group screen is right even before the
+  /// refresh lands (PRD §15.4).
+  Future<void> _markDay(String userId, DayStatus status) =>
+      ref.read(groupDayStoreProvider).patchDayView(groupId, userId, status);
 
   Future<void> _sync(
     String groupId,

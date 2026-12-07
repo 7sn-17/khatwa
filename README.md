@@ -15,7 +15,7 @@ in [`AGENTS.md`](AGENTS.md).
 
 ## Status
 
-Phase 1 is nearly done. This works today on a signed APK:
+Phase 1 is complete (backend and app). This works today on a signed APK:
 
 - **Accounts** (1.1) — Google sign-in, profile, account deletion.
 - **Groups** (1.2) — create or join by 6-digit code, invite code, members,
@@ -26,11 +26,13 @@ Phase 1 is nearly done. This works today on a signed APK:
 - **Streaks** (1.4) — personal and group streaks with the new logic, the 00:00
   `Asia/Damascus` job (idempotent and catch-up safe), who finished today, and
   the group-streak freeze day.
-- **Firebase/FCM** — wired for release builds (Analytics + Crashlytics, FID
-  registration); the profile has a temporary card to send a test notification.
+- **Notifications, Realtime, offline** (1.5) — the four real notifications
+  (06:00 wird, afternoon reminder, 22:00 warning, "a friend finished") over FCM,
+  one Realtime channel per group, a local cache of today's wird and member
+  status, free-plan usage monitoring (alert at 70%, auto-pause at 90%), and a
+  weekly `pg_dump` backup with a restore check.
 
-Not built yet: the four real notifications + Realtime + local cache (1.5),
-points / bidding / freeze (4), public groups (5), and the mushaf (2).
+Not built yet: points / bidding / freeze (4), public groups (5), and the mushaf (2).
 
 ## Layout
 

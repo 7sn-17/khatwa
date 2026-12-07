@@ -6,6 +6,8 @@ import 'package:khatwa/core/router/app_router.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/features/updates/presentation/update_gate.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
+import 'package:khatwa/ui/widgets/device_registrar.dart';
+import 'package:khatwa/ui/widgets/push_notifications.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Root widget: theme, localization and routing only — no business logic.
@@ -31,8 +33,13 @@ class KhatwaApp extends StatelessWidget {
         GlobalCupertinoLocalizations.delegate,
       ],
       routerConfig: appRouter,
-      builder: (context, child) =>
-          UpdateGate(child: child ?? const SizedBox.shrink()),
+      // Device registration and notifications sit above the router so they work
+      // on every screen (PRD §12).
+      builder: (context, child) => DeviceRegistrar(
+        child: PushNotifications(
+          child: UpdateGate(child: child ?? const SizedBox.shrink()),
+        ),
+      ),
     );
   }
 }

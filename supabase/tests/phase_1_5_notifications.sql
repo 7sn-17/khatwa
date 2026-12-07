@@ -1,0 +1,437 @@
+-- Phase 1.5 verification — notifications, dispatcher, usage monitoring, access
+-- (PRD §3.2.9, §12, §15.2–§15.4, §16.16).
+--
+-- Run against the linked project:
+--   psql "$DATABASE_URL" -f supabase/tests/phase_1_5_notifications.sql
+-- or paste it into the SQL editor. The final SELECT is the result: every row
+-- must have ok = true. The script creates three throwaway users, exercises the
+-- queue, works as those users (through `request.jwt.claims`, the same way
+-- PostgREST does), records each check, and removes everything it made.
+
+create temp table t_check (
+  n serial primary key,
+  name text not null,
+  ok boolean not null,
+  detail text
+);
+
+do $test$
+declare
+  ua uuid := gen_random_uuid();
+  ub uuid := gen_random_uuid();
+  uc uuid := gen_random_uuid();
+  v_group uuid;
+  v_code text;
+  v_ga uuid;
+  v_gb uuid;
+  today date := (now() at time zone 'Asia/Damascus')::date;
+  v_count integer;
+  v_pending integer;
+  v_pokes_before integer;
+  v_pokes_after integer;
+  v_token_a text := 'fid-p15-test-aaaa';
+  v_token_b text := 'fid-p15-test-bbbb';
+  v_start integer;
+  v_end integer;
+  v_friendly integer;
+  v_replayed integer;
+  v_paused boolean;
+  raised text;
+  v_assignment public.daily_assignments;
+  r record;
+begin
+  -- ============ fixtures =================================================
+  insert into auth.users (
+    id, instance_id, aud, role, email, encrypted_password,
+    email_confirmed_at, last_sign_in_at, raw_app_meta_data, raw_user_meta_data,
+    created_at, updated_at
+  )
+  values
+    (ua, '00000000-0000-0000-0000-000000000000', 'authenticated',
+     'authenticated', 'p15-a@khatwa.test', 'x', now(), now(),
+     '{"provider":"google"}', '{"full_name":"أحمد الفحص"}', now(), now()),
+    (ub, '00000000-0000-0000-0000-000000000000', 'authenticated',
+     'authenticated', 'p15-b@khatwa.test', 'x', now(), now(),
+     '{"provider":"google"}', '{"full_name":"بشار الفحص"}', now(), now()),
+    (uc, '00000000-0000-0000-0000-000000000000', 'authenticated',
+     'authenticated', 'p15-c@khatwa.test', 'x', now(), now(),
+     '{"provider":"google"}', '{"full_name":"مشرف التطبيق"}', now(), now());
+
+  select count(*) into v_count from public.profiles
+  where id in (ua, ub, uc);
+  insert into t_check (name, ok, detail)
+  values ('fixtures: three users with Google profiles', v_count = 3,
+          'profiles=' || v_count);
+
+  -- The app admin receives usage alerts (PRD §3.2.9).
+  update public.profiles set is_app_admin = true where id = uc;
+
+  -- ============ group + today's wird =====================================
+  perform set_config('request.jwt.claims',
+                     json_build_object('sub', ua)::text, true);
+  select g.id into v_group from public.create_group('مجموعة الفحص', 2) g;
+
+  perform set_config('request.jwt.claims',
+                     json_build_object('sub', ub)::text, true);
+  select invite_code into v_code from public.groups where id = v_group;
+  perform public.join_group_by_code(v_code);
+
+  select id into v_ga from public.daily_assignments
+  where group_id = v_group and user_id = ua and assignment_date = today;
+  select id into v_gb from public.daily_assignments
+  where group_id = v_group and user_id = ub and assignment_date = today;
+  insert into t_check (name, ok, detail)
+  values ('fixtures: both members have today''s wird',
+          v_ga is not null and v_gb is not null,
+          'a=' || coalesce(v_ga::text, 'null') || ' b=' ||
+          coalesce(v_gb::text, 'null'));
+
+  -- ============ 1. device registration ===================================
+  perform set_config('request.jwt.claims',
+                     json_build_object('sub', ua)::text, true);
+  perform public.register_device(v_token_a);
+  select count(*) into v_count from public.device_tokens
+  where user_id = ua and token = v_token_a;
+  insert into t_check (name, ok, detail)
+  values ('register_device stores the device for the caller', v_count = 1,
+          'rows=' || v_count);
+
+  perform set_config('request.jwt.claims',
+                     json_build_object('sub', ub)::text, true);
+  perform public.register_device(v_token_a);
+  select count(*) into v_count from public.device_tokens
+  where token = v_token_a;
+  insert into t_check (name, ok, detail)
+  values ('re-registering the same device moves it to the new user',
+          v_count = 1 and exists (
+            select 1 from public.device_tokens
+            where token = v_token_a and user_id = ub
+          ),
+          'rows=' || v_count);
+
+  begin
+    perform public.register_device('short');
+    raised := null;
+  exception when others then
+    raised := sqlerrm;
+  end;
+  insert into t_check (name, ok, detail)
+  values ('register_device rejects a bad token',
+          coalesce(raised, '') like '%invalid_token%',
+          coalesce(raised, '(no error)'));
+
+  perform public.unregister_device(v_token_a);
+  select count(*) into v_count from public.device_tokens
+  where token = v_token_a;
+  insert into t_check (name, ok, detail)
+  values ('unregister_device removes it', v_count = 0, 'rows=' || v_count);
+
+  -- ============ 2. the wird notification queue ===========================
+  select public.enqueue_wird_notifications(today) into v_count;
+  insert into t_check (name, ok, detail)
+  values ('enqueue_wird_notifications queues one row per assignment',
+          v_count = 2, 'queued=' || v_count);
+
+  select public.enqueue_wird_notifications(today) into v_count;
+  insert into t_check (name, ok, detail)
+  values ('re-running the wird enqueue adds nothing (dedupe_key)',
+          v_count = 0, 'queued=' || v_count);
+
+  select da.start_page, da.end_page into v_start, v_end
+  from public.daily_assignments da where da.id = v_gb;
+  select count(*) into v_count from public.notifications_log
+  where user_id = ub and type = 'wird' and day = today
+    and data ->> 'start_page' = v_start::text
+    and data ->> 'end_page' = v_end::text
+    and data ->> 'group_name' = 'مجموعة الفحص';
+  insert into t_check (name, ok, detail)
+  values ('the wird row carries the page range and group name',
+          v_count = 1, 'matching rows=' || v_count);
+
+  -- ============ 3. "a friend finished" ===================================
+  select count(*) into v_pokes_before from public.usage_daily
+  where day = today;
+
+  perform set_config('request.jwt.claims',
+                     json_build_object('sub', ua)::text, true);
+  select * into v_assignment from public.complete_wird(v_ga, 'p15-key-aaaaaaaa');
+  v_ga := v_assignment.id;
+
+  select count(*) into v_count from public.notifications_log
+  where group_id = v_group and type = 'friend_finished' and day = today;
+  select count(*) into v_friendly from public.notifications_log
+  where group_id = v_group and type = 'friend_finished'
+    and user_id = ub;
+  insert into t_check (name, ok, detail)
+  values ('completing queues "friend finished" for the other member',
+          v_count = 1, 'rows=' || v_count);
+  insert into t_check (name, ok, detail)
+  values ('the finisher is never notified about themselves',
+          v_friendly = 1 and not exists (
+            select 1 from public.notifications_log
+            where type = 'friend_finished' and user_id = ua
+          ),
+          'to the other member=' || v_friendly);
+  insert into t_check (name, ok, detail)
+  values ('the "friend finished" row names the finisher',
+          exists (
+            select 1 from public.notifications_log
+            where type = 'friend_finished' and user_id = ub
+              and data ->> 'name' = 'أحمد الفحص'
+          ),
+          'name carried in data');
+
+  select * into v_assignment from public.complete_wird(v_ga, 'p15-key-bbbbbbbb');
+  select count(*) into v_replayed from public.notifications_log
+  where group_id = v_group and type = 'friend_finished';
+  insert into t_check (name, ok, detail)
+  values ('a replayed completion queues nothing new',
+          v_replayed = v_count, 'rows=' || v_replayed);
+
+  select notify_pokes into v_pokes_after from public.usage_daily
+  where day = today;
+  insert into t_check (name, ok, detail)
+  values ('a completion flushed the queue (one async poke counted)',
+          coalesce(v_pokes_after, 0) > coalesce(v_pokes_before, 0),
+          'pokes ' || coalesce(v_pokes_before, 0) || ' -> ' ||
+          coalesce(v_pokes_after, 0));
+
+  -- ============ 4. prune =================================================
+  perform public.enqueue_reminder_notifications(today, 'afternoon');
+  perform public.prune_notifications();
+
+  select count(*) into v_count from public.notifications_log
+  where user_id = ua and day = today and type in ('wird', 'afternoon')
+    and status = 'skipped' and error = 'already_completed';
+  insert into t_check (name, ok, detail)
+  values ('a reminder for a member who already finished is skipped',
+          v_count >= 1, 'skipped rows=' || v_count);
+
+  perform public.enqueue_notification(
+    ub, v_group, 'wird', 'stale-probe:' || today, '{}'::jsonb, today - 1
+  );
+  perform public.prune_notifications();
+  select count(*) into v_count from public.notifications_log
+  where dedupe_key = 'stale-probe:' || today and status = 'skipped'
+    and error = 'stale_day';
+  insert into t_check (name, ok, detail)
+  values ('a row from an earlier day is dropped (nothing after midnight)',
+          v_count = 1, 'skipped rows=' || v_count);
+
+  select count(*) into v_pending from public.notifications_log
+  where user_id = ub and type = 'afternoon' and day = today
+    and status = 'pending';
+  insert into t_check (name, ok, detail)
+  values ('a still-valid reminder stays pending', v_pending = 1,
+          'pending=' || v_pending);
+
+  -- ============ 5. the dispatcher (with an injected clock) ================
+  delete from public.notifications_log where type = 'wird' and day = today;
+
+  select public.dispatch_notifications(
+           (today + time '02:00') at time zone 'Asia/Damascus'
+         ) into v_count;
+  insert into t_check (name, ok, detail)
+  values ('the dispatcher sends nothing at 02:00', v_count = 0,
+          'queued=' || v_count);
+
+  select public.dispatch_notifications(
+           (today + time '06:05') at time zone 'Asia/Damascus'
+         ) into v_count;
+  insert into t_check (name, ok, detail)
+  values ('the dispatcher queues the 06:00 wird for everyone', v_count = 2,
+          'queued=' || v_count);
+
+  select public.dispatch_notifications(
+           (today + time '07:20') at time zone 'Asia/Damascus'
+         ) into v_count;
+  insert into t_check (name, ok, detail)
+  values ('a later run does not re-queue the wird', v_count = 0,
+          'queued=' || v_count);
+
+  -- A missed 06:00 run is still caught up later that day, marked late
+  -- (PRD §16.16).
+  delete from public.notifications_log where type = 'wird' and day = today;
+  perform public.dispatch_notifications(
+    (today + time '09:30') at time zone 'Asia/Damascus'
+  );
+  select count(*) into v_count from public.notifications_log
+  where type = 'wird' and day = today and (data ->> 'late')::boolean;
+  insert into t_check (name, ok, detail)
+  values ('a catch-up run marks the wird as delayed', v_count = 2,
+          'late rows=' || v_count);
+
+  delete from public.notifications_log
+  where type in ('afternoon') and day = today;
+  select public.dispatch_notifications(
+           (today + time '16:05') at time zone 'Asia/Damascus'
+         ) into v_count;
+  select count(*) into v_pending from public.notifications_log
+  where type = 'afternoon' and day = today;
+  insert into t_check (name, ok, detail)
+  values ('the 16:00 reminder only reaches the member who has not finished',
+          v_count = 1 and v_pending = 1 and exists (
+            select 1 from public.notifications_log
+            where type = 'afternoon' and user_id = ub and day = today
+          ),
+          'queued=' || v_count);
+
+  -- ============ 6. usage monitoring (PRD §3.2.9) =========================
+  perform public.record_daily_usage(today);
+  select count(*) into v_count from public.usage_daily
+  where day = today and db_bytes > 0 and mau >= 1;
+  insert into t_check (name, ok, detail)
+  values ('record_daily_usage measures the database and its users',
+          v_count = 1, 'rows=' || v_count);
+
+  update public.usage_limits set limit_value = 1 where metric = 'db_bytes';
+  perform public.check_usage_thresholds(today);
+
+  select count(*) into v_count from public.usage_alerts
+  where day = today and metric = 'db_bytes' and threshold = 90;
+  insert into t_check (name, ok, detail)
+  values ('crossing 90% is recorded as an alert', v_count = 1,
+          'alerts=' || v_count);
+
+  select enabled into v_paused from public.feature_flags
+  where key = 'notifications_paused';
+  insert into t_check (name, ok, detail)
+  values ('90% pauses the non-essential notifications', v_paused,
+          'paused=' || v_paused);
+
+  select count(*) into v_count from public.notifications_log
+  where user_id = uc and type = 'usage_alert' and day = today;
+  insert into t_check (name, ok, detail)
+  values ('the usage alert is queued to the app admin', v_count = 1,
+          'rows=' || v_count);
+
+  perform public.dispatch_notifications(
+    (today + time '16:30') at time zone 'Asia/Damascus'
+  );
+  select count(*) into v_count from public.notifications_log
+  where day = today and status = 'skipped' and error = 'paused';
+  select count(*) into v_pending from public.notifications_log
+  where day = today and status = 'pending' and type = 'wird';
+  insert into t_check (name, ok, detail)
+  values ('while paused only the non-essential types are skipped',
+          v_count >= 1 and v_pending >= 1,
+          'paused-skipped=' || v_count || ' wird still pending=' || v_pending);
+
+  -- Put the limits and the switch back.
+  update public.usage_limits set limit_value = 524288000
+  where metric = 'db_bytes';
+  update public.feature_flags set enabled = false
+  where key = 'notifications_paused';
+  delete from public.notifications_log
+  where type = 'usage_alert' and day = today;
+  delete from public.usage_alerts where day = today;
+
+  -- ============ 7. access ================================================
+  insert into t_check (name, ok, detail)
+  values ('device tokens are not client-readable',
+          not has_table_privilege('authenticated', 'public.device_tokens',
+                                  'SELECT'),
+          'authenticated select=' ||
+          has_table_privilege('authenticated', 'public.device_tokens',
+                              'SELECT')::text);
+
+  insert into t_check (name, ok, detail)
+  values ('usage monitoring is not client-readable',
+          not has_table_privilege('authenticated', 'public.usage_daily',
+                                  'SELECT') and
+          not has_table_privilege('authenticated', 'public.feature_flags',
+                                  'SELECT'),
+          'usage_daily/feature_flags hidden');
+
+  insert into t_check (name, ok, detail)
+  values ('a member may read their own notification log',
+          has_table_privilege('authenticated', 'public.notifications_log',
+                              'SELECT') and exists (
+            select 1 from pg_policies
+            where schemaname = 'public' and tablename = 'notifications_log'
+          ),
+          'select granted + policy present');
+
+  insert into t_check (name, ok, detail)
+  values ('the send/dispatch internals are not callable by a client',
+          not has_function_privilege(
+                'authenticated', 'public.dispatch_notifications(timestamptz)',
+                'EXECUTE') and
+          not has_function_privilege('authenticated', 'public.poke_notifier()',
+                                     'EXECUTE') and
+          not has_function_privilege('authenticated',
+                                     'public.claim_notifier_slot(integer)',
+                                     'EXECUTE'),
+          'dispatch/poke/claim withheld');
+
+  insert into t_check (name, ok, detail)
+  values ('every internal RPC is hidden from anon and authenticated',
+          not exists (
+            select 1
+            from pg_proc p
+            join pg_namespace n on n.oid = p.pronamespace
+            where n.nspname = 'public'
+              and has_function_privilege('anon', p.oid, 'EXECUTE')
+          ) and not exists (
+            select 1
+            from pg_proc p
+            join pg_namespace n on n.oid = p.pronamespace
+            where n.nspname = 'public'
+              and has_function_privilege('authenticated', p.oid, 'EXECUTE')
+              and p.proname not in (
+                'my_today_assignment', 'complete_wird', 'undo_wird',
+                'update_group_pages', 'create_group', 'join_group_by_code',
+                'regenerate_invite_code', 'transfer_admin', 'leave_group',
+                'end_group', 'delete_my_account', 'group_day_view',
+                'register_device', 'unregister_device', 'is_group_member',
+                'is_group_admin', 'shares_group_with', 'can_see_assignment'
+              )
+          ),
+          'only the client API is exposed');
+
+  insert into t_check (name, ok, detail)
+  values ('the scheduled-job helpers are closed',
+          not has_function_privilege('anon', 'public.run_midnight_job()',
+                                     'EXECUTE') and
+          not has_function_privilege('authenticated',
+                                     'public.distribute_daily_wird()',
+                                     'EXECUTE') and
+          not has_function_privilege('authenticated',
+                                     'public.finalize_group_day(uuid,date,boolean)',
+                                     'EXECUTE') and
+          not has_function_privilege('authenticated',
+                                     'public.enqueue_notification(uuid,uuid,text,text,jsonb,date)',
+                                     'EXECUTE'),
+          'job internals withheld');
+
+  insert into t_check (name, ok, detail)
+  values ('the Edge Function can still claim its slot',
+          has_function_privilege('service_role',
+                                 'public.claim_notifier_slot(integer)',
+                                 'EXECUTE'),
+          'service_role granted');
+
+  insert into t_check (name, ok, detail)
+  values ('device registration is callable by a client',
+          has_function_privilege('authenticated',
+                                 'public.register_device(text,text)',
+                                 'EXECUTE') and
+          has_function_privilege('authenticated',
+                                 'public.unregister_device(text)', 'EXECUTE'),
+          'register/unregister granted');
+
+  -- ============ cleanup ==================================================
+  delete from public.notifications_log where user_id in (ua, ub, uc);
+  delete from public.groups where id = v_group;
+  delete from auth.users where id in (ua, ub, uc);
+  delete from public.job_state where job = 'notifications';
+  insert into t_check (name, ok, detail)
+  values ('cleanup removed every fixture',
+          not exists (select 1 from public.profiles
+                      where id in (ua, ub, uc)) and
+          not exists (select 1 from public.groups where id = v_group),
+          'users and group gone');
+end;
+$test$;
+
+select n, name, ok, detail from t_check order by n;

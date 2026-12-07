@@ -111,12 +111,17 @@ Strict downward dependency: **ui → logic → data**. Do not skip layers.
   `supabase/README.md`). Never hand-edit the remote schema without a migration.
 - **Firebase/FCM:** the only entry point is `lib/logic/services/`. Use the FID
   flow (`FirebaseMessaging.instance.register()` + `onRegistered`); `getToken()`
-  is deprecated in `firebase_messaging` 17. The profile token card is a
-  temporary test harness — Phase 1.5 replaces it with the real notifications.
+  is deprecated in `firebase_messaging` 17. The device registers its FID with
+  Supabase on sign-in (`DeviceRegistration` + `ui/widgets/device_registrar.dart`)
+  and the `send-notifications` Edge Function is the only thing that talks to
+  FCM; the profile card shows whether notifications are ready.
 
 ## Cloud resources (already created)
 - Supabase project `khatwa`, ref `nauuumdjpdqnqgcdtwkb`, `eu-central-1`;
   `pg_cron` + `pg_net` enabled. URL/keys go in `.env`.
+- Database backups: `tool/backup_db.sh` (weekly `pg_dump` of `public`, last 4
+  kept, off-repo) and `tool/restore_check.sh` (restore into a scratch Postgres
+  and print the core row counts) — run and verify once per the PRD §18.13 step.
 - Firebase project `khatwa-quran`; Android app `com.hasan.khatwa`
   (`lib/firebase_options.dart` reads the SDK values from `.env`; the native
   `android/app/google-services.json` is gitignored and supplied by the

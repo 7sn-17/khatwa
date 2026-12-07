@@ -25,6 +25,11 @@ lib/l10n/app_localizations*.dart
 android/app/google-services.json
 firebase-debug.log
 
+# --- Local database backups (never commit) ---
+*.dump
+*.dump.gz
+khatwa-backups/
+
 # --- Android ---
 android/.gradle/
 android/local.properties

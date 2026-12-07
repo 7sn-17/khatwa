@@ -66,6 +66,44 @@ class GroupMemberDay {
   /// The last day the group streak froze, if it ever did.
   final DateTime? groupFrozeOn;
 
+  /// A copy with a changed day status, used when a Realtime event patches the
+  /// cached view without a new request (PRD §15.3).
+  GroupMemberDay copyWith({DayStatus? status}) => GroupMemberDay(
+    userId: userId,
+    displayName: displayName,
+    avatarUrl: avatarUrl,
+    isAdmin: isAdmin,
+    personalStreak: personalStreak,
+    groupStreak: groupStreak,
+    status: status ?? this.status,
+    startPage: startPage,
+    endPage: endPage,
+    groupFrozeOn: groupFrozeOn,
+  );
+
+  /// Encodes the member for the local cache (PRD §15.4). The keys match what
+  /// [GroupMemberDay.fromJson] reads, so a cached view decodes like a fresh one.
+  Map<String, Object?> toJson() => {
+    'user_id': userId,
+    'display_name': displayName,
+    'avatar_url': avatarUrl,
+    'role': isAdmin ? 'admin' : 'member',
+    'personal_streak': personalStreak,
+    'group_streak': groupStreak,
+    'status': _statusValue,
+    'start_page': startPage,
+    'end_page': endPage,
+    'group_froze_on': groupFrozeOn?.toIso8601String(),
+  };
+
+  String? get _statusValue => switch (status) {
+    DayStatus.finished => 'completed',
+    DayStatus.pending => 'pending',
+    DayStatus.missed => 'missed',
+    DayStatus.frozen => 'frozen',
+    DayStatus.none => null,
+  };
+
   static DayStatus _status(String? raw) => switch (raw) {
     'completed' => DayStatus.finished,
     'pending' => DayStatus.pending,

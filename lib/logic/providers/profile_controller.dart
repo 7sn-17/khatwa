@@ -1,5 +1,7 @@
 import 'package:khatwa/data/models/profile.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
+import 'package:khatwa/logic/providers/group_provider.dart';
+import 'package:khatwa/logic/providers/notification_provider.dart';
 import 'package:khatwa/logic/providers/profile_provider.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -41,9 +43,32 @@ class ProfileController extends _$ProfileController {
   }
 
   /// Signs the user out.
-  Future<void> signOut() => ref.read(authRepositoryProvider).signOut();
+  ///
+  /// First forgets this device's notification registration, so the account
+  /// stops reaching it, and clears the local caches so the next account does not
+  /// see them (PRD §12.5, §15.4). Signing out must work offline too.
+  Future<void> signOut() async {
+    final tokens = ref.read(deviceTokenStoreProvider);
+    final token = tokens.read();
+    if (token != null) {
+      try {
+        await ref.read(notificationRepositoryProvider).unregisterDevice(token);
+      } on Object {
+        // Best effort: never block signing out.
+      }
+      await tokens.clear();
+    }
+    await ref.read(groupDayStoreProvider).clear();
+    await ref.read(authRepositoryProvider).signOut();
+  }
 
   /// Deletes the account server-side and clears the session (PRD §5.3).
-  Future<void> deleteAccount() =>
-      ref.read(authRepositoryProvider).deleteAccount();
+  ///
+  /// Also clears the local notification registration and caches so nothing of
+  /// this account is left on the device.
+  Future<void> deleteAccount() async {
+    await ref.read(authRepositoryProvider).deleteAccount();
+    await ref.read(deviceTokenStoreProvider).clear();
+    await ref.read(groupDayStoreProvider).clear();
+  }
 }

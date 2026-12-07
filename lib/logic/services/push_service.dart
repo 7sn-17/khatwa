@@ -3,10 +3,10 @@ import 'package:khatwa/core/models/push_message.dart';
 
 /// Firebase Cloud Messaging glue (PRD §12).
 ///
-/// Minimal for now: the notification permission, the device registration id,
-/// and the messages that arrive while the app is in the foreground. Registering
-/// with the server and the four real messages arrive with the rest of
-/// Phase 1.5.
+/// It owns the notification permission, the device registration id, the
+/// messages that arrive while the app is open, and the notification the user
+/// taps. Registering the id with the server and reacting to the messages lives
+/// in the logic layer, so this stays a thin, testable wrapper.
 class PushService {
   /// Asks for the notification permission (Android 13+). Returns whether it is
   /// granted. Never throws, so a device without Firebase is not fatal.
@@ -24,9 +24,10 @@ class PushService {
   /// This device's registration id for FCM, or null when Firebase is off.
   ///
   /// Modern FCM registers an app instance by its Firebase Installation ID
-  /// (FID), and the console's test-message field accepts it. The `onRegistered`
-  /// event must be listened to before `register()` or it can be missed, and the
-  /// manifest needs `firebase_messaging_installation_id_enabled` (see
+  /// (FID), and the server stores that id to address the device. The
+  /// `onRegistered` event must be listened to before `register()` or it can be
+  /// missed, and the manifest needs
+  /// `firebase_messaging_installation_id_enabled` (see
   /// `tool/patch_android_release.py`).
   Future<String?> registrationId() async {
     try {
@@ -48,7 +49,22 @@ class PushService {
   Stream<PushMessage> get foregroundMessages =>
       FirebaseMessaging.onMessage.map(toMessage);
 
-  /// Maps a raw message to the plain model the UI uses.
+  /// Messages the user tapped while the app was in the background.
+  Stream<PushMessage> get openedMessages =>
+      FirebaseMessaging.onMessageOpenedApp.map(toMessage);
+
+  /// The message that launched the app from a terminated state, if any, so a
+  /// tap still opens the right screen on a cold start.
+  Future<PushMessage?> initialMessage() async {
+    try {
+      final message = await FirebaseMessaging.instance.getInitialMessage();
+      return message == null ? null : toMessage(message);
+    } on Object {
+      return null;
+    }
+  }
+
+  /// Maps a raw message to the plain model the app uses.
   static PushMessage toMessage(RemoteMessage message) =>
       fromParts(notification: message.notification, data: message.data);
 
@@ -60,7 +76,12 @@ class PushService {
   }) => PushMessage(
     title: notification?.title ?? _string(data['title']),
     body: notification?.body ?? _string(data['body']),
+    data: _stringMap(data),
   );
 
   static String? _string(Object? value) => value is String ? value : null;
+
+  static Map<String, String> _stringMap(Map<String, dynamic> data) => {
+    for (final entry in data.entries) entry.key: '${entry.value}',
+  };
 }

@@ -1,0 +1,70 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:khatwa/core/models/push_message.dart';
+import 'package:khatwa/core/router/app_router.dart';
+import 'package:khatwa/l10n/app_localizations.dart';
+import 'package:khatwa/logic/providers/push_provider.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// App-wide notification handling (PRD §12).
+///
+/// A message that arrives while the app is open is not shown by the system, so
+/// it is shown as a snackbar here; tapping a notification (from the background
+/// or a cold start) opens the group's wird. Watched from the app root, so it
+/// works on every screen.
+class PushNotifications extends ConsumerStatefulWidget {
+  /// Wraps [child] with notification handling.
+  const PushNotifications({required this.child, super.key});
+
+  /// The rest of the app.
+  final Widget child;
+
+  @override
+  ConsumerState<PushNotifications> createState() => _PushNotificationsState();
+}
+
+class _PushNotificationsState extends ConsumerState<PushNotifications> {
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_openLaunchMessage());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen(foregroundMessagesProvider, (previous, next) {
+      final message = next.value;
+      if (message != null) _show(message);
+    });
+    ref.listen(openedMessagesProvider, (previous, next) {
+      final message = next.value;
+      if (message != null) _open(message);
+    });
+    return widget.child;
+  }
+
+  /// A tap on a notification that launched the app from a stopped state.
+  Future<void> _openLaunchMessage() async {
+    final message = await ref.read(pushServiceProvider).initialMessage();
+    if (message == null || !mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _open(message));
+  }
+
+  void _open(PushMessage message) {
+    final groupId = message.groupId;
+    if (groupId == null) return;
+    appRouter.go('/groups/$groupId/wird');
+  }
+
+  void _show(PushMessage message) {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (messenger == null) return;
+    final text = message.text.isEmpty
+        ? AppLocalizations.of(context).pushMessageReceived
+        : message.text;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+  }
+}

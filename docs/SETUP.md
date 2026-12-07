@@ -68,13 +68,27 @@ loudly** when `google-services.json` is missing (pass `--skip-keystore` for
 local debug builds, where it stays optional). Firebase runtime config comes from
 `.env` via `lib/firebase_options.dart`.
 
-**Test a notification (temporary):** the app asks for the notification
-permission at startup and the profile screen shows the device's FCM
-registration id — a Firebase Installation ID (FID) — with a copy button and a
-re-request button. Paste it into *Firebase console → Messaging → Send test
-message* (that field accepts an FID or a registration token) to confirm
-delivery; a message that arrives while the app is open shows as a snackbar. The
-four real messages are Phase 1.5.
+**Notifications (FCM):** the app asks for the permission at startup, registers
+this device's Firebase Installation ID (FID) with Supabase on sign-in, and
+forgets it on sign-out; the profile shows whether notifications are ready with
+an Enable button. A message that arrives while the app is open shows as a
+snackbar, and tapping one opens that group's wird.
+
+The four messages (06:00 wird, afternoon reminder, 22:00 warning, "a friend
+finished") are queued by the database and sent by the `send-notifications` Edge
+Function over FCM HTTP v1. The function needs the Firebase service-account JSON
+as a secret (manual, once) — keep it out of the repo:
+
+```bash
+supabase secrets set --project-ref nauuumdjpdqnqgcdtwkb \
+  FIREBASE_SERVICE_ACCOUNT="$(cat /path/to/khatwa-quran-service-account.json)"
+```
+
+or paste it in the dashboard (Edge Functions → `send-notifications` → Secrets).
+Until it is set the function reports `not_configured` and leaves the queue
+untouched, so nothing is lost. The client still needs `google-services.json`
+locally (and the `GOOGLE_SERVICES_JSON` secret for releases) to register with
+FCM.
 
 `tool/patch_android_release.py` also adds the `INTERNET` and
 `POST_NOTIFICATIONS` permissions to the release manifest. The Flutter template
@@ -128,7 +142,14 @@ Common errors:
 - Leaderboards are precomputed; never compute them on read.
 - No `SELECT *`; paginate long lists; cache in the app.
 - Record daily usage; alert at 70% and 90% of any free-plan limit.
-- Weekly `pg_dump` backup kept off-Supabase; keep the last 4 and test a restore.
+- Weekly `pg_dump` backup kept off-Supabase; keep the last 4 and test a restore:
+  - `SUPABASE_DB_URL='postgresql://...' tool/backup_db.sh` dumps the `public`
+    schema (gzipped) under `~/khatwa-backups` and prunes all but the last 4.
+    The connection string is the Supabase "Direct connection" string; put it in
+    the environment, never in the repo.
+  - `SCRATCH_DB_URL='postgresql://localhost/khatwa_restore' tool/restore_check.sh`
+    restores the newest dump into a scratch Postgres and prints the core row
+    counts, so the restore is verified before it is ever needed (PRD §18.13).
 
 ## 5. CI
 

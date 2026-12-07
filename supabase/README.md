@@ -11,6 +11,10 @@ Crashlytics only; never Firestore, never Firebase Auth.
   deployed.
 - `functions/delete-account/` — the Edge Function that deletes a user's account
   (transfers admin first). Deployed to Supabase.
+- `functions/send-notifications/` — the only thing that talks to Firebase: it
+  drains the `notifications_log` queue over FCM HTTP v1. Deployed to Supabase.
+- `tests/` — SQL verification scripts (`phase_1_5_*`) runnable with the Supabase
+  MCP `execute_sql` tool or `psql`.
 
 ## Applying changes
 
@@ -88,5 +92,57 @@ Migration `*_phase_1_4_streaks.sql` adds:
 
 The completion triggers also refresh the streaks, so a personal streak reacts at
 once; the midnight job remains the authority.
+
+## Phase 1.5 — notifications, Realtime, free-tier monitoring
+
+Migrations `*_phase_1_5_notifications.sql` and
+`*_phase_1_5_function_privileges.sql` add the notification queue, the free-plan
+monitor, Realtime, and the hardening of the function surface:
+
+- `notifications_log` — one queued row per notification (`wird`, `afternoon`,
+  `warning`, `friend_finished`, `usage_alert`), keyed by a `dedupe_key` so each
+  is sent once, carrying the Damascus `day` so nothing goes out after midnight
+  (PRD §12.5).
+- `device_tokens` — the device registrations (Firebase Installation ids).
+  Private: writable only through `register_device` / `unregister_device`.
+- `usage_daily`, `usage_limits`, `usage_alerts`, `feature_flags`, `notify_state`
+  — the free-plan monitor: a snapshot a day, an alert at 70%, and an automatic
+  pause of the non-essential notifications at 90%
+  (`feature_flags.notifications_paused`, PRD §3.2.9).
+- Queue writers (`enqueue_wird_notifications`, `enqueue_reminder_notifications`,
+  `enqueue_friend_finished`, `enqueue_usage_alert`) are cheap single statements.
+  The only thing that sends is the `send-notifications` Edge Function, drained by
+  one async `poke_notifier()` per completion and by the dispatcher below.
+- `dispatch_notifications()` — the recurring job `khatwa_notify_dispatch`
+  (`5,20,35,50 * * * *`) queues the 06:00 wird, the 16:00 afternoon reminder and
+  the 22:00 last warning, and catches up a missed run later the same day
+  (PRD §16.16).
+- Realtime: `daily_assignments` joins the `supabase_realtime` publication with
+  `replica identity full`, so one channel per group (`group:{group_id}`) receives
+  an event when a member finishes or undoes — never a poll (PRD §15.3).
+- `phase_1_5_function_privileges` makes the `public` function surface private by
+  default and grants EXECUTE to `authenticated` only for the API the app calls
+  (PRD §15.5).
+
+The `send-notifications` Edge Function implements FCM HTTP v1 and leaves the
+queue untouched (`not_configured`) until the `FIREBASE_SERVICE_ACCOUNT` secret
+is configured, so nothing is lost while it is being set up.
+
+### Verification
+
+- `supabase/tests/phase_1_5_notifications.sql` — the queue, the dispatcher, the
+  usage thresholds and the access rules (all rows must be `ok = true`).
+- `supabase/tests/phase_1_5_backup_roundtrip.sql` — a restore smoke test: it
+  copies every core table into a scratch schema and back, proving the data is
+  self-contained.
+
+### Backups (PRD §3.3, §18.13)
+
+- `tool/backup_db.sh` — a weekly plain `pg_dump` of the `public` schema, gzipped,
+  keeping the last 4 copies (outside the repo).
+- `tool/restore_check.sh` — restores the newest dump into a scratch Postgres and
+  prints the row counts of the core tables.
+
+See `docs/SETUP.md` §4 for how to run them.
 
 

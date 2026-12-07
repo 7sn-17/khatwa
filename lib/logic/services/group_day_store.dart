@@ -1,0 +1,93 @@
+import 'dart:convert';
+
+import 'package:khatwa/core/models/day_status.dart';
+import 'package:khatwa/data/models/daily_assignment.dart';
+import 'package:khatwa/data/models/group_member_day.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// The local cache the PRD asks for (PRD §15.4).
+///
+/// Today's wird and the group's day view are kept on the device and read when a
+/// screen opens, so showing a screen never waits on a request. They are
+/// refreshed when a Realtime event arrives or when the app is opened — and only
+/// then.
+class GroupDayStore {
+  /// Creates a store over the app's preferences.
+  GroupDayStore(this._preferences);
+
+  final SharedPreferences _preferences;
+
+  static const String _dayPrefix = 'cache_day_view_v1:';
+  static const String _wirdPrefix = 'cache_today_wird_v1:';
+
+  /// The cached day view for [groupId], or null when there is none.
+  List<GroupMemberDay>? readDayView(String groupId) {
+    final raw = _preferences.getString('$_dayPrefix$groupId');
+    if (raw == null) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return null;
+      return [
+        for (final row in decoded)
+          GroupMemberDay.fromJson(row as Map<String, dynamic>),
+      ];
+    } on Object {
+      return null;
+    }
+  }
+
+  /// Replaces the cached day view.
+  Future<void> writeDayView(String groupId, List<GroupMemberDay> members) =>
+      _preferences.setString(
+        '$_dayPrefix$groupId',
+        jsonEncode([for (final member in members) member.toJson()]),
+      );
+
+  /// Applies one member's new status to the cached day view and returns the
+  /// result, so a Realtime event needs no request (PRD §15.3, §15.4).
+  Future<List<GroupMemberDay>> patchDayView(
+    String groupId,
+    String userId,
+    DayStatus status,
+  ) async {
+    final current = readDayView(groupId);
+    if (current == null) return const <GroupMemberDay>[];
+    final patched = [
+      for (final member in current)
+        if (member.userId == userId)
+          member.copyWith(status: status)
+        else
+          member,
+    ];
+    await writeDayView(groupId, patched);
+    return patched;
+  }
+
+  /// Today's wird for [groupId], or null when it is not cached.
+  DailyAssignment? readAssignment(String groupId) {
+    final raw = _preferences.getString('$_wirdPrefix$groupId');
+    if (raw == null) return null;
+    try {
+      return DailyAssignment.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+    } on Object {
+      return null;
+    }
+  }
+
+  /// Replaces the cached wird; null clears it.
+  Future<void> writeAssignment(String groupId, DailyAssignment? assignment) {
+    final key = '$_wirdPrefix$groupId';
+    if (assignment == null) return _preferences.remove(key);
+    return _preferences.setString(key, jsonEncode(assignment.toJson()));
+  }
+
+  /// Forgets everything cached, so the next account does not see the previous
+  /// one's groups.
+  Future<void> clear() async {
+    for (final key in _preferences.getKeys().toList()) {
+      if (key.startsWith(_dayPrefix) || key.startsWith(_wirdPrefix)) {
+        await _preferences.remove(key);
+      }
+    }
+  }
+}

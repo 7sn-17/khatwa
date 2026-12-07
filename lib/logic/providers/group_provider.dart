@@ -1,6 +1,13 @@
+import 'dart:async';
+
+import 'package:khatwa/core/models/group_assignment_change.dart';
+import 'package:khatwa/core/storage/shared_preferences_provider.dart';
 import 'package:khatwa/data/models/group.dart';
 import 'package:khatwa/data/models/group_member_day.dart';
+import 'package:khatwa/data/repositories/group_realtime_repository.dart';
 import 'package:khatwa/data/repositories/group_repository.dart';
+import 'package:khatwa/logic/providers/push_provider.dart';
+import 'package:khatwa/logic/services/group_day_store.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'group_provider.g.dart';
@@ -8,6 +15,22 @@ part 'group_provider.g.dart';
 /// The group repository.
 @riverpod
 GroupRepository groupRepository(Ref ref) => GroupRepository();
+
+/// Supabase Realtime for the group screens (PRD §15.3).
+@riverpod
+GroupRealtimeRepository groupRealtimeRepository(Ref ref) =>
+    GroupRealtimeRepository();
+
+/// The local cache for the day view and today's wird (PRD §15.4).
+@riverpod
+GroupDayStore groupDayStore(Ref ref) =>
+    GroupDayStore(ref.watch(sharedPreferencesProvider));
+
+/// The group's assignment changes, pushed from the server: one channel per
+/// group and no polling (PRD §15.3).
+@riverpod
+Stream<GroupAssignmentChange> groupAssignmentChanges(Ref ref, String groupId) =>
+    ref.watch(groupRealtimeRepositoryProvider).watch(groupId);
 
 /// The signed-in user's active groups, plus the actions that change them.
 @riverpod
@@ -39,6 +62,7 @@ class MyGroups extends _$MyGroups {
     await ref
         .read(groupRepositoryProvider)
         .leaveGroup(groupId, successor: successor);
+    await ref.read(groupDayStoreProvider).writeDayView(groupId, const []);
     ref
       ..invalidate(groupProvider(groupId))
       ..invalidate(groupDayProvider(groupId));
@@ -90,6 +114,70 @@ Future<Group?> group(Ref ref, String groupId) =>
     ref.watch(groupRepositoryProvider).fetchGroup(groupId);
 
 /// A group's members for today: who finished, and the streak counts (PRD §8.3).
+///
+/// Served from the local cache first (PRD §15.4) and refreshed in the
+/// background, then kept in step by Realtime: when the server says a member
+/// finished, the view is patched at once and one coalesced refresh follows for
+/// the streak numbers (PRD §15.3). No polling.
 @riverpod
-Future<List<GroupMemberDay>> groupDay(Ref ref, String groupId) =>
-    ref.watch(groupRepositoryProvider).fetchDayView(groupId);
+class GroupDay extends _$GroupDay {
+  Timer? _refreshTimer;
+  bool _disposed = false;
+
+  @override
+  Future<List<GroupMemberDay>> build(String groupId) async {
+    ref.onDispose(() {
+      _disposed = true;
+      _refreshTimer?.cancel();
+    });
+
+    // One channel per group; the event carries the row that changed.
+    ref.listen(groupAssignmentChangesProvider(groupId), (previous, next) {
+      final change = next.value;
+      if (change == null) return;
+      unawaited(_apply(change));
+    });
+
+    // A foreground notification about this group means the same thing.
+    ref.listen(foregroundMessagesProvider, (previous, next) {
+      if (next.value?.groupId == groupId) unawaited(_refresh());
+    });
+
+    final cached = ref.watch(groupDayStoreProvider).readDayView(groupId);
+    if (cached != null) {
+      unawaited(_refresh());
+      return cached;
+    }
+    return _fetch();
+  }
+
+  /// Patches the view and the cache from a Realtime event, then coalesces one
+  /// refresh so the streak numbers catch up.
+  Future<void> _apply(GroupAssignmentChange change) async {
+    final patched = await ref
+        .read(groupDayStoreProvider)
+        .patchDayView(groupId, change.userId, change.status);
+    if (patched.isNotEmpty && !_disposed) state = AsyncData(patched);
+    _refreshTimer?.cancel();
+    _refreshTimer = Timer(const Duration(seconds: 2), () {
+      unawaited(_refresh());
+    });
+  }
+
+  Future<List<GroupMemberDay>> _fetch() async {
+    final members = await ref
+        .read(groupRepositoryProvider)
+        .fetchDayView(groupId);
+    await ref.read(groupDayStoreProvider).writeDayView(groupId, members);
+    return members;
+  }
+
+  Future<void> _refresh() async {
+    try {
+      final members = await _fetch();
+      if (!_disposed) state = AsyncData(members);
+    } on Object {
+      // Offline: the cached view is better than an error.
+    }
+  }
+}

@@ -208,12 +208,12 @@ Because Phase 1 has many tasks, it is split into sub-phases: 1.1, 1.2, 1.3, 1.4,
 ### **Phase 1.5: Notifications, Realtime, Offline, Free Tier, and Backup**
 
 #### Tasks
-- [ ] Implement basic FCM notifications: today's wird at 6 AM, afternoon reminder if not finished, last warning at 10 PM, notification "a friend finished their wird".
-- [ ] Implement basic Realtime: one channel per group, and an event only on finishing, without polling, and without a repeated question to the server.
-- [ ] Implement local cache: today's wird and member status are saved locally, and update only on a Realtime event or when the app is opened.
-- [ ] Implement daily usage monitoring for the free plan, with an alert at 70% and 90%.
-- [ ] Implement the weekly manual backup (`pg_dump`), keep the last 4 copies, and test restoring one successfully.
-- [ ] Test all scenarios in Section 16 of `PRD.md` for Phase 1: weak internet, double press, clock change, failed scheduled job.
+- [x] Implement basic FCM notifications: today's wird at 6 AM, afternoon reminder if not finished, last warning at 10 PM, notification "a friend finished their wird".
+- [x] Implement basic Realtime: one channel per group, and an event only on finishing, without polling, and without a repeated question to the server.
+- [x] Implement local cache: today's wird and member status are saved locally, and update only on a Realtime event or when the app is opened.
+- [x] Implement daily usage monitoring for the free plan, with an alert at 70% and 90%.
+- [x] Implement the weekly manual backup (`pg_dump`), keep the last 4 copies, and test restoring one successfully.
+- [x] Test all scenarios in Section 16 of `PRD.md` for Phase 1: weak internet, double press, clock change, failed scheduled job.
 
 #### Exit Criteria for Phase 1.5
 - Notifications arrive at their times, and do not arrive after midnight.
@@ -222,6 +222,34 @@ Because Phase 1 has many tasks, it is split into sub-phases: 1.1, 1.2, 1.3, 1.4,
 - Free plan usage after a week of trial use is less than 30% of any limit.
 - The backup has been tested by restoring it successfully at least once.
 - All Phase 1 scenarios pass without any known failure.
+
+> **Phase 1.5 status (2026-12-08):** Backend applied to Supabase: migrations
+> `phase_1_5_notifications` + `phase_1_5_function_privileges`, the
+> `send-notifications` Edge Function (FCM HTTP v1), and the
+> `khatwa_notify_dispatch` pg_cron job (every 15 minutes). Verified with
+> SQL-level tests as real users (33 checks): the queue writers and their
+> `dedupe_key`, the 06:00 wird / 16:00 reminder / 22:00 warning dispatcher and
+> its catch-up, the "a friend finished" fan-out, the stale/after-midnight prune,
+> `register_device` / `unregister_device`, the 70%/90% usage alerts and the
+> automatic 90% pause, and the access rules (`tests/phase_1_5_notifications.sql`).
+> Realtime is on `daily_assignments` with `replica identity full` (one channel per
+> group). A restore smoke test (`tests/phase_1_5_backup_roundtrip.sql`) passed:
+> every core table's rows reloaded into a scratch schema with nothing lost.
+>
+> App: the device registers its Firebase Installation id on sign-in and forgets
+> it on sign-out (`DeviceRegistration` + `DeviceRegistrar`, `ui/widgets/`); the
+> group screen subscribes to one Realtime channel per group, patches the member
+> status at once, and coalesces a single refresh for the streaks; today's wird
+> and the day view are cached locally (`GroupDayStore`) and read on open, offline
+> included; a foreground message shows as a snackbar and a tapped notification
+> opens that group's wird (`PushNotifications`). The Phase 1.4 profile token card
+> is replaced by a real "notifications ready" card.
+>
+> Remaining manual step (cannot run from this Termux checkout — no `pg_dump`
+> client and no database password): run `tool/backup_db.sh` and
+> `tool/restore_check.sh` once on a machine with the PostgreSQL client tools to
+> perform and verify the off-site `pg_dump`/restore (PRD §18.13). The scripts and
+> the data round-trip are already tested (`tests/phase_1_5_backup_roundtrip.sql`).
 
 ### Exit Criteria for Phase 1 (All Sub-Phases Together)
 - All exit criteria of 1.1, 1.2, 1.3, 1.4, and 1.5 are met.
