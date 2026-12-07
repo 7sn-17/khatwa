@@ -112,8 +112,7 @@ jobs:
                      FIREBASE_MESSAGING_SENDER_ID FIREBASE_PROJECT_ID \
                      FIREBASE_STORAGE_BUCKET; do
             if ! grep -qE "^${key}=.+" .env; then
-              echo "::error::.env is missing a value for ${key}; a release needs Firebase (FCM/Analytics/Crashlytics)"
-              status=1
+              echo "::warning::.env has no ${key}; it will be filled from google-services.json"
             fi
           done
           exit "$status"
@@ -160,6 +159,27 @@ jobs:
           env_project="$(grep -E '^FIREBASE_PROJECT_ID=' .env | cut -d= -f2- || true)"
           env_app="$(grep -E '^FIREBASE_APP_ID=' .env | cut -d= -f2- || true)"
           env_key="$(grep -E '^FIREBASE_API_KEY=' .env | cut -d= -f2- || true)"
+
+          # Fill anything `.env` is missing straight from the native config, so
+          # the Dart side and google-services.json cannot end up disagreeing (a
+          # silent Firebase misconfig is what hung the app at the splash before).
+          fill() {
+            key="$1"; value="$2"
+            if [ -n "$value" ] && ! grep -qE "^${key}=.+" .env; then
+              printf '%s=%s\n' "$key" "$value" >> .env
+              echo "filled ${key} from google-services.json"
+            fi
+          }
+          fill FIREBASE_PROJECT_ID "$json_project"
+          fill FIREBASE_MESSAGING_SENDER_ID \
+            "$(jq -r '.project_info.project_number // empty' android/app/google-services.json)"
+          fill FIREBASE_STORAGE_BUCKET \
+            "$(jq -r '.project_info.storage_bucket // empty' android/app/google-services.json)"
+          fill FIREBASE_APP_ID "$json_app"
+          fill FIREBASE_API_KEY "$json_key"
+          env_project="${env_project:-$json_project}"
+          env_app="${env_app:-$json_app}"
+          env_key="${env_key:-$json_key}"
 
           status=0
           if [ "$json_project" != "$env_project" ]; then
