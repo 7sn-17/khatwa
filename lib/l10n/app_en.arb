@@ -108,6 +108,8 @@
   "errorGeneric": "Something went wrong. Try again.",
   "startupErrorTitle": "Khatwa could not start",
   "startupErrorBody": "Something failed while starting the app. Copy the details below and send them to the developer.",
+  "startupWarnTitle": "Some services could not start",
+  "startupWarnBody": "The app still works, but some optional services did not start. Details:",
   "startupRetry": "Retry",
   "startupCopy": "Copy details",
   "startupCopied": "Details copied",

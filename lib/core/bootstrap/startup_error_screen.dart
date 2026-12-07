@@ -84,6 +84,10 @@ class _StartupErrorView extends StatelessWidget {
     final theme = Theme.of(context);
     final details = failures.map((failure) => failure.describe()).join('\n\n');
 
+    // When the app can continue, only optional services failed: say so instead
+    // of implying the app is unusable.
+    final isWarning = onContinue != null;
+
     return Scaffold(
       body: SafeArea(
         child: SingleChildScrollView(
@@ -92,19 +96,21 @@ class _StartupErrorView extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Icon(
-                Icons.error_outline,
+                isWarning ? Icons.info_outline : Icons.error_outline,
                 size: 40,
-                color: theme.colorScheme.error,
+                color: isWarning
+                    ? theme.colorScheme.primary
+                    : theme.colorScheme.error,
               ),
               const SizedBox(height: 16),
               Text(
-                l10n.startupErrorTitle,
+                isWarning ? l10n.startupWarnTitle : l10n.startupErrorTitle,
                 style: theme.textTheme.titleLarge,
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 8),
               Text(
-                l10n.startupErrorBody,
+                isWarning ? l10n.startupWarnBody : l10n.startupErrorBody,
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
