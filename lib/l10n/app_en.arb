@@ -7,5 +7,18 @@
   "wirdTitle": "Today's wird",
   "markWirdDone": "I finished my wird",
   "profileTitle": "Profile",
-  "signOut": "Sign out"
+  "signOut": "Sign out",
+  "updateTitle": "Update available",
+  "updateAvailable": "Version {version} is available.",
+  "@updateAvailable": {
+    "placeholders": {
+      "version": {}
+    }
+  },
+  "updateWhatsNew": "What's new",
+  "updateNoNotes": "No release notes provided.",
+  "updateNow": "Update now",
+  "updateLater": "Later",
+  "updateSkip": "Skip this version",
+  "updateLaunchFailed": "Couldn't open the update link."
 }

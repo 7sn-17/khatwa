@@ -37,7 +37,8 @@ flutter run
 ```
 
 See [`docs/SETUP.md`](docs/SETUP.md) for the cloud projects, Google sign-in,
-FCM and signing steps.
+FCM and signing steps, and [`docs/RELEASING.md`](docs/RELEASING.md) for the
+automated APK release and in-app update flow.
 
 ## Checks (same as CI)
 

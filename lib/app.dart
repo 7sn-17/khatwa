@@ -4,6 +4,7 @@ import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
 import 'package:khatwa/core/router/app_router.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
+import 'package:khatwa/features/updates/presentation/update_gate.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -30,6 +31,8 @@ class KhatwaApp extends StatelessWidget {
         GlobalCupertinoLocalizations.delegate,
       ],
       routerConfig: appRouter,
+      builder: (context, child) =>
+          UpdateGate(child: child ?? const SizedBox.shrink()),
     );
   }
 }

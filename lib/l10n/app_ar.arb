@@ -7,5 +7,13 @@
   "wirdTitle": "وِرد اليوم",
   "markWirdDone": "أنهيت وِردي",
   "profileTitle": "الملف الشخصي",
-  "signOut": "تسجيل الخروج"
+  "signOut": "تسجيل الخروج",
+  "updateTitle": "يتوفر تحديث",
+  "updateAvailable": "يتوفر الإصدار {version}.",
+  "updateWhatsNew": "الجديد",
+  "updateNoNotes": "لا توجد ملاحظات لهذا الإصدار.",
+  "updateNow": "تحديث الآن",
+  "updateLater": "لاحقًا",
+  "updateSkip": "تخطَّ هذا الإصدار",
+  "updateLaunchFailed": "تعذّر فتح رابط التحديث."
 }

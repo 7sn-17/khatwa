@@ -39,6 +39,21 @@ Generated `*.g.dart` / `*.freezed.dart` are gitignored — rerun `build_runner`
 after changing models or `@riverpod` providers. CI =
 `.github/workflows/ci.yml` (format → pub get → build_runner → analyze → test).
 
+## Releases & in-app updates
+- Bump `version: X.Y.Z+N` in `pubspec.yaml` before every release (`N` must
+  increase; the updater compares semantic version, then `N`).
+- Write Arabic notes in `release_notes/ar.txt`.
+- Tag `vX.Y.Z` (or run the **Release APK** workflow manually) →
+  `.github/workflows/release.yml` builds a signed arm64 `Khatwa.apk` +
+  `update.json` and publishes a GitHub Release. Needs the `ENV_FILE` and
+  `ANDROID_*` secrets (already configured).
+- In-app updater lives in `lib/features/updates/` (domain → data → application →
+  presentation). Waterfall: GitHub Releases API → Atom feed; 60-minute cooldown
+  + ETag; compares semantic version then Android `versionCode`; "Update now"
+  opens the APK in the browser (no silent install). See `docs/RELEASING.md`.
+- Versioning *is* the update trigger: a commit without a version bump does not
+  produce a newer update.
+
 ## Confidentiality (never commit)
 This is a **public** repo. Only client-safe code and docs belong here. Never
 commit: `.env` or real keys, the Supabase `service_role` key, Firebase

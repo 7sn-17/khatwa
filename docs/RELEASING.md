@@ -1,0 +1,89 @@
+# Releasing Khatwa
+
+Releases are fully automated: push a `vX.Y.Z` tag (or run the workflow
+manually) and GitHub Actions builds a signed APK, writes the update manifest,
+and publishes a GitHub Release.
+
+## 1. Bump the version
+
+Edit `pubspec.yaml`:
+
+```yaml
+version: 0.1.1+2
+```
+
+- `X.Y.Z` is the marketing version shown in the update dialog.
+- `+N` is the Android `versionCode`. **It must increase** for every release; the
+  in-app updater falls back to it when the marketing version is unchanged.
+- A commit without a version bump does **not** create a newer update.
+
+## 2. Write the release notes
+
+Edit `release_notes/ar.txt` (Arabic). It becomes both the GitHub release body and
+the `notes` field of `update.json`, which the in-app dialog shows.
+
+## 3. Tag and push
+
+```bash
+git checkout main
+git merge --ff-only dev
+git push origin main
+git tag v0.1.1
+git push origin v0.1.1
+```
+
+Or run it manually (uses the `pubspec.yaml` version):
+
+```bash
+gh workflow run release.yml --repo 7sn-17/khatwa
+```
+
+## 4. What CI does
+
+`.github/workflows/release.yml`:
+
+1. writes `.env` from the `ENV_FILE` secret,
+2. resolves deps and runs `build_runner`,
+3. generates `android/` with `flutter create`,
+4. runs `tool/patch_android_release.py` to set `minSdk = 24`, wire the release
+   signing config, register the Google OAuth deep link and the Arabic app label,
+5. builds `flutter build apk --release --split-per-abi --target-platform
+   android-arm64`,
+6. renames the APK to `Khatwa.apk` and verifies its certificate matches the
+   keystore,
+7. writes `update.json`, uploads the build artifact, and publishes the GitHub
+   Release with both files.
+
+Required repository secrets: `ENV_FILE`, `ANDROID_KEYSTORE_BASE64`,
+`ANDROID_STORE_PASSWORD`, `ANDROID_KEY_PASSWORD`, `ANDROID_KEY_ALIAS`.
+
+## 5. How the in-app updater works
+
+`lib/features/updates/`:
+
+- **domain/update_manifest.dart** — `AppVersion` (semantic + build), tolerant
+  `UpdateManifest` parsing.
+- **data/update_repository.dart** — waterfall: GitHub Releases API (conditional
+  `If-None-Match`) → GitHub Atom feed when the API fails (e.g. rate limited).
+  Only `https` APK URLs are accepted.
+- **application/update_controller.dart** — Riverpod controller: 60-minute
+  cooldown, ETag persistence, skip-version, forced manual check.
+- **presentation/** — `UpdateGate` runs a silent check after first frame and on
+  resume; `update_dialog.dart` shows the version, notes and actions.
+
+Behaviour:
+
+- Background checks are silent; a failed background check never shows an error
+  and retries on the next resume.
+- A manual check (from Settings, once added) bypasses the cooldown and reports
+  failures honestly.
+- The dialog offers **Update now** (opens the APK URL in the browser; Android
+  shows the install confirmation), **Later**, and **Skip this version**.
+- Release notes are decoded as explicit UTF-8 so Arabic is never corrupted.
+
+## 6. Back up the keystore
+
+The upload keystore lives outside the repo at `~/keys/khatwa/khatwa-upload.jks`;
+its base64 copy is the `ANDROID_KEYSTORE_BASE64` secret. If it is lost, users
+cannot install updates over the existing app without uninstalling first. Back it
+up off-device.

@@ -3,9 +3,15 @@ import 'package:khatwa/ui/screens/groups/groups_screen.dart';
 import 'package:khatwa/ui/screens/login/login_screen.dart';
 import 'package:khatwa/ui/screens/profile/profile_screen.dart';
 import 'package:khatwa/ui/screens/wird/wird_screen.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Root navigator key so app-level dialogs (e.g. updates) can present above
+/// the router from outside the widget tree.
+final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 
 /// Route table. Screens are thin and call the logic layer only.
 final GoRouter appRouter = GoRouter(
+  navigatorKey: rootNavigatorKey,
   initialLocation: '/login',
   routes: [
     GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
