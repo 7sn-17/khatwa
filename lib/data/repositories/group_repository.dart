@@ -82,7 +82,8 @@ class GroupRepository {
   /// Regenerates the invite code and returns the new one.
   Future<String> regenerateInviteCode(String groupId) async {
     final data = await _rpc('regenerate_invite_code', {'p_group': groupId});
-    return data as String;
+    if (data is String) return data;
+    throw const GroupException(GroupError.unknown);
   }
 
   /// Leaves a group; an admin may name a successor. Defaults to the oldest

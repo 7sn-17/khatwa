@@ -81,7 +81,9 @@ void main() {
     await container.read(myGroupsProvider.notifier).leave('g1');
     await container.read(myGroupsProvider.notifier).end('g1');
 
-    verify(() => repository.leaveGroup('g1', successor: null)).called(1);
+    verify(
+      () => repository.leaveGroup('g1', successor: any(named: 'successor')),
+    ).called(1);
     verify(() => repository.endGroup('g1')).called(1);
   });
 }

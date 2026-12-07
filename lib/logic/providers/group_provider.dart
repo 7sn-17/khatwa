@@ -39,8 +39,9 @@ class MyGroups extends _$MyGroups {
     await ref
         .read(groupRepositoryProvider)
         .leaveGroup(groupId, successor: successor);
-    ref.invalidate(groupProvider(groupId));
-    ref.invalidate(groupMembersProvider(groupId));
+    ref
+      ..invalidate(groupProvider(groupId))
+      ..invalidate(groupMembersProvider(groupId));
     await _refreshList();
   }
 
@@ -63,8 +64,9 @@ class MyGroups extends _$MyGroups {
   /// Hands admin to another member.
   Future<void> transferAdmin(String groupId, String newAdminId) async {
     await ref.read(groupRepositoryProvider).transferAdmin(groupId, newAdminId);
-    ref.invalidate(groupProvider(groupId));
-    ref.invalidate(groupMembersProvider(groupId));
+    ref
+      ..invalidate(groupProvider(groupId))
+      ..invalidate(groupMembersProvider(groupId));
   }
 
   Future<void> _refreshList() async {
