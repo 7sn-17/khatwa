@@ -13,15 +13,18 @@ class WirdRepository {
   /// (for example before the 06:00 distribution). "Today" is the server's day,
   /// never the device clock.
   Future<DailyAssignment?> fetchToday(String groupId) async {
-    final Object? data = await SupabaseService.client.rpc(
+    final data = await SupabaseService.client.rpc<Object?>(
       'my_today_assignment',
       params: {'p_group': groupId},
     );
-    final Object? row = data is List
-        ? (data.isEmpty ? null : data.first)
-        : data;
-    if (row == null) return null;
-    return DailyAssignment.fromJson(row as Map<String, dynamic>);
+    if (data is List) {
+      if (data.isEmpty) return null;
+      return DailyAssignment.fromJson(data.first as Map<String, dynamic>);
+    }
+    if (data is Map<String, dynamic>) {
+      return DailyAssignment.fromJson(data);
+    }
+    return null;
   }
 
   /// Marks the assignment finished and returns it. Idempotent per assignment:
