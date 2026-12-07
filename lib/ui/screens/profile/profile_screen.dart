@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:khatwa/core/constants/app_constants.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/profile_controller.dart';
 import 'package:material_ui/material_ui.dart';
@@ -78,6 +79,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         TextField(
           controller: _nameController,
           enabled: !_busy,
+          maxLength: AppConstants.maxDisplayNameLength,
           textInputAction: TextInputAction.done,
           decoration: InputDecoration(
             labelText: l10n.profileEditName,

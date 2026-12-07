@@ -8,6 +8,9 @@
   * register the Google OAuth deep link and the Arabic app label,
   * write `key.properties` and decode the upload keystore from a secret.
 
+Pass `--skip-keystore` for local debug builds: it patches minSdk, the deep link
+and the label but leaves signing alone (Gradle's debug key is used).
+
 The APK is signed after the build with `apksigner` (see the workflow), so we do
 not depend on the generated Gradle template's signing block. All inputs come
 from environment variables; nothing secret is printed.
@@ -15,6 +18,7 @@ from environment variables; nothing secret is printed.
 
 from __future__ import annotations
 
+import argparse
 import base64
 import os
 import pathlib
@@ -129,12 +133,21 @@ def patch_manifest() -> None:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--skip-keystore",
+        action="store_true",
+        help="patch minSdk, lint, deep link and label only (local debug builds)",
+    )
+    args = parser.parse_args()
+
     if not ANDROID.exists():
         fail("android/ does not exist; run `flutter create` first")
-    write_keystore_and_properties()
+    if not args.skip_keystore:
+        write_keystore_and_properties()
     patch_gradle()
     patch_manifest()
-    print("android release configuration ready")
+    print("android configuration ready")
 
 
 if __name__ == "__main__":

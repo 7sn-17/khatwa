@@ -22,4 +22,8 @@ class AppConstants {
 
   /// Length of the numeric invite code (PRD §6.2).
   static const int inviteCodeLength = 6;
+
+  /// Maximum length of an editable display name. Matches the `profiles`
+  /// check constraint created in the Phase 1.1 migration.
+  static const int maxDisplayNameLength = 60;
 }

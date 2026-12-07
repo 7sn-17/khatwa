@@ -16,8 +16,9 @@ Android SDK** — only Dart 3.14, Java 17, git, gh, node, firebase CLI. So:
 - You **cannot** run `flutter pub get` / `analyze` / `test` / `run` here.
 - `dart format lib test` **does** work and is what CI checks.
 - `android/` is **generated, not committed**; `./tool/bootstrap.sh` (on a machine
-  with Flutter 3.50.2) creates it and resolves deps. Google sign-in, FCM gradle
-  edits and signing are manual — see `docs/SETUP.md`.
+  with Flutter 3.50.2) creates it, patches minSdk/the OAuth deep link/the label,
+  and resolves deps. Google sign-in console setup and FCM gradle edits are
+  manual — see `docs/SETUP.md`.
 
 ## Repository & branches
 - The repo is **public** (owner's decision) and is used to distribute the app.

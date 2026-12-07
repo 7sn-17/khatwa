@@ -26,14 +26,19 @@ echo "==> Resolving dependencies + generating localizations"
 flutter pub get
 flutter gen-l10n
 
+echo "==> Patching android/ (minSdk, deep link, label)"
+PY="$(command -v python3 || command -v python || true)"
+if [ -n "$PY" ]; then
+  "$PY" tool/patch_android_release.py --skip-keystore
+else
+  echo "python not found: add the OAuth deep link by hand (docs/SETUP.md §3)."
+fi
+
 cat <<'EOF'
 
 Done. Manual follow-ups (see docs/SETUP.md):
-  1. android/app/build.gradle(.kts): set minSdk 23; for FCM apply the
-     com.google.gms.google-services plugin and download google-services.json
-     locally (gitignored — never commit it).
-  2. AndroidManifest.xml: add the com.hasan.khatwa://login-callback deep link.
-  3. Add your debug SHA-1 to Firebase (Crashlytics + Google sign-in).
-  4. Configure the Google provider in Supabase Auth.
-  5. Fill in real values in the generated `.env` (see `.env.example`).
+  1. For FCM: apply the com.google.gms.google-services plugin and download
+     android/app/google-services.json locally (gitignored — never commit it).
+  2. Configure the Google provider in Supabase Auth (§3) and test sign-in.
+  3. Fill in real values in the generated `.env` (see `.env.example`).
 EOF
