@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
 """Prepare the generated `android/` project for a signed release build.
 
-The `android/` platform folder is not committed; the release workflow generates
-it with `flutter create`, then runs this script to:
+`android/` is not committed; the release workflow generates it with
+`flutter create`, then runs this script to:
 
   * raise minSdk to 24 (needed by firebase_messaging and modern plugins),
-  * wire a `release` signingConfig that reads `android/key.properties`,
   * register the Google OAuth deep link and the Arabic app label,
   * write `key.properties` and decode the upload keystore from a secret.
 
-All inputs come from environment variables; nothing secret is printed.
+The APK is signed after the build with `apksigner` (see the workflow), so we do
+not depend on the generated Gradle template's signing block. All inputs come
+from environment variables; nothing secret is printed.
 """
 
 from __future__ import annotations
@@ -57,7 +58,7 @@ def write_keystore_and_properties() -> None:
     print(f"keystore written ({keystore.stat().st_size} bytes)")
 
 
-def patch_gradle() -> None:
+def patch_min_sdk() -> None:
     gradle = None
     for name in ("app/build.gradle.kts", "app/build.gradle"):
         candidate = ANDROID / name
@@ -72,73 +73,8 @@ def patch_gradle() -> None:
     text = re.sub(
         r"minSdkVersion\s+flutter\.minSdkVersion", "minSdkVersion 24", text
     )
-
-    if gradle.suffix == ".kts":
-        if "signingConfigs" not in text:
-            block = (
-                "    val keystoreProperties = java.util.Properties()\n"
-                '    val keystorePropertiesFile = rootProject.file("key.properties")\n'
-                "    if (keystorePropertiesFile.exists()) {\n"
-                "        keystoreProperties.load(\n"
-                "            java.io.FileInputStream(keystorePropertiesFile),\n"
-                "        )\n"
-                "    }\n"
-                "    signingConfigs {\n"
-                '        create("release") {\n'
-                '            keyAlias = keystoreProperties["keyAlias"] as String\n'
-                '            keyPassword = keystoreProperties["keyPassword"] as String\n'
-                '            storeFile = file(keystoreProperties["storeFile"] as String)\n'
-                '            storePassword =\n                keystoreProperties["storePassword"] as String\n'
-                "        }\n"
-                "    }\n"
-            )
-            index = text.find("android {")
-            if index < 0:
-                fail("android { block not found in build.gradle.kts")
-            insert_at = text.find("\n", text.find("{", index)) + 1
-            text = text[:insert_at] + block + text[insert_at:]
-        text = text.replace(
-            'signingConfig = signingConfigs.getByName("debug")',
-            'signingConfig = signingConfigs.getByName("release")',
-        )
-        if 'getByName("release")' not in text:
-            text = re.sub(
-                r"(buildTypes\s*\{[\s\S]*?release\s*\{)",
-                r'\1\n            signingConfig = signingConfigs.getByName("release")',
-                text,
-                count=1,
-            )
-    else:
-        if "signingConfigs" not in text:
-            block = (
-                "    signingConfigs {\n"
-                "        release {\n"
-                "            keyAlias keystoreProperties['keyAlias']\n"
-                "            keyPassword keystoreProperties['keyPassword']\n"
-                "            storeFile file(keystoreProperties['storeFile'])\n"
-                "            storePassword keystoreProperties['storePassword']\n"
-                "        }\n"
-                "    }\n"
-            )
-            header = (
-                "def keystoreProperties = new Properties()\n"
-                "def keystorePropertiesFile = rootProject.file('key.properties')\n"
-                "if (keystorePropertiesFile.exists()) {\n"
-                "    keystoreProperties.load("
-                "new FileInputStream(keystorePropertiesFile))\n"
-                "}\n\n"
-            )
-            text = header + text
-            index = text.find("android {")
-            insert_at = text.find("\n", text.find("{", index)) + 1
-            text = text[:insert_at] + block + text[insert_at:]
-        text = text.replace(
-            "signingConfig signingConfigs.debug",
-            "signingConfig signingConfigs.release",
-        )
-
     gradle.write_text(text, encoding="utf-8")
-    print(f"patched {gradle.name} (minSdk + release signing)")
+    print(f"patched {gradle.name} (minSdk 24)")
 
 
 def patch_manifest() -> None:
@@ -170,7 +106,7 @@ def main() -> None:
     if not ANDROID.exists():
         fail("android/ does not exist; run `flutter create` first")
     write_keystore_and_properties()
-    patch_gradle()
+    patch_min_sdk()
     patch_manifest()
     print("android release configuration ready")
 

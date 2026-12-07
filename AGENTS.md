@@ -43,10 +43,12 @@ after changing models or `@riverpod` providers. CI =
 - Bump `version: X.Y.Z+N` in `pubspec.yaml` before every release (`N` must
   increase; the updater compares semantic version, then `N`).
 - Write Arabic notes in `release_notes/ar.txt`.
-- Tag `vX.Y.Z` (or run the **Release APK** workflow manually) →
-  `.github/workflows/release.yml` builds a signed arm64 `Khatwa.apk` +
-  `update.json` and publishes a GitHub Release. Needs the `ENV_FILE` and
-  `ANDROID_*` secrets (already configured).
+- One workflow, `.github/workflows/ci.yml`: a `verify` job (format → pub get →
+  build_runner → analyze → test) gates a `release` job that builds and signs the
+  arm64 `Khatwa.apk`, writes `update.json`, and publishes a GitHub Release. The
+  build starts **only if `verify` passes**. Trigger it with a `vX.Y.Z` tag, a
+  push to `main`, or `gh workflow run ci.yml`. Needs the `ENV_FILE` + `ANDROID_*`
+  secrets (already configured).
 - In-app updater lives in `lib/features/updates/` (domain → data → application →
   presentation). Waterfall: GitHub Releases API → Atom feed; 60-minute cooldown
   + ETag; compares semantic version then Android `versionCode`; "Update now"

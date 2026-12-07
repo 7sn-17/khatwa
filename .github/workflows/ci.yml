@@ -3,18 +3,38 @@ name: CI
 on:
   push:
     branches: [main, dev]
+    tags: ["v*"]
   pull_request:
     branches: [main, dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  FLUTTER_VERSION: "3.50.2"
 
 jobs:
+  # Gate. The release build never starts unless this job is green.
   verify:
+    name: Verify (format, analyze, test)
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: 3.50.2
+          flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
 
@@ -22,7 +42,7 @@ jobs:
       - name: Check formatting
         run: dart format --output=none --set-exit-if-changed lib test
 
-      # flutter_dotenv loads `.env` as an asset; `.env` is gitignored.
+      # flutter_dotenv loads `.env` as an asset; the example is enough here.
       - name: Provide .env
         run: cp .env.example .env
 
@@ -38,5 +58,177 @@ jobs:
       - name: Test
         run: flutter test
 
-      # APK builds need the Android SDK, signing config and FCM setup; add a
-      # separate release workflow once signing secrets exist.
+  # Builds and publishes the signed APK. Runs only after `verify` passes, and
+  # only for a version tag, a push to main, or a manual dispatch.
+  release:
+    name: Build, sign, and publish APK
+    needs: verify
+    if: >-
+      startsWith(github.ref, 'refs/tags/v') ||
+      github.ref == 'refs/heads/main' ||
+      github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      # The whole .env (Supabase + Firebase client config) is one multiline
+      # secret so CI can bundle a working app without committing values.
+      - name: Write .env
+        env:
+          ENV_FILE: ${{ secrets.ENV_FILE }}
+        run: |
+          set -euo pipefail
+          test -n "${ENV_FILE:-}" || { echo "::error::ENV_FILE secret is missing."; exit 1; }
+          printf '%s' "$ENV_FILE" > .env
+
+      - name: Resolve dependencies
+        run: flutter pub get
+
+      - name: Generate code (freezed, riverpod, json)
+        run: dart run build_runner build --delete-conflicting-outputs
+
+      - name: Generate android/ platform folder
+        run: |
+          set -euo pipefail
+          tmp="$(mktemp -d)"
+          flutter create --org com.hasan --project-name khatwa \
+            --platforms android "$tmp/app" >/dev/null
+          mkdir -p android
+          cp -R "$tmp/app/android/." ./android/
+          rm -rf "$tmp"
+
+      - name: Configure Android release (minSdk, deep link, keystore)
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: python3 tool/patch_android_release.py
+
+      - name: Build release APK (arm64)
+        run: >-
+          flutter build apk --release --split-per-abi
+          --target-platform android-arm64
+
+      - name: Sign the APK and verify its certificate
+        env:
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          build=build/app/outputs/flutter-apk
+          IN="$build/app-arm64-v8a-release.apk"
+          test -f "$IN" || { echo "::error::APK not found: $IN"; exit 1; }
+
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}"
+          BUILD_TOOLS="$(find "$SDK_ROOT/build-tools" -maxdepth 1 -mindepth 1 \
+            -type d | sort -V | tail -n 1)"
+          ZIPALIGN="$BUILD_TOOLS/zipalign"
+          APKSIGNER="$BUILD_TOOLS/apksigner"
+          test -x "$ZIPALIGN" || { echo "::error::zipalign not found."; exit 1; }
+          test -x "$APKSIGNER" || { echo "::error::apksigner not found."; exit 1; }
+
+          # The Gradle release build is debug-signed by the template; strip the
+          # v1 signature, align, then sign with the upload key.
+          cp -f "$IN" "$build/unsigned.apk"
+          zip -q -d "$build/unsigned.apk" \
+            'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/*.DSA' || true
+          "$ZIPALIGN" -f -p 4 "$build/unsigned.apk" "$build/aligned.apk"
+          "$APKSIGNER" sign \
+            --ks android/app/upload-keystore.jks \
+            --ks-pass "pass:$ANDROID_STORE_PASSWORD" \
+            --key-pass "pass:$ANDROID_KEY_PASSWORD" \
+            --ks-key-alias "$ANDROID_KEY_ALIAS" \
+            --out "$build/Khatwa.apk" "$build/aligned.apk"
+          "$APKSIGNER" verify --verbose --print-certs "$build/Khatwa.apk" \
+            | tee build/apk-signature.txt
+
+          APK_FP="$(sed -n 's/^.*certificate SHA-256 digest: //p' \
+            build/apk-signature.txt | head -n 1 | tr -d ':' | tr 'A-F' 'a-f')"
+          EXPECTED_FP="$(keytool -list -v \
+            -keystore android/app/upload-keystore.jks \
+            -storepass "$ANDROID_STORE_PASSWORD" \
+            -alias "$ANDROID_KEY_ALIAS" \
+            | sed -n 's/^[[:space:]]*SHA256: //p' | head -n 1 \
+            | tr -d ':' | tr 'A-F' 'a-f')"
+          if [ -z "$APK_FP" ] || [ "$APK_FP" != "$EXPECTED_FP" ]; then
+            echo "::error::APK certificate does not match the release keystore."
+            exit 1
+          fi
+          echo "Signature SHA-256: $APK_FP"
+
+      - name: Determine version and release tag
+        run: |
+          set -euo pipefail
+          VERSION_LINE="$(grep -m1 '^version:' pubspec.yaml | awk '{print $2}')"
+          VERSION_NAME="${VERSION_LINE%%+*}"
+          VERSION_CODE="${VERSION_LINE##*+}"
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            TAG="${GITHUB_REF_NAME}"
+          else
+            TAG="v${VERSION_NAME}"
+          fi
+          {
+            echo "VERSION_NAME=${VERSION_NAME}"
+            echo "VERSION_CODE=${VERSION_CODE}"
+            echo "RELEASE_TAG=${TAG}"
+          } >> "$GITHUB_ENV"
+          echo "Release ${TAG} (${VERSION_NAME}+${VERSION_CODE})"
+
+      - name: Write update.json
+        env:
+          LC_ALL: C.UTF-8
+          LANG: C.UTF-8
+        run: |
+          set -euo pipefail
+          APK_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/Khatwa.apk"
+          PAGE_URL="https://github.com/${GITHUB_REPOSITORY}/releases/tag/${RELEASE_TAG}"
+          jq -n \
+            --arg versionName "$VERSION_NAME" \
+            --argjson versionCode "$VERSION_CODE" \
+            --rawfile notes release_notes/ar.txt \
+            --arg apkUrl "$APK_URL" \
+            --arg pageUrl "$PAGE_URL" \
+            --arg publishedAt "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            '{versionName:$versionName,versionCode:$versionCode,notes:($notes | rtrimstr("\n")),apkUrl:$apkUrl,pageUrl:$pageUrl,publishedAt:$publishedAt}' \
+            > build/app/outputs/flutter-apk/update.json
+          cat build/app/outputs/flutter-apk/update.json
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: khatwa-${{ env.RELEASE_TAG }}
+          path: |
+            build/app/outputs/flutter-apk/Khatwa.apk
+            build/app/outputs/flutter-apk/update.json
+            build/apk-signature.txt
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          name: ${{ env.RELEASE_TAG }}
+          body_path: release_notes/ar.txt
+          prerelease: false
+          make_latest: true
+          fail_on_unmatched_files: true
+          files: |
+            build/app/outputs/flutter-apk/Khatwa.apk
+            build/app/outputs/flutter-apk/update.json
