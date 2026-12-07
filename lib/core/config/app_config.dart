@@ -22,6 +22,15 @@ class AppConfig {
     fallback: 'com.hasan.khatwa://login-callback',
   );
 
+  // Firebase client config. Kept in `.env` (gitignored) so no keys live in the
+  // repository, per the confidentiality policy in AGENTS.md.
+  static String get firebaseApiKey => _read('FIREBASE_API_KEY');
+  static String get firebaseAppId => _read('FIREBASE_APP_ID');
+  static String get firebaseMessagingSenderId =>
+      _read('FIREBASE_MESSAGING_SENDER_ID');
+  static String get firebaseProjectId => _read('FIREBASE_PROJECT_ID');
+  static String get firebaseStorageBucket => _read('FIREBASE_STORAGE_BUCKET');
+
   static String _read(String key, {String fallback = ''}) {
     assert(_initialized, 'Call AppConfig.initialize() after dotenv.load().');
     final value = dotenv.maybeGet(key);

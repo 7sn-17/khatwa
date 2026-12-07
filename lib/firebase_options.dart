@@ -1,14 +1,17 @@
-// Firebase configuration for the Khatwa app, project `khatwa-quran`.
+// Firebase configuration for the Khatwa app.
 //
-// Only the Android platform is used (PRD §1.4). This is CLIENT-SAFE config that
-// ships in the app; the RESTRICTED API key is bound to package
-// `com.hasan.khatwa` + signing SHA in the Firebase console.
+// Values are read from `.env` (gitignored) so no keys are committed — see the
+// confidentiality policy in AGENTS.md and `.env.example` for the keys.
 //
-// Prefer keeping this file in sync with the console. You can also regenerate it
-// with `flutterfire configure --project=khatwa-quran` on a machine with Flutter.
+// Only the Android platform is used (PRD §1.4). These are CLIENT-SAFE values
+// that ship in the app; the API key is restricted to package
+// `com.hasan.khatwa` + signing SHA in the Firebase console. You can also
+// regenerate on a Flutter machine with `flutterfire configure`.
 import 'package:firebase_core/firebase_core.dart' show FirebaseOptions;
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform, kIsWeb;
+
+import 'core/config/app_config.dart';
 
 class DefaultFirebaseOptions {
   DefaultFirebaseOptions._();
@@ -27,11 +30,11 @@ class DefaultFirebaseOptions {
     }
   }
 
-  static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyBiJh4Bynn_90Gl0vmuUbQUIBWaNkKS-u4',
-    appId: '1:725162269107:android:59b0fa9a07696078cbd3c6',
-    messagingSenderId: '725162269107',
-    projectId: 'khatwa-quran',
-    storageBucket: 'khatwa-quran.firebasestorage.app',
+  static FirebaseOptions get android => FirebaseOptions(
+    apiKey: AppConfig.firebaseApiKey,
+    appId: AppConfig.firebaseAppId,
+    messagingSenderId: AppConfig.firebaseMessagingSenderId,
+    projectId: AppConfig.firebaseProjectId,
+    storageBucket: AppConfig.firebaseStorageBucket,
   );
 }

@@ -28,6 +28,14 @@ flutter test                        # tests
 ```
 CI = `.github/workflows/ci.yml`, triggered on push/PR to `main` and `dev`.
 
+## Confidentiality (never commit)
+This is a **public** repo. Only client-safe code and docs belong here. Never
+commit: `.env` or real keys, the Supabase `service_role` key, Firebase
+service-account JSONs, `google-services.json`, keystores (`*.jks`/`*.keystore`),
+`key.properties`, or any credential/token. Put real values in the gitignored
+`.env`; commit only placeholders in `.env.example`. If you are unsure whether a
+file is sensitive, keep it out of the repo and document how to obtain it locally.
+
 ## Architecture (enforce this)
 Strict downward dependency: **ui → logic → data**. Do not skip layers.
 - `lib/ui/` — screens/widgets only. **Never import `data/` or `supabase_flutter`**;
@@ -39,6 +47,11 @@ Strict downward dependency: **ui → logic → data**. Do not skip layers.
 - `lib/core/` — config, constants, theme, router.
 - Strings live in `lib/l10n/*.arb` (Arabic-first). Generated
   `app_localizations*.dart` is gitignored; produced by `flutter pub get`.
+- **Imports:** use `package:material_ui/material_ui.dart` (not the deprecated
+  `package:flutter/material.dart`) and `package:cupertino_ui/cupertino_ui.dart`
+  for Cupertino. Both are official `flutter.dev` packages since Flutter 3.47;
+  `GlobalMaterialLocalizations` comes from `material_ui`,
+  `GlobalCupertinoLocalizations` from `cupertino_ui`.
 
 ## Cloud resources (already created)
 - Supabase project `khatwa`, ref `nauuumdjpdqnqgcdtwkb`, `eu-central-1`;

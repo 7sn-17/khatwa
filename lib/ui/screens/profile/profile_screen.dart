@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../l10n/app_localizations.dart';
@@ -11,7 +11,7 @@ class ProfileScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final user = ref.watch(authStateChangesProvider).valueOrNull?.session?.user;
+    final user = ref.watch(authStateChangesProvider).value?.session?.user;
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.profileTitle)),

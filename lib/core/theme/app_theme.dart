@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Light and dark themes. The final visual design is a later phase owned by the
 /// product owner (PRD §1.4) — keep this minimal and replaceable.

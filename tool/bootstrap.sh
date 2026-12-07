@@ -29,9 +29,11 @@ flutter gen-l10n
 cat <<'EOF'
 
 Done. Manual follow-ups (see docs/SETUP.md):
-  1. android/app/build.gradle(.kts): set minSdk 23, and (for FCM) apply the
-     com.google.gms.google-services plugin with android/app/google-services.json.
+  1. android/app/build.gradle(.kts): set minSdk 23; for FCM apply the
+     com.google.gms.google-services plugin and download google-services.json
+     locally (gitignored — never commit it).
   2. AndroidManifest.xml: add the com.hasan.khatwa://login-callback deep link.
   3. Add your debug SHA-1 to Firebase (Crashlytics + Google sign-in).
   4. Configure the Google provider in Supabase Auth.
+  5. Fill in real values in the generated `.env` (see `.env.example`).
 EOF

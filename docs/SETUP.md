@@ -8,17 +8,18 @@ steps marked **(manual)** require console access and cannot be scripted here.
 | Resource | Value |
 |---|---|
 | Supabase project | `khatwa` — ref `nauuumdjpdqnqgcdtwkb`, region `eu-central-1` |
-| Supabase URL | `https://nauuumdjpdqnqgcdtwkb.supabase.co` |
-| Supabase publishable key | `sb_publishable_53xiroBcY9fkdgOAL55SxA_xJJtfZrc` |
+| Supabase config | URL + publishable key live in your local `.env` (see `.env.example`) |
 | Postgres extensions | `pg_cron` and `pg_net` enabled |
 | Firebase project | `khatwa-quran` (display: Khatwa) |
 | Firebase Android app | `com.hasan.khatwa` |
 | GitHub repo | `https://github.com/7sn-17/khatwa` (public) |
 
-The Supabase publishable/anon key and the Firebase config are **client-safe** and
-ship in the app. The Supabase `service_role` key and any Firebase service-account
-key are secrets — never commit them (`.gitignore` covers `.env` and
-`*serviceAccount*.json`).
+**Confidentiality:** this is a public repo. Real keys and client config are kept
+out of it. Put values in the gitignored `.env` (copy `.env.example`); Firebase
+SDK values are read from `.env` via `lib/firebase_options.dart`. Never commit
+`.env`, `google-services.json`, the Supabase `service_role` key, Firebase
+service-account JSONs, or keystores. If a file is sensitive, keep it local and
+document how to obtain it.
 
 ## 1. Local project
 
@@ -34,8 +35,9 @@ Prereqs: Flutter `3.50.2` (stable), Android SDK, Java 17.
 
 After bootstrap, edit the generated Gradle files:
 
-- `android/app/build.gradle(.kts)`: set `minSdk = 23`, and add the Google
-  services plugin so FCM reads `android/app/google-services.json`:
+- `android/app/build.gradle(.kts)`: set `minSdk = 23`. For FCM, download
+  `android/app/google-services.json` locally from the Firebase console (it is
+  **gitignored — never commit it**) and apply the Google services plugin:
   - `android/settings.gradle(.kts)`:
     `id "com.google.gms.google-services" version "4.4.2" apply false`
   - `android/app/build.gradle(.kts)` plugins:

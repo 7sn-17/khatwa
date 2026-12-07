@@ -12,6 +12,12 @@ dependencies:
   flutter_localizations:
     sdk: flutter
 
+  # Flutter 3.47+ moved Material/Cupertino out of the SDK into these official
+  # `flutter.dev` packages. Import `package:material_ui/material_ui.dart`
+  # instead of `package:flutter/material.dart` (the latter is deprecated).
+  material_ui: ^1.12.0
+  cupertino_ui: ^1.1.7
+
   # Arabic-first, English-ready (PRD §1, tasks Phase 0).
   intl: ^0.20.3
   cupertino_icons: ^2.0.0
