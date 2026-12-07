@@ -99,9 +99,9 @@ class UpdateController extends _$UpdateController {
   /// Opens the APK in the browser. Android handles the install confirmation;
   /// silent install would need REQUEST_INSTALL_PACKAGES and is intentionally
   /// avoided for a side-loaded app.
-  Future<bool> openDownload(UpdateManifest manifest) async {
+  Future<bool> openDownload(UpdateManifest manifest) {
     final uri = Uri.tryParse(manifest.apkUrl);
-    if (uri == null || uri.scheme != 'https') return false;
+    if (uri == null || uri.scheme != 'https') return Future<bool>.value(false);
     return launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
@@ -165,7 +165,7 @@ class UpdateController extends _$UpdateController {
         requestId: requestId,
       );
       await _rememberCheck(now);
-    } catch (error) {
+    } on Object catch (error) {
       if (force) {
         // Honest failure: never claim "up to date" when the check did not run.
         state = previous.copyWith(

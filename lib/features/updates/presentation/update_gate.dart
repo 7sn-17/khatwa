@@ -66,7 +66,7 @@ class _UpdateGateState extends ConsumerState<UpdateGate>
     try {
       // The gate sits above the navigator, so present on the router's root
       // navigator context, waiting briefly for it to exist.
-      BuildContext? context = rootNavigatorKey.currentContext;
+      var context = rootNavigatorKey.currentContext;
       for (var i = 0; i < 20 && (context == null || !context.mounted); i++) {
         await Future<void>.delayed(const Duration(milliseconds: 50));
         context = rootNavigatorKey.currentContext;

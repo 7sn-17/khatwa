@@ -78,17 +78,6 @@ class AppVersion implements Comparable<AppVersion> {
   bool isNewerThan(AppVersion other) => compareTo(other) > 0;
 
   @override
-  bool operator ==(Object other) =>
-      other is AppVersion &&
-      other.major == major &&
-      other.minor == minor &&
-      other.patch == patch &&
-      other.build == build;
-
-  @override
-  int get hashCode => Object.hash(major, minor, patch, build);
-
-  @override
   String toString() => build > 0 ? '$label+$build' : label;
 }
 

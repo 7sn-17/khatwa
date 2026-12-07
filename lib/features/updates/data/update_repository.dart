@@ -20,12 +20,10 @@ class UpdateRepository {
   /// Creates a repository.
   UpdateRepository(
     this._client, {
-    String githubRepo = defaultGithubRepo,
-    String apkAssetName = defaultApkAssetName,
-    Duration timeout = const Duration(seconds: 8),
-  }) : _githubRepo = githubRepo,
-       _apkAssetName = apkAssetName,
-       _timeout = timeout;
+    this.githubRepo = defaultGithubRepo,
+    this.apkAssetName = defaultApkAssetName,
+    this.timeout = const Duration(seconds: 8),
+  });
 
   /// The GitHub repository that hosts the APK releases.
   static const String defaultGithubRepo = '7sn-17/khatwa';
@@ -35,9 +33,9 @@ class UpdateRepository {
   static const String defaultApkAssetName = 'Khatwa.apk';
 
   final http.Client _client;
-  final String _githubRepo;
-  final String _apkAssetName;
-  final Duration _timeout;
+  final String githubRepo;
+  final String apkAssetName;
+  final Duration timeout;
 
   /// Runs one check. [etag] is the ETag stored by the previous successful
   /// GitHub response; pass it to make the request conditional.
@@ -66,7 +64,7 @@ class UpdateRepository {
         etag: nextEtag,
         notModified: outcome.notModified,
       );
-    } catch (apiError) {
+    } on Object catch (apiError) {
       problems.add('github api: $apiError');
 
       // 2. The static feed. No asset list and no quota, but it names the
@@ -80,7 +78,7 @@ class UpdateRepository {
           );
         }
         problems.add('github atom: no release entry');
-      } catch (atomError) {
+      } on Object catch (atomError) {
         problems.add('github atom: $atomError');
       }
     }
@@ -89,7 +87,7 @@ class UpdateRepository {
   }
 
   Future<_GithubOutcome> _fromGitHubApi({String? etag}) async {
-    final uri = Uri.parse('https://api.github.com/repos/$_githubRepo/releases')
+    final uri = Uri.parse('https://api.github.com/repos/$githubRepo/releases')
         .replace(queryParameters: const <String, String>{'per_page': '10'});
 
     final response = await _get(
@@ -143,7 +141,7 @@ class UpdateRepository {
               fallbackPageUrl: release['html_url'] as String?,
             );
           }
-        } catch (_) {
+        } on Object catch (_) {
           // A missing/broken manifest must not hide the release; fall back to
           // the tag + APK asset below.
         }
@@ -172,7 +170,7 @@ class UpdateRepository {
   /// `https://github.com/<repo>/releases.atom` is a static file, not an API
   /// endpoint, so it keeps working when the API returns `403` (rate limiting).
   Future<UpdateManifest?> _fromAtom() async {
-    final uri = Uri.parse('https://github.com/$_githubRepo/releases.atom');
+    final uri = Uri.parse('https://github.com/$githubRepo/releases.atom');
     final response = await _get(
       uri,
       headers: const <String, String>{
@@ -215,8 +213,8 @@ class UpdateRepository {
         // The feed has no Android build number; the semantic version decides.
         versionCode: 0,
         apkUrl:
-            'https://github.com/$_githubRepo/releases/download/'
-            '$tag/$_apkAssetName',
+            'https://github.com/$githubRepo/releases/download/'
+            '$tag/$apkAssetName',
         pageUrl: pageUrl,
         publishedAt: updated == null ? null : DateTime.tryParse(updated),
       );
@@ -225,7 +223,7 @@ class UpdateRepository {
   }
 
   Future<http.Response> _get(Uri uri, {Map<String, String>? headers}) {
-    return _client.get(uri, headers: headers).timeout(_timeout);
+    return _client.get(uri, headers: headers).timeout(timeout);
   }
 
   Future<Object?> _getJson(Uri uri, {Map<String, String>? headers}) async {
