@@ -1,0 +1,278 @@
+# tasks.md — Tasks for the Group Quran Wird App
+
+> **Important note:**
+> This file is built on `PRD.md`, and it is for the **Back End first**, then very simple temporary interfaces.
+> The final design of interfaces and screens **is not here**. The product owner will create the design himself later, and then it will be implemented. Therefore all interfaces in these phases are very simple and ordinary, and built in a way that makes changing the design and screens and adding other buttons easy at any time, without changing the Back End.
+>
+> **Launch is not the last phase.** Launch is in the middle. After launch come advanced updates and features over time. Building the app with all features complete and integrated in one go will take a very long time, so we start step by step.
+>
+> **Advanced phases are not in the first version.** Bidding, points, freeze, public groups, reporting and banning, advanced admin features, ImageKit, and the khatmah certificate are all future updates after launch, not in the first version.
+>
+> **How to read this file:**
+> - Each phase has a bold title, and tasks under it.
+> - After the tasks of each phase (and each sub-phase) there is an **Exit Criteria** — what must be fully met before moving to the next phase, and finishing this phase.
+> - `[ ]` means a task not done yet. When done it becomes `[x]`.
+
+---
+
+## **Phase 0: Setup and Preparation**
+
+### Tasks
+- [ ] Clone the starter project `flutter-quran-app` (https://github.com/Epic-Apps-Hub/flutter-quran-app) as the starting point, and study the end project `quran-app` (https://github.com/Epic-Apps-Hub/quran-app) and Skoon (https://github.com/Epic-Apps-Hub/Skoon-Flutter-Islamic-App). The full QCF technical foundation, what to reuse, what to fix, and what to improve is in Appendix A of `PRD.md` — do not rely on watching the tutorial video, the knowledge is written there.
+- [ ] Create a new Flutter project, with the final package name, with Android support only at first.
+- [ ] Connect the project to GitHub, create a private repository, with `main` and `dev` branches.
+- [ ] Create a new Supabase project (free plan), and enable Postgres, Auth, Realtime, Edge Functions, and `pg_cron`.
+- [ ] Create a new Firebase project (free plan), and enable FCM, Analytics, and Crashlytics only. No Firestore, no Firebase Auth.
+- [ ] Set up Google Login in Supabase Auth and in Google Cloud Console, and test login with a test account.
+- [ ] Set up GitHub Actions for automatic testing before every merge into `main`.
+- [ ] Create an environment configuration file (Supabase and Firebase variables), without putting any secret keys in the code or in GitHub.
+- [ ] Set up the folder structure: full separation between the data layer (Supabase), the logic layer, and the interface layer, so changing interfaces later is easy without touching the Back End.
+- [ ] Set up the i18n system from the start (Arabic only now, and the structure ready for English later).
+
+### Exit Criteria for Phase 0
+- The project runs on Android, and connects to Supabase and Firebase without errors.
+- Google login works with a test account, and returns the name and picture.
+- There is no secret key in the code or in GitHub.
+- The layer separation is clear, and a whole screen can be changed without changing any Back End code.
+
+---
+
+## **Phase 1: Core Back End — MVP**
+
+This is the most important phase. Everything here must be very strong and without any failure, before any interface or launch.
+Because Phase 1 has many tasks, it is split into sub-phases: 1.1, 1.2, 1.3, 1.4, and 1.5. Each sub-phase has its own tasks and its own exit criteria.
+
+### **Phase 1.1: Database, Auth, and Profiles**
+
+#### Tasks
+- [ ] Create the core database tables only: `profiles`, `groups`, `group_members`, `daily_assignments`, `completions`, `streaks`, `daily_stats`.
+- [ ] Create RLS policies for each table: each user sees only their groups, and cannot write about others.
+- [ ] Implement Google login only, and save the profile: name is editable and saved, picture is the Google URL only (text, without file upload).
+- [ ] Implement account deletion: delete personal data, remove membership, and transfer admin before deletion if the user is an admin.
+- [ ] Set up the i18n structure and the folder separation from Phase 0, and confirm that no interface code calls Supabase directly.
+
+#### Exit Criteria for Phase 1.1
+- A new user logs in with Google in less than 10 seconds, and their name and picture appear correctly.
+- The profile name can be edited, and the new name remains after logout and login.
+- RLS blocks a user from reading or editing a group they are not in.
+- Account deletion works, and admin is transferred before deletion.
+
+### **Phase 1.2: Groups and Invite Code**
+
+#### Tasks
+- [ ] Implement creating a private group: name, daily number of pages (free number + quick options 1, 2, 5, 10, half a Juz, a Juz), start always from page 1.
+- [ ] Implement group limits: minimum 2, maximum 10, creation limit 3 groups as admin and 5 groups as a member.
+- [ ] Implement the 6-digit invite code, immediate joining without approval, and code regeneration.
+- [ ] Implement joining in the middle of a khatmah: start from the current day's wird, without asking them to read what has passed.
+- [ ] Implement admin transfer: the admin chooses a successor, and if they leave without choosing, the oldest member becomes admin automatically.
+- [ ] Implement a member leaving: the streak stays as it is, and does not break because of their leaving.
+- [ ] Implement ending a group by the admin: no temporary pause, pausing means ending.
+
+#### Exit Criteria for Phase 1.2
+- Creating a group of 2 to 10 members works, and the 6-digit code works.
+- Anyone with the code joins immediately, without waiting for approval.
+- Regenerating the code works, and the old code stops working immediately.
+- A person joining in the middle starts from today's wird, and their personal streak starts from the day they joined.
+- If the admin leaves without choosing a successor, the oldest member becomes admin automatically.
+- If a member leaves, the group streak is not affected by their leaving.
+
+### **Phase 1.3: Daily Wird and Completion**
+
+#### Tasks
+- [ ] Implement the daily wird distribution: one scheduled job at 6:00 AM Syria time (`Asia/Damascus`), creating the wird for all groups in one batch.
+- [ ] Implement the daily assignment per user: `start_page` = `personal_page_pointer + 1`, and `end_page` = `start_page + pages_per_day - 1`.
+- [ ] Implement the "I finished my wird" button: one press, with `idempotency_key` to prevent duplication, and server time is the judge, not phone time.
+- [ ] Implement undoing a finish: possible before 12:00 AM on the same day only, and not possible after midnight.
+- [ ] Implement changing the number of pages in the middle of a khatmah: the admin can change it, but it applies from the next day only.
+- [ ] Implement offline work: the finish is saved locally and syncs later with the real finish time, and is not counted twice.
+
+#### Exit Criteria for Phase 1.3
+- Today's wird arrives at 6:00 AM Syria time, and the pages are correct and sequential from page 1.
+- The "I finished my wird" button works with one press, and is not counted twice when pressed twice.
+- Undo works before midnight, and does not work after it.
+- Changing the number of pages does not affect today's wird, and applies from tomorrow.
+- When the internet disconnects, the finish is not lost and is not duplicated.
+
+### **Phase 1.4: Streaks and the Midnight Job**
+
+#### Tasks
+- [ ] Implement the personal streak: +1 every day they finish, and breaks and returns to zero immediately if they do not read for one day.
+- [ ] Implement the group streak with the new logic: freezes if only one person did not read, and breaks if two or more did not read on the same day, or the same person did not read for two consecutive days.
+- [ ] Implement the job at 12:00 AM Syria time: calculates streaks for all groups in one batch, updates the group page pointer, and there is no grace period after midnight.
+- [ ] Implement what members see: who finished and who did not, by name and picture, and the number of days of the personal and group streak, and when the group streak froze.
+- [ ] Implement the scheduled job failure handling: if a job fails once, the next run checks what it missed and completes it, and a whole day is not lost.
+
+#### Exit Criteria for Phase 1.4
+- The personal streak breaks on one absence.
+- The group streak freezes on one person's absence, and breaks on two people's absence, or the same person absent for two days.
+- The midnight job works for all groups in one batch, and the group page advances correctly.
+- If a scheduled job fails once, the next run completes what was missed.
+
+### **Phase 1.5: Notifications, Realtime, Offline, Free Tier, and Backup**
+
+#### Tasks
+- [ ] Implement basic FCM notifications: today's wird at 6 AM, afternoon reminder if not finished, last warning at 10 PM, notification "a friend finished their wird".
+- [ ] Implement basic Realtime: one channel per group, and an event only on finishing, without polling, and without a repeated question to the server.
+- [ ] Implement local cache: today's wird and member status are saved locally, and update only on a Realtime event or when the app is opened.
+- [ ] Implement daily usage monitoring for the free plan, with an alert at 70% and 90%.
+- [ ] Implement the weekly manual backup (`pg_dump`), keep the last 4 copies, and test restoring one successfully.
+- [ ] Test all scenarios in Section 16 of `PRD.md` for Phase 1: weak internet, double press, clock change, failed scheduled job.
+
+#### Exit Criteria for Phase 1.5
+- Notifications arrive at their times, and do not arrive after midnight.
+- Who finished appears to other members within 3 seconds on a good connection.
+- There is no polling, and no server call without need.
+- Free plan usage after a week of trial use is less than 30% of any limit.
+- The backup has been tested by restoring it successfully at least once.
+- All Phase 1 scenarios pass without any known failure.
+
+### Exit Criteria for Phase 1 (All Sub-Phases Together)
+- All exit criteria of 1.1, 1.2, 1.3, 1.4, and 1.5 are met.
+- A full day cycle works end to end: wird at 6 AM, finish during the day, streak calculation at midnight, without any manual intervention.
+
+---
+
+## **Phase 2: Very Simple Temporary Interfaces — Replaceable**
+
+This phase is not design. It is very simple and ordinary interfaces, whose only goal is to test the Back End, and to make the app work.
+
+### Tasks
+- [ ] Implement the mushaf page rendering from Appendix A of `PRD.md`: 604 QCF fonts `QCF_P001`–`QCF_P604`, `PageView` reversed RTL with 605 items (cover + 604), `getPageData` / `getVerseQCF`, surah header and Basmala with the page 1 and 187 exceptions, first-glyph hair-space fix, and responsive font size with `flutter_screenutil` tested on at least 3 Android screen sizes. Do not use a system font for mushaf pages.
+- [ ] Simple login screen: Google button only, without any decoration.
+- [ ] Groups screen: simple list, create group button, code input field to join.
+- [ ] Today's wird screen: display the required pages today (numbers only), "I finished my wird" button, and undo button.
+- [ ] Group screen: simple members list, who finished and who did not, and the number of days of the personal and group streak.
+- [ ] Profile screen: editable name, picture from Google, and account deletion button.
+- [ ] Full separation between interface and logic: each screen calls the logic layer only, and does not call Supabase directly. So replacing the design later is done by changing the screens only, without changing any other code.
+- [ ] Prepare places for future buttons in the code: reserved places for bidding, "Keep it up", and ranking buttons, but hidden now, so screens do not need to be rebuilt when they are added.
+- [ ] Test each screen on more than one Android screen size, and confirm that it works and does not break, even if it is simple.
+
+### Exit Criteria for Phase 2
+- All Phase 1 functions can be done from the simple interfaces, without using the database directly.
+- Any screen can be deleted and replaced with a new screen, without changing any Back End code or logic layer code.
+- The app works on at least 3 different Android screen sizes, without errors.
+
+---
+
+## **Phase 3: First Launch — In the Middle, Not at the End**
+
+Launch here means the app works and is available to users, but it is not complete. Development continues after it.
+
+### Tasks
+- [ ] Full testing: test all scenarios in Section 16 of `PRD.md`, including weak internet, double press, clock change, and failed scheduled job.
+- [ ] Performance testing on the free plan: simulate 100 users and 20 groups, and confirm that usage is less than 30%.
+- [ ] Fix all failures found in testing, and re-test until no known failure remains.
+- [ ] Set up the app page in Google Play: name, description, privacy policy, and account deletion button, without any false claims.
+- [ ] Upload the first version to Google Play (closed testing first, then open).
+- [ ] Monitor the first week after launch: crashes in Crashlytics, daily usage, notifications that did not arrive, and fix them immediately.
+- [ ] Collect feedback from the first users, and record it as tasks for the next phases, without changing anything in the launched version immediately.
+
+### Exit Criteria for Phase 3
+- The app is available on Google Play, and works for real users.
+- There is no failure that prevents reading, finishing, or notifications.
+- All acceptance criteria in Section 18 of `PRD.md` for Phase 1 are met.
+- A list of user feedback is recorded for the next phases.
+
+---
+
+## **Phase 4: Advanced Update 1 — Bidding, Points, Freeze, and "Keep It Up"**
+
+This phase is not in the first version. It starts after launch and after the first version is stable.
+
+### Tasks
+- [ ] Create the tables `bids`, `points_ledger`, and `freezes`.
+- [ ] Implement bidding: choose extra pages before finishing, the extra pages are future pages, the personal pointer advances, and the user does not get days off.
+- [ ] Implement the daily points formula: `(number of pages × 10) + speed points (40 / 30 / 20 / 10) + 20 if finished before noon`.
+- [ ] Implement the daily ranking by that day's points only, not by the lifetime total.
+- [ ] Implement freeze: price 70 points, one per month, must be activated before midnight, and on the freeze day the streak does not increase and does not decrease.
+- [ ] Implement the "Keep it up" button: a notification to a friend who has not finished, with a limit of twice a day from the same person to the same friend.
+- [ ] Implement bidding, winner, and freeze notifications.
+- [ ] Implement weekly and monthly ranking: the sum of that week and that month only.
+- [ ] Add the places for these features in the simple interfaces, or in the new design if it is ready at that time.
+
+### Exit Criteria for Phase 4
+- Bidding works, does not give days off, and the personal pointer advances correctly.
+- The winner is calculated according to the formula, and appears with their number of pages and finish time.
+- Freeze works at its price and limit, and cannot be activated after midnight.
+- The "Keep it up" button is limited to twice a day, and does not send more.
+- Daily, weekly, and monthly rankings are correct, and do not use the lifetime total.
+
+---
+
+## **Phase 5: Advanced Update 2 — Public Groups, Reporting, Banning, and Advanced Admin Features**
+
+This phase is not in the first version. It starts after Phase 4 and after it is stable.
+
+### Tasks
+- [ ] Create the `reports` table, and create the public groups list.
+- [ ] Implement public groups: anyone creates a public group, anyone joins it without a code, and convert the group from private to public and vice versa.
+- [ ] Implement reporting: any member reports another member, with reason and details, and the admin sees the report and monitors.
+- [ ] Implement banning inside a group: the admin bans a member, and the banned person cannot return to it.
+- [ ] Implement advanced admin features: kick a member, change the number of pages (applies from the next day), regenerate the code, convert private/public, appoint a successor, end or delete the group.
+- [ ] Implement app admin banning: ban a violating user's account, ban their IP, and review escalated reports.
+- [ ] Implement ImageKit for custom pictures: upload one picture, resize 200×200, convert to WebP, with the Google picture remaining the default.
+- [ ] Implement a limit on code entry attempts: more than 10 wrong attempts in an hour pauses attempts temporarily.
+- [ ] Implement joining, leaving, kicking, and banning notifications.
+
+### Exit Criteria for Phase 5
+- Public groups work, private/public conversion works, and current members do not leave on conversion.
+- Reporting works with its details, and the admin sees the reason.
+- Banning inside a group and app admin banning work, and the banned person cannot return.
+- Uploading a custom picture works via ImageKit, and the Google picture still works.
+- All admin features work, and do not affect other members' streaks incorrectly.
+
+---
+
+## **Phase 6: Advanced Update 3 — Khatmah, Certificate, and Continuous Improvement**
+
+This phase is at the end, and its details are decided when reaching it.
+
+### Tasks
+- [ ] Implement the khatmah completion celebration (604 pages) and the khatmah completion notification for the whole group.
+- [ ] Implement the khatmah certificate: decide its content at that time with the product owner, then implement it and store it.
+- [ ] Implement restarting a new khatmah from page 1, and archiving finished groups.
+- [ ] Review all user feedback since launch, and implement the agreed improvements.
+- [ ] Review free plan usage, and prepare the migration plan (Section 3.3 in `PRD.md`) if usage approaches the limit.
+- [ ] Implement a future benefit for points, if the product owner decides so at that time.
+- [ ] Optional future ideas (from Appendix B of `PRD.md`, NOT committed, NOT in the MVP): share the page as an image, share an ayah as image/text, copy an ayah as normal text, audio reading of the page while reading, short tafsir on long-press of an ayah with highlight, and family mode. Record them here only so they are not lost; implement any of them only if the product owner asks for it in an advanced phase.
+
+### Exit Criteria for Phase 6
+- The khatmah ends correctly, the certificate is issued, and restarting a new khatmah works from page 1.
+- There are no critical user feedback items without handling.
+- The migration plan is ready and tested, in case the free limit ends.
+
+---
+
+## **Phase 7: Design Phase — After the Back End**
+
+This phase is separate, and starts after finishing the Back End, when the product owner's design is ready.
+
+### Tasks
+- [ ] Receive the screen and interface design from the product owner.
+- [ ] Replace the simple temporary interfaces with the new design, screen by screen, without changing any code in the Back End or in the logic layer.
+- [ ] Add any new buttons from the design, and connect them to the functions that already exist.
+- [ ] Test the new design on more than one screen size, and confirm that every function works as it was before changing the design.
+- [ ] Confirm that the design supports light and dark mode, if that is in the received design.
+
+### Exit Criteria for Phase 7
+- All screens are in the new design, and all Back End functions work as they were.
+- No Back End code was changed because of the design.
+- The app works on all tested screen sizes, without errors.
+
+---
+
+## Summary of Phases in Order
+
+1. **Phase 0:** Setup and Preparation.
+2. **Phase 1:** Core Back End — MVP.
+   - **Phase 1.1:** Database, Auth, and Profiles.
+   - **Phase 1.2:** Groups and Invite Code.
+   - **Phase 1.3:** Daily Wird and Completion.
+   - **Phase 1.4:** Streaks and the Midnight Job.
+   - **Phase 1.5:** Notifications, Realtime, Offline, Free Tier, and Backup.
+3. **Phase 2:** Very Simple Temporary Interfaces — Replaceable.
+4. **Phase 3:** First Launch — In the Middle, Not at the End.
+5. **Phase 4:** Advanced Update 1 — Bidding, Points, Freeze, and "Keep It Up".
+6. **Phase 5:** Advanced Update 2 — Public Groups, Reporting, Banning, and Advanced Admin Features.
+7. **Phase 6:** Advanced Update 3 — Khatmah, Certificate, and Continuous Improvement.
+8. **Phase 7:** Design Phase — After the Back End, with the Product Owner's Design.

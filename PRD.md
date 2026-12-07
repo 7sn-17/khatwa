@@ -1,0 +1,707 @@
+# PRD — Group Quran Wird App
+## Product Requirements Document — Back End Only
+
+> **Important note about the scope of this document:**
+> This document is a PRD, not a BRD.
+> This document is for the **Back End only**. It contains no mention of screen design, user interfaces, or visual user experience, because the product owner has not agreed on the design yet and has not discussed it. The Back End is finished first, and then the screen and interface design phase starts in a separate document.
+
+- **Product:** A daily group Quran wird app, online, with a group and personal streak.
+- **First platform:** Android only.
+- **First language:** Arabic only, with infrastructure for English in the future (i18n from the start, without actual translation now).
+- **Price:** Free, free, free, completely free, for the sake of God, as charity and reward. No ads, no subscription, no in-app purchases, no payment methods.
+- **Mushaf reference:** The `flutter-quran-app` project and the `quran-1.2.2` package with QCF fonts, pages 1 to 604, as analysed from the video and the projects. The mushaf itself is fully local in the app, and nothing of it is downloaded from the server.
+- **Date:** 2026-12-07
+- **Product owner and app admin:** Hassan Al-Muhammad
+
+---
+
+## 1. Vision and Goal
+
+### 1.1 The Problem
+Many people want to read the Quran every day, but they stop after a few days because they are alone, and there is no one to remind them, hold them accountable, or encourage them.
+
+### 1.2 The Solution
+A group wird app: a group of friends chooses a daily number of pages, and the app sends them the required pages every day. Each member presses "I finished my wird" when they finish. Those who read are shown as having read, and those who did not read are shown as not having read, and the group and personal streak motivates everyone to continue. The intention is the reading itself, not only the streak.
+
+### 1.3 Product Goals
+1. The user reads their wird every day without interruption.
+2. The group is a motivation, not a collective punishment because of one person's mistake.
+3. The app works fast and without problems, on the free plan only, and without reaching its limits quickly.
+4. The Back End is very, very strong, without any failure, taking into account all scenarios, edge cases, and weak internet.
+
+### 1.4 Out of Scope in This Document
+- Screen and interface design (a later, separate phase).
+- iOS and Apple Login (the app will not be published on Apple).
+- A website or Domain (no Domain will be bought, Cloudflare will not be used, and no infrastructure will be prepared for it).
+- Making money in any form.
+- Audio, tafsir, and translation inside the reader in the first version (advanced phases, if any, in a later document).
+- Details of the khatmah certificate (left for the end).
+
+---
+
+## 2. Users and Roles
+
+### 2.1 Regular User
+- Logs in with Google only.
+- Joins groups, reads their daily wird, presses "I finished my wird", bids extra pages, sends "Keep it up" to friends, earns points and freezes.
+
+### 2.2 Group Admin
+- The person who created the group.
+- Can: kick an inactive or disruptive member, change the daily number of pages, regenerate the invite code, convert the group from private to public and vice versa, appoint a successor as admin, end or delete the group, restart a new khatmah after a khatmah finishes, review reports inside their group.
+- Admin features are not in the first version (MVP), but in advanced phases, except for basic creation and kicking as needed.
+
+### 2.3 App Admin (Super Admin — Hassan)
+- The owner of the app.
+- Can: ban a violating user's account, ban their IP from the app, review escalated reports, and manage violating public groups.
+- These features are in advanced phases, and expand when needed to protect and improve the app.
+
+### 2.4 General Role Rules
+- A user cannot mark another person as finished. Each person marks only themselves.
+- An admin cannot mark a member as finished.
+- The app admin does not manually edit any user's reading or points, except in a proven report case.
+
+---
+
+## 3. The Core Constraint: Free Plan Only
+
+This is a binding design constraint, not a preference.
+
+### 3.1 Principle
+- All services used are free only.
+- The free plan limits must not be reached quickly.
+- The design is simple, and does not consume without need.
+- No sending many messages to the server, and no many queries without need.
+- There is cache everywhere possible, to reduce requests.
+
+### 3.2 How This Is Achieved
+1. **The mushaf is 100% local:** QCF text, fonts, and data are local in the app. The server never sends any mushaf page.
+2. **No Edge Function call for every press:** The "I finished my wird" button writes directly to a table in the database. A trigger inside the database updates the streak and points, without an extra call.
+3. **Only two scheduled jobs per day:**
+   - A job at 6:00 AM Syria time: distributes the day's wird to all groups in one batch.
+   - A job at 12:00 AM Syria time: calculates streaks and winners and points for all groups in one batch.
+   - No job per group and per user.
+4. **Notifications in one batch:** One notification per group, not one notification per person in a separate loop.
+5. **Realtime only on events:** One channel per group, and an event only when something happens (finish, bid, nudge). No polling, no repeated question every second.
+6. **Leaderboard precomputed:** The daily, weekly, and monthly leaderboard is calculated once a day and saved in a ready table, and is not calculated with a heavy query every time a user opens the leaderboard.
+7. **Images:** In the first version no image is stored at all. The image is only the Google profile picture URL, stored as text. Cost is zero.
+8. **Queries:** No `SELECT *`, and no fetching all members and all days every time. Fetch only what is needed, with pagination for leaderboards and long lists.
+9. **Usage monitoring:** Daily usage is recorded (number of writes, number of Edge Function calls, database size). At 70% of any limit, the product owner is alerted. At 90%, non-essential features are paused temporarily (such as non-essential notifications) until action is taken.
+
+### 3.3 What If the Free Limit Ends? — Exit and Migration Plan
+This question must have a ready answer before it happens, not after.
+
+**The backup — what is it for?**
+- A weekly manual backup of the database (`pg_dump`), saved outside Supabase.
+- Its purpose: if the free project stops, or is deleted by mistake, or exceeds the limit, user, group, streak, and points data are not lost. Without it, everything is lost.
+- At least the last 4 weekly backups are kept.
+
+**Migration plan when the limit ends:**
+1. The data is in standard Postgres, and is not locked into Supabase. Any other Postgres accepts it without changing the tables.
+2. Options, in order:
+   - a. Upgrade Supabase to a paid plan temporarily (only when really needed, and by the product owner's decision).
+   - b. Move to another free Postgres (such as Neon on the free plan) with the same tables, changing only the connection URL.
+   - c. Self-host Supabase on a cheap server, with the same code.
+3. FCM notifications stay as they are, because they are Firebase and not Supabase, and are not affected by the migration.
+4. Custom images (in advanced phases) are in ImageKit, not in Supabase Storage, so they are not affected by the migration.
+5. No migration step is taken until the backup has been tested by restoring it in a test environment, and confirming that all data is correct.
+
+---
+
+## 4. Technologies — Distribution by Speciality
+
+The principle: **Distribute tasks, do not distribute data. There is one single source of truth.**
+
+| Service | Task | What it does NOT do |
+|---|---|---|
+| **Supabase** | The only source of truth: Postgres, Google Auth, Realtime, Edge Functions, scheduled jobs `pg_cron` | Does not store images, does not send notifications directly |
+| **Firebase** | FCM for notifications only, Firebase Analytics for statistics, Crashlytics for crashes | No Firestore, no Firebase Auth, no second database |
+| **ImageKit** | Storage and optimisation of custom images (resize 200×200, convert to WebP) — **in advanced phases only** | Not used in the first version |
+| **Cloudflare** | **Not used at all.** No Domain, no infrastructure for it, no preparation for it | — |
+| **GitHub Actions** | Automatic testing of the code before publishing | — |
+
+### 4.1 Why This Distribution Is the Best
+- Each service does the thing it is strongest at.
+- There is no sync between two databases, no conflict, and no double cost.
+- If one service fails, the rest work, and the core data is not lost.
+- Each service carries only a small part of the load, so no service reaches its limit quickly.
+
+### 4.2 The API Gateway
+- There is no external paid API Gateway (such as AWS API Gateway).
+- The built-in Supabase gateway **PostgREST** is the gateway: it receives all app requests, and protects them with Row Level Security (RLS), and each user sees only their own data and groups.
+- Edge Functions are behind the same gateway, for scheduled jobs and notifications only.
+- No other gateway is needed in the first version.
+
+### 4.3 Statistics
+- **Internal statistics:** From the database itself, with one query per day: number of users, number of groups, number of people who finished their wird today, number of broken streaks, number of bids. Saved in a daily statistics table, and not calculated every time.
+- **Usage statistics:** Free Firebase Analytics, because it is already with FCM and Google, and almost without limits. It sends nothing about a specific person's reading, only general events (app opened, group created, wird finished).
+- There is no external statistics service that sends every event, because that would consume the free limit.
+
+---
+
+## 5. Login, Account, and Profile
+
+### 5.1 Login
+- **Google only.** No Apple, no email and password, no phone number.
+- Reason: the app will not be published on Apple.
+- The name and picture are taken from Google on first login.
+
+### 5.2 Profile
+- The user can edit their name, and the new name is saved in the database, and remains even if they log out and return.
+- The user can change their picture:
+  - In the first version: choose from Google pictures only, or keep their current picture. No file upload.
+  - In advanced phases: upload a custom picture to ImageKit, with a maximum of one picture, and small in size after optimisation.
+- Fields: `id` (from Auth), `google_id`, `display_name`, `avatar_url` (text URL only), `created_at`, `last_seen_at`.
+
+### 5.3 Account Deletion
+- There is account deletion, as Google Play requires.
+- On deletion: their personal data is deleted, their membership is removed from all groups, and group streaks do not break because of their deletion.
+- If they are a group admin, the admin is transferred before deletion, according to the admin transfer rule in Section 6.5.
+
+---
+
+## 6. Groups
+
+### 6.1 Creation and Limits
+- Minimum number in a group: **2**.
+- Maximum number in a group: **10**. Reason: each extra member increases the risk of breaking the streak, and increases notifications and sync. 10 is a reasonable number and does not cause problems.
+- A user can be in more than one group at the same time.
+- Creation limit: **3 groups as admin** maximum, and **5 groups as a member** maximum. This is suitable and prevents confusion and consumption.
+- When creating a group, its creator sets: the name, its type (private or public), the daily number of pages, and it always starts from page 1.
+
+### 6.2 Invite and Joining
+- **Invite by code only.** A 6-digit code.
+- **No invite link.** There is no website and no Domain, so there is no link.
+- Anyone with the code joins immediately, without waiting for admin approval. The admin can kick them afterwards if they want.
+- The admin can regenerate the code with one press, and the old code stops working immediately.
+- Joining a public group: from the list of public groups, without a code, and joining is immediate.
+- There is no waiting queue and no approval request.
+
+### 6.3 Private and Public Groups
+- **Private:** By code only, does not appear in search.
+- **Public:** Appears in the list of public groups, and anyone can join it. This is for people who have no friends and want to read with people.
+- Anyone can create a public group.
+- The admin can convert their group from private to public and vice versa.
+- Converting from public to private does not remove current members, but prevents new members from joining without a code.
+
+### 6.4 Joining in the Middle of a Khatmah
+- A person who joins in the middle of a khatmah starts from the current day's wird, and is not asked to read everything that has passed. Asking them to read hundreds of past pages makes joining impossible.
+- They can, if they want, read the past pages alone as a personal wird, without affecting the group's wird.
+- Their personal streak starts from the day they joined.
+
+### 6.5 Admin — Transfer, Kick, and Ending
+- **Kick:** The admin can kick an inactive, disruptive, or always streak-breaking member. A kicked member cannot return with the same code if it was regenerated, and cannot return to a public group if they were banned from it.
+- **Admin transfer:** If the admin wants to leave the group, they can choose a person to be admin instead of them. And if they leave without choosing, the **oldest member in the group becomes admin automatically**, so the group is not lost.
+- **No temporary pause:** There is no temporary pause for a group. If the admin pauses the group, this means they ended it, and the group goes to the "finished" state, and does not return.
+- **Ending and deletion:** The admin can end or delete the group, and restart a new khatmah from page 1 after a khatmah finishes.
+
+### 6.6 A Member Leaving
+- If a member leaves the group, the streak stays as it is, and is not affected by them. The streak does not depend on people after they leave.
+- If the member left after finishing their wird on that day, their achievement on that day remains counted for the group on that day only, and is not counted on the following days.
+
+---
+
+## 7. Daily Wird
+
+### 7.1 Start and Sequence
+- The start is always from **page 1**, in sequence, page after page until page 604.
+- The user does not choose a start page.
+- After finishing 604 pages: a celebration and a khatmah certificate. The certificate details are left for the end. The admin can then: restart a new khatmah from page 1, or end the group, or delete it.
+
+### 7.2 Number of Pages Per Day
+- A free number chosen by the group creator on creation, with no upper limit imposed by the app, with quick options to press: 1, 2, 5, 10, half a Juz (10 pages), a Juz (20 pages).
+- Changing the number of pages in the middle of a khatmah: the admin can change it, but the change applies **from the next day**, not from the same day, so the wird sent in the morning is not confused.
+
+### 7.3 Timing — A Binding Rule
+- **Syria time is the only judge:** `Asia/Damascus`.
+- **Server time is the judge, not the user's phone time.** This prevents cheating by changing the clock.
+- **Sending the wird:** At **6:00 AM** Syria time, every day.
+- **End of the day:** At **12:00 AM** Syria time.
+- **No grace period after midnight.** The user has the whole day, so there is no need for a grace period.
+
+### 7.4 The "I Finished My Wird" Button
+- One press and it is done. No forcing to stay on the page, no minimum time, no scroll tracking. Trust is the basis in the first version.
+- **Undoing a mistake:** If they pressed by mistake, they can cancel that they finished, **before 12:00 AM on the same day**. After midnight there is no undo.
+- **Preventing duplication:** Each finish operation has a unique number (Idempotency Key). If they press twice quickly, or the internet disconnects and returns, it is counted only once.
+- **Without internet:** If they finish without internet, the finish is saved locally in the app, and syncs as soon as the internet returns, with the real finish time. If the real finish time was before midnight, it counts, even if it reached the server a few minutes after midnight because of weak internet. If it was after midnight, it does not count.
+
+---
+
+## 8. Streak — The New Logic
+
+This section is the most important change in this document, based on the product owner's note: if the streak is the main thing and it breaks because of one person, users' intention becomes the streak and not the reading. Therefore the streak was split into two streaks, and the group's punishment was softened.
+
+### 8.1 Personal Streak
+- Each user has a personal streak.
+- It increases by +1 every day they finish their wird.
+- **It breaks and returns to zero immediately** if they do not read for one day, without any tolerance, unless they use a freeze (Section 9).
+- This streak is the responsibility of the person themselves only.
+
+### 8.2 Group Streak
+- The streak of days on which the group as a whole succeeded.
+- **If only one person did not read on a day:** the group streak **does not break, it only freezes.** It does not increase and does not decrease on that day, and a notification appears that the day was not complete. The person who did not read has their personal streak broken, but the whole group is not punished.
+- **It breaks and returns to zero immediately** in only two cases:
+  1. Two or more people did not read on the same day.
+  2. The same person did not read for two consecutive days.
+- With this logic, reading is the basis, and the group streak is a group achievement, not a collective punishment for one person's mistake.
+
+### 8.3 What Members See
+- It shows who finished and who did not finish each day, by name and picture.
+- It shows the number of days of the personal and group streak.
+- When the group streak freezes, it shows that it froze on that day, and did not break.
+
+---
+
+## 9. Freeze
+
+### 9.1 Rules
+- **One per month only.**
+- **Personal:** If one person freezes, the group streak does not break, and their personal streak does not break.
+- **Freeze day:** The streak stays as it is, it does not increase and does not decrease.
+- **It must be activated before the end of the day,** before 12:00 AM. It cannot be activated after the day has broken.
+
+### 9.2 Getting It — Not Easy
+- The freeze is not given free every month. It must be earned with points, so users do not always depend on it.
+- Each day the user completes gives them **10 points**.
+- Freeze price: **70 points**, i.e. a full week without absence.
+- Maximum storage: one freeze stored at the same time. Freezes cannot be accumulated.
+- When the freeze is used, 70 points are deducted from their points balance.
+
+---
+
+## 10. Bidding — Extra Reading
+
+### 10.1 The Idea
+- After the user sees today's wird, they can press "Bid" before finishing their wird, and choose extra pages: +1, +2, +5, +10, or a free number.
+- The extra pages are **future pages**, i.e. the pages that come after the group's wird on the same day.
+
+### 10.2 Extra Pages Do Not Give Days Off — A Binding Rule
+- Example: the group's wird today is page 10, and the wird is one page per day. If the user bids +10, they read today from page 10 to 20, i.e. 11 pages.
+- On the next day, the group's wird will be page 11, and they have already read it. **They are not told that they finished, and they are not given a day off.**
+- Instead, they are sent alone a new page they have not read: page 21. And on the day after that page 22, and so on, until the group catches up with them after 10 days, and they return to being in sync with it.
+- In this way: every day they must read, and bidding is a way to advance and read more, not a way to escape reading.
+- Technically: each user has a personal page pointer (`personal_page_pointer`), independent of the group pointer (`group_page_pointer`). The user's daily wird = the new pages after their personal pointer, with the same number of pages as the group on that day.
+
+### 10.3 If They Fail the Bid
+- If they bid and do not complete the extra pages, but they complete the group's wird, their group wird counts, their personal streak remains, and the bid only goes away, without any punishment.
+- If they do not complete the group's wird at all, their personal streak breaks as usual, and the bid has no value.
+
+### 10.4 The Winner — Proportion, Not Only Most Pages
+The winner is not only the person who read the most pages, and not only the fastest. It is a proportion between both.
+
+**The approved daily points formula:**
+```
+Daily points = (number of pages read today × 10) + speed points
+Speed points:
+  First to finish: 40 points
+  Second: 30 points
+  Third: 20 points
+  Others: 10 points
+Extra bonus: if they finish before 12:00 PM: +20 points
+```
+
+**Example:**
+- A person read 11 pages and finished second: 110 + 30 = 140 points.
+- A person read one page and finished first: 10 + 40 = 50 points.
+- Pages have more weight, and speed breaks the tie between those who read the same number.
+
+**Display:**
+- The winner appears first in the day's ranking, with how many pages they read today, when they finished, and how much they bid.
+
+---
+
+## 11. Points and Ranking
+
+### 11.1 Points
+- The points approved in Section 10.4.
+- Points are used for ranking, and for buying a freeze (70 points).
+- In the future points will have another benefit, to be decided later. Now their benefit is ranking and freeze only.
+
+### 11.2 Ranking — Not the Lifetime Total
+- **Daily ranking:** By that day's points only, not by their total points. Whoever collects the most points on that day is first on that day.
+- **Weekly ranking:** The sum of that week's points only.
+- **Monthly ranking:** The sum of that month's points only.
+- The lifetime total is saved in the database for the future, but it is not used for ranking now.
+- Weekly and monthly rankings are advanced phases.
+
+---
+
+## 12. Notifications (FCM)
+
+All notifications mentioned from the start of the project until now, collected here.
+
+### 12.1 Wird and Reminder Notifications
+1. **Today's wird:** At 6:00 AM Syria time. "Today's wird: from page X to page Y".
+2. **Afternoon reminder:** If the user has not finished their wird, a reminder in the afternoon.
+3. **Last warning:** At 10:00 PM (two hours before the end of the day). "Two hours left, you have not finished your wird yet".
+4. **Weekly summary:** Once a week, a summary of the group's achievement.
+
+### 12.2 Group Notifications
+5. **A friend finished:** "X finished their wird today".
+6. **A friend bid:** "X bid +5 pages".
+7. **Today's winner:** Announcement of today's winner and their points.
+8. **Joining or leaving:** "X joined the group" / "X left the group" / "X was kicked".
+9. **Khatmah approaching:** When 10 pages remain, and when the khatmah finishes.
+
+### 12.3 Streak and Points Notifications
+10. **Personal streak broken:** "Your streak broke, start again tomorrow".
+11. **Group streak frozen:** "Today was not complete, the group streak froze".
+12. **Group streak broken:** "The group streak broke".
+13. **Achievement:** When reaching 7, 30, and 100 days of streak.
+14. **Freeze available:** "You collected enough points, you can get a freeze".
+
+### 12.4 The "Keep It Up" (Nudge) Button
+- In the members list, any member can press "Keep it up" on a friend who has not finished their wird yet.
+- The friend receives a notification: "X says to you: Keep it up, and finish your wird".
+- **Limit to prevent annoyance:** A maximum of twice a day, from the same person to the same friend. After that the button is disabled until the next day.
+- "Keep it up" does not affect the streak or points. It is encouragement only.
+
+### 12.5 General Notification Rules
+- No one is annoyed by an app that reminds them of the Quran, but no notifications after midnight.
+- Each notification is sent only once, and is not repeated if the user has already finished.
+- The user can turn off certain types of notifications from settings (in a later phase), except for today's wird and the last warning.
+
+---
+
+## 13. Public Groups — Reporting and Banning
+
+These features are in advanced phases, not in the first version, but their rules are fixed here.
+
+### 13.1 Reporting
+- Any member can report another member, if their name is violating, or they annoyed a member, or they broke the group's rules.
+- The report contains details: who reported, about whom, what is the reason, when, and in which group. The admin sees the reason and details and monitors.
+- The report does not delete the member automatically. The admin reviews and decides.
+
+### 13.2 Banning Inside a Group
+- The group admin can ban a member from their group. A banned person cannot return to it with the same code or from the public list.
+
+### 13.3 App Admin Ban
+- The app admin (Hassan) can ban a violating user's account completely from the app, and ban their IP.
+- When the violation repeats, the measures expand to protect and improve the app, as the app admin decides at that time.
+
+---
+
+## 14. Data Model (Core Tables)
+
+This is a logical schema, not final SQL code. Table and field names may change slightly on implementation, but the relationships are fixed.
+
+### 14.1 `profiles`
+- `id` (UUID, from Auth)
+- `display_name` (text, editable)
+- `avatar_url` (text, Google or ImageKit URL later)
+- `total_points_lifetime` (number, for the future only)
+- `created_at`, `updated_at`
+
+### 14.2 `groups`
+- `id`
+- `name`
+- `type`: `private` or `public`
+- `invite_code` (6 digits, regenerable)
+- `pages_per_day` (number)
+- `current_group_page` (from 1 to 604)
+- `admin_id`
+- `status`: `active` or `finished` or `deleted`
+- `created_at`
+
+### 14.3 `group_members`
+- `group_id`, `user_id`
+- `role`: `admin` or `member`
+- `joined_at`
+- `personal_page_pointer` (the last page this user read)
+- `personal_streak` (number)
+- `is_banned` (true/false)
+
+### 14.4 `daily_assignments`
+- `id`
+- `group_id`, `user_id`
+- `date` (Syria time)
+- `start_page`, `end_page` (the pages required from this user on that day)
+- `status`: `pending` or `completed` or `missed` or `frozen`
+- `completed_at` (server time)
+
+### 14.5 `completions`
+- `id`
+- `assignment_id`
+- `user_id`
+- `idempotency_key` (unique, to prevent duplication)
+- `completed_at_server` (server time)
+- `completed_at_client` (phone time, for reference only)
+
+### 14.6 `bids`
+- `id`
+- `assignment_id`, `user_id`
+- `extra_pages` (number)
+- `bid_start_page`, `bid_end_page`
+- `status`: `active` or `completed` or `failed`
+- `completed_at`
+
+### 14.7 `points_ledger`
+- `id`
+- `user_id`, `group_id`
+- `date`
+- `pages_points`, `speed_points`, `total_points`
+- `source`: `daily` or `bid` or `freeze_purchase`
+
+### 14.8 `streaks`
+- `user_id`, `group_id`
+- `personal_streak`
+- `group_streak`
+- `last_personal_completed_date`
+- `last_group_success_date`
+
+### 14.9 `freezes`
+- `id`
+- `user_id`
+- `date`
+- `points_spent` (70)
+- `status`: `active` or `used`
+
+### 14.10 `notifications_log`
+- `id`
+- `user_id`, `group_id`
+- `type` (from Section 12)
+- `sent_at`
+- `status`: `sent` or `failed`
+
+### 14.11 `reports`
+- `id`
+- `reporter_id`, `reported_id`, `group_id`
+- `reason` (text)
+- `details` (text)
+- `status`: `open` or `reviewed` or `actioned`
+- `created_at`
+
+### 14.12 `daily_stats`
+- `date`
+- `total_users`, `total_groups`, `total_completions`, `total_bids`, `total_streaks_broken`
+- Calculated once a day, and not calculated every time.
+
+---
+
+## 15. Back End Logic
+
+### 15.1 Scheduled Jobs (Edge Functions + pg_cron)
+1. **Job at 6:00 AM:** Creates `daily_assignments` for all active members in all active groups, in one batch. For each member: `start_page` = `personal_page_pointer + 1`, and `end_page` = `start_page + pages_per_day - 1`. Then sends today's wird notification in one batch per group.
+2. **Job at 12:00 AM:** For each group: calculates who finished and who did not, updates personal and group streaks according to Section 8, calculates today's points and winner according to Section 10.4, updates `current_group_page` by `pages_per_day` (not by what bidders read, because the group pointer is independent), and sends result notifications.
+
+### 15.2 Triggers Inside the Database
+- On inserting `completions`: Check that the user is the owner of the assignment, that the assignment is for the same day, and that they have not completed it before (via `idempotency_key`), then update the assignment status to `completed`.
+- On inserting `bids`: Check that the bid is before finishing, and that the extra pages are the pages directly after their personal pointer.
+- No trigger sends notifications directly. Notifications are sent from a scheduled Edge Function or from a Realtime event, to reduce consumption.
+
+### 15.3 Realtime
+- One channel per group: `group:{group_id}`.
+- Events sent (Broadcast): `member_completed`, `member_bid`, `member_nudged`, `streak_updated`, `leaderboard_updated`.
+- **Presence:** Who is online now and reading, without sending every second. Update on entry and exit only.
+- No polling. The app does not ask the server "is there anything new?" every period. The server pushes the event when it happens.
+
+### 15.4 Cache
+- **Local cache in the app:** Today's wird, member status, and today's leaderboard are saved locally, and update only when a Realtime event arrives or when the app is opened. No new request without need.
+- **Leaderboard cache:** The leaderboard is calculated once a day and saved in a ready table. Opening the leaderboard page reads the ready table, and does not recalculate.
+- **Image cache:** Google images are saved locally after the first download, and are not downloaded every time.
+
+### 15.5 Security and Anti-Cheat
+- All times are from the server, not from the phone.
+- RLS: Each user sees only their groups, and cannot read or edit data of a group they are not in.
+- The user writes only their own finish, and not about others.
+- `idempotency_key` prevents duplication.
+- Rate limits: More than 10 wrong code attempts in an hour pauses attempts temporarily. The "Keep it up" button is limited as in Section 12.4.
+- No number coming from the phone is trusted (such as number of pages or time). The server recalculates everything.
+
+---
+
+## 16. Scenarios and Edge Cases — All Must Be Taken Into Account
+
+This list is binding. No scenario is left without handling.
+
+1. **Weak or no internet:** The finish is saved locally and syncs later with the real finish time (Section 7.4).
+2. **Pressing the finish button twice:** Counted once (Idempotency).
+3. **Changing the phone clock:** Does not affect anything, because server time is the judge.
+4. **Finishing one minute after midnight:** Does not count for the previous day, and counts as not having read that day, even if they read after midnight.
+5. **Activating a freeze after midnight:** Rejected. It must be activated before midnight.
+6. **A user bids and then leaves the group:** Their bid is cancelled, and does not affect the group.
+7. **A member is kicked after finishing their wird on that day:** Their achievement on that day remains counted for that day only.
+8. **Admin leaves without appointing a successor:** The oldest member becomes admin automatically (Section 6.5).
+9. **Admin deletes their account:** Admin is transferred first, then deletion (Section 5.3).
+10. **A group has only one member left:** It continues to work, but the minimum for creation is 2. If only one member remains, they can invite others, or end the group. The group streak practically becomes their personal streak.
+11. **Changing the number of pages in the middle of the day:** Does not apply until the next day (Section 7.2).
+12. **Regenerating the invite code:** The old code stops immediately, and anyone on the way to join with it is rejected.
+13. **Converting a public group to private:** Current members remain, and new members need a code.
+14. **A user in 5 groups, with a different wird in each:** Each group has an independent wird and pointer. Finishing one group's wird does not finish another group's wird.
+15. **A user read the bid pages and then the internet disconnected before pressing finish:** When the internet returns, if the real finish time was before midnight, it counts. If it was after, it does not count.
+16. **A scheduled job failed once (for example the server did not run at 6 AM):** On the next run, the job checks what it missed and completes it, and sends a delayed notification with an explanation of the delay. A whole day is not lost because of one failed job.
+17. **A large number of users at the same second:** Atomic transactions and row locks prevent duplication and confusion in the ranking.
+18. **A violating name or picture:** It can be reported (Section 13), and the app admin can ban it.
+19. **A user deletes the app and reinstalls it:** Their data on the server remains, and they log in with Google and recover their groups and streak.
+20. **A khatmah ends in the middle of a bid:** If the remaining pages are less than the bid, the bid is limited to the remaining pages only, and does not exceed page 604.
+
+---
+
+## 17. Phases
+
+### Phase 1 — MVP (First Version)
+- Google login, profile (name and picture from Google).
+- Creating a private group, invite by code, immediate joining.
+- Daily wird from page 1, "I finished my wird" button with undo before midnight.
+- Personal and group streak with the new logic (Section 8).
+- Basic notifications: today's wird at 6 AM, afternoon reminder, 10 PM warning, friend finished.
+- Basic Realtime: who finished appears immediately.
+- No bidding, no points, no freeze, no public groups, no advanced admin.
+
+### Phase 2
+- Bidding, points, and daily ranking.
+- Freeze with points (70 points).
+- "Keep it up" button with its limits.
+- Public groups, reporting and banning inside a group.
+- Admin features: kick, change pages, regenerate code, convert private/public, appoint successor.
+- Weekly and monthly ranking.
+- ImageKit for custom pictures.
+
+### Phase 3
+- Khatmah celebration and khatmah certificate (details decided at the end of the project).
+- Restarting a new khatmah, and archiving finished groups.
+- App admin banning of accounts and IPs.
+- Advanced statistics, and group challenges if the product owner decides so.
+- Any other feature the product owner decides after trying Phases 1 and 2.
+
+---
+
+## 18. Acceptance Criteria
+
+The Back End is considered ready when all of the following points are met, without exception:
+
+1. A new user logs in with Google in less than 10 seconds, and their name and picture appear correctly.
+2. Creating a group of 2 to 10 members works, the 6-digit code works, and joining with it is immediate without approval.
+3. Today's wird arrives at 6:00 AM Syria time, and the pages are correct and sequential from page 1.
+4. The "I finished my wird" button works with one press, and appears to other members immediately (less than 3 seconds on a good connection), and is not counted twice when pressed twice.
+5. Undoing the finish works before midnight, and does not work after it.
+6. The personal streak breaks on absence, the group streak freezes on one person's absence, and breaks on two people's absence.
+7. Bidding works: future pages, the personal pointer advances, the user does not get days off, and the winner's points are calculated according to the formula in Section 10.4.
+8. Freeze works: its price is 70 points, one per month, and it must be activated before midnight.
+9. Notifications arrive at their times: 6 AM, afternoon, 10 PM, and do not arrive after midnight.
+10. The "Keep it up" button is limited to twice a day, and does not send more than that.
+11. When the internet disconnects, the finish is saved and syncs later, without loss and without duplication.
+12. Free plan usage after a week of trial use is less than 30% of any limit, with a daily usage report.
+13. The weekly backup works, and its restore has been tested successfully at least once.
+14. There is no server call without need, no polling, and no heavy query when opening the leaderboard.
+15. Account deletion works, and admin transfer works (manually and automatically to the oldest member).
+
+---
+
+## Appendix B: Optional Future Ideas — Not Part of the Core Product
+
+These are additional ideas, suggested earlier, saved here so the product owner does not need to search for them or remember them later. **They are NOT part of the core product, and NOT in the MVP, and NOT committed.** If the product owner wants to add any of them in an advanced phase, it is already here. If he does not want them, they stay here and do not affect the product.
+
+1. **Share the page as an image, share an ayah, and copy an ayah — long-press ayah options:** Verified in Skoon, see Appendix A.8. Long-press on an ayah gives: Share, Favourite/Star, Play audio. Copy is our addition if we add it (not in Skoon's Quran options). Share the whole page as an image, share an ayah as an image or as text, and copy an ayah as normal text (using the `content` field, never the QCF glyphs). These are local-only features, with no Back End cost, and are useful for spreading the app. If added later, they are in an advanced phase, not in the MVP.
+2. **Audio reading of the page:** Listen to the page's recitation while reading it. Reader data already exists in the modified `quran-1.2.2` package (many reciters), but playback is not built in the tutorial. If added later: choose a reciter, play the current page, highlight the current ayah (opacity 0.28, as in Skoon).
+3. **Short tafsir on long-press:** Long-press an ayah to highlight it and show a short tafsir for it. Skoon has many tafsirs (Al-Baghawi, Ibn Kathir, Al-Qurtubi, and others) and many translations in its Quran section. If added later: short tafsir only, on long-press, with the ayah highlighted.
+4. **Family mode:** A group mode for a family, with the same wird and streak logic, but with family roles and simpler rules. Details to be decided if and when it is added.
+
+These four ideas are recorded only as future options. They do not change the Back End in Phases 0–3, and they are not in the acceptance criteria.
+
+---
+
+## 19. Deferred Questions (Decided Later, Not Part of This Document)
+
+1. Details of the khatmah certificate: what is written in it, and who designs it — left for the end.
+2. The future benefit of points beyond ranking and freeze — decided after trying the app.
+3. Any audio, tafsir, or translation feature — if any, in a later document.
+4. Screen and interface design — a separate document and phase after finishing the Back End.
+
+---
+
+## Appendix A: Technical Foundation — Mushaf Rendering (QCF)
+
+This appendix is the practical technical foundation of the app. It is written so that any developer reading this PRD understands exactly how the mushaf is rendered, what to reuse, what to fix, and what to improve — without needing any other source. It is based on a full analysis of the three reference repositories and the 31:47 tutorial by their author, Mahmoud Atef.
+
+### A.1 Reference Projects (Links)
+
+- **Starter project — `flutter-quran-app`:** https://github.com/Epic-Apps-Hub/flutter-quran-app
+  - The starting point of this product. It contains the QCF packages and the basic mushaf reader.
+- **End project — `quran-app`:** https://github.com/Epic-Apps-Hub/quran-app
+  - The finished version of the same tutorial. It redirects to https://github.com/m4hmoud-atef/quran-app . Same author, Mahmoud Atef, author of the `qcf_quran` Flutter package.
+- **Full reference app — `Skoon-Flutter-Islamic-App`:** https://github.com/Epic-Apps-Hub/Skoon-Flutter-Islamic-App
+  - **Skoon is the end and the complete reference app.** It is the full Islamic app used as a live preview in the tutorial, on Google Play as "Skoon". Everything in this product relies on Skoon as the final reference, and improves on it to make the best thing. Skoon itself is for inspiration and as a technical reference; this product does not build all of Skoon.
+- **Tutorial video (source of the analysis, 31:47, 2024-05-23):** https://www.youtube.com/watch?v=s_6cvcFVP54
+  - Title: "How to create a Quran app using Flutter — Uthmani script".
+- **Base data package — `quran` on pub.dev (aqeelshamz/quran):** https://pub.dev/packages/quran
+  - The original package. The reference projects use a modified local copy, `quran-1.2.2`, with `path: ./quran-1.2.2`, not the pub.dev version directly.
+
+### A.2 How QCF Works — The Core Mechanism
+
+1. **The mushaf is NOT normal Arabic text.** A normal Uthmani font (such as Uthmanic Hafs) is a set of ligature characters: "يا أيها" can be one character, "الذين آمنوا" can be one character. If you copy that text and paste it, it appears as stuck symbols, not Arabic letters. It cannot be aligned correctly, and the system Arabic shaper must not be used for it.
+2. **The solution is `qcfData`.** In `quran-1.2.2/lib/quran_text.dart`, each of the 6236 ayahs is an entry `{surah_number, verse_number, qcfData, content}`. `content` is normal Arabic text (used for search only). `qcfData` is a string of private-use glyph codes, one glyph per word. Example 1:1: `qcfData: "ﱁ ﱂ ﱃ ﱄ ﱅ"`, `content: "بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ"`.
+3. **One font per page.** There are 604 fonts, `QCF_P001` to `QCF_P604`, one family per mushaf page, from the King Fahd Complex (KFGQPC). In `flutter-quran-app` they are `assets/fonts/QCF2BSMLfonts/QCF2001.TTF` … `QCF2604.TTF`. In Skoon they are `assets/fonts/v2woff/p1.woff` … `p604.woff`. The calligraphy, diacritics, and spacing live in the font, not in the text.
+4. **Wrong or missing page font = tofu / disconnected letters.** This is exactly the failure that was seen in the early web prototype: if the wrong page font is used, or the font does not load, the letters appear broken and unreadable. The fix is never to use a system font for mushaf pages, and to always load the exact `QCF_P{page}` font before rendering that page.
+5. **Page data:** In `quran-1.2.2/lib/page_data.dart`, each of the 604 pages is an entry `{surah, start, end}`. `getPageData(pageNumber)` returns the surahs and ayah ranges on that page. `totalPagesCount = 604`, `totalVerseCount = 6236`.
+6. **Ayah end symbol:** `getVerseEndSymbol(...)` returns `\u06dd` + Arabic-Indic digits, embedded in the QCF glyph string, not as a separate widget.
+
+### A.3 How a Page Is Rendered (What We Reuse)
+
+- **`PageView.builder`, horizontal, reversed, RTL,** with `itemCount = totalPagesCount + 1 = 605`. Index 0 is the cover (image `assets/images/quran.jpg`, full screen, like a paper mushaf). Pages 1–604 follow it.
+- **One `RichText` per page,** RTL, `TextAlign.center`, `locale: Locale("ar")`, built from `getPageData(index)`: for each surah range, loop ayahs from `start` to `end`.
+- **One `TextSpan` per ayah,** with `getVerseQCF(surah, verse).replaceAll(' ', '')` — removing spaces is required for correct alignment.
+- **Font selection:** `fontFamily: "QCF_P${index.toString().padLeft(3, "0")}"` — page 1 uses `QCF_P001`, page 3 uses `QCF_P003`, and so on.
+- **Surah header:** Image `assets/images/888-02.png`, height 50, with surah number and name in the `arsura` font, plus ayah count and order.
+- **Basmala:** Image `assets/images/Basmala.png`, coloured, width 40% of the screen. **Exceptions:** page 1 (the Basmala is an ayah of Al-Fatiha itself) and page 187 (Surah At-Tawbah has no Basmala).
+- **Highlight:** The selected ayah has a background colour on its `TextSpan`. **In Skoon this exists and works:** selected/highlighted ayah background opacity 0.25, audio current ayah opacity 0.28, long-press opens ayah options, bookmarks stored in Hive. Skoon also lets the user choose the colour and the background from its 17 palettes. In `flutter-quran-app` (the starter) highlight is effectively dead (`backgroundColor: Colors.transparent` hardcoded, long-press only prints) — do not copy the starter on this point, copy Skoon.
+- **Light/dark:** In Skoon it is NOT `ThemeData`, and it **does exist in Skoon**. It is 17 parallel colour palettes indexed in Hive: `backgroundColors`, `primaryColors`, `secondaryColors`, `highlightColors` in `lib/GlobalHelpers/constants.dart`, index key `quranPageolorsIndex`. The user can choose the colour and background from these palettes. Light index 0: background `0xFFFFF8F0`, text black, secondary gold `0xff946735`. Dark examples: index 5 background `0xff22303C`, index 6 `0xff213440`, index 10 `0xFF262626`, white text. In `flutter-quran-app` (the starter) there is no dark mode at all: a single colour `quranPagesColor = Color(0xffF1EEE5)`, black text hardcoded. This product requires both light and dark, like the Ayah app reference, using the Skoon palette system.
+- **Reading aids:** `wakelock` so the phone does not lock during reading, and `SystemUiMode.immersiveSticky` to hide the top and bottom bars during reading and restore them on exit (`dispose`).
+
+### A.4 Search (What We Reuse)
+
+- **Surah list:** Loaded from `assets/json/surahs.json` via `rootBundle.loadString` + `jsonDecode` in `initState`. Each surah shows: number (`index + 1`), Arabic name, English name, translation, and ayah count via `getVerseCount`.
+- **Search rule — never search with less than 3 characters,** unless the text contains a space (two words, such as "لا إله"). Reason: writing "أ" alone matches the whole Quran, makes the app heavy, and can crash it.
+- **Search by page number:** If the input is an integer between 1 and 604, show a "Page" section, and on press go to that page, fetching the first surah name on it via `getPageData`.
+- **Search by ayah (`searchWords`):** Searches the unvocalised normal text (`quranTextNormal`, a field added in the modified package, not in the original pub.dev package), so the user can type "إن الله وملائكته" without diacritics. Results are limited to the **first 10 results only** — never show 100 results.
+- **On pressing a search result:** Go to the ayah and highlight it.
+
+### A.5 Known Defects in the Reference Projects — What We Fix and Improve
+
+These are not opinions. They are defects found in the code and admitted by the author in the tutorial.
+
+1. **Font size is not responsive.** The reference uses 24.9 for normal pages, 28 for pages 1–2, and 22.4 / 22.5 for pages 145, 201, 532, 533. The author warns at 28:00 that 24.9 fits his phone but may differ on another phone depending on screen size, and promises a future video about responsive / `ScreenUtil`. **Our fix:** Use `flutter_screenutil` with a fixed design size (approx. `392.73 × 800.73` in the reference), calculate the font size per screen width, and test on at least 3 different Android screen sizes. A page must look the same on any phone. Line breaks come from `RichText` wrapping + QCF glyph widths, with no explicit 15-line layout, so this is fragile across screen sizes and must be tested, not assumed.
+2. **First-word sticking bug.** The first glyph of an ayah sticks to the next word. The author's temporary fix is to separate the first glyph with a hair space: `substring(0, 1) + '\u200A'`. He says explicitly "this is a defect in the font, I don't know why". **Our fix:** Keep this workaround, and verify it on pages 1, 2, and 255 and 562 (the Ayah reference screenshots), before launch.
+3. **Dead features in `flutter-quran-app` — do not copy:** Broken page-0 cover image, dead settings button, Windows backslash font paths, mixed `.TTF` / `.ttf`, old SDK `>=2.18.2 <3.0.0`, undeclared font families referenced in code.
+4. **No dark mode in `flutter-quran-app` (the starter):** Single light colour hardcoded. **Skoon does have it** — see Section A.3. **Our improvement:** Use the Skoon palette-index system (17 palettes in Hive), with light and dark and user colour/background choice, like the Ayah app.
+5. **No highlight in `flutter-quran-app` (the starter):** Transparent background hardcoded. **Skoon does have it** — see Section A.3. **Our improvement:** Use the Skoon highlight system (opacity 0.25 for selected, 0.28 for current audio ayah, if audio is added later).
+6. **No vertical view in the tutorial:** The author promises a future vertical view like Skoon, and a verse-by-verse view with translation/tafsir per ayah. These are not in this PRD, and are future phases if the product owner decides so.
+
+### A.8 Sharing and Copying — Verified in Skoon (Not in the Tutorial Project)
+
+- **Yes, it is correct: Skoon can share a page as an image.** Verified in the Skoon code: `lib/features/QuranPages/views/screenshot_preview.dart` uses `ScreenshotController` from the `screenshot` package, captures the page, and shares it with `share_plus` via `lib/features/QuranPages/helpers/share_image.dart` (`shareImage`, saves to a temp file, shares it, then deletes it). The shared image is marked "Shared with skoon". It can also be saved/downloaded as an image.
+- **Yes, Skoon can share an ayah.** Long-press an ayah opens `ayah_options_sheet.dart`, with a Share button that opens `share_ayah_dialog.dart`. Two types: (1) as an image — a screenshot preview of the ayah, (2) as text — the ayah text + `[Surah name: first verse : last verse]`, optionally with tafsir, plus "Shared with Skoon", shared with `Share.share`.
+- **In Skoon, long-press on an ayah opens:** Share, Favourite/Star (bookmark), and Play audio. Copy is **not** in Skoon's Quran ayah options (copy exists in Skoon for Azkar and Hadith only). **If we add copy, it is our addition, not a copy of Skoon:** copy must use the normal `content` text field, never the QCF glyphs — copying QCF glyphs gives stuck symbols, not Arabic letters.
+- **In the tutorial video and the tutorial project (`flutter-quran-app` / `quran-app`), sharing is only promised, not built.** At 02:00–03:00 the author promises sharing an ayah as a screenshot like Ayah and Golden Quran, and at 29:00–31:47 he says sharing, ayah options, and Bookmark are future steps, only if viewers ask for them in the comments. The tutorial project does not implement them.
+- **Do we need them in this app?** Recommendation in this PRD: they are useful, but they are **not core** to the group wird idea, and they are **not in the MVP**. They are local-only (no server, no free-plan cost), and they help spread the app, because a shared page image carries the app's name. They are therefore saved in Appendix B as optional advanced ideas (item 4), to be added only if the product owner wants them.
+
+### A.6 What the Tutorial Does NOT Cover — The Online Layer We Build
+
+The video teaches **only the local layer**: how to draw a Madani mushaf page with QCF in Flutter. It covers no Back End at all.
+
+- No Supabase, no Firebase, no API, no cloud database. Everything is local (Dart constants + JSON).
+- No login, no Google Auth, no accounts, no personal files.
+- No notifications (Skoon has notifications, but the video does not build a notification system).
+- No streaks, no groups, no group wird — the whole idea of this product is outside the video.
+- No audio playback in the code (reader data exists in the modified package only, and is not played).
+- No tafsir and no translation inside the mushaf reader in this video — promised only as a future vertical view.
+- No ready dark mode — only a promise to change background and text colour.
+- No real ayah sharing and no Bookmark/star — mentioned only as future steps if viewers ask in the comments.
+
+**Conclusion for this product:** The local mushaf layer (Sections A.2–A.5) is reused from the reference projects, with the fixes in A.5. Everything about the group wird — accounts, groups, streaks, notifications, daily page distribution, the "I finished my wird" button, bidding, points, freeze — is **not in the video**, and must be built as an online layer on top of this foundation (Supabase / FCM, as in the main sections of this PRD).
+
+### A.7 Licensing Note
+
+- QCF fonts belong to the King Fahd Complex. Do not modify them.
+- The `qcf_quran` package (by the same author, Mahmoud Atef) bundles the 604 QCF fonts and states it is NOT for commercial use, code MIT. This product is free and non-commercial, which is consistent with that.
+- Tanzil text, if used for search only, must be verbatim and credited with a link to tanzil.net.
+
+---
+
+## 20. Summary
+
+- The app is completely free, for the sake of God, on the free plan only.
+- The only source of truth is Supabase, Firebase is for notifications and analytics only, ImageKit later for images, and no Cloudflare and no Domain ever.
+- Reading is the basis, not the streak. The group streak does not break because of one person.
+- Bidding is future reading, and does not give days off, and the winner is calculated by proportion between pages and speed.
+- Points are for daily, weekly, and monthly ranking, not for the lifetime total.
+- The Back End must be very strong, with cache, and Realtime only on events, and without extra consumption, and taking into account all scenarios, edge cases, and weak internet.
