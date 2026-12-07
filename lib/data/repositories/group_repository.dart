@@ -105,6 +105,16 @@ class GroupRepository {
     await _rpc('end_group', {'p_group': groupId});
   }
 
+  /// Changes the daily page count. Today's wird is untouched; the change takes
+  /// effect from tomorrow's distribution (PRD §7.2).
+  Future<Group> updatePagesPerDay(String groupId, int pagesPerDay) async {
+    final data = await _rpc('update_group_pages', {
+      'p_group': groupId,
+      'p_pages_per_day': pagesPerDay,
+    });
+    return _asGroup(data);
+  }
+
   Future<Object?> _rpc(String function, Map<String, Object?> params) async {
     try {
       return await SupabaseService.client.rpc(function, params: params);

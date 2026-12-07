@@ -61,6 +61,15 @@ class MyGroups extends _$MyGroups {
     return code;
   }
 
+  /// Changes the daily page count (applies from tomorrow — PRD §7.2).
+  Future<void> changePages(String groupId, int pagesPerDay) async {
+    await ref
+        .read(groupRepositoryProvider)
+        .updatePagesPerDay(groupId, pagesPerDay);
+    ref.invalidate(groupProvider(groupId));
+    await _refreshList();
+  }
+
   /// Hands admin to another member.
   Future<void> transferAdmin(String groupId, String newAdminId) async {
     await ref.read(groupRepositoryProvider).transferAdmin(groupId, newAdminId);

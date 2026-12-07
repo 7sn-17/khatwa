@@ -1,0 +1,152 @@
+import 'dart:math';
+
+import 'package:khatwa/core/errors/wird_exception.dart';
+import 'package:khatwa/core/storage/shared_preferences_provider.dart';
+import 'package:khatwa/data/models/daily_assignment.dart';
+import 'package:khatwa/data/repositories/wird_repository.dart';
+import 'package:khatwa/logic/services/pending_completions_store.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'wird_provider.g.dart';
+
+/// The wird repository.
+@riverpod
+WirdRepository wirdRepository(Ref ref) => WirdRepository();
+
+/// The local queue of finishes made offline.
+@riverpod
+PendingWirdStore pendingWirdStore(Ref ref) =>
+    PendingWirdStore(ref.watch(sharedPreferencesProvider));
+
+/// What a wird screen needs: today's wird, and any finish saved locally that is
+/// still waiting to sync.
+class WirdView {
+  /// Creates a [WirdView].
+  const WirdView({this.assignment, this.pending});
+
+  /// Today's assignment, or null when it has not been created yet — or when the
+  /// device is offline and only a local finish is known.
+  final DailyAssignment? assignment;
+
+  /// A finish saved locally and not yet confirmed by the server, if any.
+  final PendingCompletion? pending;
+
+  /// Whether a finish is saved locally and still waiting to sync.
+  bool get pendingSync => pending != null;
+
+  /// Whether the user counts as done for today.
+  bool get isCompleted =>
+      pendingSync || assignment?.status == AssignmentStatus.completed;
+
+  /// First page of today's wird, from the server row or the local finish.
+  int? get startPage => assignment?.startPage ?? pending?.startPage;
+
+  /// Last page of today's wird, from the server row or the local finish.
+  int? get endPage => assignment?.endPage ?? pending?.endPage;
+}
+
+/// Today's wird for one group: load it, finish it, undo it, and push finishes
+/// that were made offline (PRD §7.4).
+@riverpod
+class TodayWird extends _$TodayWird {
+  @override
+  Future<WirdView> build(String groupId) async {
+    final repository = ref.watch(wirdRepositoryProvider);
+    final store = ref.watch(pendingWirdStoreProvider);
+
+    // Best effort: push anything queued while offline before reading.
+    await _sync(groupId, repository, store);
+
+    final pending = store.forGroup(groupId);
+    try {
+      final assignment = await repository.fetchToday(groupId);
+      return WirdView(assignment: assignment, pending: pending);
+    } on Object {
+      // Offline with a saved finish: still show it instead of an error.
+      if (pending != null) return WirdView(pending: pending);
+      rethrow;
+    }
+  }
+
+  /// Marks today's wird finished. Falls back to the local queue when offline.
+  Future<void> complete() async {
+    final view = state.value;
+    final assignment = view?.assignment;
+    if (assignment == null) return;
+
+    final repository = ref.read(wirdRepositoryProvider);
+    final store = ref.read(pendingWirdStoreProvider);
+    final clientTime = DateTime.now();
+    final key = _newKey();
+
+    try {
+      final updated = await repository.complete(
+        assignmentId: assignment.id,
+        idempotencyKey: key,
+        clientTime: clientTime,
+      );
+      state = AsyncData(WirdView(assignment: updated));
+    } on WirdException {
+      // The server refused it (wrong day, not yours): surface it, never queue.
+      rethrow;
+    } on Object {
+      // Offline or transient: keep the finish and its real time locally.
+      final entry = PendingCompletion(
+        assignmentId: assignment.id,
+        groupId: assignment.groupId,
+        idempotencyKey: key,
+        clientTime: clientTime,
+        startPage: assignment.startPage,
+        endPage: assignment.endPage,
+      );
+      await store.add(entry);
+      state = AsyncData(WirdView(assignment: assignment, pending: entry));
+    }
+  }
+
+  /// Cancels today's finish (same day only).
+  Future<void> undo() async {
+    final view = state.value;
+    if (view == null) return;
+
+    final pending = view.pending;
+    if (pending != null) {
+      await ref.read(pendingWirdStoreProvider).remove(pending.assignmentId);
+      state = AsyncData(WirdView(assignment: view.assignment));
+      return;
+    }
+
+    final assignment = view.assignment;
+    if (assignment == null) return;
+    final updated = await ref.read(wirdRepositoryProvider).undo(assignment.id);
+    state = AsyncData(WirdView(assignment: updated));
+  }
+
+  Future<void> _sync(
+    String groupId,
+    WirdRepository repository,
+    PendingWirdStore store,
+  ) async {
+    final queued = store.load().where((entry) => entry.groupId == groupId);
+    for (final entry in queued) {
+      try {
+        await repository.complete(
+          assignmentId: entry.assignmentId,
+          idempotencyKey: entry.idempotencyKey,
+          clientTime: entry.clientTime,
+        );
+        await store.remove(entry.assignmentId);
+      } on WirdException {
+        // The server refused it for good (its day is over): drop the entry.
+        await store.remove(entry.assignmentId);
+      } on Object {
+        // Still offline; keep it for the next attempt.
+      }
+    }
+  }
+
+  static String _newKey() {
+    final suffix = Random().nextInt(1 << 32).toRadixString(16);
+    return '${DateTime.now().microsecondsSinceEpoch}-$suffix';
+  }
+}

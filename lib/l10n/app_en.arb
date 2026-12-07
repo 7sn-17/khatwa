@@ -97,6 +97,41 @@
   "groupPagesHint": "10 = half a juz, 20 = a juz",
   "groupLeft": "You left the group",
   "groupEnded": "Group ended",
+  "wirdNoAssignment": "Today's wird hasn't started yet.",
+  "wirdRange": "Pages {start}–{end}",
+  "@wirdRange": {
+    "placeholders": {
+      "start": {
+        "type": "int"
+      },
+      "end": {
+        "type": "int"
+      }
+    }
+  },
+  "wirdPageCount": "{count} pages",
+  "@wirdPageCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "wirdCompletedTitle": "You finished today's wird",
+  "wirdUndo": "Undo",
+  "wirdMarkedDone": "Wird marked as finished",
+  "wirdUndone": "Finish undone",
+  "wirdPendingSync": "Saved on your device; it will sync when you're online.",
+  "wirdOpen": "Today's wird",
+  "wirdRefresh": "Refresh",
+  "groupChangePages": "Change pages per day",
+  "groupChangePagesApplyTomorrow": "Applies from tomorrow's wird.",
+  "groupPagesUpdated": "Pages per day updated",
+  "errorWirdNotYours": "This wird isn't yours.",
+  "errorWirdWrongDay": "This wird's time is over; it can't be finished after midnight.",
+  "errorWirdUndoAfterMidnight": "Can't undo after midnight.",
+  "errorWirdInvalidKey": "Something went wrong with the request. Try again.",
+  "errorWirdNotAuthenticated": "Please sign in.",
   "errorInvalidCode": "Invalid code.",
   "errorGroupFull": "The group is full (max 10 members).",
   "errorTooManyGroups": "You've reached the maximum number of groups.",

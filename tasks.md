@@ -121,12 +121,12 @@ Because Phase 1 has many tasks, it is split into sub-phases: 1.1, 1.2, 1.3, 1.4,
 ### **Phase 1.3: Daily Wird and Completion**
 
 #### Tasks
-- [ ] Implement the daily wird distribution: one scheduled job at 6:00 AM Syria time (`Asia/Damascus`), creating the wird for all groups in one batch.
-- [ ] Implement the daily assignment per user: `start_page` = `personal_page_pointer + 1`, and `end_page` = `start_page + pages_per_day - 1`.
-- [ ] Implement the "I finished my wird" button: one press, with `idempotency_key` to prevent duplication, and server time is the judge, not phone time.
-- [ ] Implement undoing a finish: possible before 12:00 AM on the same day only, and not possible after midnight.
-- [ ] Implement changing the number of pages in the middle of a khatmah: the admin can change it, but it applies from the next day only.
-- [ ] Implement offline work: the finish is saved locally and syncs later with the real finish time, and is not counted twice.
+- [x] Implement the daily wird distribution: one scheduled job at 6:00 AM Syria time (`Asia/Damascus`), creating the wird for all groups in one batch.
+- [x] Implement the daily assignment per user: `start_page` = `personal_page_pointer + 1`, and `end_page` = `start_page + pages_per_day - 1`.
+- [x] Implement the "I finished my wird" button: one press, with `idempotency_key` to prevent duplication, and server time is the judge, not phone time.
+- [x] Implement undoing a finish: possible before 12:00 AM on the same day only, and not possible after midnight.
+- [x] Implement changing the number of pages in the middle of a khatmah: the admin can change it, but it applies from the next day only.
+- [x] Implement offline work: the finish is saved locally and syncs later with the real finish time, and is not counted twice.
 
 #### Exit Criteria for Phase 1.3
 - Today's wird arrives at 6:00 AM Syria time, and the pages are correct and sequential from page 1.
@@ -134,6 +134,23 @@ Because Phase 1 has many tasks, it is split into sub-phases: 1.1, 1.2, 1.3, 1.4,
 - Undo works before midnight, and does not work after it.
 - Changing the number of pages does not affect today's wird, and applies from tomorrow.
 - When the internet disconnects, the finish is not lost and is not duplicated.
+
+> **Phase 1.3 status (2026-12-07):** Migration `20261207195457_phase_1_3_daily_wird`
+> is applied and verified with SQL-level tests as real users: batch distribution
+> (`start = pointer + 1`, `end = start + pages - 1`, capped at 604, idempotent
+> per day), `my_today_assignment`, idempotent `complete_wird` (double press
+> counts once; a mismatched day is rejected), same-day-only `undo_wird`, the
+> completion triggers (assignment marked done, personal pointer advanced, both
+> reversed on undo), `update_group_pages` (admin only, today untouched), and
+> `create_group` now seeds the founder's first wird. `distribute_daily_wird` is
+> scheduled with **pg_cron** as `khatwa_distribute_daily_wird` at `0 3 * * *` UTC
+> (06:00 `Asia/Damascus`). Writes to `completions` go through the RPCs only.
+> The app adds `DailyAssignment`, `WirdRepository`, a `TodayWird` controller, an
+> offline queue (`PendingWirdStore`, idempotency-keyed), a real wird screen
+> (pages + finish + undo, offline-aware), the admin "change pages" dialog, and
+> controller tests (6). Known 1.3 boundary: `current_group_page` is not advanced
+> yet (the 00:00 job in 1.4 does that), so the groups-home rail and mid-khatmah
+> joins still start from page 1 until Phase 1.4.
 
 ### **Phase 1.4: Streaks and the Midnight Job**
 

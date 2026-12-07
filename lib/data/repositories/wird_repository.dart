@@ -1,0 +1,74 @@
+import 'package:khatwa/core/errors/wird_exception.dart';
+import 'package:khatwa/data/models/daily_assignment.dart';
+import 'package:khatwa/data/supabase/supabase_service.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+/// Reads and writes the daily wird through the Phase 1.3 RPCs (PRD §7).
+///
+/// Writes always go through `SECURITY DEFINER` functions: the server decides
+/// the day and enforces idempotency, so a changed phone clock cannot cheat
+/// (PRD §7.3, §7.4).
+class WirdRepository {
+  /// Today's assignment for [groupId], or null when it has not been created yet
+  /// (for example before the 06:00 distribution). "Today" is the server's day,
+  /// never the device clock.
+  Future<DailyAssignment?> fetchToday(String groupId) async {
+    final data = await SupabaseService.client.rpc(
+      'my_today_assignment',
+      params: {'p_group': groupId},
+    );
+    final rows = data as List<dynamic>? ?? const <dynamic>[];
+    if (rows.isEmpty) return null;
+    return DailyAssignment.fromJson(rows.first as Map<String, dynamic>);
+  }
+
+  /// Marks the assignment finished and returns it. Idempotent per assignment:
+  /// pressing again, or syncing an offline finish twice, counts once.
+  ///
+  /// [clientTime] is the real finish time for an offline sync; the server still
+  /// decides the day (PRD §7.4).
+  Future<DailyAssignment> complete({
+    required String assignmentId,
+    required String idempotencyKey,
+    DateTime? clientTime,
+  }) async {
+    final data = await _rpc('complete_wird', {
+      'p_assignment': assignmentId,
+      'p_idempotency_key': idempotencyKey,
+      'p_client_time': clientTime?.toUtc().toIso8601String(),
+    });
+    return _asAssignment(data);
+  }
+
+  /// Cancels a finish; allowed the same day only (PRD §7.4).
+  Future<DailyAssignment> undo(String assignmentId) async {
+    final data = await _rpc('undo_wird', {'p_assignment': assignmentId});
+    return _asAssignment(data);
+  }
+
+  Future<Object?> _rpc(String function, Map<String, Object?> params) async {
+    try {
+      return await SupabaseService.client.rpc(function, params: params);
+    } on PostgrestException catch (error) {
+      throw WirdException(_mapError(error.message));
+    }
+  }
+
+  static DailyAssignment _asAssignment(Object? data) {
+    final row = data is List ? data.first : data;
+    return DailyAssignment.fromJson(row! as Map<String, dynamic>);
+  }
+
+  static WirdError _mapError(String message) {
+    if (message.contains('not_your_assignment')) return WirdError.notYours;
+    if (message.contains('wrong_day')) return WirdError.wrongDay;
+    if (message.contains('undo_after_midnight')) {
+      return WirdError.undoAfterMidnight;
+    }
+    if (message.contains('invalid_key')) return WirdError.invalidKey;
+    if (message.contains('not_authenticated')) {
+      return WirdError.notAuthenticated;
+    }
+    return WirdError.unknown;
+  }
+}

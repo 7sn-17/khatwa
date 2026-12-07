@@ -51,7 +51,33 @@ class GroupScreen extends ConsumerWidget {
                         style: Theme.of(context).textTheme.headlineMedium
                             ?.copyWith(letterSpacing: 4),
                       ),
-                      Text(l10n.groupPagesPerDay(group.pagesPerDay)),
+                      if (isAdmin)
+                        InkWell(
+                          onTap: () => unawaited(
+                            _changePages(context, ref, group.pagesPerDay),
+                          ),
+                          borderRadius: BorderRadius.circular(8),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(l10n.groupPagesPerDay(group.pagesPerDay)),
+                                const SizedBox(width: 4),
+                                Icon(
+                                  Icons.edit,
+                                  size: 16,
+                                  color: Theme.of(context).colorScheme.primary,
+                                ),
+                              ],
+                            ),
+                          ),
+                        )
+                      else
+                        Text(l10n.groupPagesPerDay(group.pagesPerDay)),
                       if (isAdmin)
                         TextButton.icon(
                           onPressed: () => unawaited(_regenerate(context, ref)),
@@ -63,6 +89,12 @@ class GroupScreen extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: () => context.push('/groups/$groupId/wird'),
+                icon: const Icon(Icons.menu_book_outlined),
+                label: Text(l10n.wirdOpen),
+              ),
+              const SizedBox(height: 24),
               Text(
                 l10n.groupMembersTitle,
                 style: Theme.of(context).textTheme.titleMedium,
@@ -143,6 +175,27 @@ class GroupScreen extends ConsumerWidget {
     try {
       await ref.read(myGroupsProvider.notifier).regenerate(groupId);
       if (context.mounted) _show(context, l10n.groupCodeRegenerated);
+    } on GroupException catch (error) {
+      if (context.mounted) _show(context, groupErrorText(l10n, error.error));
+    } on Object {
+      if (context.mounted) _show(context, l10n.errorGeneric);
+    }
+  }
+
+  Future<void> _changePages(
+    BuildContext context,
+    WidgetRef ref,
+    int current,
+  ) async {
+    final l10n = AppLocalizations.of(context);
+    final pages = await showDialog<int>(
+      context: context,
+      builder: (context) => _ChangePagesDialog(initial: current),
+    );
+    if (pages == null || pages == current || !context.mounted) return;
+    try {
+      await ref.read(myGroupsProvider.notifier).changePages(groupId, pages);
+      if (context.mounted) _show(context, l10n.groupPagesUpdated);
     } on GroupException catch (error) {
       if (context.mounted) _show(context, groupErrorText(l10n, error.error));
     } on Object {
@@ -242,5 +295,64 @@ class GroupScreen extends ConsumerWidget {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
+  }
+}
+
+/// Lets the admin pick a new daily page count; it applies from tomorrow
+/// (PRD §7.2).
+class _ChangePagesDialog extends StatefulWidget {
+  const _ChangePagesDialog({required this.initial});
+
+  final int initial;
+
+  @override
+  State<_ChangePagesDialog> createState() => _ChangePagesDialogState();
+}
+
+class _ChangePagesDialogState extends State<_ChangePagesDialog> {
+  static const _quickPages = <int>[1, 2, 5, 10, 20];
+
+  late int _pages = widget.initial;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return AlertDialog(
+      title: Text(l10n.groupChangePages),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final pages in _quickPages)
+                ChoiceChip(
+                  label: Text('$pages'),
+                  selected: _pages == pages,
+                  onSelected: (_) => setState(() => _pages = pages),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            l10n.groupChangePagesApplyTomorrow,
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l10n.commonCancel),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(_pages),
+          child: Text(l10n.groupCreateConfirm),
+        ),
+      ],
+    );
   }
 }
