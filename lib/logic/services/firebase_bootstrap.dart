@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:khatwa/firebase_options.dart';
+import 'package:khatwa/logic/services/push_service.dart';
 
 /// Initializes Firebase for notifications, analytics and crash reporting only
 /// (PRD §4). Never add Firestore or Firebase Auth here.
@@ -28,5 +31,10 @@ class FirebaseBootstrap {
     await Firebase.initializeApp(options: options);
     await FirebaseAnalytics.instance.setAnalyticsCollectionEnabled(true);
     await FirebaseCrashlytics.instance.setCrashlyticsCollectionEnabled(true);
+
+    // Ask for the notification permission (Android 13+). The system dialog
+    // waits on the user, so it must not block the startup sequence; the profile
+    // screen reports the result and can ask again.
+    unawaited(PushService().requestPermission());
   }
 }

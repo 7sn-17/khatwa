@@ -197,6 +197,13 @@ Because Phase 1 has many tasks, it is split into sub-phases: 1.1, 1.2, 1.3, 1.4,
 > delivery itself (token handling, the permission prompt, the four messages) is
 > still Phase 1.5.
 
+> **Notification test harness (2026-12-08, 0.3.2+6):** The app asks for the
+> notification permission at startup (fire-and-forget, so it never blocks the
+> splash), the profile screen shows the FCM registration token with a copy
+> button and a re-request button, and a message that arrives while the app is
+> open shows as a snackbar. This exists only to test delivery from the Firebase
+> console; the four real notifications are Phase 1.5.
+
 ### **Phase 1.5: Notifications, Realtime, Offline, Free Tier, and Backup**
 
 #### Tasks

@@ -1,10 +1,12 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:khatwa/core/constants/app_constants.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/profile_controller.dart';
+import 'package:khatwa/logic/providers/push_provider.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Simple profile screen: Google name/picture, editable name, sign out and
@@ -33,6 +35,17 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final l10n = AppLocalizations.of(context);
     final profileState = ref.watch(profileControllerProvider);
     final current = profileState.value;
+
+    // A notification that arrives while the app is open is not shown by the
+    // system, so show it here (Phase 1.5 wires the real messages).
+    ref.listen(foregroundMessagesProvider, (previous, next) {
+      final message = next.value;
+      if (message == null) return;
+      final text = message.text.isEmpty
+          ? l10n.pushMessageReceived
+          : message.text;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _showMessage(text));
+    });
 
     // Fill the field once the profile arrives (and after a rename).
     if (current != null && current.displayName != _syncedName) {
@@ -92,6 +105,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           onPressed: _busy ? null : () => unawaited(_save(l10n)),
           child: Text(l10n.profileSave),
         ),
+        const SizedBox(height: 24),
+        const _NotificationTestCard(),
         const SizedBox(height: 32),
         OutlinedButton(
           onPressed: _busy ? null : () => unawaited(_signOut()),
@@ -171,5 +186,95 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
+  }
+}
+
+/// Temporary test harness (Phase 1.5 replaces it): shows this device's FCM
+/// token so a test notification can be sent from the Firebase console, and asks
+/// for the notification permission.
+class _NotificationTestCard extends ConsumerWidget {
+  const _NotificationTestCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final tokenState = ref.watch(fcmTokenProvider);
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l10n.pushTestTitle, style: theme.textTheme.titleMedium),
+            const SizedBox(height: 4),
+            Text(
+              l10n.pushTestHint,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 12),
+            tokenState.when(
+              loading: () => const LinearProgressIndicator(),
+              error: (error, stackTrace) => Text(l10n.pushTokenUnavailable),
+              data: (token) => _buildToken(context, ref, l10n, token),
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: () =>
+                  unawaited(ref.read(pushServiceProvider).requestPermission()),
+              icon: const Icon(Icons.notifications_active_outlined),
+              label: Text(l10n.pushRequestPermission),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildToken(
+    BuildContext context,
+    WidgetRef ref,
+    AppLocalizations l10n,
+    String? token,
+  ) {
+    if (token == null || token.isEmpty) {
+      return Text(l10n.pushTokenUnavailable);
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SelectableText(token, style: Theme.of(context).textTheme.bodySmall),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            OutlinedButton.icon(
+              onPressed: () => unawaited(_copy(context, l10n, token)),
+              icon: const Icon(Icons.copy, size: 18),
+              label: Text(l10n.pushCopyToken),
+            ),
+            const SizedBox(width: 8),
+            TextButton(
+              onPressed: () => ref.invalidate(fcmTokenProvider),
+              child: Text(l10n.pushRefreshToken),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Future<void> _copy(
+    BuildContext context,
+    AppLocalizations l10n,
+    String token,
+  ) async {
+    await Clipboard.setData(ClipboardData(text: token));
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(l10n.pushTokenCopied)));
   }
 }

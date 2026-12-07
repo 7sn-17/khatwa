@@ -67,6 +67,12 @@ loudly** when `google-services.json` is missing (pass `--skip-keystore` for
 local debug builds, where it stays optional). Firebase runtime config comes from
 `.env` via `lib/firebase_options.dart`.
 
+**Test a notification (temporary):** the app asks for the notification
+permission at startup and the profile screen shows the device's FCM token (with
+a copy button and a re-request button). Paste that token into *Firebase console
+→ Messaging → Send test message* to confirm delivery; a message that arrives
+while the app is open shows as a snackbar. The four real messages are Phase 1.5.
+
 `tool/patch_android_release.py` also adds the `INTERNET` and
 `POST_NOTIFICATIONS` permissions to the release manifest. The Flutter template
 declares them only for debug/profile builds, so a release APK without them
