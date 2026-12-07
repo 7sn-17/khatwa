@@ -38,6 +38,8 @@ service-account JSONs, `google-services.json`, keystores (`*.jks`/`*.keystore`),
 `key.properties`, or any credential/token. Put real values in the gitignored
 `.env`; commit only placeholders in `.env.example`. If you are unsure whether a
 file is sensitive, keep it out of the repo and document how to obtain it locally.
+The release upload keystore lives **outside** the repo at
+`~/keys/khatwa/khatwa-upload.jks`; see `docs/SETUP.md` §6 for fingerprints.
 
 ## Architecture (enforce this)
 Strict downward dependency: **ui → logic → data**. Do not skip layers.

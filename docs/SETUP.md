@@ -86,5 +86,53 @@ Test: `flutter run`, tap "Continue with Google", confirm you land on `/groups`.
 ## 5. CI
 
 `.github/workflows/ci.yml` runs on pushes/PRs to `main` and `dev`:
-`dart format` check → `flutter analyze` → `flutter test`. Keep it green before
-merging into `main`.
+`dart format` → `flutter pub get` → `build_runner` → `flutter analyze` →
+`flutter test`. Keep it green before merging into `main`.
+
+## 6. Release signing (already created)
+
+An RSA-4096 upload keystore exists **outside the repo** (never commit it):
+
+| Item | Value |
+|---|---|
+| Path | `~/keys/khatwa/khatwa-upload.jks` |
+| Alias | `khatwa` (store/key password in `android/key.properties`, gitignored) |
+| SHA-1 | `93:6D:EB:D1:E5:84:73:91:A6:5E:98:81:82:47:BC:78:7C:34:79:F1` |
+| SHA-256 | `97:25:3B:8B:61:39:87:B7:22:F5:03:E4:9C:D5:36:1E:CC:0D:80:00:DD:8D:40:58:6E:6D:B7:F0:6D:D5:B0:EB` |
+| Validity | 2026-12-07 → 2054-04-24 |
+
+Both SHA fingerprints are registered on the Firebase Android app. On a new
+machine, copy the keystore there and point `android/key.properties` at it (see
+`android/key.properties.example`).
+
+Gradle (Kotlin DSL, after `tool/bootstrap.sh` generates `android/`) — add to
+`android/app/build.gradle.kts`:
+
+```kotlin
+import java.util.Properties
+import java.io.FileInputStream
+
+val keystoreProperties = Properties()
+val keystorePropertiesFile = rootProject.file("key.properties")
+if (keystorePropertiesFile.exists()) {
+    keystoreProperties.load(FileInputStream(keystorePropertiesFile))
+}
+
+android {
+    signingConfigs {
+        create("release") {
+            keyAlias = keystoreProperties["keyAlias"] as String
+            keyPassword = keystoreProperties["keyPassword"] as String
+            storeFile = file(keystoreProperties["storeFile"] as String)
+            storePassword = keystoreProperties["storePassword"] as String
+        }
+    }
+    buildTypes {
+        release { signingConfig = signingConfigs.getByName("release") }
+    }
+}
+```
+
+**Back up the keystore and password off-device now.** If lost, you cannot update
+the same Play listing. The password is short; before release consider setting a
+stronger one (it keeps the same key/SHA): `keytool -storepasswd -keystore ...`.
