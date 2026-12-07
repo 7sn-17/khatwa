@@ -24,6 +24,11 @@ class AppConfig {
     fallback: 'com.hasan.khatwa://login-callback',
   );
 
+  /// Google OAuth **Web** client ID (the same value set in the Supabase Google
+  /// provider). Used as `serverClientId` for native Google Sign-In, so the ID
+  /// token it returns is accepted by Supabase. Not a secret.
+  static String get googleWebClientId => _read('GOOGLE_WEB_CLIENT_ID');
+
   /// Firebase API key (client-safe; restricted by package + SHA).
   static String get firebaseApiKey => _read('FIREBASE_API_KEY');
 

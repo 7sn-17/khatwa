@@ -63,42 +63,40 @@ services plugin. Firebase runtime config otherwise comes from `.env` via
 
 ## 3. Google sign-in (manual — one-time)
 
-The app signs in with **Google through Supabase** (`signInWithOAuth`, a browser
-flow), so the client Supabase needs is a **Web application** OAuth client. The
-Android client is only required for native `google_sign_in`, which we do not
-use; you may add it anyway (harmless).
+Sign-in is **native** (`google_sign_in` + `supabase.auth.signInWithIdToken`):
+tapping the button opens the Google account picker **inside the app**, with no
+browser hop. No deep link is involved.
 
 **A. Google Cloud Console** (the Firebase project `khatwa-quran`, or any project):
 
 1. *APIs & Services → OAuth consent screen*: User type **External**; set the app
-   name and support email; keep the default `userinfo.email`/`userinfo.profile`
-   scopes. While in **Testing**, add your Google account under **Test users**.
-2. *APIs & Services → Credentials → Create credentials → OAuth client ID*:
-   - Type **Web application**, name `Khatwa (Supabase)`.
-   - **Authorized redirect URIs** (exactly):
-     `https://nauuumdjpdqnqgcdtwkb.supabase.co/auth/v1/callback`
-   - Copy the **Client ID** and **Client secret**.
-   - Optional: another client of type **Android**, package `com.hasan.khatwa`
-     with SHA-1 `93:6D:EB:D1:E5:84:73:91:A6:5E:98:81:82:47:BC:78:7C:34:79:F1`.
+   name and support email. While in **Testing**, add your Google account under
+   **Test users**.
+2. *APIs & Services → Credentials → Create credentials → OAuth client ID*, type
+   **Android**: package `com.hasan.khatwa` and **every** SHA-1 you sign builds
+   with —
+   - release (upload key): `93:6D:EB:D1:E5:84:73:91:A6:5E:98:81:82:47:BC:78:7C:34:79:F1`
+   - debug: `58:DD:98:B7:B0:6E:90:7C:8B:75:AD:1C:5D:F5:40:48:A4:DF:18:27`
+3. *OAuth client ID* of type **Web application**: this is the client Supabase
+   verifies against. Copy its **Client ID** — it is `GOOGLE_WEB_CLIENT_ID` below.
 
-**B. Supabase → Authentication**:
+**B. Supabase → Authentication → Providers → Google**: enable and paste the
+**Web** client ID + secret.
 
-1. *Providers → Google*: enable, paste the **Web** Client ID + Secret, save.
-2. *URL Configuration*: set **Site URL** to `com.hasan.khatwa://login-callback`
-   and add the same value to **Redirect URLs** (the allow-list).
+**C. Environment**: put the Web client ID in `GOOGLE_WEB_CLIENT_ID` in the local
+`.env` **and** in the `ENV_FILE` GitHub secret, so the CI-built APK includes it.
 
-**C. Firebase** (for Crashlytics/Analytics): the release SHA-1/SHA-256 are
-already registered. For local debug builds add the debug SHA-1
-`58:DD:98:B7:B0:6E:90:7C:8B:75:AD:1C:5D:F5:40:48:A4:DF:18:27`.
+**D. Test**: `flutter run` or install the release APK, tap the Google button and
+pick the account. No browser opens; you land on `/groups`.
 
-**D. Test**: `flutter run` on a device, tap "Continue with Google", pick the
-test account, approve; Supabase redirects to `com.hasan.khatwa://login-callback`
-and the app lands on `/groups` with your name and picture shown (Profile).
+Common errors:
 
-Common errors: `redirect_uri_mismatch` → the exact callback URL above is missing
-from the Web client; "Access blocked / app not verified" → add yourself as a
-**Test user**; stuck after Google → the deep link is missing from Supabase
-**Redirect URLs**.
+- `ApiException: 10` / `DEVELOPER_ERROR` → the Android OAuth client's package or
+  SHA-1 does not match the installed APK; add the SHA-1 of the key it was signed
+  with.
+- Supabase rejects the token → `GOOGLE_WEB_CLIENT_ID` is not the Web client that
+  the Supabase Google provider is configured with.
+- Nothing happens but no error → the user dismissed the picker (expected).
 
 ## 4. Free-tier guardrails (do not bypass)
 

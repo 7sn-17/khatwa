@@ -44,6 +44,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Future<void> _signIn() async {
     setState(() => _busy = true);
     try {
+      // Native Google picker. Navigation happens through the accountUser
+      // listener below once the Supabase session exists; a dismissed picker
+      // returns false and simply re-enables the button.
       await ref.read(authRepositoryProvider).signInWithGoogle();
     } on Object {
       _showError();
