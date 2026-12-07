@@ -20,9 +20,9 @@ Android SDK** — only Dart 3.14, Java 17, git, gh, node, firebase CLI. So:
   edits and signing are manual — see `docs/SETUP.md`.
 
 ## Repository & branches
-- The repo is **private by design**: pre-launch product plans, third-party QCF
-  font licensing (KFGQPC), and no chosen open-source license yet. Do not make
-  it public without the owner's explicit decision and a font/licensing plan.
+- The repo is **public** (owner's decision) and is used to distribute the app.
+  Only client-safe code and docs belong here; secrets stay in the gitignored
+  `.env` and outside the repo (see Confidentiality).
 - `main` = stable/default branch (release-ready; CI must be green).
   `dev` = integration branch: feature work merges into `dev`, then `dev` → `main`
   at release points. Dependabot targets `dev`.

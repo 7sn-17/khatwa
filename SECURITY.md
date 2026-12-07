@@ -2,7 +2,7 @@
 
 ## Reporting
 
-This repository is private. Report vulnerabilities privately to the product
+This repository is public. Report vulnerabilities privately to the product
 owner (`@7sn-17`) — do not open a public issue, and never paste secrets, tokens
 or personal data into an issue or pull request.
 
