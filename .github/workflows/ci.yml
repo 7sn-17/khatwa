@@ -18,14 +18,15 @@ jobs:
           channel: stable
           cache: true
 
+      # Run before pub get so generated l10n Dart files don't exist yet.
+      - run: dart format --output=none --set-exit-if-changed lib test
+
       # flutter_dotenv loads `.env` as an asset; `.env` is gitignored.
       - name: Provide .env
         run: cp .env.example .env
 
       - run: flutter pub get
 
-      # Keep formatting and analysis green; run `dart format .` locally.
-      - run: dart format --output=none --set-exit-if-changed lib test
       - run: flutter analyze
       - run: flutter test
 
