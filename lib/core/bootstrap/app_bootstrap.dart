@@ -1,18 +1,25 @@
 import 'dart:async';
 
 import 'package:flutter_dotenv/flutter_dotenv.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khatwa/app.dart';
 import 'package:khatwa/core/bootstrap/startup_error_screen.dart';
 import 'package:khatwa/core/bootstrap/startup_failure.dart';
 import 'package:khatwa/core/config/app_config.dart';
-import 'package:khatwa/core/storage/shared_preferences_provider.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/data/supabase/supabase_service.dart';
 import 'package:khatwa/logic/services/firebase_bootstrap.dart';
 import 'package:khatwa/logic/services/notification_service.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+/// Cross-cutting startup state that the root `ProviderScope` reads.
+///
+/// The `sharedPreferencesProvider` override is installed before startup runs,
+/// so it reads [preferences] lazily once this holder has been filled in.
+class BootstrapHolder {
+  /// The loaded preferences, or null until startup finishes.
+  SharedPreferences? preferences;
+}
 
 /// Runs the app's startup sequence and never leaves the user on the native
 /// splash screen.
@@ -22,8 +29,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// non-critical failure (Firebase, FCM — Phase 1.5) can be skipped so the app
 /// still opens.
 class AppBootstrap extends StatefulWidget {
-  /// Creates an [AppBootstrap].
-  const AppBootstrap({super.key});
+  /// Creates an [AppBootstrap] that fills [holder] as it starts up.
+  const AppBootstrap({required this.holder, super.key});
+
+  /// Filled with the loaded preferences on a successful start.
+  final BootstrapHolder holder;
 
   @override
   State<AppBootstrap> createState() => _AppBootstrapState();
@@ -33,7 +43,6 @@ class _AppBootstrapState extends State<AppBootstrap> {
   static const _prefsTimeout = Duration(seconds: 10);
   static const _serviceTimeout = Duration(seconds: 30);
 
-  SharedPreferences? _preferences;
   List<StartupFailure> _failures = const [];
   bool _running = true;
   bool _proceeded = false;
@@ -66,9 +75,8 @@ class _AppBootstrapState extends State<AppBootstrap> {
     if (failures.isEmpty) {
       // 2. Local storage (critical): the provider scope needs the instance.
       try {
-        _preferences = await SharedPreferences.getInstance().timeout(
-          _prefsTimeout,
-        );
+        widget.holder.preferences = await SharedPreferences.getInstance()
+            .timeout(_prefsTimeout);
       } on Object catch (error) {
         failures.add(
           StartupFailure(step: 'storage', critical: true, message: '$error'),
@@ -120,16 +128,13 @@ class _AppBootstrapState extends State<AppBootstrap> {
   Widget build(BuildContext context) {
     if (_running) return const _BootLoadingScreen();
 
-    final preferences = _preferences;
+    final preferences = widget.holder.preferences;
     final hasCritical = _failures.any((failure) => failure.critical);
 
     if (preferences != null &&
         !hasCritical &&
         (_failures.isEmpty || _proceeded)) {
-      return ProviderScope(
-        overrides: [sharedPreferencesProvider.overrideWithValue(preferences)],
-        child: const KhatwaApp(),
-      );
+      return const KhatwaApp();
     }
 
     final canContinue = preferences != null && !hasCritical;
