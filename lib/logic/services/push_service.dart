@@ -5,7 +5,8 @@ import 'package:khatwa/core/models/push_message.dart';
 ///
 /// Minimal for now: the notification permission, the device registration id,
 /// and the messages that arrive while the app is in the foreground. Registering
-/// with the server and the four real messages arrive with the rest of Phase 1.5.
+/// with the server and the four real messages arrive with the rest of
+/// Phase 1.5.
 class PushService {
   /// Asks for the notification permission (Android 13+). Returns whether it is
   /// granted. Never throws, so a device without Firebase is not fatal.
