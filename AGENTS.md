@@ -23,9 +23,9 @@ Android SDK** — only Dart 3.14, Java 17, git, gh, node, firebase CLI. So:
 - The repo is **public** (owner's decision) and is used to distribute the app.
   Only client-safe code and docs belong here; secrets stay in the gitignored
   `.env` and outside the repo (see Confidentiality).
-- `main` = stable/default branch (release-ready; CI must be green).
-  `dev` = integration branch: feature work merges into `dev`, then `dev` → `main`
-  at release points. Dependabot targets `dev`.
+- Trunk-based on `main` (the default and only long-lived branch). Use
+  short-lived feature branches → PR → `main`. A `dev` branch was removed and may
+  return later; Dependabot targets `main`.
 
 ## Commands (run where Flutter exists; same as CI)
 ```

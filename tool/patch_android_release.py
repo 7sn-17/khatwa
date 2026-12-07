@@ -58,7 +58,7 @@ def write_keystore_and_properties() -> None:
     print(f"keystore written ({keystore.stat().st_size} bytes)")
 
 
-def patch_min_sdk() -> None:
+def patch_gradle() -> None:
     gradle = None
     for name in ("app/build.gradle.kts", "app/build.gradle"):
         candidate = ANDROID / name
@@ -73,8 +73,34 @@ def patch_min_sdk() -> None:
     text = re.sub(
         r"minSdkVersion\s+flutter\.minSdkVersion", "minSdkVersion 24", text
     )
+
+    # Android's lintVitalAnalyzeRelease crashes on firebase_core
+    # ("Unexpected failure during lint analysis ... a bug in lint"). Release
+    # builds must not abort on that tool crash; correctness is still gated by
+    # `flutter analyze` and the tests in the verify job.
+    if "checkReleaseBuilds" not in text:
+        if gradle.suffix == ".kts":
+            lint = (
+                "    lint {\n"
+                "        checkReleaseBuilds = false\n"
+                "        abortOnError = false\n"
+                "    }\n"
+            )
+        else:
+            lint = (
+                "    lint {\n"
+                "        checkReleaseBuilds false\n"
+                "        abortOnError false\n"
+                "    }\n"
+            )
+        index = text.find("android {")
+        if index < 0:
+            fail("android { block not found in the Gradle file")
+        insert_at = text.find("\n", text.find("{", index)) + 1
+        text = text[:insert_at] + lint + text[insert_at:]
+
     gradle.write_text(text, encoding="utf-8")
-    print(f"patched {gradle.name} (minSdk 24)")
+    print(f"patched {gradle.name} (minSdk 24 + release lint disabled)")
 
 
 def patch_manifest() -> None:
@@ -106,7 +132,7 @@ def main() -> None:
     if not ANDROID.exists():
         fail("android/ does not exist; run `flutter create` first")
     write_keystore_and_properties()
-    patch_min_sdk()
+    patch_gradle()
     patch_manifest()
     print("android release configuration ready")
 

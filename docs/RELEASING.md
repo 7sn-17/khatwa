@@ -22,17 +22,11 @@ version: 0.1.1+2
 Edit `release_notes/ar.txt` (Arabic). It becomes both the GitHub release body and
 the `notes` field of `update.json`, which the in-app dialog shows.
 
-## 3. Tag and push
+## 3. Ship
 
-```bash
-git checkout main
-git merge --ff-only dev
-git push origin main
-git tag v0.1.1
-git push origin v0.1.1
-```
-
-Or run it manually (uses the `pubspec.yaml` version):
+Commit the version bump and notes, then push to `main`; the pipeline verifies
+and publishes `vX.Y.Z`. You can also push a `vX.Y.Z` tag, or run it manually
+(uses the `pubspec.yaml` version):
 
 ```bash
 gh workflow run ci.yml --repo 7sn-17/khatwa

@@ -5,7 +5,7 @@ Khatwa is a free, non-commercial app. Read `PRD.md` (requirements) and
 
 ## Workflow
 
-1. Branch from `dev` (`main` is the stable branch; PRs target `dev`).
+1. Branch from `main` and open a PR into `main`.
 2. Keep the layering: **ui → logic → data**. UI never imports `data/` or
    `supabase_flutter`.
 3. No secrets: never commit `.env`, `google-services.json`, service-account
