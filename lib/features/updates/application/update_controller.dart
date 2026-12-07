@@ -101,7 +101,9 @@ class UpdateController extends _$UpdateController {
   /// avoided for a side-loaded app.
   Future<bool> openDownload(UpdateManifest manifest) {
     final uri = Uri.tryParse(manifest.apkUrl);
-    if (uri == null || uri.scheme != 'https') return Future<bool>.value(false);
+    if (uri == null || uri.scheme != 'https') {
+      return Future<bool>.syncValue(false);
+    }
     return launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
