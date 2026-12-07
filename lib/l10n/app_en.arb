@@ -127,6 +127,34 @@
   "groupChangePages": "Change pages per day",
   "groupChangePagesApplyTomorrow": "Applies from tomorrow's wird.",
   "groupPagesUpdated": "Pages per day updated",
+  "groupStreakDays": "Group streak: {days} days",
+  "@groupStreakDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "memberStreakDays": "Streak: {days} days",
+  "@memberStreakDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "groupStreakFrozenOn": "The streak froze on {date}",
+  "@groupStreakFrozenOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "groupFinishedToday": "Finished today",
+  "groupNotFinishedToday": "Not finished yet",
+  "groupMissedToday": "Missed",
+  "groupFrozenToday": "Frozen",
   "errorWirdNotYours": "This wird isn't yours.",
   "errorWirdWrongDay": "This wird's time is over; it can't be finished after midnight.",
   "errorWirdUndoAfterMidnight": "Can't undo after midnight.",

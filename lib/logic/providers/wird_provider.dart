@@ -4,6 +4,7 @@ import 'package:khatwa/core/errors/wird_exception.dart';
 import 'package:khatwa/core/storage/shared_preferences_provider.dart';
 import 'package:khatwa/data/models/daily_assignment.dart';
 import 'package:khatwa/data/repositories/wird_repository.dart';
+import 'package:khatwa/logic/providers/group_provider.dart';
 import 'package:khatwa/logic/services/pending_completions_store.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -86,6 +87,8 @@ class TodayWird extends _$TodayWird {
         clientTime: clientTime,
       );
       state = AsyncData(WirdView(assignment: updated));
+      // Who finished changed, so the group's day view must refresh (PRD §8.3).
+      ref.invalidate(groupDayProvider(groupId));
     } on WirdException {
       // The server refused it (wrong day, not yours): surface it, never queue.
       rethrow;
@@ -120,6 +123,7 @@ class TodayWird extends _$TodayWird {
     if (assignment == null) return;
     final updated = await ref.read(wirdRepositoryProvider).undo(assignment.id);
     state = AsyncData(WirdView(assignment: updated));
+    ref.invalidate(groupDayProvider(groupId));
   }
 
   Future<void> _sync(

@@ -1,5 +1,5 @@
 import 'package:khatwa/data/models/group.dart';
-import 'package:khatwa/data/models/group_member_view.dart';
+import 'package:khatwa/data/models/group_member_day.dart';
 import 'package:khatwa/data/repositories/group_repository.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -41,7 +41,7 @@ class MyGroups extends _$MyGroups {
         .leaveGroup(groupId, successor: successor);
     ref
       ..invalidate(groupProvider(groupId))
-      ..invalidate(groupMembersProvider(groupId));
+      ..invalidate(groupDayProvider(groupId));
     await _refreshList();
   }
 
@@ -75,7 +75,7 @@ class MyGroups extends _$MyGroups {
     await ref.read(groupRepositoryProvider).transferAdmin(groupId, newAdminId);
     ref
       ..invalidate(groupProvider(groupId))
-      ..invalidate(groupMembersProvider(groupId));
+      ..invalidate(groupDayProvider(groupId));
   }
 
   Future<void> _refreshList() async {
@@ -89,7 +89,7 @@ class MyGroups extends _$MyGroups {
 Future<Group?> group(Ref ref, String groupId) =>
     ref.watch(groupRepositoryProvider).fetchGroup(groupId);
 
-/// The members of a group.
+/// A group's members for today: who finished, and the streak counts (PRD §8.3).
 @riverpod
-Future<List<GroupMemberView>> groupMembers(Ref ref, String groupId) =>
-    ref.watch(groupRepositoryProvider).fetchMembers(groupId);
+Future<List<GroupMemberDay>> groupDay(Ref ref, String groupId) =>
+    ref.watch(groupRepositoryProvider).fetchDayView(groupId);

@@ -60,6 +60,33 @@ Migration `*_phase_1_3_daily_wird.sql` adds the daily wird and completion:
 Writes to `completions` go through the RPCs only (the direct insert/delete
 policies were dropped in this phase).
 
-The 00:00 job (marking missed days, streaks, advancing `current_group_page`) is
-Phase 1.4.
+## Phase 1.4 — streaks and the midnight job
+
+Migration `*_phase_1_4_streaks.sql` adds:
+
+- `group_day_results` — one row per group per finalized day (members, misses,
+  succeeded/froze/broken). It is the job's idempotency guard and the freeze
+  history the UI reads (PRD §8.3).
+- `job_state` — a watermark so a missed run is caught up day by day and a whole
+  day is never lost (PRD §16.16). Internal only.
+- `finalize_group_day(group, day, advance_pointer)` — marks leftover `pending`
+  as `missed` (no grace period), decides the outcome (PRD §8.2: succeed / freeze
+  on one miss / break on two misses or the same person twice in a row), advances
+  the group pointer by `pages_per_day` once, and records the day. Re-runnable to
+  recompute.
+- `recompute_streaks(group)` — recomputes both streaks from history so the
+  counters can never drift.
+- `run_midnight_job()` — finalizes every day since the watermark up to yesterday,
+  then recomputes the streaks. Scheduled with **pg_cron** as `khatwa_midnight_job`
+  at `0 21 * * *` UTC (= 00:00 `Asia/Damascus`).
+- `group_day_view(group)` — what members see (PRD §8.3): everyone's name,
+  picture, personal streak, today's status, plus the group streak and the last
+  freeze day.
+- `complete_wird` now folds a late offline finish back into an already-finalized
+  day (PRD §7.4, §16.15): the real finish time still decides, and the streak and
+  the day's outcome are recomputed.
+
+The completion triggers also refresh the streaks, so a personal streak reacts at
+once; the midnight job remains the authority.
+
 

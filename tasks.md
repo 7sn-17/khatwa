@@ -155,17 +155,37 @@ Because Phase 1 has many tasks, it is split into sub-phases: 1.1, 1.2, 1.3, 1.4,
 ### **Phase 1.4: Streaks and the Midnight Job**
 
 #### Tasks
-- [ ] Implement the personal streak: +1 every day they finish, and breaks and returns to zero immediately if they do not read for one day.
-- [ ] Implement the group streak with the new logic: freezes if only one person did not read, and breaks if two or more did not read on the same day, or the same person did not read for two consecutive days.
-- [ ] Implement the job at 12:00 AM Syria time: calculates streaks for all groups in one batch, updates the group page pointer, and there is no grace period after midnight.
-- [ ] Implement what members see: who finished and who did not, by name and picture, and the number of days of the personal and group streak, and when the group streak froze.
-- [ ] Implement the scheduled job failure handling: if a job fails once, the next run checks what it missed and completes it, and a whole day is not lost.
+- [x] Implement the personal streak: +1 every day they finish, and breaks and returns to zero immediately if they do not read for one day.
+- [x] Implement the group streak with the new logic: freezes if only one person did not read, and breaks if two or more did not read on the same day, or the same person did not read for two consecutive days.
+- [x] Implement the job at 12:00 AM Syria time: calculates streaks for all groups in one batch, updates the group page pointer, and there is no grace period after midnight.
+- [x] Implement what members see: who finished and who did not, by name and picture, and the number of days of the personal and group streak, and when the group streak froze.
+- [x] Implement the scheduled job failure handling: if a job fails once, the next run checks what it missed and completes it, and a whole day is not lost.
 
 #### Exit Criteria for Phase 1.4
 - The personal streak breaks on one absence.
 - The group streak freezes on one person's absence, and breaks on two people's absence, or the same person absent for two days.
 - The midnight job works for all groups in one batch, and the group page advances correctly.
 - If a scheduled job fails once, the next run completes what was missed.
+
+> **Phase 1.4 status (2026-12-08):** Migration `20261207205436_phase_1_4_streaks`
+> is applied and verified with SQL-level tests as real users. `group_day_results`
+> + a `job_state` watermark make the midnight job idempotent and self-catching-up
+> (a 3-day gap was backfilled in one run). Verified: all-completed → succeeded;
+> one first-time miss → freeze (streak held); the same member missing twice in a
+> row → break; two members missing the same day → break; a lone member's miss →
+> break; a leftover `pending` past day → `missed`; the group pointer advanced by
+> `pages_per_day` per finalized day; the group streak recomputed correctly after
+> a late offline finish that flipped a finalized day back to succeeded; a finish
+> on the wrong day still rejected; `group_day_view` and the `daily_stats` row;
+> and RLS (a member reads, a non-member sees nothing, `job_state` is private).
+> The real pg_cron run at 21:00 UTC (00:00 Damascus) succeeded and marked the
+> seeded day broken as expected. App: `GroupMemberDay` + `DayStatus` (a `core`
+> enum, so screens stay off the data layer), `groupDayProvider`, a group screen
+> that shows the group streak, the last freeze day, and each member's personal
+> streak and today's status, plus pull-to-refresh; the wird controller refreshes
+> the day view on finish/undo. Points, the winner, and the purchasable freeze
+> stay in Phase 4 (PRD §10–§11, §15.1): the midnight job deliberately does not
+> compute them yet.
 
 ### **Phase 1.5: Notifications, Realtime, Offline, Free Tier, and Backup**
 

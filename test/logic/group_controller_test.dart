@@ -1,7 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:khatwa/core/errors/group_exception.dart';
+import 'package:khatwa/core/models/day_status.dart';
 import 'package:khatwa/data/models/group.dart';
+import 'package:khatwa/data/models/group_member_day.dart';
 import 'package:khatwa/data/repositories/group_repository.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
 import 'package:mocktail/mocktail.dart';
@@ -85,5 +87,49 @@ void main() {
       () => repository.leaveGroup('g1', successor: any(named: 'successor')),
     ).called(1);
     verify(() => repository.endGroup('g1')).called(1);
+  });
+
+  test('groupDay exposes the day view rows', () async {
+    when(() => repository.fetchDayView('g1')).thenAnswer(
+      (_) async => const [
+        GroupMemberDay(
+          userId: 'u1',
+          displayName: 'U1',
+          isAdmin: true,
+          personalStreak: 4,
+          groupStreak: 3,
+          status: DayStatus.finished,
+        ),
+      ],
+    );
+
+    final container = makeContainer();
+    final days = await container.read(groupDayProvider('g1').future);
+
+    expect(days.single.displayName, 'U1');
+    expect(days.single.isAdmin, isTrue);
+    expect(days.single.status, DayStatus.finished);
+    expect(days.single.groupStreak, 3);
+  });
+
+  test('GroupMemberDay maps a raw row, including a missing assignment', () {
+    final day = GroupMemberDay.fromJson(<String, Object?>{
+      'user_id': 'u2',
+      'display_name': 'U2',
+      'avatar_url': null,
+      'role': 'member',
+      'personal_streak': 0,
+      'group_streak': 2,
+      'has_assignment': false,
+      'status': null,
+      'start_page': null,
+      'end_page': null,
+      'group_froze_on': '2026-12-04',
+    });
+
+    expect(day.isAdmin, isFalse);
+    expect(day.status, DayStatus.none);
+    expect(day.groupFrozeOn, DateTime(2026, 12, 4));
+    expect(day.groupStreak, 2);
   });
 }

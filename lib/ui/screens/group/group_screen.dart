@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:khatwa/core/errors/group_exception.dart';
+import 'package:khatwa/core/models/day_status.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
@@ -22,7 +23,7 @@ class GroupScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final groupState = ref.watch(groupProvider(groupId));
-    final membersState = ref.watch(groupMembersProvider(groupId));
+    final dayState = ref.watch(groupDayProvider(groupId));
     final myId = ref.watch(accountUserProvider)?.id;
 
     return Scaffold(
@@ -33,137 +34,209 @@ class GroupScreen extends ConsumerWidget {
         data: (group) {
           if (group == null) return Center(child: Text(l10n.errorGeneric));
           final isAdmin = myId != null && group.adminId == myId;
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    children: [
-                      Text(
-                        l10n.groupInviteCode,
-                        style: Theme.of(context).textTheme.labelLarge,
-                      ),
-                      const SizedBox(height: 4),
-                      SelectableText(
-                        group.inviteCode,
-                        style: Theme.of(context).textTheme.headlineMedium
-                            ?.copyWith(letterSpacing: 4),
-                      ),
-                      if (isAdmin)
-                        InkWell(
-                          onTap: () => unawaited(
-                            _changePages(context, ref, group.pagesPerDay),
-                          ),
-                          borderRadius: BorderRadius.circular(8),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 4,
+          return RefreshIndicator(
+            onRefresh: () {
+              ref
+                ..invalidate(groupProvider(groupId))
+                ..invalidate(groupDayProvider(groupId));
+              return Future<void>.value();
+            },
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      children: [
+                        Text(
+                          l10n.groupInviteCode,
+                          style: Theme.of(context).textTheme.labelLarge,
+                        ),
+                        const SizedBox(height: 4),
+                        SelectableText(
+                          group.inviteCode,
+                          style: Theme.of(context).textTheme.headlineMedium
+                              ?.copyWith(letterSpacing: 4),
+                        ),
+                        if (isAdmin)
+                          InkWell(
+                            onTap: () => unawaited(
+                              _changePages(context, ref, group.pagesPerDay),
                             ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(l10n.groupPagesPerDay(group.pagesPerDay)),
-                                const SizedBox(width: 4),
-                                Icon(
-                                  Icons.edit,
-                                  size: 16,
-                                  color: Theme.of(context).colorScheme.primary,
+                            borderRadius: BorderRadius.circular(8),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 4,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    l10n.groupPagesPerDay(group.pagesPerDay),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Icon(
+                                    Icons.edit,
+                                    size: 16,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .primary,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          )
+                        else
+                          Text(l10n.groupPagesPerDay(group.pagesPerDay)),
+                        if (isAdmin)
+                          TextButton.icon(
+                            onPressed: () =>
+                                unawaited(_regenerate(context, ref)),
+                            icon: const Icon(Icons.refresh),
+                            label: Text(l10n.groupRegenerate),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                FilledButton.icon(
+                  onPressed: () => context.push('/groups/$groupId/wird'),
+                  icon: const Icon(Icons.menu_book_outlined),
+                  label: Text(l10n.wirdOpen),
+                ),
+                const SizedBox(height: 24),
+                Text(
+                  l10n.groupMembersTitle,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                dayState.when(
+                  loading: () => const Padding(
+                    padding: EdgeInsets.all(16),
+                    child: Center(child: CircularProgressIndicator()),
+                  ),
+                  error: (error, stackTrace) => Text(l10n.errorGeneric),
+                  data: (members) => Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Card(
+                        elevation: 0,
+                        color: Theme.of(context)
+                            .colorScheme
+                            .surfaceContainerLow,
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Icon(
+                                    Icons.local_fire_department,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .primary,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    l10n.groupStreakDays(
+                                      members.isEmpty
+                                          ? 0
+                                          : members.first.groupStreak,
+                                    ),
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleMedium,
+                                  ),
+                                ],
+                              ),
+                              if (members.isNotEmpty &&
+                                  members.first.groupFrozeOn != null) ...[
+                                const SizedBox(height: 4),
+                                Text(
+                                  l10n.groupStreakFrozenOn(
+                                    _formatDate(members.first.groupFrozeOn!),
+                                  ),
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .onSurfaceVariant,
+                                      ),
                                 ),
                               ],
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      for (final member in members)
+                        ListTile(
+                          leading: CircleAvatar(
+                            foregroundImage:
+                                (member.avatarUrl != null &&
+                                    member.avatarUrl!.isNotEmpty)
+                                ? NetworkImage(member.avatarUrl!)
+                                : null,
+                            child: const Icon(Icons.person),
+                          ),
+                          title: Text(member.displayName),
+                          subtitle: Text(
+                            _memberSubtitle(
+                              l10n,
+                              member.isAdmin,
+                              member.personalStreak,
                             ),
                           ),
-                        )
-                      else
-                        Text(l10n.groupPagesPerDay(group.pagesPerDay)),
-                      if (isAdmin)
-                        TextButton.icon(
-                          onPressed: () => unawaited(_regenerate(context, ref)),
-                          icon: const Icon(Icons.refresh),
-                          label: Text(l10n.groupRegenerate),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _DayStatus(status: member.status),
+                              if (isAdmin && !member.isAdmin)
+                                IconButton(
+                                  icon: const Icon(Icons.admin_panel_settings),
+                                  tooltip: l10n.groupMakeAdmin,
+                                  onPressed: () => unawaited(
+                                    _transfer(
+                                      context,
+                                      ref,
+                                      member.userId,
+                                      member.displayName,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
                         ),
                     ],
                   ),
                 ),
-              ),
-              const SizedBox(height: 16),
-              FilledButton.icon(
-                onPressed: () => context.push('/groups/$groupId/wird'),
-                icon: const Icon(Icons.menu_book_outlined),
-                label: Text(l10n.wirdOpen),
-              ),
-              const SizedBox(height: 24),
-              Text(
-                l10n.groupMembersTitle,
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              membersState.when(
-                loading: () => const Padding(
-                  padding: EdgeInsets.all(16),
-                  child: Center(child: CircularProgressIndicator()),
+                const SizedBox(height: 24),
+                OutlinedButton.icon(
+                  onPressed: () => unawaited(_leave(context, ref)),
+                  icon: const Icon(Icons.logout),
+                  label: Text(l10n.groupLeave),
                 ),
-                error: (error, stackTrace) => Text(l10n.errorGeneric),
-                data: (members) => Column(
-                  children: [
-                    for (final member in members)
-                      ListTile(
-                        leading: CircleAvatar(
-                          foregroundImage:
-                              (member.avatarUrl != null &&
-                                  member.avatarUrl!.isNotEmpty)
-                              ? NetworkImage(member.avatarUrl!)
-                              : null,
-                          child: const Icon(Icons.person),
-                        ),
-                        title: Text(member.displayName),
-                        subtitle: Text(
-                          member.isAdmin
-                              ? l10n.groupRoleAdmin
-                              : l10n.groupRoleMember,
-                        ),
-                        trailing: isAdmin && !member.isAdmin
-                            ? IconButton(
-                                icon: const Icon(Icons.admin_panel_settings),
-                                tooltip: l10n.groupMakeAdmin,
-                                onPressed: () => unawaited(
-                                  _transfer(
-                                    context,
-                                    ref,
-                                    member.userId,
-                                    member.displayName,
-                                  ),
-                                ),
-                              )
-                            : null,
-                      ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 24),
-              OutlinedButton.icon(
-                onPressed: () => unawaited(_leave(context, ref)),
-                icon: const Icon(Icons.logout),
-                label: Text(l10n.groupLeave),
-              ),
-              if (isAdmin) ...[
-                const SizedBox(height: 12),
-                TextButton.icon(
-                  onPressed: () => unawaited(_end(context, ref)),
-                  icon: Icon(
-                    Icons.stop_circle,
-                    color: Theme.of(context).colorScheme.error,
-                  ),
-                  label: Text(
-                    l10n.groupEnd,
-                    style: TextStyle(
+                if (isAdmin) ...[
+                  const SizedBox(height: 12),
+                  TextButton.icon(
+                    onPressed: () => unawaited(_end(context, ref)),
+                    icon: Icon(
+                      Icons.stop_circle,
                       color: Theme.of(context).colorScheme.error,
                     ),
+                    label: Text(
+                      l10n.groupEnd,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
                   ),
-                ),
+                ],
               ],
-            ],
+            ),
           );
         },
       ),
@@ -354,5 +427,53 @@ class _ChangePagesDialogState extends State<_ChangePagesDialog> {
         ),
       ],
     );
+  }
+}
+
+/// The subtitle line for a member: role and personal streak (PRD §8.3).
+String _memberSubtitle(AppLocalizations l10n, bool isAdmin, int streak) =>
+    '${isAdmin ? l10n.groupRoleAdmin : l10n.groupRoleMember} · '
+    '${l10n.memberStreakDays(streak)}';
+
+/// Formats a date as YYYY-MM-DD for the freeze note (plain temporary UI).
+String _formatDate(DateTime date) {
+  final month = date.month.toString().padLeft(2, '0');
+  final day = date.day.toString().padLeft(2, '0');
+  return '${date.year}-$month-$day';
+}
+
+/// A small icon for what a member did today (PRD §8.3).
+class _DayStatus extends StatelessWidget {
+  const _DayStatus({required this.status});
+
+  final DayStatus status;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    return switch (status) {
+      DayStatus.finished => Icon(
+        Icons.check_circle,
+        color: scheme.primary,
+        semanticLabel: l10n.groupFinishedToday,
+      ),
+      DayStatus.pending => Icon(
+        Icons.schedule,
+        color: scheme.onSurfaceVariant,
+        semanticLabel: l10n.groupNotFinishedToday,
+      ),
+      DayStatus.missed => Icon(
+        Icons.cancel_outlined,
+        color: scheme.error,
+        semanticLabel: l10n.groupMissedToday,
+      ),
+      DayStatus.frozen => Icon(
+        Icons.ac_unit,
+        color: scheme.tertiary,
+        semanticLabel: l10n.groupFrozenToday,
+      ),
+      DayStatus.none => const SizedBox.shrink(),
+    };
   }
 }

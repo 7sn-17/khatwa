@@ -1,6 +1,6 @@
 import 'package:khatwa/core/errors/group_exception.dart';
 import 'package:khatwa/data/models/group.dart';
-import 'package:khatwa/data/models/group_member_view.dart';
+import 'package:khatwa/data/models/group_member_day.dart';
 import 'package:khatwa/data/supabase/supabase_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -14,8 +14,6 @@ class GroupRepository {
   static const _groupColumns =
       'id, name, type, invite_code, pages_per_day, current_group_page, '
       'admin_id, status';
-  static const _memberColumns =
-      'user_id, role, joined_at, profiles(display_name, avatar_url)';
 
   /// The signed-in user's active groups.
   Future<List<Group>> fetchMyGroups() async {
@@ -37,27 +35,18 @@ class GroupRepository {
     return row == null ? null : Group.fromJson(row);
   }
 
-  /// The members of a group (admin first), with names and pictures.
-  Future<List<GroupMemberView>> fetchMembers(String groupId) async {
-    final rows = await SupabaseService.client
-        .from('group_members')
-        .select(_memberColumns)
-        .eq('group_id', groupId)
-        .order('role')
-        .order('joined_at');
+  /// The group's members today (admin first): names, pictures, both streak
+  /// counts, and who finished (PRD §8.3). Computed server-side so the day and
+  /// the streaks are never guessed by the phone.
+  Future<List<GroupMemberDay>> fetchDayView(String groupId) async {
+    final data = await SupabaseService.client.rpc<Object?>(
+      'group_day_view',
+      params: {'p_group': groupId},
+    );
+    if (data is! List<dynamic>) return const <GroupMemberDay>[];
     return [
-      for (final row in rows)
-        GroupMemberView(
-          userId: row['user_id'] as String,
-          displayName:
-              (row['profiles'] as Map<String, dynamic>?)?['display_name']
-                  as String? ??
-              '',
-          avatarUrl:
-              (row['profiles'] as Map<String, dynamic>?)?['avatar_url']
-                  as String?,
-          isAdmin: row['role'] == 'admin',
-        ),
+      for (final row in data)
+        GroupMemberDay.fromJson(row as Map<String, Object?>),
     ];
   }
 
