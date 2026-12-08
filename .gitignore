@@ -43,3 +43,6 @@ android/key.properties
 # --- Fetched mushaf assets (see tool/fetch_mushaf_assets.sh) ---
 assets/fonts/qcf/
 assets/images/mushaf/
+
+# --- flutter_patcher build records (baselines live off-repo, in the release) ---
+.flutter_patcher/

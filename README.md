@@ -35,8 +35,15 @@ Phase 1 is complete (backend and app). This works today on a signed APK:
   husks, self-catching-up jobs and safe limits, and a locked client trust
   surface (RPC-only writes; `anon` gets nothing). The backend is verified by the
   committed SQL suites in `supabase/tests/`.
+- **Mushaf** (2) — the fully local QCF reader (cover + 604 pages, per-page fonts,
+  surah banner, light/dark). Dev builds bundle the first 10 pages so the APK
+  stays small; a production build bundles all 604 via `FULL_MUSHAF_BUILD=true`.
+- **Updates** — a signed in-app APK updater, plus **OTA patches**
+  (`flutter_patcher`): signed Dart/asset hotfixes downloaded in the background,
+  applied on the next launch, with automatic rollback and a "what's new" card.
+  See [`docs/OTA.md`](docs/OTA.md).
 
-Not built yet: points / bidding / freeze (4), public groups (5), and the mushaf (2).
+Not built yet: points / bidding / freeze (4) and public groups (5).
 
 Remaining manual verification (needs a device or the PostgreSQL client tools) is
 tracked at the end of Phase 1 in `tasks.md`: the on-device day cycle and
@@ -50,7 +57,7 @@ lib/
   data/      DATA layer  — Supabase client, models, repositories
   logic/     LOGIC layer — providers/controllers, services
   ui/        INTERFACE layer — screens & widgets (no backend calls)
-  features/  self-contained features (in-app updates)
+  features/  self-contained features (in-app APK update + OTA patches)
   l10n/      .arb sources (generated Dart is gitignored)
 assets/icon/ source artwork for the launcher/notification icons
 assets/fonts/qcf/  604 QCF page fonts (fetched, gitignored)
@@ -93,6 +100,8 @@ flutter test
   release signing, and on-device startup diagnostics.
 - [`docs/RELEASING.md`](docs/RELEASING.md) — the automated signed-APK release and
   the in-app update flow.
+- [`docs/OTA.md`](docs/OTA.md) — over-the-air patches: how they coexist with the
+  APK updater, the patch runbook, baselines and signing keys.
 - [`supabase/README.md`](supabase/README.md) — the database schema and the two
   scheduled jobs.
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) · [`SECURITY.md`](SECURITY.md) ·

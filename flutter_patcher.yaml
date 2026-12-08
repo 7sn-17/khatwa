@@ -1,0 +1,14 @@
+# flutter_patcher project settings (https://pub.dev/packages/flutter_patcher).
+#
+# This file is committed and holds no secret. `trust.patch` is the *public* half
+# of the project's Ed25519 patch key; the private half lives only in the
+# `FLUTTER_PATCHER_KEYS` GitHub secret and signs patches in CI (see
+# docs/OTA.md). A host is built signed from this key, so devices install only
+# patch files signed by it.
+#
+# The baseline store is not set here on purpose: CI passes `--baseline-store`
+# pointing at a run-local directory that is restored from, and re-uploaded to,
+# the `patches` GitHub release (baselines must survive the ephemeral runner).
+trust:
+  patch: "2S3hFIDFS120CqUN0cz2+c3RZpV7zLpichcKKrWuIH4="
+  enabled: true

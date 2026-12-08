@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khatwa/core/bootstrap/app_bootstrap.dart';
 import 'package:khatwa/core/bootstrap/startup_crash_screen.dart';
 import 'package:khatwa/core/storage/shared_preferences_provider.dart';
+import 'package:khatwa/features/updates/application/patch_bootstrap.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Application entry point.
@@ -12,40 +13,46 @@ import 'package:material_ui/material_ui.dart';
 /// error instead of hanging on the native splash screen — users install signed
 /// APKs and have no `adb logcat` to read.
 void main() {
-  runZonedGuarded(
-    () {
-      WidgetsFlutterBinding.ensureInitialized();
+  unawaited(
+    runZonedGuarded(
+      () async {
+        WidgetsFlutterBinding.ensureInitialized();
 
-      FlutterError.onError = (details) {
-        FlutterError.presentError(details);
-        debugPrint('FlutterError: ${details.exceptionAsString()}');
-      };
+        // Arm OTA crash protection before the first frame. Best-effort: a
+        // failure here never delays or blocks launch (see PatchBootstrap).
+        await PatchBootstrap.initialize();
 
-      // A failed build must show the message, not a grey box or a frozen frame.
-      ErrorWidget.builder = (details) =>
-          StartupCrashScreen(message: details.exceptionAsString());
+        FlutterError.onError = (details) {
+          FlutterError.presentError(details);
+          debugPrint('FlutterError: ${details.exceptionAsString()}');
+        };
 
-      // The root scope is created up front (Riverpod requires one at the
-      // root); the preferences override reads the holder lazily once startup
-      // fills it.
-      final holder = BootstrapHolder();
-      runApp(
-        ProviderScope(
-          overrides: [
-            sharedPreferencesProvider.overrideWith((_) {
-              final preferences = holder.preferences;
-              if (preferences == null) {
-                throw StateError('Preferences read before startup finished.');
-              }
-              return preferences;
-            }),
-          ],
-          child: AppBootstrap(holder: holder),
-        ),
-      );
-    },
-    (error, stack) {
-      debugPrint('Uncaught error: $error\n$stack');
-    },
+        // A failed build must show the message, not a grey or frozen frame.
+        ErrorWidget.builder = (details) =>
+            StartupCrashScreen(message: details.exceptionAsString());
+
+        // The root scope is created up front (Riverpod requires one at the
+        // root); the preferences override reads the holder lazily once startup
+        // fills it.
+        final holder = BootstrapHolder();
+        runApp(
+          ProviderScope(
+            overrides: [
+              sharedPreferencesProvider.overrideWith((_) {
+                final preferences = holder.preferences;
+                if (preferences == null) {
+                  throw StateError('Preferences read before startup finished.');
+                }
+                return preferences;
+              }),
+            ],
+            child: AppBootstrap(holder: holder),
+          ),
+        );
+      },
+      (error, stack) {
+        debugPrint('Uncaught error: $error\n$stack');
+      },
+    ),
   );
 }

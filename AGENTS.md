@@ -68,30 +68,41 @@ after changing models or `@riverpod` providers. CI =
 - Bump `version: X.Y.Z+N` in `pubspec.yaml` before every release (`N` must
   increase; the updater compares semantic version, then `N`).
 - Write Arabic notes in `release_notes/ar.txt`.
-- One workflow, `.github/workflows/ci.yml`: a `verify` job (format → pub get →
-  build_runner → analyze → test) gates a `release` job that builds and signs the
-  arm64 `Khatwa.apk`, writes `update.json`, and publishes a GitHub Release. The
-  build starts **only if `verify` passes**. Trigger it with a `vX.Y.Z` tag, a
-  push to `main`, or `gh workflow run ci.yml`. Needs the `ENV_FILE`,
-  `GOOGLE_SERVICES_JSON` and `ANDROID_*` secrets (already configured); the
-  release writes `google-services.json`, cross-checks it with `.env`, and fails
-  loudly when it is missing or mismatched.
-- In-app updater lives in `lib/features/updates/` (domain → data → application →
-  presentation). Waterfall: GitHub Releases API → Atom feed; 60-minute cooldown
-  + ETag; compares semantic version then Android `versionCode`; "Update now"
-  opens the APK in the browser (no silent install). See `docs/RELEASING.md`.
-- Versioning *is* the update trigger: a commit without a version bump does not
-  produce a newer update.
+- `.github/workflows/ci.yml` has three jobs: `verify` (format → pub get →
+  build_runner → analyze → test), `detect` (skip a `main` push whose
+  `versionCode` is already released — it is a hotfix; also step aside when a
+  `vX.Y.Z` tag is pushed alongside), and `release`, which starts **only if
+  `verify` passes and `detect` agrees**, builds and signs the arm64 `Khatwa.apk`
+  as a **patchable OTA host** (`flutter_patcher`, with a plain-APK fallback),
+  writes `update.json`, and publishes a GitHub Release. Trigger a release with a
+  `vX.Y.Z` tag, a version bump on `main`, or `gh workflow run ci.yml`. Needs the
+  `ENV_FILE`, `GOOGLE_SERVICES_JSON`, `ANDROID_*` and `FLUTTER_PATCHER_KEYS`
+  secrets (already configured).
+- In-app APK updater lives in `lib/features/updates/` (domain → data →
+  application → presentation). Waterfall: GitHub Releases API → Atom feed;
+  60-minute cooldown + ETag; compares semantic version then Android `versionCode`;
+  "Update now" opens the APK in the browser (no silent install).
+- **OTA patches** (same folder): signed Dart/asset hotfixes via `flutter_patcher`,
+  downloaded in the background (resumable, backoff, atomic install), applied on
+  the next launch with automatic rollback, a "what's new" card once per patch, a
+  quiet progress strip, and — crucially — **an APK update always supersedes a
+  patch**, so the user never sees two prompts. Publish a hotfix by committing to
+  `main` (no version bump) and running `.github/workflows/patch.yml`. See
+  `docs/OTA.md`.
+- Versioning *is* the release trigger: a commit without a version bump does not
+  produce a newer APK; it is delivered as an OTA patch instead.
 
 ## Confidentiality (never commit)
 This is a **public** repo. Only client-safe code and docs belong here. Never
 commit: `.env` or real keys, the Supabase `service_role` key, Firebase
 service-account JSONs, `google-services.json`, keystores (`*.jks`/`*.keystore`),
-`key.properties`, or any credential/token. Put real values in the gitignored
-`.env`; commit only placeholders in `.env.example`. If you are unsure whether a
-file is sensitive, keep it out of the repo and document how to obtain it locally.
+`key.properties`, the OTA patch **private** key (`FLUTTER_PATCHER_KEYS`), or any
+credential/token. Put real values in the gitignored `.env`; commit only
+placeholders in `.env.example`. If you are unsure whether a file is sensitive,
+keep it out of the repo and document how to obtain it locally.
 The release upload keystore lives **outside** the repo at
-`~/keys/khatwa/khatwa-upload.jks`; see `docs/SETUP.md` §7 for fingerprints.
+`~/keys/khatwa/khatwa-upload.jks`; the OTA signing key bundle at
+`~/keys/khatwa/flutter_patcher_keys.txt`. See `docs/SETUP.md` §7–§8.
 
 ## Architecture (enforce this)
 Strict downward dependency: **ui → logic → data**. Do not skip layers.
@@ -129,6 +140,12 @@ Strict downward dependency: **ui → logic → data**. Do not skip layers.
   Supabase on sign-in (`DeviceRegistration` + `ui/widgets/device_registrar.dart`)
   and the `send-notifications` Edge Function is the only thing that talks to
   FCM; the profile card shows whether notifications are ready.
+- **Updates:** everything lives in `lib/features/updates/` (a self-contained
+  feature, not part of ui/logic/data): the GitHub APK updater and the
+  `flutter_patcher` OTA flow behind a `PatchEngine` interface. The `UpdateGate`
+  sits above the router in `lib/app.dart`; `main.dart` arms crash protection via
+  `PatchBootstrap` before `runApp`. Keep OTA fail-soft: it must never block a
+  screen or crash the app. See `docs/OTA.md`.
 
 ## Cloud resources (already created)
 - Supabase project `khatwa`, ref `nauuumdjpdqnqgcdtwkb`, `eu-central-1`;

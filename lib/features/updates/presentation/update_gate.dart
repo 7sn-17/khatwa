@@ -2,16 +2,26 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khatwa/core/router/app_router.dart';
+import 'package:khatwa/features/updates/application/patch_controller.dart';
+import 'package:khatwa/features/updates/application/patch_state.dart';
 import 'package:khatwa/features/updates/application/update_controller.dart';
 import 'package:khatwa/features/updates/application/update_state.dart';
+import 'package:khatwa/features/updates/application/whats_new.dart';
+import 'package:khatwa/features/updates/presentation/patch_progress_banner.dart';
 import 'package:khatwa/features/updates/presentation/update_dialog.dart';
+import 'package:khatwa/features/updates/presentation/whats_new_dialog.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Runs a silent, throttled update check after the first frame and whenever the
-/// app returns to the foreground. It never blocks the widget tree; when a newer
-/// release is found it presents the update dialog over the app.
+/// Sits above the router and owns every "the app changed underneath you" moment:
+/// the silent OTA patch flow, its subtle progress strip, the "what's new"
+/// celebration after a patch runs, and the full-APK update dialog.
+///
+/// The two update systems never fight. A newer full release supersedes any patch
+/// of the current build — the patch flow steps aside — so the user is shown at
+/// most one thing at a time. On a cold start a just-applied patch is announced
+/// first, before any release prompt is considered.
 class UpdateGate extends ConsumerStatefulWidget {
-  /// Wraps [child] with the update checker.
+  /// Wraps [child] with the update machinery.
   const UpdateGate({required this.child, super.key});
 
   /// The app content.
@@ -24,17 +34,17 @@ class UpdateGate extends ConsumerStatefulWidget {
 class _UpdateGateState extends ConsumerState<UpdateGate>
     with WidgetsBindingObserver {
   bool _dialogOpen = false;
+  bool _bannerDismissed = false;
   int? _presentedVersionCode;
   int _lastRequestId = 0;
+  bool _started = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        unawaited(ref.read(updateControllerProvider.notifier).maybeCheck());
-      }
+      if (mounted) unawaited(_start());
     });
   }
 
@@ -46,12 +56,43 @@ class _UpdateGateState extends ConsumerState<UpdateGate>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      unawaited(ref.read(updateControllerProvider.notifier).maybeCheck());
+    if (state == AppLifecycleState.resumed) unawaited(_resume());
+  }
+
+  /// Cold start: announce a just-applied patch first, then check for a full
+  /// release, then let the patch flow step aside (a release) or proceed.
+  Future<void> _start() async {
+    if (_started) return;
+    _started = true;
+
+    final patch = ref.read(patchControllerProvider.notifier);
+    final announcement = await patch.boot();
+    if (announcement != null) await _presentWhatsNew(announcement);
+
+    await ref.read(updateControllerProvider.notifier).maybeCheck();
+    await patch.maybeApply();
+  }
+
+  /// Foreground: re-check the release, then the patch flow.
+  Future<void> _resume() async {
+    final patch = ref.read(patchControllerProvider.notifier);
+    await ref.read(updateControllerProvider.notifier).maybeCheck();
+    await patch.maybeApply();
+  }
+
+  Future<void> _presentWhatsNew(WhatsNew announcement) async {
+    _dialogOpen = true;
+    try {
+      final context = await _rootContext();
+      if (context != null && context.mounted) {
+        await showWhatsNewDialog(context, announcement: announcement);
+      }
+    } finally {
+      _dialogOpen = false;
     }
   }
 
-  Future<void> _present(UpdateState state) async {
+  Future<void> _presentUpdate(UpdateState state) async {
     final manifest = state.manifest;
     if (_dialogOpen || manifest == null) return;
 
@@ -64,13 +105,7 @@ class _UpdateGateState extends ConsumerState<UpdateGate>
     _dialogOpen = true;
     _presentedVersionCode = manifest.versionCode;
     try {
-      // The gate sits above the navigator, so present on the router's root
-      // navigator context, waiting briefly for it to exist.
-      var context = rootNavigatorKey.currentContext;
-      for (var i = 0; i < 20 && (context == null || !context.mounted); i++) {
-        await Future<void>.delayed(const Duration(milliseconds: 50));
-        context = rootNavigatorKey.currentContext;
-      }
+      final context = await _rootContext();
       if (context != null && context.mounted) {
         await showUpdateDialog(context, manifest: manifest);
       }
@@ -79,14 +114,58 @@ class _UpdateGateState extends ConsumerState<UpdateGate>
     }
   }
 
+  /// The router's root navigator context, waited for briefly.
+  Future<BuildContext?> _rootContext() async {
+    var context = rootNavigatorKey.currentContext;
+    for (var i = 0; i < 20 && (context == null || !context.mounted); i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      context = rootNavigatorKey.currentContext;
+    }
+    return context != null && context.mounted ? context : null;
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.listen<UpdateState>(updateControllerProvider, (previous, next) {
       if (!next.hasUpdate) return;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) unawaited(_present(next));
+        if (mounted) unawaited(_presentUpdate(next));
       });
     });
-    return widget.child;
+
+    // A new download re-arms the dismissible "ready to apply" strip.
+    ref.listen<PatchState>(patchControllerProvider, (previous, next) {
+      if (next.busy && _bannerDismissed) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _bannerDismissed) {
+            setState(() => _bannerDismissed = false);
+          }
+        });
+      }
+    });
+
+    final patch = ref.watch(patchControllerProvider);
+    final showBanner = patch.shouldShowBanner && !_bannerDismissed;
+
+    // While the strip is up it owns the status-bar inset, so the app below must
+    // not also reserve it (that would double the gap under the notch).
+    final content = showBanner
+        ? MediaQuery.removePadding(
+            context: context,
+            removeTop: true,
+            child: widget.child,
+          )
+        : widget.child;
+
+    return Column(
+      children: [
+        if (showBanner)
+          PatchProgressBanner(
+            state: patch,
+            onDismiss: () => setState(() => _bannerDismissed = true),
+          ),
+        Expanded(child: content),
+      ],
+    );
   }
 }

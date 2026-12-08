@@ -431,6 +431,20 @@ This phase is not design. It is very simple and ordinary interfaces, whose only 
 > always shows on top of the QCF page. The login and profile screens were
 > polished to match the warm mushaf theme (brand hero + tagline, avatar ring,
 > soft bordered cards); no behaviour changed.
+>
+> **Unified updates + OTA (0.6.0):** a second update channel on top of the APK
+> updater — signed over-the-air **patches** (`flutter_patcher`) that carry Dart
+> and asset changes only, downloaded in the background (resumable, exponential
+> backoff, atomic install) and applied on the next launch. Robustness: the native
+> engine verifies and installs atomically, and a patch that fails to start is
+> turned off and blacklisted so the built-in code runs again. The user never sees
+> two prompts: a newer full release always supersedes a patch. A just-applied
+> patch shows a themed "ما الجديد" card once per patch (never on a fresh
+> install), and a quiet strip reports background progress. CI builds a patchable
+> host (with a plain-APK fallback), keeps every baseline on a rolling `patches`
+> release, and publishes hotfixes through the `OTA patch` workflow. New tests
+> cover selection, the resumable downloader, the announcement rules and the
+> controller flow. See `docs/OTA.md`.
 
 ---
 

@@ -23,6 +23,20 @@
   "updateLater": "Later",
   "updateSkip": "Skip this version",
   "updateLaunchFailed": "Couldn't open the update link.",
+  "whatsNewTitle": "What's new",
+  "whatsNewIntro": "A quick update arrived in the background.",
+  "whatsNewPatchLabel": "Fast update {seq}",
+  "@whatsNewPatchLabel": {
+    "placeholders": {
+      "seq": {
+        "type": "int"
+      }
+    }
+  },
+  "whatsNewOk": "Great",
+  "patchDownloading": "Downloading a quick update…",
+  "patchApplying": "Preparing the update…",
+  "patchPendingRestart": "The update will apply when you reopen the app.",
   "loginFailed": "Couldn't sign in. Try again.",
   "profileEditName": "Name",
   "profileSave": "Save",

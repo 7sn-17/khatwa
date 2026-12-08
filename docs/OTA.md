@@ -1,0 +1,210 @@
+# Over-the-air (OTA) updates
+
+Khatwa ships two update systems that work together so they never confuse the
+user:
+
+| System | Carries | Delivery | User-visible |
+|---|---|---|---|
+| **Full APK update** | anything, incl. native code | GitHub Release APK, opened in the browser | a dialog asking to update |
+| **OTA patch** (flutter_patcher) | Dart code and assets only | a signed `.fptc` downloaded in the background | silent, then a "what's new" card |
+
+## How they coexist
+
+One rule keeps them from fighting: **a newer full release supersedes any patch of
+the current build.** The patch flow asks the release checker first; if a newer
+APK is being offered, it steps aside and does nothing. So the user gets an APK
+prompt *or* a silent patch, never both.
+
+The consequences:
+
+- A Dart/UI/asset fix goes out as a **patch** (small, silent, no reinstall).
+- Native changes, a new plugin, or a version bump go out as a **release** (the
+  dialog, because only a new APK can carry them).
+- A patch targets one exact build (`baseVersionCode` == the installed Android
+  `versionCode`). A build with no patch simply gets none.
+- On a build made without `flutter_patcher` (a plain `flutter build`, or the
+  CI fallback), `FlutterPatcher.isAvailable` is false and the whole flow is a
+  no-op. Nothing breaks.
+
+## Architecture
+
+All of it lives in `lib/features/updates/` (application → data → domain →
+presentation):
+
+```
+domain/patch_manifest.dart     pure: PatchManifest, PatchCatalog, selection rules
+data/patch_repository.dart     fetches the fixed `patch.json` catalog
+data/patch_downloader.dart     resumable + backoff HTTP download, atomic commit
+application/patch_engine.dart  PatchEngine interface + flutter_patcher impl
+application/patch_controller.dart  the orchestrator (Riverpod)
+application/whats_new.dart     pure "should we announce?" rules
+application/patch_state.dart   freezed UI state
+presentation/update_gate.dart  coordination + boot/announce (above the router)
+presentation/whats_new_dialog.dart  the "ما الجديد" card
+presentation/patch_progress_banner.dart  the quiet status strip
+application/patch_bootstrap.dart  arms crash protection in main()
+```
+
+Flow:
+
+```
+cold start
+  └─ main(): FlutterPatcher.init()  (crash protection, before runApp)
+  └─ UpdateGate._start()
+       ├─ PatchController.boot()   → is a just-applied patch running? announce it
+       ├─ UpdateController.maybeCheck()   → a newer APK?
+       └─ PatchController.maybeApply()
+            ├─ engine.isAvailable()? no → stop
+            ├─ a newer release is offered? yes → step aside
+            ├─ fetch patch.json → candidate for THIS build, seq > accepted
+            ├─ download (resume + backoff) to <support>/ota/<name>.part
+            ├─ verify size, rename onto <name>   (atomic)
+            └─ engine.applyFile() → installs for the NEXT cold start
+next cold start
+  └─ the patch runs; boot() sees it, shows "what's new" once
+```
+
+## Robustness and fault tolerance
+
+- **Atomic install.** The download lands in `<name>.part` and is renamed onto
+  `<name>` only after a size check. A kill, reboot or power loss leaves either
+  the previous file or a resumable partial — never a half file that looks
+  complete.
+- **Resumable.** A partial survives the app dying; the next run continues it
+  with an HTTP `Range` request instead of starting over. A server that ignores
+  `Range` (answers `200`) is handled by restarting the file cleanly.
+- **Backoff with jitter.** Transient failures retry up to 6 times, doubling the
+  delay from 2 s to a 60 s ceiling, with ±25 % jitter so devices do not retry in
+  lockstep. A stalled transfer (no data for 30 s) is retried.
+- **Automatic rollback.** The native engine verifies the whole file (host
+  fingerprint, payload SHA-256, Ed25519 signature, sequence) and installs it
+  atomically. If the patched build fails to start, the patch is turned off and
+  blacklisted and the built-in code runs again (`maxCrashCount: 1`, plus an
+  immediate trip if the patch's own code throws). The app never needs to be
+  reinstalled.
+- **Signed.** The host is built trusting one Ed25519 key; a device installs only
+  files signed by it, so the download channel need not be trusted.
+- **Fail-soft everywhere.** OTA never blocks a screen, never throws to the UI,
+  and never delays launch. Every plugin call is wrapped and every failure is
+  silent.
+
+## The "what's new" experience
+
+After a patch is installed and the app restarts, `boot()` decides whether to
+show the card:
+
+- only when the patch that just installed is the one **now running**, and its
+  boot was healthy;
+- **once per patch** (`announcedSeq` in `SharedPreferences`);
+- **never on a fresh install** (an `app_has_launched` marker is planted on the
+  first launch);
+- a patch that was rolled back, withdrawn or dropped by an upgrade is forgotten,
+  never announced.
+
+The card (`showWhatsNewDialog`) is a warm mushaf-themed modal — deep green and
+gold, a hand-drawn sparkle, the patch's release notes as diamond bullets — shown
+with a soft scale-and-fade.
+
+## Background feedback
+
+While a patch is downloading or installing, a slim strip sits at the top of the
+app (`PatchProgressBanner`) with a spinner, the phase, and a live percentage.
+When the patch is ready it says it will apply on the next launch and can be
+dismissed. The catalog check is deliberately excluded so the strip never flashes
+on a plain resume.
+
+## Device requirements
+
+- Android 9 (API 28) or later, `arm64-v8a`. On older devices the app runs as
+  built, without patches (the host refuses to load them).
+- A build produced by `dart run flutter_patcher build android` — CI does this
+  automatically, with a plain-APK fallback.
+
+## Publishing a patch (operator runbook)
+
+Use this when a fix under `lib/` or an asset must reach installed builds **without
+a reinstall and without changing the Android version code**.
+
+1. Commit the fix to `main`. **Do not bump `version` in `pubspec.yaml`** — a
+   patch finds its host by build number.
+2. Optionally edit `release_notes/patch_ar.txt` (the notes the "what's new" card
+   shows), or pass them in the workflow.
+3. Run the **OTA patch** workflow:
+
+   ```bash
+   gh workflow run patch.yml --repo 7sn-17/khatwa
+   # or target a specific build / withdraw the current patch:
+   gh workflow run patch.yml -f version_code=18 -f notes="..."
+   gh workflow run patch.yml -f withdraw=true
+   ```
+
+4. CI restores the build's baseline, compiles and signs one `.fptc`, and
+   publishes it with `patch.json` to the `patches` release.
+5. On devices, the next check downloads it and the following launch runs it and
+   shows "what's new".
+
+Because a hotfix commit does not bump the version, the `main`-push release is
+skipped on purpose (the `detect` job). Pushing a `vX.Y.Z` tag alongside the
+commit also makes the main run step aside, so one push never releases twice.
+
+## Publishing a release (host)
+
+The normal release flow is unchanged (see `docs/RELEASING.md`): bump `version`,
+write `release_notes/ar.txt`, push. The only addition is that the release job
+builds the APK with `dart run flutter_patcher build android` (so the build can
+receive patches), archives the baseline, and stores the rolling baseline archive
+on the `patches` release. If the patcher toolchain fails, the job falls back to a
+plain `flutter build apk` and ships anyway — that build just cannot take patches.
+
+## Baselines and the `patches` release
+
+A patch is a diff against the **baseline** of the exact released build. CI keeps
+every baseline in one rolling `baselines.tar.gz` on a non-`v*`, prerelease
+GitHub release tagged `patches`:
+
+- the release job **restores** it before building, so the new baseline is added
+  next to the old ones, then **re-uploads** it;
+- the patch job **restores** it and compiles against the target build's baseline.
+
+The `patches` release also holds `patch.json` (the catalog the app fetches) and
+one `<versionCode>-arm64-v8a.fptc` per host build. It is a prerelease with a
+non-semver tag, so the in-app APK updater ignores it entirely.
+
+> Losing a baseline ends patching for that build forever — keep the `patches`
+> release and its assets.
+
+## Signing keys
+
+One Ed25519 key signs every patch. A host is built trusting its **public** half
+(`trust.patch` in the committed `flutter_patcher.yaml`); the **private** half
+lives only in the `FLUTTER_PATCHER_KEYS` GitHub secret and is backed up off-repo
+at `~/keys/khatwa/flutter_patcher_keys.txt`. CI's `patch` job signs with it.
+
+> A lost key ends patching for hosts built with it; a leaked key lets its holder
+> run code in them. Either way, create a new key and ship a new release.
+
+## What can and cannot be patched
+
+| Patchable | Not patchable |
+|---|---|
+| Code under `lib/` (widgets, logic, routes, constants) | native code (Kotlin/Java/C++), `AndroidManifest.xml`, `res/` |
+| pure-Dart dependencies | plugins with native code, FFI packages |
+| added or changed assets (registered in `pubspec.yaml`) | removed assets |
+| | the Flutter SDK version |
+
+`patch` refuses a change it cannot carry and exits non-zero, so a bad patch is
+never published.
+
+## Troubleshooting
+
+- **No patch arrives.** Confirm the installed build was made as a host
+  (`FlutterPatcher.isAvailable`); check the build's version code matches the
+  catalog entry; check the device is API 28+ `arm64-v8a`.
+- **`PATCH_BASELINE_INCOMPATIBLE`.** The patch job used a different Flutter
+  version than the host. Both use `FLUTTER_VERSION` (3.50.2); keep them equal.
+- **`BASELINE_NOT_FOUND`.** The baseline archive is missing the target build.
+- **`file: null` from `patch`.** The signer is missing or holds another key —
+  check the `FLUTTER_PATCHER_KEYS` secret.
+- **A patch trips the circuit breaker.** `lastBootDiagnostic.status` is
+  `droppedCircuitBreaker`; withdraw the patch (or publish a fixed one, which gets
+  a higher sequence). The blacklist is per device, so a fixed patch installs.

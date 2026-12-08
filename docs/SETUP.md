@@ -175,19 +175,26 @@ Common errors:
 
 ## 5. CI
 
-`.github/workflows/ci.yml` has two jobs. `verify` runs `dart format` →
+`.github/workflows/ci.yml` has three jobs. `verify` runs `dart format` →
 `flutter pub get` → `build_runner` → `flutter analyze` → `flutter test`.
-`release` runs only when `verify` is green (on a `v*` tag, a push to `main`, or
-a manual dispatch). It writes `.env` and validates its keys, generates
-`android/`, writes `google-services.json` from a secret and cross-checks it with
-`.env`, patches `android/` (see §2), builds the arm64 APK, signs it and verifies
-the certificate, then publishes `Khatwa.apk` + `update.json` to a GitHub
-Release. See `docs/RELEASING.md`.
+`detect` decides whether the run should publish (a `main` push whose
+`versionCode` is already released is a hotfix and ships as an OTA patch instead
+of a rebuild). `release` runs only when `verify` is green and `detect` agrees (on
+a `v*` tag, a version bump on `main`, or a manual dispatch). It writes `.env` and
+validates its keys, generates `android/`, writes `google-services.json` from a
+secret and cross-checks it with `.env`, patches `android/` (see §2), restores the
+OTA baselines, builds a patchable host with `flutter_patcher` (falling back to a
+plain APK), signs it and verifies the certificate, then publishes `Khatwa.apk` +
+`update.json` to a GitHub Release.
+
+A second workflow, `.github/workflows/patch.yml` (**OTA patch**), publishes a
+signed background hotfix to installed builds — see `docs/RELEASING.md` and
+`docs/OTA.md`.
 
 Secrets: `ENV_FILE` (the whole `.env`), `GOOGLE_SERVICES_JSON` (the full
-`android/app/google-services.json` — required for a release) and the
-`ANDROID_*` keystore variables. Any missing or mismatched value fails the build
-fast with a clear message.
+`android/app/google-services.json` — required for a release), the `ANDROID_*`
+keystore variables, and `FLUTTER_PATCHER_KEYS` (the OTA patch-signing key; §7).
+Any missing or mismatched value fails the build fast with a clear message.
 
 ## 6. Startup errors on device
 
@@ -246,3 +253,20 @@ android {
 **Back up the keystore and password off-device now.** If lost, you cannot update
 the same Play listing. The password is short; before release consider setting a
 stronger one (it keeps the same key/SHA): `keytool -storepasswd -keystore ...`.
+
+## 8. OTA patch signing key (already created)
+
+`flutter_patcher` signs every OTA patch with one Ed25519 key. The **public** half
+is committed in `flutter_patcher.yaml` (`trust.patch`); the **private** half is
+the `FLUTTER_PATCHER_KEYS` GitHub secret and is backed up **outside the repo**:
+
+| Item | Value |
+|---|---|
+| Key bundle (secret value) | `~/keys/khatwa/flutter_patcher_keys.txt` |
+| Public key | `~/keys/khatwa/flutter_patcher_pub.txt` |
+| GitHub secret | `FLUTTER_PATCHER_KEYS` (base64 key bundle) |
+
+The secret is already set. To restore or rotate it: `gh secret set
+FLUTTER_PATCHER_KEYS < ~/keys/khatwa/flutter_patcher_keys.txt`. Rotating the key
+requires shipping a new release (hosts keep the key they were built with). See
+`docs/OTA.md`.

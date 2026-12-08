@@ -1,0 +1,194 @@
+name: OTA patch
+
+# Publishes a Dart/asset hotfix to builds that are already installed, over the
+# air — no APK, no reinstall.
+#
+# Use it for a fix under `lib/` or an asset change that must not change the
+# Android `versionCode`: commit the fix to `main` **without** bumping `version`
+# in `pubspec.yaml`, then run this workflow. CI builds one signed `.fptc` against
+# that build's baseline and publishes it (with the patch catalog) to the
+# `patches` release, where installed apps find it on their next check.
+on:
+  workflow_dispatch:
+    inputs:
+      version_code:
+        description: "Host build to patch (Android versionCode). Empty = the newest release."
+        required: false
+        default: ""
+      notes:
+        description: "What's new (Arabic) shown after the restart. Empty = release_notes/patch_ar.txt."
+        required: false
+        default: ""
+      withdraw:
+        description: "Publish a withdrawal instead (revert devices to the installed build)."
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ota-patch
+  cancel-in-progress: false
+
+env:
+  FLUTTER_VERSION: "3.50.2"
+  # Must match the release exactly: a differing font subset would show up as a
+  # huge, wrong asset diff.
+  FULL_MUSHAF_BUILD: ${{ vars.FULL_MUSHAF_BUILD }}
+
+jobs:
+  patch:
+    name: Build and publish an OTA patch
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      # The same `.env` as the release: it is a bundled asset the baseline
+      # recorded, so the patch job must reproduce it byte for byte.
+      - name: Write .env
+        env:
+          ENV_FILE: ${{ secrets.ENV_FILE }}
+        run: |
+          set -euo pipefail
+          test -n "${ENV_FILE:-}" || { echo "::error::ENV_FILE secret is missing."; exit 1; }
+          printf '%s\n' "$ENV_FILE" | tr -d '\r' > .env
+
+      - name: Fetch mushaf fonts
+        run: ./tool/fetch_mushaf_assets.sh
+
+      - name: Resolve dependencies
+        run: flutter pub get
+
+      - name: Generate code (freezed, riverpod, json)
+        run: dart run build_runner build --delete-conflicting-outputs
+
+      - name: Generate android/ platform folder
+        run: |
+          set -euo pipefail
+          tmp="$(mktemp -d)"
+          flutter create --org com.hasan --project-name khatwa \
+            --platforms android "$tmp/app" >/dev/null
+          mkdir -p android
+          cp -R "$tmp/app/android/." ./android/
+          rm -rf "$tmp"
+
+      # minSdk 24 is required by firebase_messaging; the keystore is not needed
+      # to compile a patch.
+      - name: Patch android/ (minSdk, deep link, label)
+        run: python3 tool/patch_android_release.py --skip-keystore
+
+      - name: Resolve the target build
+        id: target
+        env:
+          INPUT_CODE: ${{ inputs.version_code }}
+        run: |
+          set -euo pipefail
+          code="${INPUT_CODE:-}"
+          if [ -z "$code" ]; then
+            code="$(curl -fsSL \
+              "https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/update.json" \
+              | jq -r '.versionCode')"
+          fi
+          echo "version_code=$code" >> "$GITHUB_OUTPUT"
+          echo "Patching host build ${code}."
+
+      - name: Restore OTA baselines
+        run: |
+          set -euo pipefail
+          mkdir -p .flutter_patcher/baselines
+          curl -fsSL \
+            "https://github.com/${GITHUB_REPOSITORY}/releases/download/patches/baselines.tar.gz" \
+            -o /tmp/baselines.tar.gz
+          tar -xzf /tmp/baselines.tar.gz -C .flutter_patcher/baselines
+          echo "Restored $(find .flutter_patcher/baselines -type f | wc -l) baseline file(s)"
+
+      - name: Build the patch
+        id: build
+        env:
+          FLUTTER_PATCHER_KEYS: ${{ secrets.FLUTTER_PATCHER_KEYS }}
+          VERSION_CODE: ${{ steps.target.outputs.version_code }}
+          WITHDRAW: ${{ inputs.withdraw }}
+        run: |
+          set -euo pipefail
+          flags=""
+          if [ "$WITHDRAW" = "true" ]; then flags="--withdraw"; fi
+          out="$RUNNER_TEMP/fp-patch"
+          dart run flutter_patcher patch android \
+            --version-code "$VERSION_CODE" \
+            --baseline-store "file://$PWD/.flutter_patcher/baselines" \
+            $flags --out "$out" > /tmp/fp-patch.json 2> /tmp/fp-patch.err
+          cat /tmp/fp-patch.json
+          file="$(jq -r '.file' /tmp/fp-patch.json)"
+          if [ "$file" = "null" ] || [ -z "$file" ]; then
+            echo "::error::flutter_patcher produced no signed file; check FLUTTER_PATCHER_KEYS."
+            cat /tmp/fp-patch.err || true
+            exit 1
+          fi
+          echo "file=$file" >> "$GITHUB_OUTPUT"
+          echo "seq=$(jq -r '.seq' /tmp/fp-patch.json)" >> "$GITHUB_OUTPUT"
+          echo "status=$(jq -r '.status' /tmp/fp-patch.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Publish the patch and its catalog
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION_CODE: ${{ steps.target.outputs.version_code }}
+          PATCH_FILE: ${{ steps.build.outputs.file }}
+          PATCH_SEQ: ${{ steps.build.outputs.seq }}
+          NOTES_INPUT: ${{ inputs.notes }}
+        run: |
+          set -euo pipefail
+          repo="$GITHUB_REPOSITORY"
+          name="$(basename "$PATCH_FILE")"
+          url="https://github.com/${repo}/releases/download/patches/${name}"
+          size="$(stat -c%s "$PATCH_FILE")"
+          sha="$(sha256sum "$PATCH_FILE" | awk '{print $1}')"
+          notes="${NOTES_INPUT:-}"
+          if [ -z "$notes" ]; then
+            notes="$(cat release_notes/patch_ar.txt 2>/dev/null || echo 'إصلاحات وتحسينات سريعة.')"
+          fi
+          version_name="$(grep -m1 '^version:' pubspec.yaml | awk '{print $2}' | cut -d+ -f1)"
+
+          gh release view patches --repo "$repo" >/dev/null 2>&1 \
+            || gh release create patches --repo "$repo" --title "OTA release" \
+                 --prerelease --notes "Rolling baseline archive and patch catalog for over-the-air hotfixes. Managed by CI; do not delete."
+
+          # Merge into the catalog so several host builds can each carry a patch.
+          curl -fsSL "https://github.com/${repo}/releases/download/patches/patch.json" \
+            -o /tmp/patch.json 2>/dev/null \
+            || echo '{"schema":1,"patches":{}}' > /tmp/patch.json
+          jq --arg k "$VERSION_CODE" --argjson code "$VERSION_CODE" \
+             --argjson seq "$PATCH_SEQ" --arg name "$name" --arg url "$url" \
+             --argjson size "$size" --arg sha "$sha" --arg notes "$notes" \
+             --arg versionName "$version_name" \
+             '.schema = 1
+              | .patches = (.patches // {})
+              | .patches[$k] = {
+                  baseVersionCode: $code,
+                  baseVersionName: $versionName,
+                  seq: $seq,
+                  file: $name,
+                  url: $url,
+                  size: $size,
+                  sha256: $sha,
+                  notes: $notes,
+                  publishedAt: (now | todateiso8601)
+                }' /tmp/patch.json > /tmp/patch.new.json
+          mv /tmp/patch.new.json /tmp/patch.json
+
+          gh release upload patches "$PATCH_FILE" /tmp/patch.json \
+            --repo "$repo" --clobber
+          echo "Published ${name} (seq ${PATCH_SEQ}) for build ${VERSION_CODE}."

@@ -66,15 +66,57 @@ jobs:
       - name: Test
         run: flutter test
 
-  # Builds and publishes the signed APK. Runs only after `verify` passes, and
-  # only for a version tag, a push to main, or a manual dispatch.
+  # Decides whether this run publishes a release. A `main` push whose
+  # `versionCode` is already released is a hotfix: it ships as an OTA patch
+  # (the `OTA patch` workflow), never as a rebuild — rebuilding would collide
+  # with the released host's baseline. Tags and manual runs always release.
+  detect:
+    name: Should this commit publish a release?
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      should_release: ${{ steps.decide.outputs.should_release }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - id: decide
+        run: |
+          set -euo pipefail
+          VERSION_LINE="$(grep -m1 '^version:' pubspec.yaml | awk '{print $2}')"
+          VERSION_NAME="${VERSION_LINE%%+*}"
+          VERSION_CODE="${VERSION_LINE##*+}"
+          echo "version: ${VERSION_NAME}+${VERSION_CODE}"
+          if [ "${GITHUB_REF}" != "refs/heads/main" ] \
+             || [ "${GITHUB_EVENT_NAME}" != "push" ]; then
+            echo "Tag or manual run: release."
+            echo "should_release=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # A tag pushed alongside the commit publishes the release; this run
+          # steps aside so a main+tag push never builds twice.
+          if git ls-remote --exit-code --tags origin \
+               "refs/tags/v${VERSION_NAME}" >/dev/null 2>&1; then
+            echo "Tag v${VERSION_NAME} exists; its run publishes."
+            echo "should_release=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          existing="$(curl -fsSL \
+            "https://github.com/${GITHUB_REPOSITORY}/releases/download/v${VERSION_NAME}/update.json" \
+            2>/dev/null | jq -r '.versionCode // empty' || true)"
+          if [ -n "$existing" ] && [ "$existing" = "$VERSION_CODE" ]; then
+            echo "Already released at versionCode ${VERSION_CODE}; run the 'OTA patch' workflow for a hotfix."
+            echo "should_release=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "should_release=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  # Builds and publishes the signed APK. Runs only after `verify` passes and
+  # `detect` says there is something new to release.
   release:
     name: Build, sign, and publish APK
-    needs: verify
-    if: >-
-      startsWith(github.ref, 'refs/tags/v') ||
-      github.ref == 'refs/heads/main' ||
-      github.event_name == 'workflow_dispatch'
+    needs: [verify, detect]
+    if: needs.detect.outputs.should_release == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     permissions:
@@ -225,10 +267,62 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: python3 tool/patch_android_release.py
 
-      - name: Build release APK (arm64)
-        run: >-
-          flutter build apk --release --split-per-abi
-          --target-platform android-arm64
+      # Baselines must survive the ephemeral runner: CI restores the rolling
+      # archive from the `patches` release, builds (which adds this version's
+      # baseline), then uploads the archive back.
+      - name: Restore OTA baselines
+        run: |
+          set -euo pipefail
+          mkdir -p .flutter_patcher/baselines
+          url="https://github.com/${GITHUB_REPOSITORY}/releases/download/patches/baselines.tar.gz"
+          if curl -fsSL "$url" -o /tmp/baselines.tar.gz; then
+            tar -xzf /tmp/baselines.tar.gz -C .flutter_patcher/baselines
+            echo "Restored $(find .flutter_patcher/baselines -type f | wc -l) baseline file(s)"
+          else
+            echo "No baseline archive yet (first host build)."
+          fi
+
+      # Build a patchable host with flutter_patcher. If the toolchain ever
+      # fails, fall back to a plain APK: the release still ships, it just
+      # cannot receive OTA patches (the app detects that and stays quiet).
+      - name: Build release APK (arm64, OTA host when possible)
+        run: |
+          set -euo pipefail
+          mkdir -p .flutter_patcher/baselines build/app/outputs/flutter-apk
+          out="$RUNNER_TEMP/fp-host"
+          if dart run flutter_patcher build android \
+               --out "$out" \
+               --baseline-store "file://$PWD/.flutter_patcher/baselines" \
+               > /tmp/fp-build.json 2> /tmp/fp-build.err; then
+            cat /tmp/fp-build.json
+            app="$(jq -r '.app' /tmp/fp-build.json)"
+            test -f "$app" || { echo "::error::flutter_patcher produced no APK"; exit 1; }
+            cp "$app" build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+            echo "OTA_HOST=true" >> "$GITHUB_ENV"
+            echo "Built a patchable OTA host."
+          else
+            echo "::warning::flutter_patcher build failed; shipping a plain APK (no OTA this release)."
+            sed -n '1,120p' /tmp/fp-build.err || true
+            flutter build apk --release --split-per-abi --target-platform android-arm64
+            echo "OTA_HOST=false" >> "$GITHUB_ENV"
+          fi
+
+      # The rolling baseline archive and the patch catalog live on a
+      # non-`v*`, prerelease `patches` release, so the in-app APK updater (which
+      # only reads semantic version tags) never sees them.
+      - name: Save OTA baselines
+        if: env.OTA_HOST == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          tar -czf baselines.tar.gz -C .flutter_patcher/baselines .
+          gh release view patches --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+            || gh release create patches --repo "$GITHUB_REPOSITORY" \
+                 --title "OTA release" --prerelease \
+                 --notes "Rolling baseline archive and patch catalog for over-the-air hotfixes. Managed by CI; do not delete."
+          gh release upload patches baselines.tar.gz \
+            --repo "$GITHUB_REPOSITORY" --clobber
 
       - name: Sign the APK and verify its certificate
         env:
@@ -310,8 +404,9 @@ jobs:
             --rawfile notes release_notes/ar.txt \
             --arg apkUrl "$APK_URL" \
             --arg pageUrl "$PAGE_URL" \
+            --argjson ota "${OTA_HOST:-false}" \
             --arg publishedAt "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-            '{versionName:$versionName,versionCode:$versionCode,notes:($notes | rtrimstr("\n")),apkUrl:$apkUrl,pageUrl:$pageUrl,publishedAt:$publishedAt}' \
+            '{versionName:$versionName,versionCode:$versionCode,notes:($notes | rtrimstr("\n")),apkUrl:$apkUrl,pageUrl:$pageUrl,ota:$ota,publishedAt:$publishedAt}' \
             > build/app/outputs/flutter-apk/update.json
           cat build/app/outputs/flutter-apk/update.json
 

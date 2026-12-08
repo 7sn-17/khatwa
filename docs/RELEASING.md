@@ -38,8 +38,13 @@ Everything lives in the single workflow `.github/workflows/ci.yml`:
 
 - **`verify`** — `dart format` check, `flutter pub get`, `build_runner`,
   `flutter analyze`, `flutter test`.
-- **`release`** — `needs: verify` (the APK is never built if `verify` fails),
-  and runs only for a `v*` tag, a push to `main`, or a manual dispatch. It:
+- **`detect`** — decides whether this run should release. A `main` push whose
+  `versionCode` is already released is a hotfix: it ships as an **OTA patch**
+  (the `OTA patch` workflow), not as a rebuild — rebuilding a released version
+  would collide with its host baseline. A pushed `vX.Y.Z` tag makes the `main`
+  run step aside, so a main+tag push never publishes twice.
+- **`release`** — `needs: [verify, detect]`, and runs only when `detect` says
+  so. It:
 
 1. writes `.env` from the `ENV_FILE` secret and fails if a required key is
    missing,
@@ -48,7 +53,7 @@ Everything lives in the single workflow `.github/workflows/ci.yml`:
    `node tool/generate_brand_assets.mjs` to write the launcher icon, adaptive
    foreground, notification icon and launch background from
    `assets/icon/app_icon.png`, and `tool/fetch_mushaf_assets.sh` to fetch the
-   604 QCF TTF page fonts and the Basmala (both before `flutter pub get`),
+   QCF TTF page fonts and the Basmala (both before `flutter pub get`),
 4. writes `android/app/google-services.json` from the `GOOGLE_SERVICES_JSON`
    secret, validates it, and cross-checks it against `.env` (project id, Android
    app id, API key) so Firebase cannot be silently misconfigured,
@@ -57,16 +62,21 @@ Everything lives in the single workflow `.github/workflows/ci.yml`:
    `POST_NOTIFICATIONS` permissions, the FCM installation-id meta-data and the
    default notification icon/colour, apply the Google Services Gradle plugin (it
    requires `google-services.json`), and write the keystore,
-6. builds `flutter build apk --release --split-per-abi --target-platform
-   android-arm64`,
+6. restores the rolling OTA baselines from the `patches` release, then builds
+   the arm64 APK with `dart run flutter_patcher build android` — a **patchable
+   host**. If the patcher toolchain fails it falls back to a plain
+   `flutter build apk --release --split-per-abi --target-platform android-arm64`
+   and ships anyway (that build simply cannot receive OTA patches). After a good
+   host build it archives the new baseline back onto the `patches` release,
 7. zipaligns and re-signs the APK with `apksigner` using the upload keystore,
    then verifies the certificate fingerprint,
-8. writes `update.json`, uploads the build artifact, and publishes the GitHub
-   Release with `Khatwa.apk` + `update.json`.
+8. writes `update.json` (including an `ota` flag), uploads the build artifact,
+   and publishes the GitHub Release with `Khatwa.apk` + `update.json`.
 
 Required repository secrets: `ENV_FILE`, `GOOGLE_SERVICES_JSON` (the full
-`android/app/google-services.json`) and `ANDROID_KEYSTORE_BASE64`,
-`ANDROID_STORE_PASSWORD`, `ANDROID_KEY_PASSWORD`, `ANDROID_KEY_ALIAS`.
+`android/app/google-services.json`), `ANDROID_KEYSTORE_BASE64`,
+`ANDROID_STORE_PASSWORD`, `ANDROID_KEY_PASSWORD`, `ANDROID_KEY_ALIAS`, and
+`FLUTTER_PATCHER_KEYS` (the OTA patch-signing key bundle; see `docs/OTA.md`).
 
 Mushaf fonts: the release bundles only the **first 10 pages** by default, so
 dev builds stay small (the rest show a "not bundled in the dev build"
@@ -98,7 +108,16 @@ Behaviour:
   shows the install confirmation), **Later**, and **Skip this version**.
 - Release notes are decoded as explicit UTF-8 so Arabic is never corrupted.
 
-## 6. Back up the keystore
+## 6. OTA patches (silent background updates)
+
+On top of the APK updater, Khatwa ships signed **over-the-air patches** via
+`flutter_patcher`: Dart/UI/asset fixes downloaded in the background and applied
+on the next launch, with automatic rollback and a "what's new" card. The two
+systems are coordinated so an APK update always supersedes a patch. The design,
+the patch runbook, baselines and signing keys are in
+[`docs/OTA.md`](OTA.md); the workflow is `.github/workflows/patch.yml`.
+
+## 7. Back up the keystore
 
 The upload keystore lives outside the repo at `~/keys/khatwa/khatwa-upload.jks`;
 its base64 copy is the `ANDROID_KEYSTORE_BASE64` secret. If it is lost, users
