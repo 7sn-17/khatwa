@@ -5,9 +5,9 @@ import 'package:khatwa/app.dart';
 import 'package:khatwa/core/bootstrap/startup_error_screen.dart';
 import 'package:khatwa/core/bootstrap/startup_failure.dart';
 import 'package:khatwa/core/config/app_config.dart';
-import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/data/supabase/supabase_service.dart';
 import 'package:khatwa/logic/services/firebase_bootstrap.dart';
+import 'package:khatwa/ui/screens/splash/brand_splash.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -45,6 +45,7 @@ class _AppBootstrapState extends State<AppBootstrap> {
   List<StartupFailure> _failures = const [];
   bool _running = true;
   bool _proceeded = false;
+  bool _introDone = false;
 
   @override
   void initState() {
@@ -112,7 +113,18 @@ class _AppBootstrapState extends State<AppBootstrap> {
 
   @override
   Widget build(BuildContext context) {
-    if (_running) return const _BootLoadingScreen();
+    // Hold the animated intro until both the boot work and the animation are
+    // done, so a fast start still plays the full intro and a slow one never
+    // flashes a frozen logo.
+    final showIntro = _running || (!_introDone && _failures.isEmpty);
+    if (showIntro) {
+      return BrandSplash(
+        onFinished: () {
+          if (!mounted) return;
+          setState(() => _introDone = true);
+        },
+      );
+    }
 
     final preferences = widget.holder.preferences;
     final hasCritical = _failures.any((failure) => failure.critical);
@@ -128,22 +140,6 @@ class _AppBootstrapState extends State<AppBootstrap> {
       failures: _failures,
       onRetry: () => unawaited(_run()),
       onContinue: canContinue ? () => setState(() => _proceeded = true) : null,
-    );
-  }
-}
-
-/// A branded loading screen that replaces the native splash immediately, so a
-/// slow step shows progress instead of a frozen logo.
-class _BootLoadingScreen extends StatelessWidget {
-  const _BootLoadingScreen();
-
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.light,
-      darkTheme: AppTheme.dark,
-      home: const Scaffold(body: Center(child: CircularProgressIndicator())),
     );
   }
 }

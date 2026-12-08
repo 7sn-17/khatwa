@@ -44,15 +44,18 @@ Everything lives in the single workflow `.github/workflows/ci.yml`:
 1. writes `.env` from the `ENV_FILE` secret and fails if a required key is
    missing,
 2. resolves deps and runs `build_runner`,
-3. generates `android/` with `flutter create`,
+3. generates `android/` with `flutter create`, then runs
+   `node tool/generate_brand_assets.mjs` to write the launcher icon, adaptive
+   foreground, notification icon and splash colours from
+   `assets/icon/app_icon.png`,
 4. writes `android/app/google-services.json` from the `GOOGLE_SERVICES_JSON`
    secret, validates it, and cross-checks it against `.env` (project id, Android
    app id, API key) so Firebase cannot be silently misconfigured,
 5. runs `tool/patch_android_release.py` to set `minSdk = 24`, register the
    Google OAuth deep link and the Arabic app label, add the `INTERNET` /
-   `POST_NOTIFICATIONS` permissions and the FCM installation-id meta-data, apply
-   the Google Services Gradle plugin (it requires `google-services.json`), and
-   write the keystore,
+   `POST_NOTIFICATIONS` permissions, the FCM installation-id meta-data and the
+   default notification icon/colour, apply the Google Services Gradle plugin (it
+   requires `google-services.json`), and write the keystore,
 6. builds `flutter build apk --release --split-per-abi --target-platform
    android-arm64`,
 7. zipaligns and re-signs the APK with `apksigner` using the upload keystore,

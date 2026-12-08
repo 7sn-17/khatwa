@@ -19,6 +19,13 @@ mkdir -p android
 cp -R "$tmp/app/android/." ./android/
 rm -rf "$tmp"
 
+echo "==> Generating brand assets (launcher icon, notification icon, splash)"
+if command -v node >/dev/null; then
+  node tool/generate_brand_assets.mjs
+else
+  echo "node not found: the launcher/notification icons will be missing."
+fi
+
 echo "==> Ensuring .env exists"
 [ -f .env ] || cp .env.example .env
 

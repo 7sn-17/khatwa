@@ -123,11 +123,27 @@ MANIFEST_PERMISSIONS = (
     "android.permission.POST_NOTIFICATIONS",
 )
 
-# <meta-data> entries merged into the release <application>. firebase_messaging
-# uses the Firebase Installations API; without this the "API disabled" error
-# aborts the FCM token fetch.
+# <meta-data> entries merged into the release <application>. Each tuple is
+# (name, attribute, value); `attribute` is "value" for a literal or "resource"
+# for an @drawable/@color reference.
+#
+#   * firebase_messaging uses the Firebase Installations API; without the first
+#     entry the "API disabled" error aborts the FCM token fetch.
+#   * the notification icon/colour are the fallbacks FCM uses when a message
+#     carries no explicit icon — a release build without them shows a blank
+#     white square in the status bar.
 MANIFEST_META_DATA = (
-    ("firebase_messaging_installation_id_enabled", "true"),
+    ("firebase_messaging_installation_id_enabled", "value", "true"),
+    (
+        "com.google.firebase.messaging.default_notification_icon",
+        "resource",
+        "@drawable/ic_notification",
+    ),
+    (
+        "com.google.firebase.messaging.default_notification_color",
+        "resource",
+        "@color/notification_color",
+    ),
 )
 
 GOOGLE_SERVICES_PLUGIN_VERSION = "4.4.2"
@@ -172,10 +188,10 @@ def patch_manifest() -> None:
         print("patched AndroidManifest.xml (deep link + label)")
 
     added_meta = []
-    for name, value in MANIFEST_META_DATA:
+    for name, attr, value in MANIFEST_META_DATA:
         if f'android:name="{name}"' in text:
             continue
-        tag = f'    <meta-data android:name="{name}" android:value="{value}" />\n'
+        tag = f'    <meta-data android:name="{name}" android:{attr}="{value}" />\n'
         text = re.sub(
             r"(<application\b[^>]*>)",
             lambda match, tag=tag: f"{match.group(1)}\n{tag}",

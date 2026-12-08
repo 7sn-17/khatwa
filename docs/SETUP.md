@@ -31,9 +31,13 @@ dart run build_runner build --delete-conflicting-outputs   # codegen
 flutter run
 ```
 
-`android/` is not committed; `tool/bootstrap.sh` regenerates it. Generated
-`*.g.dart` / `*.freezed.dart` / l10n Dart are gitignored and produced by
-`build_runner` / `flutter pub get`.
+`android/` is not committed; `tool/bootstrap.sh` regenerates it. It also runs
+`node tool/generate_brand_assets.mjs`, which derives the launcher icon, the
+adaptive foreground, the status-bar notification icon and the splash colours
+from `assets/icon/app_icon.png` using Node built-ins only (no ImageMagick or
+Flutter package needed). Re-run that script after replacing the artwork.
+Generated `*.g.dart` / `*.freezed.dart` / l10n Dart are gitignored and produced
+by `build_runner` / `flutter pub get`.
 
 ## 2. Android config
 
@@ -62,11 +66,13 @@ For FCM: download `android/app/google-services.json` from the Firebase console
 the `GOOGLE_SERVICES_JSON` secret and **checks it against `.env`** (project id,
 Android app id, API key), so a mismatch fails the build instead of shipping an
 app that cannot reach Firebase. `tool/patch_android_release.py` applies the
-Google services Gradle plugin and adds the FCM installation-id meta-data
-(`firebase_messaging_installation_id_enabled`); a release build now **fails
-loudly** when `google-services.json` is missing (pass `--skip-keystore` for
-local debug builds, where it stays optional). Firebase runtime config comes from
-`.env` via `lib/firebase_options.dart`.
+Google services Gradle plugin, adds the FCM installation-id meta-data
+(`firebase_messaging_installation_id_enabled`) and points FCM at the generated
+notification icon and colour
+(`default_notification_icon` / `default_notification_color`); a release build now
+**fails loudly** when `google-services.json` is missing (pass `--skip-keystore`
+for local debug builds, where it stays optional). Firebase runtime config comes
+from `.env` via `lib/firebase_options.dart`.
 
 **Notifications (FCM):** the app asks for the permission at startup, registers
 this device's Firebase Installation ID (FID) with Supabase on sign-in, and

@@ -353,8 +353,21 @@ Because Phase 1 has many tasks, it is split into sub-phases: 1.1, 1.2, 1.3, 1.4,
 > (20) suites all pass, and the client RPC surface (create/join/complete/undo/
 > day view/device registration) was re-driven as the `authenticated` role.
 
+### **Phase 1.9: Brand Assets and Splash**
+
+#### Tasks
+- [x] Generate the launcher icon (square + round + adaptive foreground) from `assets/icon/app_icon.png` exactly as drawn — only scaled, never cropped or redrawn.
+- [x] Draw a white status-bar notification icon from the mark and set it as FCM's `default_notification_icon` (plus `default_notification_color`).
+- [x] Native splash: a plain day/night ground (no logo), so a cold start never flashes.
+- [x] Animated Flutter splash that writes «خطوة» right-to-left under a golden nib, with the tagline and a slim wird rail; no logo. Runs during bootstrap and overlaps startup.
+- [x] Run the brand-asset generator in `tool/bootstrap.sh` and in the release job before `flutter build`.
+
+#### Exit Criteria for Phase 1.9
+- A cold start shows the sand ground, then the animated «خطوة» intro, then the app — with no cropped or redrawn logo anywhere.
+- The launcher icon is the provided artwork, and notifications show the white mark in the status bar.
+
 ### Exit Criteria for Phase 1 (All Sub-Phases Together)
-- All exit criteria of 1.1–1.8 are met.
+- All exit criteria of 1.1–1.9 are met.
 - A full day cycle works end to end: wird at 6 AM, finish during the day, streak calculation at midnight, without any manual intervention.
 - The only client write surface is the RPC API plus the two editable `profiles` columns.
 

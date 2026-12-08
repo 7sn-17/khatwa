@@ -32,9 +32,13 @@ Android SDK** — only Dart 3.14, Java 17, git, gh, node, firebase CLI. So:
 - `android/` is **generated, not committed**; `./tool/bootstrap.sh` (on a machine
   with Flutter 3.50.2) creates it and `tool/patch_android_release.py` patches it
   (minSdk 24, the OAuth deep link, the Arabic label, the `INTERNET` /
-  `POST_NOTIFICATIONS` permissions, the FCM installation-id meta-data, and the
-  Google Services Gradle plugin) before resolving deps. Only the console steps
-  stay manual (OAuth clients, `google-services.json`, the FCM API) — see
+  `POST_NOTIFICATIONS` permissions, the FCM installation-id meta-data plus the
+  default notification icon/colour, and the Google Services Gradle plugin) before
+  resolving deps. Bootstrap also runs `node tool/generate_brand_assets.mjs`
+  (Node built-ins only) to draw the launcher icon, adaptive foreground,
+  notification icon and splash colours from `assets/icon/app_icon.png`; the
+  artwork is only scaled, never cropped or redrawn. Only the console steps stay
+  manual (OAuth clients, `google-services.json`, the FCM API) — see
   `docs/SETUP.md`.
 
 ## Repository & branches
@@ -47,7 +51,7 @@ Android SDK** — only Dart 3.14, Java 17, git, gh, node, firebase CLI. So:
 
 ## Commands (run where Flutter exists; same as CI)
 ```
-./tool/bootstrap.sh                 # generate android/, copy .env, pub get
+./tool/bootstrap.sh                 # android/, brand assets, .env, pub get
 dart run build_runner build --delete-conflicting-outputs   # codegen
 dart format lib test                # format
 flutter analyze                     # very_good_analysis + riverpod_lint

@@ -133,6 +133,12 @@ jobs:
           cp -R "$tmp/app/android/." ./android/
           rm -rf "$tmp"
 
+      # Launcher icon, adaptive foreground, notification icon and splash colours
+      # are generated from assets/icon/app_icon.png (Node built-ins only, so no
+      # extra tooling on the runner).
+      - name: Generate brand assets
+        run: node tool/generate_brand_assets.mjs
+
       # Firebase (FCM/Analytics/Crashlytics) needs the native config, which is
       # gitignored and never committed; it comes from a multiline secret. A
       # missing file, or one that disagrees with `.env`, fails the release

@@ -52,6 +52,8 @@ lib/
   ui/        INTERFACE layer — screens & widgets (no backend calls)
   features/  self-contained features (in-app updates)
   l10n/      .arb sources (generated Dart is gitignored)
+assets/icon/ source artwork for the launcher/notification icons
+tool/        bootstrap, brand-asset generator, release patch, backups
 ```
 
 A screen can be replaced without touching `data/` or `logic/` (see `AGENTS.md`).
