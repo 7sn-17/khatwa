@@ -13,7 +13,7 @@ Crashlytics only; never Firestore, never Firebase Auth.
   (transfers admin first). Deployed to Supabase.
 - `functions/send-notifications/` — the only thing that talks to Firebase: it
   drains the `notifications_log` queue over FCM HTTP v1. Deployed to Supabase.
-- `tests/` — SQL verification scripts (`phase_1_5_*`) runnable with the Supabase
+- `tests/` — SQL verification scripts (`phase_1_*`) runnable with the Supabase
   MCP `execute_sql` tool or `psql`.
 
 ## Applying changes
@@ -170,6 +170,41 @@ Migrations `*_phase_1_6_group_delete.sql` and `*_phase_1_6_account_cleanup.sql`:
 The app exposes it as **Delete group** (admin) in the group screen, and
 `MyGroups` is `keepAlive` so leaving/ending from the group screen can no longer
 race the notifier's own disposal.
+
+## Phase 1.7 — robustness and hardening
+
+Migration `*_phase_1_7_robustness.sql` closes the gaps found while auditing
+Phases 0–1 before Phase 2:
+
+- `distribute_daily_wird` records a `distribute` watermark in `job_state`, and
+  `dispatch_notifications` re-runs it when the day's run was missed (PRD §16.16).
+  A failed 06:00 job no longer loses the whole day: without assignments the
+  midnight job had nothing to settle.
+- `finalize_group_day` advances the group pointer only on a day that actually
+  had participants; a day with no assignments no longer skips pages (PRD §7.1).
+- The admin (3) and member (5) limits count only `active` groups: a `finished`
+  group is history and no longer consumes a slot, so ending groups cannot lock a
+  user out of creating or joining (PRD §6.1).
+- `dispatch_notifications` applies the 90% pause **after** queueing, so a paused
+  afternoon reminder can never slip out (PRD §3.2.9).
+- `generate_invite_code` and `set_updated_at` pin `search_path` (Supabase lint
+  0011), and the flagged foreign keys get covering indexes (lint 0001).
+- The client write surface is column-scoped (PRD §15.5): `profiles` is editable
+  only for `display_name` / `avatar_url` (never `is_app_admin` or
+  `total_points_lifetime`), and `groups`, `group_members`, `daily_assignments`,
+  `completions`, `streaks` and `daily_stats` lose their direct write grants —
+  every group write goes through the RPCs.
+
+The app's `Group` model treats `admin_id` as nullable (the FK is
+`on delete set null`), so a profile removed without a hand-over can no longer
+crash decoding.
+
+### Verification
+
+- `supabase/tests/phase_1_7_robustness.sql` — the limit counts, the empty-day
+  pointer, the distribution watermark and dispatcher catch-up, the post-queue
+  pause, the pinned search paths and the column-scoped write surface (all rows
+  must be `ok = true`).
 
 
 
