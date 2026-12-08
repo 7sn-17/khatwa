@@ -9,7 +9,7 @@ and publishes a GitHub Release.
 Edit `pubspec.yaml`:
 
 ```yaml
-version: 0.4.2+9
+version: 0.4.3+10
 ```
 
 - `X.Y.Z` is the marketing version shown in the update dialog.

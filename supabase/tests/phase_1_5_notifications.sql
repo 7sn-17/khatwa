@@ -399,7 +399,8 @@ begin
                 'my_today_assignment', 'complete_wird', 'undo_wird',
                 'update_group_pages', 'create_group', 'join_group_by_code',
                 'regenerate_invite_code', 'transfer_admin', 'leave_group',
-                'end_group', 'delete_my_account', 'group_day_view',
+                'end_group', 'delete_my_account', 'delete_group',
+                'group_day_view',
                 'register_device', 'unregister_device', 'is_group_member',
                 'is_group_admin', 'shares_group_with', 'can_see_assignment'
               )
@@ -441,7 +442,7 @@ begin
   delete from public.notifications_log where user_id in (ua, ub, uc);
   delete from public.groups where id = v_group;
   delete from auth.users where id in (ua, ub, uc);
-  delete from public.job_state where job = 'notifications';
+  delete from public.job_state where job in ('notifications', 'distribute');
   insert into t_check (name, ok, detail)
   values ('cleanup removed every fixture',
           not exists (select 1 from public.profiles

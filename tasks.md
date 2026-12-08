@@ -279,6 +279,22 @@ Because Phase 1 has many tasks, it is split into sub-phases: 1.1, 1.2, 1.3, 1.4,
 > groups the user admins and is the last member of, and transfers the rest, so
 > deleting an account leaves no husk (PRD §5.3, §6.5). Signing out unregisters the
 > device and clears the local cache (PRD §12.5, §15.4).
+>
+> **Robustness (2026-12-08, Phase 1.7):** Migration
+> `*_phase_1_7_robustness.sql` is applied and passes `tests/phase_1_7_robustness.sql`
+> (20 checks, all green). It hardens the backend before Phase 2: the 06:00
+> distribution records a watermark and the 15-minute dispatcher re-runs it when a
+> day was missed, so a failed 06:00 job no longer loses the whole day (PRD §16.16);
+> the midnight job advances the group pointer only on a day that had participants,
+> so an empty day no longer skips pages (PRD §7.1); the admin/member limits count
+> only `active` groups, so ending groups cannot lock a user out (PRD §6.1); the 90%
+> pause is applied after queueing, so a paused reminder can never slip out
+> (PRD §3.2.9); `generate_invite_code`/`set_updated_at` pin `search_path` and the
+> flagged foreign keys get covering indexes; and the client write surface is
+> column-scoped — `profiles` only `display_name`/`avatar_url`, and the internal
+> tables lose their dead write grants (PRD §15.5). The `Group` model now treats
+> `admin_id` as nullable (the FK is `on delete set null`), so a profile removed
+> without a hand-over cannot crash decoding.
 
 ### Exit Criteria for Phase 1 (All Sub-Phases Together)
 - All exit criteria of 1.1, 1.2, 1.3, 1.4, and 1.5 are met.
