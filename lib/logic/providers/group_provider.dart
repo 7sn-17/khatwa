@@ -33,7 +33,12 @@ Stream<GroupAssignmentChange> groupAssignmentChanges(Ref ref, String groupId) =>
     ref.watch(groupRealtimeRepositoryProvider).watch(groupId);
 
 /// The signed-in user's active groups, plus the actions that change them.
-@riverpod
+///
+/// Kept alive on purpose: its actions are called from the group screen, which
+/// does not watch this provider. With autoDispose the notifier was disposed
+/// mid-`await`, so the post-request `ref` use threw and the app showed an error
+/// even though the server action had succeeded.
+@Riverpod(keepAlive: true)
 class MyGroups extends _$MyGroups {
   @override
   Future<List<Group>> build() =>
@@ -57,22 +62,28 @@ class MyGroups extends _$MyGroups {
     return group;
   }
 
-  /// Leaves a group; an admin may pass a [successor].
+  /// Leaves a group; an admin may pass a [successor]. Leaving as the last
+  /// member deletes the group server-side, so it just drops off the list.
   Future<void> leave(String groupId, {String? successor}) async {
     await ref
         .read(groupRepositoryProvider)
         .leaveGroup(groupId, successor: successor);
     await ref.read(groupDayStoreProvider).writeDayView(groupId, const []);
-    ref
-      ..invalidate(groupProvider(groupId))
-      ..invalidate(groupDayProvider(groupId));
     await _refreshList();
   }
 
-  /// Ends a group permanently.
+  /// Ends a group permanently (kept as `finished` history).
   Future<void> end(String groupId) async {
     await ref.read(groupRepositoryProvider).endGroup(groupId);
     ref.invalidate(groupProvider(groupId));
+    await _refreshList();
+  }
+
+  /// Deletes a group for good (admin only), so it stops using storage
+  /// (PRD §6.5, §3.2).
+  Future<void> delete(String groupId) async {
+    await ref.read(groupRepositoryProvider).deleteGroup(groupId);
+    await ref.read(groupDayStoreProvider).writeDayView(groupId, const []);
     await _refreshList();
   }
 

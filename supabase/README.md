@@ -151,4 +151,25 @@ a couple of times, and deletes a token FCM reports as unregistered.
 
 See `docs/SETUP.md` §4 for how to run them.
 
+## Phase 1.6 — real group deletion
+
+Migrations `*_phase_1_6_group_delete.sql` and `*_phase_1_6_account_cleanup.sql`:
+
+- `delete_group(group)` — admin-only **hard delete**: the `groups` row is removed
+  and the `on delete cascade` foreign keys clear its members, assignments,
+  completions, streaks, day results and queued notifications in one statement, so
+  a dead group stops using free-plan storage (PRD §6.5, §3.2).
+- `leave_group(group, successor)` now **deletes** the group when the last member
+  leaves (instead of setting `status = 'deleted'` and leaving orphan rows), and
+  otherwise transfers admin to the successor or the oldest member as before.
+- `delete_my_account()` now also **deletes** the groups the user admins and is the
+  last member of (instead of leaving a `deleted` husk), and transfers the rest to
+  the oldest member as before, so deleting an account leaves no husk either
+  (PRD §5.3, §6.5).
+
+The app exposes it as **Delete group** (admin) in the group screen, and
+`MyGroups` is `keepAlive` so leaving/ending from the group screen can no longer
+race the notifier's own disposal.
+
+
 

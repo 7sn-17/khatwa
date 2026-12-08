@@ -97,6 +97,10 @@
   "groupPagesHint": "10 = half a juz, 20 = a juz",
   "groupLeft": "You left the group",
   "groupEnded": "Group ended",
+  "groupDelete": "Delete group",
+  "groupDeleteConfirm": "This deletes the group and its data from the server for good. It can't be undone.",
+  "groupDeleted": "Group deleted",
+  "groupUnavailable": "This group is no longer available.",
   "wirdNoAssignment": "Today's wird hasn't started yet.",
   "wirdRange": "Pages {start}–{end}",
   "@wirdRange": {

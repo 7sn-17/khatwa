@@ -264,6 +264,21 @@ Because Phase 1 has many tasks, it is split into sub-phases: 1.1, 1.2, 1.3, 1.4,
 > ("a request for permissions is already running"). The redundant
 > `NotificationService` startup step was removed; the request is now a single
 > fire-and-forget call in `FirebaseBootstrap`.
+>
+> **Group lifecycle (2026-12-08):** leaving/ending a group showed a client error
+> even though the server call succeeded (`end_group`/`leave_group` return 204):
+> `MyGroups` was autoDispose and is called from the group screen, which does not
+> watch it, so the notifier was disposed mid-`await` and the next `ref` use
+> threw. `MyGroups` is now `keepAlive`. A new `delete_group` (admin only) hard
+> deletes the row and everything it owns, and leaving as the last member now
+> deletes the group instead of leaving a `deleted` husk, so dead groups stop
+> consuming free-plan storage (PRD §6.5). The group screen gained a **Delete
+> group** action and a graceful "no longer available" state.
+>
+> Account deletion follows the same rule: `delete_my_account` now deletes the
+> groups the user admins and is the last member of, and transfers the rest, so
+> deleting an account leaves no husk (PRD §5.3, §6.5). Signing out unregisters the
+> device and clears the local cache (PRD §12.5, §15.4).
 
 ### Exit Criteria for Phase 1 (All Sub-Phases Together)
 - All exit criteria of 1.1, 1.2, 1.3, 1.4, and 1.5 are met.
