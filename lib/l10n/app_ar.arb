@@ -20,7 +20,7 @@
   "updateLaunchFailed": "تعذّر فتح رابط التحديث.",
   "whatsNewTitle": "ما الجديد",
   "whatsNewIntro": "وصل تحديث سريع في الخلفية.",
-  "whatsNewPatchLabel": "تحديث سريع {seq}",
+  "whatsNewPatchLabel": "تحديث سريع {version}",
   "whatsNewOk": "رائع",
   "patchDownloading": "جارٍ تنزيل تحديث سريع…",
   "patchApplying": "جارٍ تجهيز التحديث…",

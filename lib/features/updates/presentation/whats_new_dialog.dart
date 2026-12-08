@@ -74,7 +74,9 @@ class _WhatsNewDialog extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                _Header(seq: announcement.seq),
+                _Header(
+                  label: announcement.versionName ?? '${announcement.seq}',
+                ),
                 Flexible(
                   child: SingleChildScrollView(
                     padding: EdgeInsets.fromLTRB(24.w, 20.h, 24.w, 4.h),
@@ -118,9 +120,9 @@ class _WhatsNewDialog extends StatelessWidget {
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.seq});
+  const _Header({required this.label});
 
-  final int seq;
+  final String label;
 
   @override
   Widget build(BuildContext context) {
@@ -174,7 +176,7 @@ class _Header extends StatelessWidget {
               border: Border.all(color: gold.withValues(alpha: 0.4)),
             ),
             child: Text(
-              l10n.whatsNewPatchLabel(seq),
+              l10n.whatsNewPatchLabel(label),
               style: TextStyle(
                 fontSize: 11.sp,
                 fontWeight: FontWeight.w600,

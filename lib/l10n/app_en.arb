@@ -25,11 +25,11 @@
   "updateLaunchFailed": "Couldn't open the update link.",
   "whatsNewTitle": "What's new",
   "whatsNewIntro": "A quick update arrived in the background.",
-  "whatsNewPatchLabel": "Fast update {seq}",
+  "whatsNewPatchLabel": "Quick update {version}",
   "@whatsNewPatchLabel": {
     "placeholders": {
-      "seq": {
-        "type": "int"
+      "version": {
+        "type": "String"
       }
     }
   },
