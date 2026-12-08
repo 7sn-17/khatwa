@@ -7,15 +7,31 @@ import 'package:khatwa/core/models/push_message.dart';
 /// messages that arrive while the app is open, and the notification the user
 /// taps. Registering the id with the server and reacting to the messages lives
 /// in the logic layer, so this stays a thin, testable wrapper.
+///
+/// The permission and the registration are **coalesced**: a call made while one
+/// is already in flight returns the same future, so the plugin never sees two
+/// requests at once (it logs "a request for permissions is already running"),
+/// and an already-granted device is not asked again.
 class PushService {
+  // Static, so every `PushService()` in the app shares one in-flight request.
+  static Future<bool>? _permissionRequest;
+  static Future<String?>? _registration;
+
   /// Asks for the notification permission (Android 13+). Returns whether it is
   /// granted. Never throws, so a device without Firebase is not fatal.
-  Future<bool> requestPermission() async {
+  ///
+  /// Concurrent callers (startup, the profile card) share one request, and a
+  /// device that is already granted is not asked again.
+  Future<bool> requestPermission() => _permissionRequest ??=
+      _requestPermission().whenComplete(() => _permissionRequest = null);
+
+  Future<bool> _requestPermission() async {
     try {
-      final status = (await FirebaseMessaging.instance.requestPermission())
-          .authorizationStatus;
-      return status == AuthorizationStatus.authorized ||
-          status == AuthorizationStatus.provisional;
+      final messaging = FirebaseMessaging.instance;
+      final settings = await messaging.getNotificationSettings();
+      if (_isGranted(settings.authorizationStatus)) return true;
+      final status = (await messaging.requestPermission()).authorizationStatus;
+      return _isGranted(status);
     } on Object {
       return false;
     }
@@ -28,8 +44,11 @@ class PushService {
   /// `onRegistered` event must be listened to before `register()` or it can be
   /// missed, and the manifest needs
   /// `firebase_messaging_installation_id_enabled` (see
-  /// `tool/patch_android_release.py`).
-  Future<String?> registrationId() async {
+  /// `tool/patch_android_release.py`). Concurrent callers share one attempt.
+  Future<String?> registrationId() => _registration ??= _registrationId()
+      .whenComplete(() => _registration = null);
+
+  Future<String?> _registrationId() async {
     try {
       final messaging = FirebaseMessaging.instance;
       final registered = messaging.onRegistered.first.timeout(
@@ -78,6 +97,10 @@ class PushService {
     body: notification?.body ?? _string(data['body']),
     data: _stringMap(data),
   );
+
+  static bool _isGranted(AuthorizationStatus status) =>
+      status == AuthorizationStatus.authorized ||
+      status == AuthorizationStatus.provisional;
 
   static String? _string(Object? value) => value is String ? value : null;
 

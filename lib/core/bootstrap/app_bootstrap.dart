@@ -8,7 +8,6 @@ import 'package:khatwa/core/config/app_config.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/data/supabase/supabase_service.dart';
 import 'package:khatwa/logic/services/firebase_bootstrap.dart';
-import 'package:khatwa/logic/services/notification_service.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -92,27 +91,14 @@ class _AppBootstrapState extends State<AppBootstrap> {
         );
       }
 
-      // 4-5. Firebase / FCM (non-critical until Phase 1.5): never block the
-      // app on them. Failing here is exactly what used to hang the splash.
+      // 4. Firebase / FCM (non-critical until Phase 1.5): never block the app
+      // on it. Failing here is exactly what used to hang the splash. The
+      // notification permission is requested inside, fire-and-forget.
       try {
         await FirebaseBootstrap.initialize().timeout(_serviceTimeout);
       } on Object catch (error) {
         failures.add(
           StartupFailure(step: 'firebase', critical: false, message: '$error'),
-        );
-      }
-
-      try {
-        await NotificationService.instance.initialize().timeout(
-          _serviceTimeout,
-        );
-      } on Object catch (error) {
-        failures.add(
-          StartupFailure(
-            step: 'notifications',
-            critical: false,
-            message: '$error',
-          ),
         );
       }
     }

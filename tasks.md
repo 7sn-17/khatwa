@@ -256,6 +256,14 @@ Because Phase 1 has many tasks, it is split into sub-phases: 1.1, 1.2, 1.3, 1.4,
 > slot **waits** for it (a few seconds) instead of being dropped, so a burst of
 > completions no longer leaves a "a friend finished" row for the 15-minute
 > dispatcher. Verified live against the deployed function.
+>
+> **Notification permission (2026-12-08):** `PushService` coalesces the
+> permission request and the FID registration (a call made while one is in
+> flight returns the same future) and skips the dialog when the permission is
+> already granted, so startup and the profile card can never race the plugin
+> ("a request for permissions is already running"). The redundant
+> `NotificationService` startup step was removed; the request is now a single
+> fire-and-forget call in `FirebaseBootstrap`.
 
 ### Exit Criteria for Phase 1 (All Sub-Phases Together)
 - All exit criteria of 1.1, 1.2, 1.3, 1.4, and 1.5 are met.
