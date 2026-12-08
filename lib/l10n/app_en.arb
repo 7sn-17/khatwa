@@ -2,6 +2,8 @@
   "@@locale": "en",
   "appTitle": "Khatwa",
   "loginWithGoogle": "Continue with Google",
+  "loginTagline": "Your daily wird, together",
+  "loginHint": "Your streaks and groups are saved to your account.",
   "groupsTitle": "My groups",
   "groupsEmpty": "No groups yet",
   "wirdTitle": "Today's wird",
@@ -147,6 +149,14 @@
     "placeholders": {
       "number": {
         "type": "int"
+      }
+    }
+  },
+  "mushafSurahName": "Surah {name}",
+  "@mushafSurahName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
       }
     }
   },

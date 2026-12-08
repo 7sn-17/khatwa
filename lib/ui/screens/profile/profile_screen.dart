@@ -1,15 +1,18 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
 import 'package:khatwa/core/constants/app_constants.dart';
+import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/notification_provider.dart';
 import 'package:khatwa/logic/providers/profile_controller.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Simple profile screen: Google name/picture, editable name, sign out and
-/// account deletion (PRD §5.2, §5.3). The real design is a later phase.
+/// The profile: Google name/picture, editable name, notifications, sign out and
+/// account deletion (PRD §5.2, §5.3). Warm and simple; the real design is a
+/// later phase.
 class ProfileScreen extends ConsumerStatefulWidget {
   /// Creates a [ProfileScreen].
   const ProfileScreen({super.key});
@@ -65,47 +68,90 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     required String displayName,
     required String? avatarUrl,
   }) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final hasAvatar = avatarUrl != null && avatarUrl.isNotEmpty;
+
     return ListView(
-      padding: const EdgeInsets.all(24),
+      padding: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 32.h),
       children: [
+        SizedBox(height: 8.h),
         Center(
-          child: CircleAvatar(
-            radius: 48,
-            foregroundImage: hasAvatar ? NetworkImage(avatarUrl) : null,
-            child: const Icon(Icons.person, size: 48),
+          child: Container(
+            padding: EdgeInsets.all(3.r),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: LinearGradient(
+                colors: [scheme.tertiary, scheme.primary],
+              ),
+            ),
+            child: CircleAvatar(
+              radius: 44.r,
+              backgroundColor: scheme.surfaceContainerHighest,
+              foregroundImage: hasAvatar ? NetworkImage(avatarUrl) : null,
+              child: Icon(
+                Icons.person,
+                size: 44.r,
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
           ),
         ),
-        const SizedBox(height: 24),
-        TextField(
-          controller: _nameController,
-          enabled: !_busy,
-          maxLength: AppConstants.maxDisplayNameLength,
-          textInputAction: TextInputAction.done,
-          decoration: InputDecoration(
-            labelText: l10n.profileEditName,
-            border: const OutlineInputBorder(),
+        SizedBox(height: 14.h),
+        Text(
+          displayName,
+          textAlign: TextAlign.center,
+          style: theme.textTheme.titleLarge?.copyWith(
+            fontWeight: FontWeight.w600,
+            color: scheme.onSurface,
           ),
-          onSubmitted: (_) => unawaited(_save(l10n)),
         ),
-        const SizedBox(height: 12),
-        FilledButton(
-          onPressed: _busy ? null : () => unawaited(_save(l10n)),
-          child: Text(l10n.profileSave),
+        SizedBox(height: 24.h),
+        _SectionCard(
+          children: [
+            TextField(
+              controller: _nameController,
+              enabled: !_busy,
+              maxLength: AppConstants.maxDisplayNameLength,
+              textInputAction: TextInputAction.done,
+              decoration: InputDecoration(
+                labelText: l10n.profileEditName,
+                border: const OutlineInputBorder(),
+                prefixIcon: const Icon(Icons.badge_outlined),
+              ),
+              onSubmitted: (_) => unawaited(_save(l10n)),
+            ),
+            SizedBox(height: 12.h),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: _busy ? null : () => unawaited(_save(l10n)),
+                child: Text(l10n.profileSave),
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: 24),
+        SizedBox(height: 16.h),
         const _NotificationsCard(),
-        const SizedBox(height: 32),
-        OutlinedButton(
-          onPressed: _busy ? null : () => unawaited(_signOut()),
-          child: Text(l10n.signOut),
+        SizedBox(height: 32.h),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            onPressed: _busy ? null : () => unawaited(_signOut()),
+            icon: const Icon(Icons.logout),
+            label: Text(l10n.signOut),
+          ),
         ),
-        const SizedBox(height: 12),
-        TextButton(
-          onPressed: _busy ? null : () => unawaited(_confirmDelete(l10n)),
-          child: Text(
-            l10n.profileDeleteAccount,
-            style: TextStyle(color: Theme.of(context).colorScheme.error),
+        SizedBox(height: 6.h),
+        SizedBox(
+          width: double.infinity,
+          child: TextButton.icon(
+            onPressed: _busy ? null : () => unawaited(_confirmDelete(l10n)),
+            icon: Icon(Icons.delete_outline, color: scheme.error),
+            label: Text(
+              l10n.profileDeleteAccount,
+              style: TextStyle(color: scheme.error),
+            ),
           ),
         ),
       ],
@@ -177,6 +223,33 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   }
 }
 
+/// A soft, bordered card in the warm theme, shared by the profile sections.
+class _SectionCard extends StatelessWidget {
+  const _SectionCard({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      elevation: 0,
+      color: scheme.surfaceContainerLow,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppTheme.radius),
+        side: BorderSide(color: scheme.outlineVariant),
+      ),
+      child: Padding(
+        padding: EdgeInsets.all(16.r),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: children,
+        ),
+      ),
+    );
+  }
+}
+
 /// Shows whether this device is registered to receive the Phase 1.5
 /// notifications, and lets the user try again (PRD §12).
 class _NotificationsCard extends ConsumerWidget {
@@ -188,41 +261,30 @@ class _NotificationsCard extends ConsumerWidget {
     final theme = Theme.of(context);
     final registration = ref.watch(deviceRegistrationProvider);
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              l10n.pushNotificationsTitle,
-              style: theme.textTheme.titleMedium,
+    return _SectionCard(
+      children: [
+        Text(l10n.pushNotificationsTitle, style: theme.textTheme.titleMedium),
+        const SizedBox(height: 8),
+        registration.when(
+          loading: () => const LinearProgressIndicator(),
+          error: (error, stackTrace) => Text(l10n.pushNotificationsUnavailable),
+          data: (id) => Text(
+            (id == null || id.isEmpty)
+                ? l10n.pushNotificationsUnavailable
+                : l10n.pushNotificationsReady,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
             ),
-            const SizedBox(height: 8),
-            registration.when(
-              loading: () => const LinearProgressIndicator(),
-              error: (error, stackTrace) =>
-                  Text(l10n.pushNotificationsUnavailable),
-              data: (id) => Text(
-                (id == null || id.isEmpty)
-                    ? l10n.pushNotificationsUnavailable
-                    : l10n.pushNotificationsReady,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: () => unawaited(
-                ref.read(deviceRegistrationProvider.notifier).retry(),
-              ),
-              icon: const Icon(Icons.notifications_active_outlined),
-              label: Text(l10n.pushNotificationsEnable),
-            ),
-          ],
+          ),
         ),
-      ),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          onPressed: () =>
+              unawaited(ref.read(deviceRegistrationProvider.notifier).retry()),
+          icon: const Icon(Icons.notifications_active_outlined),
+          label: Text(l10n.pushNotificationsEnable),
+        ),
+      ],
     );
   }
 }

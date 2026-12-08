@@ -405,7 +405,7 @@ This phase is not design. It is very simple and ordinary interfaces, whose only 
 - Any screen can be deleted and replaced with a new screen, without changing any Back End code or logic layer code.
 - The app works on at least 3 different Android screen sizes, without errors.
 
-> **Phase 2 status (2026-12-08, 0.5.2+16):** The simple screens already existed
+> **Phase 2 status (2026-12-09, 0.5.3+17):** The simple screens already existed
 > from Phase 1 (login, groups, group, wird, profile). This release adds the
 > reader: the mushaf is fully local (`third_party/quran_data` + QCF TTF page
 > fonts), the `PageView` has 605 items (cover + 604) and reads right-to-left,
@@ -424,6 +424,13 @@ This phase is not design. It is very simple and ordinary interfaces, whose only 
 > reader works on every page with no app change. The future
 > bidding/"Keep it up"/ranking slots are reserved with compile-time flags.
 > Remaining: the on-device check on at least 3 screen sizes.
+>
+> **Surah banner + UI polish (0.5.3):** the surah header is a custom Flutter
+> banner (deep-green name, gold rules with a diamond, ayah count and position),
+> rendered as a real block between surahs rather than an inline span, so it
+> always shows on top of the QCF page. The login and profile screens were
+> polished to match the warm mushaf theme (brand hero + tagline, avatar ring,
+> soft bordered cards); no behaviour changed.
 
 ---
 

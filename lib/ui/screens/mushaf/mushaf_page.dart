@@ -13,6 +13,10 @@ import 'package:material_ui/material_ui.dart';
 /// The QCF glyph stream is only meaningful with the matching `QCF_P{page}`
 /// font, so a system font is never used here. The 604 TTFs are bundled as raw
 /// assets (a directory, not 604 font families) and loaded on demand.
+///
+/// The page is a Column of blocks rather than a single paragraph: one block per
+/// surah (its verses flow together), with a custom banner between surahs, so
+/// the header is a real widget and always visible.
 class MushafPage extends ConsumerStatefulWidget {
   /// Creates a page for [pageNumber] (1..604).
   const MushafPage({required this.pageNumber, super.key});
@@ -91,29 +95,69 @@ class _MushafPageState extends ConsumerState<MushafPage> {
           children: [
             if (widget.pageNumber <= 2)
               SizedBox(height: MediaQuery.sizeOf(context).height * 0.12),
-            Directionality(
-              textDirection: TextDirection.rtl,
-              child: SizedBox(
-                width: double.infinity,
-                child: RichText(
-                  textAlign: TextAlign.center,
-                  textDirection: TextDirection.rtl,
-                  locale: const Locale('ar'),
-                  // RichText does not apply the system text scale (unlike
-                  // Text), which keeps the fixed printed page layout intact.
-                  text: TextSpan(
-                    style: TextStyle(
-                      color: scheme.onSurface,
-                      fontFamily: _family,
-                      fontSize: _fontSize,
-                      height: _lineHeight,
-                    ),
-                    children: _spans(context, repo),
-                  ),
-                ),
-              ),
-            ),
+            for (final block in _blocks(context, repo)) block,
           ],
+        ),
+      ),
+    );
+  }
+
+  /// The page split into blocks: a banner for each surah that starts here, the
+  /// Basmala (except Al-Fatiha and At-Tawbah), then that surah's verses.
+  List<Widget> _blocks(BuildContext context, MushafRepository repo) {
+    final blocks = <Widget>[];
+    for (final range in repo.pageRanges(widget.pageNumber)) {
+      if (range.start == 1) {
+        blocks.add(
+          _SurahBanner(
+            surah: range.surah,
+            name: repo.surahName(range.surah),
+            verseCount: repo.verseCount(range.surah),
+          ),
+        );
+        if (widget.pageNumber != 1 && widget.pageNumber != 187) {
+          blocks.add(const _Basmala());
+        }
+      }
+      blocks.add(_versesBlock(context, repo, range));
+    }
+    return blocks;
+  }
+
+  /// One surah's verses on this page, wrapped as a centred RTL paragraph.
+  Widget _versesBlock(
+    BuildContext context,
+    MushafRepository repo,
+    MushafRange range,
+  ) {
+    final scheme = Theme.of(context).colorScheme;
+    final spans = <InlineSpan>[];
+    for (var verse = range.start; verse <= range.end; verse++) {
+      var text = repo.verseQcf(range.surah, verse).replaceAll(' ', '');
+      // The first glyph sticks to the next word in the QCF font; a hair space
+      // after it is the documented fix (PRD A.5.2).
+      if (verse == range.start && text.isNotEmpty) {
+        text = '${text.substring(0, 1)}\u200A${text.substring(1)}';
+      }
+      spans.add(TextSpan(text: text));
+    }
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: SizedBox(
+        width: double.infinity,
+        child: RichText(
+          textAlign: TextAlign.center,
+          textDirection: TextDirection.rtl,
+          locale: const Locale('ar'),
+          text: TextSpan(
+            style: TextStyle(
+              color: scheme.onSurface,
+              fontFamily: _family,
+              fontSize: _fontSize,
+              height: _lineHeight,
+            ),
+            children: spans,
+          ),
         ),
       ),
     );
@@ -129,66 +173,30 @@ class _MushafPageState extends ConsumerState<MushafPage> {
 
   /// The reference-tuned line height (multiplier of the font size).
   double get _lineHeight => widget.pageNumber <= 2 ? 2.0.h : 1.95.h;
+}
 
-  List<InlineSpan> _spans(BuildContext context, MushafRepository repo) {
-    final spans = <InlineSpan>[];
-    final width = MediaQuery.sizeOf(context).width;
+/// The Basmala image, tinted to the page ink and centred at 40% width.
+class _Basmala extends StatelessWidget {
+  const _Basmala();
 
-    for (final range in repo.pageRanges(widget.pageNumber)) {
-      for (var verse = range.start; verse <= range.end; verse++) {
-        if (verse == 1) {
-          // A surah begins here: its header, then the Basmala unless this is
-          // Al-Fatiha (the Basmala is ayah 1) or At-Tawbah (page 187, none).
-          spans.add(
-            WidgetSpan(
-              alignment: PlaceholderAlignment.middle,
-              child: _SurahHeader(
-                surah: range.surah,
-                name: repo.surahName(range.surah),
-                verseCount: repo.verseCount(range.surah),
-              ),
-            ),
-          );
-          if (widget.pageNumber != 1 && widget.pageNumber != 187) {
-            spans.add(
-              WidgetSpan(
-                alignment: PlaceholderAlignment.middle,
-                child: SizedBox(
-                  width: double.infinity,
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: width * 0.2,
-                      vertical: 2.h,
-                    ),
-                    child: Image.asset(
-                      'assets/images/mushaf/basmala.png',
-                      width: width * 0.4,
-                      color: Theme.of(context).colorScheme.onSurface,
-                      colorBlendMode: BlendMode.srcIn,
-                    ),
-                  ),
-                ),
-              ),
-            );
-          }
-        }
-
-        var text = repo.verseQcf(range.surah, verse).replaceAll(' ', '');
-        // The first glyph sticks to the next word in the QCF font; a hair space
-        // after it is the documented fix (PRD A.5.2).
-        if (verse == range.start && text.isNotEmpty) {
-          text = '${text.substring(0, 1)}\u200A${text.substring(1)}';
-        }
-        spans.add(TextSpan(text: text));
-      }
-    }
-    return spans;
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: 4.h),
+      child: Image.asset(
+        'assets/images/mushaf/basmala.png',
+        width: MediaQuery.sizeOf(context).width * 0.4,
+        color: Theme.of(context).colorScheme.onSurface,
+        colorBlendMode: BlendMode.srcIn,
+      ),
+    );
   }
 }
 
-/// The surah header: its name, ayah count and position, on the theme surface.
-class _SurahHeader extends StatelessWidget {
-  const _SurahHeader({
+/// A calm banner that announces a surah: its name in the deep green, its ayah
+/// count and position in gold, framed by two thin gold rules with a diamond.
+class _SurahBanner extends StatelessWidget {
+  const _SurahBanner({
     required this.surah,
     required this.name,
     required this.verseCount,
@@ -202,45 +210,101 @@ class _SurahHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
-    final small = TextStyle(
-      fontSize: 7.sp,
-      height: 1.2,
-      color: scheme.onSurface,
+    final gold = scheme.tertiary;
+    final green = scheme.primary;
+
+    return Container(
+      width: double.infinity,
+      margin: EdgeInsets.symmetric(vertical: 8.h),
+      padding: EdgeInsets.symmetric(vertical: 8.h),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: AlignmentDirectional.centerStart,
+          end: AlignmentDirectional.centerEnd,
+          colors: [green.withValues(alpha: 0.10), gold.withValues(alpha: 0.08)],
+        ),
+        borderRadius: BorderRadius.circular(12.r),
+        border: Border.all(color: gold.withValues(alpha: 0.55)),
+      ),
+      child: Column(
+        children: [
+          _BannerRule(color: gold),
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 7.h),
+            child: Row(
+              children: [
+                _BannerMeta(
+                  text: l10n.mushafAyahCount(verseCount),
+                  color: gold,
+                ),
+                Expanded(
+                  child: Text(
+                    l10n.mushafSurahName(name),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 17.sp,
+                      fontWeight: FontWeight.w700,
+                      color: green,
+                      letterSpacing: 0.2,
+                    ),
+                  ),
+                ),
+                _BannerMeta(text: l10n.mushafSurahOrder(surah), color: gold),
+              ],
+            ),
+          ),
+          _BannerRule(color: gold),
+        ],
+      ),
     );
+  }
+}
+
+/// A thin gold rule with a small diamond in the middle.
+class _BannerRule extends StatelessWidget {
+  const _BannerRule({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsets.symmetric(vertical: 6.h),
-      child: Container(
-        width: double.infinity,
-        height: 44.h,
-        padding: EdgeInsets.symmetric(horizontal: 12.w),
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(10.r),
-          border: Border.all(color: scheme.outlineVariant),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              l10n.mushafAyahCount(verseCount),
-              textAlign: TextAlign.center,
-              style: small,
-            ),
-            Text(
-              name,
-              style: TextStyle(
-                fontSize: 15.sp,
-                fontWeight: FontWeight.w600,
-                color: scheme.onSurface,
-              ),
-            ),
-            Text(
-              l10n.mushafSurahOrder(surah),
-              textAlign: TextAlign.center,
-              style: small,
-            ),
-          ],
-        ),
+      padding: EdgeInsets.symmetric(horizontal: 12.w),
+      child: Row(
+        children: [
+          Expanded(
+            child: Container(height: 1, color: color.withValues(alpha: 0.4)),
+          ),
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: 6.w),
+            child: Icon(Icons.diamond, size: 8.r, color: color),
+          ),
+          Expanded(
+            child: Container(height: 1, color: color.withValues(alpha: 0.4)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A small two-line label inside the banner (ayah count / position).
+class _BannerMeta extends StatelessWidget {
+  const _BannerMeta({required this.text, required this.color});
+
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      text,
+      textAlign: TextAlign.center,
+      style: TextStyle(
+        fontSize: 8.sp,
+        height: 1.3,
+        color: color,
+        fontWeight: FontWeight.w500,
       ),
     );
   }

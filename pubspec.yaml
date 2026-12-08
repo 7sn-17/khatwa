@@ -1,7 +1,7 @@
 name: khatwa
 description: "Khatwa — a daily group Quran wird app with personal and group streaks."
 publish_to: "none"
-version: 0.5.2+16
+version: 0.5.3+17
 
 environment:
   sdk: ">=3.13.0 <4.0.0"
@@ -51,6 +51,7 @@ flutter:
   generate: true
   assets:
     - .env
+    - assets/icon/app_icon.png
     # The 604 QCF page fonts and the mushaf ornaments are fetched by
     # tool/fetch_mushaf_assets.sh (they are gitignored, not committed).
     - assets/fonts/qcf/
