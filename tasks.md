@@ -405,7 +405,7 @@ This phase is not design. It is very simple and ordinary interfaces, whose only 
 - Any screen can be deleted and replaced with a new screen, without changing any Back End code or logic layer code.
 - The app works on at least 3 different Android screen sizes, without errors.
 
-> **Phase 2 status (2026-12-08, 0.5.0+14):** The simple screens already existed
+> **Phase 2 status (2026-12-08, 0.5.1+15):** The simple screens already existed
 > from Phase 1 (login, groups, group, wird, profile). This release adds the
 > reader: the mushaf is fully local (`third_party/quran_data` + 604 QCF TTF page
 > fonts), the `PageView` has 605 items (cover + 604) and reads right-to-left,
