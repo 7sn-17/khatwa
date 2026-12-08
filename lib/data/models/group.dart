@@ -12,8 +12,6 @@ enum GroupStatus { active, finished, deleted }
 /// A group and its group-wide page pointer (maps `groups`, PRD §14.2).
 @freezed
 abstract class Group with _$Group {
-  const Group._();
-
   /// Creates a group.
   const factory Group({
     required String id,
@@ -27,6 +25,8 @@ abstract class Group with _$Group {
     required String? adminId,
     required GroupStatus status,
   }) = _Group;
+
+  const Group._();
 
   /// Decodes a `groups` row.
   factory Group.fromJson(Map<String, Object?> json) => _$GroupFromJson(json);
