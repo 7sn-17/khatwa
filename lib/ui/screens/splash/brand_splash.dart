@@ -10,7 +10,7 @@ import 'package:material_ui/material_ui.dart';
 ///
 /// A short, self-contained intro: "خطوة" is written right-to-left by a golden
 /// nib, the tagline settles underneath, and a slim daily-wird rail fills at the
-/// foot. [AppBootstrap] shows it while startup runs and drops it the moment the
+/// foot. `AppBootstrap` shows it while startup runs and drops it the moment the
 /// intro has played, so the animation overlaps the boot work instead of adding
 /// a fixed delay.
 ///
