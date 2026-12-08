@@ -127,15 +127,22 @@ jobs:
           flags=""
           if [ "$WITHDRAW" = "true" ]; then flags="--withdraw"; fi
           out="$RUNNER_TEMP/fp-patch"
+          set +e
           dart run flutter_patcher patch android \
             --version-code "$VERSION_CODE" \
             --baseline-store "file://$PWD/.flutter_patcher/baselines" \
             $flags --out "$out" > /tmp/fp-patch.json 2> /tmp/fp-patch.err
-          cat /tmp/fp-patch.json
+          code=$?
+          set -e
+          echo "--- patch stdout ---"; cat /tmp/fp-patch.json || true
+          echo "--- patch stderr ---"; cat /tmp/fp-patch.err || true
+          if [ "$code" -ne 0 ]; then
+            echo "::error::flutter_patcher patch failed (exit $code)."
+            exit "$code"
+          fi
           file="$(jq -r '.file' /tmp/fp-patch.json)"
           if [ "$file" = "null" ] || [ -z "$file" ]; then
             echo "::error::flutter_patcher produced no signed file; check FLUTTER_PATCHER_KEYS."
-            cat /tmp/fp-patch.err || true
             exit 1
           fi
           echo "file=$file" >> "$GITHUB_OUTPUT"
