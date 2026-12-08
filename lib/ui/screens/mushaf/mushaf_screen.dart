@@ -64,12 +64,10 @@ class _MushafScreenState extends State<MushafScreen> {
               itemBuilder: (context, index) {
                 if (index == 0) {
                   return _MushafCover(
-                    onOpen: () => unawaited(
-                      _controller.animateToPage(
-                        1,
-                        duration: const Duration(milliseconds: 350),
-                        curve: Curves.easeOutCubic,
-                      ),
+                    onOpen: () => _controller.animateToPage(
+                      1,
+                      duration: const Duration(milliseconds: 350),
+                      curve: Curves.easeOutCubic,
                     ),
                   );
                 }

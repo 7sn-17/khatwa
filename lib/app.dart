@@ -22,7 +22,6 @@ class KhatwaApp extends StatelessWidget {
       // The mushaf pages were tuned on a ~392.73 x 800.73 phone; every screen
       // scales from that, so a page looks the same on any Android screen.
       designSize: const Size(392.73, 800.73),
-      minTextAdapt: false,
       splitScreenMode: true,
       builder: (context, _) => MaterialApp.router(
         onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,

@@ -92,10 +92,8 @@ class _MushafPageState extends ConsumerState<MushafPage> {
                   textAlign: TextAlign.center,
                   textDirection: TextDirection.rtl,
                   locale: const Locale('ar'),
-                  softWrap: true,
-                  // The QCF page is a fixed printed layout; letting the system
-                  // font scale grow it would push the page off the screen.
-                  textScaler: TextScaler.noScaling,
+                  // RichText does not apply the system text scale (unlike
+                  // Text), which keeps the fixed printed page layout intact.
                   text: TextSpan(
                     style: TextStyle(
                       color: scheme.onSurface,
