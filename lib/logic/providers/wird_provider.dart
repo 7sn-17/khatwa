@@ -56,7 +56,7 @@ class TodayWird extends _$TodayWird {
   bool _disposed = false;
 
   @override
-  Future<WirdView> build(String groupId) {
+  Future<WirdView> build(String groupId) async {
     ref.onDispose(() => _disposed = true);
 
     final repository = ref.watch(wirdRepositoryProvider);
@@ -67,11 +67,9 @@ class TodayWird extends _$TodayWird {
     final cached = cache.readAssignment(groupId);
     if (cached != null) {
       unawaited(_refresh(groupId, repository, store, cache));
-      return Future<WirdView>.value(
-        WirdView(assignment: cached, pending: store.forGroup(groupId)),
-      );
+      return WirdView(assignment: cached, pending: store.forGroup(groupId));
     }
-    return _load(groupId, repository, store, cache);
+    return await _load(groupId, repository, store, cache);
   }
 
   /// Pushes any finish made offline, then reads today from the server.
