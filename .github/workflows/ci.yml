@@ -306,6 +306,9 @@ jobs:
             build/app/outputs/flutter-apk/update.json
             build/apk-signature.txt
           if-no-files-found: error
+          # Re-publishing the same tag must replace the previous artifact
+          # instead of failing on the name collision.
+          overwrite: true
           retention-days: 30
 
       - name: Publish to GitHub Releases
