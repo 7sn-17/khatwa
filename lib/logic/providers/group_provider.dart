@@ -13,7 +13,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'group_provider.g.dart';
 
 /// The group repository.
-@riverpod
+@Riverpod(keepAlive: true)
 GroupRepository groupRepository(Ref ref) => GroupRepository();
 
 /// Supabase Realtime for the group screens (PRD §15.3).
@@ -22,7 +22,7 @@ GroupRealtimeRepository groupRealtimeRepository(Ref ref) =>
     GroupRealtimeRepository();
 
 /// The local cache for the day view and today's wird (PRD §15.4).
-@riverpod
+@Riverpod(keepAlive: true)
 GroupDayStore groupDayStore(Ref ref) =>
     GroupDayStore(ref.watch(sharedPreferencesProvider));
 
