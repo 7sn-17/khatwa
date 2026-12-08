@@ -21,7 +21,13 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 const SEND_LIMIT = 200;
 const CONCURRENCY = 8;
 const MAX_ATTEMPTS = 3;
-const THROTTLE_SECONDS = 5;
+// One drain runs at a time (the DB slot stops concurrent invocations from
+// double-sending), but a poke that lands during a drain now waits for its turn
+// instead of being dropped, so a burst of completions never leaves a
+// "a friend finished" row sitting until the 15-minute catch-up dispatcher.
+const THROTTLE_SECONDS = 3;
+const CLAIM_ATTEMPTS = 6;
+const CLAIM_DELAY_MS = 1000;
 
 type PendingRow = {
   id: number;
@@ -243,6 +249,10 @@ async function inBatches<T>(
   }
 }
 
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
 
@@ -252,12 +262,21 @@ Deno.serve(async (req: Request) => {
     auth: { persistSession: false },
   });
 
-  // Atomic throttle: the endpoint is reachable without a JWT, so the rate limit
-  // lives in the database where it cannot be bypassed by the caller.
-  const { data: claimed } = await admin.rpc("claim_notifier_slot", {
-    p_seconds: THROTTLE_SECONDS,
-  });
-  if (claimed !== true) return json({ ok: false, reason: "throttled" }, 429);
+  // The endpoint is reachable without a JWT, so the single-drain slot lives in
+  // the database where it cannot be bypassed. If another drain holds it, wait
+  // for it (a few seconds) instead of 429-ing, so this poke is not dropped and
+  // its rows are picked up by the next drain without waiting for the dispatcher.
+  let claimed = false;
+  for (let attempt = 0; attempt < CLAIM_ATTEMPTS && !claimed; attempt++) {
+    const { data } = await admin.rpc("claim_notifier_slot", {
+      p_seconds: THROTTLE_SECONDS,
+    });
+    claimed = data === true;
+    if (!claimed && attempt < CLAIM_ATTEMPTS - 1) {
+      await sleep(CLAIM_DELAY_MS);
+    }
+  }
+  if (!claimed) return json({ ok: false, reason: "throttled" }, 429);
 
   const raw = Deno.env.get("FIREBASE_SERVICE_ACCOUNT");
   if (!raw) {

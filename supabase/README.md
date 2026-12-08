@@ -112,7 +112,11 @@ monitor, Realtime, and the hardening of the function surface:
 - Queue writers (`enqueue_wird_notifications`, `enqueue_reminder_notifications`,
   `enqueue_friend_finished`, `enqueue_usage_alert`) are cheap single statements.
   The only thing that sends is the `send-notifications` Edge Function, drained by
-  one async `poke_notifier()` per completion and by the dispatcher below.
+  one async `poke_notifier()` per completion and by the dispatcher below:
+  `claim_notifier_slot` keeps exactly one drain running at a time, and a poke
+  that lands while another drain holds the slot **waits** for it (a few seconds)
+  instead of being dropped, so a burst of completions is coalesced without
+  leaving a "a friend finished" row for the 15-minute dispatcher.
 - `dispatch_notifications()` — the recurring job `khatwa_notify_dispatch`
   (`5,20,35,50 * * * *`) queues the 06:00 wird, the 16:00 afternoon reminder and
   the 22:00 last warning, and catches up a missed run later the same day
@@ -126,7 +130,9 @@ monitor, Realtime, and the hardening of the function surface:
 
 The `send-notifications` Edge Function implements FCM HTTP v1 and leaves the
 queue untouched (`not_configured`) until the `FIREBASE_SERVICE_ACCOUNT` secret
-is configured, so nothing is lost while it is being set up.
+is configured, so nothing is lost while it is being set up. One run drains the
+whole pending queue (never one call per member), retries a transient FCM failure
+a couple of times, and deletes a token FCM reports as unregistered.
 
 ### Verification
 

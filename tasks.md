@@ -250,6 +250,20 @@ Because Phase 1 has many tasks, it is split into sub-phases: 1.1, 1.2, 1.3, 1.4,
 > `tool/restore_check.sh` once on a machine with the PostgreSQL client tools to
 > perform and verify the off-site `pg_dump`/restore (PRD §18.13). The scripts and
 > the data round-trip are already tested (`tests/phase_1_5_backup_roundtrip.sql`).
+>
+> **Sender tightening (2026-12-08):** the `send-notifications` Edge Function now
+> holds one drain at a time and a poke that arrives while another drain holds the
+> slot **waits** for it (a few seconds) instead of being dropped, so a burst of
+> completions no longer leaves a "a friend finished" row for the 15-minute
+> dispatcher. Verified live against the deployed function.
+>
+> **Notification permission (2026-12-08):** `PushService` coalesces the
+> permission request and the FID registration (a call made while one is in
+> flight returns the same future) and skips the dialog when the permission is
+> already granted, so startup and the profile card can never race the plugin
+> ("a request for permissions is already running"). The redundant
+> `NotificationService` startup step was removed; the request is now a single
+> fire-and-forget call in `FirebaseBootstrap`.
 
 ### Exit Criteria for Phase 1 (All Sub-Phases Together)
 - All exit criteria of 1.1, 1.2, 1.3, 1.4, and 1.5 are met.
