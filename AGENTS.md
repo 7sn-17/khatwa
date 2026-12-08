@@ -30,7 +30,7 @@ Android SDK** — only Dart 3.14, Java 17, git, gh, node, firebase CLI. So:
 - You **cannot** run `flutter pub get` / `analyze` / `test` / `run` here.
 - `dart format lib test` **does** work and is what CI checks.
 - `android/` is **generated, not committed**; `./tool/bootstrap.sh` (on a machine
-  with Flutter 3.50.2) creates it and `tool/patch_android_release.py` patches it
+  with Flutter 3.50.1) creates it and `tool/patch_android_release.py` patches it
   (minSdk 24, the OAuth deep link, the Arabic label, the `INTERNET` /
   `POST_NOTIFICATIONS` permissions, the FCM installation-id meta-data plus the
   default notification icon/colour, and the Google Services Gradle plugin) before

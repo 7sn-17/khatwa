@@ -23,7 +23,7 @@ document how to obtain it.
 
 ## 1. Local project
 
-Prereqs: Flutter `3.50.2` (stable), Android SDK, Java 17.
+Prereqs: Flutter `3.50.1` (stable), Android SDK, Java 17.
 
 ```bash
 ./tool/bootstrap.sh   # android/, brand assets, mushaf fonts, .env, pub get

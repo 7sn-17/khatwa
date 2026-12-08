@@ -201,7 +201,8 @@ never published.
   (`FlutterPatcher.isAvailable`); check the build's version code matches the
   catalog entry; check the device is API 28+ `arm64-v8a`.
 - **`PATCH_BASELINE_INCOMPATIBLE`.** The patch job used a different Flutter
-  version than the host. Both use `FLUTTER_VERSION` (3.50.2); keep them equal.
+  version than the host. Both use `FLUTTER_VERSION` (3.50.1 — the newest
+  Flutter `flutter_patcher` builds engines for); keep them equal.
 - **`BASELINE_NOT_FOUND`.** The baseline archive is missing the target build.
 - **`file: null` from `patch`.** The signer is missing or holds another key —
   check the `FLUTTER_PATCHER_KEYS` secret.

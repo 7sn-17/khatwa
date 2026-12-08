@@ -33,7 +33,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  FLUTTER_VERSION: "3.50.2"
+  FLUTTER_VERSION: "3.50.1"
   # Must match the release exactly: a differing font subset would show up as a
   # huge, wrong asset diff.
   FULL_MUSHAF_BUILD: ${{ vars.FULL_MUSHAF_BUILD }}

@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  FLUTTER_VERSION: "3.50.2"
+  FLUTTER_VERSION: "3.50.1"
   # Dev builds bundle only the first 10 mushaf pages (~4.6 MB) so the APK stays
   # small. Set the repository variable FULL_MUSHAF_BUILD=true for a production
   # release; the fetch script then bundles all 604 pages.
