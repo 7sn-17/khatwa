@@ -206,5 +206,41 @@ crash decoding.
   pause, the pinned search paths and the column-scoped write surface (all rows
   must be `ok = true`).
 
+## Phase 1.8 — client trust surface
+
+Migration `*_phase_1_8_trust_surface.sql` pins the exact grants the client may
+hold (PRD §15.5). Supabase's default privileges had granted `ALL` on every new
+`public` table to `anon` and `authenticated` — including `TRUNCATE` (which
+ignores RLS because it is not row-level) and direct `INSERT`/`DELETE` on
+`groups`/`group_members` — and the Phase 1.7 revokes left those in place:
+
+- `anon` holds **no** table privilege (the app has no anonymous access path);
+  every request follows a Google sign-in.
+- `authenticated` holds `SELECT` on `profiles`, `groups`, `group_members`,
+  `daily_assignments`, `completions`, `streaks`, `group_day_results` and
+  `notifications_log`, plus `INSERT`/`UPDATE` of only `display_name`/`avatar_url`
+  on `profiles`. Everything else is reached through `SECURITY DEFINER` RPCs.
+- New `public` tables start private (the `postgres`-role default privileges are
+  revoked for `anon` and `authenticated`).
+- The `groups_update_admin`, `groups_delete_admin`,
+  `group_members_update_admin` and `group_members_delete_admin` policies, dead
+  since the write revokes, are dropped.
+
+### Verification suites
+
+Run each against the linked project (Supabase MCP `execute_sql` or `psql`) and
+require every row to have `ok = true`:
+
+| Script | Covers |
+|---|---|
+| `tests/phase_1_core_mvp.sql` | sub-phases 1.1–1.4 and 1.6: the auth trigger and RLS, group create/join/regenerate/transfer/leave/delete, the wird complete/undo/day rule, and the personal + group streak freeze/break model |
+| `tests/phase_1_5_notifications.sql` | the notification queue, the dispatcher and its catch-up, the 70%/90% usage alerts and pause, device registration, and the RPC access rules |
+| `tests/phase_1_5_backup_roundtrip.sql` | a restore smoke test of the core tables |
+| `tests/phase_1_7_robustness.sql` | the limit counts, the empty-day pointer, the distribution watermark, the post-queue pause and the pinned search paths |
+| `tests/phase_1_8_trust_surface.sql` | the grants, the default privileges, the dropped policies, and a real member/non-member RLS check run as `authenticated` |
+
+The scripts are self-cleaning: they create throwaway users/groups, exercise the
+paths, and remove everything they made.
+
 
 

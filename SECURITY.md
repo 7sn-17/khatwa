@@ -29,9 +29,12 @@ policies scoped to the authenticated user, so a client can only read/write its
 own rows and its own groups (PRD §15.5).
 
 Writes that must be trusted go through `SECURITY DEFINER` RPCs (group
-create/join/leave, wird completion, undo, page changes), not direct table
-writes: `groups`, `group_members`, `daily_assignments`, `completions` and
-`group_day_results` have no client `INSERT`/`UPDATE` policy, and the job
-internals (`job_state`) grant nothing to `authenticated`. The server decides
-"today" and recomputes the streaks, so a changed device clock or a
-client-supplied count cannot cheat them.
+create/join/leave/delete, wird completion, undo, page changes), not direct table
+writes. Since Phase 1.8 the table **grants** match that, not just the policies:
+`anon` holds no table privilege, `authenticated` holds only `SELECT` on the
+readable tables plus `INSERT`/`UPDATE` of `display_name`/`avatar_url` on
+`profiles`, and no client role can `TRUNCATE` a `public` table (TRUNCATE ignores
+RLS). The job internals (`job_state`, `notify_state`, `usage_*`,
+`feature_flags`, `server_config`, `device_tokens`) grant nothing to a client.
+The server decides "today" and recomputes the streaks, so a changed device clock
+or a client-supplied count cannot cheat them.

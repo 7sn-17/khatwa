@@ -141,7 +141,12 @@ Common errors:
   `supabase/README.md`.
 - Leaderboards are precomputed; never compute them on read.
 - No `SELECT *`; paginate long lists; cache in the app.
-- Record daily usage; alert at 70% and 90% of any free-plan limit.
+- Record daily usage; alert at 70% and 90% of any free-plan limit. The alert is
+  queued to the profiles flagged `is_app_admin`, so flag the owner's row once
+  (the client cannot set it — it is not in the client write surface):
+  `update public.profiles set is_app_admin = true where id = '<owner-uuid>';`.
+  Without it the crossing is still recorded in `usage_alerts`, but no push goes
+  out.
 - Weekly `pg_dump` backup kept off-Supabase; keep the last 4 and test a restore:
   - `SUPABASE_DB_URL='postgresql://...' tool/backup_db.sh` dumps the `public`
     schema (gzipped) under `~/khatwa-backups` and prunes all but the last 4.

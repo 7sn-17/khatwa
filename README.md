@@ -31,8 +31,16 @@ Phase 1 is complete (backend and app). This works today on a signed APK:
   one Realtime channel per group, a local cache of today's wird and member
   status, free-plan usage monitoring (alert at 70%, auto-pause at 90%), and a
   weekly `pg_dump` backup with a restore check.
+- **Hardening** (1.6–1.8) — real group/account deletion that leaves no storage
+  husks, self-catching-up jobs and safe limits, and a locked client trust
+  surface (RPC-only writes; `anon` gets nothing). The backend is verified by the
+  committed SQL suites in `supabase/tests/`.
 
 Not built yet: points / bidding / freeze (4), public groups (5), and the mushaf (2).
+
+Remaining manual verification (needs a device or the PostgreSQL client tools) is
+tracked at the end of Phase 1 in `tasks.md`: the on-device day cycle and
+realtime, the four notifications, and one real `pg_dump`/restore.
 
 ## Layout
 

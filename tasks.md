@@ -18,7 +18,7 @@
 ## **Phase 0: Setup and Preparation**
 
 ### Tasks
-- [ ] Clone the starter project `flutter-quran-app` (https://github.com/Epic-Apps-Hub/flutter-quran-app) as the starting point, and study the end project `quran-app` (https://github.com/Epic-Apps-Hub/quran-app) and Skoon (https://github.com/Epic-Apps-Hub/Skoon-Flutter-Islamic-App). The full QCF technical foundation, what to reuse, what to fix, and what to improve is in Appendix A of `PRD.md` — do not rely on watching the tutorial video, the knowledge is written there.
+- [x] Clone the starter project `flutter-quran-app` (https://github.com/Epic-Apps-Hub/flutter-quran-app) as the starting point, and study the end project `quran-app` (https://github.com/Epic-Apps-Hub/quran-app) and Skoon (https://github.com/Epic-Apps-Hub/Skoon-Flutter-Islamic-App). The full QCF technical foundation, what to reuse, what to fix, and what to improve is in Appendix A of `PRD.md` — do not rely on watching the tutorial video, the knowledge is written there. *(Done: the written study is Appendix A of `PRD.md`; the mushaf reader itself is Phase 2.)*
 - [x] Create a new Flutter project (package `com.hasan.khatwa`, app name «خطوة»), with Android support only at first.
 - [x] Connect the project to GitHub (https://github.com/7sn-17/khatwa), trunk-based on `main` (a short-lived `dev` branch was later removed). Public per product owner's decision.
 - [x] Create a new Supabase project (free plan, `khatwa`, eu-central-1), and enable Postgres, Auth, Realtime, Edge Functions, and `pg_cron` (+`pg_net`).
@@ -35,7 +35,7 @@
 - There is no secret key in the code or in GitHub.
 - The layer separation is clear, and a whole screen can be changed without changing any Back End code.
 
-> **Phase 0 status (2026-12-07):** Cloud projects, GitHub repo, CI, env config, folder structure and i18n are done. Remaining manual steps (see `docs/SETUP.md`): clone/study the starter project, run `./tool/bootstrap.sh` to generate `android/`, and configure Google sign-in in Google Cloud + Supabase and test it. The Android deep-link, permission and Firebase-plugin edits are now automated by `tool/patch_android_release.py`.
+> **Phase 0 status (2026-12-08):** Done: cloud projects (Supabase + Firebase), GitHub repo, CI, `.env` config, folder structure, i18n, and the starter-project study (its written output is Appendix A of `PRD.md`). The Android deep-link, permission and Firebase-plugin edits are automated by `tool/patch_android_release.py`, so `android/` is generated (not committed). **Remaining manual steps** (need console/device access — see `docs/SETUP.md`): run `./tool/bootstrap.sh` on a machine with the Flutter SDK, configure Google sign-in in Google Cloud + Supabase and confirm the <10s login on a device, and flag the owner's profile `is_app_admin` so the free-plan alerts reach them.
 
 ---
 
@@ -264,8 +264,20 @@ Because Phase 1 has many tasks, it is split into sub-phases: 1.1, 1.2, 1.3, 1.4,
 > ("a request for permissions is already running"). The redundant
 > `NotificationService` startup step was removed; the request is now a single
 > fire-and-forget call in `FirebaseBootstrap`.
->
-> **Group lifecycle (2026-12-08):** leaving/ending a group showed a client error
+
+### **Phase 1.6: Group Lifecycle and Storage Cleanup**
+
+#### Tasks
+- [x] Implement deleting a group for good (admin only): the row and everything it owns (members, assignments, completions, streaks, day results, queued notifications) are removed, so a dead group stops consuming free-plan storage.
+- [x] Implement leaving as the last member: the group is deleted instead of left behind as a `deleted` husk.
+- [x] Implement account deletion that leaves no husk: the groups the user admins and is the last member of are deleted, the rest are handed to the oldest remaining member, and every other membership is freed by the cascade.
+- [x] Expose **Delete group** (admin) in the group screen, and keep `MyGroups` alive so leaving/ending from the group screen can no longer race the notifier's own disposal.
+
+#### Exit Criteria for Phase 1.6
+- Deleting a group removes every row it owns, and an ended group remains only as history.
+- A last member leaving, or an account being deleted, leaves no orphan group behind.
+
+> **Phase 1.6 status (2026-12-08):** leaving/ending a group showed a client error
 > even though the server call succeeded (`end_group`/`leave_group` return 204):
 > `MyGroups` was autoDispose and is called from the group screen, which does not
 > watch it, so the notifier was disposed mid-`await` and the next `ref` use
@@ -280,7 +292,26 @@ Because Phase 1 has many tasks, it is split into sub-phases: 1.1, 1.2, 1.3, 1.4,
 > deleting an account leaves no husk (PRD §5.3, §6.5). Signing out unregisters the
 > device and clears the local cache (PRD §12.5, §15.4).
 >
-> **Robustness (2026-12-08, Phase 1.7):** Migration
+> **Known temporary-UI gap (Phase 2):** the groups list shows only `active`
+> groups, so after an admin **ends** a group it leaves the list and cannot be
+> reached to **delete** it from the app. The backend supports deleting a
+> `finished` group (`delete_group` has no status restriction); the simple
+> interface to reach it is a Phase 2 item.
+
+### **Phase 1.7: Robustness and Hardening**
+
+#### Tasks
+- [x] Make the 06:00 distribution self-catching-up: a recorded watermark plus the 15-minute dispatcher re-runs it when the day was missed, so a failed job no longer loses the whole day (PRD §16.16).
+- [x] Advance the group pointer only on a day that actually had participants, so an empty day cannot skip pages (PRD §7.1).
+- [x] Count only `active` groups against the admin (3) and member (5) limits, so ending groups cannot lock a user out (PRD §6.1).
+- [x] Apply the 90% pause after the notification enqueue, so a paused reminder can never slip out (PRD §3.2.9).
+- [x] Pin `search_path` on the internal functions, add the flagged covering indexes, and treat `groups.admin_id` as nullable in the `Group` model.
+
+#### Exit Criteria for Phase 1.7
+- A failed 06:00 job is caught up later the same day, and a day with no readers does not move the group pointer.
+- Adding or ending groups never traps a user against the limits.
+
+> **Phase 1.7 status (2026-12-08):** Migration
 > `*_phase_1_7_robustness.sql` is applied and passes `tests/phase_1_7_robustness.sql`
 > (20 checks, all green). It hardens the backend before Phase 2: the 06:00
 > distribution records a watermark and the 15-minute dispatcher re-runs it when a
@@ -296,9 +327,45 @@ Because Phase 1 has many tasks, it is split into sub-phases: 1.1, 1.2, 1.3, 1.4,
 > `admin_id` as nullable (the FK is `on delete set null`), so a profile removed
 > without a hand-over cannot crash decoding.
 
+### **Phase 1.8: Client Trust Surface**
+
+#### Tasks
+- [x] Reset the table grants to the exact client surface: `anon` gets nothing, and `authenticated` gets `SELECT` on the readable tables plus the two column-scoped writes on `profiles` — no `INSERT`/`UPDATE`/`DELETE`/`TRUNCATE` on the group tables.
+- [x] Make future `public` tables private by default, and drop the four policies the write revokes made dead.
+- [x] Verify it with `supabase/tests/phase_1_8_trust_surface.sql`: the grants, the default privileges, the dropped policies, and a real member/non-member RLS check run as `authenticated`.
+
+#### Exit Criteria for Phase 1.8
+- The only client write paths are the RPC API plus the two editable `profiles` columns; every group write goes through a `SECURITY DEFINER` function.
+- A non-member can read neither a group nor its day view, and no client role can `TRUNCATE` a `public` table.
+
+> **Phase 1.8 status (2026-12-08):** Migration
+> `20261208120000_phase_1_8_trust_surface.sql` is applied. Supabase's default
+> privileges had granted `ALL` on every new `public` table to `anon` and
+> `authenticated` — including `TRUNCATE` (which ignores RLS) and direct
+> `INSERT`/`DELETE` on `groups`/`group_members` — and the Phase 1.7 revokes left
+> those in place. The client surface is now exactly: `SELECT` on `profiles`,
+> `groups`, `group_members`, `daily_assignments`, `completions`, `streaks`,
+> `group_day_results` and `notifications_log`, plus `INSERT`/`UPDATE` of only
+> `display_name`/`avatar_url` on `profiles`; everything else is RPC-only, `anon`
+> holds no table privilege, future `public` tables start private, and the four
+> dead policies are dropped. Verified: `phase_1_8_trust_surface.sql` (13 checks),
+> the existing `phase_1_5_notifications.sql` (36) and `phase_1_7_robustness.sql`
+> (20) suites all pass, and the client RPC surface (create/join/complete/undo/
+> day view/device registration) was re-driven as the `authenticated` role.
+
 ### Exit Criteria for Phase 1 (All Sub-Phases Together)
-- All exit criteria of 1.1, 1.2, 1.3, 1.4, and 1.5 are met.
+- All exit criteria of 1.1–1.8 are met.
 - A full day cycle works end to end: wird at 6 AM, finish during the day, streak calculation at midnight, without any manual intervention.
+- The only client write surface is the RPC API plus the two editable `profiles` columns.
+
+> **Phase 1 remaining manual verification (needs a device or the PostgreSQL
+> client tools; tracked, not skipped):** the on-device day cycle and the <3s
+> realtime finish, the four notifications actually arriving at 06:00 / afternoon
+> / 22:00 (and never after midnight), the <10s Google login, the free-plan usage
+> after a week, and one real `pg_dump`/restore with `tool/backup_db.sh` +
+> `tool/restore_check.sh`. Everything that can be checked without a device — the
+> schema, RLS, the jobs, the limits, the notification queue and the trust
+> surface — is covered by the committed SQL suites in `supabase/tests/`.
 
 ---
 
@@ -440,6 +507,9 @@ This phase is separate, and starts after finishing the Back End, when the produc
    - **Phase 1.3:** Daily Wird and Completion.
    - **Phase 1.4:** Streaks and the Midnight Job.
    - **Phase 1.5:** Notifications, Realtime, Offline, Free Tier, and Backup.
+   - **Phase 1.6:** Group Lifecycle and Storage Cleanup.
+   - **Phase 1.7:** Robustness and Hardening.
+   - **Phase 1.8:** Client Trust Surface.
 3. **Phase 2:** Very Simple Temporary Interfaces — Replaceable.
 4. **Phase 3:** First Launch — In the Middle, Not at the End.
 5. **Phase 4:** Advanced Update 1 — Bidding, Points, Freeze, and "Keep It Up".

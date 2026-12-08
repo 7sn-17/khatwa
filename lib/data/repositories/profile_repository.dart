@@ -17,9 +17,10 @@ class ProfileRepository {
     return Profile.fromJson(data);
   }
 
-  /// Creates the profile from the Google identity, or refreshes its stored
-  /// name/picture when it already exists. Safety net for the database trigger
-  /// that seeds `profiles` on first sign-in.
+  /// Creates the profile from the Google identity when the
+  /// `on_auth_user_created` trigger has not — the safety net. It is only called
+  /// when [fetchProfile] returned null, so the merge is an insert; the client
+  /// holds `UPDATE` on the two editable columns only, never on `id`.
   Future<Profile> upsertProfile({
     required String id,
     required String displayName,
