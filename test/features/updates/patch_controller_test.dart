@@ -18,13 +18,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 class _FakeEngine implements PatchEngine {
   _FakeEngine({
     this.available = true,
-    this.accepted = 0,
-    this.boot = const PatchBootReport(status: 'noPatch'),
+    this.boot = const PatchBootReport(),
     this.applyOk = true,
   });
 
   final bool available;
-  final int accepted;
   final PatchBootReport boot;
   final bool applyOk;
 
@@ -35,7 +33,7 @@ class _FakeEngine implements PatchEngine {
   Future<bool> isAvailable() async => available;
 
   @override
-  Future<int> acceptedSeq() async => accepted;
+  Future<int> acceptedSeq() async => 0;
 
   @override
   Future<int?> installedSeq() async => null;
@@ -65,7 +63,7 @@ void main() {
   Future<Directory> tempDir() async {
     final dir = await Directory.systemTemp.createTemp('khatwa_patch_test');
     addTearDown(() async {
-      if (await dir.exists()) await dir.delete(recursive: true);
+      if (dir.existsSync()) dir.deleteSync(recursive: true);
     });
     return dir;
   }
@@ -123,9 +121,7 @@ void main() {
         }
         return http.Response.bytes(patchBytes, 200);
       });
-      final engine = _FakeEngine(
-        boot: const PatchBootReport(status: 'noPatch'),
-      );
+      final engine = _FakeEngine();
 
       final container = containerWith(
         prefs: prefs,
@@ -145,6 +141,40 @@ void main() {
       expect(engine.appliedPath, isNotNull);
       expect(prefs.getInt(PatchController.pendingSeqKey), 900);
       expect(prefs.getString(PatchController.pendingNotesKey), 'إصلاح سريع');
+    },
+  );
+
+  test(
+    'a rejected install stays soft and never marks the patch ready',
+    () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final prefs = await SharedPreferences.getInstance();
+      final dir = await tempDir();
+      final client = MockClient((request) async {
+        if (request.url.path.endsWith('patch.json')) {
+          return http.Response.bytes(
+            utf8.encode(catalogJson()),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        return http.Response.bytes(patchBytes, 200);
+      });
+      final engine = _FakeEngine(applyOk: false);
+      final container = containerWith(
+        prefs: prefs,
+        client: client,
+        engine: engine,
+        directory: dir,
+      );
+      final sub = container.listen(patchControllerProvider, (p, n) {});
+      addTearDown(sub.close);
+
+      await container.read(patchControllerProvider.notifier).apply();
+
+      final state = container.read(patchControllerProvider);
+      expect(state.phase, PatchPhase.failed);
+      expect(prefs.getInt(PatchController.pendingSeqKey), isNull);
     },
   );
 

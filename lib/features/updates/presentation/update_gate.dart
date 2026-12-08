@@ -7,19 +7,19 @@ import 'package:khatwa/features/updates/application/patch_state.dart';
 import 'package:khatwa/features/updates/application/update_controller.dart';
 import 'package:khatwa/features/updates/application/update_state.dart';
 import 'package:khatwa/features/updates/application/whats_new.dart';
-import 'package:khatwa/features/updates/presentation/patch_progress_banner.dart';
+import 'package:khatwa/features/updates/presentation/patch_banner.dart';
 import 'package:khatwa/features/updates/presentation/update_dialog.dart';
 import 'package:khatwa/features/updates/presentation/whats_new_dialog.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Sits above the router and owns every "the app changed underneath you" moment:
+/// Sits above the router and owns every "the app changed under you" moment:
 /// the silent OTA patch flow, its subtle progress strip, the "what's new"
 /// celebration after a patch runs, and the full-APK update dialog.
 ///
-/// The two update systems never fight. A newer full release supersedes any patch
-/// of the current build — the patch flow steps aside — so the user is shown at
-/// most one thing at a time. On a cold start a just-applied patch is announced
-/// first, before any release prompt is considered.
+/// The two update systems never fight: a newer full release supersedes any
+/// patch of the current build — the patch flow steps aside — so the user is
+/// shown at most one thing at a time. On a cold start a just-applied patch is
+/// announced first, before any release prompt is considered.
 class UpdateGate extends ConsumerStatefulWidget {
   /// Wraps [child] with the update machinery.
   const UpdateGate({required this.child, super.key});

@@ -48,7 +48,6 @@ class _WhatsNewDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
-    final theme = Theme.of(context);
     final gold = scheme.tertiary;
     final lines = whatsNewLines(announcement.notes);
 
@@ -237,40 +236,41 @@ class _SparklePainter extends CustomPainter {
     final shortRadius = longRadius * 0.28;
 
     // A four-point sparkle: two crossed diamonds with concave sides.
-    final path = Path()..moveTo(center.dx, center.dy - longRadius);
-    path.cubicTo(
-      center.dx + shortRadius,
-      center.dy - shortRadius,
-      center.dx + shortRadius,
-      center.dy - shortRadius,
-      center.dx + longRadius,
-      center.dy,
-    );
-    path.cubicTo(
-      center.dx + shortRadius,
-      center.dy + shortRadius,
-      center.dx + shortRadius,
-      center.dy + shortRadius,
-      center.dx,
-      center.dy + longRadius,
-    );
-    path.cubicTo(
-      center.dx - shortRadius,
-      center.dy + shortRadius,
-      center.dx - shortRadius,
-      center.dy + shortRadius,
-      center.dx - longRadius,
-      center.dy,
-    );
-    path.cubicTo(
-      center.dx - shortRadius,
-      center.dy - shortRadius,
-      center.dx - shortRadius,
-      center.dy - shortRadius,
-      center.dx,
-      center.dy - longRadius,
-    );
-    path.close();
+    final path = Path()
+      ..moveTo(center.dx, center.dy - longRadius)
+      ..cubicTo(
+        center.dx + shortRadius,
+        center.dy - shortRadius,
+        center.dx + shortRadius,
+        center.dy - shortRadius,
+        center.dx + longRadius,
+        center.dy,
+      )
+      ..cubicTo(
+        center.dx + shortRadius,
+        center.dy + shortRadius,
+        center.dx + shortRadius,
+        center.dy + shortRadius,
+        center.dx,
+        center.dy + longRadius,
+      )
+      ..cubicTo(
+        center.dx - shortRadius,
+        center.dy + shortRadius,
+        center.dx - shortRadius,
+        center.dy + shortRadius,
+        center.dx - longRadius,
+        center.dy,
+      )
+      ..cubicTo(
+        center.dx - shortRadius,
+        center.dy - shortRadius,
+        center.dx - shortRadius,
+        center.dy - shortRadius,
+        center.dx,
+        center.dy - longRadius,
+      )
+      ..close();
     canvas.drawPath(path, paint);
   }
 

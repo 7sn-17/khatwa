@@ -26,7 +26,7 @@ class _Cancelled implements Exception {
 /// * a server that ignores `Range` (answers `200` to a ranged request) is
 ///   handled by restarting the file cleanly.
 class PatchDownloader {
-  /// Creates a downloader around [client].
+  /// Creates a downloader around an HTTP client.
   PatchDownloader(this._client, {math.Random? random})
     : _random = random ?? math.Random();
 
@@ -87,7 +87,7 @@ class PatchDownloader {
     while (attempt < maxAttempts) {
       attempt++;
       try {
-        final already = await _lengthOf(part);
+        final already = _lengthOf(part);
         await _attempt(
           url,
           part: part,
@@ -177,16 +177,15 @@ class PatchDownloader {
     required File destination,
     int? expectedSize,
   }) async {
-    final length = await part.length();
+    final length = part.lengthSync();
     if (expectedSize != null && length != expectedSize) {
       throw PatchException(
         'patch size mismatch: got $length, expected $expectedSize',
       );
     }
-    if (await destination.exists()) await destination.delete();
+    if (destination.existsSync()) destination.deleteSync();
     await part.rename(destination.path);
   }
 
-  Future<int> _lengthOf(File file) async =>
-      await file.exists() ? file.length() : 0;
+  int _lengthOf(File file) => file.existsSync() ? file.lengthSync() : 0;
 }

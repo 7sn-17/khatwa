@@ -60,6 +60,9 @@ abstract class PatchState with _$PatchState {
   double? get progress {
     final size = total;
     if (size == null || size <= 0) return null;
-    return (received / size).clamp(0.0, 1.0).toDouble();
+    final value = received / size;
+    if (value <= 0) return 0;
+    if (value >= 1) return 1;
+    return value;
   }
 }

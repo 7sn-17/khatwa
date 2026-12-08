@@ -14,7 +14,7 @@ void main() {
   Future<Directory> tempDir() async {
     final dir = await Directory.systemTemp.createTemp('khatwa_dl_test');
     addTearDown(() async {
-      if (await dir.exists()) await dir.delete(recursive: true);
+      if (dir.existsSync()) dir.deleteSync(recursive: true);
     });
     return dir;
   }
@@ -30,7 +30,7 @@ void main() {
         .download(url, destination: destination, expectedSize: body.length);
 
     expect(await destination.readAsBytes(), body);
-    expect(await File('${destination.path}.part').exists(), isFalse);
+    expect(File('${destination.path}.part').existsSync(), isFalse);
   });
 
   test('resumes a partial download with a Range request', () async {
@@ -110,26 +110,16 @@ void main() {
       throwsA(isA<PatchException>()),
     );
     // The partial stays for a later, resumable retry.
-    expect(await File('${destination.path}.part').exists(), isTrue);
+    expect(File('${destination.path}.part').existsSync(), isTrue);
   });
 
   group('backoffFor', () {
     test('grows, jitters and never exceeds the ceiling', () {
       final random = math.Random(7);
-      final first = PatchDownloader.backoffFor(
-        1,
-        initial: const Duration(seconds: 2),
-        max: const Duration(seconds: 60),
-        random: random,
-      );
+      final first = PatchDownloader.backoffFor(1, random: random);
       expect(first.inMilliseconds, inInclusiveRange(1500, 2500));
 
-      final late = PatchDownloader.backoffFor(
-        10,
-        initial: const Duration(seconds: 2),
-        max: const Duration(seconds: 60),
-        random: random,
-      );
+      final late = PatchDownloader.backoffFor(10, random: random);
       expect(late.inMilliseconds, inInclusiveRange(45000, 60000));
     });
   });

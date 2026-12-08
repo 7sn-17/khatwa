@@ -133,9 +133,6 @@ class PatchCatalog {
   /// Creates a catalog.
   const PatchCatalog(this.patches);
 
-  /// A catalog with nothing in it (no `patches` release yet, or an empty one).
-  static const PatchCatalog empty = PatchCatalog(<int, PatchManifest>{});
-
   /// Parses the on-disk catalog.
   ///
   /// Accepts the canonical `{"patches": {"<versionCode>": {…}}}` shape and a
@@ -162,6 +159,9 @@ class PatchCatalog {
     }
     return PatchCatalog(patches);
   }
+
+  /// A catalog with nothing in it (no `patches` release yet, or an empty one).
+  static const PatchCatalog empty = PatchCatalog(<int, PatchManifest>{});
 
   /// The build number → patch map, exactly as published.
   final Map<int, PatchManifest> patches;

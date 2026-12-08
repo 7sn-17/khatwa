@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:khatwa/core/storage/shared_preferences_provider.dart';
+import 'package:khatwa/features/updates/application/installed_app.dart';
 import 'package:khatwa/features/updates/application/patch_engine.dart';
 import 'package:khatwa/features/updates/application/patch_state.dart';
 import 'package:khatwa/features/updates/application/update_controller.dart';
@@ -33,7 +34,7 @@ PatchDownloader patchDownloader(Ref ref) =>
 Future<Directory> patchDirectory(Ref ref) async {
   final support = await getApplicationSupportDirectory();
   final dir = Directory('${support.path}/ota');
-  if (!await dir.exists()) await dir.create(recursive: true);
+  if (!dir.existsSync()) dir.createSync(recursive: true);
   return dir;
 }
 
