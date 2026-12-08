@@ -46,6 +46,10 @@ jobs:
       - name: Provide .env
         run: cp .env.example .env
 
+      # The 604 TTF page fonts (~56 MB) are gitignored; the build needs them.
+      - name: Fetch mushaf fonts
+        run: ./tool/fetch_mushaf_assets.sh
+
       - name: Resolve dependencies
         run: flutter pub get
 
@@ -116,6 +120,10 @@ jobs:
             fi
           done
           exit "$status"
+
+      # The 604 TTF page fonts (~56 MB) are gitignored; the build needs them.
+      - name: Fetch mushaf fonts
+        run: ./tool/fetch_mushaf_assets.sh
 
       - name: Resolve dependencies
         run: flutter pub get

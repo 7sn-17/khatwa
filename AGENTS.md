@@ -37,8 +37,11 @@ Android SDK** — only Dart 3.14, Java 17, git, gh, node, firebase CLI. So:
   resolving deps. Bootstrap also runs `node tool/generate_brand_assets.mjs`
   (Node built-ins only) to draw the launcher icon, adaptive foreground,
   notification icon and launch background from `assets/icon/app_icon.png`; the
-  artwork is only scaled, never cropped or redrawn. Only the console steps stay
-  manual (OAuth clients, `google-services.json`, the FCM API) — see
+  artwork is only scaled, never cropped or redrawn. It then runs
+  `tool/fetch_mushaf_assets.sh`, which downloads the 604 QCF TTF page fonts
+  (~208 MB on disk, gitignored) from a pinned reference commit before `pub get`; the
+  Quran text itself is vendored in `third_party/quran_data`. Only the console
+  steps stay manual (OAuth clients, `google-services.json`, the FCM API) — see
   `docs/SETUP.md`.
 
 ## Repository & branches
@@ -51,7 +54,7 @@ Android SDK** — only Dart 3.14, Java 17, git, gh, node, firebase CLI. So:
 
 ## Commands (run where Flutter exists; same as CI)
 ```
-./tool/bootstrap.sh                 # android/, brand assets, .env, pub get
+./tool/bootstrap.sh                 # android/, brand assets, mushaf fonts, .env, pub get
 dart run build_runner build --delete-conflicting-outputs   # codegen
 dart format lib test                # format
 flutter analyze                     # very_good_analysis + riverpod_lint
@@ -99,6 +102,11 @@ Strict downward dependency: **ui → logic → data**. Do not skip layers.
 - `lib/data/` — `models/`, `repositories/`, and the only `SupabaseClient`
   (`supabase/supabase_service.dart`). Only this layer touches Supabase/Firebase.
 - `lib/core/` — config, constants, theme, router.
+- **Mushaf:** fully local. The text/page ranges live in the vendored
+  `third_party/quran_data` (MIT), the reader in `lib/ui/screens/mushaf/`, and
+  the 604 QCF TTF page fonts are fetched by `tool/fetch_mushaf_assets.sh`
+  (gitignored). Each page loads its exact `QCF_P{page}` font; a system font is
+  never used for mushaf text.
 - Strings live in `lib/l10n/*.arb` (Arabic-first). Generated
   `app_localizations*.dart` is gitignored; produced by `flutter pub get`.
 - **Imports:** use absolute `package:khatwa/...` imports (never relative), and

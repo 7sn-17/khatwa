@@ -2,6 +2,7 @@ import 'package:cupertino_ui/cupertino_ui.dart'
     show GlobalCupertinoLocalizations;
 import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
+import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:khatwa/core/router/app_router.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/features/updates/presentation/update_gate.dart';
@@ -17,27 +18,34 @@ class KhatwaApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp.router(
-      onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.light,
-      darkTheme: AppTheme.dark,
-      // Arabic is the launch language; the structure is ready for English
-      // later (PRD §1). Do not hardcode user-facing strings in widgets.
-      locale: const Locale('ar'),
-      supportedLocales: AppLocalizations.supportedLocales,
-      localizationsDelegates: const [
-        AppLocalizations.delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
-      routerConfig: appRouter,
-      // Device registration and notifications sit above the router so they work
-      // on every screen (PRD §12).
-      builder: (context, child) => DeviceRegistrar(
-        child: PushNotifications(
-          child: UpdateGate(child: child ?? const SizedBox.shrink()),
+    return ScreenUtilInit(
+      // The mushaf pages were tuned on a ~392.73 x 800.73 phone; every screen
+      // scales from that, so a page looks the same on any Android screen.
+      designSize: const Size(392.73, 800.73),
+      minTextAdapt: false,
+      splitScreenMode: true,
+      builder: (context, _) => MaterialApp.router(
+        onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.light,
+        darkTheme: AppTheme.dark,
+        // Arabic is the launch language; the structure is ready for English
+        // later (PRD §1). Do not hardcode user-facing strings in widgets.
+        locale: const Locale('ar'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        routerConfig: appRouter,
+        // Device registration and notifications sit above the router so they
+        // work on every screen (PRD §12).
+        builder: (context, child) => DeviceRegistrar(
+          child: PushNotifications(
+            child: UpdateGate(child: child ?? const SizedBox.shrink()),
+          ),
         ),
       ),
     );

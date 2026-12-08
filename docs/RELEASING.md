@@ -47,7 +47,8 @@ Everything lives in the single workflow `.github/workflows/ci.yml`:
 3. generates `android/` with `flutter create`, then runs
    `node tool/generate_brand_assets.mjs` to write the launcher icon, adaptive
    foreground, notification icon and launch background from
-   `assets/icon/app_icon.png`,
+   `assets/icon/app_icon.png`, and `tool/fetch_mushaf_assets.sh` to fetch the
+   604 QCF TTF page fonts and the Basmala (both before `flutter pub get`),
 4. writes `android/app/google-services.json` from the `GOOGLE_SERVICES_JSON`
    secret, validates it, and cross-checks it against `.env` (project id, Android
    app id, API key) so Firebase cannot be silently misconfigured,

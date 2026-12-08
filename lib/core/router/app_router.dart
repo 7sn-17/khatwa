@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:khatwa/ui/screens/group/group_screen.dart';
 import 'package:khatwa/ui/screens/groups/groups_screen.dart';
 import 'package:khatwa/ui/screens/login/login_screen.dart';
+import 'package:khatwa/ui/screens/mushaf/mushaf_screen.dart';
 import 'package:khatwa/ui/screens/profile/profile_screen.dart';
 import 'package:khatwa/ui/screens/wird/wird_screen.dart';
 import 'package:material_ui/material_ui.dart';
@@ -26,6 +27,12 @@ final GoRouter appRouter = GoRouter(
       path: '/groups/:groupId/wird',
       builder: (context, state) =>
           WirdScreen(groupId: state.pathParameters['groupId']!),
+    ),
+    GoRoute(
+      path: '/read/:page',
+      builder: (context, state) => MushafScreen(
+        initialPage: int.tryParse(state.pathParameters['page'] ?? '') ?? 1,
+      ),
     ),
     GoRoute(
       path: '/profile',

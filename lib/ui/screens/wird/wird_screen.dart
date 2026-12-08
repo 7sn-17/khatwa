@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:khatwa/core/errors/wird_exception.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
@@ -218,6 +219,12 @@ class _WirdBody extends StatelessWidget {
               ],
             ),
           ),
+        ),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          onPressed: () => context.push('/read/$startPage'),
+          icon: const Icon(Icons.menu_book_outlined),
+          label: Text(l10n.wirdRead),
         ),
         if (view.pendingSync) ...[
           const SizedBox(height: 12),

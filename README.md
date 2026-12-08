@@ -53,7 +53,9 @@ lib/
   features/  self-contained features (in-app updates)
   l10n/      .arb sources (generated Dart is gitignored)
 assets/icon/ source artwork for the launcher/notification icons
-tool/        bootstrap, brand-asset generator, release patch, backups
+assets/fonts/qcf/  604 QCF page fonts (fetched, gitignored)
+third_party/       vendored Quran data for the fully local mushaf (MIT)
+tool/        bootstrap, brand/mushaf fetch, release patch, backups
 ```
 
 A screen can be replaced without touching `data/` or `logic/` (see `AGENTS.md`).
@@ -64,10 +66,15 @@ The `android/` platform folder is generated, not committed. On a machine with
 the Flutter SDK:
 
 ```bash
-./tool/bootstrap.sh      # generates android/, resolves deps, makes .env
+./tool/bootstrap.sh      # android/, icons, mushaf fonts, .env, pub get
 dart run build_runner build --delete-conflicting-outputs
 flutter run
 ```
+
+The mushaf is 100% local: the text/page ranges are committed in
+`third_party/quran_data`, and `tool/fetch_mushaf_assets.sh` downloads the 604
+QCF TTF page fonts (~208 MB on disk, gitignored) from a pinned reference commit. Bootstrap
+and CI run it before `flutter pub get`.
 
 ## Checks (same as CI)
 

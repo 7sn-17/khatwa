@@ -2,12 +2,14 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:khatwa/core/config/feature_flags.dart';
 import 'package:khatwa/core/errors/group_exception.dart';
 import 'package:khatwa/core/models/day_status.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
 import 'package:khatwa/ui/screens/groups/group_messages.dart';
+import 'package:khatwa/ui/widgets/feature_action.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// A single group: invite code, members, and the admin actions (PRD §6).
@@ -27,7 +29,28 @@ class GroupScreen extends ConsumerWidget {
     final myId = ref.watch(accountUserProvider)?.id;
 
     return Scaffold(
-      appBar: AppBar(title: Text(groupState.value?.name ?? l10n.groupsTitle)),
+      appBar: AppBar(
+        title: Text(groupState.value?.name ?? l10n.groupsTitle),
+        actions: [
+          // Reserved slots for Phase 4: hidden until the feature lands, so the
+          // screen never has to be rebuilt around them.
+          FeatureAction(
+            enabled: FeatureFlags.ranking,
+            icon: Icons.leaderboard_outlined,
+            label: l10n.featureRanking,
+          ),
+          FeatureAction(
+            enabled: FeatureFlags.bidding,
+            icon: Icons.gavel_outlined,
+            label: l10n.featureBidding,
+          ),
+          FeatureAction(
+            enabled: FeatureFlags.keepItUp,
+            icon: Icons.campaign_outlined,
+            label: l10n.featureKeepItUp,
+          ),
+        ],
+      ),
       body: groupState.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, stackTrace) => Center(child: Text(l10n.errorGeneric)),

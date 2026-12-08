@@ -390,20 +390,34 @@ Because Phase 1 has many tasks, it is split into sub-phases: 1.1, 1.2, 1.3, 1.4,
 This phase is not design. It is very simple and ordinary interfaces, whose only goal is to test the Back End, and to make the app work.
 
 ### Tasks
-- [ ] Implement the mushaf page rendering from Appendix A of `PRD.md`: 604 QCF fonts `QCF_P001`–`QCF_P604`, `PageView` reversed RTL with 605 items (cover + 604), `getPageData` / `getVerseQCF`, surah header and Basmala with the page 1 and 187 exceptions, first-glyph hair-space fix, and responsive font size with `flutter_screenutil` tested on at least 3 Android screen sizes. Do not use a system font for mushaf pages.
-- [ ] Simple login screen: Google button only, without any decoration.
-- [ ] Groups screen: simple list, create group button, code input field to join.
-- [ ] Today's wird screen: display the required pages today (numbers only), "I finished my wird" button, and undo button.
-- [ ] Group screen: simple members list, who finished and who did not, and the number of days of the personal and group streak.
-- [ ] Profile screen: editable name, picture from Google, and account deletion button.
-- [ ] Full separation between interface and logic: each screen calls the logic layer only, and does not call Supabase directly. So replacing the design later is done by changing the screens only, without changing any other code.
-- [ ] Prepare places for future buttons in the code: reserved places for bidding, "Keep it up", and ranking buttons, but hidden now, so screens do not need to be rebuilt when they are added.
-- [ ] Test each screen on more than one Android screen size, and confirm that it works and does not break, even if it is simple.
+- [x] Implement the mushaf page rendering from Appendix A of `PRD.md`: 604 QCF fonts `QCF_P001`–`QCF_P604`, `PageView` reversed RTL with 605 items (cover + 604), `getPageData` / `getVerseQCF`, surah header and Basmala with the page 1 and 187 exceptions, first-glyph hair-space fix, and responsive font size with `flutter_screenutil` tested on at least 3 Android screen sizes. Do not use a system font for mushaf pages. *(Done: the data is vendored in `third_party/quran_data`, the 604 TTF fonts are fetched by `tool/fetch_mushaf_assets.sh`, and the reader is `lib/ui/screens/mushaf/`. The system-font rule is enforced by loading the exact `QCF_P{page}` font per page; the 3-screen-size check is the manual item below.)*
+- [x] Simple login screen: Google button only, without any decoration. *(Done in Phase 1.1.)*
+- [x] Groups screen: simple list, create group button, code input field to join. *(Done in Phase 1.2.)*
+- [x] Today's wird screen: display the required pages today (numbers only), "I finished my wird" button, and undo button. *(Done in Phase 1.3, with a "read the wird" button opening the mushaf at the first page.)*
+- [x] Group screen: simple members list, who finished and who did not, and the number of days of the personal and group streak. *(Done in Phase 1.4.)*
+- [x] Profile screen: editable name, picture from Google, and account deletion button. *(Done in Phase 1.1.)*
+- [x] Full separation between interface and logic: each screen calls the logic layer only, and does not call Supabase directly. So replacing the design later is done by changing the screens only, without changing any other code.
+- [x] Prepare places for future buttons in the code: reserved places for bidding, "Keep it up", and ranking buttons, but hidden now, so screens do not need to be rebuilt when they are added. *(Done: `FeatureFlags` + `FeatureAction`, off by default, revealed per build with `--dart-define`.)*
+- [ ] Test each screen on more than one Android screen size, and confirm that it works and does not break, even if it is simple. *(Manual: needs a device; the reader scales from a 392.73 x 800.73 design via `flutter_screenutil`.)*
 
 ### Exit Criteria for Phase 2
 - All Phase 1 functions can be done from the simple interfaces, without using the database directly.
 - Any screen can be deleted and replaced with a new screen, without changing any Back End code or logic layer code.
 - The app works on at least 3 different Android screen sizes, without errors.
+
+> **Phase 2 status (2026-12-08, 0.5.0+14):** The simple screens already existed
+> from Phase 1 (login, groups, group, wird, profile). This release adds the
+> reader: the mushaf is fully local (`third_party/quran_data` + 604 QCF TTF page
+> fonts), the `PageView` has 605 items (cover + 604) and reads right-to-left,
+> the page font is loaded per page and never replaced by a system font, the
+> surah header and Basmala follow the page 1 / page 187 exceptions, the
+> first-glyph hair-space fix is applied, and sizes scale with
+> `flutter_screenutil` (design 392.73 x 800.73). The "read the wird" button on
+> the wird screen opens page `start_page`. The 604 fonts (~208 MB on disk) are **not**
+> committed: `tool/fetch_mushaf_assets.sh` (run by bootstrap and CI before
+> `flutter pub get`) fetches the TTF set from the pinned reference commit. The
+> future bidding/"Keep it up"/ranking slots are reserved with compile-time
+> flags. Remaining: the on-device check on at least 3 screen sizes.
 
 ---
 
@@ -526,6 +540,7 @@ This phase is separate, and starts after finishing the Back End, when the produc
    - **Phase 1.6:** Group Lifecycle and Storage Cleanup.
    - **Phase 1.7:** Robustness and Hardening.
    - **Phase 1.8:** Client Trust Surface.
+   - **Phase 1.9:** Brand Assets.
 3. **Phase 2:** Very Simple Temporary Interfaces — Replaceable.
 4. **Phase 3:** First Launch — In the Middle, Not at the End.
 5. **Phase 4:** Advanced Update 1 — Bidding, Points, Freeze, and "Keep It Up".

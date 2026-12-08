@@ -121,6 +121,37 @@
       }
     }
   },
+  "wirdRead": "Read the wird",
+  "mushafPage": "Page {page}",
+  "@mushafPage": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "mushafCoverTitle": "The Noble Quran",
+  "mushafCoverHint": "Read your wird from the mushaf",
+  "mushafCoverOpen": "Start reading",
+  "mushafAyahCount": "Ayahs\n{count}",
+  "@mushafAyahCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mushafSurahOrder": "Order\n{number}",
+  "@mushafSurahOrder": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "featureBidding": "Bidding",
+  "featureKeepItUp": "Keep it up",
+  "featureRanking": "Ranking",
   "wirdCompletedTitle": "You finished today's wird",
   "wirdUndo": "Undo",
   "wirdMarkedDone": "Wird marked as finished",
