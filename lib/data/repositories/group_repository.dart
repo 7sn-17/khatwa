@@ -94,6 +94,12 @@ class GroupRepository {
     await _rpc('end_group', {'p_group': groupId});
   }
 
+  /// Deletes a group for good (admin only): the row and everything it owns are
+  /// removed, so a dead group stops using free-plan storage (PRD §6.5).
+  Future<void> deleteGroup(String groupId) async {
+    await _rpc('delete_group', {'p_group': groupId});
+  }
+
   /// Changes the daily page count. Today's wird is untouched; the change takes
   /// effect from tomorrow's distribution (PRD §7.2).
   Future<Group> updatePagesPerDay(String groupId, int pagesPerDay) async {

@@ -32,7 +32,24 @@ class GroupScreen extends ConsumerWidget {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, stackTrace) => Center(child: Text(l10n.errorGeneric)),
         data: (group) {
-          if (group == null) return Center(child: Text(l10n.errorGeneric));
+          if (group == null) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(l10n.groupUnavailable, textAlign: TextAlign.center),
+                    const SizedBox(height: 12),
+                    OutlinedButton(
+                      onPressed: () => context.go('/groups'),
+                      child: Text(l10n.groupsTitle),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
           final isAdmin = myId != null && group.adminId == myId;
           return RefreshIndicator(
             onRefresh: () {
@@ -234,6 +251,19 @@ class GroupScreen extends ConsumerWidget {
                       ),
                     ),
                   ),
+                  TextButton.icon(
+                    onPressed: () => unawaited(_delete(context, ref)),
+                    icon: Icon(
+                      Icons.delete_forever,
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                    label: Text(
+                      l10n.groupDelete,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  ),
                 ],
               ],
             ),
@@ -331,6 +361,26 @@ class GroupScreen extends ConsumerWidget {
       await ref.read(myGroupsProvider.notifier).end(groupId);
       if (!context.mounted) return;
       _show(context, l10n.groupEnded);
+      context.go('/groups');
+    } on GroupException catch (error) {
+      if (context.mounted) _show(context, groupErrorText(l10n, error.error));
+    } on Object {
+      if (context.mounted) _show(context, l10n.errorGeneric);
+    }
+  }
+
+  Future<void> _delete(BuildContext context, WidgetRef ref) async {
+    final l10n = AppLocalizations.of(context);
+    final confirmed = await _confirm(
+      context,
+      title: l10n.groupDelete,
+      body: l10n.groupDeleteConfirm,
+    );
+    if (confirmed != true || !context.mounted) return;
+    try {
+      await ref.read(myGroupsProvider.notifier).delete(groupId);
+      if (!context.mounted) return;
+      _show(context, l10n.groupDeleted);
       context.go('/groups');
     } on GroupException catch (error) {
       if (context.mounted) _show(context, groupErrorText(l10n, error.error));
