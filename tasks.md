@@ -353,18 +353,21 @@ Because Phase 1 has many tasks, it is split into sub-phases: 1.1, 1.2, 1.3, 1.4,
 > (20) suites all pass, and the client RPC surface (create/join/complete/undo/
 > day view/device registration) was re-driven as the `authenticated` role.
 
-### **Phase 1.9: Brand Assets and Splash**
+### **Phase 1.9: Brand Assets**
 
 #### Tasks
 - [x] Generate the launcher icon (square + round + adaptive foreground) from `assets/icon/app_icon.png` exactly as drawn — only scaled, never cropped or redrawn.
 - [x] Draw a white status-bar notification icon from the mark and set it as FCM's `default_notification_icon` (plus `default_notification_color`).
-- [x] Native splash: a plain day/night ground (no logo), so a cold start never flashes.
-- [x] Animated Flutter splash that writes «خطوة» right-to-left under a golden nib, with the tagline and a slim wird rail; no logo. Runs during bootstrap and overlaps startup.
+- [x] No splash screen: the launch window is the app's own background (a transparent Android 12 icon, a plain progress indicator while startup runs). A designed splash is deferred to the design phase (Phase 7).
 - [x] Run the brand-asset generator in `tool/bootstrap.sh` and in the release job before `flutter build`.
 
 #### Exit Criteria for Phase 1.9
-- A cold start shows the sand ground, then the animated «خطوة» intro, then the app — with no cropped or redrawn logo anywhere.
+- A cold start goes from the app background straight to the app, with no separate splash screen and no cropped or redrawn logo anywhere.
 - The launcher icon is the provided artwork, and notifications show the white mark in the status bar.
+
+> **Splash removed (2026-12-08, 0.4.5+13):** the animated «خطوة» intro was
+> removed at the product owner's request; startup now shows a plain progress
+> indicator and opens the app. The designed splash is deferred to Phase 7.
 
 ### Exit Criteria for Phase 1 (All Sub-Phases Together)
 - All exit criteria of 1.1–1.9 are met.

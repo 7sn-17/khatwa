@@ -36,8 +36,10 @@ const PREVIEW_DIR = 'build/brand-previews';
 const previewOnly = process.argv.includes('--preview');
 
 /* Brand palette — kept in step with lib/core/theme/app_theme.dart. */
-const SAND = '#F6EFDD'; // native splash ground (day)
-const NIGHT = '#17120A'; // native splash ground (evening)
+// Launch ground: the app's own background, so the window never shows a
+// separate splash — it is simply the colour the first Flutter frame paints.
+const SAND = '#F6F0E4'; // app surface (day)
+const NIGHT = '#16120C'; // app surface (evening)
 const BRAND_GREEN = '#2E5E4E'; // notification tint (theme primary)
 
 /* Density buckets: name -> pixels per dp. */
@@ -599,7 +601,7 @@ function writeColors(rgb) {
 <resources>
     <!-- Adaptive launcher background, sampled from the artwork's upper band. -->
     <color name="ic_launcher_background">${hex(rgb)}</color>
-    <!-- Native splash ground (matched to the animated splash). -->
+    <!-- Launch ground, matched to the app background (no separate splash). -->
     <color name="splash_background">${SAND}</color>
     <color name="splash_background_night">${NIGHT}</color>
     <!-- Status-bar tint the system applies to the notification icon. -->
@@ -609,8 +611,8 @@ function writeColors(rgb) {
   write(`${RES}/values/colors.xml`, xml);
 }
 
-/** A transparent drawable so the Android 12 system splash shows only the
- * background colour, matching the animated Flutter splash. */
+/** A transparent drawable so Android 12 shows only the launch ground and does
+ * not paint an app icon over it. */
 function blankDrawable() {
   return `<?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
@@ -633,7 +635,7 @@ function styles({ android12, ground }) {
     : '';
   return `<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- A plain ground so a cold start never flashes before the animated splash. -->
+    <!-- The app background, so there is no separate splash screen. -->
     <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">
         <item name="android:windowBackground">@color/${ground}</item>
 ${bars}${splash}    </style>

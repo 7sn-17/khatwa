@@ -33,7 +33,7 @@ flutter run
 
 `android/` is not committed; `tool/bootstrap.sh` regenerates it. It also runs
 `node tool/generate_brand_assets.mjs`, which derives the launcher icon, the
-adaptive foreground, the status-bar notification icon and the splash colours
+adaptive foreground, the status-bar notification icon and the launch background
 from `assets/icon/app_icon.png` using Node built-ins only (no ImageMagick or
 Flutter package needed). Re-run that script after replacing the artwork.
 Generated `*.g.dart` / `*.freezed.dart` / l10n Dart are gitignored and produced

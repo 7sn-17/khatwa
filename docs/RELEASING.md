@@ -46,7 +46,7 @@ Everything lives in the single workflow `.github/workflows/ci.yml`:
 2. resolves deps and runs `build_runner`,
 3. generates `android/` with `flutter create`, then runs
    `node tool/generate_brand_assets.mjs` to write the launcher icon, adaptive
-   foreground, notification icon and splash colours from
+   foreground, notification icon and launch background from
    `assets/icon/app_icon.png`,
 4. writes `android/app/google-services.json` from the `GOOGLE_SERVICES_JSON`
    secret, validates it, and cross-checks it against `.env` (project id, Android

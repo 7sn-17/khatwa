@@ -36,7 +36,7 @@ Android SDK** — only Dart 3.14, Java 17, git, gh, node, firebase CLI. So:
   default notification icon/colour, and the Google Services Gradle plugin) before
   resolving deps. Bootstrap also runs `node tool/generate_brand_assets.mjs`
   (Node built-ins only) to draw the launcher icon, adaptive foreground,
-  notification icon and splash colours from `assets/icon/app_icon.png`; the
+  notification icon and launch background from `assets/icon/app_icon.png`; the
   artwork is only scaled, never cropped or redrawn. Only the console steps stay
   manual (OAuth clients, `google-services.json`, the FCM API) — see
   `docs/SETUP.md`.
