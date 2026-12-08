@@ -405,19 +405,25 @@ This phase is not design. It is very simple and ordinary interfaces, whose only 
 - Any screen can be deleted and replaced with a new screen, without changing any Back End code or logic layer code.
 - The app works on at least 3 different Android screen sizes, without errors.
 
-> **Phase 2 status (2026-12-08, 0.5.1+15):** The simple screens already existed
+> **Phase 2 status (2026-12-08, 0.5.2+16):** The simple screens already existed
 > from Phase 1 (login, groups, group, wird, profile). This release adds the
-> reader: the mushaf is fully local (`third_party/quran_data` + 604 QCF TTF page
+> reader: the mushaf is fully local (`third_party/quran_data` + QCF TTF page
 > fonts), the `PageView` has 605 items (cover + 604) and reads right-to-left,
 > the page font is loaded per page and never replaced by a system font, the
 > surah header and Basmala follow the page 1 / page 187 exceptions, the
 > first-glyph hair-space fix is applied, and sizes scale with
 > `flutter_screenutil` (design 392.73 x 800.73). The "read the wird" button on
-> the wird screen opens page `start_page`. The 604 fonts (~208 MB on disk) are **not**
-> committed: `tool/fetch_mushaf_assets.sh` (run by bootstrap and CI before
-> `flutter pub get`) fetches the TTF set from the pinned reference commit. The
-> future bidding/"Keep it up"/ranking slots are reserved with compile-time
-> flags. Remaining: the on-device check on at least 3 screen sizes.
+> the wird screen opens page `start_page`.
+>
+> **Dev subset (0.5.2):** for the iterative UI phase the fonts are **not** all
+> bundled: `tool/fetch_mushaf_assets.sh` (run by bootstrap and CI before
+> `flutter pub get`) fetches only the first 10 pages (~4.6 MB) by default, so the
+> APK stays small. Pages past the limit show a "not bundled in the dev build"
+> placeholder, never tofu. For a production release set the repository variable
+> `FULL_MUSHAF_BUILD=true`; the script then downloads all 604 (~208 MB) and the
+> reader works on every page with no app change. The future
+> bidding/"Keep it up"/ranking slots are reserved with compile-time flags.
+> Remaining: the on-device check on at least 3 screen sizes.
 
 ---
 

@@ -38,11 +38,11 @@ Android SDK** — only Dart 3.14, Java 17, git, gh, node, firebase CLI. So:
   (Node built-ins only) to draw the launcher icon, adaptive foreground,
   notification icon and launch background from `assets/icon/app_icon.png`; the
   artwork is only scaled, never cropped or redrawn. It then runs
-  `tool/fetch_mushaf_assets.sh`, which downloads the 604 QCF TTF page fonts
-  (~208 MB on disk, gitignored) from a pinned reference commit before `pub get`; the
-  Quran text itself is vendored in `third_party/quran_data`. Only the console
-  steps stay manual (OAuth clients, `google-services.json`, the FCM API) — see
-  `docs/SETUP.md`.
+  `tool/fetch_mushaf_assets.sh`, which fetches the QCF page fonts from a pinned
+  reference commit before `pub get`: the first 10 pages (~4.6 MB) in dev, or all
+  604 (~208 MB) when `FULL_MUSHAF_BUILD=true`. The Quran text itself is vendored
+  in `third_party/quran_data`. Only the console steps stay manual (OAuth
+  clients, `google-services.json`, the FCM API) — see `docs/SETUP.md`.
 
 ## Repository & branches
 - The repo is **public** (owner's decision) and is used to distribute the app.
@@ -103,10 +103,12 @@ Strict downward dependency: **ui → logic → data**. Do not skip layers.
   (`supabase/supabase_service.dart`). Only this layer touches Supabase/Firebase.
 - `lib/core/` — config, constants, theme, router.
 - **Mushaf:** fully local. The text/page ranges live in the vendored
-  `third_party/quran_data` (MIT), the reader in `lib/ui/screens/mushaf/`, and
-  the 604 QCF TTF page fonts are fetched by `tool/fetch_mushaf_assets.sh`
-  (gitignored). Each page loads its exact `QCF_P{page}` font; a system font is
-  never used for mushaf text.
+  `third_party/quran_data` (Apache 2.0), the reader in `lib/ui/screens/mushaf/`,
+  and the QCF TTF page fonts are fetched by `tool/fetch_mushaf_assets.sh`
+  (gitignored): the first 10 pages in dev, all 604 with
+  `FULL_MUSHAF_BUILD=true`. Each page loads its exact `QCF_P{page}` font; a
+  system font is never used for mushaf text, and an unbundled page shows a
+  placeholder instead.
 - Strings live in `lib/l10n/*.arb` (Arabic-first). Generated
   `app_localizations*.dart` is gitignored; produced by `flutter pub get`.
 - **Imports:** use absolute `package:khatwa/...` imports (never relative), and

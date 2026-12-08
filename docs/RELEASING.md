@@ -68,6 +68,12 @@ Required repository secrets: `ENV_FILE`, `GOOGLE_SERVICES_JSON` (the full
 `android/app/google-services.json`) and `ANDROID_KEYSTORE_BASE64`,
 `ANDROID_STORE_PASSWORD`, `ANDROID_KEY_PASSWORD`, `ANDROID_KEY_ALIAS`.
 
+Mushaf fonts: the release bundles only the **first 10 pages** by default, so
+dev builds stay small (the rest show a "not bundled in the dev build"
+placeholder). For a production release set the repository **variable**
+`FULL_MUSHAF_BUILD=true` (Settings → Secrets and variables → Actions →
+Variables); the fetch step then bundles all 604 pages automatically.
+
 ## 5. How the in-app updater works
 
 `lib/features/updates/`:

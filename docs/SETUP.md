@@ -39,13 +39,16 @@ Flutter package needed). Re-run that script after replacing the artwork.
 Generated `*.g.dart` / `*.freezed.dart` / l10n Dart are gitignored and produced
 by `build_runner` / `flutter pub get`.
 
-The mushaf needs one QCF TTF font per page (604 files, ~208 MB on disk; ~56 MB over the wire) plus the Basmala
-image. They are not committed: `./tool/fetch_mushaf_assets.sh` downloads them
-from a **pinned** commit of the public reference repository into the gitignored
-`assets/fonts/qcf/` and `assets/images/mushaf/`. `tool/bootstrap.sh` and CI run
-it before `flutter pub get` (the pubspec declares those folders, so they must
-exist). The Quran text/page ranges are vendored in `third_party/quran_data`
-(MIT, see its `README.md`), so the reader is fully offline at runtime.
+The mushaf needs the QCF TTF page fonts plus the Basmala image. They are not
+committed: `./tool/fetch_mushaf_assets.sh` fetches them from a **pinned** commit
+of the public reference repository into the gitignored `assets/fonts/qcf/` and
+`assets/images/mushaf/`, before `flutter pub get` (the pubspec declares those
+folders). **Dev default:** the first 10 pages only (~4.6 MB), so the APK stays
+small; pages past the limit show a "not bundled in the dev build" placeholder.
+**Production:** set `FULL_MUSHAF_BUILD=true` (CI reads the repository variable
+of the same name) and it fetches all 604 pages (~208 MB). The Quran text/page
+ranges are vendored in `third_party/quran_data` (Apache 2.0, see its `README.md`),
+so the reader is fully offline at runtime.
 
 ## 2. Android config
 

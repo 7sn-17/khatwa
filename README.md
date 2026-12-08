@@ -54,7 +54,7 @@ lib/
   l10n/      .arb sources (generated Dart is gitignored)
 assets/icon/ source artwork for the launcher/notification icons
 assets/fonts/qcf/  604 QCF page fonts (fetched, gitignored)
-third_party/       vendored Quran data for the fully local mushaf (MIT)
+third_party/       vendored Quran data for the fully local mushaf (Apache 2.0)
 tool/        bootstrap, brand/mushaf fetch, release patch, backups
 ```
 
@@ -72,9 +72,11 @@ flutter run
 ```
 
 The mushaf is 100% local: the text/page ranges are committed in
-`third_party/quran_data`, and `tool/fetch_mushaf_assets.sh` downloads the 604
-QCF TTF page fonts (~208 MB on disk, gitignored) from a pinned reference commit. Bootstrap
-and CI run it before `flutter pub get`.
+`third_party/quran_data`, and `tool/fetch_mushaf_assets.sh` fetches the QCF TTF
+page fonts from a pinned reference commit (gitignored). Dev builds fetch only
+the first 10 pages (~4.6 MB); set `FULL_MUSHAF_BUILD=true` to fetch all 604
+(~208 MB) for a production build. Bootstrap and CI run it before `flutter pub
+get`; pages past the dev limit show a "not bundled in the dev build" placeholder.
 
 ## Checks (same as CI)
 

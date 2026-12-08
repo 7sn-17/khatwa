@@ -32,6 +32,10 @@ class _MushafPageState extends ConsumerState<MushafPage> {
   /// In-flight loads, so two page widgets never load the same font twice.
   static final Map<String, Future<void>> _loading = <String, Future<void>>{};
 
+  /// The page font is not in this build (a dev build bundles only the first
+  /// few pages). Shown as a placeholder, never as tofu.
+  bool _failed = false;
+
   String get _family => 'QCF_P${widget.pageNumber.toString().padLeft(3, '0')}';
 
   String get _asset =>
@@ -55,14 +59,17 @@ class _MushafPageState extends ConsumerState<MushafPage> {
           if (mounted) setState(() {});
         })
         .catchError((Object _) {
-          // Leave the page blank instead of crashing. The fonts are fetched by
-          // tool/fetch_mushaf_assets.sh before the build.
+          // The font is not in this build (dev bundles only the first pages).
+          if (mounted) setState(() => _failed = true);
         });
   }
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    if (_failed) {
+      return _MissingFontPage(pageNumber: widget.pageNumber);
+    }
     if (!_loaded.contains(_family)) {
       return ColoredBox(
         color: scheme.surface,
@@ -233,6 +240,55 @@ class _SurahHeader extends StatelessWidget {
               style: small,
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Shown when this build does not bundle the page's QCF font (dev builds).
+///
+/// The reader still shows the page number and lets the user swipe back; it
+/// never falls back to a system font, which would render wrong glyphs.
+class _MissingFontPage extends StatelessWidget {
+  const _MissingFontPage({required this.pageNumber});
+
+  final int pageNumber;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    return ColoredBox(
+      color: scheme.surface,
+      child: Center(
+        child: Padding(
+          padding: EdgeInsets.all(24.r),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.info_outline,
+                size: 40.r,
+                color: scheme.onSurfaceVariant,
+              ),
+              SizedBox(height: 12.h),
+              Text(
+                l10n.mushafPage(pageNumber),
+                style: Theme.of(context).textTheme.titleMedium
+                    ?.copyWith(color: scheme.onSurface),
+              ),
+              SizedBox(height: 8.h),
+              Text(
+                l10n.mushafFontMissing,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 13.sp,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
