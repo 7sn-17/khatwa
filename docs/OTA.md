@@ -151,10 +151,27 @@ commit also makes the main run step aside, so one push never releases twice.
 
 The normal release flow is unchanged (see `docs/RELEASING.md`): bump `version`,
 write `release_notes/ar.txt`, push. The only addition is that the release job
-builds the APK with `dart run flutter_patcher build android` (so the build can
-receive patches), archives the baseline, and stores the rolling baseline archive
-on the `patches` release. If the patcher toolchain fails, the job falls back to a
-plain `flutter build apk` and ships anyway — that build just cannot take patches.
+builds the APK with
+`dart run flutter_patcher build android --strategy so`, archives the baseline,
+and stores the rolling baseline archive on the `patches` release. If the patcher
+toolchain fails, the job falls back to a plain `flutter build apk` and ships
+anyway — that build just cannot take patches.
+
+### Why the `so` strategy
+
+A Flutter release compiles Dart to `libapp.so`. `flutter_patcher` can patch it
+two ways: **bytecode** (small patches, interpreted) or **so** (a whole
+recompiled `libapp.so`, full native speed). Khatwa uses **`so`**, for two
+reasons:
+
+- the bytecode path first builds a "detailed dynamic interface" of the app and
+  its packages, which for our dependency set exceeds `flutter_patcher`'s 64 MB
+  cap (`BASELINE_INVALID: interface_detailed.json`); the `so` path skips it;
+- `so` patches run as machine code, with no interpreter slowdown.
+
+The cost is a larger patch (roughly the app's `libapp.so`), which the resumable
+downloader handles well. The strategy is recorded in the host's baseline; every
+patch of a build uses the one it was built with, so `patch` needs no flag.
 
 ## Baselines and the `patches` release
 
@@ -206,6 +223,9 @@ never published.
 - **`BASELINE_NOT_FOUND`.** The baseline archive is missing the target build.
 - **`file: null` from `patch`.** The signer is missing or holds another key —
   check the `FLUTTER_PATCHER_KEYS` secret.
+- **`BASELINE_INVALID: interface_detailed.json`.** A bytecode host hit the
+  64 MB interface cap (see "Why the `so` strategy" above). Build with
+  `--strategy so`.
 - **A patch trips the circuit breaker.** `lastBootDiagnostic.status` is
   `droppedCircuitBreaker`; withdraw the patch (or publish a fixed one, which gets
   a higher sequence). The blacklist is per device, so a fixed patch installs.

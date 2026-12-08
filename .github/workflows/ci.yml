@@ -282,15 +282,19 @@ jobs:
             echo "No baseline archive yet (first host build)."
           fi
 
-      # Build a patchable host with flutter_patcher. If the toolchain ever
-      # fails, fall back to a plain APK: the release still ships, it just
-      # cannot receive OTA patches (the app detects that and stays quiet).
+      # Build a patchable host with flutter_patcher. `--strategy so` patches a
+      # whole recompiled libapp.so: it skips the bytecode interface pipeline
+      # (whose interface dump exceeds flutter_patcher's 64 MB cap for an app
+      # with our dependency set) and runs at full machine-code speed. If the
+      # toolchain ever fails, fall back to a plain APK: the release still
+      # ships, it just cannot receive OTA patches.
       - name: Build release APK (arm64, OTA host when possible)
         run: |
           set -euo pipefail
           mkdir -p .flutter_patcher/baselines build/app/outputs/flutter-apk
           out="$RUNNER_TEMP/fp-host"
           if dart run flutter_patcher build android \
+               --strategy so \
                --out "$out" \
                --baseline-store "file://$PWD/.flutter_patcher/baselines" \
                > /tmp/fp-build.json 2> /tmp/fp-build.err; then
