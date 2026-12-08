@@ -125,7 +125,7 @@ class GroupDay extends _$GroupDay {
   bool _disposed = false;
 
   @override
-  Future<List<GroupMemberDay>> build(String groupId) async {
+  Future<List<GroupMemberDay>> build(String groupId) {
     ref.onDispose(() {
       _disposed = true;
       _refreshTimer?.cancel();
@@ -146,7 +146,7 @@ class GroupDay extends _$GroupDay {
     final cached = ref.watch(groupDayStoreProvider).readDayView(groupId);
     if (cached != null) {
       unawaited(_refresh());
-      return cached;
+      return Future<List<GroupMemberDay>>.value(cached);
     }
     return _fetch();
   }

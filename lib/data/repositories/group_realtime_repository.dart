@@ -19,27 +19,28 @@ class GroupRealtimeRepository {
 
     controller = StreamController<GroupAssignmentChange>(
       onListen: () {
-        channel = client
-            .channel('group:$groupId')
-            .onPostgresChanges(
-              event: PostgresChangeEvent.all,
-              schema: 'public',
-              table: 'daily_assignments',
-              filter: PostgresChangeFilter(
-                type: PostgresChangeFilterType.eq,
-                column: 'group_id',
-                value: groupId,
-              ),
-              callback: (payload) {
-                final change = _fromPayload(payload);
-                if (change != null && !controller.isClosed) {
-                  controller.add(change);
-                }
-              },
-            );
-        // `subscribe()` returns the channel (not a Future), so it is not
-        // awaited; status errors arrive through the stream's state instead.
-        channel.subscribe();
+        // `subscribe()` returns the channel (not a Future), so it is cascaded
+        // rather than awaited; subscribe errors surface through the stream.
+        channel =
+            client
+                .channel('group:$groupId')
+                .onPostgresChanges(
+                  event: PostgresChangeEvent.all,
+                  schema: 'public',
+                  table: 'daily_assignments',
+                  filter: PostgresChangeFilter(
+                    type: PostgresChangeFilterType.eq,
+                    column: 'group_id',
+                    value: groupId,
+                  ),
+                  callback: (payload) {
+                    final change = _fromPayload(payload);
+                    if (change != null && !controller.isClosed) {
+                      controller.add(change);
+                    }
+                  },
+                )
+              ..subscribe();
       },
       onCancel: () => unawaited(client.removeChannel(channel)),
     );

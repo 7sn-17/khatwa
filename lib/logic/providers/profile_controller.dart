@@ -45,8 +45,8 @@ class ProfileController extends _$ProfileController {
   /// Signs the user out.
   ///
   /// First forgets this device's notification registration, so the account
-  /// stops reaching it, and clears the local caches so the next account does not
-  /// see them (PRD §12.5, §15.4). Signing out must work offline too.
+  /// stops reaching it, and clears the local caches so the next account
+  /// does not see them (PRD §12.5, §15.4). Signing out must work offline too.
   Future<void> signOut() async {
     final tokens = ref.read(deviceTokenStoreProvider);
     final token = tokens.read();

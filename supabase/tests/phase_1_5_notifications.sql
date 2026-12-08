@@ -36,6 +36,8 @@ declare
   v_friendly integer;
   v_replayed integer;
   v_paused boolean;
+  v_flag_was boolean;
+  v_note text;
   raised text;
   v_assignment public.daily_assignments;
   r record;
@@ -284,43 +286,58 @@ begin
   values ('record_daily_usage measures the database and its users',
           v_count = 1, 'rows=' || v_count);
 
-  update public.usage_limits set limit_value = 1 where metric = 'db_bytes';
-  perform public.check_usage_thresholds(today);
+  -- Snapshot the real switch first, so the test can never leave it changed even
+  -- if it fails midway (a stuck pause would silently stop real notifications).
+  select enabled, note into v_flag_was, v_note
+  from public.feature_flags where key = 'notifications_paused';
 
-  select count(*) into v_count from public.usage_alerts
-  where day = today and metric = 'db_bytes' and threshold = 90;
-  insert into t_check (name, ok, detail)
-  values ('crossing 90% is recorded as an alert', v_count = 1,
-          'alerts=' || v_count);
+  begin
+    update public.usage_limits set limit_value = 1 where metric = 'db_bytes';
+    perform public.check_usage_thresholds(today);
 
-  select enabled into v_paused from public.feature_flags
-  where key = 'notifications_paused';
-  insert into t_check (name, ok, detail)
-  values ('90% pauses the non-essential notifications', v_paused,
-          'paused=' || v_paused);
+    select count(*) into v_count from public.usage_alerts
+    where day = today and metric = 'db_bytes' and threshold = 90;
+    insert into t_check (name, ok, detail)
+    values ('crossing 90% is recorded as an alert', v_count = 1,
+            'alerts=' || v_count);
 
-  select count(*) into v_count from public.notifications_log
-  where user_id = uc and type = 'usage_alert' and day = today;
-  insert into t_check (name, ok, detail)
-  values ('the usage alert is queued to the app admin', v_count = 1,
-          'rows=' || v_count);
+    select enabled into v_paused from public.feature_flags
+    where key = 'notifications_paused';
+    insert into t_check (name, ok, detail)
+    values ('90% pauses the non-essential notifications', v_paused,
+            'paused=' || v_paused);
 
-  perform public.dispatch_notifications(
-    (today + time '16:30') at time zone 'Asia/Damascus'
-  );
-  select count(*) into v_count from public.notifications_log
-  where day = today and status = 'skipped' and error = 'paused';
-  select count(*) into v_pending from public.notifications_log
-  where day = today and status = 'pending' and type = 'wird';
-  insert into t_check (name, ok, detail)
-  values ('while paused only the non-essential types are skipped',
-          v_count >= 1 and v_pending >= 1,
-          'paused-skipped=' || v_count || ' wird still pending=' || v_pending);
+    select count(*) into v_count from public.notifications_log
+    where user_id = uc and type = 'usage_alert' and day = today;
+    insert into t_check (name, ok, detail)
+    values ('the usage alert is queued to the app admin', v_count = 1,
+            'rows=' || v_count);
 
-  -- Put the limits and the switch back.
+    perform public.dispatch_notifications(
+      (today + time '16:30') at time zone 'Asia/Damascus'
+    );
+    select count(*) into v_count from public.notifications_log
+    where day = today and status = 'skipped' and error = 'paused';
+    select count(*) into v_pending from public.notifications_log
+    where day = today and status = 'pending' and type = 'wird';
+    insert into t_check (name, ok, detail)
+    values ('while paused only the non-essential types are skipped',
+            v_count >= 1 and v_pending >= 1,
+            'paused-skipped=' || v_count || ' wird still pending=' || v_pending);
+  exception when others then
+    -- Restore the real configuration before re-raising.
+    update public.usage_limits set limit_value = 524288000
+    where metric = 'db_bytes';
+    update public.feature_flags set enabled = v_flag_was, note = v_note
+    where key = 'notifications_paused';
+    delete from public.usage_alerts where day = today;
+    raise;
+  end;
+
+  -- Put the limits and the switch back exactly as they were.
   update public.usage_limits set limit_value = 524288000
   where metric = 'db_bytes';
-  update public.feature_flags set enabled = false
+  update public.feature_flags set enabled = v_flag_was, note = v_note
   where key = 'notifications_paused';
   delete from public.notifications_log
   where type = 'usage_alert' and day = today;

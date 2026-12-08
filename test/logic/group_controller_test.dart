@@ -15,11 +15,11 @@ import 'package:khatwa/logic/services/push_service.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-class _MockGroupRepository extends Mock implements GroupRepository {}
+class _MockGroupRepository extends Mock implements GroupRepository;
 
-class _MockRealtimeRepository extends Mock implements GroupRealtimeRepository {}
+class _MockRealtimeRepository extends Mock implements GroupRealtimeRepository;
 
-class _MockPushService extends Mock implements PushService {}
+class _MockPushService extends Mock implements PushService;
 
 void main() {
   const group = Group(
@@ -46,7 +46,7 @@ void main() {
     repository = _MockGroupRepository();
     realtime = _MockRealtimeRepository();
     push = _MockPushService();
-    // The group day view listens to Realtime and to foreground pushes; keep both
+    // The day view listens to Realtime and to foreground pushes; keep both
     // quiet so no Firebase or socket is touched in a unit test.
     when(() => realtime.watch(any()))
         .thenAnswer((_) => const Stream<GroupAssignmentChange>.empty());

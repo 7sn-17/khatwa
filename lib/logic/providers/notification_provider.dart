@@ -21,8 +21,9 @@ DeviceTokenStore deviceTokenStore(Ref ref) =>
 /// Phase 1.5 notifications can reach them (PRD §12).
 ///
 /// Resolves to the registration id, or null when Firebase is unavailable. The
-/// profile screen watches this as its "are notifications ready?" state.
-@Riverpod(keepAlive: true)
+/// profile screen watches this as its "are notifications ready?" state; the
+/// root `DeviceRegistrar` keeps it alive for the whole session.
+@riverpod
 class DeviceRegistration extends _$DeviceRegistration {
   @override
   Future<String?> build() async {

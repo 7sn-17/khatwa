@@ -81,8 +81,8 @@ class GroupMemberDay {
     groupFrozeOn: groupFrozeOn,
   );
 
-  /// Encodes the member for the local cache (PRD §15.4). The keys match what
-  /// [GroupMemberDay.fromJson] reads, so a cached view decodes like a fresh one.
+  /// Encodes the member for the local cache (PRD §15.4). The keys match
+  /// [GroupMemberDay.fromJson], so a cached view decodes like a fresh one.
   Map<String, Object?> toJson() => {
     'user_id': userId,
     'display_name': displayName,
