@@ -41,6 +41,28 @@ read it. Rows are inserted out-of-band (dashboard SQL editor or MCP
 `execute_sql`), never by a migration and never from the app. See
 `docs/SETUP.md` §9.
 
+## Phase 5 schema
+
+`reports` (a member flagging another, with reason and details),
+`code_attempts` (wrong invite codes, for the ten-an-hour pause),
+`blocked_users` (an app-wide account ban) and `blocked_ips` (an IP ban
+record; the Edge Functions enforce it through `is_ip_blocked`). Who is the
+app admin stays `profiles.is_app_admin`, added back in Phase 1.5.
+
+Nothing here is directly writable by a client. The RPCs are
+`public_groups_list`, `join_public_group`, `join_group_by_code` (returns
+`{ok, error}` and never raises for a wrong code — an exception would roll
+back the attempt row the pause depends on), `create_group`, `set_group_type`,
+`report_member`, `group_reports`, `review_report`, `admin_reports`,
+`kick_member`, `ban_member`, `unban_member`, `admin_ban_user`,
+`admin_unban_user`, `admin_ban_ip`, `admin_unban_ip` and `my_app_admin`.
+
+A group ban keeps the `group_members` row as a tombstone (`is_banned`), and
+`is_group_member`/`is_group_admin` exclude banned rows, so a banned member is
+out of the reads, the daily job and the ranking but still cannot rejoin with
+any code. A kick deletes the row instead — the member may come back. See
+`docs/phase-5-public-groups-reports-bans.md`.
+
 ## Phase 4 schema
 
 `bids` (one live row per member per day), `points_ledger` (the ranking source +

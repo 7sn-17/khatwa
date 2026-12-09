@@ -475,6 +475,15 @@ This is a logical schema, not final SQL code. Table and field names may change s
 - `total_users`, `total_groups`, `total_completions`, `total_bids`, `total_streaks_broken`
 - Calculated once a day, and not calculated every time.
 
+### 14.13 As implemented (Phase 5)
+- `reports.status`: `open`, `reviewed`, `actioned`, `escalated`, `dismissed`
+  — `escalated` is what moves a report from the group admin to the app
+  admin's queue.
+- `code_attempts` (user, time): the wrong invite codes behind the ten-an-hour
+  pause of §15.5.
+- `blocked_users` and `blocked_ips`: the app-wide account ban and the IP ban
+  of §13.3. The app admin flag itself is `profiles.is_app_admin`.
+
 ---
 
 ## 15. Back End Logic

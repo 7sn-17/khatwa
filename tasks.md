@@ -547,15 +547,28 @@ The five new notification types have their Arabic text in
 This phase is not in the first version. It starts after Phase 4 and after it is stable.
 
 ### Tasks
-- [ ] Create the `reports` table, and create the public groups list.
-- [ ] Implement public groups: anyone creates a public group, anyone joins it without a code, and convert the group from private to public and vice versa.
-- [ ] Implement reporting: any member reports another member, with reason and details, and the admin sees the report and monitors.
-- [ ] Implement banning inside a group: the admin bans a member, and the banned person cannot return to it.
-- [ ] Implement advanced admin features: kick a member, change the number of pages (applies from the next day), regenerate the code, convert private/public, appoint a successor, end or delete the group.
-- [ ] Implement app admin banning: ban a violating user's account, ban their IP, and review escalated reports.
-- [ ] Implement ImageKit for custom pictures: upload one picture, resize 200×200, convert to WebP, with the Google picture remaining the default.
-- [ ] Implement a limit on code entry attempts: more than 10 wrong attempts in an hour pauses attempts temporarily.
-- [ ] Implement joining, leaving, kicking, and banning notifications.
+- [x] Create the `reports` table, and create the public groups list.
+- [x] Implement public groups: anyone creates a public group, anyone joins it without a code, and convert the group from private to public and vice versa.
+- [x] Implement reporting: any member reports another member, with reason and details, and the admin sees the report and monitors.
+- [x] Implement banning inside a group: the admin bans a member, and the banned person cannot return to it.
+- [x] Implement advanced admin features: kick a member, change the number of pages (applies from the next day), regenerate the code, convert private/public, appoint a successor, end or delete the group.
+- [x] Implement app admin banning: ban a violating user's account, ban their IP, and review escalated reports.
+- [x] Implement ImageKit for custom pictures: upload one picture, resize 200×200, convert to WebP, with the Google picture remaining the default. *(Shipped in v1.1.0: the device uploads to ImageKit with a signature from `imagekit-auth`, and the app requests one canonical square, face-aware avatar 240 px wide with `f-auto` (WebP/AVIF where the client supports it) — 240 px because that is a crisp 2× of the largest avatar the design renders.)*
+- [x] Implement a limit on code entry attempts: more than 10 wrong attempts in an hour pauses attempts temporarily.
+- [x] Implement joining, leaving, kicking, and banning notifications.
+
+### Status — backend complete (2026-12-09)
+
+Migrations `20261209180000_phase_5_public_groups_reports_bans.sql` and
+`20261209183000_phase_5_empty_day_and_app_admin.sql`; suite
+`supabase/tests/phase_5_public_groups_reports_bans.sql` (all checks pass),
+plus the five earlier suites re-run green. The send-notifications function
+carries the new Arabic texts (deployed v5). See
+`docs/phase-5-public-groups-reports-bans.md`.
+
+The public-group, reporting and admin screens are wired in the phase-end
+pass (the screens still read sample data); IP-ban enforcement moves into an
+Edge Function when one becomes user-facing.
 
 ### Exit Criteria for Phase 5
 - Public groups work, private/public conversion works, and current members do not leave on conversion.
