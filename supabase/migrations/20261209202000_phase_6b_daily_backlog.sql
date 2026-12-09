@@ -193,14 +193,11 @@ begin
   ) u;
 end;
 $fn$;
--- ===========================================================================
--- 4. Joining mid-khatmah, and creating a group: today's portion is the due part
--- ===========================================================================
-
 
 -- ===========================================================================
--- 7. Creating a group carries the setting; changing it is one RPC
+-- 4. Joining mid-khatmah and creating a group: today's portion is the due part
 -- ===========================================================================
+
 create or replace function public.create_group(
   p_name text,
   p_pages_per_day int,
@@ -286,88 +283,6 @@ begin
   return created;
 end;
 $fn$;
-
--- Phase 5b — join by moderator approval.
---
--- The owner's rule: a public group is joined straight from the list, and a
--- private group is joined with its invite code *and the moderator's approval*.
--- The moderator switches between the modes the same way they already switch
--- between private and public.
---
--- A group therefore has one setting, `join_policy`:
---
---   open      — public: it shows in the list and anyone joins immediately
---   approval  — private: the code opens a request, the moderator decides
---   code      — private: the code joins immediately (the previous behaviour,
---               kept so an admin who wants it is not forced into approval)
---
--- `type` (private/public) stays as the PRD's field and is kept in step by a
--- constraint, so nothing that reads `type = 'public'` has to change.
-
--- ===========================================================================
--- 1. The setting
--- ===========================================================================
-alter table public.groups
-  add column join_policy text not null default 'approval'
-    check (join_policy in ('open', 'code', 'approval'));
-
-update public.groups
-  set join_policy = case when type = 'public' then 'open' else 'approval' end;
-
-alter table public.groups
-  add constraint groups_join_policy_type_check
-    check ((join_policy = 'open') = (type = 'public'));
-
--- ===========================================================================
--- 2. Join requests
--- ===========================================================================
-create table public.join_requests (
-  id uuid primary key default gen_random_uuid(),
-  group_id uuid not null references public.groups (id) on delete cascade,
-  user_id uuid not null references public.profiles (id) on delete cascade,
-  status text not null default 'pending'
-    check (status in ('pending', 'approved', 'rejected', 'cancelled')),
-  requested_at timestamptz not null default now(),
-  decided_by uuid references public.profiles (id) on delete set null,
-  decided_at timestamptz
-);
-
--- One live request per person per group; decided rows stay as history.
-create unique index join_requests_pending_idx
-  on public.join_requests (group_id, user_id) where status = 'pending';
-
-create index join_requests_group_idx
-  on public.join_requests (group_id, status, requested_at desc);
-create index join_requests_user_idx
-  on public.join_requests (user_id, status, requested_at desc);
-
-alter table public.join_requests enable row level security;
-revoke all on public.join_requests from anon, authenticated;
-
--- ===========================================================================
--- 3. Notification kinds
--- ===========================================================================
-alter table public.notifications_log
-  drop constraint notifications_log_type_check;
-
-alter table public.notifications_log
-  add constraint notifications_log_type_check check (
-    type in (
-      'wird', 'afternoon', 'warning', 'friend_finished', 'usage_alert',
-      'friend_bid', 'winner', 'group_frozen', 'freeze_available', 'nudge',
-      'member_joined', 'member_left', 'member_kicked', 'member_banned',
-      'report_received', 'join_requested', 'join_approved', 'join_rejected'
-    )
-  );
-
--- ===========================================================================
--- 4. The membership core now takes the person being added.
---
--- Approval is decided by the moderator, so the member being added is not
--- `auth.uid()`; every path (code, public list, approval) goes through this one
--- function with the right user.
--- ===========================================================================
-drop function if exists public.join_group_core(uuid);
 
 create or replace function public.join_group_core(p_group uuid, p_user uuid)
 returns public.groups
