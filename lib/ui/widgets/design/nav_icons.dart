@@ -1,4 +1,6 @@
-// ignore_for_file: lines_longer_than_80_chars, require_trailing_commas, prefer_const_constructors, sort_child_properties_last, prefer_const_literals_to_create_immutables
+// Arabic UI copy and long layout expressions exceed 80 columns by design,
+// and closure parameter types are inferred from the provider types.
+// ignore_for_file: lines_longer_than_80_chars, avoid_types_on_closure_parameters, cascade_invocations
 import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -84,8 +86,9 @@ class _NavPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final scale = size.width / 24;
-    canvas.save();
-    canvas.scale(scale);
+    canvas
+      ..save()
+      ..scale(scale);
 
     final stroke = Paint()
       ..color = color
@@ -100,16 +103,12 @@ class _NavPainter extends CustomPainter {
     switch (glyph) {
       case NavGlyph.today:
         _today(canvas, stroke, fill);
-        break;
       case NavGlyph.mushaf:
         _mushaf(canvas, stroke, fill);
-        break;
       case NavGlyph.groups:
         _groups(canvas, stroke, fill);
-        break;
       case NavGlyph.rank:
         _rank(canvas, stroke, fill);
-        break;
     }
     canvas.restore();
   }
@@ -208,11 +207,7 @@ class _NavPainter extends CustomPainter {
       ..arcToPoint(const Offset(19, 15.13), radius: const Radius.circular(4));
     final second = Path()
       ..moveTo(16, 3.13)
-      ..arcToPoint(
-        const Offset(16, 10.88),
-        radius: const Radius.circular(4),
-        clockwise: true,
-      );
+      ..arcToPoint(const Offset(16, 10.88), radius: const Radius.circular(4));
 
     if (!filled) {
       canvas

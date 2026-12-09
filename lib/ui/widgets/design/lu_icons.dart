@@ -4,7 +4,6 @@
 // single Lucide font is vendored at assets/fonts/lucide/lucide.ttf (ISC; see
 // the LICENSE beside it) and each glyph is addressed by its published
 // codepoint. Re-run the generator to expose another icon.
-library;
 
 import 'package:material_ui/material_ui.dart';
 

@@ -1,4 +1,6 @@
-// ignore_for_file: lines_longer_than_80_chars, require_trailing_commas, prefer_const_constructors, sort_child_properties_last, prefer_const_literals_to_create_immutables
+// Arabic UI copy and long layout expressions exceed 80 columns by design,
+// and closure parameter types are inferred from the provider types.
+// ignore_for_file: lines_longer_than_80_chars, avoid_types_on_closure_parameters, cascade_invocations
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/ui/widgets/design/lu_icons.dart';
@@ -926,9 +928,9 @@ class Tag extends StatelessWidget {
 }
 
 /// The screen's scroll padding, matching `.view` (16px sides, 122px bottom).
-EdgeInsets viewPadding() =>
+EdgeInsetsDirectional viewPadding() =>
     EdgeInsetsDirectional.only(top: 6.h, start: 16.w, end: 16.w, bottom: 122.h);
 
 /// The sub-screen's padding (`.view.sub`: 34px bottom, no floating bar).
-EdgeInsets subPadding() =>
+EdgeInsetsDirectional subPadding() =>
     EdgeInsetsDirectional.only(top: 6.h, start: 16.w, end: 16.w, bottom: 34.h);

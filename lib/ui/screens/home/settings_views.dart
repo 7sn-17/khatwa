@@ -1,4 +1,6 @@
-// ignore_for_file: lines_longer_than_80_chars, require_trailing_commas, prefer_const_constructors, sort_child_properties_last, prefer_const_literals_to_create_immutables
+// Arabic UI copy and long layout expressions exceed 80 columns by design,
+// and closure parameter types are inferred from the provider types.
+// ignore_for_file: lines_longer_than_80_chars, avoid_types_on_closure_parameters, cascade_invocations
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -351,8 +353,9 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
               icon: Lu.logOut,
               title: 'تسجيل الخروج',
               onTap: () async {
+                final router = GoRouter.of(context);
                 await ref.read(profileControllerProvider.notifier).signOut();
-                if (mounted) context.go('/login');
+                router.go('/login');
               },
             ),
             SettingRow(
@@ -371,15 +374,16 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                   cancelLabel: 'إلغاء',
                   icon: Lu.trash2,
                 );
-                if (!confirmed || !mounted) return;
+                if (!confirmed || !context.mounted) return;
+                final router = GoRouter.of(context);
+                final messenger = ScaffoldMessenger.of(context);
                 try {
                   await ref
                       .read(profileControllerProvider.notifier)
                       .deleteAccount();
-                  if (mounted) context.go('/login');
+                  router.go('/login');
                 } on Object {
-                  if (!mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
+                  messenger.showSnackBar(
                     const SnackBar(content: Text('تعذّر حذف الحساب')),
                   );
                 }

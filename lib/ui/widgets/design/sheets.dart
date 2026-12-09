@@ -1,4 +1,6 @@
-// ignore_for_file: lines_longer_than_80_chars, require_trailing_commas, prefer_const_constructors, sort_child_properties_last, prefer_const_literals_to_create_immutables
+// Arabic UI copy and long layout expressions exceed 80 columns by design,
+// and closure parameter types are inferred from the provider types.
+// ignore_for_file: lines_longer_than_80_chars, avoid_types_on_closure_parameters, cascade_invocations
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';

@@ -1,4 +1,8 @@
-// ignore_for_file: lines_longer_than_80_chars, require_trailing_commas, prefer_const_constructors, sort_child_properties_last, prefer_const_literals_to_create_immutables
+// Arabic UI copy and long layout expressions exceed 80 columns by design,
+// and closure parameter types are inferred from the provider types.
+// ignore_for_file: lines_longer_than_80_chars, avoid_types_on_closure_parameters, cascade_invocations
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -142,7 +146,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                       tab: _tab,
                       onChanged: (tab) {
                         if (tab == _tab) return;
-                        HapticFeedback.selectionClick();
+                        unawaited(HapticFeedback.selectionClick());
                         setState(() => _tab = tab);
                       },
                     ),

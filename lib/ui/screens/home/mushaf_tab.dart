@@ -1,4 +1,8 @@
-// ignore_for_file: lines_longer_than_80_chars, require_trailing_commas, prefer_const_constructors, sort_child_properties_last, prefer_const_literals_to_create_immutables
+// Arabic UI copy and long layout expressions exceed 80 columns by design,
+// and closure parameter types are inferred from the provider types.
+// ignore_for_file: lines_longer_than_80_chars, avoid_types_on_closure_parameters, cascade_invocations
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
@@ -333,7 +337,7 @@ class _MushafTabState extends ConsumerState<MushafTab> {
     ref
         .read(demoControllerProvider.notifier)
         .setLastRead('سورة ${surah.name}', surah.page);
-    context.push('/read/${surah.page}');
+    unawaited(context.push('/read/${surah.page}'));
   }
 
   Future<void> _openJuz(BuildContext context, int current) {
@@ -375,7 +379,11 @@ class _MushafTabState extends ConsumerState<MushafTab> {
                 GestureDetector(
                   onTap: () {
                     Navigator.of(sheetContext).pop();
-                    context.push('/read/${((juz - 1) * 604 / 30).floor() + 1}');
+                    unawaited(
+                      context.push(
+                        '/read/${((juz - 1) * 604 / 30).floor() + 1}',
+                      ),
+                    );
                   },
                   child: Container(
                     decoration: BoxDecoration(
@@ -453,7 +461,7 @@ class _MushafTabState extends ConsumerState<MushafTab> {
             page: 293,
             onTap: () {
               Navigator.of(sheetContext).pop();
-              context.push('/read/293');
+              unawaited(context.push('/read/293'));
             },
           ),
           Divider(height: 1, color: t.line),
@@ -462,7 +470,7 @@ class _MushafTabState extends ConsumerState<MushafTab> {
             page: 562,
             onTap: () {
               Navigator.of(sheetContext).pop();
-              context.push('/read/562');
+              unawaited(context.push('/read/562'));
             },
           ),
         ],
@@ -514,8 +522,9 @@ class _MushafTabState extends ConsumerState<MushafTab> {
         );
       },
     );
-    if (page == null || page < 1 || page > 604 || !mounted) return;
-    context.push('/read/$page');
+    if (page == null || page < 1 || page > 604) return;
+    if (!context.mounted) return;
+    unawaited(context.push('/read/$page'));
   }
 }
 
