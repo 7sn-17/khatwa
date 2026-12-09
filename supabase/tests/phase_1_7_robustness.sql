@@ -89,6 +89,11 @@ begin
   select id into g7 from public.create_group('ح7', 1);
 
   select invite_code into c2 from public.groups where id = g2;
+
+  -- Phase 5b makes approval the default for a private group; these
+  -- fixtures cover the instant code path, so pin them to it.
+  update public.groups set join_policy = 'code', type = 'private'
+    where id in (g1, g2, g3, g4, g5, g6, g7);
   select invite_code into c3 from public.groups where id = g3;
   select invite_code into c4 from public.groups where id = g4;
   select invite_code into c5 from public.groups where id = g5;

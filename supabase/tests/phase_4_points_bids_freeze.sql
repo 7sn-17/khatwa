@@ -69,6 +69,11 @@ begin
   execute 'reset role';
   select invite_code into code from public.groups where id = g;
 
+  -- Phase 5b makes approval the default for a private group; these
+  -- fixtures cover the instant code path, so pin them to it.
+  update public.groups set join_policy = 'code', type = 'private'
+    where id = g;
+
   perform set_config('request.jwt.claims',
                      json_build_object('sub', ub)::text, true);
   execute 'set local role authenticated';

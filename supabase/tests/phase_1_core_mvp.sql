@@ -77,6 +77,11 @@ begin
                      json_build_object('sub', ua)::text, true);
   select * into created from public.create_group('مج-إدارة', 1); gA := created.id;
   select invite_code into code from public.groups where id = gA;
+
+  -- Phase 5b makes approval the default for a private group; these
+  -- fixtures cover the instant code path, so pin them to it.
+  update public.groups set join_policy = 'code', type = 'private'
+    where id = gA;
   perform set_config('request.jwt.claims',
                      json_build_object('sub', ub)::text, true);
   perform public.join_group_by_code(code);
@@ -103,6 +108,11 @@ begin
 
   select * into created from public.create_group('مج-الرمز', 2);
   gB := created.id; code := created.invite_code;
+
+  -- Phase 5b makes approval the default for a private group; these
+  -- fixtures cover the instant code path, so pin them to it.
+  update public.groups set join_policy = 'code', type = 'private'
+    where id = gB;
   insert into t_check (name, ok, detail)
   values ('1.2 the invite code is 6 digits', code ~ '^[0-9]{6}$', code);
 

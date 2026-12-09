@@ -73,6 +73,11 @@ begin
                      json_build_object('sub', ua)::text, true);
   select g.id into v_group from public.create_group('مجموعة الفحص', 2) g;
 
+  -- Phase 5b makes approval the default for a private group; these
+  -- fixtures cover the instant code path, so pin them to it.
+  update public.groups set join_policy = 'code', type = 'private'
+    where id = v_group;
+
   perform set_config('request.jwt.claims',
                      json_build_object('sub', ub)::text, true);
   select invite_code into v_code from public.groups where id = v_group;
