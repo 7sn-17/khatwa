@@ -12,6 +12,16 @@ void main() {
   UpdateRepository repository(http.Client client) =>
       UpdateRepository(client, delay: (_) async {});
 
+  /// A UTF-8 JSON response. `http.Response(body, …)` encodes the body as
+  /// Latin-1, which throws on the Arabic notes a real catalog carries.
+  http.Response jsonResponse(String body) => http.Response.bytes(
+    utf8.encode(body),
+    200,
+    headers: const <String, String>{
+      'content-type': 'application/json; charset=utf-8',
+    },
+  );
+
   final manifest = jsonEncode(<String, dynamic>{
     'versionName': '0.8.0',
     'versionCode': 22,
@@ -24,7 +34,7 @@ void main() {
     final client = MockClient((request) async {
       expect(request.url.path, contains('update.json'));
       expect(request.url.host, 'github.com');
-      return http.Response(manifest, 200);
+      return jsonResponse(manifest);
     });
 
     final result = await repository(client).check();
@@ -41,7 +51,7 @@ void main() {
         return http.Response('rate limited', 403);
       }
       if (request.url.host == 'cdn.jsdelivr.net') {
-        return http.Response(manifest, 200);
+        return jsonResponse(manifest);
       }
       return http.Response('', 404);
     });

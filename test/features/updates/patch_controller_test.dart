@@ -271,7 +271,9 @@ void main() {
           return http.Response('down', 503);
         }
         if (request.url.path.endsWith('patch.json')) {
-          return http.Response(catalogJson(), 200);
+          // Bytes, not a String: `http.Response(body, …)` would encode the
+          // Arabic notes as Latin-1 and throw.
+          return http.Response.bytes(utf8.encode(catalogJson()), 200);
         }
         return http.Response.bytes(patchBytes, 200);
       }),
