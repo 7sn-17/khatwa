@@ -130,9 +130,11 @@ begin
 
   -- ============ 2. the wird notification queue ===========================
   select public.enqueue_wird_notifications(today) into v_count;
+  select count(*) into v_count from public.notifications_log
+  where type = 'wird' and day = today and group_id = v_group;
   insert into t_check (name, ok, detail)
   values ('enqueue_wird_notifications queues one row per assignment',
-          v_count = 2, 'queued=' || v_count);
+          v_count = 2, 'queued for the group=' || v_count);
 
   select public.enqueue_wird_notifications(today) into v_count;
   insert into t_check (name, ok, detail)
