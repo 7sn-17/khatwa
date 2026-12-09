@@ -459,3 +459,67 @@ begin
   perform public.settle_khatmah(p_group, p_day);
 end;
 $fn$;
+
+-- ===========================================================================
+-- 9. Retention: the one table that grows without bound
+--
+-- `prune_notifications` only marks rows skipped, so the log keeps every
+-- notification ever queued (~2–4 per member per day forever). A 60-day window
+-- is plenty for the "what's new" card and for support, and it is the single
+-- most useful guard the free plan has. Once a day is enough; a marker keeps it
+-- out of the fifteen-minute dispatcher.
+-- ===========================================================================
+create index if not exists notifications_log_day_idx
+  on public.notifications_log (day);
+
+create or replace function public.prune_notifications(
+  p_now timestamptz default null
+)
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $fn$
+declare
+  today date := (coalesce(p_now, now()) at time zone 'Asia/Damascus')::date;
+  pruned integer;
+begin
+  update public.notifications_log n
+    set status = 'skipped',
+        error = case
+          when n.day < today then 'stale_day'
+          else 'already_completed'
+        end
+    where n.status = 'pending'
+      and (
+        n.day < today
+        or (
+          n.type in ('wird', 'afternoon', 'warning')
+          and n.group_id is not null
+          and exists (
+            select 1
+            from public.daily_assignments a
+            where a.group_id = n.group_id
+              and a.user_id = n.user_id
+              and a.assignment_date = n.day
+              and a.status = 'completed'
+          )
+        )
+      );
+  get diagnostics pruned = row_count;
+
+  -- Keep two months of history, once a day.
+  if coalesce(
+       (select s.last_day from public.job_state s where s.job = 'retention'),
+       '0001-01-01'::date
+     ) < today then
+    delete from public.notifications_log where day < today - 60;
+    insert into public.job_state (job, last_day, updated_at)
+    values ('retention', today, now())
+    on conflict (job) do update
+      set last_day = excluded.last_day, updated_at = now();
+  end if;
+
+  return pruned;
+end;
+$fn$;
