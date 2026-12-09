@@ -377,6 +377,19 @@ abstract final class KhatwaMotion {
   static const double pressScaleSwitch = 0.96;
 }
 
+/// Scales a design size with `flutter_screenutil`.
+///
+/// `.sp` throws before `ScreenUtilInit` is mounted — the bootstrap/error
+/// screens and widget tests build the theme outside it — so a token style
+/// degrades to its design pixel size instead of taking the app down.
+double _sp(num value) {
+  try {
+    return value.sp;
+  } on Object {
+    return value.toDouble();
+  }
+}
+
 /// Type styles for the design's exact roles, scaled with the app's
 /// `flutter_screenutil` design size so a screen looks the same on any phone.
 abstract final class KhatwaText {
@@ -387,7 +400,7 @@ abstract final class KhatwaText {
 
   /// Sub-screen title (`24px / 700`).
   static TextStyle screenTitle(Color color) => TextStyle(
-    fontSize: 24.sp,
+    fontSize: _sp(24),
     fontWeight: FontWeight.w700,
     color: color,
     height: 1.2,
@@ -395,15 +408,15 @@ abstract final class KhatwaText {
 
   /// Sub-screen subtitle (`12px`, muted).
   static TextStyle screenSub(Color color) =>
-      TextStyle(fontSize: 12.sp, color: color, height: 1.35);
+      TextStyle(fontSize: _sp(12), color: color, height: 1.35);
 
   /// Section label above a row group (`12px / 700`, muted).
   static TextStyle sectionLabel(Color color) =>
-      TextStyle(fontSize: 12.sp, fontWeight: FontWeight.w700, color: color);
+      TextStyle(fontSize: _sp(12), fontWeight: FontWeight.w700, color: color);
 
   /// A setting row's title (`14.5px / 600`).
   static TextStyle rowTitle(Color color) => TextStyle(
-    fontSize: 14.5.sp,
+    fontSize: _sp(14.5),
     fontWeight: FontWeight.w600,
     color: color,
     height: 1.25,
@@ -411,11 +424,11 @@ abstract final class KhatwaText {
 
   /// A setting row's subtitle (`12px`, muted).
   static TextStyle rowSub(Color color) =>
-      TextStyle(fontSize: 12.sp, color: color, height: 1.3);
+      TextStyle(fontSize: _sp(12), color: color, height: 1.3);
 
   /// A row's trailing value pill (`11.5px / 700`).
   static TextStyle rowValue(Color color) => TextStyle(
-    fontSize: 11.5.sp,
+    fontSize: _sp(11.5),
     fontWeight: FontWeight.w700,
     color: color,
     fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
@@ -423,7 +436,7 @@ abstract final class KhatwaText {
 
   /// The profile strip's name (`16.5px / 800`).
   static TextStyle profileName(Color color) => TextStyle(
-    fontSize: 16.5.sp,
+    fontSize: _sp(16.5),
     fontWeight: FontWeight.w800,
     color: color,
     height: 1.2,
@@ -431,11 +444,11 @@ abstract final class KhatwaText {
 
   /// The profile strip's email (`12px`, muted, LTR).
   static TextStyle profileMail(Color color) =>
-      TextStyle(fontSize: 12.sp, color: color, height: 1.3);
+      TextStyle(fontSize: _sp(12), color: color, height: 1.3);
 
   /// The streak chip (`12px / 800`).
   static TextStyle streakChip(Color color) => TextStyle(
-    fontSize: 12.sp,
+    fontSize: _sp(12),
     fontWeight: FontWeight.w800,
     color: color,
     fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
@@ -443,7 +456,7 @@ abstract final class KhatwaText {
 
   /// A quick-stat number (`17px`, tabular).
   static TextStyle statNumber(Color color) => TextStyle(
-    fontSize: 17.sp,
+    fontSize: _sp(17),
     fontWeight: FontWeight.w700,
     color: color,
     fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
@@ -451,19 +464,19 @@ abstract final class KhatwaText {
 
   /// A quick-stat caption (`11px`, muted).
   static TextStyle statLabel(Color color) =>
-      TextStyle(fontSize: 11.sp, color: color);
+      TextStyle(fontSize: _sp(11), color: color);
 
   /// An appearance row's title (`15px`).
   static TextStyle appearanceTitle(Color color) =>
-      TextStyle(fontSize: 15.sp, fontWeight: FontWeight.w600, color: color);
+      TextStyle(fontSize: _sp(15), fontWeight: FontWeight.w600, color: color);
 
   /// An appearance row's subtitle (`12.5px`, muted).
   static TextStyle appearanceSub(Color color) =>
-      TextStyle(fontSize: 12.5.sp, color: color);
+      TextStyle(fontSize: _sp(12.5), color: color);
 
   /// A dialog title (`19px / 700`).
   static TextStyle dialogTitle(Color color) => TextStyle(
-    fontSize: 19.sp,
+    fontSize: _sp(19),
     fontWeight: FontWeight.w700,
     color: color,
     height: 1.25,
@@ -471,9 +484,9 @@ abstract final class KhatwaText {
 
   /// A body sentence (`13.5px`).
   static TextStyle body(Color color) =>
-      TextStyle(fontSize: 13.5.sp, color: color, height: 1.6);
+      TextStyle(fontSize: _sp(13.5), color: color, height: 1.6);
 
   /// A small meta line (`11.5px`, muted).
   static TextStyle meta(Color color) =>
-      TextStyle(fontSize: 11.5.sp, color: color, height: 1.4);
+      TextStyle(fontSize: _sp(11.5), color: color, height: 1.4);
 }

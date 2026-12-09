@@ -65,8 +65,20 @@ class AppTheme {
           borderRadius: BorderRadius.circular(KhatwaRadii.card),
           side: BorderSide(color: t.line),
         ),
-        titleTextStyle: KhatwaText.dialogTitle(t.ink),
-        contentTextStyle: KhatwaText.body(t.muted),
+        // Plain sizes on purpose: the theme is built before ScreenUtilInit
+        // exists (bootstrap error screens, tests).
+        titleTextStyle: TextStyle(
+          fontFamily: KhatwaText.family,
+          fontSize: 19,
+          fontWeight: FontWeight.w700,
+          color: t.ink,
+        ),
+        contentTextStyle: TextStyle(
+          fontFamily: KhatwaText.family,
+          fontSize: 13.5,
+          color: t.muted,
+          height: 1.6,
+        ),
       ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: t.card,
