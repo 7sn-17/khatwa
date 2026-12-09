@@ -488,6 +488,11 @@ This is a logical schema, not final SQL code. Table and field names may change s
   modes of §6.2–§6.3 and the moderator's pending queue.
 - The daily wird batch is recorded in `job_state(job = 'wird_notifications')`
   so that a missing row can never re-broadcast the reminder to everyone.
+- `groups.khatmah_number` and `khatmahs` (Phase 6): the khatmah closes the
+  night `current_group_page` reaches 604, and the archive keeps the day, the
+  members and a certificate payload the app renders.
+- `notifications_log` keeps 60 days (Phase 6), the one table that would
+  otherwise grow without bound.
 
 ---
 

@@ -41,6 +41,22 @@ read it. Rows are inserted out-of-band (dashboard SQL editor or MCP
 `execute_sql`), never by a migration and never from the app. See
 `docs/SETUP.md` §9.
 
+## Phase 6 — the khatmah archive
+
+`groups.khatmah_number` says which khatmah a group is on. The night
+`current_group_page` reaches 604, `settle_khatmah` (called at the end of
+`finalize_group_day`) writes a `khatmahs` row — group, number, day, member
+count, and a `certificate` jsonb with the member list — and queues
+`khatmah_finished` to every member; ten pages before the end it queues one
+`khatmah_approaching` per khatmah. `restart_khatmah` (admin, only when the
+khatmah has finished) puts the group and every member back on page 1 and
+increments the number; `group_khatmahs` reads the archive for members.
+`settle_khatmah` is server-only.
+
+`notifications_log` keeps 60 days: `prune_notifications` deletes older rows
+once a day (marker-guarded) and `notifications_log_day_idx` keeps it cheap.
+See `docs/phase-6-khatmah-archive.md`.
+
 ## Phase 5b — join by approval
 
 `groups.join_policy` (`open` / `approval` / `code`) is one switch that also
