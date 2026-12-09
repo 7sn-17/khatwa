@@ -556,6 +556,10 @@ This phase is not in the first version. It starts after Phase 4 and after it is 
 - [x] Implement ImageKit for custom pictures: upload one picture, resize 200×200, convert to WebP, with the Google picture remaining the default. *(Shipped in v1.1.0: the device uploads to ImageKit with a signature from `imagekit-auth`, and the app requests one canonical square, face-aware avatar 240 px wide with `f-auto` (WebP/AVIF where the client supports it) — 240 px because that is a crisp 2× of the largest avatar the design renders.)*
 - [x] Implement a limit on code entry attempts: more than 10 wrong attempts in an hour pauses attempts temporarily.
 - [x] Implement joining, leaving, kicking, and banning notifications.
+- [x] Moderator approval for code joins (owner, 2026-12-09): the code opens a
+  request instead of joining, with `join_policy` = open / approval / code as
+  one switch, a pending-request list for the moderator, approve/reject/cancel,
+  and the new texts. See `docs/phase-5b-join-approval.md`.
 
 ### Status — backend complete (2026-12-09)
 
@@ -565,6 +569,10 @@ Migrations `20261209180000_phase_5_public_groups_reports_bans.sql` and
 plus the five earlier suites re-run green. The send-notifications function
 carries the new Arabic texts (deployed v5). See
 `docs/phase-5-public-groups-reports-bans.md`.
+
+Phase 5b added join-by-approval and fixed the repeating reminder; the wording
+of every notification was rewritten and the `(late)` note removed. See
+`docs/phase-5b-join-approval.md`.
 
 The public-group, reporting and admin screens are wired in the phase-end
 pass (the screens still read sample data); IP-ban enforcement moves into an

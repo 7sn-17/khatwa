@@ -171,10 +171,10 @@ The principle: **Distribute tasks, do not distribute data. There is one single s
 ### 6.2 Invite and Joining
 - **Invite by code only.** A 6-digit code.
 - **No invite link.** There is no website and no Domain, so there is no link.
-- Anyone with the code joins immediately, without waiting for admin approval. The admin can kick them afterwards if they want.
+- With the code the person **asks** to join, and the admin approves or refuses (owner's decision, 2026-12-09; before this the code joined immediately). The admin can still kick afterwards.
 - The admin can regenerate the code with one press, and the old code stops working immediately.
-- Joining a public group: from the list of public groups, without a code, and joining is immediate.
-- There is no waiting queue and no approval request.
+- Joining a public group: from the list of public groups, without a code, and joining is immediate, with no approval.
+- A request is one per person per group and can be withdrawn. The pending list exists only for a private group that asks for approval.
 
 ### 6.3 Private and Public Groups
 - **Private:** By code only, does not appear in search.
@@ -182,6 +182,7 @@ The principle: **Distribute tasks, do not distribute data. There is one single s
 - Anyone can create a public group.
 - The admin can convert their group from private to public and vice versa.
 - Converting from public to private does not remove current members, but prevents new members from joining without a code.
+- The switch is one setting (`groups.join_policy`): `open` = public and direct, `approval` = private with the code then the admin's decision (the default), and `code` = private with the code joining at once, for an admin who explicitly wants it.
 
 ### 6.4 Joining in the Middle of a Khatmah
 - A person who joins in the middle of a khatmah starts from the current day's wird, and is not asked to read everything that has passed. Asking them to read hundreds of past pages makes joining impossible.
@@ -483,6 +484,10 @@ This is a logical schema, not final SQL code. Table and field names may change s
   pause of §15.5.
 - `blocked_users` and `blocked_ips`: the app-wide account ban and the IP ban
   of §13.3. The app admin flag itself is `profiles.is_app_admin`.
+- `groups.join_policy` and `join_requests` (Phase 5b): the three joining
+  modes of §6.2–§6.3 and the moderator's pending queue.
+- The daily wird batch is recorded in `job_state(job = 'wird_notifications')`
+  so that a missing row can never re-broadcast the reminder to everyone.
 
 ---
 
@@ -537,7 +542,7 @@ This list is binding. No scenario is left without handling.
 13. **Converting a public group to private:** Current members remain, and new members need a code.
 14. **A user in 5 groups, with a different wird in each:** Each group has an independent wird and pointer. Finishing one group's wird does not finish another group's wird.
 15. **A user read the bid pages and then the internet disconnected before pressing finish:** When the internet returns, if the real finish time was before midnight, it counts. If it was after, it does not count.
-16. **A scheduled job failed once (for example the server did not run at 6 AM):** On the next run, the job checks what it missed and completes it, and sends a delayed notification with an explanation of the delay. A whole day is not lost because of one failed job.
+16. **A scheduled job failed once (for example the server did not run at 6 AM):** On the next run, the job checks what it missed and completes it, and sends the reminder late with the normal wording — no scheduling note ever reaches the user (owner's decision, 2026-12-09). A whole day is not lost because of one failed job.
 17. **A large number of users at the same second:** Atomic transactions and row locks prevent duplication and confusion in the ranking.
 18. **A violating name or picture:** It can be reported (Section 13), and the app admin can ban it.
 19. **A user deletes the app and reinstalls it:** Their data on the server remains, and they log in with Google and recover their groups and streak.

@@ -14,7 +14,7 @@ project · **PRD refs:** §2.3, §6.2–§6.5, §13.1–§13.3, §14.11, §15.5,
 | `public_groups_list()` | The discovery list: name, admin, size, full flag, whether you are in it — never the invite code |
 | `join_public_group()` | Join a public group with no code |
 | `create_group(name, pages, type)` | Creation now takes the type (private/public) |
-| `set_group_type()` | Convert public↔private, keeping every current member |
+| `set_join_policy()` | Convert public↔private (keeps every member); renamed from `set_group_type` in Phase 5b |
 | `reports` | A member flagging another member, with reason and details |
 | `report_member` / `group_reports` / `review_report` / `admin_reports` | Reporting, the group admin's view, escalation, the app admin's queue |
 | `kick_member` | Remove a member (they may rejoin with a live code) |
@@ -102,7 +102,7 @@ public_groups_list(limit, offset) -> (id,name,pages_per_day,member_count,
 join_public_group(group)          -> groups          -- raises not_public/banned/...
 join_group_by_code(code)          -> {ok, error}     -- never raises for these
 create_group(name, pages, type)   -> groups          -- type defaults to private
-set_group_type(group, type)       -> groups
+set_join_policy(group, policy)    -> groups   -- see Phase 5b
 report_member(group, user, reason, details) -> reports
 group_reports(group, status)      -> rows            -- group admin or app admin
 review_report(report, status)     -> reports

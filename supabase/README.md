@@ -41,6 +41,22 @@ read it. Rows are inserted out-of-band (dashboard SQL editor or MCP
 `execute_sql`), never by a migration and never from the app. See
 `docs/SETUP.md` §9.
 
+## Phase 5b — join by approval
+
+`groups.join_policy` (`open` / `approval` / `code`) is one switch that also
+keeps `type` in step (`open` ⇔ `public`) through a check constraint.
+`join_requests` holds one live request per person per group (partial unique
+index), and the RPCs are `group_join_requests`, `approve_join_request`,
+`reject_join_request`, `cancel_join_request`, `my_join_requests` and the
+replacement `set_join_policy` (which retired `set_group_type`).
+`join_group_core(group, user)` now takes the person being added, because the
+moderator — not the joiner — calls the approval RPC.
+
+The daily wird batch is guarded by `job_state(job = 'wird_notifications')`
+instead of "does any wird row exist today", so a missing or pruned row can
+never re-broadcast the reminder to every member. The suites simulate a missed
+06:00 run by clearing that marker, never by deleting real rows.
+
 ## Phase 5 schema
 
 `reports` (a member flagging another, with reason and details),
