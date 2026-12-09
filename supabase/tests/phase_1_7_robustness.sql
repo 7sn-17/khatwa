@@ -26,7 +26,7 @@ declare
   c2 text; c3 text; c4 text; c5 text; c6 text; c7 text;
   today date := (now() at time zone 'Asia/Damascus')::date;
   empty_day date := today - 5;
-  raised text;
+  raised text; jr jsonb;
   ptr_before int; ptr_after int;
   mc int; watermark date;
   assignments int; wird_rows int; pending_afternoon int;
@@ -102,15 +102,11 @@ begin
   perform public.join_group_by_code(c4);
   perform public.join_group_by_code(c5);
   perform public.join_group_by_code(c6);
-  begin
-    perform public.join_group_by_code(c7);
-    raised := null;
-  exception when others then raised := sqlerrm;
-  end;
+  jr := public.join_group_by_code(c7);
   insert into t_check (name, ok, detail)
   values ('a 6th active member group is rejected',
-          coalesce(raised, '') like '%too_many_groups%',
-          coalesce(raised, '(no error)'));
+          jr ->> 'error' = 'too_many_groups',
+          coalesce(jr ->> 'error', '(no error)'));
 
   perform set_config('request.jwt.claims',
                      json_build_object('sub', ua)::text, true);

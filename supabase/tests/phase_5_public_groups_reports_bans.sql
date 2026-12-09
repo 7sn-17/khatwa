@@ -34,6 +34,7 @@ declare
   gB uuid;
   code2 text;
   rid uuid;
+  jr jsonb;
   b boolean;
   x integer;
   y integer;
@@ -145,40 +146,26 @@ begin
                      json_build_object('sub', ue)::text, true);
   execute 'set local role authenticated';
   for i in 1..10 loop
-    begin
-      perform public.join_group_by_code('000000');
-      raised := null;
-    exception when others then
-      raised := sqlerrm;
-    end;
+    jr := public.join_group_by_code('000000');
   end loop;
-  st := raised;  -- the tenth attempt is still just "invalid_code"
-  begin
-    perform public.join_group_by_code('000000');
-    raised := null;
-  exception when others then
-    raised := sqlerrm;
-  end;
+  st := jr ->> 'error';  -- the tenth attempt is still just "invalid_code"
+  jr := public.join_group_by_code('000000');
   execute 'reset role';
   insert into t_check (name, ok, detail)
   values ('3.1 ten wrong codes are counted, the eleventh is paused',
-          st = 'invalid_code' and raised = 'too_many_attempts',
-          'tenth=' || st || ' eleventh=' || raised);
+          st = 'invalid_code' and jr ->> 'error' = 'too_many_attempts',
+          'tenth=' || st || ' eleventh=' || coalesce(jr ->> 'error', '-'));
 
   select invite_code into code2 from public.groups where id = gB;
   perform set_config('request.jwt.claims',
                      json_build_object('sub', ue)::text, true);
   execute 'set local role authenticated';
-  begin
-    perform public.join_group_by_code(code2);
-    raised := null;
-  exception when others then
-    raised := sqlerrm;
-  end;
+  jr := public.join_group_by_code(code2);
   execute 'reset role';
   insert into t_check (name, ok, detail)
   values ('3.2 even the right code is paused while the limit holds',
-          raised = 'too_many_attempts', coalesce(raised, 'allowed'));
+          jr ->> 'error' = 'too_many_attempts',
+          coalesce(jr ->> 'error', 'allowed'));
 
   -- ===== 4. Reporting (§13.1) ===========================================
   perform set_config('request.jwt.claims',
@@ -268,18 +255,13 @@ begin
     raised := sqlerrm;
   end;
   st := raised;
-  begin
-    perform public.join_group_by_code(code2);
-    raised := null;
-  exception when others then
-    raised := sqlerrm;
-  end;
+  jr := public.join_group_by_code(code2);
   execute 'reset role';
   insert into t_check (name, ok, detail)
   values ('5.1 a banned member is out, and cannot return by list or new code',
-          not b and st = 'banned' and raised = 'banned',
+          not b and st = 'banned' and jr ->> 'error' = 'banned',
           'member=' || b || ' list=' || coalesce(st, '-')
-            || ' code=' || coalesce(raised, '-'));
+            || ' code=' || coalesce(jr ->> 'error', '-'));
 
   select count(*) into x from public.daily_assignments
     where group_id = gA and user_id = uc and status = 'pending';
@@ -313,7 +295,7 @@ begin
   perform set_config('request.jwt.claims',
                      json_build_object('sub', ub)::text, true);
   execute 'set local role authenticated';
-  perform public.join_group_by_code(code2);
+  jr := public.join_group_by_code(code2);
   b := public.is_group_member(gA);
   execute 'reset role';
   insert into t_check (name, ok, detail)
@@ -368,17 +350,13 @@ begin
     raised := sqlerrm;
   end;
   st := raised;
-  begin
-    perform public.join_group_by_code(code2);
-    raised := null;
-  exception when others then
-    raised := sqlerrm;
-  end;
+  jr := public.join_group_by_code(code2);
   execute 'reset role';
   insert into t_check (name, ok, detail)
   values ('7.3 a banned account can neither create nor join',
-          st = 'account_blocked' and raised = 'account_blocked',
-          'create=' || coalesce(st, '-') || ' join=' || coalesce(raised, '-'));
+          st = 'account_blocked' and jr ->> 'error' = 'account_blocked',
+          'create=' || coalesce(st, '-')
+            || ' join=' || coalesce(jr ->> 'error', '-'));
 
   perform set_config('request.jwt.claims',
                      json_build_object('sub', uadm)::text, true);

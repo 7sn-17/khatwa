@@ -284,8 +284,18 @@ $fn$;
 
 -- Code entry, with the hourly pause (§15.5): a wrong code is counted, and the
 -- eleventh attempt inside an hour is refused until the hour passes.
+--
+-- This function returns a status instead of raising, and that is deliberate.
+-- A PL/pgSQL exception rolls back everything the call wrote, so an attempt row
+-- inserted just before a `raise` would vanish with the failed transaction and
+-- the counter would never reach ten — the limit would be silently useless.
+-- Recording the attempt and *returning* the error keeps the row committed.
+--
+-- The return type therefore had to change, which means drop-then-create.
+drop function if exists public.join_group_by_code(text);
+
 create or replace function public.join_group_by_code(p_code text)
-returns public.groups
+returns jsonb
 language plpgsql
 security definer
 set search_path = ''
@@ -299,16 +309,17 @@ begin
     raise exception 'not_authenticated' using errcode = '28000';
   end if;
 
+  -- Paused after ten wrong codes in an hour; nothing is recorded while paused.
   select count(*) into recent
   from public.code_attempts c
   where c.user_id = me and c.attempted_at > now() - interval '1 hour';
   if recent >= 10 then
-    raise exception 'too_many_attempts' using errcode = 'P0001';
+    return jsonb_build_object('ok', false, 'error', 'too_many_attempts');
   end if;
 
   if p_code is null or p_code !~ '^[0-9]{6}$' then
     perform public.record_code_attempt(me);
-    raise exception 'invalid_code' using errcode = 'P0001';
+    return jsonb_build_object('ok', false, 'error', 'invalid_code');
   end if;
 
   select * into grp
@@ -316,10 +327,20 @@ begin
   where g.invite_code = p_code and g.status = 'active';
   if grp.id is null then
     perform public.record_code_attempt(me);
-    raise exception 'invalid_code' using errcode = 'P0001';
+    return jsonb_build_object('ok', false, 'error', 'invalid_code');
   end if;
 
-  return public.join_group_core(grp.id);
+  begin
+    grp := public.join_group_core(grp.id);
+  exception when others then
+    -- The join rolled back on its own (group full, banned, blocked account,
+    -- too many groups); the attempt row above is already committed.
+    return jsonb_build_object('ok', false, 'error', sqlerrm);
+  end;
+
+  return jsonb_build_object(
+    'ok', true, 'group_id', grp.id, 'name', grp.name, 'type', grp.type
+  );
 end;
 $fn$;
 

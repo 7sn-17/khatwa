@@ -30,7 +30,7 @@ declare
   yday date := today - 1;
   created public.groups;
   res public.group_day_results;
-  x text; n int; raised text; st text; ptr int;
+  x text; n int; raised text; st text; ptr int; jr jsonb;
 begin
   insert into auth.users (
     id, instance_id, aud, role, email, encrypted_password,
@@ -116,11 +116,10 @@ begin
 
   perform set_config('request.jwt.claims',
                      json_build_object('sub', ud)::text, true);
-  begin perform public.join_group_by_code('999999'); raised := null;
-  exception when others then raised := sqlerrm; end;
+  jr := public.join_group_by_code('999999');
   insert into t_check (name, ok, detail)
   values ('1.2 an unknown code is rejected',
-          coalesce(raised, '') like '%invalid_code%', coalesce(raised, '(none)'));
+          jr ->> 'error' = 'invalid_code', coalesce(jr ->> 'error', '(none)'));
 
   perform set_config('request.jwt.claims',
                      json_build_object('sub', ub)::text, true);
@@ -131,11 +130,10 @@ begin
           old_code || ' -> ' || code);
   perform set_config('request.jwt.claims',
                      json_build_object('sub', ud)::text, true);
-  begin perform public.join_group_by_code(old_code); raised := null;
-  exception when others then raised := sqlerrm; end;
+  jr := public.join_group_by_code(old_code);
   insert into t_check (name, ok, detail)
   values ('1.2 the old code stops working at once',
-          coalesce(raised, '') like '%invalid_code%', coalesce(raised, '(none)'));
+          jr ->> 'error' = 'invalid_code', coalesce(jr ->> 'error', '(none)'));
   perform public.join_group_by_code(code);
   select count(*) into n from public.group_members where group_id = gB;
   insert into t_check (name, ok, detail)
