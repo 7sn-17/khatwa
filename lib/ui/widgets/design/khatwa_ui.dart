@@ -1,5 +1,6 @@
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
+import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
 import 'package:khatwa/ui/widgets/design/lu_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -160,10 +161,11 @@ class MemberAvatar extends StatelessWidget {
     required this.color,
     this.size = 44,
     this.border,
+    this.imageUrl,
     super.key,
   });
 
-  /// The member's name (first letter is drawn).
+  /// The member's name (first letter is drawn when there is no photo).
   final String name;
 
   /// Colour index into [Covers.avatars].
@@ -175,29 +177,17 @@ class MemberAvatar extends StatelessWidget {
   /// Optional ring.
   final BoxBorder? border;
 
+  /// The member's stored photo, when they have one.
+  final String? imageUrl;
+
   @override
   Widget build(BuildContext context) {
-    final letter = name.isEmpty
-        ? '؟'
-        : String.fromCharCode(name.trim().runes.first);
-    return Container(
-      width: size.w,
-      height: size.w,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: Covers.avatars[color % Covers.avatars.length],
-        shape: BoxShape.circle,
-        border: border,
-      ),
-      child: Text(
-        letter,
-        style: TextStyle(
-          fontSize: size.w * 0.43,
-          fontWeight: FontWeight.w700,
-          color: Colors.white,
-          height: 1,
-        ),
-      ),
+    return KhatwaAvatar(
+      name: name,
+      size: size,
+      imageUrl: imageUrl,
+      border: border,
+      backgroundColor: Covers.avatars[color % Covers.avatars.length],
     );
   }
 }

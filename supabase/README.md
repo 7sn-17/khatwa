@@ -13,6 +13,9 @@ Crashlytics only; never Firestore, never Firebase Auth.
   (transfers admin first). Deployed to Supabase.
 - `functions/send-notifications/` — the only thing that talks to Firebase: it
   drains the `notifications_log` queue over FCM HTTP v1. Deployed to Supabase.
+- `functions/imagekit-auth/` — mints a 30-minute ImageKit upload signature for a
+  signed-in user (HMAC-SHA1 of `token + expire`). The app uploads straight to
+  ImageKit; the private key stays in `app_secrets`. Deployed to Supabase.
 - `tests/` — SQL verification scripts (`phase_1_*`) runnable with the Supabase
   MCP `execute_sql` tool or `psql`.
 
@@ -28,6 +31,15 @@ supabase functions deploy delete-account
 
 Or use the Supabase MCP tools (`apply_migration`, `deploy_edge_function`) from
 an agent session — that is how the Phase 1.1 migrations were applied.
+
+## App secrets (`app_secrets`)
+
+Server-only values (currently the ImageKit key pair and URL endpoint). RLS is
+on with **no policies** and every privilege is revoked from `anon` and
+`authenticated`, so only the service role — used inside Edge Functions — can
+read it. Rows are inserted out-of-band (dashboard SQL editor or MCP
+`execute_sql`), never by a migration and never from the app. See
+`docs/SETUP.md` §9.
 
 ## Update catalogs (`app_catalogs`)
 

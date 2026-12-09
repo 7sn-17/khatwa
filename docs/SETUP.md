@@ -293,3 +293,40 @@ The secret is already set. To restore or rotate it: `gh secret set
 FLUTTER_PATCHER_KEYS < ~/keys/khatwa/flutter_patcher_keys.txt`. Rotating the key
 requires shipping a new release (hosts keep the key they were built with). See
 `docs/OTA.md`.
+
+## 9. Image uploads (ImageKit)
+
+Images are uploaded **from the app** (client-side upload) and served by
+ImageKit. The app stores only the file URL. The private key never goes to the
+device or this repo: the `imagekit-auth` Edge Function mints a short-lived
+signature and the device posts the file straight to
+`https://upload.imagekit.io/api/v1/files/upload`.
+
+- URL endpoint: `https://ik.imagekit.io/HASAN`
+- Keys live in the **service-role-only** `public.app_secrets` table (RLS on,
+  no policies), inserted once with the dashboard SQL editor or the Supabase MCP
+  `execute_sql` tool — never from the app and never in a committed file:
+
+```sql
+insert into public.app_secrets (secret_name, secret_value) values
+  ('imagekit_private_key', 'private_…'),
+  ('imagekit_public_key',  'public_…'),
+  ('imagekit_url_endpoint','https://ik.imagekit.io/HASAN')
+on conflict (secret_name) do update set secret_value = excluded.secret_value;
+```
+
+- Deploy after any change: `supabase functions deploy imagekit-auth`
+  (already deployed). The function reads `IMAGEKIT_PRIVATE_KEY`,
+  `IMAGEKIT_PUBLIC_KEY` and `IMAGEKIT_URL_ENDPOINT` from the environment
+  first, then from the table, so moving to function secrets later needs no code
+  change.
+- ImageKit → *Upload API* handles the request; the signature authorises it, so
+  no origin allow-list is needed for a native app.
+
+Rendering: remote images always go through `KhatwaImage` /
+`KhatwaAvatar`, which use one disk cache (`KhatwaImageCache`, a year, 400
+objects). Avatars are requested at a fixed 240×240 face crop, so the same small
+file is reused everywhere and appears instantly on later launches. After an
+upload the bytes are seeded into the cache, so the new picture shows without a
+second download.
+

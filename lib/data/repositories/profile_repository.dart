@@ -48,4 +48,18 @@ class ProfileRepository {
         .single();
     return Profile.fromJson(data);
   }
+
+  /// Saves the avatar URL (null clears it) and returns the stored row.
+  ///
+  /// The client only holds `UPDATE` on `display_name` and `avatar_url`
+  /// (migration phase 1.7), so this cannot touch anything else.
+  Future<Profile> updateAvatar(String userId, String? avatarUrl) async {
+    final data = await SupabaseService.client
+        .from('profiles')
+        .update({'avatar_url': avatarUrl})
+        .eq('id', userId)
+        .select(_columns)
+        .single();
+    return Profile.fromJson(data);
+  }
 }

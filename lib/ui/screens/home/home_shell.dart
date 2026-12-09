@@ -4,12 +4,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
+import 'package:khatwa/logic/providers/profile_controller.dart';
 import 'package:khatwa/ui/screens/home/group_view.dart';
 import 'package:khatwa/ui/screens/home/groups_tab.dart';
 import 'package:khatwa/ui/screens/home/mushaf_tab.dart';
 import 'package:khatwa/ui/screens/home/rank_tab.dart';
 import 'package:khatwa/ui/screens/home/settings_views.dart';
 import 'package:khatwa/ui/screens/home/today_view.dart';
+import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
 import 'package:khatwa/ui/widgets/design/nav_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -91,6 +93,15 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   Widget build(BuildContext context) {
     final t = KhatwaTokens.of(context);
     final sub = _sub;
+
+    ref.listen(profileControllerProvider, (previous, next) {
+      final url = next.value?.avatarUrl;
+      if (url != null && url != previous?.value?.avatarUrl) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) unawaited(KhatwaImageWarmup.avatar(context, url));
+        });
+      }
+    });
 
     return PopScope(
       canPop: sub == null,

@@ -623,3 +623,10 @@ This phase is separate, and starts after finishing the Back End, when the produc
 > lives behind `lib/logic/demo/demo_state.dart` and is the only placeholder in
 > the app. The real local mushaf reader is unchanged. Login uses the official
 > Google G vector. Follow-up: bind the demo provider to Supabase.
+
+> **Images — 1.1.0.** ImageKit is wired end to end: `imagekit-auth` mints
+> upload signatures (private key in `app_secrets`, never on the device), the
+> data layer uploads client-side, and `KhatwaImage`/`KhatwaAvatar` render from a
+> one-year disk cache. The avatar in اليوم and الإعدادات can be changed from the
+> gallery; the bytes are seeded into the cache so it appears immediately.
+

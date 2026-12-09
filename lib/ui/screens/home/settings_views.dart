@@ -1,11 +1,14 @@
 // Arabic copy and wide layout expressions run past 80 columns, and small
 // widgets are rebuilt on every state change, so const-ness buys nothing here.
-// ignore_for_file: prefer_const_constructors
+// ignore_for_file: lines_longer_than_80_chars, prefer_const_constructors
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:khatwa/core/media/image_cache.dart';
+import 'package:khatwa/core/media/image_urls.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/features/updates/application/installed_app.dart';
 import 'package:khatwa/features/updates/application/patch_controller.dart';
@@ -15,9 +18,11 @@ import 'package:khatwa/features/updates/presentation/update_failure_text.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/demo/demo_state.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
+import 'package:khatwa/logic/providers/image_providers.dart';
 import 'package:khatwa/logic/providers/profile_controller.dart';
 import 'package:khatwa/logic/providers/theme_mode_controller.dart';
 import 'package:khatwa/ui/widgets/design/day_night_switch.dart';
+import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
 import 'package:khatwa/ui/widgets/design/lu_icons.dart';
 import 'package:khatwa/ui/widgets/design/sheets.dart';
@@ -104,16 +109,19 @@ class SettingsView extends ConsumerStatefulWidget {
 
 class _SettingsViewState extends ConsumerState<SettingsView> {
   bool _checking = false;
+  bool _avatarBusy = false;
 
   @override
   Widget build(BuildContext context) {
     final t = KhatwaTokens.of(context);
     final demo = ref.watch(demoControllerProvider);
+    final profile = ref.watch(profileControllerProvider).value;
     final account = ref.watch(accountUserProvider);
     final version = ref.watch(installedVersionProvider).value;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final email = account?.email ?? 'hassan@example.com';
-    final name = account?.name ?? 'حسن المحمد';
+    final name = profile?.displayName ?? account?.name ?? 'حسن المحمد';
+    final avatarUrl = profile?.avatarUrl;
 
     return ListView(
       padding: subPadding(),
@@ -133,28 +141,57 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
           ),
           child: Row(
             children: <Widget>[
-              Container(
-                width: 54.w,
-                height: 54.w,
-                padding: EdgeInsets.all(2.w),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(color: t.gold2, width: 2),
-                ),
-                child: Container(
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: t.pri,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Text(
-                    'ح',
-                    style: TextStyle(
-                      fontSize: 22.sp,
-                      fontWeight: FontWeight.w700,
-                      color: Theme.of(context).colorScheme.onPrimary,
+              GestureDetector(
+                onTap: _avatarBusy ? null : () => unawaited(_pickAvatar()),
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: <Widget>[
+                    Container(
+                      width: 54.w,
+                      height: 54.w,
+                      padding: EdgeInsets.all(2.w),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(color: t.gold2, width: 2),
+                      ),
+                      child: Container(
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: t.pri,
+                          shape: BoxShape.circle,
+                        ),
+                        child: _avatarBusy
+                            ? SizedBox(
+                                width: 20.w,
+                                height: 20.w,
+                                child: const CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : KhatwaAvatar(
+                                name: name,
+                                size: 50,
+                                imageUrl: avatarUrl,
+                                backgroundColor: t.pri,
+                              ),
+                      ),
                     ),
-                  ),
+                    PositionedDirectional(
+                      bottom: -2.h,
+                      end: -2.w,
+                      child: Container(
+                        width: 22.w,
+                        height: 22.w,
+                        decoration: BoxDecoration(
+                          color: t.card,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: t.gold2, width: 1.5),
+                        ),
+                        child: Icon(Lu.camera, size: 12.w, color: t.goldText),
+                      ),
+                    ),
+                  ],
                 ),
               ),
               SizedBox(width: 12.w),
@@ -394,6 +431,91 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
         SizedBox(height: 12.h),
       ],
     );
+  }
+
+  Future<void> _pickAvatar() async {
+    final t = KhatwaTokens.of(context);
+    final hasPhoto =
+        (ref.read(profileControllerProvider).value?.avatarUrl ?? '').isNotEmpty;
+    final action = await showKhatwaSheet<String>(
+      context,
+      builder: (sheetContext) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Text(
+            'صورة الحساب',
+            style: TextStyle(
+              fontSize: 19.sp,
+              fontWeight: FontWeight.w800,
+              color: t.ink,
+            ),
+          ),
+          SizedBox(height: 5.h),
+          Text(
+            'تظهر صورتك لرفقتك في المجموعات والترتيب. تُقصّ تلقائيًا على الوجه.',
+            style: KhatwaText.body(t.muted),
+          ),
+          SizedBox(height: 12.h),
+          SettingRow(
+            icon: Lu.camera,
+            tone: TileTone.gold,
+            title: hasPhoto ? 'تغيير الصورة' : 'اختيار من المعرض',
+            subtitle: 'JPG أو PNG — تُرفع مرة واحدة وتُحفظ على جهازك',
+            showChevron: true,
+            onTap: () => Navigator.of(sheetContext).pop('pick'),
+          ),
+          if (hasPhoto)
+            SettingRow(
+              icon: Lu.trash2,
+              title: 'إزالة الصورة',
+              subtitle: 'يظهر حرفك الأول بدلًا منها',
+              danger: true,
+              onTap: () => Navigator.of(sheetContext).pop('remove'),
+            ),
+        ],
+      ),
+    );
+    if (!mounted || action == null) return;
+
+    if (action == 'remove') {
+      try {
+        await ref.read(profileControllerProvider.notifier).setAvatar(null);
+        if (mounted) _message('أُزيلت الصورة');
+      } on Object {
+        if (mounted) _message('تعذّر حفظ التغيير، جرّب مرة أخرى');
+      }
+      return;
+    }
+
+    final picked = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 1600,
+      maxHeight: 1600,
+      imageQuality: 90,
+    );
+    if (picked == null || !mounted) return;
+    setState(() => _avatarBusy = true);
+    try {
+      final bytes = await picked.readAsBytes();
+      final upload = await ref
+          .read(imageKitServiceProvider)
+          .upload(
+            bytes: bytes,
+            fileName: 'avatar-${DateTime.now().millisecondsSinceEpoch}.jpg',
+          );
+      // Seed the disk cache with the bytes we already have, so the new photo
+      // appears instantly instead of downloading again.
+      final cached = ImageUrls.avatar(upload.url);
+      if (cached != null) await KhatwaImageCache.seed(cached, bytes);
+      await ref.read(profileControllerProvider.notifier).setAvatar(upload.url);
+      if (mounted) _message('تم تحديث صورتك');
+    } on Object {
+      if (mounted) {
+        _message('تعذّر رفع الصورة، تحقّق من الاتصال وجرّب مرة أخرى');
+      }
+    } finally {
+      if (mounted) setState(() => _avatarBusy = false);
+    }
   }
 
   Future<void> _check() async {

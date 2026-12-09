@@ -207,6 +207,9 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
   `android/app/google-services.json` is gitignored and supplied by the
   `GOOGLE_SERVICES_JSON` secret at release time).
 - GitHub `https://github.com/7sn-17/khatwa` (public). App id `com.hasan.khatwa`.
+- ImageKit (images) `https://ik.imagekit.io/HASAN`: the app uploads from the
+  device, signed by the `imagekit-auth` Edge Function; the key pair lives only
+  in the service-role-only `public.app_secrets` table (or function secrets).
 - `.env` is gitignored (copy `.env.example`). The publishable/anon key is
   client-safe; **never** commit the Supabase `service_role` key or a Firebase
   service-account JSON.
@@ -224,6 +227,10 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
 - **Supabase is the only source of truth** (Postgres, Google Auth, Realtime,
   Edge Functions, pg_cron). **Firebase = FCM/Analytics/Crashlytics only** — never
   Firestore, never Firebase Auth. **Cloudflare is never used.**
+- **Images:** uploads go from the device straight to ImageKit with a signature
+  from `imagekit-auth`; the ImageKit private key never goes in the app or this
+  repo. Render every remote image through `KhatwaImage`/`KhatwaAvatar` (one
+  year disk cache) — never a bare `Image.network`.
 - **Mushaf is 100% local** (604 pages, `QCF_P001`–`QCF_P604`); the server never
   sends mushaf data, and mushaf pages are never rendered with a system font.
 - **Server `Asia/Damascus` time is the only time authority** (`AppConstants.timeZone`)

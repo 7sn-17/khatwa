@@ -42,8 +42,14 @@ Phase 1 is complete (backend and app). This works today on a signed APK:
   (`flutter_patcher`): signed Dart/asset hotfixes downloaded in the background,
   applied on the next launch, with automatic rollback and a "what's new" card.
   See [`docs/OTA.md`](docs/OTA.md).
+- **Images** — the avatar is uploaded from the gallery straight to ImageKit with
+  a short-lived signature minted by the `imagekit-auth` Edge Function (the
+  private key stays server-side). Every remote image is cached on disk for a
+  year, and avatars use one fixed 240×240 face crop, so nothing waits on the
+  network after the first load. See [`docs/SETUP.md`](docs/SETUP.md) §9.
 
-Not built yet: points / bidding / freeze (4) and public groups (5).
+Not connected yet: points / bidding / freeze (4) and public groups (5) — the
+1.1.0 design renders them on the approved sample data.
 
 Remaining manual verification (needs a device or the PostgreSQL client tools) is
 tracked at the end of Phase 1 in `tasks.md`: the on-device day cycle and

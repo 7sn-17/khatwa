@@ -8,6 +8,8 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/logic/demo/demo_state.dart';
+import 'package:khatwa/logic/providers/profile_controller.dart';
+import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
 import 'package:khatwa/ui/widgets/design/lu_icons.dart';
 import 'package:khatwa/ui/widgets/design/sheets.dart';
@@ -38,6 +40,7 @@ class TodayView extends ConsumerWidget {
     final t = KhatwaTokens.of(context);
     final demo = ref.watch(demoControllerProvider);
     final controller = ref.read(demoControllerProvider.notifier);
+    final profile = ref.watch(profileControllerProvider).value;
     final group = demo.selected;
     final unread = demo.notifications.where((item) => item.unread).length;
 
@@ -47,7 +50,8 @@ class TodayView extends ConsumerWidget {
         padding: viewPadding(),
         children: <Widget>[
           _Header(
-            name: 'حسن المحمد',
+            name: profile?.displayName ?? 'حسن المحمد',
+            avatarUrl: profile?.avatarUrl,
             unread: unread,
             onAvatar: onOpenSettings,
             onBell: () => _openNotifications(context, ref),
@@ -627,12 +631,14 @@ class TodayView extends ConsumerWidget {
 class _Header extends StatelessWidget {
   const _Header({
     required this.name,
+    required this.avatarUrl,
     required this.unread,
     required this.onAvatar,
     required this.onBell,
   });
 
   final String name;
+  final String? avatarUrl;
   final int unread;
   final VoidCallback onAvatar;
   final VoidCallback onBell;
@@ -646,19 +652,11 @@ class _Header extends StatelessWidget {
         children: <Widget>[
           GestureDetector(
             onTap: onAvatar,
-            child: Container(
-              width: 42.w,
-              height: 42.w,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(color: t.pri, shape: BoxShape.circle),
-              child: Text(
-                'ح',
-                style: TextStyle(
-                  fontSize: 17.sp,
-                  fontWeight: FontWeight.w700,
-                  color: Theme.of(context).colorScheme.onPrimary,
-                ),
-              ),
+            child: KhatwaAvatar(
+              name: name,
+              size: 42,
+              imageUrl: avatarUrl,
+              backgroundColor: t.pri,
             ),
           ),
           SizedBox(width: 12.w),

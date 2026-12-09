@@ -1,3 +1,4 @@
+import 'package:khatwa/core/media/image_cache.dart';
 import 'package:khatwa/data/models/profile.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
@@ -42,6 +43,26 @@ class ProfileController extends _$ProfileController {
     state = AsyncData(updated);
   }
 
+  /// Saves a new avatar URL (or clears it) and updates the local state.
+  ///
+  /// The new picture shows immediately: the UI is updated optimistically while
+  /// the row is written, and the image itself is already in the disk cache.
+  Future<void> setAvatar(String? url) async {
+    final account = ref.read(accountUserProvider);
+    if (account == null) return;
+    final previous = state;
+    state = AsyncData(previous.value?.copyWith(avatarUrl: url));
+    try {
+      final updated = await ref
+          .read(profileRepositoryProvider)
+          .updateAvatar(account.id, url);
+      state = AsyncData(updated);
+    } on Object {
+      state = previous;
+      rethrow;
+    }
+  }
+
   /// Signs the user out.
   ///
   /// First forgets this device's notification registration, so the account
@@ -59,6 +80,7 @@ class ProfileController extends _$ProfileController {
       await tokens.clear();
     }
     await ref.read(groupDayStoreProvider).clear();
+    await KhatwaImageCache.clear();
     await ref.read(authRepositoryProvider).signOut();
   }
 
@@ -70,5 +92,6 @@ class ProfileController extends _$ProfileController {
     await ref.read(authRepositoryProvider).deleteAccount();
     await ref.read(deviceTokenStoreProvider).clear();
     await ref.read(groupDayStoreProvider).clear();
+    await KhatwaImageCache.clear();
   }
 }
