@@ -401,6 +401,12 @@ begin
 
   perform set_config('request.jwt.claims',
                      json_build_object('sub', ua)::text, true);
+  -- Every row here shares one now(), so make "oldest" explicit or the
+  -- successor would be decided by random UUID order.
+  update public.group_members set joined_at = now() - interval '2 hours'
+    where group_id = gA and user_id = uc;
+  update public.group_members set joined_at = now() - interval '1 hour'
+    where group_id = gA and user_id = ub;
   execute 'set local role authenticated';
   perform public.leave_group(gA);
   execute 'reset role';

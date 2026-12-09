@@ -153,6 +153,12 @@ begin
 
   perform set_config('request.jwt.claims',
                      json_build_object('sub', uc)::text, true);
+  -- Make "oldest" unambiguous: every row in this block shares one now(), so
+  -- without this the successor would be decided by random UUID order.
+  update public.group_members set joined_at = now() - interval '2 hours'
+    where group_id = gB and user_id = ub;
+  update public.group_members set joined_at = now() - interval '1 hour'
+    where group_id = gB and user_id = ud;
   perform public.leave_group(gB);
   insert into t_check (name, ok, detail)
   values ('1.2 an admin leaving without a successor gives the oldest member',

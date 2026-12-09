@@ -1133,6 +1133,17 @@ $fn$;
 -- ===========================================================================
 -- 9. Function privileges
 -- ===========================================================================
+-- Identity sequences created after Phase 1.8 slipped past that migration's
+-- default-privilege revoke (it was set for a different owner role), so `anon`
+-- and `authenticated` still held USAGE on them. USAGE on a sequence is not a
+-- data leak — RLS and the table grants still deny the read — but the trust
+-- surface is meant to be exact, so heal it here for every sequence in `public`
+-- and for the ones a later migration creates.
+revoke all on all sequences in schema public from anon, authenticated;
+alter default privileges in schema public revoke all on sequences from anon;
+alter default privileges in schema public revoke all on sequences
+  from authenticated;
+
 revoke all on function public.record_code_attempt(uuid) from public;
 revoke all on function public.join_group_core(uuid) from public;
 revoke all on function public.is_app_admin(uuid) from public;
