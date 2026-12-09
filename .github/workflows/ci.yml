@@ -451,30 +451,35 @@ jobs:
       - name: Mirror the release catalog (CDN copies + Supabase)
         continue-on-error: true
         env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: |
           set -euo pipefail
           catalog=build/app/outputs/flutter-apk/update.json
 
           # 1. A committed copy, which jsDelivr and raw.githubusercontent.com
-          #    serve. `[skip ci]` keeps this housekeeping commit from starting
-          #    another run.
+          #    serve. Written through the GitHub Contents API on purpose: the
+          #    build left generated files in the working tree, so a local
+          #    commit + rebase would refuse to run. `[skip ci]` keeps this
+          #    housekeeping commit from starting another run.
           mkdir -p updates
           cp "$catalog" updates/update.json
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add updates/update.json
-          if git diff --cached --quiet; then
+          gh_file=updates/update.json
+          api="repos/${GITHUB_REPOSITORY}/contents/${gh_file}"
+          existing="$(gh api "${api}?ref=main" -q '.content' 2>/dev/null | tr -d '\n' || true)"
+          if [ "$existing" = "$(base64 -w0 "$gh_file")" ]; then
             echo "The repository mirror is already current."
           else
-            git commit -m "chore(updates): mirror update.json for the CDN fallbacks [skip ci]"
-            git fetch --depth=5 origin main
-            if git rebase origin/main; then
-              git push origin HEAD:main
-            else
-              git rebase --abort || true
-              echo "::warning::CDN mirror not pushed; main moved during the release."
+            jq -n --arg m "chore(updates): mirror update.json for the CDN fallbacks [skip ci]" \
+                  --arg c "$(base64 -w0 "$gh_file")" \
+                  '{message:$m, content:$c, branch:"main"}' > /tmp/gh-put.json
+            if [ -n "${existing:-}" ]; then
+              sha="$(gh api "${api}?ref=main" -q '.sha')"
+              jq --arg s "$sha" '. + {sha:$s}' /tmp/gh-put.json > /tmp/gh-put.sha.json
+              mv /tmp/gh-put.sha.json /tmp/gh-put.json
             fi
+            gh api -X PUT "$api" --input /tmp/gh-put.json > /dev/null
+            echo "Mirrored ${gh_file} to main."
           fi
 
           # 2. The last tier: one small row, read only when GitHub is
