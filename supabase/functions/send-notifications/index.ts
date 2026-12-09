@@ -168,6 +168,19 @@ function render(row: PendingRow): { title: string; body: string } {
         title: "ما تمّت الموافقة على انضمامك",
         body: fill("«{group}» ما وافقت على طلبك هالمرة.", d),
       };
+    case "khatmah_approaching":
+      return {
+        title: "بقي القليل على الختمة",
+        body: fill(
+          "بقيت {remaining} صفحات في «{group}» حتى تكتمل الختمة.",
+          d,
+        ),
+      };
+    case "khatmah_finished":
+      return {
+        title: "تمّت الختمة",
+        body: fill("أتمّت «{group}» ختمة القرآن. بارك الله فيكم جميعًا.", d),
+      };
     case "usage_alert":
       return {
         title: fill("تنبيه استخدام الخطة المجانية", d),
