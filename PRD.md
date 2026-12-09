@@ -182,7 +182,7 @@ The principle: **Distribute tasks, do not distribute data. There is one single s
 - Anyone can create a public group.
 - The admin can convert their group from private to public and vice versa.
 - Converting from public to private does not remove current members, but prevents new members from joining without a code.
-- The switch is one setting (`groups.join_policy`): `open` = public and direct, `approval` = private with the code then the admin's decision (the default), and `code` = private with the code joining at once, for an admin who explicitly wants it.
+- The switch is one setting (`groups.join_policy`): `open` = public and direct, `approval` = private with the code then the admin's decision (the default), and `code` = private with the code joining at once and no approval. The owner confirmed these three group types (2026-12-09).
 
 ### 6.4 Joining in the Middle of a Khatmah
 - A person who joins in the middle of a khatmah starts from the current day's wird, and is not asked to read everything that has passed. Asking them to read hundreds of past pages makes joining impossible.

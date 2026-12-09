@@ -16,7 +16,10 @@ A group has one setting, `groups.join_policy`:
 |---|---|
 | `open` | **public.** It shows in the list and anyone joins immediately. |
 | `approval` | **private (the default).** The invite code opens a *request*; the member joins only when the moderator approves. |
-| `code` | **private, instant.** The code joins at once — the behaviour before this change, kept for an admin who explicitly wants it. |
+| `code` | **private, instant.** The code joins at once, with no approval. |
+
+The owner confirmed these three as the group types (2026-12-09): public; private
+with a code that needs the moderator; private with a code that does not.
 
 `type` (private/public) is still the PRD's field; a constraint keeps it in step
 (`join_policy = 'open'` ⇔ `type = 'public'`), so nothing that reads
@@ -156,5 +159,6 @@ simulation clears the new batch marker instead of deleting real rows.
   moderator's request list are not visible in the app yet. The moderator UI needs
   a row that appears only while `group_join_requests` is non-empty.
 - IP-ban enforcement in an Edge Function (the table and `is_ip_blocked` exist).
-- `code` (instant join) is available in the backend but is not part of the
-  moderator switch the owner described; say the word and it can be removed.
+- The app needs three labels in the moderator switch — public, private with
+  approval, private without approval — and the join screen must show the
+  "waiting for the moderator" state.
