@@ -2,7 +2,7 @@
 ///
 /// This is the only thing the UI is allowed to know about the fallback: the
 /// tiers themselves, their URLs and their errors never leave the data layer.
-/// [kind] is mapped to one short, honest sentence at the presentation edge.
+/// The `kind` is mapped to one short, honest sentence at the presentation edge.
 enum UpdateFailureKind {
   /// No mirror could be reached at all (DNS/socket failure on every tier).
   offline,

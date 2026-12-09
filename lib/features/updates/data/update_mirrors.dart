@@ -56,7 +56,7 @@ class UpdateMirrors {
 
   /// The four mirrors for `update.json`, in order.
   List<MirrorTier> forUpdateDocument() => _tiers(
-    UpdateDocument(
+    const UpdateDocument(
       name: updateDocument,
       kind: 'update',
       releasePath: 'releases/latest/download/$updateDocument',
@@ -65,7 +65,7 @@ class UpdateMirrors {
 
   /// The four mirrors for `patch.json`, in order.
   List<MirrorTier> forPatchDocument() => _tiers(
-    UpdateDocument(
+    const UpdateDocument(
       name: patchDocument,
       kind: 'patch',
       releasePath: 'releases/download/patches/$patchDocument',

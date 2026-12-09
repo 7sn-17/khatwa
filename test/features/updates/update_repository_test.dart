@@ -6,6 +6,7 @@ import 'package:http/testing.dart';
 import 'package:khatwa/features/updates/data/update_mirrors.dart';
 import 'package:khatwa/features/updates/data/update_repository.dart';
 import 'package:khatwa/features/updates/domain/update_failure.dart';
+import 'package:khatwa/features/updates/domain/update_manifest.dart';
 
 void main() {
   UpdateRepository repository(http.Client client) =>

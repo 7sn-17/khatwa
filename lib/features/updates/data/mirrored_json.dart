@@ -82,7 +82,7 @@ class MirroredJsonFetcher {
     this.deadline = const Duration(seconds: 40),
     Future<void> Function(Duration)? delay,
     math.Random? random,
-  }) : _delay = delay ?? ((duration) => Future<void>.delayed(duration)),
+  }) : _delay = delay ?? Future<void>.delayed,
        _random = random ?? math.Random();
 
   final http.Client _client;
