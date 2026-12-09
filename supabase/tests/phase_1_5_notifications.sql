@@ -235,6 +235,9 @@ begin
           'pending=' || v_pending);
 
   -- ============ 5. the dispatcher (with an injected clock) ================
+  -- Simulate a day on which the 06:00 batch has not run yet. The marker makes
+  -- this a pure test-state reset: no real notification row is ever deleted.
+  delete from public.job_state where job = 'wird_notifications';
   -- Scoped to this suite's group: an unscoped delete here once re-sent the
   -- real users' reminders because the dispatcher re-queues whatever it finds
   -- missing.
@@ -477,7 +480,8 @@ begin
   delete from public.notifications_log where user_id in (ua, ub, uc);
   delete from public.groups where id = v_group;
   delete from auth.users where id in (ua, ub, uc);
-  delete from public.job_state where job in ('notifications', 'distribute');
+  delete from public.job_state
+  where job in ('notifications', 'distribute', 'wird_notifications');
   insert into t_check (name, ok, detail)
   values ('cleanup removed every fixture',
           not exists (select 1 from public.profiles

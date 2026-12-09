@@ -246,6 +246,9 @@ begin
   -- ===== 1.4 streaks: succeed, freeze, break =============================
   select * into created from public.create_group('مج-السلاسل', 1); gD := created.id;
   select invite_code into code from public.groups where id = gD;
+  -- Phase 5b makes approval the default; this fixture needs the instant path.
+  update public.groups set join_policy = 'code', type = 'private'
+    where id = gD;
   perform set_config('request.jwt.claims',
                      json_build_object('sub', uc)::text, true);
   perform public.join_group_by_code(code);

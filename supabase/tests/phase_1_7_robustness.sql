@@ -159,6 +159,7 @@ begin
   delete from public.daily_assignments
     where group_id in (gx, g3, g4, g5, g6, g7);
   update public.job_state set last_day = today - 1 where job = 'distribute';
+  delete from public.job_state where job = 'wird_notifications';
   -- Scoped to this suite's own groups: the dispatcher re-queues anything it
   -- finds missing, so an unscoped delete here reaches real users' reminders.
   delete from public.notifications_log
@@ -259,7 +260,8 @@ begin
   where day = today and group_id in (g1, g2, g3, g4, g5, g6, g7, gx);
   delete from public.groups
     where admin_id in (ua, uc) or id in (g1, g2, g3, g4, g5, g6, g7, gx);
-  delete from public.job_state where job in ('distribute', 'notifications');
+  delete from public.job_state
+  where job in ('distribute', 'notifications', 'wird_notifications');
   delete from auth.users where id in (ua, ub, uc);
   insert into t_check (name, ok, detail)
   values ('cleanup removed every fixture',
