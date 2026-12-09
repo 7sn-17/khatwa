@@ -188,16 +188,30 @@ void main() {
   );
 
   test('checkNow reports the outcome and fills the diagnostics', () async {
-    final mounted = await mount(available: false, acceptedSeq: 3);
+    final mounted = await mount(acceptedSeq: 3);
     final summary = await mounted.container
         .read(patchControllerProvider.notifier)
         .checkNow();
 
     final state = mounted.container.read(patchControllerProvider);
-    expect(state.supported, isFalse);
+    expect(state.supported, isTrue);
+    expect(state.strategy, 'so');
+    expect(state.signed, isTrue);
     expect(state.acceptedSeq, 3);
-    expect(summary, isNotEmpty);
+    expect(state.installedBuild, 18);
     expect(state.checkedAt, isNotNull);
+    expect(summary, isNotEmpty);
+  });
+
+  test('an unsupported build says so instead of failing quietly', () async {
+    final mounted = await mount(available: false);
+    final summary = await mounted.container
+        .read(patchControllerProvider.notifier)
+        .checkNow();
+
+    expect(mounted.container.read(patchControllerProvider).supported, isFalse);
+    expect(summary, contains('لا تدعم'));
+    expect(mounted.engine.installs, 0);
   });
 
   test('cold start checks even when a check just ran', () async {
