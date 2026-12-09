@@ -14,11 +14,11 @@
   "updateAvailable": "يتوفر الإصدار {version}.",
   "updateWhatsNew": "الجديد",
   "updateNoNotes": "لا توجد ملاحظات لهذا الإصدار.",
-  "updateNow": "تحديث الآن",
+  "updateNow": "حدّث الآن",
   "updateLater": "لاحقًا",
   "updateSkip": "تخطَّ هذا الإصدار",
   "updateLaunchFailed": "تعذّر فتح رابط التحديث.",
-  "whatsNewTitle": "ما الجديد",
+  "whatsNewTitle": "ما الجديد في هذا الإصدار؟",
   "whatsNewIntro": "وصل تحديث سريع في الخلفية.",
   "whatsNewPatchLabel": "تحديث سريع {version}",
   "whatsNewOk": "رائع",
@@ -131,7 +131,7 @@
   "groupChangePages": "تعديل عدد الصفحات",
   "groupChangePagesApplyTomorrow": "يُطبَّق من وِرد الغد.",
   "groupPagesUpdated": "تم تحديث عدد الصفحات",
-  "groupStreakDays": "سلسلة المجموعة: {days} يوم",
+  "groupStreakDays": "{days} يوماً",
   "memberStreakDays": "سلسلة {days} يوم",
   "groupStreakFrozenOn": "تجمّدت السلسلة يوم {date}",
   "groupFinishedToday": "أتمّ وِرد اليوم",
@@ -166,7 +166,7 @@
   "startupCopied": "تم نسخ التفاصيل",
   "startupContinue": "المتابعة على أي حال",
   "settingsTitle": "الإعدادات",
-  "settingsSubtitle": "حسابك ونشاطك وخصوصيتك",
+  "settingsSubtitle": "حسابك ونشاطك",
   "settingsBack": "رجوع",
   "setAppearance": "المظهر",
   "appearanceTitle": "المظهر",
@@ -198,5 +198,1683 @@
   "contactTelegram": "تيليجرام",
   "otaDiagnosticsTitle": "حالة التحديثات",
   "appearanceSwitchLabel": "الوضع الليلي",
-  "updateDownload": "تحميل التطبيق"
+  "updateDownload": "تحميل التطبيق",
+  "@@last_modified": "2026-12-09T00:00:00.000",
+  "@membersCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aboutApp": "حول التطبيق",
+  "aboutDescription": "خطوة — وردك اليومي من القرآن مع أصحابك، تقرؤون معاً كل يوم، وتشجعون بعضكم حتى الختمة.",
+  "addGroupPicture": "إضافة صورة للمجموعة",
+  "admin": "المشرف",
+  "adminOnly": "هذه الصفحة للمشرف فقط",
+  "ajza": "الأجزاء",
+  "all": "الكل",
+  "ayahsCount": "{count} آيات",
+  "@ayahsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chooseJuz": "اختر جزءاً",
+  "continueFromWhereYouStopped": "تابع من حيث وقفت",
+  "continueReading": "متابعة القراءة",
+  "invalidPageNumber": "اكتب رقم صفحة بين 1 و 604",
+  "juzHint": "30 جزءاً — اختر جزءاً لفتح أول صفحة منه",
+  "lastReading": "آخر قراءة",
+  "madani": "مدنية",
+  "makki": "مكية",
+  "marks": "العلامات",
+  "noBookmarksHint": "لا علامات بعد — افتح صفحة واضغط أيقونة العلامة لحفظها",
+  "specificPage": "صفحة محددة",
+  "surahCount": "{count, plural, one{سورة واحدة} two{سورتان} few{{count} سور} many{{count} سورة} other{{count} سورة}}",
+  "@surahCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "surahNamePrefix": "سورة",
+  "yourJuzNow": "جزؤك الآن",
+  "announcement": "إعلان للمجموعة",
+  "appName": "خطوة",
+  "appTagline": "خطوة نحو رضا الله",
+  "back": "رجوع",
+  "badgeKhatmah": "الختمة",
+  "badgeStreak100": "سلسلة 100 يوم",
+  "badgeStreak30": "سلسلة 30 يوماً",
+  "badgeStreak7": "سلسلة 7 أيام",
+  "badges": "الأوسمة",
+  "bid": "زايد",
+  "bidFinished": "أنهى",
+  "bidPending": "لم يُنهِ بعد",
+  "bidPlaced": "تمت المزايدة",
+  "bidSummary": "مزايدة إضافية فوق ورد اليوم، وتُحسب فقط بعد إنهائها.",
+  "block": "حظر",
+  "bookmarks": "المحفوظات",
+  "cancel": "إلغاء",
+  "checkForUpdates": "التحقق من وجود تحديث",
+  "chooseColor": "اختر لوناً",
+  "chooseGroup": "اختر المجموعة",
+  "chooseIcon": "اختر أيقونة",
+  "close": "إغلاق",
+  "confirm": "تأكيد",
+  "confirmDeleteAccount": "هل أنت متأكد من حذف حسابك نهائياً؟",
+  "confirmDeleteGroup": "هل أنت متأكد من حذف المجموعة نهائياً؟",
+  "confirmLeaveGroup": "هل أنت متأكد من مغادرة المجموعة؟",
+  "confirmSignOut": "هل أنت متأكد من تسجيل الخروج؟",
+  "confirmUseFreeze": "هل تريد استخدام التجميد اليوم؟",
+  "contactUs": "تواصل معنا",
+  "copied": "تم النسخ",
+  "copy": "نسخ",
+  "createGroup": "إنشاء مجموعة",
+  "currentVersion": "الإصدار الحالي",
+  "daily": "يومي",
+  "darkMode": "ليلي",
+  "dayNight": "الوضع النهاري / الليلي",
+  "daysConsistency": "الانتظام خلال 28 يوماً",
+  "delete": "حذف",
+  "deleteAccount": "حذف الحساب",
+  "deleteGroup": "حذف المجموعة نهائياً",
+  "deleteGroupNote": "سيتم إشعار كل الأعضاء بالحذف، وتبقى صفحاتهم المقروءة في سجلاتهم الشخصية.",
+  "discoverGroups": "اكتشف مجموعات عامة",
+  "displayName": "الاسم",
+  "downloadApp": "تحميل التطبيق",
+  "edit": "تعديل",
+  "encourage": "شجّعه",
+  "encouragementSent": "تم إرسال التشجيع",
+  "endGroup": "إنهاء المجموعة",
+  "errorTitle": "حدث خطأ",
+  "finishBid": "إنهاء المزايدة",
+  "finishTime": "وقت الإنهاء",
+  "finishWird": "أنهيت وردي",
+  "finished": "أنهى",
+  "firstPlace": "الأول",
+  "freeze": "التجميد",
+  "freezeEarnDetail": "كل يوم تكمله تحصل على 10 نقاط، والتجميد يكلف 70 نقطة، أي أسبوع كامل.",
+  "freezeGroupDetails": "تفاصيل هذه المجموعة",
+  "freezeHowToUse": "كيف تستخدمه؟",
+  "freezeUseDetail": "فعّل التجميد قبل منتصف الليل، ولا يمكن استخدامه بعد انقطاع السلسلة.",
+  "general": "عام",
+  "generalRanking": "الترتيب العام",
+  "goToPage": "الانتقال إلى صفحة",
+  "loginFeature1Detail": "صفحاتك تصلك كل صباح، وتقرأها من المصحف.",
+  "loginFeature1Title": "ورد كل يوم",
+  "loginFeature2Detail": "أصحابك يرون إنجازك، ويشجّعونك حين تتأخر.",
+  "loginFeature2Title": "رفقة تشجّعك",
+  "loginFeature3Detail": "يوم بعد يوم، بلا انقطاع، حتى الختمة.",
+  "loginFeature3Title": "سلسلة تحفظها",
+  "loginBoldStatement": "وردُك كلَّ يوم، مع رفقةٍ تثبِّتُك.",
+  "loginHeroChip": "وردك اليومي • مع رفقتك",
+  "loginWarmNote": "خطوة واحدة تفصلك عن وردك — أهلاً بك بين رفقتك",
+  "loginWelcomeTitle": "أهلاً بعودتك",
+  "groupInfo": "معلومات المجموعة",
+  "groupLog": "سجل المجموعة",
+  "groupName": "اسم المجموعة",
+  "groupNameRequired": "اسم المجموعة مطلوب",
+  "groupProgress": "تقدّم المجموعة",
+  "groupRanking": "ترتيب المجموعة",
+  "groupSettings": "إعدادات المجموعة",
+  "groupStreak": "سلسلة المجموعة",
+  "groups": "المجموعات",
+  "halfJuz": "نصف جزء",
+  "invalidCode": "الكود غير صحيح، تحقق منه وحاول مجدداً",
+  "inviteCode": "كود الدعوة",
+  "join": "انضم",
+  "joinByCode": "انضم بالكود",
+  "joinedGroup": "تم الانضمام إلى المجموعة",
+  "juz": "الجزء",
+  "khatmah": "الختمة",
+  "khatmahComplete": "مبارك! أكملت الختمة",
+  "khatmahProgress": "تقدّم الختمة",
+  "kickMember": "إخراج العضو",
+  "kickMemberConfirm": "هل أنت متأكد من إخراج هذا العضو من المجموعة؟",
+  "language": "اللغة",
+  "leaveGroup": "مغادرة المجموعة",
+  "lightMode": "نهاري",
+  "livePreview": "معاينة مباشرة",
+  "loadMore": "عرض المزيد",
+  "loginIntro": "اقرأ وردك اليومي مع أصحابك، وحافظ على سلسلتك.",
+  "members": "الأعضاء",
+  "membersCount": "{count} أعضاء",
+  "membersManagement": "إدارة الأعضاء",
+  "monthly": "شهري",
+  "mushaf": "المصحف",
+  "mushafEmpty": "المصحف يُبنى في جلسة خاصة، وهذه الصفحة فارغة الآن",
+  "myGroups": "مجموعاتي",
+  "newVersion": "الإصدار الجديد",
+  "noBiddersYet": "لا يوجد مزايدون اليوم بعد",
+  "noBookmarks": "لا توجد صفحات محفوظة بعد",
+  "noGroupYet": "لست في أي مجموعة بعد",
+  "noGroupYetDetail": "أنشئ مجموعة مع أصحابك، أو انضم بكود دعوة، أو اكتشف مجموعات عامة.",
+  "noLogEvents": "لا توجد أحداث بعد",
+  "noNotifications": "لا توجد إشعارات بعد",
+  "noPublicGroups": "لا توجد مجموعات عامة بعد",
+  "noRankingYet": "لا يوجد ترتيب بعد",
+  "noSearchResults": "لا توجد نتائج مطابقة لبحثك",
+  "notFinished": "لم يُنهِ",
+  "notFinishedYet": "لم يُنهوا بعد",
+  "notifications": "الإشعارات",
+  "page": "صفحة",
+  "pages": "صفحات",
+  "pagesChangeAppliesNextDay": "يسري تغيير عدد الصفحات من الغد فقط",
+  "pagesPerDay": "عدد الصفحات في اليوم",
+  "pagesRead": "الصفحات المقروءة",
+  "personalStreak": "سلسلتك",
+  "points": "النقاط",
+  "pressBackAgainToExit": "اضغط مرة أخرى للخروج",
+  "privacyPublic": "عامة",
+  "profile": "الملف الشخصي",
+  "ranking": "الترتيب",
+  "readNow": "اقرأ الآن",
+  "regenerateCode": "تجديد الكود",
+  "report": "إبلاغ",
+  "save": "حفظ",
+  "search": "بحث",
+  "searchSurahOrPage": "ابحث عن سورة أو رقم صفحة",
+  "settings": "الإعدادات",
+  "settingsSaved": "تم حفظ الإعدادات",
+  "share": "مشاركة",
+  "shareApp": "مشاركة التطبيق",
+  "shared": "تمت المشاركة",
+  "showAllBidders": "عرض كل المزايدين",
+  "signIn": "تسجيل الدخول",
+  "signInWithGoogle": "تسجيل الدخول بواسطة Google",
+  "soundEffects": "المؤثرات الصوتية",
+  "statistics": "الإحصائيات",
+  "streak": "السلسلة",
+  "supervision": "الإشراف",
+  "surah": "السورة",
+  "surahs": "السور",
+  "thisWeek": "هذا الأسبوع",
+  "timeLeft": "المتبقي حتى نهاية اليوم",
+  "today": "اليوم",
+  "todaysBidders": "مزايدو اليوم",
+  "transferAdmin": "نقل الإشراف",
+  "tryAgain": "حاول مجدداً",
+  "undo": "تراجع",
+  "useFreeze": "استخدام التجميد",
+  "visibilityEveryone": "الجميع",
+  "visibilityMembersOnly": "أعضاء مجموعاتي فقط",
+  "visibilityNoOne": "لا أحد",
+  "weekly": "أسبوعي",
+  "whatsNew": "ما الجديد",
+  "whoSeesMyProgress": "من يرى تقدّمي؟",
+  "wird": "الورد",
+  "wirdFinished": "أحسنت! أنهيت ورد اليوم",
+  "wirdPage": "صفحة الورد",
+  "you": "أنت",
+  "greeting": "السلام عليكم",
+  "wirdToday": "ورد اليوم",
+  "countdownPrefix": "يتبقى على نهاية اليوم",
+  "damascusTime": "(توقيت دمشق)",
+  "weekNotDone": "لم تُنهِ بعد",
+  "wellDone": "أحسنت!",
+  "showAll": "عرض الكل",
+  "pagesPerDayShort": "{count} صفحات يومياً",
+  "@pagesPerDayShort": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "streakDays": "سلسلة {count} يوماً",
+  "@streakDays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "doneOfTotal": "{done}/{total} أنهوا",
+  "@doneOfTotal": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "selected": "المختارة",
+  "wirdFinishedTitle": "تقبّل الله، أنهيت وردك",
+  "pointsEarnedToday": "أخذت {points} نقطة اليوم",
+  "@pointsEarnedToday": {
+    "placeholders": {
+      "points": {
+        "type": "int"
+      }
+    }
+  },
+  "pendingBidStrip": "مزايدتك +{count} لم تُنهَ بعد",
+  "@pendingBidStrip": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "finishBidNow": "أنهيت المزايدة",
+  "finishWirdAndBid": "أنهيت وردي ومزايدتي",
+  "bidded": "زايدت +{count}",
+  "@bidded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noGroupTitle": "لسّا ما عندك مجموعة",
+  "noGroupEmptyDetail": "الورد في خطوة يكون مع رفقة تثبّتك كل يوم. ابدأ أول خطوة: أنشئ مجموعة وادعُ أصدقاءك، أو انضم برمز دعوة، أو اكتشف مجموعة عامة.",
+  "allFinished": "الكل أنهى",
+  "sunday": "الأحد",
+  "monday": "الإثنين",
+  "tuesday": "الثلاثاء",
+  "wednesday": "الأربعاء",
+  "thursday": "الخميس",
+  "friday": "الجمعة",
+  "bidWord": "مزايدة",
+  "bidNotFinishedYet": "لم تُنهَ بعد",
+  "bidDoneWord": "أُنجزت",
+  "rankFilter": "فلتر الترتيب",
+  "rankFilterHint": "اختر النطاق والفترة، ويتحدث الترتيب فورًا.",
+  "rankScope": "النطاق",
+  "rankScopeHint": "قارن نفسك بالجميع، أو داخل مجموعة واحدة من مجموعاتك.",
+  "myGroupsRanking": "ترتيب مجموعاتي",
+  "rankPeriod": "الفترة",
+  "rankPeriodHint": "اليوم وحده، أو الأسبوع، أو الشهر.",
+  "periodWeek": "الأسبوع",
+  "periodMonth": "الشهر",
+  "myRankLine": "ترتيبك: #{rank} من {total}",
+  "@myRankLine": {
+    "placeholders": {
+      "rank": {},
+      "total": {}
+    }
+  },
+  "myRankPosition": "ترتيبك #{rank}",
+  "@myRankPosition": {
+    "placeholders": {
+      "rank": {}
+    }
+  },
+  "groupRankToday": "ترتيب المجموعة اليوم",
+  "finishedToday": "أنهى ورد اليوم",
+  "notFinishedToday": "لم يُنهِ بعد",
+  "streakCount": "سلسلة {count}",
+  "@streakCount": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "finishedAtLabel": "أنهى {time}",
+  "@finishedAtLabel": {
+    "placeholders": {
+      "time": {}
+    }
+  },
+  "done": "تم",
+  "inGeneralRanking": "في الترتيب العام",
+  "inGroupRanking": "في هذه المجموعة",
+  "pendingSheetSub": "{count} في «{group}» لم يُنهوا ورد اليوم بعد — شجّعهم بكلمة طيبة.",
+  "@pendingSheetSub": {
+    "placeholders": {
+      "count": {},
+      "group": {}
+    }
+  },
+  "pendingSheetSubAllDone": "كل أعضاء «{group}» أنهوا ورد اليوم، تقبّل الله من الجميع.",
+  "@pendingSheetSubAllDone": {
+    "placeholders": {
+      "group": {}
+    }
+  },
+  "encouragedLabel": "شجّعته",
+  "allDoneWell": "أحسنتم جميعاً",
+  "noOneLate": "لا أحد متأخر اليوم.",
+  "pendingMemberStat": "سلسلة {count} يوم • لم يُنهِ ورد اليوم",
+  "@pendingMemberStat": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "appearance": "المظهر",
+  "dayMode": "الوضع النهاري",
+  "nightMode": "الوضع الليلي",
+  "activitySection": "نشاطي",
+  "myStatisticsSub": "صفحاتك وثباتك وختماتك",
+  "alertsSection": "التنبيهات",
+  "wirdNotifications": "إشعارات الورد",
+  "wirdNotificationsSub": "6 صباحًا، وتذكير العصر، وتحذير 10 مساءً",
+  "appSection": "التطبيق",
+  "appUpdates": "تحديثات التطبيق",
+  "appUpdatesSub": "اضغط للتحقق من أحدث إصدار",
+  "updateNewBadge": "جديد",
+  "aboutSub": "عن خطوة والتواصل مع المطوّر",
+  "shareAppSub": "ادعُ رفقتك إلى خطوة",
+  "accountSection": "الحساب",
+  "deleteAccountSub": "حذف حسابك وكل بياناتك نهائيًا",
+  "pagesReadLabel": "صفحة قرأتها",
+  "pointsTodayLabel": "نقطة اليوم",
+  "totalPointsLabel": "النقاط الكلية",
+  "freezeAvailableLabel": "تجميد متاح",
+  "daysWord": "يوم",
+  "pagesCount": "{count} صفحة",
+  "@pagesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "updateAvailableTitle": "وصل تحديث جديد لخطوة",
+  "updateAvailableSub": "حدّث الآن لتحصل على آخر التحسينات والإصلاحات.",
+  "later": "لاحقاً",
+  "checkingUpdate": "جارٍ التحقق…",
+  "signOutMessage": "يمكنك تسجيل الدخول مجدداً في أي وقت بحساب Google.",
+  "yesSignOut": "نعم، خروج",
+  "deleteAccountTitle": "حذف الحساب نهائياً؟",
+  "deleteAccountMessage": "سيُحذف حسابك وكل بياناتك ومجموعاتك، ولا يمكن التراجع عن ذلك.",
+  "yesDeleteAccount": "نعم، احذف حسابي",
+  "updateNotes": "جديد\n• زر «شجّعه» صار يصل صديقك الذي لم يُتمّ ورده اليوم، بضغطة واحدة.\n• سجل أحداث المجموعة أوضح الآن، وتصفياته أبسط وأسرع.\n\nتحسينات\n• فتح ورد اليوم والمجموعات أسرع، والتنقّل بين التبويبات أنعم.\n• ألوان الوضع الليلي أكثر تناسقاً في كل الشاشات.\n• الترتيب اليومي يعرض نقاط اليوم وحده، دون خلطها بمجموعك الكلي.\n\nإصلاحات\n• إصلاح تأخّر ظهور إتمام الورد عند رفقتك في بعض الأحيان.\n• إصلاح انقباض أيقونة شريط التنقّل عند الضغط عليها.\n• تحسينات عامة على الأداء والثبات.",
+  "myStatistics": "إحصائياتي",
+  "groupDoneToday": "أنجزوا اليوم",
+  "khatmahOf": "من الختمة",
+  "currentPageLabel": "الصفحة الحالية",
+  "pagesLeftLabel": "صفحة متبقية",
+  "daysToKhatmah": "يوم للختمة",
+  "membersToday": "الأعضاء اليوم",
+  "biddersFinishedSub": "أنهوا مزايدتهم",
+  "biddersPendingSub": "زايدوا ولم يُنهوا بعد",
+  "bidderFinishedState": "أنهى مزايدته",
+  "bidderPendingState": "زايد ولم يُنهِ بعد",
+  "bidFirstCta": "زايد أنت أولاً",
+  "bidderSingular": "مزايد",
+  "bidderPlural": "مزايدين",
+  "extraPagesLabel": "صفحات إضافية",
+  "menuAdminSub": "أنت مشرف هذه المجموعة.",
+  "menuMemberSub": "أنت عضو في هذه المجموعة.",
+  "menuSettingsSub": "العام، الورد، الأعضاء، الإشراف",
+  "menuLogSub": "من دخل وخرج، وكل تعديل على المجموعة",
+  "menuLeaveSub": "لن يصلك وردها بعد اليوم",
+  "shareInviteTitle": "دعوة إلى «{group}»",
+  "@shareInviteTitle": {
+    "placeholders": {
+      "group": {
+        "type": "String"
+      }
+    }
+  },
+  "shareInviteSub": "شارك كود الدعوة مع من تريد، وسينضم إلى مجموعتك بعد تحميل التطبيق.",
+  "copyCode": "نسخ الكود",
+  "shareInvite": "مشاركة الدعوة",
+  "leftGroupToast": "غادرت المجموعة",
+  "firstSurahLabel": "الفاتحة",
+  "lastSurahLabel": "الناس",
+  "openPage": "افتح الصفحة",
+  "bookmarkSavedTitle": "حُفظت العلامة",
+  "bookmarkRemovedTitle": "أُزيلت العلامة",
+  "bookmarkSavedDetail": "الصفحة {page} صارت في علاماتك لتعود إليها.",
+  "@bookmarkSavedDetail": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "bookmarkRemovedDetail": "الصفحة {page} لم تعد في علاماتك.",
+  "@bookmarkRemovedDetail": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "supervisorRole": "مشرف",
+  "memberRole": "عضو",
+  "memberSheetSub": "{role} في «{group}» • {status}",
+  "notFinishedWirdToday": "لم يُنهِ ورد اليوم بعد",
+  "myFullStatistics": "إحصائياتي الكاملة",
+  "pointsSingular": "نقطة",
+  "streakDaysLabel": "يوم سلسلة",
+  "pagesTodayLabel": "صفحة اليوم",
+  "wirdStatusLabel": "حالة ورد اليوم",
+  "wirdDoneStatus": "أُنجز ✓",
+  "wirdPendingStatus": "قيد الانتظار",
+  "bidTodayLabel": "المزايدة اليوم",
+  "noBidToday": "لا مزايدة",
+  "bidDoneToday": "+{pages} صفحات — أُنجزت",
+  "bidPendingToday": "+{pages} صفحات — لم تُنهَ بعد",
+  "lastActivityLabel": "آخر نشاط",
+  "reportAboutTitle": "إبلاغ عن {name}؟",
+  "reportAboutMessage": "سيصل بلاغك إلى إدارة خطوة بسرية، ولن يعرف {name} أنك أبلغت عنه.",
+  "reportConfirmLabel": "نعم، إبلاغ",
+  "reportSentTitle": "تم إرسال البلاغ",
+  "reportSentMessage": "سيُراجع بلاغك عن {name} بسرية تامة، ولن يعرف أنك أبلغت عنه.",
+  "blockAboutTitle": "حظر {name}؟",
+  "blockAboutMessage": "لن تصلك إشعاراته بعد الآن، ويمكنك إلغاء الحظر لاحقاً.",
+  "blockConfirmLabel": "نعم، حظر",
+  "blockedTitle": "تم حظر {name}",
+  "blockedMessage": "لن تصلك إشعاراته بعد الآن.",
+  "unblockedTitle": "تم إلغاء الحظر",
+  "unblockedMessage": "{name} عاد يصلك منه كل شيء.",
+  "bidSheetTitle": "المزايدة",
+  "bidSheetSub": "صفحات إضافية تقرأها اليوم من ورد الغد — ولا تُحسب لك إلا بعد أن تنهيها.",
+  "bidSummaryReadTo": "اليوم تقرأ حتى الصفحة",
+  "bidSummaryStartFrom": "غدًا تبدأ من",
+  "bidConfirmLabel": "زايد +{pages} صفحات",
+  "bidPlacedTitle": "زايدت +{pages} صفحات",
+  "bidPlacedSub": "في «{group}» — أنهِها لتُحسب لك",
+  "freezeSheetTitle": "تجميد «{group}»",
+  "freezeAvailableOne": "عندك تجميد واحد متاح في هذه المجموعة.",
+  "freezeAvailableTwo": "عندك تجميدان متاحان في هذه المجموعة.",
+  "freezeAvailableMany": "عندك {count} تجميدات متاحة في هذه المجموعة.",
+  "freezeNoneAvailable": "لا تجميد متاحاً في هذه المجموعة بعد.",
+  "freezeProtectsOneDay": "التجميد يحمي سلسلتك يوماً واحداً إن فاتك الورد.",
+  "freezeProtectedToday": "سلسلة هذه المجموعة محمية اليوم، ولن تنكسر إن فاتك الورد.",
+  "freezeUseToday": "استخدم التجميد اليوم",
+  "freezeActivatedToday": "التجميد مفعّل اليوم في هذه المجموعة",
+  "freezeDoneNoNeed": "أنهيت وردك اليوم — لا حاجة للتجميد",
+  "freezeNoneYet": "لا تجميد متاحاً بعد — أكمل جمع النقاط",
+  "freezeActivateTitle": "تفعيل التجميد اليوم؟",
+  "freezeActivateMessage": "سيُستهلك تجميد واحد من «{group}» وسيحمي سلسلتك اليوم فقط، ولا يمكن التراجع بعد التفعيل.",
+  "freezeActivateConfirm": "نعم، فعّل التجميد",
+  "freezeActivatedTitle": "تم تفعيل التجميد",
+  "freezeActivatedSub": "سلسلة «{group}» محمية اليوم",
+  "freezeEarnStep1": "كل يوم تنهي فيه وردك في هذه المجموعة تكسب 10 نقاط تجميد.",
+  "freezeEarnStep2": "عند 70 نقطة — أي 7 أيام من الإنهاء — تحصل على تجميد واحد تلقائياً، بحد أقصى مرة واحدة في الشهر.",
+  "freezeUseStep1": "فعّله من الزر بالأعلى قبل نهاية اليوم — منتصف الليل بتوقيت دمشق — لا بعد انكسار السلسلة.",
+  "freezeUseStep2": "إذا فاتك ورد ذلك اليوم، لا تنكسر سلسلتك وتبقى كما هي، لكنها لا تزيد في يوم التجميد.",
+  "freezeUseStep3": "نقاط التجميد وتجميدات كل مجموعة خاصة بها وحدها، والعدّاد على أيقونة الثلج في بطاقة الورد يبيّن المتاح هنا.",
+  "freezeProgressTitle": "نقاطك نحو التجميد التالي",
+  "freezeProgressNoteLeftOne": "باقي لك {left} نقطة — أنهِ وردك يوماً واحداً آخر وتحصل على تجميد جديد.",
+  "freezeProgressNoteLeftMany": "باقي لك {left} نقطة — أنهِ وردك {days} أيام أخرى وتحصل على تجميد جديد.",
+  "freezeProgressNoteReady": "وصلت إلى 70 نقطة — تجميدك الجديد جاهز.",
+  "freezeGroupStreakLabel": "سلسلة المجموعة",
+  "freezeAvailableHere": "التجميد المتاح هنا",
+  "freezeTodayStatus": "حالة اليوم",
+  "freezeStatusProtected": "محمي بالتجميد",
+  "freezeStatusDone": "أُنجز الورد",
+  "freezeStatusPending": "لم يُنجز بعد",
+  "leaveTitle": "مغادرة المجموعة؟",
+  "leaveMessage": "ستغادر «{group}» ولن يصلك وردها، وستتوقف سلسلة المجموعة عندك. يمكنك العودة لاحقًا بكود دعوة.",
+  "leaveConfirmLabel": "نعم، مغادرة",
+  "leftGroupTitle": "غادرت المجموعة",
+  "leftGroupSub": "«{group}» — يمكنك العودة بكود دعوة",
+  "fxFinishTitle": "تقبّل الله يا حسن",
+  "fxFinishSub": "أنهيت ورد «{group}» · +{points} نقطة · +10 نقاط تجميد",
+  "fxFinishSubNewFreeze": "أنهيت ورد «{group}» · +{points} نقطة · وحصلت على تجميد جديد",
+  "fxFinishBidTitle": "أنهيت مزايدتك",
+  "fxFinishBidSub": "+{pages} صفحات في «{group}» · +{points} نقطة",
+  "menuSettingsRequests": " · {count} طلب انضمام بانتظارك",
+  "menuLogLastEvent": "آخر حدث: {title}",
+  "hideRemainingBidders": "إخفاء الباقين",
+  "youInParens": "(أنت)",
+  "noWirdYet": "لا ورد بعد",
+  "noWirdYetHint": "أنشئ مجموعة أو انضم إلى واحدة ليصلك ورد كل يوم.",
+  "pagesPerDayText": "{count, plural, one{صفحة واحدة} two{صفحتان} few{{count} صفحات} many{{count} صفحة} other{{count} صفحة}}",
+  "@pagesPerDayText": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "groupCardMeta": "{count} عضواً · {pages} يومياً",
+  "@groupCardMeta": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "pages": {
+        "type": "String"
+      }
+    }
+  },
+  "aboutStoryTitle": "عن خطوة",
+  "aboutStoryP1": "خطوة تطبيق ورد قرآني يومي جماعي: تنشئ مجموعة مع رفقتك أو تنضم إلى مجموعة، وتختارون عدد الصفحات التي تقرأونها كل يوم.",
+  "aboutStoryP2": "كل يوم يصلك وردك، فتقرأه وتؤكّد إتمامك، وترى تقدّم رفقتك وتشجّعهم، حتى تحافظوا معاً على الثبات وتكملوا الختمة بإذن الله.",
+  "aboutFeaturesTitle": "ماذا يقدّم لك؟",
+  "aboutContactTitle": "تواصل مع المطوّر",
+  "aboutContactNote": "عندك ملاحظة أو اقتراح، أو واجهتك مشكلة في التطبيق؟ راسلني مباشرة، يسعدني سماعك.",
+  "aboutDesc": "وردك القرآني اليومي، تقرأه مع رفقتك\nوتحافظ به على ثباتك يوماً بعد يوم.",
+  "aboutFeatureDailyTitle": "ورد يومي",
+  "aboutFeatureDailyDetail": "صفحاتك كل يوم بحسب ما اخترته مجموعتك.",
+  "aboutFeatureFriendsTitle": "رفقة تشجّعك",
+  "aboutFeatureFriendsDetail": "ترى من أتمّ ورده، وتشجّع من تأخّر.",
+  "aboutFeatureStreakTitle": "سلسلة الثبات",
+  "aboutFeatureStreakDetail": "حافظ على أيامك المتتالية دون انقطاع.",
+  "aboutFeaturePointsTitle": "نقاط وترتيب",
+  "aboutFeaturePointsDetail": "نقاط يومك وترتيبك بين رفقتك.",
+  "aboutWhatsapp": "واتساب",
+  "aboutTelegram": "تلجرام",
+  "adminTitleAsmAlmjmwaaFargh": "اسم المجموعة فارغ",
+  "adminDetailAktbAsmAlmjmwaaQbl": "اكتب اسم المجموعة قبل الحفظ.",
+  "adminTghyrAsmAlmjmwaa": "تغيّر اسم المجموعة",
+  "adminMnAla": "من «{name}» إلى «{after}»",
+  "@adminMnAla": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      },
+      "after": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminTghyrtSwraAlmjmwaa": "تغيّرت صورة المجموعة",
+  "adminAzyltSwraAlmjmwaaWrjat": "أُزيلت صورة المجموعة ورجعت الأيقونة",
+  "adminTghyrtAyqwnaAlmjmwaaAw": "تغيّرت أيقونة المجموعة أو لونها",
+  "adminTghyrWrdAlmjmwaa": "تغيّر ورد المجموعة",
+  "adminSarSfhatKlYwm": "صار {pages} صفحات كل يوم",
+  "@adminSarSfhatKlYwm": {
+    "placeholders": {
+      "pages": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminTghyrMwdaAlwrd": "تغيّر موضع الورد",
+  "adminYbdaWrdAlywmMn": "يبدأ ورد اليوم من الصفحة {fromPage}",
+  "@adminYbdaWrdAlywmMn": {
+    "placeholders": {
+      "fromPage": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminTghyrtKhswsyaAlmjmwaa": "تغيّرت خصوصية المجموعة",
+  "privacyPrivate": "خاصة",
+  "adminSart": "صارت {value}",
+  "@adminSart": {
+    "placeholders": {
+      "value": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminTghyrAqsaAddLlaada": "تغيّر أقصى عدد للأعضاء",
+  "adminSarAdwa": "صار {maxMembers} عضواً",
+  "@adminSarAdwa": {
+    "placeholders": {
+      "maxMembers": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminTghyrWqtArsalAlwrd": "تغيّر وقت إرسال الورد",
+  "adminSar": "صار {remindTime}",
+  "@adminSar": {
+    "placeholders": {
+      "remindTime": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminTdhkyrAlasr": "تذكير العصر",
+  "adminThdhyr10Msa": "تحذير 10 مساءً",
+  "adminTshjyaAlaada": "تشجيع الأعضاء",
+  "adminTjmydAlslsla": "تجميد السلسلة",
+  "adminAzharTrtybAlmjmwaa": "إظهار ترتيب المجموعة",
+  "adminAlandmamBkwdAldawa": "الانضمام بكود الدعوة",
+  "adminFal": "فُعّل ",
+  "adminAwqf": "أُوقف ",
+  "adminBqrarAlmshrf": "بقرار المشرف",
+  "adminTitleTmHfzAadadatAlmjmwaa": "تم حفظ إعدادات المجموعة",
+  "adminSubSfhatYwmya": "«{name}» · {pages} صفحات يومياً · {privacyLabel}",
+  "@adminSubSfhatYwmya": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      },
+      "pages": {
+        "type": "Object"
+      },
+      "privacyLabel": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminDetailKwdDawaJahzLlmsharka": "كود دعوة «{value}» {code} جاهز للمشاركة.",
+  "@adminDetailKwdDawaJahzLlmsharka": {
+    "placeholders": {
+      "value": {
+        "type": "Object"
+      },
+      "code": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminTitleTjdydKwdAldawa": "تجديد كود الدعوة؟",
+  "adminMessageSytwqfAlkwdAlhalyAn": "سيتوقف الكود الحالي {oldCode} عن العمل فوراً، ولن يستطيع أحد الانضمام به بعد الآن.",
+  "@adminMessageSytwqfAlkwdAlhalyAn": {
+    "placeholders": {
+      "oldCode": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminConfirmLabelNamJddAlkwd": "نعم، جدّد الكود",
+  "adminJddAlmshrfKwdAldawa": "جدّد المشرف كود الدعوة",
+  "adminAlkwdAlqdymLmYad": "الكود القديم لم يعد يعمل",
+  "adminTitleTmTjdydKwdAldawa": "تم تجديد كود الدعوة",
+  "adminDetailAlkwdAljdydAlqdymLm": "الكود الجديد {code} — القديم لم يعد يعمل.",
+  "@adminDetailAlkwdAljdydAlqdymLm": {
+    "placeholders": {
+      "code": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminTitleAltnbyhFargh": "التنبيه فارغ",
+  "adminDetailAktbNsAltnbyhAldhy": "اكتب نص التنبيه الذي سيصل أعضاء المجموعة.",
+  "adminTnbyhMnAlmshrfLlaada": "تنبيه من المشرف للأعضاء",
+  "adminTitleTmArsalAltnbyh": "تم إرسال التنبيه",
+  "adminSubWslAlaAada": "وصل إلى أعضاء «{value}»",
+  "@adminSubWslAlaAada": {
+    "placeholders": {
+      "value": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminRqyAlaMshrf": "رُقّي {name} إلى مشرف",
+  "@adminRqyAlaMshrf": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminNzlMnAlashraf": "نُزّل {name} من الإشراف",
+  "@adminNzlMnAlashraf": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminYsaadFyAdaraAlmjmwaa": "يساعد في إدارة المجموعة",
+  "adminAadAdwaAadyaFy": "عاد عضواً عادياً في المجموعة",
+  "adminTitleTmtAltrqyaAlaMshrf": "تمت الترقية إلى مشرف",
+  "adminDetailSarMshrfaYsaadkFy": "{name} صار مشرفاً يساعدك في إدارة «{value}».",
+  "@adminDetailSarMshrfaYsaadkFy": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      },
+      "value": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminTitleTmAltnzylMnAlashraf": "تم التنزيل من الإشراف",
+  "adminDetailAadAdwaAadyaFy": "{name} عاد عضواً عادياً في المجموعة.",
+  "@adminDetailAadAdwaAadyaFy": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminTitleAzala": "إزالة {name}؟",
+  "@adminTitleAzala": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminMessageSykhrjMnWlnYslh": "سيخرج من «{groupName}» ولن يصله وردها بعد اليوم، ويمكنه العودة بكود دعوة إن سمحت له.",
+  "@adminMessageSykhrjMnWlnYslh": {
+    "placeholders": {
+      "groupName": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminConfirmLabelNamAzala": "نعم، إزالة",
+  "adminAzylMnAlmjmwaa": "أُزيل {name} من المجموعة",
+  "@adminAzylMnAlmjmwaa": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminTitleAzylAladw": "أُزيل العضو",
+  "adminSubLmYadFy": "{name} لم يعد في «{groupName}»",
+  "@adminSubLmYadFy": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      },
+      "groupName": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminTitleLaYmknQbwlAltlb": "لا يمكن قبول الطلب",
+  "adminDetailMhzwrMnAlmjmwaaWla": "{name} محظور من المجموعة ولا يستطيع العودة.",
+  "@adminDetailMhzwrMnAlmjmwaaWla": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "logJoinedGroup": "انضم {name} إلى المجموعة",
+  "@logJoinedGroup": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminQbltTlbAndmamh": "قبلتَ طلب انضمامه",
+  "adminTitleTmQbwlAltlb": "تم قبول الطلب",
+  "adminDetailSarAdwaFy": "{name} صار عضواً في «{value}».",
+  "@adminDetailSarAdwaFy": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      },
+      "value": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminTitleTmRfdAltlb": "تم رفض الطلب",
+  "adminDetailLnYslAshaarBalrfd": "لن يصل {name} إشعار بالرفض.",
+  "@adminDetailLnYslAshaarBalrfd": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminTitleTmTjahlAlblagh": "تم تجاهل البلاغ",
+  "adminDetailLnYtkhdhAyAjra": "لن يُتخذ أي إجراء بحق {reported}.",
+  "@adminDetailLnYtkhdhAyAjra": {
+    "placeholders": {
+      "reported": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminTitleThdhyr": "تحذير {reported}؟",
+  "@adminTitleThdhyr": {
+    "placeholders": {
+      "reported": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminMessageSyslThdhyrMnMshrf": "سيصل {reported} تحذير من مشرف المجموعة يطلب منه الالتزام بقواعد «{groupName}». لن يخرج من المجموعة، وسيبقى ورده كما هو.",
+  "@adminMessageSyslThdhyrMnMshrf": {
+    "placeholders": {
+      "reported": {
+        "type": "Object"
+      },
+      "groupName": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminConfirmLabelNamHdhr": "نعم، حذّر",
+  "adminHdhrAlmshrf": "حذّر المشرف {reported}",
+  "@adminHdhrAlmshrf": {
+    "placeholders": {
+      "reported": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminThdhyrMnMshrfAlmjmwaa": "تحذير من مشرف المجموعة",
+  "adminTitleTmArsalAlthdhyr": "تم إرسال التحذير",
+  "adminSubWslThdhyrMnMshrf": "وصل {reported} تحذير من مشرف المجموعة",
+  "@adminSubWslThdhyrMnMshrf": {
+    "placeholders": {
+      "reported": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminTitleArsalAlblaghAlaAldam": "إرسال البلاغ إلى الدعم؟",
+  "adminMessageSyslBlaghkAnAla": "سيصل بلاغك عن {reported} إلى دعم تطبيق خطوة، وقد يؤدي إلى حظر {report} من التطبيق كاملاً، وليس من المجموعة فقط.",
+  "@adminMessageSyslBlaghkAnAla": {
+    "placeholders": {
+      "reported": {
+        "type": "Object"
+      },
+      "report": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminConfirmLabelNamArslAlaAldam": "نعم، أرسل إلى الدعم",
+  "adminArslBlaghAnAla": "أُرسل بلاغ عن {reported} إلى الدعم",
+  "@adminArslBlaghAnAla": {
+    "placeholders": {
+      "reported": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminSyrajahFryqAldam": "سيُراجعه فريق الدعم",
+  "adminTitleTmArsalAlblaghAla": "تم إرسال البلاغ إلى الدعم",
+  "adminSubSyrajaFryqAldamBlaghk": "سيُراجع فريق الدعم بلاغك عن {reported}",
+  "@adminSubSyrajaFryqAldamBlaghk": {
+    "placeholders": {
+      "reported": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminBqrarAlmshrfBadBlagh": "بقرار المشرف بعد بلاغ",
+  "adminMessageSyhzrMnNhayyaWln": "سيُحظر من «{groupName}» نهائياً، ولن يستطيع العودة بنفس كود الدعوة أو من قائمة المجموعات العامة.",
+  "@adminMessageSyhzrMnNhayyaWln": {
+    "placeholders": {
+      "groupName": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminConfirmLabelNamAhzr": "نعم، احظر",
+  "adminHzrMnAlmjmwaa": "حُظر {reported} من المجموعة",
+  "@adminHzrMnAlmjmwaa": {
+    "placeholders": {
+      "reported": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminHzrNhayyLaYsttya": "حظر نهائي — لا يستطيع العودة",
+  "adminTitleTmHzrAladw": "تم حظر العضو",
+  "adminSubMhzwrMn": "{reported} محظور من «{groupName}»",
+  "@adminSubMhzwrMn": {
+    "placeholders": {
+      "reported": {
+        "type": "Object"
+      },
+      "groupName": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminNqlAshrafAlmjmwaa": "نقل إشراف المجموعة",
+  "adminAkhtrAladwAldhySysbh": "اختر العضو الذي سيصبح مشرف المجموعة بدلاً منك. ستبقى عضواً فيها، ولن تعود لك صلاحيات المشرف.",
+  "adminTextLaAadaAkhrwnFy": "لا أعضاء آخرون في المجموعة بعد.",
+  "adminTitleNqlAlashrafAla": "نقل الإشراف إلى {picked}؟",
+  "@adminTitleNqlAlashrafAla": {
+    "placeholders": {
+      "picked": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminMessageSysbhMshrfBdlaMnk": "سيصبح {picked} مشرف «{groupName}» بدلاً منك، وستبقى أنت عضواً فيها بلا صلاحيات مشرف.",
+  "@adminMessageSysbhMshrfBdlaMnk": {
+    "placeholders": {
+      "picked": {
+        "type": "Object"
+      },
+      "groupName": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminConfirmLabelNamAnqlAlashraf": "نعم، انقل الإشراف",
+  "adminAntqlAshrafAlmjmwaaAla": "انتقل إشراف المجموعة إلى {picked}",
+  "@adminAntqlAshrafAlmjmwaaAla": {
+    "placeholders": {
+      "picked": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminWbqytAntAdwaFyha": "وبقيتَ أنت عضواً فيها",
+  "adminTitleTmNqlAlashraf": "تم نقل الإشراف",
+  "adminSubSarMshrf": "{picked} صار مشرف «{groupName}»",
+  "@adminSubSarMshrf": {
+    "placeholders": {
+      "picked": {
+        "type": "Object"
+      },
+      "groupName": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminTitleHdhfMjmwaaBalkaml": "حذف مجموعة «{groupName}» بالكامل؟",
+  "@adminTitleHdhfMjmwaaBalkaml": {
+    "placeholders": {
+      "groupName": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminMessageSydhhbAntmaAlaadaLlmjmwaa": "سيذهب انتماء الأعضاء للمجموعة وسلسلة المجموعة فقط، وتبقى صفحات كل عضو التي قرأها وسجلّه الشخصي محفوظة كما هي. وسيصل كل عضو إشعار بأن المشرف حذف المجموعة حتى لا يتساءل أين ذهبت.",
+  "adminConfirmLabelNamHdhfAlmjmwaa": "نعم، حذف المجموعة",
+  "adminTitleHdhftAlmjmwaa": "حُذفت المجموعة",
+  "adminSubWslAshaarLaadaBalhdhf": "وصل إشعار لأعضاء «{groupName}» ({memberCount}) بالحذف، وصفحاتهم وسجلّهم الشخصي محفوظان",
+  "@adminSubWslAshaarLaadaBalhdhf": {
+    "placeholders": {
+      "groupName": {
+        "type": "Object"
+      },
+      "memberCount": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminMessageStghadrWlnYslkWrdha": "ستغادر «{groupName}» ولن يصلك وردها، وستتوقف سلسلة المجموعة عندك. يمكنك العودة لاحقاً بكود دعوة.",
+  "@adminMessageStghadrWlnYslkWrdha": {
+    "placeholders": {
+      "groupName": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminLabelHfzAlaadadat": "حفظ الإعدادات",
+  "adminAntAdw": "أنت عضو",
+  "adminAntAlmshrf": "أنت المشرف",
+  "adminAdwa": "{privacyLabel} · {total} عضواً",
+  "@adminAdwa": {
+    "placeholders": {
+      "privacyLabel": {
+        "type": "Object"
+      },
+      "total": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminTitleHwyaAlmjmwaa": "هوية المجموعة",
+  "adminHintAlasmWalswraAwAlayqwna": "الاسم والصورة أو الأيقونة كما يراها الأعضاء ومن يبحث عن المجموعة.",
+  "adminSwraAlmjmwaaMfala": "صورة المجموعة مفعّلة",
+  "adminSwraAlmjmwaa": "صورة المجموعة",
+  "adminAlswraTzhrLlaadaWfy": "الصورة تظهر للأعضاء وفي البحث بدل الأيقونة.",
+  "adminDaSwraLlmjmwaaBdl": "ضع صورة للمجموعة بدل الأيقونة، وتظهر للأعضاء وفي البحث.",
+  "adminTghyyrAlswra": "تغيير الصورة",
+  "adminRfaSwra": "رفع صورة",
+  "adminDetailAkhtyarAlswraMnAljhaz": "اختيار الصورة من الجهاز يُفعَّل عند ربط منتقي الصور.",
+  "adminLabelAzala": "إزالة",
+  "groupIconLabel": "أيقونة المجموعة",
+  "groupColorLabel": "لون الأيقونة",
+  "adminTitleAlkhswsyaWalandmam": "الخصوصية والانضمام",
+  "adminHintAkhtrTryqaWahdaWadha": "اختر طريقة واحدة واضحة: عامة، أو خاصة بالدعوة بالكود، أو خاصة بموافقة المشرف — وأقصى عدد للأعضاء.",
+  "privacyPublicDescription": "تظهر في البحث، ويمكن لأي شخص طلب الانضمام.",
+  "privacyByCodeTitle": "خاصة — بالدعوة فقط",
+  "privacyByCodeDescription": "لا تظهر في البحث، والانضمام بكود دعوة ترسله أنت.",
+  "privacyByApprovalTitle": "خاصة — بموافقة المشرف",
+  "privacyByApprovalDescription": "لا تظهر في البحث، ويطلبون الانضمام وتوافق أنت أو ترفض.",
+  "adminAqsaAddLlaada": "أقصى عدد للأعضاء",
+  "adminUnitAdwaKhdAqsa": "عضواً كحد أقصى",
+  "adminTitleDawaAlaada": "دعوة الأعضاء",
+  "adminHintKwdAldawaAlhalyTjdydh": "كود الدعوة الحالي. تجديده يُبطل الكود القديم فوراً.",
+  "adminTitleAlandmamBalkwd": "الانضمام بالكود",
+  "adminSubAyqafhYmnaAyAndmam": "إيقافه يمنع أي انضمام جديد بالكود الحالي",
+  "adminBadAlfjr": "بعد الفجر",
+  "remindTime6am": "6 صباحًا",
+  "adminSbaha": "7 صباحًا",
+  "adminSbaha2": "8 صباحًا",
+  "dailyWirdLabel": "الورد اليومي",
+  "adminHintAddAlsfhatWmwdaAlwrd": "عدد الصفحات وموضع الورد الحالي ومواعيد التذكير لكل الأعضاء.",
+  "adminSfhatAlwrdKlYwm": "صفحات الورد كل يوم",
+  "pagesPerDaySuffix": "صفحات كل يوم",
+  "khatmahEstimate": "بهذا المعدل تُختم الختمة كاملة في نحو {khatmahDays} يوماً بإذن الله.",
+  "@khatmahEstimate": {
+    "placeholders": {
+      "khatmahDays": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminAlsfhaAltyYbdaMnha": "الصفحة التي يبدأ منها ورد اليوم",
+  "adminUnitAlaMn604": "إلى {toPage} من 604",
+  "@adminUnitAlaMn604": {
+    "placeholders": {
+      "toPage": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminWqtArsalAlwrd": "وقت إرسال الورد",
+  "adminSubTdhkyrLmnLmYnh": "تذكير لمن لم يُنهِ ورده بعد الظهر",
+  "adminSubAkhrTnbyhQblNhaya": "آخر تنبيه قبل نهاية اليوم وانكسار السلسلة",
+  "adminTitleQwaadAlmjmwaa": "قواعد المجموعة",
+  "adminHintMaHwMfalDakhl": "ما هو مفعّل داخل المجموعة لكل الأعضاء.",
+  "adminSubSfhatAdafyaMnWrd": "صفحات إضافية من ورد الغد، تُحسب بعد إنهائها",
+  "adminSubZrShjahLmnLm": "زر «شجّعه» لمن لم يُنهِ ورده بعد",
+  "adminSubHmayaSlslaAladwYwma": "حماية سلسلة العضو يوماً واحداً عند الحاجة",
+  "adminSubTbwybAltrtybDakhlAlmjmwaa": "تبويب الترتيب داخل المجموعة للأعضاء",
+  "adminTitleTlbatAlandmam": "طلبات الانضمام",
+  "adminHintMnTlbwaAlandmamAla": "من طلبوا الانضمام إلى مجموعتك وينتظرون موافقتك.",
+  "adminTextLaTlbatAndmamBantzark": "لا طلبات انضمام بانتظارك الآن.",
+  "adminTitleAlaadaWalashraf": "الأعضاء والإشراف",
+  "adminAadaAlmjmwaaWslslaKl": "أعضاء المجموعة وسلسلة كلٍّ منهم.",
+  "adminRqAdwaAlaMshrf": "رقِّ عضواً إلى مشرف يساعدك، أو أزل عضواً من المجموعة.",
+  "adminTitleTnbyhLlaada": "تنبيه للأعضاء",
+  "adminHintRsalaQsyraTslKl": "رسالة قصيرة تصل كل أعضاء المجموعة كإشعار.",
+  "adminHintMthalGhdaNbdaSwra": "مثال: غداً نبدأ سورة جديدة بإذن الله",
+  "adminLabelArsal": "إرسال",
+  "adminHintAntAdwFyHdhh": "أنت عضو في هذه المجموعة، وإعداداتها بيد مشرفها. إن غادرت لن يصلك وردها بعد اليوم.",
+  "adminSubYmknkAlawdaLahqaBkwd": "يمكنك العودة لاحقاً بكود دعوة",
+  "adminTitleAlblaghat": "البلاغات",
+  "adminHintBlaghatWsltAlykKmshrf": "بلاغات وصلت إليك كمشرف. راجع السبب والتفاصيل وتصرّف بها.",
+  "adminTextLaBlaghatBantzarkAlan": "لا بلاغات بانتظارك الآن.",
+  "adminTitleAlashrafWalmjmwaa": "الإشراف والمجموعة",
+  "adminHintAjraatLaYmknAltraja": "إجراءات لا يمكن التراجع عنها بسهولة، فكّر قبل تنفيذها.",
+  "adminSubTslymAdaraAlmjmwaaLadw": "تسليم إدارة المجموعة لعضو آخر",
+  "adminTitleHdhfAlmjmwaaBalkaml": "حذف المجموعة بالكامل",
+  "adminSubHdhfAlmjmwaaWwrdhaNhayya": "حذف المجموعة ووردها نهائياً، وسيصل إشعار لكل الأعضاء",
+  "adminAlmghadra": "المغادرة",
+  "adminSlslaYwm": "{at} · سلسلة {streak} يوم",
+  "@adminSlslaYwm": {
+    "placeholders": {
+      "at": {
+        "type": "Object"
+      },
+      "streak": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminQbwl": "قبول",
+  "adminRfd": "رفض",
+  "adminAblghAnh": "أبلغ عنه {reporter} · {at}",
+  "@adminAblghAnh": {
+    "placeholders": {
+      "reporter": {
+        "type": "Object"
+      },
+      "at": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminArslAlaAldam": "أُرسل إلى الدعم",
+  "adminLabelTjahl": "تجاهل",
+  "adminLabelThdhyr": "تحذير",
+  "adminLabelAzalaAladw": "إزالة العضو",
+  "adminLabelHzrMnAlmjmwaa": "حظر من المجموعة",
+  "adminLabelArsalAlaAldam": "إرسال إلى الدعم",
+  "adminMshrfHalya": " · مشرف حالياً",
+  "adminSlslaYwm2": "سلسلة {streak} يوم{value}",
+  "@adminSlslaYwm2": {
+    "placeholders": {
+      "streak": {
+        "type": "Object"
+      },
+      "value": {
+        "type": "Object"
+      }
+    }
+  },
+  "privacyPublicHint": "مجموعة عامة تظهر في البحث، ويمكنك تغييرها لاحقاً من إعدادات المجموعة.",
+  "privacyPublicNote": "ستظهر مجموعتك في البحث، وطلبات الانضمام تصلك للموافقة.",
+  "privacyByCodeHint": "مجموعة خاصة — الانضمام بكود دعوة فقط، ويمكنك تغييرها لاحقاً من إعدادات المجموعة.",
+  "privacyByCodeNote": "بعد الإنشاء ستحصل على كود دعوة لمشاركته مع أصدقائك.",
+  "privacyByApprovalHint": "مجموعة خاصة — الانضمام بموافقة المشرف، ويمكنك تغييرها لاحقاً من إعدادات المجموعة.",
+  "privacyByApprovalNote": "طلبات الانضمام ستصلك، وأنت توافق على من ينضم.",
+  "groupCreatedInviteSub": "«{value}» جاهزة — طلبات الانضمام ستصلك للموافقة",
+  "@groupCreatedInviteSub": {
+    "placeholders": {
+      "value": {
+        "type": "Object"
+      }
+    }
+  },
+  "groupCreatedApprovalSub": "«{value}» جاهزة — ادعُ أصدقاءك من زر المشاركة",
+  "@groupCreatedApprovalSub": {
+    "placeholders": {
+      "value": {
+        "type": "Object"
+      }
+    }
+  },
+  "groupNameExample": "مثال: رفقة الفجر",
+  "groupNameEmptyError": "اكتب اسم المجموعة أولاً.",
+  "uploadPictureInstead": "رفع صورة بدل الأيقونة",
+  "removePicture": "إزالة الصورة",
+  "dailyWirdHint": "كم صفحة يقرأ كل عضو كل يوم؟",
+  "privacyLabel": "خصوصية المجموعة",
+  "reportReasonOther": "أخرى",
+  "groupNameAhmdAlkhtyb": "أحمد الخطيب",
+  "groupFinishedAtSbaha": "6:12 صباحًا",
+  "groupNameMhmdSamr": "محمد سامر",
+  "groupFinishedAtSbaha2": "7:40 صباحًا",
+  "groupNameYwsfNasr": "يوسف ناصر",
+  "groupFinishedAtSbaha3": "9:05 صباحًا",
+  "groupNameAmrFarwq": "عمر فاروق",
+  "groupNameKhaldWlyd": "خالد وليد",
+  "groupFinishedAtZhra": "12:30 ظهرًا",
+  "groupNameBlalHsn": "بلال حسن",
+  "groupNameSamyRamy": "سامي رامي",
+  "groupFinishedAtAsra": "3:15 عصرًا",
+  "timeAm": "صباحًا",
+  "timePm": "مساءً",
+  "logFinishedWird": "أنهى {name} ورده",
+  "@logFinishedWird": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "logFinishedWirdSub": "ورد «{name}» · +{gained} نقطة",
+  "@logFinishedWirdSub": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      },
+      "gained": {
+        "type": "Object"
+      }
+    }
+  },
+  "logFinishedBid": "أنهى {name} مزايدته +{pending} صفحات",
+  "@logFinishedBid": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      },
+      "pending": {
+        "type": "Object"
+      }
+    }
+  },
+  "logFinishedBidSub": "في «{name}» · +{value} نقطة",
+  "@logFinishedBidSub": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      },
+      "value": {
+        "type": "Object"
+      }
+    }
+  },
+  "logEncouraged": "شجّع {name} {member}",
+  "@logEncouraged": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      },
+      "member": {
+        "type": "Object"
+      }
+    }
+  },
+  "logEncourageSub": "على إنهاء ورد اليوم",
+  "biddingOffInGroup": "المزايدة موقوفة",
+  "biddingOffDetail": "المزايدة موقوفة في «{name}» بقرار المشرف.",
+  "@biddingOffDetail": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "logBidPlaced": "زايد {name} +{placed} صفحات",
+  "@logBidPlaced": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      },
+      "placed": {
+        "type": "Object"
+      }
+    }
+  },
+  "logBidPlacedSub": "في «{name}»",
+  "@logBidPlacedSub": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "freezeOffInGroup": "التجميد موقوف",
+  "freezeOffDetail": "تجميد السلسلة موقوف في «{name}» بقرار المشرف.",
+  "@freezeOffDetail": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "logFreezeActivated": "فعّل {name} تجميده",
+  "@logFreezeActivated": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "logFreezeActivatedSub": "سلسلة «{name}» محمية اليوم",
+  "@logFreezeActivatedSub": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "freezeHowToEarnHtml": "كيف تحصل عليه؟",
+  "inviteCodeReadyToPaste": "كود الدعوة {inviteCode} جاهز للصق والمشاركة.",
+  "@inviteCodeReadyToPaste": {
+    "placeholders": {
+      "inviteCode": {
+        "type": "Object"
+      }
+    }
+  },
+  "inviteMessageReadyDetail": "رسالة الدعوة جاهزة — الصقها أين تريد.",
+  "logLeftGroup": "غادر {name} المجموعة",
+  "@logLeftGroup": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "encouragedTodayLabel": "شجّعته اليوم",
+  "now": "الآن",
+  "reportReasonBadName": "اسم مخالف",
+  "reportReasonAnnoyingMembers": "إزعاج الأعضاء",
+  "reportReasonRuleViolation": "مخالفة قواعد المجموعة",
+  "reportReasonInappropriateContent": "محتوى غير لائق",
+  "reportReasonSpam": "إرسال رسائل كثيرة",
+  "reportReasonImpersonation": "انتحال شخصية",
+  "reportReasonHarassingMember": "مضايقة عضو",
+  "reportReasonDisrespectingWird": "عدم احترام الورد",
+  "reportReasonHarmfulLinks": "نشر روابط ضارة",
+  "reportFormTitle": "الإبلاغ عن {name}",
+  "@reportFormTitle": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "reportFormMessage": "سيصل بلاغك إلى مشرف المجموعة بسرية، ولن يعرف {name} أنك أبلغت عنه.",
+  "@reportFormMessage": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "reportReasonLabel": "سبب البلاغ",
+  "reportReasonHint": "اختر سبب البلاغ",
+  "reportReasonRequired": "اختر سبب البلاغ أولاً",
+  "reportDetailsRequiredLabel": "تفاصيل البلاغ *",
+  "reportDetailsOptionalLabel": "تفاصيل البلاغ (اختياري)",
+  "reportDetailsHint": "اكتب ما حدث بالتفصيل…",
+  "reportDetailsOptionalHint": "اكتب ما حدث بالتفصيل… يمكنك تخطّي هذا الحقل",
+  "reportDetailsRequired": "اكتب تفاصيل البلاغ",
+  "reportSubmitLabel": "إرسال البلاغ",
+  "doneOfTotalFinished": "{doneCount}/{members} أنجزوا",
+  "@doneOfTotalFinished": {
+    "placeholders": {
+      "doneCount": {
+        "type": "Object"
+      },
+      "members": {
+        "type": "Object"
+      }
+    }
+  },
+  "rankingHiddenByAdmin": "الترتيب مخفي من مشرف المجموعة",
+  "yesterday": "أمس",
+  "older": "أقدم",
+  "groupLogSub": "كل ما حدث في «{name}»، موثّقاً بوقته — صفِّ وابحث كما تريد.",
+  "@groupLogSub": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "groupLogSearchHint": "ابحث في السجل… اسم، حدث، تعديل",
+  "logBadAltsfya": " بعد التصفية",
+  "logArdMnHdtha": "عرض {visible} من {filtered} حدثاً{value}",
+  "@logArdMnHdtha": {
+    "placeholders": {
+      "visible": {
+        "type": "Object"
+      },
+      "filtered": {
+        "type": "Object"
+      },
+      "value": {
+        "type": "Object"
+      }
+    }
+  },
+  "groupLogLoadMore": "تحميل المزيد ({remaining} حدثاً متبقياً)",
+  "@groupLogLoadMore": {
+    "placeholders": {
+      "remaining": {
+        "type": "Object"
+      }
+    }
+  },
+  "filterBids": "المزايدات",
+  "groupLogNoMatch": "لا أحداث مطابقة",
+  "groupLogEmpty": "لا أحداث بعد",
+  "groupLogNoMatchHint": "جرّب كلمة أخرى أو غيّر نوع التصفية.",
+  "groupLogEmptyHint": "كل ما يحدث في المجموعة سيُوثَّق هنا بوقته.",
+  "groupsNameKhtmaRmdan": "ختمة رمضان",
+  "groupsNameSfhaKlYwm": "صفحة كل يوم",
+  "groupsNameRfqaAlfjr": "رفقة الفجر",
+  "groupsNameKhtmaFyShhryn": "ختمة في شهرين",
+  "alreadyMember": "أنت عضو فيها أصلاً",
+  "alreadyMemberDetail": "«{name}» موجودة أصلاً في مجموعاتك.",
+  "@alreadyMemberDetail": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "logJoinedGroupDetail": "«{name}» — وردك اليوم بانتظارك في شاشة اليوم",
+  "@logJoinedGroupDetail": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "logJoinedByCodeSub": "«{name}» · بالكود {code}",
+  "@logJoinedByCodeSub": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      },
+      "code": {
+        "type": "Object"
+      }
+    }
+  },
+  "logJoinedByCodeDetail": "«{name}» — بالكود {code} — وردك اليوم بانتظارك",
+  "@logJoinedByCodeDetail": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      },
+      "code": {
+        "type": "Object"
+      }
+    }
+  },
+  "searchPublicGroupsHint": "ابحث عن مجموعة عامة…",
+  "noGroupsWithName": "لا مجموعات بهذا الاسم — جرّب كلمة أخرى",
+  "enterInviteCodeFirst": "أدخل كود الدعوة أولاً",
+  "enterInviteCodeDetail": "الكود الذي أرسله لك مشرف المجموعة.",
+  "joinByCodeHint": "أدخل الكود الذي أرسله لك مشرف المجموعة.",
+  "juzSheetHint": "اختر جزءاً لفتح أول صفحة منه.",
+  "goToPageHint": "اكتب رقم الصفحة من 1 إلى 604.",
+  "invalidPageTitle": "رقم صفحة غير صحيح",
+  "invalidPageDetail": "اكتب رقم صفحة بين 1 و604.",
+  "readerPageOf": "{pageLabel} {page} من {total}",
+  "@readerPageOf": {
+    "placeholders": {
+      "pageLabel": {
+        "type": "Object"
+      },
+      "page": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "mushafAlbqra": "البقرة",
+  "mushafAlAmran": "آل عمران",
+  "mushafAlnsa": "النساء",
+  "mushafAlmayda": "المائدة",
+  "mushafAlanaam": "الأنعام",
+  "mushafAlaaraf": "الأعراف",
+  "mushafAlanfal": "الأنفال",
+  "mushafAltwba": "التوبة",
+  "mushafYwns": "يونس",
+  "mushafHwd": "هود",
+  "mushafYwsf": "يوسف",
+  "mushafAlrad": "الرعد",
+  "mushafAbrahym": "إبراهيم",
+  "mushafAlhjr": "الحجر",
+  "mushafAlnhl": "النحل",
+  "mushafAlasra": "الإسراء",
+  "mushafAlkhf": "الكهف",
+  "mushafMrym": "مريم",
+  "mushafTh": "طه",
+  "mushafAlanbya": "الأنبياء",
+  "mushafAlhj": "الحج",
+  "mushafAlmwmnwn": "المؤمنون",
+  "mushafAlnwr": "النور",
+  "mushafAlfrqan": "الفرقان",
+  "mushafAlshara": "الشعراء",
+  "mushafAlnml": "النمل",
+  "mushafAlqss": "القصص",
+  "mushafAlankbwt": "العنكبوت",
+  "mushafAlrwm": "الروم",
+  "mushafLqman": "لقمان",
+  "mushafAlsjda": "السجدة",
+  "mushafAlahzab": "الأحزاب",
+  "mushafSba": "سبأ",
+  "mushafFatr": "فاطر",
+  "mushafYs": "يس",
+  "mushafAlsafat": "الصافات",
+  "mushafS": "ص",
+  "mushafAlzmr": "الزمر",
+  "mushafGhafr": "غافر",
+  "mushafFslt": "فصلت",
+  "mushafAlshwra": "الشورى",
+  "mushafAlzkhrf": "الزخرف",
+  "mushafAldkhan": "الدخان",
+  "mushafAljathya": "الجاثية",
+  "mushafAlahqaf": "الأحقاف",
+  "mushafMhmd": "محمد",
+  "mushafAlfth": "الفتح",
+  "mushafAlhjrat": "الحجرات",
+  "mushafQ": "ق",
+  "mushafAldharyat": "الذاريات",
+  "mushafAltwr": "الطور",
+  "mushafAlnjm": "النجم",
+  "mushafAlqmr": "القمر",
+  "mushafAlrhmn": "الرحمن",
+  "mushafAlwaqaa": "الواقعة",
+  "mushafAlhdyd": "الحديد",
+  "mushafAlmjadla": "المجادلة",
+  "mushafAlhshr": "الحشر",
+  "mushafAlmmthna": "الممتحنة",
+  "mushafAlsf": "الصف",
+  "mushafAlmnafqwn": "المنافقون",
+  "mushafAltghabn": "التغابن",
+  "mushafAltlaq": "الطلاق",
+  "mushafAlthrym": "التحريم",
+  "mushafAlmlk": "الملك",
+  "mushafAlqlm": "القلم",
+  "mushafAlhaqa": "الحاقة",
+  "mushafAlmaarj": "المعارج",
+  "mushafNwh": "نوح",
+  "mushafAljn": "الجن",
+  "mushafAlmzml": "المزمل",
+  "mushafAlmdthr": "المدثر",
+  "mushafAlqyama": "القيامة",
+  "mushafAlansan": "الإنسان",
+  "mushafAlmrslat": "المرسلات",
+  "mushafAlnba": "النبأ",
+  "mushafAlnazaat": "النازعات",
+  "mushafAbs": "عبس",
+  "mushafAltkwyr": "التكوير",
+  "mushafAlanftar": "الانفطار",
+  "mushafAlmtffyn": "المطففين",
+  "mushafAlanshqaq": "الانشقاق",
+  "mushafAlbrwj": "البروج",
+  "mushafAltarq": "الطارق",
+  "mushafAlaala": "الأعلى",
+  "mushafAlghashya": "الغاشية",
+  "mushafAlfjr": "الفجر",
+  "mushafAlbld": "البلد",
+  "mushafAlshms": "الشمس",
+  "mushafAllyl": "الليل",
+  "mushafAldha": "الضحى",
+  "mushafAlshrh": "الشرح",
+  "mushafAltyn": "التين",
+  "mushafAlalq": "العلق",
+  "mushafAlqdr": "القدر",
+  "mushafAlbyna": "البينة",
+  "mushafAlzlzla": "الزلزلة",
+  "mushafAlaadyat": "العاديات",
+  "mushafAlqaraa": "القارعة",
+  "mushafAltkathr": "التكاثر",
+  "mushafAlasr": "العصر",
+  "mushafAlhmza": "الهمزة",
+  "mushafAlfyl": "الفيل",
+  "mushafQrysh": "قريش",
+  "mushafAlmaawn": "الماعون",
+  "mushafAlkwthr": "الكوثر",
+  "mushafAlkafrwn": "الكافرون",
+  "mushafAlnsr": "النصر",
+  "mushafAlmsd": "المسد",
+  "mushafAlakhlas": "الإخلاص",
+  "mushafAlflq": "الفلق",
+  "markAllRead": "تعليم الكل كمقروء",
+  "latestFromGroups": "آخر ما وصلك من مجموعاتك.",
+  "noNotificationsTitle": "لا إشعارات بعد",
+  "noNotificationsDetail": "حين تنضم إلى مجموعة سيصلك هنا وردك وتذكيراته وأخبار رفقتك.",
+  "notifKindWrd": "ورد",
+  "notifTimeQblSaaa": "قبل ساعة",
+  "notifTitleAnhaAhmdAlkhtybWrdh": "أنهى أحمد الخطيب ورده في «رفقة الختمة»",
+  "notifTimeQblSaatyn": "قبل ساعتين",
+  "notifTitleZaydYwsfNasr4": "زايد يوسف ناصر +4 صفحات وأنهى مزايدته",
+  "notifKindSlsla": "سلسلة",
+  "notifTitleSlsltk24YwmaWrd": "سلسلتك 24 يوماً — ورد «رفقة الختمة» بانتظارك اليوم",
+  "notifKindTdhkyr": "تذكير",
+  "notifTitleTdhkyrWrdHlqaAlaayla": "تذكير: ورد «حلقة العائلة» لم يُنهَ بعد",
+  "updateCheckFailedTitle": "تعذّر التحقق من التحديث",
+  "updateCheckFailedDetail": "تحقق من اتصالك بالإنترنت وحاول مجدداً.",
+  "updateNoNotesDetail": "لا توجد تفاصيل إضافية في ملاحظات هذا الإصدار.",
+  "signedOutTitle": "تم تسجيل الخروج",
+  "signedOutDemoDetail": "نموذج تجريبي — ما زلت داخل النموذج",
+  "accountDeletedTitle": "تم حذف الحساب",
+  "accountDeletedDemoDetail": "نموذج تجريبي — لم يُحذف شيء فعلياً",
+  "pagesReadAcrossGroups": "صفحات قرأتها عبر مجموعاتك",
+  "consistencyPercentLabel": "نسبة الثبات",
+  "pagesTitle": "صفحاتك",
+  "myGroupsKhatmahTitle": "مجموعاتك وختماتها",
+  "achievementsSoFar": "إنجازاتك حتى اليوم",
+  "finishedWirdLegend": "أنهيت وردك",
+  "freezeDayLegend": "يوم تجميد",
+  "beforeStartLegend": "قبل بدايتك",
+  "badgeStreakWeekTitle": "ثبات أسبوع",
+  "badgeStreakWeekSub": "7 أيام متتالية من الورد",
+  "badgeBidTitle": "مزايدة منجزة",
+  "badgeBidSub": "زايدت وأنهيت مزايدتك",
+  "badgeKhatmahSoonTitle": "ختمة على الأبواب",
+  "badgeKhatmahSoonSub": "مجموعة تجاوزت 90% من ختمتها",
+  "badge500Title": "500 صفحة",
+  "finishedTodayMeta": "أنهيت ورد اليوم",
+  "waitingTodayMeta": "ورد اليوم بانتظارك",
+  "statsPagesTrailing": "{total} {unit} · معدّل {avg} يومياً",
+  "@statsPagesTrailing": {
+    "placeholders": {
+      "total": {
+        "type": "Object"
+      },
+      "unit": {
+        "type": "Object"
+      },
+      "avg": {
+        "type": "Object"
+      }
+    }
+  },
+  "statsTrailingSlsltkYwma": "سلسلتك {demoStreak} يوماً",
+  "@statsTrailingSlsltkYwma": {
+    "placeholders": {
+      "demoStreak": {
+        "type": "Object"
+      }
+    }
+  },
+  "statsTrailingMjmwaat": "{groups} مجموعات",
+  "@statsTrailingMjmwaat": {
+    "placeholders": {
+      "groups": {
+        "type": "Object"
+      }
+    }
+  },
+  "noStatsYet": "لا إحصائيات بعد",
+  "noStatsDetail": "حين تنضم إلى مجموعة وتبدأ وردك اليومي، ستظهر هنا صفحاتك وثباتك وتقدّم ختماتك.",
+  "statsTaadlMnAlmshfKamla": "تعادل {pct}% من المصحف كاملاً",
+  "@statsTaadlMnAlmshfKamla": {
+    "placeholders": {
+      "pct": {
+        "type": "Object"
+      }
+    }
+  },
+  "statsSfhaAlaAtmamKhtma": "{remaining} صفحة على إتمام ختمة كاملة بإذن الله",
+  "@statsSfhaAlaAtmamKhtma": {
+    "placeholders": {
+      "remaining": {
+        "type": "Object"
+      }
+    }
+  },
+  "statsSfhatYwmyaSlslaYwma": "{pagesPerDay} صفحات يومياً · سلسلة {streak} يوماً · {value}",
+  "@statsSfhatYwmyaSlslaYwma": {
+    "placeholders": {
+      "pagesPerDay": {
+        "type": "Object"
+      },
+      "streak": {
+        "type": "Object"
+      },
+      "value": {
+        "type": "Object"
+      }
+    }
+  },
+  "statsSubBaqyLkSfha": "باقي لك {value} صفحة",
+  "@statsSubBaqyLkSfha": {
+    "placeholders": {
+      "value": {
+        "type": "Object"
+      }
+    }
+  },
+  "chooseGroupSub": "تتغيّر البطاقة وسلسلة المجموعة وهذا الأسبوع والمزايدة بحسب المجموعة، وسلسلتك أنت ثابتة.",
+  "freezeBoldPoints10": "10 نقاط تجميد",
+  "freezeBold70Points": "70 نقطة",
+  "freezeBoldOneFreeze": "تجميد واحد",
+  "freezeBoldBeforeEndOfDay": "قبل نهاية اليوم",
+  "freezeBoldStreakSafe": "لا تنكسر سلسلتك",
+  "freezeBoldEachGroupAlone": "خاصة بها وحدها",
+  "updateLatestTitle": "أنت على أحدث إصدار",
+  "updateLatestSub": "إصدارك الحالي {currentVersion}، ولا يوجد تحديث أحدث حالياً.",
+  "@updateLatestSub": {
+    "placeholders": {
+      "currentVersion": {
+        "type": "Object"
+      }
+    }
+  },
+  "whatsNewScrollHint": "مرّر لقراءة الكل"
 }

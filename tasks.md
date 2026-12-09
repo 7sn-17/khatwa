@@ -627,6 +627,8 @@ a closed khatmah hands out nothing. See `docs/phase-6b-daily-backlog.md`.
 
 This phase is separate, and starts after finishing the Back End, when the product owner's design is ready.
 
+> **Status (branch `design/ui-screens`, not merged):** all screens rebuilt natively from the approved prototype on demo data; no back-end or logic-layer code changed. Live-data wiring (replacing the demo placeholder data with the real providers) is still pending, so this branch is design-only and must not ship as-is.
+
 ### Tasks
 - [ ] Receive the screen and interface design from the product owner.
 - [ ] Replace the simple temporary interfaces with the new design, screen by screen, without changing any code in the Back End or in the logic layer.

@@ -1,273 +1,210 @@
-import 'package:khatwa/core/theme/design_tokens.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Khatwa's visual world, built entirely from [KhatwaTokens].
+/// Khatwa design tokens, taken from the approved prototype
+/// (uploaded reference: IBM Plex Sans Arabic, emerald + gold).
 ///
-/// One emerald family, warm gold for the khatmah markers, IBM Plex Sans Arabic
-/// for every UI string. Navigation, layout and controls stay standard so the
-/// app disappears into the daily reading task. Both schemes are first-class.
+/// Light and dark use one unified green family. Do not add new
+/// brand colours; every surface in the app comes from here.
+class KhatwaColors {
+  KhatwaColors._();
+
+  static const Color emerald = Color(0xFF0E5A4F);
+  static const Color hero = Color(0xFF0E4F45);
+  static const Color heroDeep = Color(0xFF0A3A33);
+  static const Color gold = Color(0xFFC08A2E);
+  static const Color goldSoft = Color(0xFFF6E9CC);
+  static const Color goldText = Color(0xFF7A5412);
+  static const Color goldTextDark = Color(0xFFF0CF86);
+  static const Color goldSoftDark = Color(0xFF3A2E12);
+  static const Color lightBackground = Color(0xFFF1F5F3);
+  static const Color lightCard = Colors.white;
+  static const Color darkBackground = Color(0xFF0B1513);
+  static const Color darkCard = Color(0xFF142520);
+  static const Color darkSurface = Color(0xFF1B2E29);
+  static const Color lightMuted = Color(0xFF66766F);
+  static const Color darkMuted = Color(0xFF93A8A0);
+  static const Color lightInk = Color(0xFF12211F);
+  static const Color darkInk = Color(0xFFE7F0EC);
+  static const Color lightLine = Color(0xFFE0E8E4);
+  static const Color darkLine = Color(0xFF22372F);
+  static const Color lightSoft = Color(0xFFE2EFEA);
+  static const Color darkSoft = Color(0xFF1B332B);
+
+  /// Emerald in dark mode (HTML dark --pri).
+  static const Color emeraldDark = Color(0xFF4CC5A5);
+
+  /// Freeze: dot blue and the count-badge deep blue.
+  static const Color freezeBlue = Color(0xFF4A90C2);
+  static const Color freezeDeep = Color(0xFF0369A1);
+  static const Color danger = Color(0xFFC4443B);
+  static const Color info = Color(0xFF2E7CC0);
+  static const Color warning = Color(0xFFE08A00);
+  static const Color success = Color(0xFF1E8E5A);
+
+  /// Bright success green for dark mode (HTML dark accent
+  /// `#4ade9e`): success *text and icons* on a dark surface must
+  /// use this, never `#1E8E5A`, which is nearly invisible on
+  /// `#142520` / `#1B332B`. Filled success dots keep `success`.
+  static const Color successBright = Color(0xFF4ADE9E);
+}
+
+/// Theme mode controller.
+///
+/// The sun/moon switch on the Settings screen toggles this notifier.
+/// The theme changes instantly in the same moment the knob slides:
+/// no fill/circle-expand animation, no segmented day/night control.
+///
+/// When applying this package, wire this notifier to the repo's own
+/// theme provider if one exists; otherwise use it as-is from main().
+class ThemeModeNotifier extends ValueNotifier<ThemeMode> {
+  ThemeModeNotifier() : super(ThemeMode.light);
+
+  bool get isDark => value == ThemeMode.dark;
+
+  void toggle() {
+    value = isDark ? ThemeMode.light : ThemeMode.dark;
+  }
+
+  void setDark(bool dark) {
+    value = dark ? ThemeMode.dark : ThemeMode.light;
+  }
+}
+
 class AppTheme {
   AppTheme._();
 
-  /// Backwards-compatible alias for the card radius. Prefer
-  /// `KhatwaRadii.card`; older screens still read this.
-  static const double radius = KhatwaRadii.card;
+  static const String fontFamily = 'IBM Plex Sans Arabic';
 
-  /// The light theme (daytime).
-  static ThemeData get light => _build(KhatwaTokens.light);
+  static ThemeData get lightTheme => _build(
+    brightness: Brightness.light,
+    background: KhatwaColors.lightBackground,
+    card: KhatwaColors.lightCard,
+    onCard: KhatwaColors.lightInk,
+    muted: KhatwaColors.lightMuted,
+  );
 
-  /// The dark theme (evening reading).
-  static ThemeData get dark => _build(KhatwaTokens.dark);
+  static ThemeData get darkTheme => _build(
+    brightness: Brightness.dark,
+    background: KhatwaColors.darkBackground,
+    card: KhatwaColors.darkCard,
+    onCard: KhatwaColors.darkInk,
+    muted: KhatwaColors.darkMuted,
+  );
 
-  static ThemeData _build(KhatwaTokens t) {
-    final scheme = _scheme(t);
-    final radius = BorderRadius.circular(KhatwaRadii.button);
+  /// Aliases matching the repo's previous API (`AppTheme.light` /
+  /// `AppTheme.dark`, used by `lib/app.dart`).
+  static ThemeData get light => lightTheme;
 
+  static ThemeData get dark => darkTheme;
+
+  static ThemeData _build({
+    required Brightness brightness,
+    required Color background,
+    required Color card,
+    required Color onCard,
+    required Color muted,
+  }) {
+    final colorScheme = ColorScheme.fromSeed(
+      seedColor: KhatwaColors.emerald,
+      brightness: brightness,
+      primary: KhatwaColors.emerald,
+      secondary: KhatwaColors.gold,
+      surface: card,
+    );
     return ThemeData(
       useMaterial3: true,
-      brightness: t.isDark ? Brightness.dark : Brightness.light,
-      colorScheme: scheme,
-      // Every string in the app is Arabic UI text.
-      fontFamily: KhatwaText.family,
-      scaffoldBackgroundColor: t.bg,
-      canvasColor: t.bg,
-      extensions: <ThemeExtension<dynamic>>[t],
+      brightness: brightness,
+      colorScheme: colorScheme,
+      scaffoldBackgroundColor: background,
+      fontFamily: fontFamily,
       appBarTheme: AppBarTheme(
-        backgroundColor: t.bg,
-        foregroundColor: t.ink,
-        surfaceTintColor: Colors.transparent,
+        backgroundColor: background,
+        foregroundColor: onCard,
         elevation: 0,
         scrolledUnderElevation: 0,
-        centerTitle: false,
+        centerTitle: true,
         titleTextStyle: TextStyle(
-          fontFamily: KhatwaText.family,
-          fontSize: 19,
+          fontFamily: fontFamily,
+          fontSize: 18,
           fontWeight: FontWeight.w700,
-          color: t.ink,
+          color: onCard,
         ),
-        iconTheme: IconThemeData(color: t.ink, size: 22),
       ),
-      dividerTheme: DividerThemeData(color: t.line, thickness: 1, space: 1),
       cardTheme: CardThemeData(
-        color: t.card,
+        color: card,
         elevation: 0,
-        margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(KhatwaRadii.card),
-          side: BorderSide(color: t.line),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       ),
-      dialogTheme: DialogThemeData(
-        backgroundColor: t.card,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(KhatwaRadii.card),
-          side: BorderSide(color: t.line),
-        ),
-        // Plain sizes on purpose: the theme is built before ScreenUtilInit
-        // exists (bootstrap error screens, tests).
-        titleTextStyle: TextStyle(
-          fontFamily: KhatwaText.family,
-          fontSize: 19,
+      // Calm motion everywhere: no pop/bounce, no flash on tab switch.
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: FadeUpwardsPageTransitionsBuilder(),
+          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+        },
+      ),
+      textTheme: TextTheme(
+        titleLarge: TextStyle(
+          fontFamily: fontFamily,
+          fontSize: 20,
           fontWeight: FontWeight.w700,
-          color: t.ink,
+          color: onCard,
         ),
-        contentTextStyle: TextStyle(
-          fontFamily: KhatwaText.family,
-          fontSize: 13.5,
-          color: t.muted,
-          height: 1.6,
-        ),
-      ),
-      bottomSheetTheme: BottomSheetThemeData(
-        backgroundColor: t.card,
-        surfaceTintColor: Colors.transparent,
-        showDragHandle: true,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(
-            top: Radius.circular(KhatwaRadii.panel),
-          ),
-        ),
-      ),
-      // Flat emerald primary — no gradient, per the final prototype rules.
-      filledButtonTheme: FilledButtonThemeData(
-        style: ButtonStyle(
-          minimumSize: const WidgetStatePropertyAll<Size>(Size(48, 48)),
-          backgroundColor: WidgetStatePropertyAll<Color>(t.pri),
-          foregroundColor: WidgetStatePropertyAll<Color>(scheme.onPrimary),
-          textStyle: const WidgetStatePropertyAll<TextStyle>(
-            TextStyle(
-              fontFamily: KhatwaText.family,
-              fontSize: 14.5,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          shape: WidgetStatePropertyAll<OutlinedBorder>(
-            RoundedRectangleBorder(borderRadius: radius),
-          ),
-        ),
-      ),
-      outlinedButtonTheme: OutlinedButtonThemeData(
-        style: ButtonStyle(
-          minimumSize: const WidgetStatePropertyAll<Size>(Size(48, 48)),
-          backgroundColor: WidgetStatePropertyAll<Color>(t.card),
-          foregroundColor: WidgetStatePropertyAll<Color>(t.ink),
-          side: WidgetStatePropertyAll<BorderSide>(BorderSide(color: t.line)),
-          textStyle: const WidgetStatePropertyAll<TextStyle>(
-            TextStyle(
-              fontFamily: KhatwaText.family,
-              fontSize: 14.5,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          shape: WidgetStatePropertyAll<OutlinedBorder>(
-            RoundedRectangleBorder(borderRadius: radius),
-          ),
-        ),
-      ),
-      textButtonTheme: TextButtonThemeData(
-        style: ButtonStyle(
-          minimumSize: const WidgetStatePropertyAll<Size>(Size(44, 44)),
-          foregroundColor: WidgetStatePropertyAll<Color>(t.pri),
-          textStyle: const WidgetStatePropertyAll<TextStyle>(
-            TextStyle(
-              fontFamily: KhatwaText.family,
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-      ),
-      // The soft emerald chip group (privacy options, filters).
-      chipTheme: ChipThemeData(
-        backgroundColor: t.soft,
-        selectedColor: t.pri,
-        side: BorderSide.none,
-        labelStyle: TextStyle(
-          fontFamily: KhatwaText.family,
-          fontSize: 13,
-          fontWeight: FontWeight.w600,
-          color: t.pri,
-        ),
-        secondaryLabelStyle: TextStyle(
-          fontFamily: KhatwaText.family,
-          fontSize: 13,
+        titleMedium: TextStyle(
+          fontFamily: fontFamily,
+          fontSize: 16,
           fontWeight: FontWeight.w700,
-          color: scheme.onPrimary,
+          color: onCard,
         ),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(KhatwaRadii.chip),
+        bodyLarge: TextStyle(
+          fontFamily: fontFamily,
+          fontSize: 15,
+          color: onCard,
+        ),
+        bodyMedium: TextStyle(
+          fontFamily: fontFamily,
+          fontSize: 14,
+          color: onCard,
+        ),
+        bodySmall: TextStyle(
+          fontFamily: fontFamily,
+          fontSize: 12,
+          color: muted,
+        ),
+        labelLarge: TextStyle(
+          fontFamily: fontFamily,
+          fontSize: 14,
+          fontWeight: FontWeight.w700,
+          color: onCard,
+        ),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: KhatwaColors.gold,
+          foregroundColor: Colors.white,
+          minimumSize: const Size.fromHeight(52),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          textStyle: const TextStyle(
+            fontFamily: fontFamily,
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+          ),
         ),
       ),
       switchTheme: SwitchThemeData(
-        thumbColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) return Colors.white;
-          return t.isDark ? const Color(0xFF6E847C) : Colors.white;
-        }),
-        trackColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) return t.pri;
-          return t.line;
-        }),
-        trackOutlineColor: const WidgetStatePropertyAll<Color>(
-          Colors.transparent,
+        thumbColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? KhatwaColors.gold
+              : Colors.white,
+        ),
+        trackColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? KhatwaColors.emerald
+              : const Color(0xFFC9D4CF),
         ),
       ),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: t.soft,
-        hintStyle: TextStyle(
-          fontFamily: KhatwaText.family,
-          color: t.muted,
-          fontSize: 13,
-        ),
-        labelStyle: TextStyle(
-          fontFamily: KhatwaText.family,
-          color: t.muted,
-          fontSize: 13,
-        ),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 14,
-        ),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(KhatwaRadii.button),
-          borderSide: BorderSide.none,
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(KhatwaRadii.button),
-          borderSide: BorderSide.none,
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(KhatwaRadii.button),
-          borderSide: BorderSide(color: t.pri, width: 1.5),
-        ),
-      ),
-      listTileTheme: ListTileThemeData(
-        minVerticalPadding: 12,
-        iconColor: t.pri,
-        textColor: t.ink,
-      ),
-      snackBarTheme: SnackBarThemeData(
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: t.ink,
-        contentTextStyle: TextStyle(
-          fontFamily: KhatwaText.family,
-          color: t.bg,
-          fontSize: 13,
-        ),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(KhatwaRadii.button),
-        ),
-      ),
-      progressIndicatorTheme: ProgressIndicatorThemeData(
-        color: t.pri,
-        linearTrackColor: t.line,
-      ),
-      splashFactory: InkSparkle.splashFactory,
-    );
-  }
-
-  /// Maps the token set onto a Material [ColorScheme].
-  ///
-  /// The bright dark-mode emerald takes the prototype's own dark ink
-  /// (`#07332B`), which keeps white-on-green contrast honest in dark mode.
-  static ColorScheme _scheme(KhatwaTokens t) {
-    final onPrimary = t.isDark ? const Color(0xFF07332B) : Colors.white;
-    const goldInk = Color(0xFF3D2C05);
-    return ColorScheme(
-      brightness: t.isDark ? Brightness.dark : Brightness.light,
-      primary: t.pri,
-      onPrimary: onPrimary,
-      primaryContainer: t.card2,
-      onPrimaryContainer: t.isDark ? t.ink : t.pri,
-      secondary: t.gold,
-      onSecondary: goldInk,
-      secondaryContainer: t.goldSoft,
-      onSecondaryContainer: t.goldText,
-      tertiary: t.gold,
-      onTertiary: t.isDark ? const Color(0xFF231A05) : goldInk,
-      tertiaryContainer: t.goldSoft,
-      onTertiaryContainer: t.goldText,
-      error: t.danger,
-      onError: Colors.white,
-      errorContainer: t.sicRoseBg,
-      onErrorContainer: t.sicRoseFg,
-      surface: t.bg,
-      onSurface: t.ink,
-      onSurfaceVariant: t.muted,
-      surfaceContainerLowest: t.isDark ? t.bg : t.card,
-      surfaceContainerLow: t.card,
-      surfaceContainer: t.card,
-      surfaceContainerHigh: t.card2,
-      surfaceContainerHighest: t.soft,
-      outline: t.line,
-      outlineVariant: t.line,
-      shadow: t.shadow,
-      scrim: const Color(0x99000000),
-      inverseSurface: t.ink,
-      onInverseSurface: t.bg,
-      inversePrimary: t.gold2,
     );
   }
 }
