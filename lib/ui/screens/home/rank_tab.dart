@@ -21,7 +21,7 @@ class _RankTabState extends ConsumerState<RankTab> {
   String _scope = 'general';
   String _period = 'اليوم';
 
-  List<DemoMember> _ranked(demo) {
+  List<DemoMember> _ranked(DemoState demo) {
     final list = demo.members.toList()
       ..sort((a, b) {
         if (a.done != b.done) return a.done ? -1 : 1;

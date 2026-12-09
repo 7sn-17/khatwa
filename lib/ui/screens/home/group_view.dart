@@ -320,7 +320,7 @@ class _GroupViewState extends ConsumerState<GroupView> {
     );
   }
 
-  List<DemoMember> _ranked(demo) {
+  List<DemoMember> _ranked(DemoState demo) {
     final list = demo.members.toList()
       ..sort((a, b) {
         if (a.done != b.done) return a.done ? -1 : 1;

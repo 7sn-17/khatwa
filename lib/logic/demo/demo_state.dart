@@ -521,10 +521,14 @@ class DemoController extends _$DemoController {
     selectedGroupId: 1,
   );
 
+  /// Rebuilds listeners after a mutation (same data, new version).
+  // ignore: cascade_invocations
+  void _emit() => state = state.bump();
+
   /// Selects the group shown on Today.
   void selectGroup(int id) {
     state.selectedGroupId = id;
-    state = state.bump();
+    _emit();
   }
 
   /// Switches the group shown on Today to the next unfinished one.
@@ -545,7 +549,7 @@ class DemoController extends _$DemoController {
       group.freezePts -= 70;
       group.freeze += 1;
     }
-    state = state.bump();
+    _emit();
   }
 
   /// Undoes today's finish.
@@ -560,7 +564,7 @@ class DemoController extends _$DemoController {
     group.doneCount = (group.doneCount - 1).clamp(0, group.members);
     group.bidAwarded = 0;
     state.streak = (state.streak - 1).clamp(0, 9999);
-    state = state.bump();
+    _emit();
   }
 
   /// Sets the bid for a group.
@@ -568,7 +572,7 @@ class DemoController extends _$DemoController {
     final group = _group(id);
     if (group == null) return;
     group.bid = pages.clamp(1, 20);
-    state = state.bump();
+    _emit();
   }
 
   /// Marks the bid as finished.
@@ -578,13 +582,13 @@ class DemoController extends _$DemoController {
     state.pointsToday += group.pendingBid * 10;
     state.pagesRead += group.pendingBid;
     group.bidAwarded = group.bid;
-    state = state.bump();
+    _emit();
   }
 
   /// Encourages a member.
   void encourage(String name) {
     state.encouraged.add(name);
-    state = state.bump();
+    _emit();
   }
 
   /// Marks every notification read.
@@ -592,14 +596,14 @@ class DemoController extends _$DemoController {
     for (final notification in state.notifications) {
       notification.unread = false;
     }
-    state = state.bump();
+    _emit();
   }
 
   /// Marks one notification read.
   void readNotification(int index) {
     if (index < 0 || index >= state.notifications.length) return;
     state.notifications[index].unread = false;
-    state = state.bump();
+    _emit();
   }
 
   /// Joins a public group.
@@ -625,9 +629,9 @@ class DemoController extends _$DemoController {
           public: true,
           week: const <String>['none', 'none', 'none', 'none', 'none', 'none'],
         ),
-      );
-    state.selectedGroupId = id;
-    state = state.bump();
+      )
+      ..selectedGroupId = id;
+    _emit();
   }
 
   /// Creates a group and selects it.
@@ -660,7 +664,7 @@ class DemoController extends _$DemoController {
         ),
       )
       ..selectedGroupId = id;
-    state = state.bump();
+    _emit();
   }
 
   /// Leaves a group.
@@ -669,20 +673,20 @@ class DemoController extends _$DemoController {
     if (state.selectedGroupId == id && state.groups.isNotEmpty) {
       state.selectedGroupId = state.groups.first.id;
     }
-    state = state.bump();
+    _emit();
   }
 
   /// Sets who sees my progress.
   void setPrivacy(String value) {
     state.privacy = value;
-    state = state.bump();
+    _emit();
   }
 
   /// Remembers the last page opened in the mushaf.
   void setLastRead(String surah, int page) {
     state.lastReadSurah = surah;
     state.lastReadPage = page;
-    state = state.bump();
+    _emit();
   }
 
   DemoGroup? _group(int id) {
