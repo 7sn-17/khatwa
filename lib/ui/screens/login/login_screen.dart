@@ -1,4 +1,6 @@
+// ignore_for_file: lines_longer_than_80_chars, require_trailing_commas, prefer_const_constructors, sort_child_properties_last, prefer_const_literals_to_create_immutables
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -8,16 +10,11 @@ import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Sign-in: the app's first frame, built from the approved design system.
-///
-/// The prototype starts on the Today screen and therefore has no login, so
-/// this screen is designed in the same language rather than invented: the deep
-/// emerald hero of the wird card, the gold accent that marks the khatmah, the
-/// `18–20` card radius and IBM Plex Sans Arabic. Behaviour is unchanged from
-/// PRD §5.1 — one Google button, and the session listener below leaves as soon
-/// as a session exists (including a restored one on cold start).
+/// Sign-in, in the approved language: the emerald hero, the gold rule, and the
+/// official Google button. The prototype starts on اليوم and has no login, so
+/// this screen is designed from the same tokens rather than invented.
 class LoginScreen extends ConsumerStatefulWidget {
-  /// Creates a [LoginScreen].
+  /// Creates the sign-in screen.
   const LoginScreen({super.key});
 
   @override
@@ -33,9 +30,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final l10n = AppLocalizations.of(context);
     final t = KhatwaTokens.of(context);
 
-    // Once a session exists (including a restored one on cold start), leave.
     ref.listen(accountUserProvider, (previous, next) {
-      if (next != null) context.go('/groups');
+      if (next != null) context.go('/');
     });
 
     return Scaffold(
@@ -43,26 +39,24 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       body: DecoratedBox(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
-            begin: AlignmentDirectional.topCenter,
-            end: AlignmentDirectional.bottomCenter,
-            colors: <Color>[Color(0xFF12594E), Color(0xFF0B3F38)],
+            begin: AlignmentDirectional.topStart,
+            end: AlignmentDirectional.bottomEnd,
+            colors: <Color>[Color(0xFF0E4F45), Color(0xFF0A3A33)],
           ),
         ),
         child: Stack(
           children: <Widget>[
-            // A soft gold glow, so the emerald never reads flat.
-            Positioned(
-              top: -120.h,
-              left: -80.w,
-              right: -80.w,
-              child: IgnorePointer(
-                child: Container(
-                  height: 380.h,
-                  decoration: const BoxDecoration(
-                    gradient: RadialGradient(
-                      colors: <Color>[Color(0x33E7C26E), Color(0x00E7C26E)],
-                      stops: <double>[0, 1],
-                    ),
+            PositionedDirectional(
+              end: -44.w,
+              top: -44.w,
+              child: Container(
+                width: 150.w,
+                height: 150.w,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.06),
+                    width: 26.w,
                   ),
                 ),
               ),
@@ -79,7 +73,24 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: <Widget>[
-                        _BrandMark(tokens: t),
+                        Container(
+                          padding: EdgeInsets.all(3.w),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(30.r),
+                            border: Border.all(
+                              color: t.gold2.withValues(alpha: 0.55),
+                            ),
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(27.r),
+                            child: Image.asset(
+                              'assets/icon/app_icon.png',
+                              width: 104.w,
+                              height: 104.w,
+                              fit: BoxFit.cover,
+                            ),
+                          ),
+                        ),
                         SizedBox(height: 26.h),
                         Text(
                           l10n.appTitle,
@@ -88,7 +99,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             fontWeight: FontWeight.w800,
                             color: Colors.white,
                             height: 1.05,
-                            letterSpacing: 0.5,
                           ),
                         ),
                         SizedBox(height: 10.h),
@@ -97,8 +107,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 13.5.sp,
-                            color: const Color(0xCCE9F3EF),
-                            height: 1.6,
+                            color: const Color(0xFFCFE6DA),
+                            height: 1.7,
                           ),
                         ),
                         SizedBox(height: 18.h),
@@ -108,7 +118,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           busy: _busy,
                           onPressed: _busy ? null : () => unawaited(_signIn()),
                           label: l10n.loginWithGoogle,
-                          tokens: t,
                         ),
                         if (_error != null) ...<Widget>[
                           SizedBox(height: 16.h),
@@ -128,11 +137,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 11.5.sp,
-                            color: const Color(0x99E9F3EF),
-                            height: 1.6,
+                            color: const Color(0x99CFE6DA),
+                            height: 1.7,
                           ),
                         ),
-                        SizedBox(height: 12.h),
                       ],
                     ),
                   ),
@@ -151,9 +159,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       _error = null;
     });
     try {
-      // Native Google picker. Navigation happens through the accountUser
-      // listener above once the Supabase session exists; a dismissed picker
-      // returns false and simply re-enables the button.
       await ref.read(authRepositoryProvider).signInWithGoogle();
     } on Object {
       if (mounted) {
@@ -165,41 +170,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 }
 
-/// The app icon in a rounded plaque with a gold hairline.
-class _BrandMark extends StatelessWidget {
-  const _BrandMark({required this.tokens});
-
-  final KhatwaTokens tokens;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.all(3.w),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(30.r),
-        border: Border.all(color: tokens.gold2.withValues(alpha: 0.55)),
-        boxShadow: <BoxShadow>[
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.22),
-            blurRadius: 26,
-            offset: const Offset(0, 12),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(27.r),
-        child: Image.asset(
-          'assets/icon/app_icon.png',
-          width: 104.w,
-          height: 104.w,
-          fit: BoxFit.cover,
-        ),
-      ),
-    );
-  }
-}
-
-/// The gold hairlines with a diamond, echoing the design's ornaments.
 class _GoldRule extends StatelessWidget {
   const _GoldRule();
 
@@ -213,7 +183,7 @@ class _GoldRule extends StatelessWidget {
         Padding(
           padding: EdgeInsets.symmetric(horizontal: 8.w),
           child: Transform.rotate(
-            angle: 0.785398, // 45°, a diamond rather than a dot.
+            angle: math.pi / 4,
             child: Container(
               width: 6.w,
               height: 6.w,
@@ -227,79 +197,128 @@ class _GoldRule extends StatelessWidget {
   }
 }
 
-/// The one action: gold on emerald, with a quiet white "G" plaque.
+/// The official Google button: white surface, hairline, the four-colour G and
+/// the label. The mark is drawn from the brand's own vector paths.
 class _GoogleButton extends StatelessWidget {
   const _GoogleButton({
     required this.busy,
     required this.onPressed,
     required this.label,
-    required this.tokens,
   });
 
   final bool busy;
   final VoidCallback? onPressed;
   final String label;
-  final KhatwaTokens tokens;
 
   @override
   Widget build(BuildContext context) {
-    final dark = tokens.isDark;
+    final t = KhatwaTokens.of(context);
     return SizedBox(
       width: double.infinity,
       height: 56.h,
-      child: FilledButton(
-        onPressed: onPressed,
-        style: FilledButton.styleFrom(
-          backgroundColor: tokens.gold,
-          foregroundColor: const Color(0xFF231A05),
-          disabledBackgroundColor: tokens.gold.withValues(alpha: 0.5),
-          elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(KhatwaRadii.button.r),
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14.r),
+        child: InkWell(
+          onTap: onPressed,
+          borderRadius: BorderRadius.circular(14.r),
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14.r),
+              border: Border.all(color: t.line),
+            ),
+            child: Center(
+              child: busy
+                  ? SizedBox(
+                      width: 20.w,
+                      height: 20.w,
+                      child: const CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        CustomPaint(
+                          size: Size.square(22.w),
+                          painter: _GoogleGPainter(),
+                        ),
+                        SizedBox(width: 12.w),
+                        Text(
+                          label,
+                          style: TextStyle(
+                            fontSize: 15.sp,
+                            fontWeight: FontWeight.w600,
+                            color: const Color(0xFF1F1F1F),
+                          ),
+                        ),
+                      ],
+                    ),
+            ),
           ),
         ),
-        child: busy
-            ? SizedBox(
-                width: 20.w,
-                height: 20.w,
-                child: const CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: Color(0xFF231A05),
-                ),
-              )
-            : Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: <Widget>[
-                  Container(
-                    width: 26.w,
-                    height: 26.w,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: dark ? const Color(0xFFF6F9F7) : Colors.white,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Text(
-                      'G',
-                      style: TextStyle(
-                        fontSize: 14.sp,
-                        fontWeight: FontWeight.w800,
-                        color: const Color(0xFF0E5A4F),
-                        height: 1,
-                      ),
-                    ),
-                  ),
-                  SizedBox(width: 10.w),
-                  Text(
-                    label,
-                    style: TextStyle(
-                      fontSize: 15.sp,
-                      fontWeight: FontWeight.w700,
-                      color: const Color(0xFF231A05),
-                    ),
-                  ),
-                ],
-              ),
       ),
     );
   }
+}
+
+/// The Google "G", from the brand's official 48×48 vector paths.
+class _GoogleGPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final scale = size.width / 48;
+    canvas.save();
+    canvas.scale(scale);
+
+    final blue = Path()
+      ..moveTo(45.12, 24.5)
+      ..cubicTo(45.12, 22.94, 44.98, 21.44, 44.72, 20)
+      ..lineTo(24, 20)
+      ..lineTo(24, 28.51)
+      ..lineTo(35.84, 28.51)
+      ..cubicTo(35.33, 31.26, 33.78, 33.59, 31.45, 35.15)
+      ..lineTo(31.45, 40.67)
+      ..lineTo(38.56, 40.67)
+      ..cubicTo(42.6, 36.44, 45.12, 30.86, 45.12, 24.5)
+      ..close();
+
+    final green = Path()
+      ..moveTo(24, 46)
+      ..cubicTo(29.94, 46, 34.92, 44.03, 38.56, 40.67)
+      ..lineTo(31.45, 35.15)
+      ..cubicTo(29.48, 36.47, 26.96, 37.25, 24, 37.25)
+      ..cubicTo(18.27, 37.25, 13.42, 33.38, 11.69, 28.18)
+      ..lineTo(4.34, 28.18)
+      ..lineTo(4.34, 33.88)
+      ..cubicTo(7.96, 41.07, 15.4, 46, 24, 46)
+      ..close();
+
+    final yellow = Path()
+      ..moveTo(11.69, 28.18)
+      ..cubicTo(11.25, 26.86, 11, 25.45, 11, 24)
+      ..cubicTo(11, 22.55, 11.25, 21.14, 11.69, 19.82)
+      ..lineTo(11.69, 14.12)
+      ..lineTo(4.34, 14.12)
+      ..cubicTo(2.85, 17.09, 2, 20.45, 2, 24)
+      ..cubicTo(2, 27.55, 2.85, 30.91, 4.34, 33.88)
+      ..close();
+
+    final red = Path()
+      ..moveTo(24, 10.75)
+      ..cubicTo(27.23, 10.75, 30.13, 11.86, 32.41, 14.04)
+      ..lineTo(38.72, 7.73)
+      ..cubicTo(34.91, 4.18, 29.93, 2, 24, 2)
+      ..cubicTo(15.4, 2, 7.96, 6.93, 4.34, 14.12)
+      ..lineTo(11.69, 19.82)
+      ..cubicTo(13.42, 14.62, 18.27, 10.75, 24, 10.75)
+      ..close();
+
+    canvas
+      ..drawPath(blue, Paint()..color = const Color(0xFF4285F4))
+      ..drawPath(green, Paint()..color = const Color(0xFF34A853))
+      ..drawPath(yellow, Paint()..color = const Color(0xFFFBBC05))
+      ..drawPath(red, Paint()..color = const Color(0xFFEA4335));
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_GoogleGPainter oldDelegate) => false;
 }

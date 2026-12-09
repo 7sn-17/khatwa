@@ -4,6 +4,8 @@
 // single Lucide font is vendored at assets/fonts/lucide/lucide.ttf (ISC; see
 // the LICENSE beside it) and each glyph is addressed by its published
 // codepoint. Re-run the generator to expose another icon.
+library;
+
 import 'package:material_ui/material_ui.dart';
 
 /// Lucide icon glyphs used by the approved design.
@@ -13,20 +15,17 @@ abstract final class Lu {
   /// The vendored Lucide font family.
   static const String fontFamily = 'Lucide';
 
-  /// `chevron-left`.
-  static const IconData chevronLeft = IconData(0xe06e, fontFamily: fontFamily);
+  /// `arrow-left`.
+  static const IconData arrowLeft = IconData(0xe048, fontFamily: fontFamily);
 
-  /// `chevron-right`.
-  static const IconData chevronRight = IconData(0xe06f, fontFamily: fontFamily);
+  /// `award`.
+  static const IconData award = IconData(0xe04f, fontFamily: fontFamily);
 
-  /// `refresh-cw`.
-  static const IconData refreshCw = IconData(0xe145, fontFamily: fontFamily);
+  /// `badge-check`.
+  static const IconData badgeCheck = IconData(0xe241, fontFamily: fontFamily);
 
-  /// `log-out`.
-  static const IconData logOut = IconData(0xe10e, fontFamily: fontFamily);
-
-  /// `trash-2`.
-  static const IconData trash2 = IconData(0xe18e, fontFamily: fontFamily);
+  /// `ban`.
+  static const IconData ban = IconData(0xe051, fontFamily: fontFamily);
 
   /// `bell`.
   static const IconData bell = IconData(0xe059, fontFamily: fontFamily);
@@ -34,86 +33,50 @@ abstract final class Lu {
   /// `bell-ring`.
   static const IconData bellRing = IconData(0xe224, fontFamily: fontFamily);
 
-  /// `shield`.
-  static const IconData shield = IconData(0xe158, fontFamily: fontFamily);
+  /// `bird`.
+  static const IconData bird = IconData(0xe3c5, fontFamily: fontFamily);
 
-  /// `shield-check`.
-  static const IconData shieldCheck = IconData(0xe1ff, fontFamily: fontFamily);
-
-  /// `trending-up`.
-  static const IconData trendingUp = IconData(0xe191, fontFamily: fontFamily);
-
-  /// `info`.
-  static const IconData info = IconData(0xe0f9, fontFamily: fontFamily);
-
-  /// `share-2`.
-  static const IconData share2 = IconData(0xe156, fontFamily: fontFamily);
-
-  /// `sun`.
-  static const IconData sun = IconData(0xe178, fontFamily: fontFamily);
-
-  /// `moon`.
-  static const IconData moon = IconData(0xe11e, fontFamily: fontFamily);
-
-  /// `flame`.
-  static const IconData flame = IconData(0xe0d2, fontFamily: fontFamily);
-
-  /// `plus`.
-  static const IconData plus = IconData(0xe13d, fontFamily: fontFamily);
-
-  /// `key`.
-  static const IconData key = IconData(0xe0fd, fontFamily: fontFamily);
-
-  /// `search`.
-  static const IconData search = IconData(0xe151, fontFamily: fontFamily);
-
-  /// `triangle-alert`.
-  static const IconData triangleAlert = IconData(
-    0xe193,
-    fontFamily: fontFamily,
-  );
-
-  /// `circle-check`.
-  static const IconData circleCheck = IconData(0xe226, fontFamily: fontFamily);
-
-  /// `x`.
-  static const IconData x = IconData(0xe1b2, fontFamily: fontFamily);
-
-  /// `sparkles`.
-  static const IconData sparkles = IconData(0xe412, fontFamily: fontFamily);
-
-  /// `crown`.
-  static const IconData crown = IconData(0xe1d6, fontFamily: fontFamily);
-
-  /// `medal`.
-  static const IconData medal = IconData(0xe36f, fontFamily: fontFamily);
-
-  /// `trophy`.
-  static const IconData trophy = IconData(0xe373, fontFamily: fontFamily);
-
-  /// `pencil`.
-  static const IconData pencil = IconData(0xe1f9, fontFamily: fontFamily);
-
-  /// `users`.
-  static const IconData users = IconData(0xe1a4, fontFamily: fontFamily);
+  /// `book-marked`.
+  static const IconData bookMarked = IconData(0xe3f1, fontFamily: fontFamily);
 
   /// `book-open`.
   static const IconData bookOpen = IconData(0xe05f, fontFamily: fontFamily);
 
-  /// `house`.
-  static const IconData house = IconData(0xe0f5, fontFamily: fontFamily);
+  /// `bookmark`.
+  static const IconData bookmark = IconData(0xe060, fontFamily: fontFamily);
 
   /// `calendar`.
   static const IconData calendar = IconData(0xe063, fontFamily: fontFamily);
 
+  /// `camera`.
+  static const IconData camera = IconData(0xe064, fontFamily: fontFamily);
+
+  /// `chart-column`.
+  static const IconData chartColumn = IconData(0xe2a3, fontFamily: fontFamily);
+
+  /// `check`.
+  static const IconData check = IconData(0xe06c, fontFamily: fontFamily);
+
+  /// `chevron-down`.
+  static const IconData chevronDown = IconData(0xe06d, fontFamily: fontFamily);
+
+  /// `chevron-left`.
+  static const IconData chevronLeft = IconData(0xe06e, fontFamily: fontFamily);
+
+  /// `chevron-right`.
+  static const IconData chevronRight = IconData(0xe06f, fontFamily: fontFamily);
+
+  /// `circle-alert`.
+  static const IconData circleAlert = IconData(0xe077, fontFamily: fontFamily);
+
+  /// `circle-check`.
+  static const IconData circleCheck = IconData(0xe226, fontFamily: fontFamily);
+
+  /// `circle-plus`.
+  static const IconData circlePlus = IconData(0xe081, fontFamily: fontFamily);
+
   /// `clock`.
   static const IconData clock = IconData(0xe087, fontFamily: fontFamily);
-
-  /// `gift`.
-  static const IconData gift = IconData(0xe0e1, fontFamily: fontFamily);
-
-  /// `map-pin`.
-  static const IconData mapPin = IconData(0xe111, fontFamily: fontFamily);
 
   /// `cloud-download`.
   static const IconData cloudDownload = IconData(
@@ -121,77 +84,20 @@ abstract final class Lu {
     fontFamily: fontFamily,
   );
 
-  /// `rotate-cw`.
-  static const IconData rotateCw = IconData(0xe149, fontFamily: fontFamily);
+  /// `code`.
+  static const IconData code = IconData(0xe093, fontFamily: fontFamily);
 
-  /// `circle-alert`.
-  static const IconData circleAlert = IconData(0xe077, fontFamily: fontFamily);
-
-  /// `user-round`.
-  static const IconData userRound = IconData(0xe468, fontFamily: fontFamily);
-
-  /// `settings`.
-  static const IconData settings = IconData(0xe154, fontFamily: fontFamily);
-
-  /// `lock`.
-  static const IconData lock = IconData(0xe10b, fontFamily: fontFamily);
-
-  /// `eye`.
-  static const IconData eye = IconData(0xe0ba, fontFamily: fontFamily);
-
-  /// `chart-column`.
-  static const IconData chartColumn = IconData(0xe2a3, fontFamily: fontFamily);
-
-  /// `award`.
-  static const IconData award = IconData(0xe04f, fontFamily: fontFamily);
-
-  /// `check`.
-  static const IconData check = IconData(0xe06c, fontFamily: fontFamily);
-
-  /// `chevrons-left`.
-  static const IconData chevronsLeft = IconData(0xe072, fontFamily: fontFamily);
-
-  /// `download`.
-  static const IconData download = IconData(0xe0b2, fontFamily: fontFamily);
-
-  /// `star`.
-  static const IconData star = IconData(0xe176, fontFamily: fontFamily);
-
-  /// `hand-heart`.
-  static const IconData handHeart = IconData(0xe5b9, fontFamily: fontFamily);
-
-  /// `book-marked`.
-  static const IconData bookMarked = IconData(0xe3f1, fontFamily: fontFamily);
+  /// `compass`.
+  static const IconData compass = IconData(0xe09b, fontFamily: fontFamily);
 
   /// `copy`.
   static const IconData copy = IconData(0xe09e, fontFamily: fontFamily);
 
-  /// `send`.
-  static const IconData send = IconData(0xe152, fontFamily: fontFamily);
+  /// `crown`.
+  static const IconData crown = IconData(0xe1d6, fontFamily: fontFamily);
 
-  /// `message-circle`.
-  static const IconData messageCircle = IconData(
-    0xe116,
-    fontFamily: fontFamily,
-  );
-
-  /// `type`.
-  static const IconData type = IconData(0xe198, fontFamily: fontFamily);
-
-  /// `image`.
-  static const IconData image = IconData(0xe0f6, fontFamily: fontFamily);
-
-  /// `palette`.
-  static const IconData palette = IconData(0xe1dd, fontFamily: fontFamily);
-
-  /// `snowflake`.
-  static const IconData snowflake = IconData(0xe165, fontFamily: fontFamily);
-
-  /// `target`.
-  static const IconData target = IconData(0xe180, fontFamily: fontFamily);
-
-  /// `list-filter`.
-  static const IconData listFilter = IconData(0xe460, fontFamily: fontFamily);
+  /// `download`.
+  static const IconData download = IconData(0xe0b2, fontFamily: fontFamily);
 
   /// `ellipsis-vertical`.
   static const IconData ellipsisVertical = IconData(
@@ -199,9 +105,192 @@ abstract final class Lu {
     fontFamily: fontFamily,
   );
 
-  /// `arrow-left-right`.
-  static const IconData arrowLeftRight = IconData(
-    0xe24a,
+  /// `eye`.
+  static const IconData eye = IconData(0xe0ba, fontFamily: fontFamily);
+
+  /// `feather`.
+  static const IconData feather = IconData(0xe0be, fontFamily: fontFamily);
+
+  /// `flag`.
+  static const IconData flag = IconData(0xe0d1, fontFamily: fontFamily);
+
+  /// `flame`.
+  static const IconData flame = IconData(0xe0d2, fontFamily: fontFamily);
+
+  /// `flower`.
+  static const IconData flower = IconData(0xe2d3, fontFamily: fontFamily);
+
+  /// `footprints`.
+  static const IconData footprints = IconData(0xe3b9, fontFamily: fontFamily);
+
+  /// `gavel`.
+  static const IconData gavel = IconData(0xe0e0, fontFamily: fontFamily);
+
+  /// `gem`.
+  static const IconData gem = IconData(0xe242, fontFamily: fontFamily);
+
+  /// `gift`.
+  static const IconData gift = IconData(0xe0e1, fontFamily: fontFamily);
+
+  /// `globe`.
+  static const IconData globe = IconData(0xe0e8, fontFamily: fontFamily);
+
+  /// `hand-heart`.
+  static const IconData handHeart = IconData(0xe5b9, fontFamily: fontFamily);
+
+  /// `hash`.
+  static const IconData hash = IconData(0xe0ef, fontFamily: fontFamily);
+
+  /// `heart`.
+  static const IconData heart = IconData(0xe0f2, fontFamily: fontFamily);
+
+  /// `history`.
+  static const IconData history = IconData(0xe1f5, fontFamily: fontFamily);
+
+  /// `house`.
+  static const IconData house = IconData(0xe0f5, fontFamily: fontFamily);
+
+  /// `image`.
+  static const IconData image = IconData(0xe0f6, fontFamily: fontFamily);
+
+  /// `info`.
+  static const IconData info = IconData(0xe0f9, fontFamily: fontFamily);
+
+  /// `key`.
+  static const IconData key = IconData(0xe0fd, fontFamily: fontFamily);
+
+  /// `layout-grid`.
+  static const IconData layoutGrid = IconData(0xe0ff, fontFamily: fontFamily);
+
+  /// `leaf`.
+  static const IconData leaf = IconData(0xe2de, fontFamily: fontFamily);
+
+  /// `list`.
+  static const IconData list = IconData(0xe106, fontFamily: fontFamily);
+
+  /// `list-filter`.
+  static const IconData listFilter = IconData(0xe460, fontFamily: fontFamily);
+
+  /// `lock`.
+  static const IconData lock = IconData(0xe10b, fontFamily: fontFamily);
+
+  /// `log-out`.
+  static const IconData logOut = IconData(0xe10e, fontFamily: fontFamily);
+
+  /// `map-pin`.
+  static const IconData mapPin = IconData(0xe111, fontFamily: fontFamily);
+
+  /// `message-circle`.
+  static const IconData messageCircle = IconData(
+    0xe116,
     fontFamily: fontFamily,
   );
+
+  /// `minus`.
+  static const IconData minus = IconData(0xe11c, fontFamily: fontFamily);
+
+  /// `moon`.
+  static const IconData moon = IconData(0xe11e, fontFamily: fontFamily);
+
+  /// `mountain`.
+  static const IconData mountain = IconData(0xe231, fontFamily: fontFamily);
+
+  /// `palette`.
+  static const IconData palette = IconData(0xe1dd, fontFamily: fontFamily);
+
+  /// `pencil`.
+  static const IconData pencil = IconData(0xe1f9, fontFamily: fontFamily);
+
+  /// `plus`.
+  static const IconData plus = IconData(0xe13d, fontFamily: fontFamily);
+
+  /// `refresh-cw`.
+  static const IconData refreshCw = IconData(0xe145, fontFamily: fontFamily);
+
+  /// `rotate-cw`.
+  static const IconData rotateCw = IconData(0xe149, fontFamily: fontFamily);
+
+  /// `search`.
+  static const IconData search = IconData(0xe151, fontFamily: fontFamily);
+
+  /// `send`.
+  static const IconData send = IconData(0xe152, fontFamily: fontFamily);
+
+  /// `settings`.
+  static const IconData settings = IconData(0xe154, fontFamily: fontFamily);
+
+  /// `share-2`.
+  static const IconData share2 = IconData(0xe156, fontFamily: fontFamily);
+
+  /// `shield`.
+  static const IconData shield = IconData(0xe158, fontFamily: fontFamily);
+
+  /// `sliders-horizontal`.
+  static const IconData slidersHorizontal = IconData(
+    0xe29a,
+    fontFamily: fontFamily,
+  );
+
+  /// `snowflake`.
+  static const IconData snowflake = IconData(0xe165, fontFamily: fontFamily);
+
+  /// `sparkles`.
+  static const IconData sparkles = IconData(0xe412, fontFamily: fontFamily);
+
+  /// `sprout`.
+  static const IconData sprout = IconData(0xe1eb, fontFamily: fontFamily);
+
+  /// `star`.
+  static const IconData star = IconData(0xe176, fontFamily: fontFamily);
+
+  /// `sun`.
+  static const IconData sun = IconData(0xe178, fontFamily: fontFamily);
+
+  /// `sunrise`.
+  static const IconData sunrise = IconData(0xe179, fontFamily: fontFamily);
+
+  /// `target`.
+  static const IconData target = IconData(0xe180, fontFamily: fontFamily);
+
+  /// `timer`.
+  static const IconData timer = IconData(0xe1e0, fontFamily: fontFamily);
+
+  /// `trash-2`.
+  static const IconData trash2 = IconData(0xe18e, fontFamily: fontFamily);
+
+  /// `trending-up`.
+  static const IconData trendingUp = IconData(0xe191, fontFamily: fontFamily);
+
+  /// `trophy`.
+  static const IconData trophy = IconData(0xe373, fontFamily: fontFamily);
+
+  /// `type`.
+  static const IconData type = IconData(0xe198, fontFamily: fontFamily);
+
+  /// `undo-2`.
+  static const IconData undo2 = IconData(0xe2a1, fontFamily: fontFamily);
+
+  /// `user-round`.
+  static const IconData userRound = IconData(0xe468, fontFamily: fontFamily);
+
+  /// `users`.
+  static const IconData users = IconData(0xe1a4, fontFamily: fontFamily);
+
+  /// `users-round`.
+  static const IconData usersRound = IconData(0xe46e, fontFamily: fontFamily);
+
+  /// `volume-2`.
+  static const IconData volume2 = IconData(0xe1ab, fontFamily: fontFamily);
+
+  /// `waves`.
+  static const IconData waves = IconData(0xe283, fontFamily: fontFamily);
+
+  /// `wifi`.
+  static const IconData wifi = IconData(0xe1ae, fontFamily: fontFamily);
+
+  /// `wifi-off`.
+  static const IconData wifiOff = IconData(0xe1af, fontFamily: fontFamily);
+
+  /// `x`.
+  static const IconData x = IconData(0xe1b2, fontFamily: fontFamily);
 }
