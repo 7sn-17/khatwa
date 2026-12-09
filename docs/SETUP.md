@@ -191,9 +191,18 @@ A second workflow, `.github/workflows/patch.yml` (**OTA patch**), publishes a
 signed background hotfix to installed builds — see `docs/RELEASING.md` and
 `docs/OTA.md`.
 
+Both jobs mirror the small update catalogs so the in-app fallback keeps working
+when `github.com` is blocked: they commit `updates/update.json` /
+`updates/patch.json` (served by jsDelivr and `raw.githubusercontent.com`) and
+upsert an `app_catalogs` row in Supabase. The Supabase write needs
+`SUPABASE_SERVICE_ROLE_KEY`; without it the step warns and skips. **No binary is
+ever copied into Supabase** — catalogs are a few KB, while the APK is ~26 MB and
+the free tier allows 5 GB/month egress.
+
 Secrets: `ENV_FILE` (the whole `.env`), `GOOGLE_SERVICES_JSON` (the full
 `android/app/google-services.json` — required for a release), the `ANDROID_*`
 keystore variables, and `FLUTTER_PATCHER_KEYS` (the OTA patch-signing key; §7).
+Optional: `SUPABASE_SERVICE_ROLE_KEY` for the catalog mirror.
 Any missing or mismatched value fails the build fast with a clear message.
 
 ## 6. Startup errors on device

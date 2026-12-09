@@ -1,4 +1,5 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:khatwa/features/updates/domain/update_failure.dart';
 import 'package:khatwa/features/updates/domain/update_manifest.dart';
 
 part 'update_state.freezed.dart';
@@ -17,6 +18,9 @@ abstract class UpdateState with _$UpdateState {
     DateTime? lastChecked,
     int? skippedVersionCode,
     String? error,
+
+    /// Why a failed check failed, for the one honest sentence the UI shows.
+    UpdateFailureKind? errorKind,
     @Default(0) int requestId,
   }) = _UpdateState;
 

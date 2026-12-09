@@ -16,8 +16,11 @@ class UpdateException implements Exception {
   String toString() => 'UpdateException: $message';
 }
 
-/// Where a release was discovered. The waterfall can grow new sources later.
-enum UpdateSource { github, atom }
+/// Which mirror answered.
+///
+/// Internal bookkeeping only: it is never displayed, so the fallback mechanics
+/// stay invisible to the user.
+enum UpdateSource { github, jsdelivr, raw, supabase }
 
 /// A parsed semantic version with the optional Android build number.
 class AppVersion implements Comparable<AppVersion> {
@@ -257,30 +260,15 @@ class UpdateCheck {
 
 /// The outcome of one successful check.
 ///
-/// A check can succeed without finding anything new in two ways, and the UI
-/// must not confuse them with a failure:
-///
-/// * [check] is null and [notModified] is false — every source answered and no
-///   release exists yet.
-/// * [notModified] is true — GitHub answered `304`, so the release list has not
-///   changed since the stored ETag. This cost zero API quota.
+/// A check can succeed without finding anything new: [check] is null when every
+/// mirror agreed that nothing is published. That is "up to date", not a
+/// failure — only an unreadable document is an error (`UpdateFailure`).
 class UpdateCheckResult {
-  /// Creates a result, optionally carrying a release or an ETag.
-  const UpdateCheckResult({this.check, this.etag, this.notModified = false});
-
-  /// A successful check that found nothing because the list was unchanged.
-  const UpdateCheckResult.notModified({this.etag})
-    : check = null,
-      notModified = true;
+  /// Creates a result.
+  const UpdateCheckResult({this.check});
 
   /// The release found, if any.
   final UpdateCheck? check;
-
-  /// ETag to persist for the next conditional request.
-  final String? etag;
-
-  /// Whether GitHub answered `304`.
-  final bool notModified;
 
   /// Whether a release was found.
   bool get hasRelease => check != null;

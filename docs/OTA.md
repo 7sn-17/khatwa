@@ -33,7 +33,11 @@ presentation):
 
 ```
 domain/patch_manifest.dart     pure: PatchManifest, PatchCatalog, selection rules
-data/patch_repository.dart     fetches the fixed `patch.json` catalog
+domain/update_failure.dart     the one typed failure the UI localizes
+data/mirrored_json.dart        the silent mirror waterfall (timeouts + backoff)
+data/update_mirrors.dart       the ordered tier URLs for both catalogs
+data/update_repository.dart    reads update.json (full APK)
+data/patch_repository.dart     reads patch.json (OTA patches)
 data/patch_downloader.dart     resumable + backoff HTTP download, atomic commit
 application/patch_engine.dart  PatchEngine interface + flutter_patcher impl
 application/patch_controller.dart  the orchestrator (Riverpod)
@@ -63,6 +67,60 @@ cold start
 next cold start
   └─ the patch runs; boot() sees it, shows "what's new" once
 ```
+
+## Catalogs and mirrors (why an update still arrives)
+
+Both catalogs — `update.json` (the newest release) and `patch.json` (the OTA
+patches) — are read by the **same** silent waterfall
+(`data/mirrored_json.dart`), in this order:
+
+| # | Tier | What it is |
+|---|------|------------|
+| 1 | GitHub Releases | the asset CI publishes with the release / on `patches` |
+| 2 | jsDelivr | a global CDN serving the committed `updates/*.json` copy |
+| 3 | raw.githubusercontent.com | the same committed copy, straight from GitHub |
+| 4 | Supabase `app_catalogs` | one tiny row, read only when GitHub is unreachable |
+
+Rules:
+
+- **Silent.** A dead tier is never reported; the next one is simply tried. The
+  caller sees a document, `null` ("nothing published"), or one typed
+  `UpdateFailure` after *every* tier is exhausted.
+- **Ordered.** Tiers run sequentially — the first mirror is the source of truth,
+  the rest are backups — so a healthy check costs exactly one request.
+- **Time-boxed.** 10 s per request, exponential backoff (with jitter) inside a
+  tier, and a 40 s ceiling on the whole waterfall.
+- **Deterministic.** `404` means "not published here" and moves on at once; a
+  `4xx`/`5xx` is never retried.
+- **Honest at the edge.** Only when everything fails does the UI show one
+  sentence: `offline` → "لا يوجد اتصال بالإنترنت.", `timeout` → "انتهت مهلة
+  الاتصال بالخادم.", `server` → "الخادم غير متاح حاليًا.". A mirror that
+  *answered* with an error proves the device is online, so the message never
+  blames the user's connection for a server fault. Tiers, hosts, URLs and HTTP
+  codes are never shown (`presentation/update_failure_text.dart`).
+
+### What is mirrored — and what is not
+
+Only the **catalogs** (a few KB) are copied. The heavy binaries stay on GitHub
+Releases and nowhere else:
+
+- the APK is ~26 MB and Supabase's free tier allows 5 GB/month egress — a
+  handful of installs would exhaust it;
+- jsDelivr cannot serve release assets at all.
+
+CI keeps the mirrors in step: the release job commits `updates/update.json` and
+upserts the `update` row; the `OTA patch` workflow does the same for
+`updates/patch.json` and the `patch` row. The Supabase write needs the optional
+`SUPABASE_SERVICE_ROLE_KEY` secret and skips itself (with a warning) when it is
+absent; a stale row is harmless, because an older catalog simply never looks
+newer than the installed build.
+
+### Client lifetime
+
+One keep-alive `http.Client` serves the whole feature and is **never** closed by
+a provider's `onDispose`. Update providers are created and dropped as checks
+come and go; closing the client under an in-flight request is what produced
+`Bad state: Client is closed`.
 
 ## Robustness and fault tolerance
 

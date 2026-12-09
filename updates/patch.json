@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "patches": {
+    "20": {
+      "baseVersionCode": 20,
+      "baseVersionName": "0.6.2",
+      "seq": 1796796668,
+      "file": "20-arm64-v8a.fptc",
+      "url": "https://github.com/7sn-17/khatwa/releases/download/patches/20-arm64-v8a.fptc",
+      "size": 3679422,
+      "sha256": "139c59c6393df9555b726fd35ca67dc60f9b37299af96dd4a55bf69cc8d44552",
+      "notes": "تحسينات سريعة وصلت في الخلفية.\n• نافذة «ما الجديد»: يظهر الآن رقم الإصدار بدل رقم داخلي غير مفهوم.\n• إصلاحات صغيرة في الواجهة والأداء.",
+      "publishedAt": "2026-12-09T06:11:11Z"
+    },
+    "21": {
+      "baseVersionCode": 21,
+      "baseVersionName": "0.7.0",
+      "seq": 1796799991,
+      "file": "21-arm64-v8a.fptc",
+      "url": "https://github.com/7sn-17/khatwa/releases/download/patches/21-arm64-v8a.fptc",
+      "size": 3697082,
+      "sha256": "d47fa1903872b35e511c1df5c39b277f179f9fe8eaa48b1ef58c108134623294",
+      "notes": "تحسينات في بطاقة حالة التحديثات.\n• تعرض الآن آخر تحديث سريع (رقم التسلسل وحجمه) ونصوص «ما الجديد» الخاصة به.\n• إصلاحات صغيرة في الواجهة.",
+      "publishedAt": "2026-12-09T07:06:34Z"
+    }
+  }
+}

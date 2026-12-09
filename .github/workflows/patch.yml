@@ -242,3 +242,51 @@ jobs:
           gh release upload patches "$PATCH_FILE" /tmp/patch.json \
             --repo "$repo" --clobber
           echo "Published ${name} (seq ${PATCH_SEQ}) for build ${VERSION_CODE}."
+
+      # The catalog is mirrored exactly like a release's update.json: a
+      # committed copy for jsDelivr / raw.githubusercontent.com and one small
+      # Supabase row for when github.com itself is unreachable. The `.fptc` file
+      # stays on GitHub Releases — never in Supabase.
+      - name: Mirror the patch catalog (CDN copies + Supabase)
+        continue-on-error: true
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          set -euo pipefail
+          catalog=/tmp/patch.json
+          test -f "$catalog" || { echo "::warning::no catalog to mirror"; exit 0; }
+
+          mkdir -p updates
+          cp "$catalog" updates/patch.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add updates/patch.json
+          if git diff --cached --quiet; then
+            echo "The repository mirror is already current."
+          else
+            git commit -m "chore(updates): mirror patch.json for the CDN fallbacks [skip ci]"
+            git fetch --depth=5 origin main
+            if git rebase origin/main; then
+              git push origin HEAD:main
+            else
+              git rebase --abort || true
+              echo "::warning::CDN mirror not pushed; main moved during the patch build."
+            fi
+          fi
+
+          url="$(sed -n 's/^SUPABASE_URL=//p' .env | head -n1 | tr -d '\r')"
+          if [ -z "${url:-}" ] || [ -z "${SUPABASE_SERVICE_ROLE_KEY:-}" ]; then
+            echo "::warning::Supabase catalog mirror skipped: SUPABASE_SERVICE_ROLE_KEY is not configured."
+            exit 0
+          fi
+          jq -n --rawfile payload "$catalog" \
+            '{kind:"patch",payload:($payload|fromjson)}' \
+            > /tmp/app_catalog_patch.json
+          curl -fsS -X POST \
+            "${url%/}/rest/v1/app_catalogs?on_conflict=kind" \
+            -H "apikey: ${SUPABASE_SERVICE_ROLE_KEY}" \
+            -H "Authorization: Bearer ${SUPABASE_SERVICE_ROLE_KEY}" \
+            -H "Content-Type: application/json" \
+            -H "Prefer: resolution=merge-duplicates,return=minimal" \
+            --data-binary @/tmp/app_catalog_patch.json
+          echo "Mirrored patch.json into app_catalogs."

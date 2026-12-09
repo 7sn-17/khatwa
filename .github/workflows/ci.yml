@@ -440,3 +440,58 @@ jobs:
           files: |
             build/app/outputs/flutter-apk/Khatwa.apk
             build/app/outputs/flutter-apk/update.json
+      # Keeps every fallback mirror truthful. The app reads update.json from
+      # GitHub Releases first and only falls back to jsDelivr, then
+      # raw.githubusercontent.com, then Supabase when github.com itself is
+      # unreachable — so all three copies must describe the release that was
+      # just published.
+      #
+      # Only the tiny catalog is mirrored. The 26 MB APK is never copied
+      # anywhere else: Supabase's free-tier egress would not survive it.
+      - name: Mirror the release catalog (CDN copies + Supabase)
+        continue-on-error: true
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          set -euo pipefail
+          catalog=build/app/outputs/flutter-apk/update.json
+
+          # 1. A committed copy, which jsDelivr and raw.githubusercontent.com
+          #    serve. `[skip ci]` keeps this housekeeping commit from starting
+          #    another run.
+          mkdir -p updates
+          cp "$catalog" updates/update.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add updates/update.json
+          if git diff --cached --quiet; then
+            echo "The repository mirror is already current."
+          else
+            git commit -m "chore(updates): mirror update.json for the CDN fallbacks [skip ci]"
+            git fetch --depth=5 origin main
+            if git rebase origin/main; then
+              git push origin HEAD:main
+            else
+              git rebase --abort || true
+              echo "::warning::CDN mirror not pushed; main moved during the release."
+            fi
+          fi
+
+          # 2. The last tier: one small row, read only when GitHub is
+          #    unreachable. Skipped until the service key exists.
+          url="$(sed -n 's/^SUPABASE_URL=//p' .env | head -n1 | tr -d '\r')"
+          if [ -z "${url:-}" ] || [ -z "${SUPABASE_SERVICE_ROLE_KEY:-}" ]; then
+            echo "::warning::Supabase catalog mirror skipped: SUPABASE_SERVICE_ROLE_KEY is not configured."
+            exit 0
+          fi
+          jq -n --rawfile payload "$catalog" \
+            '{kind:"update",payload:($payload|fromjson)}' \
+            > /tmp/app_catalog.json
+          curl -fsS -X POST \
+            "${url%/}/rest/v1/app_catalogs?on_conflict=kind" \
+            -H "apikey: ${SUPABASE_SERVICE_ROLE_KEY}" \
+            -H "Authorization: Bearer ${SUPABASE_SERVICE_ROLE_KEY}" \
+            -H "Content-Type: application/json" \
+            -H "Prefer: resolution=merge-duplicates,return=minimal" \
+            --data-binary @/tmp/app_catalog.json
+          echo "Mirrored update.json into app_catalogs."

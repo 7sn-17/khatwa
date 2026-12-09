@@ -456,6 +456,20 @@ This phase is not design. It is very simple and ordinary interfaces, whose only 
 > the short 15-minute cooldown, and a failure never arms it. The cold-start
 > sequence is per-step guarded and time-boxed so one failure cannot abort the
 > steps behind it.
+>
+> **Silent mirror fallback + client-lifetime fix (0.8.0):** both catalogs
+> (`update.json`, `patch.json`) are now read by one shared, silent waterfall —
+> GitHub Releases → jsDelivr → `raw.githubusercontent.com` → Supabase
+> `app_catalogs` — with a 10 s per-request cap, exponential backoff, and a 40 s
+> ceiling. Only the few-KB catalogs are mirrored; **the APK and `.fptc` binaries
+> are never copied** (free-tier egress), and no GitHub API is used, so a check
+> costs no quota. A `404` anywhere means "nothing published" (never an error);
+> only a full exhaustion surfaces, as one typed failure the UI turns into a
+> single honest sentence (`offline` / `timeout` / `server`) — no tier, host or
+> HTTP code is ever shown. The shared `http.Client` is now keep-alive and never
+> closed by a provider, fixing `Bad state: Client is closed` failures on
+> in-flight requests. CI commits the `updates/*.json` mirror copies and upserts
+> the Supabase rows on every release and patch.
 
 ---
 

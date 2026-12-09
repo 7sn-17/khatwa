@@ -46,7 +46,10 @@ class AppConfig {
   static String get firebaseStorageBucket => _read('FIREBASE_STORAGE_BUCKET');
 
   static String _read(String key, {String fallback = ''}) {
-    assert(_initialized, 'Call AppConfig.initialize() after dotenv.load().');
+    // Configuration is optional: a build that never loaded `.env` (tests, a
+    // misconfigured build) reads the fallback instead of throwing, and every
+    // consumer already treats an empty value as "not configured".
+    if (!_initialized) return fallback;
     final value = dotenv.maybeGet(key);
     if (value == null || value.isEmpty) return fallback;
     return value;

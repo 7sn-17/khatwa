@@ -71,12 +71,21 @@ Everything lives in the single workflow `.github/workflows/ci.yml`:
 7. zipaligns and re-signs the APK with `apksigner` using the upload keystore,
    then verifies the certificate fingerprint,
 8. writes `update.json` (including an `ota` flag), uploads the build artifact,
-   and publishes the GitHub Release with `Khatwa.apk` + `update.json`.
+   and publishes the GitHub Release with `Khatwa.apk` + `update.json`,
+9. mirrors the catalog, so the in-app fallback stays truthful: it commits
+   `updates/update.json` (served by jsDelivr and `raw.githubusercontent.com`,
+   pushed with `[skip ci]`) and upserts one `app_catalogs` row in Supabase when
+   the optional `SUPABASE_SERVICE_ROLE_KEY` secret exists. **Only the tiny JSON
+   catalogs are mirrored — never the APK or a `.fptc` patch** (Supabase's
+   free-tier egress would not survive it; see `docs/OTA.md`). This step is
+   `continue-on-error`, so a mirror hiccup never fails a release.
 
 Required repository secrets: `ENV_FILE`, `GOOGLE_SERVICES_JSON` (the full
 `android/app/google-services.json`), `ANDROID_KEYSTORE_BASE64`,
 `ANDROID_STORE_PASSWORD`, `ANDROID_KEY_PASSWORD`, `ANDROID_KEY_ALIAS`, and
 `FLUTTER_PATCHER_KEYS` (the OTA patch-signing key bundle; see `docs/OTA.md`).
+Optional: `SUPABASE_SERVICE_ROLE_KEY` — the Supabase last-resort catalog mirror
+is skipped (with a warning) without it.
 
 Mushaf fonts: the release bundles only the **first 10 pages** by default, so
 dev builds stay small (the rest show a "not bundled in the dev build"

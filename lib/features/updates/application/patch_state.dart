@@ -1,4 +1,5 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:khatwa/features/updates/domain/update_failure.dart';
 
 part 'patch_state.freezed.dart';
 
@@ -35,6 +36,9 @@ abstract class PatchState with _$PatchState {
     int? seq,
     String? notes,
     String? error,
+
+    /// Why the last check failed, for the one honest sentence the UI shows.
+    UpdateFailureKind? failureKind,
 
     // --- Diagnostics (Profile → OTA status) -------------------------------
     /// Whether this build can take patches (a host on Android 9+ arm64).

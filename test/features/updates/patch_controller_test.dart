@@ -11,6 +11,7 @@ import 'package:khatwa/features/updates/application/patch_controller.dart';
 import 'package:khatwa/features/updates/application/patch_engine.dart';
 import 'package:khatwa/features/updates/application/patch_state.dart';
 import 'package:khatwa/features/updates/application/update_controller.dart';
+import 'package:khatwa/features/updates/domain/update_failure.dart';
 import 'package:khatwa/features/updates/domain/update_manifest.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -259,7 +260,43 @@ void main() {
         .read(patchControllerProvider.notifier)
         .checkNow();
 
-    expect(summary, contains('404'));
+    expect(summary, contains('لم يُنشر'));
+    expect(mounted.engine.installs, 0);
+  });
+
+  test('reads the patch catalog from the CDN when GitHub fails', () async {
+    final mounted = await mount(
+      client: MockClient((request) async {
+        if (request.url.host == 'github.com') {
+          return http.Response('down', 503);
+        }
+        if (request.url.path.endsWith('patch.json')) {
+          return http.Response(catalogJson(), 200);
+        }
+        return http.Response.bytes(patchBytes, 200);
+      }),
+    );
+
+    await mounted.container.read(patchControllerProvider.notifier).checkNow();
+
+    expect(
+      mounted.container.read(patchControllerProvider).phase,
+      PatchPhase.pendingRestart,
+    );
+    expect(mounted.engine.installs, 1);
+  });
+
+  test('reports one honest failure when every mirror is down', () async {
+    final mounted = await mount(
+      client: MockClient((request) async => http.Response('down', 503)),
+    );
+
+    await mounted.container.read(patchControllerProvider.notifier).checkNow();
+
+    final state = mounted.container.read(patchControllerProvider);
+    expect(state.phase, PatchPhase.failed);
+    expect(state.failureKind, UpdateFailureKind.server);
+    expect(state.result, isNull);
     expect(mounted.engine.installs, 0);
   });
 
@@ -280,23 +317,16 @@ void main() {
     final dir = await tempDir();
     var catalogRequests = 0;
     final client = MockClient((request) async {
-      if (request.url.host == 'api.github.com') {
+      if (request.url.path.endsWith('update.json')) {
         return http.Response(
-          jsonEncode(<Map<String, Object?>>[
-            <String, Object?>{
-              'tag_name': 'v0.7.0',
-              'draft': false,
-              'html_url': 'https://e/tag',
-              'assets': <Map<String, Object?>>[
-                <String, Object?>{
-                  'name': 'Khatwa.apk',
-                  'browser_download_url': 'https://e/Khatwa.apk',
-                },
-              ],
-            },
-          ]),
+          jsonEncode(<String, dynamic>{
+            'versionName': '0.8.0',
+            'versionCode': 22,
+            'apkUrl':
+                'https://github.com/7sn-17/khatwa/releases/download/v0.8.0/'
+                'Khatwa.apk',
+          }),
           200,
-          headers: {'etag': 'e1'},
         );
       }
       if (request.url.path.endsWith('patch.json')) {

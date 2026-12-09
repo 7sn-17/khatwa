@@ -10,6 +10,7 @@ import 'package:khatwa/features/updates/application/whats_new.dart';
 import 'package:khatwa/features/updates/data/patch_downloader.dart';
 import 'package:khatwa/features/updates/data/patch_repository.dart';
 import 'package:khatwa/features/updates/domain/patch_manifest.dart';
+import 'package:khatwa/features/updates/domain/update_failure.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -20,13 +21,19 @@ part 'patch_controller.g.dart';
 /// whole update sequence.
 const Duration _engineTimeout = Duration(seconds: 10);
 
-/// The patch repository, sharing the update HTTP client.
-@riverpod
-PatchRepository patchRepository(Ref ref) =>
-    PatchRepository(ref.watch(updateHttpClientProvider));
+/// The patch repository, sharing the keep-alive update HTTP client and the
+/// same ordered mirror list as the full-APK manifest.
+@Riverpod(keepAlive: true)
+PatchRepository patchRepository(Ref ref) => PatchRepository(
+  ref.watch(updateHttpClientProvider),
+  mirrors: ref.watch(updateMirrorsProvider),
+);
 
-/// The resumable patch downloader, sharing the update HTTP client.
-@riverpod
+/// The resumable patch downloader, sharing the keep-alive HTTP client.
+///
+/// Keep-alive so the client it holds can never be closed while a 3.5 MB
+/// transfer is in flight.
+@Riverpod(keepAlive: true)
 PatchDownloader patchDownloader(Ref ref) =>
     PatchDownloader(ref.watch(updateHttpClientProvider));
 
@@ -166,13 +173,11 @@ class PatchController extends _$PatchController {
   Future<void> maybeApply() => _execute(force: false, ignoreCooldown: false);
 
   /// A user-requested check: bypasses the cooldown and surfaces the outcome.
-  /// Returns the summary the caller can show.
+  /// Returns the summary the caller can show, or an empty string when the check
+  /// failed — the caller renders the localized [PatchState.failureKind] then.
   Future<String> checkNow() async {
     await _execute(force: true, ignoreCooldown: true);
-    final current = state;
-    final result = current.result ?? '';
-    if (result.isEmpty && current.error != null) return current.error!;
-    return result;
+    return state.result ?? '';
   }
 
   /// Asks a running download to stop (used when the app goes to background).
@@ -261,8 +266,8 @@ class PatchController extends _$PatchController {
       if (catalog.patches.isEmpty) {
         await _rememberCheck(prefs);
         await _finish(
-          repository.lastStatus == 404
-              ? 'لم يُنشر أي تحديث سريع بعد (لا يوجد فهرس: HTTP 404).'
+          repository.lastMissing
+              ? 'لم يُنشر أي تحديث سريع بعد.'
               : 'لا يوجد تحديث سريع لهذا الإصدار (${installed.build}).',
         );
         return;
@@ -283,12 +288,34 @@ class PatchController extends _$PatchController {
 
       state = state.copyWith(result: 'وُجد تحديث سريع (seq: ${patch.seq}).');
       await _downloadAndInstall(patch, prefs: prefs);
+    } on UpdateFailure catch (failure) {
+      // Every mirror failed. Leave the timestamp untouched so the next check
+      // retries, and record only the one honest cause: the UI localizes
+      // [failureKind] and never learns which mirrors were tried.
+      state = state.copyWith(
+        phase: PatchPhase.failed,
+        failureKind: failure.kind,
+        error: failure.detail,
+        result: null,
+        checkedAt: DateTime.now(),
+      );
+    } on PatchException catch (error) {
+      // The catalog was readable but the patch file itself could not be
+      // fetched; from the user's side that is also "the server".
+      state = state.copyWith(
+        phase: PatchPhase.failed,
+        failureKind: UpdateFailureKind.server,
+        error: error.message,
+        result: null,
+        checkedAt: DateTime.now(),
+      );
     } on Object catch (error) {
       // Leave the timestamp untouched so the next check retries.
       state = state.copyWith(
         phase: PatchPhase.failed,
+        failureKind: UpdateFailureKind.unknown,
         error: '$error',
-        result: 'تعذّر الفحص: $error',
+        result: null,
         checkedAt: DateTime.now(),
       );
     }

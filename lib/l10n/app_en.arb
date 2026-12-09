@@ -58,6 +58,11 @@
       }
     }
   },
+  "updateErrorOffline": "No internet connection. Check your network and try again.",
+  "updateErrorTimeout": "The server took too long to answer. Try again shortly.",
+  "updateErrorServer": "The server is unavailable right now. Try again later.",
+  "updateErrorMalformed": "The update data could not be read. Try again later.",
+  "updateErrorUnknown": "Updates could not be checked. Try again later.",
   "otaDetails": "Fast-update details",
   "otaDetailsHide": "Hide details",
   "otaEngine": "OTA engine",

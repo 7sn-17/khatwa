@@ -8,6 +8,9 @@ import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/features/updates/application/installed_app.dart';
 import 'package:khatwa/features/updates/application/patch_controller.dart';
 import 'package:khatwa/features/updates/application/update_controller.dart';
+import 'package:khatwa/features/updates/application/update_state.dart';
+import 'package:khatwa/features/updates/domain/update_failure.dart';
+import 'package:khatwa/features/updates/presentation/update_failure_text.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/notification_provider.dart';
 import 'package:khatwa/logic/providers/profile_controller.dart';
@@ -323,16 +326,21 @@ class _UpdatesCardState extends ConsumerState<_UpdatesCard> {
       final patch = ref.read(patchControllerProvider);
       final manifest = apk.manifest;
       final lines = <String>[
-        if (apk.hasUpdate && manifest != null)
+        if (apk.status == UpdateStatus.failed && apk.errorKind != null)
+          updateFailureText(l10n, apk.errorKind!)
+        else if (apk.hasUpdate && manifest != null)
           l10n.updatesApkAvailable(manifest.versionName)
         else
           l10n.updatesUpToDate,
+        if (patch.failureKind != null)
+          updateFailureText(l10n, patch.failureKind!)
+        else if ((patch.result ?? '').isNotEmpty)
+          patch.result!,
       ];
-      final ota = patch.result ?? patch.error ?? '';
-      if (ota.isNotEmpty) lines.add(ota);
-      _showMessage(lines.join(' — '));
-    } on Object catch (error) {
-      _showMessage(l10n.updatesError('$error'));
+      _showMessage(lines.join('\n'));
+    } on Object {
+      // Never leak the machinery: one plain sentence, whatever broke.
+      _showMessage(updateFailureText(l10n, UpdateFailureKind.unknown));
     } finally {
       if (mounted) setState(() => _checking = false);
     }
@@ -371,9 +379,10 @@ class _UpdatesCardState extends ConsumerState<_UpdatesCard> {
       data: (value) => '${value.label} (${value.build})',
       orElse: () => '—',
     );
-    final status =
-        patch.result ??
-        (patch.busy ? l10n.updatesChecking : l10n.updatesUpToDate);
+    final status = patch.failureKind != null
+        ? updateFailureText(l10n, patch.failureKind!)
+        : (patch.result ??
+              (patch.busy ? l10n.updatesChecking : l10n.updatesUpToDate));
     final running = patch.runningSeq?.toString() ?? l10n.otaNone;
     final accepted = patch.acceptedSeq?.toString() ?? l10n.otaNone;
 

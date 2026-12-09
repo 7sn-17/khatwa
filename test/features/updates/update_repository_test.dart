@@ -3,91 +3,106 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:khatwa/features/updates/data/update_mirrors.dart';
 import 'package:khatwa/features/updates/data/update_repository.dart';
+import 'package:khatwa/features/updates/domain/update_failure.dart';
 
 void main() {
-  test('304 Not Modified is a successful empty check', () async {
-    final client = MockClient((request) async {
-      expect(request.headers['If-None-Match'], 'abc');
-      return http.Response('', 304, headers: {'etag': 'abc'});
-    });
+  UpdateRepository repository(http.Client client) =>
+      UpdateRepository(client, delay: (_) async {});
 
-    final result = await UpdateRepository(client).check(etag: 'abc');
-
-    expect(result.notModified, isTrue);
-    expect(result.check, isNull);
+  final manifest = jsonEncode(<String, dynamic>{
+    'versionName': '0.8.0',
+    'versionCode': 22,
+    'apkUrl':
+        'https://github.com/7sn-17/khatwa/releases/download/v0.8.0/Khatwa.apk',
+    'notes': 'ملاحظات',
   });
 
-  test('reads update.json from the newest release', () async {
+  test('reads update.json from the primary mirror', () async {
     final client = MockClient((request) async {
-      if (request.url.host == 'api.github.com') {
-        return http.Response(
-          jsonEncode([
-            {
-              'tag_name': 'v0.2.0',
-              'draft': false,
-              'html_url': 'https://e/tag',
-              'assets': [
-                {
-                  'name': 'Khatwa.apk',
-                  'browser_download_url': 'https://e/Khatwa.apk',
-                },
-                {
-                  'name': 'update.json',
-                  'browser_download_url': 'https://e/update.json',
-                },
-              ],
-            },
-          ]),
-          200,
-          headers: {'etag': 'xyz'},
-        );
-      }
-      if (request.url.path == '/update.json') {
-        return http.Response(
-          jsonEncode({
-            'versionName': '0.2.0',
-            'versionCode': 9,
-            'apkUrl': 'https://e/Khatwa.apk',
-            'notes': 'notes',
-          }),
-          200,
-        );
-      }
-      return http.Response('not found', 404);
+      expect(request.url.path, contains('update.json'));
+      expect(request.url.host, 'github.com');
+      return http.Response(manifest, 200);
     });
 
-    final result = await UpdateRepository(client).check();
+    final result = await repository(client).check();
 
-    expect(result.etag, 'xyz');
-    expect(result.check, isNotNull);
-    expect(result.check!.manifest.versionName, '0.2.0');
-    expect(result.check!.manifest.versionCode, 9);
+    expect(result.hasRelease, isTrue);
+    expect(result.check!.manifest.versionName, '0.8.0');
+    expect(result.check!.manifest.versionCode, 22);
+    expect(result.check!.source, UpdateSource.github);
   });
 
-  test('falls back to the Atom feed when the API is rate limited', () async {
+  test('falls back to the CDN mirror when the release asset fails', () async {
     final client = MockClient((request) async {
-      if (request.url.host == 'api.github.com') {
+      if (request.url.host == 'github.com') {
         return http.Response('rate limited', 403);
       }
-      if (request.url.host == 'github.com') {
-        return http.Response(
-          '<feed><entry><title>v0.4.0</title>'
-          '<link rel="alternate" type="text/html" '
-          'href="https://github.com/7sn-17/khatwa/releases/tag/v0.4.0"/>'
-          '<updated>2026-12-07T00:00:00Z</updated></entry></feed>',
-          200,
-        );
+      if (request.url.host == 'cdn.jsdelivr.net') {
+        return http.Response(manifest, 200);
       }
-      return http.Response('not found', 404);
+      return http.Response('', 404);
     });
 
-    final result = await UpdateRepository(client).check();
+    final result = await repository(client).check();
 
-    expect(result.check?.manifest.versionName, '0.4.0');
+    expect(result.check!.source, UpdateSource.jsdelivr);
+    expect(result.check!.manifest.versionName, '0.8.0');
+  });
+
+  test('nothing published anywhere is a success, not an error', () async {
+    final client = MockClient((request) async => http.Response('', 404));
+
+    final result = await repository(client).check();
+
+    expect(result.hasRelease, isFalse);
+  });
+
+  test('every mirror failing is the one surfaced failure', () async {
+    final client = MockClient((request) async => http.Response('down', 503));
+
+    await expectLater(
+      repository(client).check(),
+      throwsA(
+        isA<UpdateFailure>().having(
+          (failure) => failure.kind,
+          'kind',
+          UpdateFailureKind.server,
+        ),
+      ),
+    );
+  });
+
+  test('an insecure APK url is refused', () async {
+    final client = MockClient(
+      (request) async => http.Response(
+        jsonEncode(<String, String>{
+          'versionName': '0.8.0',
+          'apkUrl': 'http://insecure/Khatwa.apk',
+        }),
+        200,
+      ),
+    );
+
+    await expectLater(
+      repository(client).check(),
+      throwsA(
+        isA<UpdateFailure>().having(
+          (failure) => failure.kind,
+          'kind',
+          UpdateFailureKind.malformed,
+        ),
+      ),
+    );
+  });
+
+  test('the repository targets the committed mirror directory', () {
+    const mirrors = UpdateMirrors();
+    expect(UpdateMirrors.directory, 'updates');
     expect(
-      result.check?.manifest.apkUrl,
-      contains('/releases/download/v0.4.0/Khatwa.apk'),
+      mirrors.forUpdateDocument().last.uri.path,
+      '/7sn-17/khatwa/main/updates/update.json',
     );
   });
 }

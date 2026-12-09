@@ -146,6 +146,18 @@ Strict downward dependency: **ui → logic → data**. Do not skip layers.
   sits above the router in `lib/app.dart`; `main.dart` arms crash protection via
   `PatchBootstrap` before `runApp`. Keep OTA fail-soft: it must never block a
   screen or crash the app. See `docs/OTA.md`.
+- **Update catalogs go through mirror tiers:** `update.json` and `patch.json`
+  are read in order — GitHub Releases → jsDelivr → `raw.githubusercontent.com`
+  → Supabase (`app_catalogs`) — by one shared fetcher
+  (`data/mirrored_json.dart`), silently and with per-tier timeouts + backoff.
+  Only those few-KB JSON documents are mirrored: **the APK and the `.fptc`
+  patch are never copied into Supabase** (free-tier egress), and jsDelivr cannot
+  serve release assets anyway. CI keeps the committed `updates/*.json` copies
+  and the `app_catalogs` rows in sync with each release/patch.
+- **One long-lived HTTP client:** the update feature shares a single keep-alive
+  `http.Client` and **never** closes it from a provider's `onDispose`. Closing
+  the client while a request is in flight is what produced `Bad state: Client
+  is closed`; providers come and go, the process owns the client.
 
 ## Cloud resources (already created)
 - Supabase project `khatwa`, ref `nauuumdjpdqnqgcdtwkb`, `eu-central-1`;
@@ -165,6 +177,13 @@ Strict downward dependency: **ui → logic → data**. Do not skip layers.
 ## Hard product constraints (easy to violate)
 - **Free tier by design:** cache aggressively, no polling, batch jobs, no
   `SELECT *`, paginate lists, precomputed leaderboards. Alerts at 70%/90% usage.
+  **Never route heavy binaries (APK, `.fptc`) through Supabase** — catalogs and
+  metadata only.
+- **Honest update errors:** when a check fails, show **one** clean sentence
+  derived from the final cause (no connection / timeout / server unavailable).
+  In production, never blame the user's internet when a server answered with an
+  error, and never expose internal fallback mechanics — no tier, mirror, CDN,
+  host, URL or HTTP code in anything the user can see.
 - **Supabase is the only source of truth** (Postgres, Google Auth, Realtime,
   Edge Functions, pg_cron). **Firebase = FCM/Analytics/Crashlytics only** — never
   Firestore, never Firebase Auth. **Cloudflare is never used.**

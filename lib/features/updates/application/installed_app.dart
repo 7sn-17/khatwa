@@ -6,7 +6,11 @@ part 'installed_app.g.dart';
 
 /// The running build's version: the marketing version plus the Android build
 /// number, so a rebuilt APK with the same version can still be delivered.
-@riverpod
+///
+/// Keep-alive: it is read from several places (the update check, the patch
+/// target, the Profile card) and must never be disposed between the read and
+/// the `await` that follows it.
+@Riverpod(keepAlive: true)
 Future<AppVersion> installedVersion(Ref ref) async {
   final info = await PackageInfo.fromPlatform();
   final version =

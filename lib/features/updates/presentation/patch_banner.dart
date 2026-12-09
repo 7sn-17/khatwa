@@ -1,5 +1,6 @@
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:khatwa/features/updates/application/patch_state.dart';
+import 'package:khatwa/features/updates/presentation/update_failure_text.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -38,7 +39,9 @@ class PatchProgressBanner extends StatelessWidget {
       PatchPhase.applying => (Icons.autorenew, l10n.patchApplying),
       PatchPhase.failed => (
         Icons.error_outline,
-        '${l10n.patchFailed} ${state.error ?? ''}'.trim(),
+        state.failureKind != null
+            ? updateFailureText(l10n, state.failureKind!)
+            : l10n.patchFailed,
       ),
       _ => (Icons.restart_alt, l10n.patchPendingRestart),
     };

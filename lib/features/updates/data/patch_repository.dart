@@ -1,72 +1,87 @@
-import 'dart:convert';
-
 import 'package:http/http.dart' as http;
+import 'package:khatwa/features/updates/data/mirrored_json.dart';
+import 'package:khatwa/features/updates/data/update_mirrors.dart';
 import 'package:khatwa/features/updates/domain/patch_manifest.dart';
+import 'package:khatwa/features/updates/domain/update_failure.dart';
 
-/// Discovers OTA patches from the fixed `patch.json` asset that CI keeps on the
-/// `patches` GitHub release.
+/// Discovers OTA patches from the fixed `patch.json` catalog that CI keeps on
+/// the `patches` GitHub release.
 ///
-/// A fixed URL is deliberate: it costs **no** GitHub API quota (the release API
-/// is rate-limited to 60 requests/hour per IP), and a missing release — the
-/// state before the first patch is ever published — answers `404`, which simply
-/// means "no patch". Anything else fails soft at the caller.
+/// The catalog is read through the same ordered mirror list as the full-APK
+/// manifest (GitHub Releases → jsDelivr → raw GitHub → Supabase), so a blocked
+/// or rate-limited GitHub still delivers hotfixes. The patch **file** itself
+/// stays on GitHub Releases — it is far too heavy for a free-tier mirror.
 class PatchRepository {
-  /// Creates a repository.
+  /// Creates a repository around a client it never closes.
   PatchRepository(
-    this._client, {
-    this.catalogUrl = defaultCatalogUrl,
-    this.timeout = const Duration(seconds: 12),
-  });
+    http.Client client, {
+    this.mirrors = const UpdateMirrors(),
+    this.timeout = const Duration(seconds: 10),
+    this.attemptsPerTier = 2,
+    this.deadline = const Duration(seconds: 40),
+    Future<void> Function(Duration)? delay,
+  }) : _fetcher = MirroredJsonFetcher(
+         client,
+         timeout: timeout,
+         attemptsPerTier: attemptsPerTier,
+         deadline: deadline,
+         delay: delay,
+       );
 
-  /// Where CI publishes the patch catalog. The release tag and asset name are
-  /// fixed, so the URL never changes.
+  /// Where the catalog lives on the primary mirror. The release tag and asset
+  /// name are fixed, so this URL never changes.
   static const String defaultCatalogUrl =
-      'https://github.com/7sn-17/khatwa/releases/download/patches/patch.json';
+      'https://github.com/${UpdateMirrors.defaultGithubRepo}/releases/download/'
+      'patches/${UpdateMirrors.patchDocument}';
 
-  final http.Client _client;
-  final String catalogUrl;
+  final MirroredJsonFetcher _fetcher;
+
+  /// Where the catalog is mirrored.
+  final UpdateMirrors mirrors;
+
+  /// How long one mirror request may take.
   final Duration timeout;
 
-  /// The HTTP status of the last [fetch] (`0` when the request never got an
-  /// answer). Diagnostics only.
-  int? lastStatus;
+  /// How many times a transport failure is retried inside a tier.
+  final int attemptsPerTier;
 
-  /// The transport error of the last [fetch], when there was one.
-  String? lastError;
+  /// How long the whole waterfall may take.
+  final Duration deadline;
 
-  /// Fetches the current catalog, or [PatchCatalog.empty] when none is
-  /// published yet.
+  /// The mirror that answered last; diagnostics only.
+  String? lastTier;
+
+  /// Whether every mirror honestly answered "no catalog yet".
+  bool lastMissing = false;
+
+  /// The failure of the last [fetch], when every mirror failed.
+  UpdateFailure? lastFailure;
+
+  /// The primary mirror's URL, shown by the Profile diagnostics card.
+  String get catalogUrl => defaultCatalogUrl;
+
+  /// Fetches the current catalog.
+  ///
+  /// Returns [PatchCatalog.empty] when no catalog is published yet; throws
+  /// [UpdateFailure] only when no mirror could be read.
   Future<PatchCatalog> fetch() async {
-    final uri = Uri.parse(catalogUrl);
-    final http.Response response;
+    lastTier = null;
+    lastMissing = false;
+    lastFailure = null;
+
+    final MirrorHit? hit;
     try {
-      response = await _client
-          .get(
-            uri,
-            headers: const <String, String>{
-              'Accept': 'application/json',
-              'User-Agent': 'Khatwa-Android',
-            },
-          )
-          .timeout(timeout);
-    } on Object catch (error) {
-      lastStatus = 0;
-      lastError = '$error';
+      hit = await _fetcher.fetch(mirrors.forPatchDocument());
+    } on UpdateFailure catch (failure) {
+      lastFailure = failure;
       rethrow;
     }
 
-    lastStatus = response.statusCode;
-    lastError = null;
-
-    // 404 (no `patches` release / no catalog yet) is a normal, empty answer.
-    if (response.statusCode == 404) return PatchCatalog.empty;
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw PatchException(
-        'HTTP ${response.statusCode} from the patch catalog',
-      );
+    if (hit == null) {
+      lastMissing = true;
+      return PatchCatalog.empty;
     }
-    // Decode as explicit UTF-8: `response.body` falls back to Latin-1 when no
-    // charset is declared, which would corrupt the Arabic patch notes.
-    return PatchCatalog.fromJson(jsonDecode(utf8.decode(response.bodyBytes)));
+    lastTier = hit.tier;
+    return PatchCatalog.fromJson(hit.document);
   }
 }

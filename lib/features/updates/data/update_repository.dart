@@ -1,288 +1,91 @@
-import 'dart:convert';
-
 import 'package:http/http.dart' as http;
+import 'package:khatwa/features/updates/data/mirrored_json.dart';
+import 'package:khatwa/features/updates/data/update_mirrors.dart';
+import 'package:khatwa/features/updates/domain/update_failure.dart';
 import 'package:khatwa/features/updates/domain/update_manifest.dart';
 
-/// Update discovery in a strict waterfall:
+/// Update discovery for the full APK.
 ///
-/// 1. **GitHub Releases API** — conditional (`If-None-Match`), so an unchanged
-///    release list costs no quota. GitHub allows 60 anonymous requests per hour
-///    per IP, so the controller's 60-minute cooldown and this ETag keep a
-///    background check from ever burning it.
-/// 2. **GitHub Atom feed** — a static file on github.com, used only when the
-///    API itself fails (typically `403` rate limiting). It has no asset list,
-///    so the APK URL is reconstructed from the tag.
+/// It reads one small `update.json` — the manifest CI writes with every release
+/// — through an ordered list of mirrors (GitHub Releases → jsDelivr → raw
+/// GitHub → Supabase). The first mirror that answers wins, failures are
+/// silent, and only a complete exhaustion of every mirror surfaces, as a single
+/// [UpdateFailure].
 ///
-/// A source that answers "no release" is a success, not a failure: the caller
-/// must be able to tell "nothing new" from "could not check", and only the
-/// latter may surface as an error.
+/// No GitHub API is used, so a check costs **zero** of the 60 anonymous
+/// requests/hour: release asset downloads and CDNs are not rate-limited that
+/// way.
 class UpdateRepository {
-  /// Creates a repository.
+  /// Creates a repository around a client it never closes.
   UpdateRepository(
-    this._client, {
-    this.githubRepo = defaultGithubRepo,
-    this.apkAssetName = defaultApkAssetName,
-    this.timeout = const Duration(seconds: 8),
-  });
+    http.Client client, {
+    this.mirrors = const UpdateMirrors(),
+    this.timeout = const Duration(seconds: 10),
+    this.attemptsPerTier = 2,
+    this.deadline = const Duration(seconds: 40),
+    Future<void> Function(Duration)? delay,
+  }) : _fetcher = MirroredJsonFetcher(
+         client,
+         timeout: timeout,
+         attemptsPerTier: attemptsPerTier,
+         deadline: deadline,
+         delay: delay,
+       );
 
-  /// The GitHub repository that hosts the APK releases.
-  static const String defaultGithubRepo = '7sn-17/khatwa';
+  /// The repository that hosts the releases.
+  static const String defaultGithubRepo = UpdateMirrors.defaultGithubRepo;
 
-  /// The asset name CI publishes for every release; the Atom fallback has no
-  /// asset list, so it reconstructs the download URL from the tag.
-  static const String defaultApkAssetName = 'Khatwa.apk';
+  final MirroredJsonFetcher _fetcher;
 
-  final http.Client _client;
-  final String githubRepo;
-  final String apkAssetName;
+  /// Where the catalogs are mirrored.
+  final UpdateMirrors mirrors;
+
+  /// How long one mirror request may take.
   final Duration timeout;
 
-  /// Runs one check. [etag] is the ETag stored by the previous successful
-  /// GitHub response; pass it to make the request conditional.
+  /// How many times a transport failure is retried inside a tier.
+  final int attemptsPerTier;
+
+  /// How long the whole waterfall may take.
+  final Duration deadline;
+
+  /// Runs one check.
   ///
-  /// Throws [UpdateException] only when **every** source failed. "No release
-  /// exists" and "304 Not Modified" are successes and return a result with no
-  /// manifest — the caller must not report those as errors.
-  Future<UpdateCheckResult> check({String? etag}) async {
-    final problems = <String>[];
-    var nextEtag = etag;
+  /// Returns an empty result when every mirror agrees that nothing is
+  /// published. Throws [UpdateFailure] only when no mirror could be read.
+  Future<UpdateCheckResult> check() async {
+    final hit = await _fetcher.fetch(mirrors.forUpdateDocument());
+    // Nothing published yet (or the newest release carries no catalog): a
+    // successful "up to date", never an error.
+    if (hit == null) return const UpdateCheckResult();
 
-    // 1. GitHub API.
+    final UpdateManifest manifest;
     try {
-      final outcome = await _fromGitHubApi(etag: etag);
-      nextEtag = outcome.etag ?? etag;
-      if (outcome.manifest != null) {
-        return UpdateCheckResult(
-          check: UpdateCheck(
-            manifest: outcome.manifest!,
-            source: UpdateSource.github,
-          ),
-          etag: nextEtag,
-        );
-      }
-      return UpdateCheckResult(
-        etag: nextEtag,
-        notModified: outcome.notModified,
-      );
-    } on Object catch (apiError) {
-      problems.add('github api: $apiError');
-
-      // 2. The static feed. No asset list and no quota, but it names the
-      // newest tag, which is all the installer needs.
-      try {
-        final manifest = await _fromAtom();
-        if (manifest != null) {
-          return UpdateCheckResult(
-            check: UpdateCheck(manifest: manifest, source: UpdateSource.atom),
-            etag: nextEtag,
-          );
-        }
-        problems.add('github atom: no release entry');
-      } on Object catch (atomError) {
-        problems.add('github atom: $atomError');
-      }
-    }
-
-    throw UpdateException(problems.join(' · '));
-  }
-
-  Future<_GithubOutcome> _fromGitHubApi({String? etag}) async {
-    final uri = Uri.parse('https://api.github.com/repos/$githubRepo/releases')
-        .replace(queryParameters: const <String, String>{'per_page': '10'});
-
-    final response = await _get(
-      uri,
-      headers: <String, String>{
-        'Accept': 'application/vnd.github+json',
-        'X-GitHub-Api-Version': '2022-11-28',
-        // GitHub requires a User-Agent; a stable one avoids anonymous 403s.
-        'User-Agent': 'Khatwa-Android',
-        if (etag != null && etag.isNotEmpty) 'If-None-Match': etag,
-      },
-    );
-    final responseEtag = _header(response, 'etag') ?? etag;
-
-    if (response.statusCode == 304) {
-      return _GithubOutcome(notModified: true, etag: responseEtag);
-    }
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw UpdateException('HTTP ${response.statusCode} from ${uri.host}');
-    }
-
-    final decoded = _decodeJson(response);
-
-    UpdateManifest? best;
-    for (final release in listOfMaps(decoded)) {
-      if (release['draft'] == true) continue;
-
-      String? apkUrl;
-      String? manifestUrl;
-      for (final asset in listOfMaps(release['assets'])) {
-        final Object? name = asset['name'];
-        final Object? url = asset['browser_download_url'] ?? asset['url'];
-        if (name is! String || url is! String) continue;
-        if (name == 'update.json') manifestUrl = url;
-        if (name.endsWith('.apk') && name.contains('arm64-v8a')) {
-          apkUrl = url;
-        } else if (name.endsWith('.apk')) {
-          apkUrl ??= url;
-        }
-      }
-      if (apkUrl == null && manifestUrl == null) continue;
-
-      UpdateManifest? candidate;
-      if (manifestUrl != null && Uri.tryParse(manifestUrl)?.scheme == 'https') {
-        try {
-          final raw = await _getJson(Uri.parse(manifestUrl));
-          if (raw is Map<String, dynamic>) {
-            candidate = UpdateManifest.fromJson(
-              raw,
-              fallbackApkUrl: apkUrl,
-              fallbackPageUrl: release['html_url'] as String?,
-            );
-          }
-        } on Object catch (_) {
-          // A missing/broken manifest must not hide the release; fall back to
-          // the tag + APK asset below.
-        }
-      }
-      candidate ??= UpdateManifest.fromGitHubRelease(
-        release,
-        updateManifestApkUrl: apkUrl,
-      );
-
-      if (candidate.apkUrl.isEmpty) continue;
-      _requireHttps(candidate.apkUrl, 'GitHub');
-
-      final candidateVersion = candidate.version;
-      if (candidateVersion == null) continue;
-      final bestVersion = best?.version;
-      if (bestVersion == null ||
-          candidateVersion.withoutBuild.compareTo(bestVersion.withoutBuild) >
-              0) {
-        best = candidate;
-      }
-    }
-
-    return _GithubOutcome(manifest: best, etag: responseEtag);
-  }
-
-  /// `https://github.com/<repo>/releases.atom` is a static file, not an API
-  /// endpoint, so it keeps working when the API returns `403` (rate limiting).
-  Future<UpdateManifest?> _fromAtom() async {
-    final uri = Uri.parse('https://github.com/$githubRepo/releases.atom');
-    final response = await _get(
-      uri,
-      headers: const <String, String>{
-        'Accept': 'application/atom+xml, application/xml;q=0.9',
-        'User-Agent': 'Khatwa-Android',
-      },
-    );
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw UpdateException('HTTP ${response.statusCode} from ${uri.host}');
-    }
-    return _parseAtom(utf8.decode(response.bodyBytes));
-  }
-
-  UpdateManifest? _parseAtom(String xml) {
-    // Entries are newest-first. Only the first one with a parseable tag
-    // matters.
-    for (final entry in _atomEntry.allMatches(xml)) {
-      final body = entry.group(1) ?? '';
-      final title = _unescape(_atomTitle.firstMatch(body)?.group(1) ?? '')
-          .trim();
-      final pageUrl = _atomLink.firstMatch(body)?.group(1);
-
-      // The tag in the release URL is authoritative (`v0.1.0`); the title
-      // is the fallback. The `v` must stay in the download URL: GitHub asset
-      // paths are built from the tag exactly as pushed.
-      var tag = title;
-      final page = pageUrl == null ? null : Uri.tryParse(pageUrl);
-      final segments = page?.pathSegments ?? const <String>[];
-      if (segments.length >= 2 && segments[segments.length - 2] == 'tag') {
-        tag = segments.last;
-      }
-
-      if (AppVersion.tryParse(tag) == null) continue;
-
-      final updated = _atomUpdated.firstMatch(body)?.group(1);
-
-      return UpdateManifest(
-        // Displayed version drops the `v`, like every other manifest source.
-        versionName: tag.replaceFirst(RegExp('^v'), ''),
-        // The feed has no Android build number; the semantic version decides.
-        versionCode: 0,
-        apkUrl:
-            'https://github.com/$githubRepo/releases/download/'
-            '$tag/$apkAssetName',
-        pageUrl: pageUrl,
-        publishedAt: updated == null ? null : DateTime.tryParse(updated),
+      manifest = UpdateManifest.fromJson(hit.document);
+    } on Object catch (error) {
+      throw UpdateFailure(
+        UpdateFailureKind.malformed,
+        detail: '${hit.tier}: $error',
       );
     }
-    return null;
-  }
 
-  Future<http.Response> _get(Uri uri, {Map<String, String>? headers}) {
-    return _client.get(uri, headers: headers).timeout(timeout);
-  }
-
-  Future<Object?> _getJson(Uri uri, {Map<String, String>? headers}) async {
-    final response = await _get(uri, headers: headers);
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw UpdateException('HTTP ${response.statusCode} from ${uri.host}');
-    }
-    return _decodeJson(response);
-  }
-
-  /// Decode explicitly as UTF-8: `response.body` decodes per the response's
-  /// charset and defaults to Latin-1 when none is declared, which corrupts
-  /// Arabic (and any non-ASCII) release notes into mojibake.
-  static Object? _decodeJson(http.Response response) =>
-      jsonDecode(utf8.decode(response.bodyBytes));
-
-  static String? _header(http.Response response, String name) {
-    for (final entry in response.headers.entries) {
-      if (entry.key.toLowerCase() == name) return entry.value;
-    }
-    return null;
-  }
-
-  static final RegExp _atomEntry = RegExp(
-    r'<entry\b[^>]*>([\s\S]*?)</entry>',
-    caseSensitive: false,
-  );
-  static final RegExp _atomTitle = RegExp(
-    r'<title\b[^>]*>([\s\S]*?)</title>',
-    caseSensitive: false,
-  );
-  static final RegExp _atomLink = RegExp(
-    r'<link\b[^>]*\brel="alternate"[^>]*\bhref="([^"]+)"',
-    caseSensitive: false,
-  );
-  static final RegExp _atomUpdated = RegExp(
-    r'<updated\b[^>]*>([\s\S]*?)</updated>',
-    caseSensitive: false,
-  );
-
-  static String _unescape(String value) => value
-      .replaceAll('&amp;', '&')
-      .replaceAll('&lt;', '<')
-      .replaceAll('&gt;', '>')
-      .replaceAll('&quot;', '"')
-      .replaceAll('&#39;', "'");
-
-  static void _requireHttps(String url, String source) {
-    final uri = Uri.tryParse(url);
+    final uri = Uri.tryParse(manifest.apkUrl);
     if (uri == null || uri.scheme != 'https') {
-      throw UpdateException('$source returned an insecure APK url');
+      throw UpdateFailure(
+        UpdateFailureKind.malformed,
+        detail: '${hit.tier}: insecure APK url',
+      );
     }
+
+    return UpdateCheckResult(
+      check: UpdateCheck(manifest: manifest, source: _sourceFor(hit.tier)),
+    );
   }
-}
 
-class _GithubOutcome {
-  const _GithubOutcome({this.manifest, this.etag, this.notModified = false});
-
-  final UpdateManifest? manifest;
-  final String? etag;
-  final bool notModified;
+  static UpdateSource _sourceFor(String tier) => switch (tier) {
+    'jsdelivr' => UpdateSource.jsdelivr,
+    'raw' => UpdateSource.raw,
+    'supabase' => UpdateSource.supabase,
+    _ => UpdateSource.github,
+  };
 }
