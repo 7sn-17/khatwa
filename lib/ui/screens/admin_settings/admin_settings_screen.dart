@@ -1048,14 +1048,10 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
       pageBuilder: (context, animation, secondaryAnimation) {
         return Stack(
           children: <Widget>[
-            // Blurred dim scrim (HTML `.overlay`: rgba(5,20,15,.55)
-            // + blur 3px).
-            Positioned.fill(
-              child: BackdropFilter(
-                filter: ui.ImageFilter.blur(sigmaX: 3, sigmaY: 3),
-                child: Container(color: const Color(0x8C05140F)),
-              ),
-            ),
+            // Plain dim scrim (HTML `.overlay`: rgba(5,20,15,.55)); no
+            // blur — a full-screen BackdropFilter forces a saveLayer
+            // every frame and made this dialog stutter.
+            Positioned.fill(child: const ColoredBox(color: Color(0xA605140F))),
             Center(
               child: _ConfirmDialog(
                 title: title,
@@ -2342,12 +2338,11 @@ class _GsTabsHeader extends SliverPersistentHeaderDelegate {
       padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(999),
-        child: BackdropFilter(
-          filter: ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+        child: RepaintBoundary(
           child: Container(
             padding: const EdgeInsets.all(4),
             decoration: BoxDecoration(
-              color: card.withValues(alpha: 0.9),
+              color: card.withValues(alpha: 0.96),
               border: Border.all(color: line),
               borderRadius: BorderRadius.circular(999),
               boxShadow: <BoxShadow>[
@@ -4558,10 +4553,7 @@ class _FxOverlay extends StatelessWidget {
                 builder: (context, fade, child) {
                   return Opacity(opacity: fade, child: child);
                 },
-                child: BackdropFilter(
-                  filter: ui.ImageFilter.blur(sigmaX: 3, sigmaY: 3),
-                  child: Container(color: const Color(0x7305140F)),
-                ),
+                child: const ColoredBox(color: Color(0x8C05140F)),
               ),
             ),
             Center(

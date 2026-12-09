@@ -22,7 +22,21 @@ the docs that describe it agree:
   `supabase/README.md`;
 - setup, CI, secrets, or signing changed → `README.md`, `docs/SETUP.md`,
   `docs/RELEASING.md`, and this file;
+- a UI, design, or interaction change → the step write-up in `docs/`, and the
+  design-system notes here / in `PRD.md` when tokens or shared widgets change;
 - a release → bump `pubspec.yaml` and write `release_notes/ar.txt`.
+
+This list is not exhaustive: **if a change touches a documented area, update the
+document that describes it.** Code and docs must agree before a change is done.
+
+### Verification is on CI, not here
+There is **no Flutter SDK, no Android SDK and no working analyzer** in this
+checkout: `flutter analyze` / `flutter test` / `flutter build` cannot run here,
+and a bare `dart analyze` cannot resolve the Flutter packages either. **Never
+treat a change as finished until GitHub Actions is green** — run `dart format
+lib test` (the one local check that works), push, and watch
+`.github/workflows/ci.yml` (format → pub get → build_runner → analyze → test).
+Iterate by pushing; do not try to run the SDK on the phone.
 
 ## Environment reality (important)
 This checkout lives on **Termux (Android arm64)** and has **no Flutter SDK and no

@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
 import 'package:khatwa/core/constants/app_constants.dart';
@@ -1711,15 +1710,12 @@ class _CreateFxState extends State<_CreateFx>
           builder: (context, fade, child) {
             return Opacity(opacity: fade, child: child);
           },
-          // HTML `.fx`: ONE scrim layer — `rgba(5,20,15,.45)` +
-          // `backdrop-filter: blur(3px)`. The colour lives only on
-          // the BackdropFilter's child: an outer container with the
-          // same colour would stack a second 0.45 layer on top of
-          // it (~0.70 effective dim).
+          // HTML `.fx`: ONE scrim layer — `rgba(5,20,15,.45)`, and no
+          // blur (a full-screen BackdropFilter forces a saveLayer every
+          // frame). The scrim is the inner Container's colour.
           child: Container(
             alignment: Alignment.center,
-            child: BackdropFilter(
-              filter: ui.ImageFilter.blur(sigmaX: 3, sigmaY: 3),
+            child: RepaintBoundary(
               child: Container(
                 color: const Color(0x7305140F),
                 alignment: Alignment.center,

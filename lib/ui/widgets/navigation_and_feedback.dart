@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:flutter/scheduler.dart';
 import 'package:hugeicons/hugeicons.dart';
@@ -113,9 +112,14 @@ class _KhatwaBottomNavState extends State<KhatwaBottomNav>
   double _switchDir = 1;
 
   int _circleIconIndex = 0;
-  double _iconDir = 1;
 
   int? _pressedIndex;
+
+  /// Notifies the per-frame builders (the wave painter, the tab row and the
+  /// floating circle) without rebuilding the whole nav. The spring tick mutates
+  /// the fields above and bumps this counter; only the pieces that read it
+  /// repaint, so the bar stays at 60fps instead of rebuilding every tab.
+  final ValueNotifier<int> _frame = ValueNotifier<int>(0);
 
   @override
   void initState() {
@@ -134,6 +138,7 @@ class _KhatwaBottomNavState extends State<KhatwaBottomNav>
   @override
   void dispose() {
     _ticker?.dispose();
+    _frame.dispose();
     super.dispose();
   }
 
@@ -171,7 +176,7 @@ class _KhatwaBottomNavState extends State<KhatwaBottomNav>
       _stopTicker();
       _pendingIcon = -1;
       _settle();
-      _setCircleIcon(i, dir);
+      _setCircleIcon(i);
       return;
     }
     _pendingIcon = i;
@@ -180,12 +185,10 @@ class _KhatwaBottomNavState extends State<KhatwaBottomNav>
     _startTicker();
   }
 
-  void _setCircleIcon(int i, double dir) {
+  void _setCircleIcon(int i) {
     if (_circleIconIndex == i) return;
-    setState(() {
-      _circleIconIndex = i;
-      _iconDir = dir;
-    });
+    _circleIconIndex = i;
+    _frame.value++;
   }
 
   void _tick(Duration elapsed) {
@@ -216,7 +219,7 @@ class _KhatwaBottomNavState extends State<KhatwaBottomNav>
             (_switchDir < 0 && _cx <= _switchAt))) {
       final icon = _pendingIcon;
       _pendingIcon = -1;
-      _setCircleIcon(icon, _switchDir);
+      _setCircleIcon(icon);
     }
 
     if ((_targetX - _cx).abs() < 0.05 &&
@@ -226,12 +229,12 @@ class _KhatwaBottomNavState extends State<KhatwaBottomNav>
       if (_pendingIcon >= 0) {
         final icon = _pendingIcon;
         _pendingIcon = -1;
-        _setCircleIcon(icon, _switchDir);
+        _setCircleIcon(icon);
       }
       _settle();
       _stopTicker();
     }
-    setState(() {});
+    _frame.value++;
   }
 
   @override
@@ -267,11 +270,6 @@ class _KhatwaBottomNavState extends State<KhatwaBottomNav>
             _vx = 0;
           }
         }
-        // Fractional tab index of the travelling circle
-        // (0.0 = Today … 3.0 = Ranking), mirrored in RTL.
-        final travel = _isRtl
-            ? (_barWidth - _cx) / tabWidth - 0.5
-            : _cx / tabWidth - 0.5;
         final safeBottom = MediaQuery.of(context).padding.bottom;
 
         return SizedBox(
@@ -279,6 +277,16 @@ class _KhatwaBottomNavState extends State<KhatwaBottomNav>
           child: Stack(
             clipBehavior: Clip.none,
             children: <Widget>[
+              // The bar colour fills the safe-area strip below the bar too, so
+              // the system gesture pill sits on the bar and the two read as one
+              // surface instead of a white bar floating over the app background.
+              Positioned(
+                top: _barHeight,
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: ColoredBox(color: barColor),
+              ),
               // The bar itself: its top edge IS the wave (see
               // _WaveBarPainter — a port of the space's `draw()`).
               Positioned(
@@ -286,14 +294,19 @@ class _KhatwaBottomNavState extends State<KhatwaBottomNav>
                 left: 0,
                 right: 0,
                 height: _barHeight,
-                child: CustomPaint(
-                  painter: _WaveBarPainter(
-                    waveCx: _cx - _trail,
-                    amp: _amp * (1 - 0.18 * _deform),
-                    half: _half + 10 * _deform,
-                    lean: _trail * 0.7,
-                    barColor: barColor,
-                    lineColor: lineColor,
+                child: RepaintBoundary(
+                  child: AnimatedBuilder(
+                    animation: _frame,
+                    builder: (context, child) => CustomPaint(
+                      painter: _WaveBarPainter(
+                        waveCx: _cx - _trail,
+                        amp: _amp * (1 - 0.18 * _deform),
+                        half: _half + 10 * _deform,
+                        lean: _trail * 0.7,
+                        barColor: barColor,
+                        lineColor: lineColor,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -304,117 +317,121 @@ class _KhatwaBottomNavState extends State<KhatwaBottomNav>
                 left: 0,
                 right: 0,
                 height: _barHeight,
-                child: Row(
-                  children: <Widget>[
-                    for (int i = 0; i < _navIcons.length; i++)
-                      Expanded(
-                        child: _WaveNavTab(
-                          icon: _navIcons[i],
-                          label: widget.labels[i],
-                          activeness: (1 - (travel - i).abs()).clamp(0.0, 1.0),
-                          inactiveColor: inactiveColor,
-                          activeColor: activeLabelColor,
-                          pressed: _pressedIndex == i,
-                          showDot:
-                              i == 0 &&
-                              widget.todayDotVisible &&
-                              widget.currentIndex != 0,
-                          onTap: () => widget.onTap(i),
-                          onTapDown: () => setState(() => _pressedIndex = i),
-                          onTapUp: () => setState(() => _pressedIndex = null),
-                        ),
-                      ),
-                  ],
+                child: AnimatedBuilder(
+                  animation: _frame,
+                  builder: (context, child) {
+                    // Fractional tab index of the travelling circle
+                    // (0.0 = Today … 3.0 = Ranking), mirrored in RTL.
+                    final travel = _isRtl
+                        ? (_barWidth - _cx) / _tabWidth - 0.5
+                        : _cx / _tabWidth - 0.5;
+                    return Row(
+                      children: <Widget>[
+                        for (int i = 0; i < _navIcons.length; i++)
+                          Expanded(
+                            child: _WaveNavTab(
+                              icon: _navIcons[i],
+                              label: widget.labels[i],
+                              activeness: (1 - (travel - i).abs()).clamp(
+                                0.0,
+                                1.0,
+                              ),
+                              inactiveColor: inactiveColor,
+                              activeColor: activeLabelColor,
+                              pressed: _pressedIndex == i,
+                              showDot:
+                                  i == 0 &&
+                                  widget.todayDotVisible &&
+                                  widget.currentIndex != 0,
+                              onTap: () => widget.onTap(i),
+                              onTapDown: () =>
+                                  setState(() => _pressedIndex = i),
+                              onTapUp: () =>
+                                  setState(() => _pressedIndex = null),
+                            ),
+                          ),
+                      ],
+                    );
+                  },
                 ),
               ),
               // THE floating green circle — one overlay for all
               // four tabs, travelling with the spring. No pulse
               // ring (removed by the user in the wave space).
-              Positioned(
-                left: _cx - _circleSize / 2,
-                top: _circleCy - _circleSize / 2 - 4 * _deform,
-                child: Transform(
-                  alignment: Alignment.center,
-                  transform: Matrix4.diagonal3Values(
-                    1 + 0.09 * _deform,
-                    1 - 0.05 * _deform,
-                    1,
-                  ),
-                  child: Container(
-                    width: _circleSize,
-                    height: _circleSize,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: LinearGradient(
-                        // CSS `linear-gradient(150deg, …)`.
-                        begin: const Alignment(-0.5, -0.87),
-                        end: const Alignment(0.5, 0.87),
-                        colors: isDark
-                            ? const <Color>[
-                                Color(0xFF146B5C),
-                                Color(0xFF0A453C),
-                              ]
-                            : const <Color>[
-                                Color(0xFF12685A),
-                                Color(0xFF0A453C),
-                              ],
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: AnimatedBuilder(
+                    animation: _frame,
+                    builder: (context, child) => Transform.translate(
+                      offset: Offset(
+                        _cx - _circleSize / 2,
+                        _circleCy - _circleSize / 2 - 4 * _deform,
                       ),
-                      boxShadow: const <BoxShadow>[],
+                      child: child,
                     ),
-                    child: Center(
-                      child: AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 360),
-                        switchInCurve: const Cubic(0.22, 1, 0.36, 1),
-                        switchOutCurve: const Cubic(0.22, 1, 0.36, 1),
-                        transitionBuilder: (child, animation) {
-                          final incoming =
-                              (child.key as ValueKey<int>?)?.value ==
-                              _circleIconIndex;
-                          final dir = _iconDir;
-                          // Incoming slides in from behind
-                          // (-17px, scale .55, rotate -9°); the
-                          // outgoing one exits ahead (+17px,
-                          // scale .55, rotate +9°) — the wave
-                          // space's `.fc-ic` / `.fc-ic.leaving`.
-                          // (The outgoing animation runs in
-                          // reverse, so its tween is written
-                          // backwards: at animation 1 → 0 it
-                          // travels 0 → +17px.)
-                          final slide = incoming
-                              ? Tween<Offset>(
-                                  begin: Offset(-dir * 0.6, 0),
-                                  end: Offset.zero,
-                                )
-                              : Tween<Offset>(
-                                  begin: Offset(dir * 0.6, 0),
-                                  end: Offset.zero,
+                    child: Align(
+                      alignment: Alignment.topLeft,
+                      child: Transform(
+                        alignment: Alignment.center,
+                        transform: Matrix4.diagonal3Values(
+                          1 + 0.09 * _deform,
+                          1 - 0.05 * _deform,
+                          1,
+                        ),
+                        child: Container(
+                          width: _circleSize,
+                          height: _circleSize,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: LinearGradient(
+                              // CSS `linear-gradient(150deg, …)`.
+                              begin: const Alignment(-0.5, -0.87),
+                              end: const Alignment(0.5, 0.87),
+                              colors: isDark
+                                  ? const <Color>[
+                                      Color(0xFF146B5C),
+                                      Color(0xFF0A453C),
+                                    ]
+                                  : const <Color>[
+                                      Color(0xFF12685A),
+                                      Color(0xFF0A453C),
+                                    ],
+                            ),
+                            boxShadow: const <BoxShadow>[],
+                          ),
+                          child: Center(
+                            child: AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 220),
+                              switchInCurve: Curves.easeOutCubic,
+                              switchOutCurve: Curves.easeInCubic,
+                              // In-place fade + scale only: the old icon fades out
+                              // exactly where it sits — it never slides or spins out
+                              // of the circle (that was the "old icon pops out").
+                              transitionBuilder: (child, animation) {
+                                final curved = CurvedAnimation(
+                                  parent: animation,
+                                  curve: Curves.easeOutCubic,
                                 );
-                          final scale = incoming
-                              ? Tween<double>(begin: 0.55, end: 1)
-                              : Tween<double>(begin: 0.55, end: 1);
-                          final rotate = incoming
-                              ? Tween<double>(begin: -dir * 0.157, end: 0)
-                              : Tween<double>(begin: dir * 0.157, end: 0);
-                          return FadeTransition(
-                            opacity: animation,
-                            child: SlideTransition(
-                              position: slide.animate(animation),
-                              child: ScaleTransition(
-                                scale: scale.animate(animation),
-                                child: RotationTransition(
-                                  turns: rotate.animate(animation),
-                                  child: child,
-                                ),
+                                return FadeTransition(
+                                  opacity: curved,
+                                  child: ScaleTransition(
+                                    scale: Tween<double>(
+                                      begin: 0.86,
+                                      end: 1,
+                                    ).animate(curved),
+                                    child: child,
+                                  ),
+                                );
+                              },
+                              child: HugeIcon(
+                                key: ValueKey<int>(_circleIconIndex),
+                                icon: _navIcons[_circleIconIndex],
+                                size: 27,
+                                strokeWidth: 1.8,
+                                color: Colors.white,
                               ),
                             ),
-                          );
-                        },
-                        child: HugeIcon(
-                          key: ValueKey<int>(_circleIconIndex),
-                          icon: _navIcons[_circleIconIndex],
-                          size: 27,
-                          strokeWidth: 1.8,
-                          color: Colors.white,
+                          ),
                         ),
                       ),
                     ),
@@ -853,18 +870,15 @@ class KhatwaSheetGrabHandle extends StatelessWidget {
   }
 }
 
-/// The HTML sheet backdrop (`.overlay` in the prototype):
-/// `rgba(5,20,15,.55)` AND `backdrop-filter: blur(3px)` — the
-/// screen behind the sheet stays visible, dimmed and blurred.
-/// `showModalBottomSheet` cannot do the blur: its route builds
-/// the barrier from `barrierColor` only and never exposes the
-/// [ModalRoute.filter] that would blur it. So every sheet in the
-/// app goes through this route, which wraps the standard barrier
-/// in a [BackdropFilter] with the HTML blur. The blur fades
-/// in/out with the route animation, like the HTML overlay's
-/// `.25s` opacity fade.
-class _KhatwaBlurredBottomSheetRoute<T> extends ModalBottomSheetRoute<T> {
-  _KhatwaBlurredBottomSheetRoute({
+/// The sheet route. The HTML backdrop (`.overlay`) is
+/// `rgba(5,20,15,.55)` plus `backdrop-filter: blur(3px)` — but a
+/// full-screen blur forces a `saveLayer` on every animation frame and
+/// made every sheet stutter, so the app no longer blurs: the barrier
+/// is the plain dim the caller passes (`modalBarrierColor`). This thin
+/// wrapper keeps one route for every sheet, so drag-to-dismiss and
+/// tap-the-scrim behaviour stay in one place.
+class _KhatwaBottomSheetRoute<T> extends ModalBottomSheetRoute<T> {
+  _KhatwaBottomSheetRoute({
     required super.builder,
     required super.isScrollControlled,
     super.capturedThemes,
@@ -887,22 +901,6 @@ class _KhatwaBlurredBottomSheetRoute<T> extends ModalBottomSheetRoute<T> {
     super.useSafeArea,
     super.sheetAnimationStyle,
   });
-
-  @override
-  Widget buildModalBarrier() {
-    return AnimatedBuilder(
-      animation: animation!,
-      builder: (context, child) {
-        // HTML `.overlay` blur(3px), fading with the barrier.
-        final t = animation!.value;
-        return BackdropFilter(
-          filter: ui.ImageFilter.blur(sigmaX: 3 * t, sigmaY: 3 * t),
-          child: child,
-        );
-      },
-      child: super.buildModalBarrier(),
-    );
-  }
 }
 
 /// Drag-to-dismiss from a sheet's HEAD, down only.
@@ -983,10 +981,11 @@ class _KhatwaSheetHeadDragState extends State<_KhatwaSheetHeadDrag> {
 }
 
 /// Drop-in replacement for [showModalBottomSheet] with the HTML
-/// sheet backdrop: the same dim as the caller's [barrierColor]
-/// (or the theme default) PLUS the `blur(3px)` over the screen
-/// behind the sheet. Same parameters, same behaviour otherwise
-/// (drag-down to dismiss, tap-the-scrim to dismiss).
+/// sheet backdrop as a plain dim: the caller's [barrierColor] (or
+/// the theme default), with no `blur(3px)` — a full-screen blur
+/// forces a `saveLayer` every frame and made sheets stutter. Same
+/// parameters, same behaviour otherwise (drag-down to dismiss,
+/// tap-the-scrim to dismiss).
 ///
 /// Drag-down works from the sheet's HEAD on every sheet, not just
 /// from the body: the content is wrapped in [_KhatwaSheetHeadDrag],
@@ -1036,7 +1035,7 @@ Future<T?> showKhatwaModalBottomSheet<T>({
   final navigator = Navigator.of(context, rootNavigator: useRootNavigator);
   final localizations = MaterialLocalizations.of(context);
   return navigator.push(
-    _KhatwaBlurredBottomSheetRoute<T>(
+    _KhatwaBottomSheetRoute<T>(
       // Every sheet gets the head-drag strip (see
       // [_KhatwaSheetHeadDrag]): drag down from the grab handle
       // dismisses, drag up never does.
@@ -1090,7 +1089,7 @@ Future<T?> showKhatwaModalBottomSheet<T>({
 /// not repeat it: the grab handle, the 12/20/22 sheet padding,
 /// the keyboard lift (`viewInsets.bottom` — sheets with a text
 /// field must NOT add it again themselves), the 26px top radius,
-/// the card background, the `rgba(5,20,15,.55)` scrim + `blur(3px)`
+/// the card background, the `rgba(5,20,15,.55)` scrim (no blur)
 /// (see [showKhatwaModalBottomSheet]), and the HTML .34s entrance.
 Future<T?> showKhatwaSheet<T>(
   BuildContext context, {
@@ -1669,8 +1668,10 @@ class _TopToastState extends State<_TopToast>
             onPanEnd: _onPanEnd,
             child: ClipRRect(
               borderRadius: BorderRadius.circular(22),
-              child: BackdropFilter(
-                filter: ui.ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+              // Was a BackdropFilter(sigma 20) — the heaviest blur in the app,
+              // and the reason the toast looked foggy and stuttered. The card
+              // is now near-opaque so it reads crisply without it.
+              child: RepaintBoundary(
                 child: Container(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
@@ -1681,7 +1682,7 @@ class _TopToastState extends State<_TopToast>
                         Colors.white.withValues(alpha: isDark ? 0.03 : 0.30),
                       ],
                     ),
-                    color: cardColor.withValues(alpha: 0.88),
+                    color: cardColor.withValues(alpha: 0.97),
                     borderRadius: BorderRadius.circular(22),
                     border: Border.all(
                       color: Colors.white.withValues(
@@ -2150,16 +2151,10 @@ class _SuccessFxState extends State<_SuccessFx>
               // soften both (dim .35, blur 2) so the background
               // stays recognisable and the card stays the focus.
               Positioned.fill(
-                child: BackdropFilter(
-                  filter: ui.ImageFilter.blur(
-                    sigmaX: isDark ? 2 : 3,
-                    sigmaY: isDark ? 2 : 3,
-                  ),
-                  child: Container(
-                    color: isDark
-                        ? const Color(0x5905140F)
-                        : const Color(0x7305140F),
-                  ),
+                child: ColoredBox(
+                  color: isDark
+                      ? const Color(0x8005140F)
+                      : const Color(0xA605140F),
                 ),
               ),
               Align(
@@ -2477,21 +2472,15 @@ Future<bool?> showKhatwaConfirm(
         type: MaterialType.transparency,
         child: Stack(
           children: <Widget>[
-            // Blurred dim scrim (HTML `.overlay`).
-            // Dark mode: same softening as the success overlay —
-            // the screen behind is already near-black, so a
-            // .55 dim + blur 3 turns muddy; use .40 + blur 2.
+            // Blurred dim scrim (HTML `.overlay`), as a plain dim: a
+            // full-screen BackdropFilter forces a saveLayer every frame and is
+            // what made the confirm card hang and flash a black frame. The dim
+            // alone reads the same and stays at 60fps.
             Positioned.fill(
-              child: BackdropFilter(
-                filter: ui.ImageFilter.blur(
-                  sigmaX: isDark ? 2 : 3,
-                  sigmaY: isDark ? 2 : 3,
-                ),
-                child: Container(
-                  color: isDark
-                      ? const Color(0x6605140F)
-                      : const Color(0x8C05140F),
-                ),
+              child: ColoredBox(
+                color: isDark
+                    ? const Color(0x9905140F)
+                    : const Color(0xB305140F),
               ),
             ),
             Center(

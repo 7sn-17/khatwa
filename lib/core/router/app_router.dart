@@ -139,12 +139,6 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> {
   late int _index = widget.initialIndex;
 
-  /// Tabs visited before the current one, most recent last. The
-  /// system back button walks back through them (newest first)
-  /// instead of exiting the app straight away — tapping Groups
-  /// from Today, then back, returns to Today.
-  final List<int> _tabHistory = <int>[];
-
   /// Second-press exit: the first back press on a main tab with an
   /// empty tab history only arms the exit and shows a toast; a
   /// second press within [_exitWindow] exits the app. The HTML
@@ -189,8 +183,10 @@ class _AppShellState extends State<AppShell> {
   }
 
   /// System back on a main tab, after [PopScope] vetoed the pop
-  /// (`didPop` false). Order: close a toast / FX first, then walk
-  /// back through the tab history, then arm the exit confirm.
+  /// (`didPop` false). Order: close a toast / FX first, then arm the
+  /// exit confirm — a second press within [_exitWindow] exits. There
+  /// is no tab history: back never re-walks previously visited tabs,
+  /// so it can never loop for ever (that was the old bug).
   void _handleBackInvoked(bool didPop) {
     if (didPop) return;
     if (KhatwaOverlays.blockingVisible.value) {
@@ -199,12 +195,7 @@ class _AppShellState extends State<AppShell> {
       KhatwaOverlays.dismissActive();
       return;
     }
-    if (_tabHistory.isNotEmpty) {
-      _disarmExit();
-      setState(() => _index = _tabHistory.removeLast());
-      return;
-    }
-    // Root tab, nothing to go back to: arm the exit and toast once.
+    // Root screen, nothing to go back to: arm the exit and toast once.
     // blocksBack false: the toast itself must not block the second
     // press that exits the app.
     final l10n = AppLocalizations.of(context);
@@ -232,15 +223,8 @@ class _AppShellState extends State<AppShell> {
       }
       return;
     }
-    // Leaving a tab records it, so back returns to it.
     _disarmExit();
-    setState(() {
-      if (_tabHistory.isEmpty || _tabHistory.last != _index) {
-        _tabHistory.add(_index);
-        if (_tabHistory.length > 20) _tabHistory.removeAt(0);
-      }
-      _index = index;
-    });
+    setState(() => _index = index);
   }
 
   @override
@@ -253,17 +237,17 @@ class _AppShellState extends State<AppShell> {
     // bottom padding, so nothing hides under it.
     // The shell is the root route: a back press here must not exit
     // the app abruptly. The PopScope vetoes the pop while a toast /
-    // FX is up, while tab history is non-empty, or while the exit
-    // is not yet armed; [_handleBackInvoked] decides what the
-    // vetoed press does. A second press within the exit window
-    // (canPop true) exits. Pushed sub-screens have their own
-    // [KhatwaBackScope], and sheets/dialogs are routes of their
-    // own, so back closes them before it ever reaches this scope.
+    // FX is up or while the exit is not yet armed;
+    // [_handleBackInvoked] decides what the vetoed press does. A
+    // second press within the exit window (canPop true) exits.
+    // Pushed sub-screens have their own [KhatwaBackScope], and
+    // sheets/dialogs are routes of their own, so back closes them
+    // before it ever reaches this scope.
     return ValueListenableBuilder<bool>(
       valueListenable: KhatwaOverlays.blockingVisible,
       builder: (context, blocking, child) {
         return PopScope(
-          canPop: !blocking && _tabHistory.isEmpty && _exitArmed,
+          canPop: !blocking && _exitArmed,
           onPopInvokedWithResult: (didPop, result) =>
               _handleBackInvoked(didPop),
           child: child!,

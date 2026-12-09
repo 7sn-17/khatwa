@@ -10,6 +10,8 @@
     cannot reach Supabase at all),
   * add the FCM installation-id meta-data the release build needs,
   * register the Google OAuth deep link and the Arabic app label,
+  * enable Android predictive back (`enableOnBackInvokedCallback`), so the
+    system back gesture animates and Flutter's PopScope drives it,
   * apply the Google Services Gradle plugin and require `google-services.json`
     for a release build (it is gitignored; the release workflow writes it from a
     secret and validates it against `.env`),
@@ -155,6 +157,20 @@ def patch_manifest() -> None:
         fail("AndroidManifest.xml not found")
     text = manifest.read_text(encoding="utf-8")
     added_permissions = []
+
+    # Predictive back (Android 13+): without this the system back gesture does
+    # not animate and the callback never fires; Flutter's PopScope needs it on.
+    if "android:enableOnBackInvokedCallback" not in text:
+        text = re.sub(
+            r"(<application\b)",
+            lambda match: (
+                match.group(1)
+                + '\n        android:enableOnBackInvokedCallback="true"'
+            ),
+            text,
+            count=1,
+        )
+        print("patched AndroidManifest.xml (predictive back)")
 
     for permission in MANIFEST_PERMISSIONS:
         if f'android:name="{permission}"' in text:

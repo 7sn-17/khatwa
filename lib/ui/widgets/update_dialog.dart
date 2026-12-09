@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:ui' as ui;
 
 import 'package:http/http.dart' as http;
 import 'package:khatwa/core/constants/app_constants.dart';
@@ -189,12 +188,7 @@ class UpdateDialog {
       pageBuilder: (context, animation, secondaryAnimation) {
         return Stack(
           children: <Widget>[
-            Positioned.fill(
-              child: BackdropFilter(
-                filter: ui.ImageFilter.blur(sigmaX: 3, sigmaY: 3),
-                child: Container(color: const Color(0x8C05140F)),
-              ),
-            ),
+            Positioned.fill(child: const ColoredBox(color: Color(0xA605140F))),
             Center(child: child),
           ],
         );

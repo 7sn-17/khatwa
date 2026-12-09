@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/services.dart';
 import 'package:khatwa/core/constants/app_constants.dart';
@@ -3068,12 +3067,10 @@ class _SuccessFxState extends State<_SuccessFx>
           },
           child: Stack(
             children: <Widget>[
-              // HTML .fx backdrop: rgba(5,20,15,.45) + blur(3px).
+              // HTML .fx backdrop: rgba(5,20,15,.45), no blur (a
+              // full-screen blur forces a saveLayer every frame).
               Positioned.fill(
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 3, sigmaY: 3),
-                  child: Container(color: const Color(0x7305140F)),
-                ),
+                child: const ColoredBox(color: Color(0x8C05140F)),
               ),
               Align(
                 child: TweenAnimationBuilder<double>(
