@@ -443,7 +443,9 @@ begin
                 -- Phase 5b (join approval)
                 'group_join_requests', 'approve_join_request',
                 'reject_join_request', 'cancel_join_request',
-                'my_join_requests'
+                'my_join_requests',
+                -- Phase 6
+                'restart_khatmah', 'group_khatmahs'
               )
           ),
           'only the client API is exposed');
