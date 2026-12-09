@@ -445,6 +445,17 @@ This phase is not design. It is very simple and ordinary interfaces, whose only 
 > release, and publishes hotfixes through the `OTA patch` workflow. New tests
 > cover selection, the resumable downloader, the announcement rules and the
 > controller flow. See `docs/OTA.md`.
+>
+> **OTA visibility + scheduling fix (0.7.0):** the update flow could fail
+> silently and a completed check used to silence the OTA channel for an hour.
+> `Profile → التحديثات` now has a **"فحص التحديثات"** button that forces both the
+> release and the OTA check (bypassing every cooldown) and an expandable status
+> card showing the installed build, catalog URL, last result, engine
+> availability, host strategy, accepted/running `seq`, boot status and last
+> install. A **cold start always checks** the OTA catalog; only a resume honours
+> the short 15-minute cooldown, and a failure never arms it. The cold-start
+> sequence is per-step guarded and time-boxed so one failure cannot abort the
+> steps behind it.
 
 ---
 
