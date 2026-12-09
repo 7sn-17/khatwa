@@ -92,6 +92,11 @@ Rules:
   tier, and a 40 s ceiling on the whole waterfall.
 - **Deterministic.** `404` means "not published here" and moves on at once; a
   `4xx`/`5xx` is never retried.
+- **Fresh enough.** GitHub Releases and `raw.githubusercontent.com` serve a new
+  catalog within seconds; jsDelivr caches the branch copy for up to 12 h, so a
+  fallback tier can briefly describe the previous release. That is safe by
+  construction: an older catalog is never "newer" than the installed build, so
+  the worst case is a delayed notification, never a wrong one.
 - **Honest at the edge.** Only when everything fails does the UI show one
   sentence: `offline` → "لا يوجد اتصال بالإنترنت.", `timeout` → "انتهت مهلة
   الاتصال بالخادم.", `server` → "الخادم غير متاح حاليًا.". A mirror that
