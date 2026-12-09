@@ -8,6 +8,11 @@ name: OTA patch
 # in `pubspec.yaml`, then run this workflow. CI builds one signed `.fptc` against
 # that build's baseline and publishes it (with the patch catalog) to the
 # `patches` release, where installed apps find it on their next check.
+#
+# The setup below mirrors the release job exactly: flutter_patcher records the
+# app's `android/` sources in the host's identity, so a patch job whose
+# `android/` differs (missing brand assets, google-services.json or the signing
+# config) fails with PATCH_NATIVE_CHANGE.
 on:
   workflow_dispatch:
     inputs:
@@ -86,10 +91,48 @@ jobs:
           cp -R "$tmp/app/android/." ./android/
           rm -rf "$tmp"
 
-      # minSdk 24 is required by firebase_messaging; the keystore is not needed
-      # to compile a patch.
-      - name: Patch android/ (minSdk, deep link, label)
-        run: python3 tool/patch_android_release.py --skip-keystore
+      # Same brand assets as the release (they live under android/).
+      - name: Generate brand assets
+        run: node tool/generate_brand_assets.mjs
+
+      # Same native Firebase config as the release; the .env fill/cross-check is
+      # kept so both jobs end up with a byte-identical `.env` too.
+      - name: Write and verify google-services.json
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          set -euo pipefail
+          test -n "${GOOGLE_SERVICES_JSON:-}" || { echo "::error::GOOGLE_SERVICES_JSON secret is missing."; exit 1; }
+          printf '%s' "$GOOGLE_SERVICES_JSON" | tr -d '\r' > android/app/google-services.json
+          jq -e . android/app/google-services.json >/dev/null
+
+          json_project="$(jq -r '.project_info.project_id // empty' android/app/google-services.json)"
+          json_app="$(jq -r --arg pkg com.hasan.khatwa '.client[] | select(.client_info.android_client_info.package_name==$pkg) | .client_info.mobilesdk_app_id' android/app/google-services.json | head -n1)"
+          json_key="$(jq -r --arg pkg com.hasan.khatwa '.client[] | select(.client_info.android_client_info.package_name==$pkg) | .api_key[0].current_key' android/app/google-services.json | head -n1)"
+          fill() {
+            key="$1"; value="$2"
+            if [ -n "$value" ] && ! grep -qE "^${key}=.+" .env; then
+              printf '%s=%s\n' "$key" "$value" >> .env
+            fi
+          }
+          fill FIREBASE_PROJECT_ID "$json_project"
+          fill FIREBASE_MESSAGING_SENDER_ID \
+            "$(jq -r '.project_info.project_number // empty' android/app/google-services.json)"
+          fill FIREBASE_STORAGE_BUCKET \
+            "$(jq -r '.project_info.storage_bucket // empty' android/app/google-services.json)"
+          fill FIREBASE_APP_ID "$json_app"
+          fill FIREBASE_API_KEY "$json_key"
+
+      # Same manifest/plugin/keystore edits as the release. The keystore is not
+      # used to sign the patch, but its presence keeps `android/` byte-identical
+      # to the host the patch is built against.
+      - name: Configure Android release (minSdk, deep link, keystore)
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: python3 tool/patch_android_release.py
 
       - name: Resolve the target build
         id: target
