@@ -1,6 +1,3 @@
-// Arabic UI copy and long layout expressions exceed 80 columns by design,
-// and closure parameter types are inferred from the provider types.
-// ignore_for_file: lines_longer_than_80_chars, avoid_types_on_closure_parameters, cascade_invocations
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'demo_state.g.dart';

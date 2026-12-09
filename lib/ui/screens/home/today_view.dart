@@ -1,6 +1,6 @@
-// Arabic UI copy and long layout expressions exceed 80 columns by design,
-// and closure parameter types are inferred from the provider types.
-// ignore_for_file: lines_longer_than_80_chars, avoid_types_on_closure_parameters, cascade_invocations
+// Small widgets are rebuilt on every state change; const-ness here is a
+// micro-optimisation that would hide the layout for no measurable gain.
+// ignore_for_file: prefer_const_constructors
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
