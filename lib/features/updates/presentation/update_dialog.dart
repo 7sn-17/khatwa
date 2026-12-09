@@ -85,7 +85,7 @@ class _UpdateDialogState extends ConsumerState<_UpdateDialog> {
               padding: EdgeInsetsDirectional.fromSTEB(18.w, 16.h, 10.w, 0),
               child: Row(
                 children: <Widget>[
-                  IconTile(icon: Lu.download, tone: TileTone.gold),
+                  const IconTile(icon: Lu.download, tone: TileTone.gold),
                   SizedBox(width: 12.w),
                   Expanded(
                     child: Text(
