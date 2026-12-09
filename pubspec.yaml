@@ -23,19 +23,26 @@ dependencies:
   flutter_patcher: ^1.1.3
   flutter_riverpod: ^3.5.0
   flutter_screenutil: ^5.9.3
+  flutter_svg: ^2.0.0
+  font_awesome_flutter: ^11.0.0
   freezed_annotation: ^3.1.0
   go_router: ^18.1.5
   google_sign_in: ^7.2.0
   http: ^1.6.0
+  hugeicons: ^4.4.0
   image_picker: ^1.1.2
   intl: ^0.20.3
   json_annotation: ^4.12.0
+  lucide_icons_flutter: ^4.0.4
   material_ui: ^1.12.0
   package_info_plus: ^10.2.2
   path_provider: ^2.1.6
   quran_data:
     path: third_party/quran_data
   riverpod_annotation: ^4.0.8
+  # share_plus ^10 conflicts with package_info_plus ^10.2.2 (win32);
+  # ^13.3.1 resolves. The Share.share API used by the UI is unchanged.
+  share_plus: ^13.3.1
   shared_preferences: ^2.5.6
   supabase_flutter: ^2.18.3
   url_launcher: ^6.3.3
@@ -57,6 +64,7 @@ flutter:
   assets:
     - .env
     - assets/icon/app_icon.png
+    - assets/images/google_g.svg
     # The 604 QCF page fonts and the mushaf ornaments are fetched by
     # tool/fetch_mushaf_assets.sh (they are gitignored, not committed).
     - assets/fonts/qcf/

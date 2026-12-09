@@ -1,29 +1,73 @@
-/// Values fixed by `PRD.md`. Change here only after the PRD changes.
+import 'package:material_ui/material_ui.dart';
+
+/// Fixed, public constants for the Khatwa app.
+///
+/// The direct download link is the ONLY GitHub link used for
+/// share / update flows: one tap starts the APK download, with no
+/// intermediate Release page in between.
 class AppConstants {
   AppConstants._();
 
-  /// Server-side Syria time is the only time authority (PRD §7.3).
-  static const String timeZone = 'Asia/Damascus';
+  static const String appNameAr = 'خطوة';
+  static const String appNameEn = 'Step';
+  static const String packageName = 'com.hasan.khatwa';
+  static const String repoUrl = 'https://github.com/7sn-17/khatwa';
 
-  /// The mushaf is 100% local in the app (PRD §3.2, Appendix A).
-  static const int totalMushafPages = 604;
+  /// Direct APK download of the latest release.
+  static const String directDownloadUrl =
+      'https://github.com/7sn-17/khatwa/releases/latest/download/Khatwa.apk';
 
-  /// Minimum members required to create a group (PRD §6.1).
-  static const int minGroupMembers = 2;
+  static const String shareTextAr =
+      'خطوة نحو رضا الله — وردك اليومي مع أصحابك\n'
+      'حمّل التطبيق: $directDownloadUrl';
 
-  /// Maximum members per group (PRD §6.1).
-  static const int maxGroupMembers = 10;
+  /// Contact rows shown on the About screen (the only contact info).
+  static const String whatsappNumber = '+963 984 623 461';
+  static const String whatsappUrl = 'https://wa.me/963984623461';
+  static const String telegramHandle = 'DOVx3';
+  static const String telegramUrl = 'https://t.me/DOVx3';
 
-  /// Maximum groups a user may administer (PRD §6.1).
+  /// Group rules (from the approved design spec).
+  static const int minGroupSize = 2;
+  static const int maxGroupSize = 10;
   static const int maxGroupsAsAdmin = 3;
-
-  /// Maximum groups a user may belong to (PRD §6.1).
   static const int maxGroupsAsMember = 5;
-
-  /// Length of the numeric invite code (PRD §6.2).
+  static const int totalMushafPages = 604;
   static const int inviteCodeLength = 6;
 
-  /// Maximum length of an editable display name. Matches the `profiles`
-  /// check constraint created in the Phase 1.1 migration.
+  /// Kept for the repo's existing callers/tests (same values as the
+  /// previous constants file, different names).
+  static const String timeZone = 'Asia/Damascus';
+  static const int minGroupMembers = minGroupSize;
+  static const int maxGroupMembers = maxGroupSize;
   static const int maxDisplayNameLength = 60;
+
+  /// Points: each completed day +10, a freeze costs 70 (a full week).
+  static const int pointsPerDay = 10;
+  static const int freezeCostPoints = 70;
+
+  /// Speed points for the daily ranking.
+  static const int speedFirst = 40;
+  static const int speedSecond = 30;
+  static const int speedThird = 20;
+  static const int speedOther = 10;
+  static const int speedBeforeNoonBonus = 20;
+
+  /// Encourage ("شجّعه") limit: max 2 per day, same sender to same recipient.
+  static const int maxEncouragementsPerDay = 2;
+
+  /// Quick page-count choices when creating a group.
+  static const List<int> quickPageCounts = <int>[1, 2, 5, 10, 20];
+
+  /// The 8 group colours offered in Create Group / Admin Settings.
+  static const List<Color> groupColors = <Color>[
+    Color(0xFF0E5A4F),
+    Color(0xFFC08A2E),
+    Color(0xFF2E7CC0),
+    Color(0xFF7A4FA3),
+    Color(0xFFC0392B),
+    Color(0xFF1E8A4C),
+    Color(0xFFE08A00),
+    Color(0xFF5B6B7A),
+  ];
 }

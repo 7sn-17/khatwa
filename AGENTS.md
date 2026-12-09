@@ -180,8 +180,9 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
   vendored at `assets/fonts/lucide/lucide.ttf` and mapped by codepoint in
   `lib/ui/widgets/design/lu_icons.dart`; extend it with
   `node tool/generate_lucide_icons.mjs <extracted lucide_icons_flutter dir>`.
-  Never bundle the `lucide_icons_flutter` package (it ships ~4.2 MB of weights,
-  one of them a 0-byte file) and never use emoji as icons.
+  The `lucide_icons_flutter` package is also bundled and approved by the
+  product owner (2026-12-10); use it for the design screens. Never use emoji
+  as icons.
 - **Shared widgets:** `lib/ui/widgets/design/` (`khatwa_ui.dart`:
   `RowsCard`/`SettingRow`/`SetLabel`/`IconTile`/`ValuePill`/`NewBadge`;
   `day_night_switch.dart`).
