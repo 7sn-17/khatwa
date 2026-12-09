@@ -46,7 +46,8 @@ read it. Rows are inserted out-of-band (dashboard SQL editor or MCP
 `groups.khatmah_number` says which khatmah a group is on. The night
 `current_group_page` reaches 604, `settle_khatmah` (called at the end of
 `finalize_group_day`) writes a `khatmahs` row — group, number, day, member
-count, and a `certificate` jsonb with the member list — and queues
+count, and a `certificate` jsonb (the Hijri-convertible date range, the pages
+per day, and every reader with the pages they read) — and queues
 `khatmah_finished` to every member; ten pages before the end it queues one
 `khatmah_approaching` per khatmah. `restart_khatmah` (admin, only when the
 khatmah has finished) puts the group and every member back on page 1 and

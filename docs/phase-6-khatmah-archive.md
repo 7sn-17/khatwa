@@ -2,7 +2,8 @@
 
 **Date:** 2026-12-09 · **Status:** backend complete, verified against the live
 project · **PRD refs:** §6.5, §7.1, §7.2, §12.3.9, §14
-**Migration:** `supabase/migrations/20261209200000_phase_6_khatmah_archive.sql`
+**Migrations:** `20261209200000_phase_6_khatmah_archive.sql`,
+`20261209201000_phase_6_certificate_payload.sql`
 **Suite:** `supabase/tests/phase_6_khatmah.sql`
 **Deployed:** `send-notifications` v8
 
@@ -11,7 +12,7 @@ project · **PRD refs:** §6.5, §7.1, §7.2, §12.3.9, §14
 | Piece | Behaviour |
 |---|---|
 | `settle_khatmah()` | Runs at the end of every midnight finalize: ten pages before the end it queues **one** heads-up per khatmah; at 604 it closes the khatmah |
-| `khatmahs` | The archive: group, khatmah number, the day, how many members, and a certificate payload |
+| `khatmahs` | The archive: group, khatmah number, the date range, who read it, and a certificate payload |
 | `restart_khatmah()` | Admin only, only once the khatmah has finished: page 1 again for the group and every member, khatmah number +1 |
 | `group_khatmahs()` | Any member reads the archive (banned members excluded) |
 | `groups.khatmah_number` | Which khatmah the group is on (starts at 1) |
@@ -56,23 +57,43 @@ why restarting right after the midnight close is the natural moment.
 The archive is kept: `group_khatmahs` still returns khatmah 1, its date and its
 member list, so the certificate can be reopened at any time.
 
-## The certificate — stored, not yet worded
+## The certificate — decided, and drafted by the app
 
-The task says the certificate's content is decided with the product owner, so
-the server stores **data**, not a design. Each archive row carries:
+**Owner's decision (2026-12-09):** the full certificate, drawn by the app,
+professionally and pleasantly — title, group name, khatmah number, the date
+range in Hijri and Gregorian, a du'a line, and every member's name with the
+pages they read. It must be shareable as an image and savable.
+
+None of that drawing is backend work. The server stores **facts**, and the app
+renders them (a design-phase job): it draws the certificate widget, turns it
+into a PNG and hands it to the system share sheet, and saving is the same PNG
+into the gallery/files. No server image generation — free plan, and it works
+offline.
+
+So the payload now carries everything such a certificate needs:
 
 ```json
 {
-  "group": "…", "khatmah": 1, "pages": 604,
-  "finished_day": "…", "finished_at": "…", "member_count": 8,
-  "members": [ { "name": "…", "completed": true }, … ]
+  "group": "…", "khatmah": 2, "pages": 604, "pages_per_day": 2,
+  "started_day": "2026-09-01", "finished_day": "2027-06-20",
+  "finished_at": "…", "member_count": 8,
+  "members": [ { "name": "…", "pages_read": 604, "completed": true }, … ]
 }
 ```
 
-The app renders it and shares it as an image, which keeps the server out of
-image generation entirely (free plan). The wording — title, a verse or du'a,
-Hijri date, whether every member is listed or only those who completed — is
-open, and changing it needs no migration.
+Two things were added for this: **when the khatmah started** (`started_day`, so
+there is a real date range — Postgres has no Hijri calendar, so the app does
+that conversion) and **how much each person read** (`pages_read`, summed from
+the points ledger inside the khatmah's window).
+
+The member list also changed source: it is no longer the roster at the closing
+moment but everyone who had a wird during the khatmah. Someone who read for
+months and then left keeps their place on the certificate — they earned it —
+and `member_count` counts the same people as the list, so the numbers never
+disagree.
+
+Changing the wording later needs no migration: it is one jsonb column, and the
+app owns the design.
 
 ## Free-plan review
 
@@ -104,6 +125,7 @@ to match the latest one.
 ## Files
 
 - `supabase/migrations/20261209200000_phase_6_khatmah_archive.sql` (new)
+- `supabase/migrations/20261209201000_phase_6_certificate_payload.sql` (new)
 - `supabase/tests/phase_6_khatmah.sql` (new)
 - `supabase/functions/send-notifications/index.ts` (two new texts, v8)
 - `docs/free-plan-exit-plan.md` (new)
@@ -111,8 +133,8 @@ to match the latest one.
 
 ## Still open in Phase 6
 
-- **The certificate wording/design** — waiting on the product owner.
-- **A future benefit for points** — the owner's decision.
+- **Drawing the certificate** — the app's, in the design phase (the data is
+  ready).
 - **User feedback review** — there is not enough real usage to review yet.
 - The optional ideas (share a page/ayah, audio, tafsir on long-press, family
   mode) stay uncommitted, as the task list says.

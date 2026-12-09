@@ -593,11 +593,11 @@ This phase is at the end, and its details are decided when reaching it.
 
 ### Tasks
 - [x] Implement the khatmah completion celebration (604 pages) and the khatmah completion notification for the whole group. *(The backend closes the khatmah at 604, archives it and notifies every member; the celebration screen is the app's at wiring time.)*
-- [ ] Implement the khatmah certificate: decide its content at that time with the product owner, then implement it and store it. *(Storage done: `khatmahs.certificate` carries the group, number, day, member count and member list; the wording/design is waiting on the product owner.)*
+- [x] Implement the khatmah certificate: decide its content at that time with the product owner, then implement it and store it. *(Decided with the owner: the full certificate, drawn and shared by the app. The server stores the group, number, Hijri-convertible date range, pages per day and every reader with their pages; the drawing is the design phase.)*
 - [x] Implement restarting a new khatmah from page 1, and archiving finished groups.
 - [ ] Review all user feedback since launch, and implement the agreed improvements. *(Nothing to review yet: real usage is one group and one member.)*
 - [x] Review free plan usage, and prepare the migration plan (Section 3.3 in `PRD.md`) if usage approaches the limit. *(See `docs/free-plan-exit-plan.md`: 3% of the database, 0.01% of MAU, and a 60-day notification retention was added as the one real growth guard.)*
-- [ ] Implement a future benefit for points, if the product owner decides so at that time. *(Waiting on the product owner.)*
+- [x] Implement a future benefit for points, if the product owner decides so at that time. *(Owner's decision, 2026-12-09: points stay the ranking currency plus the 70-point freeze; nothing new.)*
 - [ ] Optional future ideas (from Appendix B of `PRD.md`, NOT committed, NOT in the MVP): share the page as an image, share an ayah as image/text, copy an ayah as normal text, audio reading of the page while reading, short tafsir on long-press of an ayah with highlight, and family mode. Record them here only so they are not lost; implement any of them only if the product owner asks for it in an advanced phase.
 
 ### Status — backend part done (2026-12-09)
@@ -608,8 +608,8 @@ closes at page 604, is archived with its certificate payload, notifies every
 member, and can be restarted from page 1. The free-plan review is written.
 See `docs/phase-6-khatmah-archive.md`.
 
-Open: the certificate wording, a points benefit, and the user-feedback
-review — all three wait on the product owner or on real usage.
+Open: drawing the certificate (the design phase) and the user-feedback review
+(there is not enough real usage yet).
 
 ### Exit Criteria for Phase 6
 - The khatmah ends correctly, the certificate is issued, and restarting a new khatmah works from page 1.

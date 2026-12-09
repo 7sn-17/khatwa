@@ -493,6 +493,9 @@ This is a logical schema, not final SQL code. Table and field names may change s
   members and a certificate payload the app renders.
 - `notifications_log` keeps 60 days (Phase 6), the one table that would
   otherwise grow without bound.
+- `groups.khatmah_started_at` and the `khatmahs.certificate` payload (Phase 6):
+  the khatmah's date range, the pages per day, and every reader with the pages
+  they read, so the app can draw the certificate without a migration.
 
 ---
 
@@ -621,7 +624,7 @@ These four ideas are recorded only as future options. They do not change the Bac
 
 ## 19. Deferred Questions (Decided Later, Not Part of This Document)
 
-1. Details of the khatmah certificate: what is written in it, and who designs it — left for the end.
+1. ~~Details of the khatmah certificate~~ — **decided 2026-12-09**: the full certificate (title, group, khatmah number, Hijri and Gregorian date range, a du'a, and every reader with their pages), drawn and shared as an image by the app; the server only stores the data.
 2. The future benefit of points beyond ranking and freeze — decided after trying the app.
 3. Any audio, tafsir, or translation feature — if any, in a later document.
 4. Screen and interface design — a separate document and phase after finishing the Back End.
