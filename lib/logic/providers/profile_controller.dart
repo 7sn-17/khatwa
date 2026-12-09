@@ -1,4 +1,3 @@
-import 'package:khatwa/core/media/image_cache.dart';
 import 'package:khatwa/data/models/profile.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
@@ -80,7 +79,6 @@ class ProfileController extends _$ProfileController {
       await tokens.clear();
     }
     await ref.read(groupDayStoreProvider).clear();
-    await KhatwaImageCache.clear();
     await ref.read(authRepositoryProvider).signOut();
   }
 
@@ -92,6 +90,5 @@ class ProfileController extends _$ProfileController {
     await ref.read(authRepositoryProvider).deleteAccount();
     await ref.read(deviceTokenStoreProvider).clear();
     await ref.read(groupDayStoreProvider).clear();
-    await KhatwaImageCache.clear();
   }
 }

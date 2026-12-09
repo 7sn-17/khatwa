@@ -392,6 +392,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
               onTap: () async {
                 final router = GoRouter.of(context);
                 await ref.read(profileControllerProvider.notifier).signOut();
+                unawaited(KhatwaImageCache.clear());
                 router.go('/login');
               },
             ),
@@ -418,6 +419,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                   await ref
                       .read(profileControllerProvider.notifier)
                       .deleteAccount();
+                  unawaited(KhatwaImageCache.clear());
                   router.go('/login');
                 } on Object {
                   messenger.showSnackBar(
@@ -1042,6 +1044,7 @@ class PrivacyView extends ConsumerWidget {
                 await ref
                     .read(profileControllerProvider.notifier)
                     .deleteAccount();
+                unawaited(KhatwaImageCache.clear());
                 if (context.mounted) context.go('/login');
               } on Object {
                 onDone();
