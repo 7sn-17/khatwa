@@ -1,7 +1,7 @@
 name: khatwa
 description: "Khatwa — a daily group Quran wird app with personal and group streaks."
 publish_to: "none"
-version: 0.8.0+22
+version: 0.9.0+23
 
 environment:
   sdk: ">=3.13.0 <4.0.0"
@@ -58,3 +58,22 @@ flutter:
     # tool/fetch_mushaf_assets.sh (they are gitignored, not committed).
     - assets/fonts/qcf/
     - assets/images/mushaf/
+  # The one UI family of the approved design. Bundled (not fetched at runtime)
+  # because the app is offline-first and must never wait on a font download.
+  fonts:
+    - family: IBM Plex Sans Arabic
+      fonts:
+        - asset: assets/fonts/ibm_plex_sans_arabic/IBMPlexSansArabic-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/ibm_plex_sans_arabic/IBMPlexSansArabic-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/ibm_plex_sans_arabic/IBMPlexSansArabic-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/ibm_plex_sans_arabic/IBMPlexSansArabic-Bold.ttf
+          weight: 700
+    # Lucide, used for every content icon (the bottom bar keeps Material's
+    # outlined/filled pairs). Vendored + mapped by codepoint: see
+    # tool/generate_lucide_icons.mjs and lib/ui/widgets/design/lu_icons.dart.
+    - family: Lucide
+      fonts:
+        - asset: assets/fonts/lucide/lucide.ttf

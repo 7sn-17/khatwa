@@ -17,5 +17,15 @@ abstract final class FeatureFlags {
   /// Daily/weekly/monthly ranking (Phase 4).
   static final bool ranking = _flag('KHATWA_FEATURE_RANKING');
 
+  /// The Statistics screen (Phase 5) — its Profile row is designed but the
+  /// screen does not exist yet, so the row stays hidden rather than dead.
+  static final bool statistics = _flag('KHATWA_FEATURE_STATISTICS');
+
+  /// The Privacy screen (Phase 5).
+  static final bool privacy = _flag('KHATWA_FEATURE_PRIVACY');
+
+  /// Native share of the app (needs `share_plus`, Phase 5).
+  static final bool shareApp = _flag('KHATWA_FEATURE_SHARE_APP');
+
   static bool _flag(String name) => bool.fromEnvironment(name);
 }

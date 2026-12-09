@@ -159,6 +159,43 @@ Strict downward dependency: **ui → logic → data**. Do not skip layers.
   the client while a request is in flight is what produced `Bad state: Client
   is closed`; providers come and go, the process owns the client.
 
+## Design system (approved, from `design_reference/`)
+
+The product owner's approved design lives in `design_reference/`
+(`khatwa-desingn.html` — the authoritative prototype — and
+`khatwa-design-handoff.md`, the behaviour spec). Implement screens **natively**
+against it; never copy the HTML/CSS/JS and never use a WebView.
+
+- **Tokens:** `lib/core/theme/design_tokens.dart` is the single source of truth
+  (`KhatwaTokens` light + dark, `KhatwaRadii`, `KhatwaSpace`, `KhatwaMotion`,
+  `KhatwaText`). Widgets read them via `KhatwaTokens.of(context)` and never
+  hardcode a colour, radius or size. `app_theme.dart` builds both `ThemeData`s
+  from the same tokens, so light and dark can never drift apart.
+- **Fonts:** IBM Plex Sans Arabic (400/500/600/700) is **bundled** in
+  `assets/fonts/ibm_plex_sans_arabic/` — never fetched at runtime (the app is
+  offline-first). Amiri is for surah names / mushaf headings only; the mushaf
+  body keeps its QCF page fonts.
+- **Icons:** Lucide everywhere except the bottom bar, which uses Material's
+  outlined/filled **pairs** of the same glyph. The single Lucide font is
+  vendored at `assets/fonts/lucide/lucide.ttf` and mapped by codepoint in
+  `lib/ui/widgets/design/lu_icons.dart`; extend it with
+  `node tool/generate_lucide_icons.mjs <extracted lucide_icons_flutter dir>`.
+  Never bundle the `lucide_icons_flutter` package (it ships ~4.2 MB of weights,
+  one of them a 0-byte file) and never use emoji as icons.
+- **Shared widgets:** `lib/ui/widgets/design/` (`khatwa_ui.dart`:
+  `RowsCard`/`SettingRow`/`SetLabel`/`IconTile`/`ValuePill`/`NewBadge`;
+  `day_night_switch.dart`).
+- **Day/night:** `lib/logic/providers/theme_mode_controller.dart` persists the
+  choice (`system` by default) and `app.dart` feeds it to `themeMode`. The
+  switch changes the theme in the same frame; no expand/fill animation.
+- **Future features:** a screen that does not exist yet must not be reachable.
+  Add its row/button anyway, styled, behind a `FeatureFlags` switch that is
+  **off** by default (see `statistics`, `privacy`, `shareApp`, `bidding`,
+  `ranking`). Never ship dummy data — bind every value to a real provider.
+- OTA surfaces (`patch_banner.dart`, `update_dialog.dart`,
+  `whats_new_dialog.dart`) are part of the design: restyle them freely, never
+  their logic.
+
 ## Cloud resources (already created)
 - Supabase project `khatwa`, ref `nauuumdjpdqnqgcdtwkb`, `eu-central-1`;
   `pg_cron` + `pg_net` enabled. URL/keys go in `.env`.

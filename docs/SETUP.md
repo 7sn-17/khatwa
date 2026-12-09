@@ -50,6 +50,20 @@ of the same name) and it fetches all 604 pages (~208 MB). The Quran text/page
 ranges are vendored in `third_party/quran_data` (Apache 2.0, see its `README.md`),
 so the reader is fully offline at runtime.
 
+The **UI fonts are committed**, not fetched: IBM Plex Sans Arabic
+(400/500/600/700) in `assets/fonts/ibm_plex_sans_arabic/` and the single Lucide
+icon font in `assets/fonts/lucide/` (ISC, `LICENSE` beside it). Nothing
+downloads a font at runtime. To expose another Lucide glyph, add its name to
+`tool/generate_lucide_icons.mjs` and run:
+
+```bash
+node tool/generate_lucide_icons.mjs /path/to/extracted/lucide_icons_flutter
+```
+
+That rewrites `lib/ui/widgets/design/lu_icons.dart`. Do not add the
+`lucide_icons_flutter` package to `pubspec.yaml` (it bundles ~4.2 MB of font
+weights).
+
 ## 2. Android config
 
 `tool/bootstrap.sh` generates `android/` and then runs

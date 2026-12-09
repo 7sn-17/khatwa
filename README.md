@@ -61,11 +61,26 @@ lib/
   l10n/      .arb sources (generated Dart is gitignored)
 assets/icon/ source artwork for the launcher/notification icons
 assets/fonts/qcf/  604 QCF page fonts (fetched, gitignored)
+assets/fonts/ibm_plex_sans_arabic/  the UI font, committed
+assets/fonts/lucide/               the icon font + its ISC licence, committed
 third_party/       vendored Quran data for the fully local mushaf (Apache 2.0)
 tool/        bootstrap, brand/mushaf fetch, release patch, backups
 ```
 
 A screen can be replaced without touching `data/` or `logic/` (see `AGENTS.md`).
+
+### Design system
+
+The approved design lives in `design_reference/` (prototype + handoff). It is
+transcribed into `lib/core/theme/design_tokens.dart` — one token set per
+brightness, read through `KhatwaTokens.of(context)` — and built into both
+`ThemeData`s by `app_theme.dart`. IBM Plex Sans Arabic is bundled (no runtime
+font download), and Lucide icons are vendored as one font and addressed by
+codepoint in `lib/ui/widgets/design/lu_icons.dart`.
+
+`0.9.0` ships the first screens of the overhaul: **Login** and the
+**Profile/Settings** screen, including a new day/night switch, with the OTA
+strip, the update dialog and "ما الجديد" restyled to the same system.
 
 ## Development
 

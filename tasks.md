@@ -470,6 +470,22 @@ This phase is not design. It is very simple and ordinary interfaces, whose only 
 > closed by a provider, fixing `Bad state: Client is closed` failures on
 > in-flight requests. CI commits the `updates/*.json` mirror copies and upserts
 > the Supabase rows on every release and patch.
+>
+> **Approved design system — batch 1 (0.9.0): theme, Login, Profile.** The
+> prototype in `design_reference/` is transcribed into
+> `lib/core/theme/design_tokens.dart` (light + dark tokens, radii, spacing,
+> motion, type) and `app_theme.dart`, with IBM Plex Sans Arabic bundled and
+> Lucide vendored + mapped by codepoint (`tool/generate_lucide_icons.mjs`).
+> Login is designed in that language (the prototype has no login screen);
+> Profile is rebuilt as the design's settings screen — compact account strip,
+> a new day/night switch persisted by `theme_mode_controller`, row groups with
+> their value beside them, an in-place update check (spinner while checking,
+> "جديد" badge, hidden long-press diagnostics), a designed rename dialog and an
+> About dialog with the real contact links. The updates row, the download strip
+> and the "ما الجديد" card are restyled to the same tokens with their logic
+> untouched. Rows for screens that do not exist yet (statistics, privacy, app
+> sharing) are styled but hidden behind `FeatureFlags`. The remaining screens
+> (Today, Groups, Group, Ranking, Statistics, Mushaf shell) are later batches.
 
 ---
 

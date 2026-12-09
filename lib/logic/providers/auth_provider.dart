@@ -22,8 +22,13 @@ User? currentUser(Ref ref) =>
     ref.watch(authStateChangesProvider).value?.session?.user;
 
 /// What the app needs about the signed-in user, with no Supabase type leaking
-/// into the UI: id, Google name and Google picture URL.
-typedef AccountUser = ({String id, String name, String? avatarUrl});
+/// into the UI: id, Google name, Google picture URL and the account email.
+typedef AccountUser = ({
+  String id,
+  String name,
+  String? avatarUrl,
+  String? email,
+});
 
 /// The signed-in user reduced to plain values (Google name + picture).
 @riverpod
@@ -39,5 +44,5 @@ AccountUser? accountUser(Ref ref) {
               '')
           .toString();
   final avatarUrl = (metadata['avatar_url'] ?? metadata['picture'])?.toString();
-  return (id: user.id, name: name, avatarUrl: avatarUrl);
+  return (id: user.id, name: name, avatarUrl: avatarUrl, email: user.email);
 }
