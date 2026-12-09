@@ -351,6 +351,13 @@ class _UpdatesCardState extends ConsumerState<_UpdatesCard> {
     return '${two(at.hour)}:${two(at.minute)}:${two(at.second)}';
   }
 
+  String _size(int? bytes) {
+    if (bytes == null || bytes <= 0) return '—';
+    final mb = bytes / (1024 * 1024);
+    if (mb >= 1) return '${mb.toStringAsFixed(1)} MB';
+    return '${(bytes / 1024).round()} KB';
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -444,6 +451,18 @@ class _UpdatesCardState extends ConsumerState<_UpdatesCard> {
             label: l10n.otaLastInstall,
             value: patch.applyResult ?? l10n.otaNone,
           ),
+          _DetailRow(
+            label: l10n.otaLastPatch,
+            value: patch.seq == null
+                ? l10n.otaNone
+                : 'seq ${patch.seq} · ${_size(patch.total)}',
+          ),
+          if (patch.notes != null && patch.notes!.isNotEmpty)
+            _DetailRow(
+              label: l10n.updateWhatsNew,
+              value: patch.notes!,
+              small: true,
+            ),
           _DetailRow(label: l10n.otaLastCheck, value: _time(patch.checkedAt)),
           _DetailRow(label: l10n.otaNextCheck, value: _time(patch.nextCheckAt)),
           _DetailRow(

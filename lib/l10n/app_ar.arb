@@ -50,6 +50,7 @@
   "otaAcceptedSeq": "أعلى تسلسل مقبول",
   "otaBootStatus": "حالة الإقلاع",
   "otaLastInstall": "آخر تثبيت",
+  "otaLastPatch": "آخر تحديث سريع",
   "otaNone": "لا شيء",
   "loginFailed": "تعذّر تسجيل الدخول. حاول مرة أخرى.",
   "profileEditName": "الاسم",

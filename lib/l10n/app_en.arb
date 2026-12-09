@@ -76,6 +76,7 @@
   "otaAcceptedSeq": "Accepted seq",
   "otaBootStatus": "Boot status",
   "otaLastInstall": "Last install",
+  "otaLastPatch": "Last fast update",
   "otaNone": "none",
   "loginFailed": "Couldn't sign in. Try again.",
   "profileEditName": "Name",
