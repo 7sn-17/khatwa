@@ -74,7 +74,8 @@ begin
   -- The group must exist on the finalized days (finalize ignores days before
   -- the group was created).
   update public.groups
-    set created_at = now() - interval '30 days'
+    set created_at = now() - interval '30 days',
+        khatmah_started_at = now() - interval '30 days'
     where id = g;
 
   -- ===== 1. Ten pages or fewer: one heads-up ============================
