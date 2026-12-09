@@ -149,10 +149,10 @@ begin
   exception when others then
     raised := sqlerrm;
   end;
+  execute 'reset role';
   select count(*) into x from public.group_members m
     where m.group_id = gT and m.user_id = ub;
   select status into st from public.join_requests where id = rid;
-  execute 'reset role';
   insert into t_check (name, ok, detail)
   values ('1.3 approving past the limit adds nobody and keeps the request',
           raised = 'too_many_groups' and x = 0 and st = 'pending',
