@@ -240,9 +240,13 @@ begin
   select public.dispatch_notifications(
            (today + time '06:05') at time zone 'Asia/Damascus'
          ) into v_count;
+  -- Scope to this suite's group: the project it runs against may hold real
+  -- groups, and their wird rows are none of this suite's business.
+  select count(*) into v_count from public.notifications_log
+  where type = 'wird' and day = today and group_id = v_group;
   insert into t_check (name, ok, detail)
   values ('the dispatcher queues the 06:00 wird for everyone', v_count = 2,
-          'queued=' || v_count);
+          'queued for the group=' || v_count);
 
   select public.dispatch_notifications(
            (today + time '07:20') at time zone 'Asia/Damascus'
@@ -258,7 +262,8 @@ begin
     (today + time '09:30') at time zone 'Asia/Damascus'
   );
   select count(*) into v_count from public.notifications_log
-  where type = 'wird' and day = today and (data ->> 'late')::boolean;
+  where type = 'wird' and day = today and (data ->> 'late')::boolean
+    and group_id = v_group;
   insert into t_check (name, ok, detail)
   values ('a catch-up run marks the wird as delayed', v_count = 2,
           'late rows=' || v_count);
