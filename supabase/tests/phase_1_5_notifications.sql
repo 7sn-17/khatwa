@@ -230,7 +230,11 @@ begin
           'pending=' || v_pending);
 
   -- ============ 5. the dispatcher (with an injected clock) ================
-  delete from public.notifications_log where type = 'wird' and day = today;
+  -- Scoped to this suite's group: an unscoped delete here once re-sent the
+  -- real users' reminders because the dispatcher re-queues whatever it finds
+  -- missing.
+  delete from public.notifications_log
+  where type = 'wird' and day = today and group_id = v_group;
 
   select public.dispatch_notifications(
            (today + time '02:00') at time zone 'Asia/Damascus'
@@ -259,7 +263,11 @@ begin
 
   -- A missed 06:00 run is still caught up later that day, marked late
   -- (PRD §16.16).
-  delete from public.notifications_log where type = 'wird' and day = today;
+  -- Scoped to this suite's group: an unscoped delete here once re-sent the
+  -- real users' reminders because the dispatcher re-queues whatever it finds
+  -- missing.
+  delete from public.notifications_log
+  where type = 'wird' and day = today and group_id = v_group;
   perform public.dispatch_notifications(
     (today + time '09:30') at time zone 'Asia/Damascus'
   );
@@ -271,7 +279,7 @@ begin
           'late rows=' || v_count);
 
   delete from public.notifications_log
-  where type in ('afternoon') and day = today;
+  where type in ('afternoon') and day = today and group_id = v_group;
   select public.dispatch_notifications(
            (today + time '16:05') at time zone 'Asia/Damascus'
          ) into v_count;
@@ -347,7 +355,7 @@ begin
   update public.feature_flags set enabled = v_flag_was, note = v_note
   where key = 'notifications_paused';
   delete from public.notifications_log
-  where type = 'usage_alert' and day = today;
+  where type = 'usage_alert' and day = today and user_id in (ua, ub, uc);
   delete from public.usage_alerts where day = today;
 
   -- ============ 7. access ================================================

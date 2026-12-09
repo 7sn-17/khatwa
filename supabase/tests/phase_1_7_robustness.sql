@@ -154,7 +154,10 @@ begin
   delete from public.daily_assignments
     where group_id in (gx, g3, g4, g5, g6, g7);
   update public.job_state set last_day = today - 1 where job = 'distribute';
-  delete from public.notifications_log where day = today;
+  -- Scoped to this suite's own groups: the dispatcher re-queues anything it
+  -- finds missing, so an unscoped delete here reaches real users' reminders.
+  delete from public.notifications_log
+  where day = today and group_id in (g1, g2, g3, g4, g5, g6, g7, gx);
 
   perform public.dispatch_notifications(
     (today + time '06:05') at time zone 'Asia/Damascus'
@@ -245,7 +248,10 @@ begin
           ptr1 > ptr0, 'pointer ' || ptr0 || ' -> ' || ptr1);
 
   -- ===== cleanup ==========================================================
-  delete from public.notifications_log where day = today;
+  -- Scoped to this suite's own groups: the dispatcher re-queues anything it
+  -- finds missing, so an unscoped delete here reaches real users' reminders.
+  delete from public.notifications_log
+  where day = today and group_id in (g1, g2, g3, g4, g5, g6, g7, gx);
   delete from public.groups
     where admin_id in (ua, uc) or id in (g1, g2, g3, g4, g5, g6, g7, gx);
   delete from public.job_state where job in ('distribute', 'notifications');
