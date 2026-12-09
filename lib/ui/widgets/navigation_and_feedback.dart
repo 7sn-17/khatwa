@@ -77,6 +77,13 @@ class KhatwaBottomNav extends StatefulWidget {
   /// who have not finished (HTML `#todayDot`).
   final bool todayDotVisible;
 
+  /// The bar's own surface colour (the wave space's palette). The app's
+  /// system-bar overlay reads these so the Android gesture strip matches the
+  /// bar exactly — see the builder in `lib/app.dart`. Never hardcode the bar
+  /// colour anywhere else.
+  static const Color lightSurface = Colors.white;
+  static const Color darkSurface = Color(0xFF14211D);
+
   @override
   State<KhatwaBottomNav> createState() => _KhatwaBottomNavState();
 }
@@ -241,7 +248,9 @@ class _KhatwaBottomNavState extends State<KhatwaBottomNav>
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     // Wave-space palette (exact values from the space).
-    final barColor = isDark ? const Color(0xFF14211D) : Colors.white;
+    final barColor = isDark
+        ? KhatwaBottomNav.darkSurface
+        : KhatwaBottomNav.lightSurface;
     final lineColor = isDark
         ? const Color(0xFF22352E)
         : const Color(0xFFE0E8E4);

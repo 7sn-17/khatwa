@@ -1,5 +1,6 @@
 import 'package:cupertino_ui/cupertino_ui.dart'
     show GlobalCupertinoLocalizations;
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,6 +11,7 @@ import 'package:khatwa/features/updates/presentation/update_gate.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/theme_mode_controller.dart';
 import 'package:khatwa/ui/widgets/device_registrar.dart';
+import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:khatwa/ui/widgets/push_notifications.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -60,11 +62,39 @@ class KhatwaApp extends ConsumerWidget {
           routerConfig: appRouter,
           // Device registration and notifications sit above the router so they
           // work on every screen (PRD §12).
-          builder: (context, child) => DeviceRegistrar(
-            child: PushNotifications(
-              child: UpdateGate(child: child ?? const SizedBox.shrink()),
-            ),
-          ),
+          // The system bars read the same colours as the app: a transparent
+          // status bar over the background, and a navigation bar that matches
+          // the bottom bar's surface (with matching icon contrast) so the
+          // gesture strip looks integrated on every Android version — not just
+          // where the app draws behind it under edge-to-edge.
+          builder: (context, child) {
+            final dark =
+                mode == ThemeMode.dark ||
+                (mode == ThemeMode.system &&
+                    MediaQuery.platformBrightnessOf(context) ==
+                        Brightness.dark);
+            final barSurface = dark
+                ? KhatwaBottomNav.darkSurface
+                : KhatwaBottomNav.lightSurface;
+            return AnnotatedRegion<SystemUiOverlayStyle>(
+              value: SystemUiOverlayStyle(
+                statusBarColor: Colors.transparent,
+                statusBarIconBrightness: dark
+                    ? Brightness.light
+                    : Brightness.dark,
+                systemNavigationBarColor: barSurface,
+                systemNavigationBarDividerColor: barSurface,
+                systemNavigationBarIconBrightness: dark
+                    ? Brightness.light
+                    : Brightness.dark,
+              ),
+              child: DeviceRegistrar(
+                child: PushNotifications(
+                  child: UpdateGate(child: child ?? const SizedBox.shrink()),
+                ),
+              ),
+            );
+          },
         ),
       ),
     );
