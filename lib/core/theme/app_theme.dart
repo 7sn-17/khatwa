@@ -1,4 +1,5 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Khatwa design tokens, taken from the approved prototype
@@ -118,6 +119,14 @@ class AppTheme {
       colorScheme: colorScheme,
       scaffoldBackgroundColor: background,
       fontFamily: fontFamily,
+      // The design tokens as a ThemeExtension. This is what makes
+      // `KhatwaTokens.of(context)` return THIS theme's tokens (it used to fall
+      // back to `light` even in dark mode) and — because Flutter lerps theme
+      // extensions — it lets token-driven colours animate on a day/night
+      // switch instead of snapping.
+      extensions: <ThemeExtension<dynamic>>[
+        brightness == Brightness.dark ? KhatwaTokens.dark : KhatwaTokens.light,
+      ],
       appBarTheme: AppBarTheme(
         backgroundColor: background,
         foregroundColor: onCard,

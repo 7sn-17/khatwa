@@ -2,14 +2,19 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khatwa/core/router/app_router.dart';
+import 'package:khatwa/features/updates/application/installed_app.dart';
 import 'package:khatwa/features/updates/application/patch_controller.dart';
 import 'package:khatwa/features/updates/application/patch_state.dart';
 import 'package:khatwa/features/updates/application/update_controller.dart';
 import 'package:khatwa/features/updates/application/update_state.dart';
 import 'package:khatwa/features/updates/application/whats_new.dart';
+import 'package:khatwa/features/updates/domain/update_failure.dart';
 import 'package:khatwa/features/updates/presentation/patch_banner.dart';
-import 'package:khatwa/features/updates/presentation/update_dialog.dart';
+import 'package:khatwa/features/updates/presentation/update_failure_text.dart';
 import 'package:khatwa/features/updates/presentation/whats_new_dialog.dart';
+import 'package:khatwa/l10n/app_localizations.dart';
+import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
+import 'package:khatwa/ui/widgets/update_dialog.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Sits above the router and owns every "the app changed under you" moment:
@@ -119,25 +124,75 @@ class _UpdateGateState extends ConsumerState<UpdateGate>
     }
   }
 
-  Future<void> _presentUpdate(UpdateState state) async {
+  /// Presents the result of a check: the release card, the "you're up to
+  /// date" card, or one honest failure sentence. A manual check always
+  /// presents; a background check only announces a newer release, once per
+  /// version.
+  Future<void> _presentUpdate(UpdateState state, {required bool manual}) async {
+    if (_dialogOpen) return;
     final manifest = state.manifest;
-    if (_dialogOpen || manifest == null) return;
-
-    // A silent release is presented once per version. A manual check bumps
-    // `requestId`, which is allowed to re-open the same release.
-    final manual = state.requestId != _lastRequestId;
-    if (!manual && _presentedVersionCode == manifest.versionCode) return;
+    if (state.status == UpdateStatus.available) {
+      if (manifest == null) return;
+      if (!manual && _presentedVersionCode == manifest.versionCode) return;
+    } else if (state.status == UpdateStatus.upToDate ||
+        state.status == UpdateStatus.failed) {
+      if (!manual) return;
+    } else {
+      // idle / checking: nothing to present yet.
+      return;
+    }
 
     _lastRequestId = state.requestId;
+    if (state.status == UpdateStatus.available) {
+      _presentedVersionCode = manifest!.versionCode;
+    }
+
+    final context = await _rootContext();
+    if (context == null || !context.mounted) return;
+
+    if (state.status == UpdateStatus.failed) {
+      KhatwaToast.show(
+        context,
+        title: updateFailureText(
+          AppLocalizations.of(context),
+          state.errorKind ?? UpdateFailureKind.unknown,
+        ),
+        type: ToastType.error,
+      );
+      return;
+    }
+
+    final installed = await _installedLabel();
+    if (!context.mounted) return;
+
     _dialogOpen = true;
-    _presentedVersionCode = manifest.versionCode;
     try {
-      final context = await _rootContext();
-      if (context != null && context.mounted) {
-        await showUpdateDialog(context, manifest: manifest);
+      if (state.status == UpdateStatus.upToDate) {
+        await UpdateDialog.showLatest(context, currentVersion: installed);
+        return;
       }
+      final release = manifest!;
+      await UpdateDialog.show(
+        context,
+        currentVersion: installed,
+        newVersion: release.versionName,
+        whatsNew: (release.notes ?? '').trim(),
+        onUpdate: () =>
+            ref.read(updateControllerProvider.notifier).openDownload(release),
+        onSkip: () => ref.read(updateControllerProvider.notifier).skip(),
+      );
     } finally {
       _dialogOpen = false;
+    }
+  }
+
+  /// The installed build's marketing version, for the dialog's "current" side.
+  Future<String> _installedLabel() async {
+    try {
+      final version = await ref.read(installedVersionProvider.future);
+      return version.label;
+    } on Object {
+      return '—';
     }
   }
 
@@ -154,9 +209,13 @@ class _UpdateGateState extends ConsumerState<UpdateGate>
   @override
   Widget build(BuildContext context) {
     ref.listen<UpdateState>(updateControllerProvider, (previous, next) {
-      if (!next.hasUpdate) return;
+      // A silent release is presented once per version; a manual check (its
+      // requestId changed) may present again, and also reports "up to date"
+      // or an honest failure.
+      final manual = next.requestId != _lastRequestId;
+      if (!next.hasUpdate && !manual) return;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) unawaited(_presentUpdate(next));
+        if (mounted) unawaited(_presentUpdate(next, manual: manual));
       });
     });
 

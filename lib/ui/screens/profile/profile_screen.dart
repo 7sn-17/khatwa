@@ -1,13 +1,15 @@
 import 'dart:async';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khatwa/core/constants/app_constants.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
+import 'package:khatwa/features/updates/application/installed_app.dart';
+import 'package:khatwa/features/updates/application/update_controller.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/ui/placeholder/placeholder_data.dart';
 import 'package:khatwa/ui/screens/about/about_screen.dart';
 import 'package:khatwa/ui/screens/statistics/statistics_screen.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
-import 'package:khatwa/ui/widgets/update_dialog.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
@@ -27,13 +29,6 @@ const String _demoEmail = 'hassan@example.com';
 const int _demoStreak = 24;
 const int _demoPagesRead = 486;
 const int _demoFreezesAvailable = 0;
-
-// The installed version. Keep in sync with the repo pubspec
-// version (0.3.2 at the last check); TODO(provider): read it from
-// package_info_plus in the real repo instead of hardcoding it.
-// The latest version is NEVER hardcoded here — it comes from the
-// real GitHub check ([fetchLatestKhatwaRelease] in update_dialog.dart).
-const String _currentVersion = '0.3.2';
 
 // Settings subtitle, WITHOUT the privacy mention: the Privacy
 // screen was deleted entirely (user decision 2026-12-09), so the
@@ -69,28 +64,21 @@ String _appShareText() =>
 /// confirmation popup. Tapping the profile card edits the name
 /// (the handoff requires name editing; the HTML shows no edit
 /// button, so the whole profile card is the affordance).
-class ProfileScreen extends StatefulWidget {
+class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key, required this.themeNotifier});
 
   final ThemeModeNotifier themeNotifier;
 
   @override
-  State<ProfileScreen> createState() => _ProfileScreenState();
+  ConsumerState<ProfileScreen> createState() => _ProfileScreenState();
 }
 
-class _ProfileScreenState extends State<ProfileScreen> {
+class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   /// Localizations for this screen's methods (build methods
   /// declare their own local `l10n`, which shadows this getter).
   AppLocalizations get l10n => AppLocalizations.of(context);
   String _displayName = _demoDisplayName();
   bool _notificationsEnabled = true;
-  bool _checkingUpdate = false;
-
-  /// Result of the last real update check (null until checked):
-  /// the latest release version from GitHub, and whether it is
-  /// newer than [_currentVersion].
-  String? _latestVersion;
-  bool _updateAvailable = false;
 
   @override
   Widget build(BuildContext context) {
@@ -98,6 +86,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final card = isDark ? KhatwaColors.darkCard : KhatwaColors.lightCard;
     final line = isDark ? KhatwaColors.darkLine : KhatwaColors.lightLine;
+    // The real update state: the installed version comes from the package,
+    // and availability from the update feature — never a hardcoded version,
+    // never a stub check.
+    final update = ref.watch(updateControllerProvider);
+    final installed = ref.watch(installedVersionProvider).value?.label ?? '—';
+    final checkingUpdate = update.isChecking;
+    final latest = update.hasUpdate ? update.manifest!.versionName : null;
 
     return KhatwaBackScope(
       child: Scaffold(
@@ -188,24 +183,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     icon: LucideIcons.refreshCw,
                     tile: _TileTone.gold,
                     title: l10n.appUpdates,
-                    subtitle: _checkingUpdate
+                    subtitle: checkingUpdate
                         ? l10n.checkingUpdate
                         : l10n.appUpdatesSub,
-                    // The "جديد" badge + latest version appear only
-                    // after a real check found a newer release — never
-                    // from a hardcoded demo version.
-                    badge: _checkingUpdate || !_updateAvailable
+                    // The "جديد" badge + the new version appear only after a
+                    // real check found a newer release; otherwise the row
+                    // shows the installed version (read from the package).
+                    badge: checkingUpdate || latest == null
                         ? null
                         : l10n.updateNewBadge,
-                    value: _checkingUpdate
-                        ? null
-                        : (_latestVersion ?? _currentVersion),
-                    showChevron: !_checkingUpdate,
-                    // HTML `.is-checking`: the row's own icon spins
-                    // while the badge / value / chevron hide — no
-                    // separate spinner appears in the row.
-                    spinIcon: _checkingUpdate,
-                    onTap: _checkingUpdate ? null : _checkForUpdates,
+                    value: checkingUpdate ? null : (latest ?? installed),
+                    showChevron: !checkingUpdate,
+                    // HTML `.is-checking`: the row's own icon spins while the
+                    // badge / value / chevron hide — no separate spinner
+                    // appears in the row.
+                    spinIcon: checkingUpdate,
+                    onTap: checkingUpdate ? null : _checkForUpdates,
                   ),
                   _SettingsRow(
                     icon: LucideIcons.info,
@@ -262,55 +255,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  /// Real update check: fetch the latest release from GitHub and
-  /// compare its tag version with the installed version. The row
-  /// itself is the loader while the check runs (its icon spins,
-  /// badge / value / chevron hide); only the result opens the
-  /// update window — no intermediate window. A failed check shows
-  /// an error toast instead of a fake version.
-  Future<void> _checkForUpdates() async {
-    if (_checkingUpdate) return;
-    setState(() => _checkingUpdate = true);
-    final started = DateTime.now();
-    final latest = await fetchLatestKhatwaRelease();
-    // Keep the row spinning at least ~950ms, like the HTML.
-    final elapsed = DateTime.now().difference(started);
-    if (elapsed < const Duration(milliseconds: 950)) {
-      await Future<void>.delayed(const Duration(milliseconds: 950) - elapsed);
-    }
-    if (!mounted) return;
-    setState(() => _checkingUpdate = false);
-    if (latest == null) {
-      KhatwaToast.show(
-        context,
-        title: l10n.updateCheckFailedTitle,
-        detail: l10n.updateCheckFailedDetail,
-        type: ToastType.error,
-      );
-      return;
-    }
-    if (compareVersions(latest.version, _currentVersion) > 0) {
-      setState(() {
-        _updateAvailable = true;
-        _latestVersion = latest.version;
-      });
-      await UpdateDialog.show(
-        context,
-        currentVersion: _currentVersion,
-        newVersion: latest.version,
-        whatsNew: latest.whatsNew.isEmpty
-            ? l10n.updateNoNotesDetail
-            : latest.whatsNew,
-      );
-    } else {
-      // HTML `renderUpdate("latest")`: "أنت على أحدث إصدار".
-      setState(() {
-        _updateAvailable = false;
-        _latestVersion = latest.version;
-      });
-      await UpdateDialog.showLatest(context, currentVersion: _currentVersion);
-    }
-  }
+  /// Runs a real update check through the app's update feature. The row spins
+  /// while it runs, and `UpdateGate` presents the result — the release card,
+  /// the "you're up to date" card, or one honest failure sentence — so
+  /// Settings and the automatic check share ONE update window.
+  Future<void> _checkForUpdates() =>
+      ref.read(updateControllerProvider.notifier).check(force: true);
 
   Future<void> _editName() async {
     final l10n = AppLocalizations.of(context);

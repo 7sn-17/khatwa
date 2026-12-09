@@ -20,6 +20,7 @@
   "updateWhatsNew": "What's new",
   "updateNoNotes": "No release notes provided.",
   "updateNow": "Update now",
+  "skipVersion": "Skip this version",
   "updateLater": "Later",
   "updateSkip": "Skip this version",
   "updateLaunchFailed": "Couldn't open the update link.",

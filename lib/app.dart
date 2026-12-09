@@ -49,6 +49,11 @@ class KhatwaApp extends ConsumerWidget {
           darkTheme: AppTheme.dark,
           // The Profile's day/night switch; `system` until the user chooses.
           themeMode: mode,
+          // A slightly longer, eased theme cross-fade so the day/night switch
+          // reads as a transition rather than a hard snap (Flutter animates the
+          // ThemeData and the KhatwaTokens extension over this).
+          themeAnimationDuration: const Duration(milliseconds: 320),
+          themeAnimationCurve: Curves.easeInOutCubic,
           // Arabic is the launch language; the structure is ready for English
           // later (PRD §1). Do not hardcode user-facing strings in widgets.
           locale: const Locale('ar'),

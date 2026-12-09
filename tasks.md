@@ -25,6 +25,11 @@
 >   predictive back; animated segments, grid↔list and touch ripples; a branded
 >   launch screen; the About hero uses the app icon; the docs rule in
 >   `AGENTS.md` made exhaustive.
+> - One update window (the design one) driven by the real updater — the old
+>   `features/…/update_dialog.dart` and the Settings stub (`0.3.2`, its own
+>   GitHub fetch) are gone; Settings shows the real installed version. The
+>   day/night switch cross-fades (the design tokens are now a real
+>   `ThemeExtension`, so they animate and are correct in dark mode).
 
 ---
 
