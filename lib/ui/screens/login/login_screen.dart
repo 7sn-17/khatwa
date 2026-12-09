@@ -315,8 +315,8 @@ class _GoogleGPainter extends CustomPainter {
       ..drawPath(blue, Paint()..color = const Color(0xFF4285F4))
       ..drawPath(green, Paint()..color = const Color(0xFF34A853))
       ..drawPath(yellow, Paint()..color = const Color(0xFFFBBC05))
-      ..drawPath(red, Paint()..color = const Color(0xFFEA4335));
-    canvas.restore();
+      ..drawPath(red, Paint()..color = const Color(0xFFEA4335))
+      ..restore();
   }
 
   @override

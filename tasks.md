@@ -615,3 +615,11 @@ This phase is separate, and starts after finishing the Back End, when the produc
 6. **Phase 5:** Advanced Update 2 — Public Groups, Reporting, Banning, and Advanced Admin Features.
 7. **Phase 6:** Advanced Update 3 — Khatmah, Certificate, and Continuous Improvement.
 8. **Phase 7:** Design Phase — After the Back End, with the Product Owner's Design.
+
+> **Design rebuild — 1.0.0.** Every screen was rebuilt from the prototype
+> (`design_reference/khatwa-desingn.html`): Today, Mushaf, Groups, Ranking,
+> group detail, settings + statistics/privacy/about/create, and the floating
+> nav with its custom outline/fill glyphs and sliding pill. The sample data
+> lives behind `lib/logic/demo/demo_state.dart` and is the only placeholder in
+> the app. The real local mushaf reader is unchanged. Login uses the official
+> Google G vector. Follow-up: bind the demo provider to Supabase.
