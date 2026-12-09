@@ -423,12 +423,16 @@ begin
                 'use_freeze', 'my_points_balance', 'my_freeze',
                 'nudge_member', 'group_leaderboard',
                 -- Phase 5
-                'join_public_group', 'public_groups_list', 'set_group_type',
+                'join_public_group', 'public_groups_list', 'set_join_policy',
                 'report_member', 'group_reports', 'review_report',
                 'kick_member', 'ban_member', 'unban_member',
                 'admin_ban_user', 'admin_unban_user', 'admin_ban_ip',
                 'admin_unban_ip', 'admin_reports', 'my_app_admin',
-                'is_app_admin'
+                'is_app_admin',
+                -- Phase 5b (join approval)
+                'group_join_requests', 'approve_join_request',
+                'reject_join_request', 'cancel_join_request',
+                'my_join_requests'
               )
           ),
           'only the client API is exposed');

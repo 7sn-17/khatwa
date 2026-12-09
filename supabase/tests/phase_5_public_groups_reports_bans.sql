@@ -377,26 +377,27 @@ begin
   perform set_config('request.jwt.claims',
                      json_build_object('sub', ua)::text, true);
   execute 'set local role authenticated';
-  created := public.set_group_type(gA, 'private');
+  created := public.set_join_policy(gA, 'code');
   select count(*) into x from public.group_members m
     where m.group_id = gA and not m.is_banned;
   execute 'reset role';
   insert into t_check (name, ok, detail)
-  values ('8.1 converting to private keeps every member',
-          created.type = 'private' and x = 2, created.type || ' members=' || x);
+  values ('8.1 switching to private keeps every member',
+          created.type = 'private' and created.join_policy = 'code' and x = 2,
+          created.type || '/' || created.join_policy || ' members=' || x);
 
   perform set_config('request.jwt.claims',
                      json_build_object('sub', ub)::text, true);
   execute 'set local role authenticated';
   begin
-    perform public.set_group_type(gA, 'public');
+    perform public.set_join_policy(gA, 'open');
     raised := null;
   exception when others then
     raised := sqlerrm;
   end;
   execute 'reset role';
   insert into t_check (name, ok, detail)
-  values ('8.2 a non-admin cannot convert the group',
+  values ('8.2 a non-admin cannot switch the join policy',
           raised = 'not_admin', coalesce(raised, 'allowed'));
 
   perform set_config('request.jwt.claims',

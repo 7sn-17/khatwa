@@ -202,6 +202,7 @@ declare
   grp public.groups;
   recent int;
   my_name text;
+  new_request uuid;
 begin
   if me is null then
     raise exception 'not_authenticated' using errcode = '28000';
@@ -247,20 +248,24 @@ begin
 
     insert into public.join_requests (group_id, user_id)
     values (grp.id, me)
-    on conflict (group_id, user_id) where status = 'pending' do nothing;
+    on conflict (group_id, user_id) where status = 'pending' do nothing
+    returning id into new_request;
 
-    select display_name into my_name from public.profiles where id = me;
-    insert into public.notifications_log (
-      user_id, group_id, type, dedupe_key, day, data
-    )
-    select
-      grp.admin_id, grp.id, 'join_requested',
-      'join_requested:' || grp.id || ':' || me || ':' ||
-        to_char(clock_timestamp(), 'YYYYMMDDHH24MISSUS'),
-      (now() at time zone 'Asia/Damascus')::date,
-      jsonb_build_object('name', my_name, 'group', grp.name)
-    where grp.admin_id is not null
-    on conflict (dedupe_key) do nothing;
+    -- Only a new request pings the moderator; asking again is a no-op.
+    if new_request is not null then
+      select display_name into my_name from public.profiles where id = me;
+      insert into public.notifications_log (
+        user_id, group_id, type, dedupe_key, day, data
+      )
+      select
+        grp.admin_id, grp.id, 'join_requested',
+        'join_requested:' || grp.id || ':' || me || ':' ||
+          to_char(clock_timestamp(), 'YYYYMMDDHH24MISSUS'),
+        (now() at time zone 'Asia/Damascus')::date,
+        jsonb_build_object('name', my_name, 'group', grp.name)
+      where grp.admin_id is not null
+      on conflict (dedupe_key) do nothing;
+    end if;
 
     return jsonb_build_object(
       'ok', true, 'pending', true,
