@@ -129,18 +129,21 @@ class AboutScreen extends StatelessWidget {
                               width: 76,
                               height: 76,
                               decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.13),
                                 border: Border.all(
                                   color: const Color(0xFFE7C26E),
                                   width: 1.5,
                                 ),
                                 borderRadius: BorderRadius.circular(23),
                               ),
-                              alignment: Alignment.center,
-                              child: const Icon(
-                                LucideIcons.footprints,
-                                size: 37,
-                                color: Colors.white,
+                              clipBehavior: Clip.antiAlias,
+                              // The app's own icon, so the About card shows the
+                              // same mark the launcher does.
+                              child: Image.asset(
+                                'assets/icon/app_icon.png',
+                                width: 76,
+                                height: 76,
+                                fit: BoxFit.cover,
+                                filterQuality: FilterQuality.medium,
                               ),
                             ),
                             const SizedBox(height: 14),

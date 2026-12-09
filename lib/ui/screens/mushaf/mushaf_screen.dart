@@ -4,6 +4,7 @@ import 'package:khatwa/core/constants/app_constants.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/ui/placeholder/placeholder_data.dart';
+import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
 import 'package:khatwa/ui/widgets/hero_arc.dart';
 import 'package:khatwa/ui/widgets/khatwa_search_field.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
@@ -201,6 +202,7 @@ class _MushafScreenState extends State<MushafScreen>
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final surahs = _filteredSurahs;
     return Scaffold(
       body: SafeArea(
@@ -301,29 +303,36 @@ class _MushafScreenState extends State<MushafScreen>
                           showClearButton: true,
                         ),
                         const SizedBox(height: 10),
-                        Row(
-                          children: <Widget>[
-                            _FilterChip(
-                              label: l10n.all,
-                              selected: _filter == _SurahFilter.all,
-                              onTap: () =>
-                                  setState(() => _filter = _SurahFilter.all),
-                            ),
-                            const SizedBox(width: 8),
-                            _FilterChip(
-                              label: l10n.makki,
-                              selected: _filter == _SurahFilter.makki,
-                              onTap: () =>
-                                  setState(() => _filter = _SurahFilter.makki),
-                            ),
-                            const SizedBox(width: 8),
-                            _FilterChip(
-                              label: l10n.madani,
-                              selected: _filter == _SurahFilter.madani,
-                              onTap: () =>
-                                  setState(() => _filter = _SurahFilter.madani),
-                            ),
-                          ],
+                        SegTabs(
+                          labels: <String>[l10n.all, l10n.makki, l10n.madani],
+                          index: _SurahFilter.values.indexOf(_filter),
+                          onChanged: (i) =>
+                              setState(() => _filter = _SurahFilter.values[i]),
+                          // Chips straight on the screen, 8px apart:
+                          // the selected one is a single sliding
+                          // emerald thumb behind the labels.
+                          trackColor: Colors.transparent,
+                          padding: 0,
+                          gap: 8,
+                          minHeight: 44,
+                          thumbColor: isDark
+                              ? KhatwaColors.emeraldDark
+                              : KhatwaColors.emerald,
+                          thumbRadius: 999,
+                          thumbShadow: const <BoxShadow>[],
+                          segmentColor: isDark
+                              ? KhatwaColors.darkSoft
+                              : KhatwaColors.lightSoft,
+                          selectedColor: isDark
+                              ? const Color(0xFF07332B)
+                              : Colors.white,
+                          unselectedColor: isDark
+                              ? KhatwaColors.emeraldDark
+                              : KhatwaColors.emerald,
+                          labelStyle: const TextStyle(
+                            fontWeight: FontWeight.w600,
+                            fontFamily: AppTheme.fontFamily,
+                          ),
                         ),
                       ],
                     ),
@@ -340,14 +349,23 @@ class _MushafScreenState extends State<MushafScreen>
                     )
                   else
                     AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 250),
+                      duration: const Duration(milliseconds: 220),
+                      switchInCurve: Curves.easeOutCubic,
+                      switchOutCurve: Curves.easeInCubic,
+                      // Fade + a slight scale/rise (~4-8px) so the
+                      // grid <-> list swap is no longer instant; both
+                      // transform-only, so it stays at 60fps.
                       transitionBuilder: (child, animation) => FadeTransition(
                         opacity: animation,
-                        child: ScaleTransition(
-                          scale: Tween<double>(
-                            begin: 0.98,
-                            end: 1,
-                          ).animate(animation),
+                        child: AnimatedBuilder(
+                          animation: animation,
+                          builder: (context, inner) => Transform.translate(
+                            offset: Offset(0, 6 * (1 - animation.value)),
+                            child: Transform.scale(
+                              scale: 0.985 + 0.015 * animation.value,
+                              child: inner,
+                            ),
+                          ),
                           child: child,
                         ),
                       ),
@@ -841,7 +859,9 @@ class _Entrance extends StatelessWidget {
 /// Press feedback shared by every tappable mushaf element:
 /// a quick scale-down on press (HTML :active scale, per element:
 /// surah cards .97, Ajza .985, quick tools .96, Juz buttons .93)
-/// plus the Material ink ripple underneath. 130 ms, no lag.
+/// plus the Material ink ripple painted at the touch point. 130 ms,
+/// no lag. The ripple rides ABOVE the (opaque) card in a [Stack] so
+/// the card's own colour can never cover it.
 class _Pressable extends StatefulWidget {
   const _Pressable({
     required this.onTap,
@@ -870,20 +890,29 @@ class _PressableState extends State<_Pressable> {
       onTapDown: (_) => setState(() => _pressed = true),
       onTapUp: (_) => setState(() => _pressed = false),
       onTapCancel: () => setState(() => _pressed = false),
-      onTap: widget.onTap,
       child: AnimatedScale(
         scale: _pressed ? widget.scale : 1.0,
         duration: const Duration(milliseconds: 130),
         curve: Curves.easeOut,
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: widget.onTap,
-            borderRadius: widget.borderRadius,
-            splashColor: KhatwaColors.emerald.withValues(alpha: 0.08),
-            highlightColor: KhatwaColors.emerald.withValues(alpha: 0.05),
-            child: widget.child,
-          ),
+        child: Stack(
+          children: <Widget>[
+            widget.child,
+            // The ripple rides ABOVE the card: the coloured
+            // Container below would otherwise paint over the
+            // Material's ink splash (see the group ranking card's
+            // note). The tap still fires through this InkWell.
+            Positioned.fill(
+              child: Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  onTap: widget.onTap,
+                  borderRadius: widget.borderRadius,
+                  splashColor: KhatwaColors.emerald.withValues(alpha: 0.08),
+                  highlightColor: KhatwaColors.emerald.withValues(alpha: 0.05),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -1363,19 +1392,61 @@ class _SurahHead extends StatelessWidget {
                 : KhatwaColors.lightSoft,
             borderRadius: BorderRadius.circular(999),
           ),
-          child: Row(
-            children: <Widget>[
-              _ToggleButton(
-                icon: LucideIcons.layoutGrid,
-                selected: grid,
-                onTap: () => onToggleGrid(true),
-              ),
-              _ToggleButton(
-                icon: LucideIcons.list,
-                selected: !grid,
-                onTap: () => onToggleGrid(false),
-              ),
-            ],
+          child: SizedBox(
+            width: 92,
+            height: 42,
+            child: Stack(
+              children: <Widget>[
+                // ONE pill slides between the two buttons (200ms,
+                // strong ease-out) instead of each pill fading in and
+                // out independently. In RTL the grid button sits at
+                // the start (right).
+                AnimatedPositionedDirectional(
+                  duration: const Duration(milliseconds: 200),
+                  curve: const Cubic(0.23, 1, 0.32, 1),
+                  start: grid ? 0 : 46,
+                  top: 0,
+                  width: 46,
+                  height: 42,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).cardColor,
+                      borderRadius: BorderRadius.circular(999),
+                      // HTML .view-toggle button.on has a shadow, but
+                      // it must stay contained: the pill has 4px
+                      // padding and the search box below is 12px away,
+                      // so the shadow may extend at most ~8px
+                      // (offset 2 + blur 6) and fade inside the gap.
+                      boxShadow: <BoxShadow>[
+                        BoxShadow(
+                          // HTML dark shadow is rgba(0,0,0,.25); 10%
+                          // black is invisible against the dark card.
+                          color: Theme.of(context).brightness == Brightness.dark
+                              ? Colors.black.withValues(alpha: 0.25)
+                              : Colors.black.withValues(alpha: 0.10),
+                          blurRadius: 6,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                Row(
+                  children: <Widget>[
+                    _ToggleButton(
+                      icon: LucideIcons.layoutGrid,
+                      selected: grid,
+                      onTap: () => onToggleGrid(true),
+                    ),
+                    _ToggleButton(
+                      icon: LucideIcons.list,
+                      selected: !grid,
+                      onTap: () => onToggleGrid(false),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ],
@@ -1396,89 +1467,23 @@ class _ToggleButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 200),
+    return SizedBox(
       width: 46,
       height: 42,
-      decoration: BoxDecoration(
-        color: selected ? Theme.of(context).cardColor : Colors.transparent,
-        borderRadius: BorderRadius.circular(999),
-        // HTML .view-toggle button.on has a shadow, but it must stay
-        // contained: the pill has 4px padding and the search box below
-        // is 12px away, so the shadow may extend at most ~8px
-        // (offset 2 + blur 6) and fade inside the gap.
-        boxShadow: selected
-            ? <BoxShadow>[
-                BoxShadow(
-                  // HTML dark shadow is rgba(0,0,0,.25); 10% black
-                  // is invisible against the dark card.
-                  color: Theme.of(context).brightness == Brightness.dark
-                      ? Colors.black.withValues(alpha: 0.25)
-                      : Colors.black.withValues(alpha: 0.10),
-                  blurRadius: 6,
-                  offset: const Offset(0, 2),
-                ),
-              ]
-            : null,
-      ),
-      child: IconButton(
-        onPressed: onTap,
-        icon: Icon(
-          icon,
-          size: 20,
-          color: selected
-              ? _emeraldFor(context)
-              : Theme.of(context).brightness == Brightness.dark
-              ? KhatwaColors.darkMuted
-              : KhatwaColors.lightMuted,
-        ),
-      ),
-    );
-  }
-}
-
-class _FilterChip extends StatelessWidget {
-  const _FilterChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    // HTML .chip (v6 palette): unselected is a soft background with
-    // pri text and NO border; selected is var(--pri) — #0E5A4F in
-    // light, #4CC5A5 (bright) in dark, with dark #07332B text in
-    // dark mode. Radius 999 (.surah-filter .chip), min-height 44.
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Expanded(
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        height: 44,
-        decoration: BoxDecoration(
-          color: selected
-              ? (isDark ? KhatwaColors.emeraldDark : KhatwaColors.emerald)
-              : (isDark ? KhatwaColors.darkSoft : KhatwaColors.lightSoft),
-          borderRadius: BorderRadius.circular(999),
-        ),
+      child: Material(
+        type: MaterialType.transparency,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(999),
+          customBorder: const StadiumBorder(),
           child: Center(
-            child: Text(
-              label,
-              style: TextStyle(
-                fontWeight: FontWeight.w600,
-                color: selected
-                    ? (isDark ? const Color(0xFF07332B) : Colors.white)
-                    : (isDark
-                          ? KhatwaColors.emeraldDark
-                          : KhatwaColors.emerald),
-              ),
+            child: Icon(
+              icon,
+              size: 20,
+              color: selected
+                  ? _emeraldFor(context)
+                  : Theme.of(context).brightness == Brightness.dark
+                  ? KhatwaColors.darkMuted
+                  : KhatwaColors.lightMuted,
             ),
           ),
         ),

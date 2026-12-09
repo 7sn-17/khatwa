@@ -17,6 +17,13 @@
 > - Notifications / Realtime / offline / backup infrastructure, ImageKit avatars, signed APK updater + OTA patches.
 > - Real QCF mushaf reader (604 fonts, RTL PageView).
 > - Final design built natively in Flutter and merged into `main` (PR #8, merge commit `34493dd`, version 1.2.0+27). Local checks green: format, analyze, 104 tests.
+> - UI polish pass (v1.2.1+28, 2026-12-10): 60fps bottom nav with an in-place
+>   icon swap and a compositor-driven spring; the bar colour now fills the
+>   gesture strip; every screen clears the status bar; every full-screen blur
+>   removed (no more jank or black flash); back = double-press to exit with
+>   predictive back; animated segments, grid↔list and touch ripples; a branded
+>   launch screen; the About hero uses the app icon; the docs rule in
+>   `AGENTS.md` made exhaustive.
 
 ---
 

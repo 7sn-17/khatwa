@@ -2,6 +2,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
 import 'package:khatwa/ui/widgets/design/lu_icons.dart';
+import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The gradient covers the prototype paints for group tiles and avatars.
@@ -707,6 +708,19 @@ class KhatwaCard extends StatelessWidget {
 }
 
 /// A segmented control (`.seg` / `.gtabs`).
+///
+/// The selected state is a SINGLE thumb that slides between the
+/// segments — never a per-chip fill that snaps — while every label's
+/// colour cross-fades (`Color.lerp`) over the same 200 ms strong
+/// ease-out curve. The thumb is painted *below* the labels so the
+/// per-segment `InkWell` ripple still lands at the touch point.
+///
+/// Every visual is overridable ([trackColor], [trackRadius], [gap],
+/// [minHeight], [thumbColor], [thumbRadius], [thumbShadow],
+/// [segmentColor], [selectedColor], [unselectedColor], [labelStyle],
+/// [iconSize]) so each call site keeps its exact geometry and colours;
+/// the defaults are the original `.seg` look (soft track, card thumb,
+/// 11 px chip radius, 42 px min-height).
 class SegTabs extends StatelessWidget {
   /// Creates a segmented control.
   const SegTabs({
@@ -714,6 +728,21 @@ class SegTabs extends StatelessWidget {
     required this.index,
     required this.onChanged,
     this.icons,
+    this.trackColor,
+    this.trackBorder,
+    this.trackRadius = KhatwaRadii.chip,
+    this.padding = 4,
+    this.gap = 0,
+    this.minHeight = 42,
+    this.thumbColor,
+    this.thumbRadius = 11,
+    this.thumbShadow,
+    this.segmentColor,
+    this.selectedColor,
+    this.unselectedColor,
+    this.labelStyle,
+    this.iconSize = 17,
+    this.pressScale,
     super.key,
   });
 
@@ -729,67 +758,193 @@ class SegTabs extends StatelessWidget {
   /// Optional glyphs, one per label.
   final List<IconData>? icons;
 
+  /// Track fill; defaults to the token soft tint. Pass
+  /// `Colors.transparent` for a track-less control (chips only).
+  final Color? trackColor;
+
+  /// Optional track border (the group tab row has one).
+  final BoxBorder? trackBorder;
+
+  /// Track corner radius.
+  final double trackRadius;
+
+  /// Track inner padding.
+  final double padding;
+
+  /// Gap between segments.
+  final double gap;
+
+  /// Minimum segment height.
+  final double minHeight;
+
+  /// Sliding thumb fill; defaults to the card token.
+  final Color? thumbColor;
+
+  /// Thumb (and segment) corner radius.
+  final double thumbRadius;
+
+  /// Thumb shadow; defaults to the soft 4 px drop.
+  final List<BoxShadow>? thumbShadow;
+
+  /// Unselected segment fill (e.g. the filter chips' soft pill).
+  /// `null` leaves the segment transparent.
+  final Color? segmentColor;
+
+  /// Selected label colour.
+  final Color? selectedColor;
+
+  /// Unselected label colour.
+  final Color? unselectedColor;
+
+  /// Base label style; its colour is replaced by the animated one.
+  final TextStyle? labelStyle;
+
+  /// Glyph size.
+  final double iconSize;
+
+  /// When set, each label gets the shared press-scale feedback.
+  final double? pressScale;
+
+  static const Curve _ease = Cubic(0.23, 1, 0.32, 1);
+
   @override
   Widget build(BuildContext context) {
     final t = KhatwaTokens.of(context);
+    final count = labels.length;
+    final active = count == 0 ? 0 : index.clamp(0, count - 1);
+    final onColor = selectedColor ?? t.pri;
+    final offColor = unselectedColor ?? t.muted;
+    final thumb = thumbColor ?? t.card;
+    final shadow =
+        thumbShadow ??
+        <BoxShadow>[
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.08),
+            blurRadius: 4,
+            offset: const Offset(0, 1),
+          ),
+        ];
+    final base =
+        labelStyle ?? TextStyle(fontSize: 13.5.sp, fontWeight: FontWeight.w700);
     return Container(
-      padding: EdgeInsets.all(4.w),
+      padding: EdgeInsets.all(padding.w),
       decoration: BoxDecoration(
-        color: t.soft,
-        borderRadius: BorderRadius.circular(KhatwaRadii.chip.r),
+        color: trackColor ?? t.soft,
+        border: trackBorder,
+        borderRadius: BorderRadius.circular(trackRadius.r),
       ),
-      child: Row(
-        children: <Widget>[
-          for (var i = 0; i < labels.length; i++)
-            Expanded(
-              child: GestureDetector(
-                onTap: () => onChanged(i),
-                child: AnimatedContainer(
-                  duration: KhatwaMotion.control,
-                  constraints: BoxConstraints(minHeight: 42.h),
-                  padding: EdgeInsets.symmetric(horizontal: 4.w, vertical: 8.h),
-                  decoration: BoxDecoration(
-                    color: i == index ? t.card : Colors.transparent,
-                    borderRadius: BorderRadius.circular(11.r),
-                    boxShadow: i == index
-                        ? <BoxShadow>[
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.08),
-                              blurRadius: 4,
-                              offset: const Offset(0, 1),
-                            ),
-                          ]
-                        : null,
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: <Widget>[
-                      if (icons != null) ...<Widget>[
-                        Icon(
-                          icons![i],
-                          size: 17.w,
-                          color: i == index ? t.pri : t.muted,
-                        ),
-                        SizedBox(width: 6.w),
-                      ],
-                      Flexible(
-                        child: Text(
-                          labels[i],
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 13.5.sp,
-                            fontWeight: FontWeight.w700,
-                            color: i == index ? t.pri : t.muted,
-                          ),
-                        ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final g = gap.w;
+          final width = count == 0
+              ? 0.0
+              : (constraints.maxWidth - g * (count - 1)) / count;
+          return Stack(
+            // The thumb shadow may spill past the track on purpose
+            // (the stats pill's 8 px blur) — never clip it.
+            clipBehavior: Clip.none,
+            children: <Widget>[
+              if (segmentColor != null)
+                for (var i = 0; i < count; i++)
+                  PositionedDirectional(
+                    start: i * (width + g),
+                    top: 0,
+                    width: width,
+                    height: minHeight.h,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: segmentColor,
+                        borderRadius: BorderRadius.circular(thumbRadius.r),
                       ),
-                    ],
+                    ),
+                  ),
+              AnimatedPositionedDirectional(
+                duration: KhatwaMotion.control,
+                curve: _ease,
+                start: active * (width + g),
+                top: 0,
+                width: width,
+                height: minHeight.h,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: thumb,
+                    borderRadius: BorderRadius.circular(thumbRadius.r),
+                    boxShadow: shadow,
                   ),
                 ),
               ),
+              Row(
+                children: <Widget>[
+                  for (var i = 0; i < count; i++) ...<Widget>[
+                    if (i > 0) SizedBox(width: g),
+                    Expanded(
+                      child: _segment(
+                        i,
+                        active: i == active,
+                        base: base,
+                        onColor: onColor,
+                        offColor: offColor,
+                        accent: t.pri,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _segment(
+    int i, {
+    required bool active,
+    required TextStyle base,
+    required Color onColor,
+    required Color offColor,
+    required Color accent,
+  }) {
+    Widget label = TweenAnimationBuilder<double>(
+      tween: Tween<double>(end: active ? 1 : 0),
+      duration: KhatwaMotion.control,
+      curve: _ease,
+      builder: (context, value, _) {
+        final color = Color.lerp(offColor, onColor, value)!;
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: <Widget>[
+            if (icons != null) ...<Widget>[
+              Icon(icons![i], size: iconSize.w, color: color),
+              SizedBox(width: 6.w),
+            ],
+            Flexible(
+              child: Text(
+                labels[i],
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: base.copyWith(color: color),
+              ),
             ),
-        ],
+          ],
+        );
+      },
+    );
+    if (pressScale != null) {
+      label = KhatwaPressScale(pressedScale: pressScale!, child: label);
+    }
+    return Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        onTap: () => onChanged(i),
+        borderRadius: BorderRadius.circular(thumbRadius.r),
+        splashColor: accent.withValues(alpha: 0.10),
+        highlightColor: Colors.transparent,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: minHeight.h),
+          child: Center(child: label),
+        ),
       ),
     );
   }

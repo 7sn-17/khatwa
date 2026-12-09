@@ -1,6 +1,7 @@
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/ui/placeholder/placeholder_data.dart';
+import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -262,23 +263,39 @@ class _RankingScreenState extends State<RankingScreen> {
                   icon: LucideIcons.clock,
                   title: l10n.rankPeriod,
                   hint: l10n.rankPeriodHint,
-                  child: Row(
-                    children: <Widget>[
-                      for (int i = 0; i < 3; i++) ...<Widget>[
-                        if (i > 0) const SizedBox(width: 8),
-                        Expanded(
-                          child: _FilterChip(
-                            label: <String>[
-                              l10n.today,
-                              l10n.periodWeek,
-                              l10n.periodMonth,
-                            ][i],
-                            selected: _periodIndex == i,
-                            onTap: () => update(() => _periodIndex = i),
-                          ),
-                        ),
-                      ],
+                  child: SegTabs(
+                    labels: <String>[
+                      l10n.today,
+                      l10n.periodWeek,
+                      l10n.periodMonth,
                     ],
+                    index: _periodIndex,
+                    onChanged: (i) => update(() => _periodIndex = i),
+                    // The period chips sit straight on the sheet (no
+                    // track), each an Expanded pill with an 8px gap; the
+                    // selected one is now a single sliding emerald thumb
+                    // behind the labels instead of an instant fill.
+                    trackColor: Colors.transparent,
+                    padding: 0,
+                    gap: 8,
+                    minHeight: 44,
+                    thumbColor: isDark
+                        ? KhatwaColors.emeraldDark
+                        : KhatwaColors.emerald,
+                    thumbRadius: 14,
+                    thumbShadow: const <BoxShadow>[],
+                    segmentColor: isDark
+                        ? KhatwaColors.darkSoft
+                        : KhatwaColors.lightSoft,
+                    selectedColor: isDark
+                        ? const Color(0xFF07332B)
+                        : Colors.white,
+                    unselectedColor: emerald,
+                    labelStyle: const TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      fontFamily: AppTheme.fontFamily,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 20),

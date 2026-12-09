@@ -595,8 +595,14 @@ class _WirdScreenState extends State<WirdScreen> {
           key: const ValueKey<String>('today'),
           controller: widget.scrollController,
           // HTML .view padding: 14px top, 16px sides, 122px bottom
-          // (room for the floating nav bar).
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 122),
+          // (room for the floating nav bar), plus the status-bar inset
+          // so the header never sits under the system bar.
+          padding: EdgeInsets.fromLTRB(
+            16,
+            14 + MediaQuery.paddingOf(context).top,
+            16,
+            122,
+          ),
           children: <Widget>[
             // .apphead padding-top 9px.
             Padding(

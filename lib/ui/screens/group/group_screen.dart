@@ -1878,34 +1878,71 @@ class _GroupScreenState extends State<GroupScreen>
                         borderRadius: BorderRadius.circular(18),
                         border: Border.all(color: line),
                       ),
-                      child: Row(
-                        children: <Widget>[
-                          _GroupTabButton(
-                            key: const ValueKey<String>('wird'),
-                            icon: LucideIcons.bookOpen,
-                            label: l10n.wird,
-                            active: tabIndex == 0,
-                            onTap: () => _tabController.animateTo(0),
-                          ),
-                          const SizedBox(width: 5),
-                          _GroupTabButton(
-                            key: const ValueKey<String>('members'),
-                            icon: LucideIcons.users,
-                            label: l10n.members,
-                            count: _members.length,
-                            active: tabIndex == 1,
-                            onTap: () => _tabController.animateTo(1),
-                          ),
-                          const SizedBox(width: 5),
-                          if (_rankVisible)
-                            _GroupTabButton(
-                              key: const ValueKey<String>('ranking'),
-                              icon: LucideIcons.trophy,
-                              label: l10n.ranking,
-                              active: tabIndex == 2,
-                              onTap: () => _tabController.animateTo(2),
-                            ),
-                        ],
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          // 2 tabs when ranking is hidden, 3 otherwise:
+                          // one emerald thumb slides between them
+                          // (200ms, strong ease-out) instead of every
+                          // tab fading its own fill in and out.
+                          final tabCount = _rankVisible ? 3 : 2;
+                          const gap = 5.0;
+                          final width =
+                              (constraints.maxWidth - gap * (tabCount - 1)) /
+                              tabCount;
+                          final activeTab = tabIndex.clamp(0, tabCount - 1);
+                          return Stack(
+                            children: <Widget>[
+                              AnimatedPositionedDirectional(
+                                duration: const Duration(milliseconds: 200),
+                                curve: const Cubic(0.23, 1, 0.32, 1),
+                                start: activeTab * (width + gap),
+                                top: 0,
+                                width: width,
+                                height: 50,
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    // HTML `.gtabs button.on`: var(--pri)
+                                    // (bright emerald in dark).
+                                    color: isDark
+                                        ? KhatwaColors.emeraldDark
+                                        : KhatwaColors.emerald,
+                                    borderRadius: BorderRadius.circular(13),
+                                  ),
+                                ),
+                              ),
+                              Row(
+                                children: <Widget>[
+                                  _GroupTabButton(
+                                    key: const ValueKey<String>('wird'),
+                                    icon: LucideIcons.bookOpen,
+                                    label: l10n.wird,
+                                    active: tabIndex == 0,
+                                    onTap: () => _tabController.animateTo(0),
+                                  ),
+                                  const SizedBox(width: 5),
+                                  _GroupTabButton(
+                                    key: const ValueKey<String>('members'),
+                                    icon: LucideIcons.users,
+                                    label: l10n.members,
+                                    count: _members.length,
+                                    active: tabIndex == 1,
+                                    onTap: () => _tabController.animateTo(1),
+                                  ),
+                                  if (_rankVisible) ...<Widget>[
+                                    const SizedBox(width: 5),
+                                    _GroupTabButton(
+                                      key: const ValueKey<String>('ranking'),
+                                      icon: LucideIcons.trophy,
+                                      label: l10n.ranking,
+                                      active: tabIndex == 2,
+                                      onTap: () => _tabController.animateTo(2),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ],
+                          );
+                        },
                       ),
                     ),
                   ),
@@ -2903,10 +2940,10 @@ class _GroupTabButton extends StatelessWidget {
     // HTML: `.gtabs button.on{background:var(--pri);color:#fff}`
     // in light mode, `color:#07332B` in dark mode — and in dark
     // mode `--pri` is the LIGHT emerald #4CC5A5, so the dark
-    // text sits on a light fill. Using the dark emerald fill
-    // here made the dark text unreadable.
+    // text sits on a light fill. The active FILL itself is now a
+    // single sliding thumb painted behind this row (see the call
+    // site), so only the label/icon colours live here.
     final activeColor = isDark ? const Color(0xFF07332B) : Colors.white;
-    final activeFill = isDark ? KhatwaColors.emeraldDark : KhatwaColors.emerald;
     return Expanded(
       child: KhatwaPressScale(
         child: Material(
@@ -2914,13 +2951,8 @@ class _GroupTabButton extends StatelessWidget {
           child: InkWell(
             onTap: onTap,
             borderRadius: BorderRadius.circular(13),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 250),
+            child: Container(
               height: 50,
-              decoration: BoxDecoration(
-                color: active ? activeFill : Colors.transparent,
-                borderRadius: BorderRadius.circular(13),
-              ),
               alignment: Alignment.center,
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,

@@ -302,8 +302,14 @@ class _GroupsScreenState extends State<GroupsScreen> {
     return ListView(
       controller: widget.scrollController,
       // HTML `.view` padding: 16px sides, 122px bottom so the last
-      // card never slides under the floating bottom nav.
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 122),
+      // card never slides under the floating bottom nav, plus the
+      // status-bar inset so the title clears the system bar.
+      padding: EdgeInsets.fromLTRB(
+        16,
+        16 + MediaQuery.paddingOf(context).top,
+        16,
+        122,
+      ),
       children: <Widget>[
         // Subhead: 24px title + hash (join) and plus (create) icon buttons.
         Row(

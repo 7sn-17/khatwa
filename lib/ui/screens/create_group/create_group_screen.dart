@@ -311,7 +311,12 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
                 );
               },
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 34),
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  14 + MediaQuery.paddingOf(context).top,
+                  16,
+                  34,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[

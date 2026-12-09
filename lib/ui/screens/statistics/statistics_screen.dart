@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/ui/placeholder/placeholder_data.dart';
+import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
 import 'package:khatwa/ui/widgets/hero_arc.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
@@ -739,103 +740,39 @@ class _PeriodSeg extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final options = <(_Period, String)>[
       (_Period.week, l10n.periodWeek),
       (_Period.month, l10n.periodMonth),
       (_Period.all, l10n.all),
     ];
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: softColor,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Row(
-        children: <Widget>[
-          for (final option in options)
-            Expanded(
-              child: _PeriodButton(
-                label: option.$2,
-                selected: period == option.$1,
-                cardColor: cardColor,
-                priColor: priColor,
-                mutedColor: mutedColor,
-                onTap: () => onChanged(option.$1),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _PeriodButton extends StatelessWidget {
-  const _PeriodButton({
-    required this.label,
-    required this.selected,
-    required this.cardColor,
-    required this.priColor,
-    required this.mutedColor,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final Color cardColor;
-  final Color priColor;
-  final Color mutedColor;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return KhatwaPressScale(
-      child: Material(
-        // Transparent: the background colour lives in the same
-        // BoxDecoration as the shadow below. (Bug fixed: the white
-        // used to be on this Material while the shadow was on the
-        // transparent inner Container, so the shadow painted OVER
-        // the white and the selected pill rendered grey
-        // #E7E8E8 instead of white. HTML puts background + shadow
-        // on the same button, so the pill stays pure white and the
-        // shadow only shows outside it.)
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(999),
-        elevation: 0,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 42),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: selected ? cardColor : Colors.transparent,
-              borderRadius: BorderRadius.circular(999),
-              boxShadow: selected
-                  ? <BoxShadow>[
-                      BoxShadow(
-                        // HTML dark shadow is rgba(0,0,0,.25); the
-                        // light ink shadow is invisible on dark.
-                        color: Theme.of(context).brightness == Brightness.dark
-                            ? Colors.black.withValues(alpha: 0.25)
-                            : const Color(0xFF12211F).withValues(alpha: 0.10),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
-                      ),
-                    ]
-                  : null,
-            ),
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w700,
-                color: selected ? priColor : mutedColor,
-                fontFamily: AppTheme.fontFamily,
-              ),
-            ),
-          ),
+    return SegTabs(
+      labels: <String>[for (final option in options) option.$2],
+      index: options.indexWhere((option) => option.$1 == period),
+      onChanged: (i) => onChanged(options[i].$1),
+      trackColor: softColor,
+      trackRadius: 999,
+      thumbColor: cardColor,
+      thumbRadius: 999,
+      // The selected pill keeps the HTML's soft drop shadow; its blur
+      // spills past the 4px track padding, so the control never clips.
+      thumbShadow: <BoxShadow>[
+        BoxShadow(
+          color: isDark
+              ? Colors.black.withValues(alpha: 0.25)
+              : const Color(0xFF12211F).withValues(alpha: 0.10),
+          blurRadius: 8,
+          offset: const Offset(0, 2),
         ),
+      ],
+      selectedColor: priColor,
+      unselectedColor: mutedColor,
+      labelStyle: const TextStyle(
+        fontSize: 13.5,
+        fontWeight: FontWeight.w700,
+        fontFamily: AppTheme.fontFamily,
       ),
+      pressScale: 0.97,
     );
   }
 }
