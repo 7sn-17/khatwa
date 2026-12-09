@@ -693,6 +693,7 @@ declare
   today date := (now() at time zone 'Asia/Damascus')::date;
   grp_name text;
   my_name text;
+  stamp text := to_char(clock_timestamp(), 'YYYYMMDDHH24MISSUS');
 begin
   if not public.is_group_admin(p_group) then
     raise exception 'not_admin' using errcode = '42501';
@@ -722,14 +723,14 @@ begin
 
   perform public.enqueue_notification(
     p_user, p_group, 'member_kicked',
-    'member_kicked_you:' || p_group || ':' || p_user,
+    'member_kicked_you:' || p_group || ':' || p_user || ':' || stamp,
     jsonb_build_object('group', grp_name, 'target', true), today
   );
 
   insert into public.notifications_log (user_id, group_id, type, dedupe_key, day, data)
   select
     m.user_id, p_group, 'member_kicked',
-    'member_kicked:' || p_group || ':' || p_user || ':' || m.user_id,
+    'member_kicked:' || p_group || ':' || p_user || ':' || stamp || ':' || m.user_id,
     today,
     jsonb_build_object('name', my_name, 'group', grp_name, 'target', false)
   from public.group_members m
@@ -755,6 +756,7 @@ declare
   grp_name text;
   my_name text;
   already_banned boolean;
+  stamp text := to_char(clock_timestamp(), 'YYYYMMDDHH24MISSUS');
 begin
   if not public.is_group_admin(p_group) then
     raise exception 'not_admin' using errcode = '42501';
@@ -793,7 +795,7 @@ begin
 
   perform public.enqueue_notification(
     p_user, p_group, 'member_banned',
-    'member_banned_you:' || p_group || ':' || p_user,
+    'member_banned_you:' || p_group || ':' || p_user || ':' || stamp,
     jsonb_build_object('group', grp_name, 'reason', p_reason, 'target', true),
     today
   );
@@ -801,7 +803,7 @@ begin
   insert into public.notifications_log (user_id, group_id, type, dedupe_key, day, data)
   select
     m.user_id, p_group, 'member_banned',
-    'member_banned:' || p_group || ':' || p_user || ':' || m.user_id,
+    'member_banned:' || p_group || ':' || p_user || ':' || stamp || ':' || m.user_id,
     today,
     jsonb_build_object('name', my_name, 'group', grp_name, 'target', false)
   from public.group_members m
@@ -861,6 +863,7 @@ declare
   grp_name text;
   my_name text;
   today date := (now() at time zone 'Asia/Damascus')::date;
+  stamp text := to_char(clock_timestamp(), 'YYYYMMDDHH24MISSUS');
 begin
   if me is null then
     raise exception 'not_authenticated' using errcode = '28000';
@@ -898,7 +901,7 @@ begin
   insert into public.notifications_log (user_id, group_id, type, dedupe_key, day, data)
   select
     m.user_id, p_group, 'member_left',
-    'member_left:' || p_group || ':' || me || ':' || m.user_id,
+    'member_left:' || p_group || ':' || me || ':' || stamp || ':' || m.user_id,
     today,
     jsonb_build_object('name', my_name, 'group', grp_name)
   from public.group_members m
