@@ -405,7 +405,13 @@ class _GroupViewState extends ConsumerState<GroupView> {
               showChevron: true,
               onTap: () {
                 Navigator.of(sheetContext).pop();
-                widget.onOpenSettings(group.id);
+                ScaffoldMessenger.of(context)
+                  ..hideCurrentSnackBar()
+                  ..showSnackBar(
+                    const SnackBar(
+                      content: Text('إعدادات المجموعة تصل في التحديث التالي'),
+                    ),
+                  );
               },
             ),
           SettingRow(
