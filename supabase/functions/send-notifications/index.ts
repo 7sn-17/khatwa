@@ -92,6 +92,31 @@ function render(row: PendingRow): { title: string; body: string } {
         title: fill("{name} أتمّ وِرده", d),
         body: fill("{name} أنهى وِرد اليوم. لا تتأخّر أنت أيضًا.", d),
       };
+    case "friend_bid":
+      return {
+        title: fill("{name} زايد اليوم", d),
+        body: fill("{name} زايد +{extra_pages} صفحات — لا تتأخّر أنت أيضًا.", d),
+      };
+    case "winner":
+      return {
+        title: fill("فائز اليوم: {name}", d),
+        body: fill("{name} تصدّر بـ {points} نقطة ({pages} صفحات، أنهى {time}).", d),
+      };
+    case "group_frozen":
+      return {
+        title: "تجمّدت سلسلة المجموعة",
+        body: "لم يكتمل اليوم، فوقفت السلسلة مكانها ولم تنكسر.",
+      };
+    case "freeze_available":
+      return {
+        title: "صار عندك تجميد",
+        body: fill("بلغ رصيدك {balance} نقطة — يمكنك الحصول على تجميد من بطاقة الورد.", d),
+      };
+    case "nudge":
+      return {
+        title: fill("{name} يقول لك", d),
+        body: fill("{name} يقول: شدّ حيلك وأنهِ وِردك.", d),
+      };
     case "usage_alert":
       return {
         title: fill("تنبيه استخدام الخطة المجانية", d),

@@ -515,15 +515,23 @@ Launch here means the app works and is available to users, but it is not complet
 This phase is not in the first version. It starts after launch and after the first version is stable.
 
 ### Tasks
-- [ ] Create the tables `bids`, `points_ledger`, and `freezes`.
-- [ ] Implement bidding: choose extra pages before finishing, the extra pages are future pages, the personal pointer advances, and the user does not get days off.
-- [ ] Implement the daily points formula: `(number of pages × 10) + speed points (40 / 30 / 20 / 10) + 20 if finished before noon`.
-- [ ] Implement the daily ranking by that day's points only, not by the lifetime total.
-- [ ] Implement freeze: price 70 points, one per month, must be activated before midnight, and on the freeze day the streak does not increase and does not decrease.
-- [ ] Implement the "Keep it up" button: a notification to a friend who has not finished, with a limit of twice a day from the same person to the same friend.
-- [ ] Implement bidding, winner, and freeze notifications.
-- [ ] Implement weekly and monthly ranking: the sum of that week and that month only.
-- [ ] Add the places for these features in the simple interfaces, or in the new design if it is ready at that time.
+- [x] Create the tables `bids`, `points_ledger`, and `freezes`.
+- [x] Implement bidding: choose extra pages before finishing, the extra pages are future pages, the personal pointer advances, and the user does not get days off.
+- [x] Implement the daily points formula: `(number of pages × 10) + speed points (40 / 30 / 20 / 10) + 20 if finished before noon`.
+- [x] Implement the daily ranking by that day's points only, not by the lifetime total.
+- [x] Implement freeze: price 70 points, one per month, must be activated before midnight, and on the freeze day the streak does not increase and does not decrease.
+- [x] Implement the "Keep it up" button: a notification to a friend who has not finished, with a limit of twice a day from the same person to the same friend.
+- [x] Implement bidding, winner, and freeze notifications.
+- [x] Implement weekly and monthly ranking: the sum of that week and that month only.
+- [ ] Add the places for these features in the simple interfaces, or in the new design if it is ready at that time. *(Deferred by agreement: the backend comes first; the current screens read sample data and are wired at the end of the backend phase.)*
+
+### Status — backend complete (2026-12-09)
+
+Migration `20261209160000_phase_4_points_bids_freeze.sql`, suite
+`supabase/tests/phase_4_points_bids_freeze.sql` (all checks pass). Points are
+derived by `recompute_day_points()`, so late finishes and undos are exact.
+The five new notification types still need their text in
+`supabase/functions/send-notifications/index.ts` when the screens are wired.
 
 ### Exit Criteria for Phase 4
 - Bidding works, does not give days off, and the personal pointer advances correctly.

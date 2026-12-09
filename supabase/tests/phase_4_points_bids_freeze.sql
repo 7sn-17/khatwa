@@ -1,0 +1,333 @@
+-- Phase 4 verification — bidding, points, freeze, nudge, ranking.
+--
+-- Run against the linked project:
+--   psql "$DATABASE_URL" -f supabase/tests/phase_4_points_bids_freeze.sql
+-- or paste it into the SQL editor. The final SELECT is the result: every row
+-- must have ok = true. It creates throwaway users, drives the real RPCs, and
+-- removes everything it made.
+--
+-- It proves the load-bearing rules of PRD §9–§11: the exact points formula,
+-- bidding is future pages only (never a day off), a failed bid disappears
+-- without punishment, freeze costs 70 and is once per month, a freeze day makes
+-- the group streak stand still, the nudge limit is two a day, and the ranking
+-- uses the period's points rather than any lifetime total.
+
+create temp table t_check (
+  n serial primary key,
+  name text not null,
+  ok boolean not null,
+  detail text
+);
+
+do $test$
+declare
+  ua uuid := gen_random_uuid();
+  ub uuid := gen_random_uuid();
+  uc uuid := gen_random_uuid();
+  ud uuid := gen_random_uuid();
+  today date := (now() at time zone 'Asia/Damascus')::date;
+  g uuid;
+  code text;
+  a_a uuid;
+  a_b uuid;
+  a_c uuid;
+  a_d uuid;
+  bid_c public.bids;
+  ledger public.points_ledger;
+  run public.group_day_results;
+  res integer;
+  x integer;
+  y integer;
+  z integer;
+  raised text;
+  st text;
+  ptr integer;
+begin
+  insert into auth.users (
+    id, instance_id, aud, role, email, encrypted_password,
+    email_confirmed_at, last_sign_in_at, raw_app_meta_data, raw_user_meta_data,
+    created_at, updated_at
+  )
+  values
+    (ua, '00000000-0000-0000-0000-000000000000', 'authenticated',
+     'authenticated', 'p4-a@khatwa.test', 'x', now(), now(),
+     '{"provider":"google"}', '{"full_name":"أحمد"}', now(), now()),
+    (ub, '00000000-0000-0000-0000-000000000000', 'authenticated',
+     'authenticated', 'p4-b@khatwa.test', 'x', now(), now(),
+     '{"provider":"google"}', '{"full_name":"بشار"}', now(), now()),
+    (uc, '00000000-0000-0000-0000-000000000000', 'authenticated',
+     'authenticated', 'p4-c@khatwa.test', 'x', now(), now(),
+     '{"provider":"google"}', '{"full_name":"جهاد"}', now(), now()),
+    (ud, '00000000-0000-0000-0000-000000000000', 'authenticated',
+     'authenticated', 'p4-d@khatwa.test', 'x', now(), now(),
+     '{"provider":"google"}', '{"full_name":"دعاء"}', now(), now());
+
+  perform set_config('request.jwt.claims',
+                     json_build_object('sub', ua)::text, true);
+  execute 'set local role authenticated';
+  select (public.create_group('مج-النقاط', 2)).id into g;
+  execute 'reset role';
+  select invite_code into code from public.groups where id = g;
+
+  perform set_config('request.jwt.claims',
+                     json_build_object('sub', ub)::text, true);
+  execute 'set local role authenticated';
+  perform public.join_group_by_code(code);
+  execute 'reset role';
+  perform set_config('request.jwt.claims',
+                     json_build_object('sub', uc)::text, true);
+  execute 'set local role authenticated';
+  perform public.join_group_by_code(code);
+  execute 'reset role';
+  perform set_config('request.jwt.claims',
+                     json_build_object('sub', ud)::text, true);
+  execute 'set local role authenticated';
+  perform public.join_group_by_code(code);
+  execute 'reset role';
+
+  perform public.distribute_daily_wird();
+
+  select id into a_a from public.daily_assignments
+    where group_id = g and user_id = ua and assignment_date = today;
+  select id into a_b from public.daily_assignments
+    where group_id = g and user_id = ub and assignment_date = today;
+  select id into a_c from public.daily_assignments
+    where group_id = g and user_id = uc and assignment_date = today;
+  select id into a_d from public.daily_assignments
+    where group_id = g and user_id = ud and assignment_date = today;
+
+  insert into t_check (name, ok, detail)
+  values ('a 2-page wird was distributed to all four',
+          (select count(*) from public.daily_assignments
+            where group_id = g and assignment_date = today) = 4,
+          (select count(*)::text from public.daily_assignments
+            where group_id = g and assignment_date = today));
+
+  -- ===== 1. Nudge: twice a day, then refused (§12.4) ====================
+  perform set_config('request.jwt.claims',
+                     json_build_object('sub', ua)::text, true);
+  execute 'set local role authenticated';
+  res := public.nudge_member(g, ud);
+  res := public.nudge_member(g, ud);
+  begin
+    perform public.nudge_member(g, ud);
+    raised := null;
+  exception when others then
+    raised := sqlerrm;
+  end;
+  execute 'reset role';
+  insert into t_check (name, ok, detail)
+  values ('1.1 the third nudge the same day is refused',
+          raised = 'nudge_limit', coalesce(raised, 'allowed'));
+  select count(*) into x from public.notifications_log
+    where group_id = g and user_id = ud and type = 'nudge';
+  insert into t_check (name, ok, detail)
+  values ('1.2 exactly two nudge rows were queued', x = 2, 'rows=' || x);
+
+  -- ===== 2. Bidding is future pages only (§10.2) =======================
+  perform set_config('request.jwt.claims',
+                     json_build_object('sub', uc)::text, true);
+  execute 'set local role authenticated';
+  bid_c := public.place_bid(a_c, 3);
+  execute 'reset role';
+  insert into t_check (name, ok, detail)
+  values ('2.1 the bid starts right after the wird (pages 3–5)',
+          bid_c.bid_start_page = 3 and bid_c.bid_end_page = 5,
+          bid_c.bid_start_page || '–' || bid_c.bid_end_page);
+  select extra_pages into x from public.bids where id = bid_c.id;
+  insert into t_check (name, ok, detail)
+  values ('2.2 the bid stores three extra pages', x = 3, 'extra=' || x);
+
+  -- ===== 3. The points formula (§10.4) ================================
+  perform set_config('request.jwt.claims',
+                     json_build_object('sub', ua)::text, true);
+  execute 'set local role authenticated';
+  perform public.complete_wird(a_a, 'p4-a-0001');
+  execute 'reset role';
+  update public.daily_assignments
+    set completed_at = (today + time '09:00') at time zone 'Asia/Damascus'
+    where id = a_a;
+  perform public.recompute_day_points(g, today);
+
+  perform set_config('request.jwt.claims',
+                     json_build_object('sub', ub)::text, true);
+  execute 'set local role authenticated';
+  perform public.complete_wird(a_b, 'p4-b-0001');
+  execute 'reset role';
+  update public.daily_assignments
+    set completed_at = (today + time '10:00') at time zone 'Asia/Damascus'
+    where id = a_b;
+  perform public.recompute_day_points(g, today);
+
+  perform set_config('request.jwt.claims',
+                     json_build_object('sub', uc)::text, true);
+  execute 'set local role authenticated';
+  perform public.complete_wird(a_c, 'p4-c-0001');
+  execute 'reset role';
+  update public.daily_assignments
+    set completed_at = (today + time '10:30') at time zone 'Asia/Damascus'
+    where id = a_c;
+  perform public.recompute_day_points(g, today);
+
+  -- C finishes the extra pages at 11:00 (before noon).
+  perform set_config('request.jwt.claims',
+                     json_build_object('sub', uc)::text, true);
+  execute 'set local role authenticated';
+  perform public.complete_bid(bid_c.id);
+  execute 'reset role';
+  update public.bids
+    set completed_at = (today + time '11:00') at time zone 'Asia/Damascus'
+    where id = bid_c.id;
+  perform public.recompute_day_points(g, today);
+
+  select total_points, pages_read, speed_points, bonus_points, finish_rank
+    into x, y, z, res, ptr
+    from public.points_ledger
+    where group_id = g and user_id = ua and day = today and source = 'daily';
+  insert into t_check (name, ok, detail)
+  values ('3.1 first place, before noon: 2 pages + 40 + 20 = 80',
+          x = 80 and y = 2 and z = 40 and res = 20 and ptr = 1,
+          format('total=%s pages=%s speed=%s bonus=%s rank=%s',
+                 x, y, z, res, ptr));
+
+  select total_points, finish_rank into x, ptr
+    from public.points_ledger
+    where group_id = g and user_id = ub and day = today and source = 'daily';
+  insert into t_check (name, ok, detail)
+  values ('3.2 second place: 2 pages + 30 + 20 = 70', x = 70 and ptr = 2,
+          'total=' || x || ' rank=' || ptr);
+
+  select total_points, pages_read, finish_rank into x, y, ptr
+    from public.points_ledger
+    where group_id = g and user_id = uc and day = today and source = 'daily';
+  insert into t_check (name, ok, detail)
+  values ('3.3 the bid pages count: 5 pages, third place = 90',
+          x = 90 and y = 5 and ptr = 3,
+          'total=' || x || ' pages=' || y || ' rank=' || ptr);
+
+  select personal_page_pointer into ptr from public.group_members
+    where group_id = g and user_id = uc;
+  insert into t_check (name, ok, detail)
+  values ('3.4 the pointer advanced to the bid end (5), so tomorrow is 6',
+          ptr = 5, 'pointer=' || ptr);
+
+  -- ===== 4. Ranking uses the period only (§11.2) ======================
+  perform set_config('request.jwt.claims',
+                     json_build_object('sub', ua)::text, true);
+  execute 'set local role authenticated';
+  select l.place, l.total_points into x, y
+    from public.group_leaderboard(g, 'day', today) l
+    where l.user_id = uc;
+  select coalesce(sum(l.total_points), 0) into z
+    from public.group_leaderboard(g, 'week', today) l;
+  execute 'reset role';
+  insert into t_check (name, ok, detail)
+  values ('4.1 the bidder leads the day with 90', x = 1 and y = 90,
+          'place=' || x || ' total=' || y);
+  insert into t_check (name, ok, detail)
+  values ('4.2 the week total is the sum of the days (240)', z = 240,
+          'week=' || z);
+
+  -- ===== 5. Undo puts the bid back and removes the points ==============
+  perform set_config('request.jwt.claims',
+                     json_build_object('sub', uc)::text, true);
+  execute 'set local role authenticated';
+  perform public.undo_wird(a_c);
+  execute 'reset role';
+  select status into st from public.bids where id = bid_c.id;
+  select personal_page_pointer into ptr from public.group_members
+    where group_id = g and user_id = uc;
+  select count(*) into x from public.points_ledger
+    where group_id = g and user_id = uc and day = today and source = 'daily';
+  insert into t_check (name, ok, detail)
+  values ('5.1 undo returns the bid to active and rolls the pointer back',
+          st = 'active' and ptr = 0,
+          'bid=' || st || ' pointer=' || ptr);
+  insert into t_check (name, ok, detail)
+  values ('5.2 undo removes the day''s points row', x = 0, 'rows=' || x);
+
+  -- ===== 6. Freeze: 70 points, once a month, stands the streak still ===
+  -- D earns 70 on a previous day (so today's recalc cannot touch it).
+  insert into public.points_ledger (
+    user_id, group_id, day, pages_read, pages_points, total_points, source
+  )
+  values (ud, g, today - 1, 7, 70, 70, 'daily');
+
+  perform set_config('request.jwt.claims',
+                     json_build_object('sub', ud)::text, true);
+  execute 'set local role authenticated';
+  perform public.buy_freeze();
+  perform public.use_freeze(g);
+  begin
+    perform public.buy_freeze();
+    raised := null;
+  exception when others then
+    raised := sqlerrm;
+  end;
+  execute 'reset role';
+
+  select status into st from public.daily_assignments where id = a_d;
+  insert into t_check (name, ok, detail)
+  values ('6.1 the freeze marks today frozen', st = 'frozen', st);
+  insert into t_check (name, ok, detail)
+  values ('6.2 a second freeze in the month is refused',
+          raised = 'freeze_already_this_month', coalesce(raised, 'allowed'));
+  select coalesce(sum(total_points), 0) into x
+    from public.points_ledger where user_id = ud;
+  insert into t_check (name, ok, detail)
+  values ('6.3 the freeze cost exactly 70 points', x = 0, 'balance=' || x);
+
+  -- ===== 7. Midnight: a freeze day makes the group streak stand still ===
+  -- C finishes again so nobody missed (only D is frozen).
+  perform set_config('request.jwt.claims',
+                     json_build_object('sub', uc)::text, true);
+  execute 'set local role authenticated';
+  perform public.complete_wird(a_c, 'p4-c-0002');
+  execute 'reset role';
+  perform public.finalize_group_day(g, today);
+
+  select * into run from public.group_day_results
+  where group_id = g and day = today;
+  insert into t_check (name, ok, detail)
+  values ('7.1 the group streak neither grew nor broke (froze)',
+          run.froze and not run.succeeded and not run.broken,
+          format('succeeded=%s froze=%s broken=%s missed=%s',
+                 run.succeeded, run.froze, run.broken, run.missed_count));
+
+  select count(*) into x from public.notifications_log
+    where group_id = g and type = 'winner' and day = today;
+  select count(*) into y from public.notifications_log
+    where group_id = g and type = 'group_frozen' and day = today;
+  select count(*) into z from public.notifications_log
+    where group_id = g and type = 'friend_bid' and day = today;
+  insert into t_check (name, ok, detail)
+  values ('7.2 the winner and the freeze are announced to all four',
+          x = 4 and y = 4,
+          'winner=' || x || ' frozen=' || y);
+  insert into t_check (name, ok, detail)
+  values ('7.3 the bid was announced to the other three', z = 3,
+          'friend_bid=' || z);
+
+  -- ===== 8. The bid never gives a day off (§10.2) ====================
+  -- C's pointer is 2 (wird re-done, bid left active); tomorrow's wird is 3.
+  insert into t_check (name, ok, detail)
+  values ('8.1 the member reads again tomorrow (no day off)',
+          (select personal_page_pointer from public.group_members
+            where group_id = g and user_id = uc) = 2,
+          'pointer=' ||
+          (select personal_page_pointer from public.group_members
+            where group_id = g and user_id = uc));
+
+  -- ===== Cleanup =====================================================
+  delete from public.groups where id = g;
+  delete from auth.users where id in (ua, ub, uc, ud);
+end;
+$test$;
+
+select n, name, ok, detail
+from t_check
+where not ok
+union all
+select 0, 'ALL CHECKS PASSED', true, null::text
+where not exists (select 1 from t_check where not ok)
+order by n;

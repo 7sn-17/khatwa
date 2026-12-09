@@ -41,6 +41,22 @@ read it. Rows are inserted out-of-band (dashboard SQL editor or MCP
 `execute_sql`), never by a migration and never from the app. See
 `docs/SETUP.md` §9.
 
+## Phase 4 schema
+
+`bids` (one live row per member per day), `points_ledger` (the ranking source +
+the freeze balance) and `freezes` (70 points, one per Damascus month, one stored
+at a time). All three are RLS-on, policy-free and revoked from
+`anon`/`authenticated`; the client reaches them only through the RPCs
+`place_bid`, `complete_bid`, `cancel_bid`, `buy_freeze`, `use_freeze`,
+`my_freeze`, `my_points_balance`, `nudge_member` and `group_leaderboard`.
+
+`recompute_day_points(group, day)` rebuilds that day from the assignments,
+completions and bids — the formula is `pages × 10 + speed (40/30/20/10) + 20
+before noon` — so a late offline finish or an undo always produces the same
+numbers. `finalize_group_day` fails leftover bids, settles the points, treats a
+freeze day as neither a success nor a break, and queues the winner and freeze
+announcements. See `docs/phase-4-points-bids-freeze.md`.
+
 ## Update catalogs (`app_catalogs`)
 
 `public.app_catalogs` is the **last tier** of the in-app update fallback: one
