@@ -143,7 +143,6 @@ class AboutScreen extends StatelessWidget {
                                 width: 76,
                                 height: 76,
                                 fit: BoxFit.cover,
-                                filterQuality: FilterQuality.medium,
                               ),
                             ),
                             const SizedBox(height: 14),

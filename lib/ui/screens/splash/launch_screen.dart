@@ -8,14 +8,14 @@ import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The branded launch app shown while [AppBootstrap] runs.
+/// The branded launch app shown while `AppBootstrap` runs.
 ///
 /// Startup (`.env`, storage, Supabase, Firebase) can take a moment, and the
 /// native launch frame is already the app's brand ground, so this replaces the
 /// old bare spinner with a designed screen that matches the app: the emerald
 /// hero, the app icon, the name **خطوة** and the tagline, with a soft entrance
 /// and a slim progress cue. It never blocks a failure — a critical startup
-/// failure still swaps to [StartupErrorScreen] underneath.
+/// failure still swaps to `StartupErrorScreen` underneath.
 class LaunchApp extends StatelessWidget {
   /// Creates the launch app.
   const LaunchApp({super.key});
@@ -78,7 +78,7 @@ class LaunchScreen extends StatelessWidget {
                     gradient: RadialGradient(
                       colors: <Color>[
                         Colors.white.withValues(alpha: 0.10),
-                        Colors.white.withValues(alpha: 0.0),
+                        Colors.white.withValues(alpha: 0),
                       ],
                     ),
                   ),
@@ -123,7 +123,6 @@ class LaunchScreen extends StatelessWidget {
                           width: 104,
                           height: 104,
                           fit: BoxFit.cover,
-                          filterQuality: FilterQuality.medium,
                         ),
                       ),
                       const SizedBox(height: 22),

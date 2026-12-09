@@ -1051,7 +1051,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
             // Plain dim scrim (HTML `.overlay`: rgba(5,20,15,.55)); no
             // blur — a full-screen BackdropFilter forces a saveLayer
             // every frame and made this dialog stutter.
-            Positioned.fill(child: const ColoredBox(color: Color(0xA605140F))),
+            const Positioned.fill(child: ColoredBox(color: Color(0xA605140F))),
             Center(
               child: _ConfirmDialog(
                 title: title,

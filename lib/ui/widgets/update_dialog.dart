@@ -188,7 +188,7 @@ class UpdateDialog {
       pageBuilder: (context, animation, secondaryAnimation) {
         return Stack(
           children: <Widget>[
-            Positioned.fill(child: const ColoredBox(color: Color(0xA605140F))),
+            const Positioned.fill(child: ColoredBox(color: Color(0xA605140F))),
             Center(child: child),
           ],
         );

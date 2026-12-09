@@ -2910,8 +2910,8 @@ class _FinishFxState extends State<_FinishFx>
             children: <Widget>[
               // HTML .fx backdrop: rgba(5,20,15,.45), no blur (a
               // full-screen blur forces a saveLayer every frame).
-              Positioned.fill(
-                child: const ColoredBox(color: Color(0x8C05140F)),
+              const Positioned.fill(
+                child: ColoredBox(color: Color(0x8C05140F)),
               ),
               Align(
                 child: TweenAnimationBuilder<double>(

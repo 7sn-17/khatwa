@@ -277,9 +277,9 @@ class _KhatwaBottomNavState extends State<KhatwaBottomNav>
           child: Stack(
             clipBehavior: Clip.none,
             children: <Widget>[
-              // The bar colour fills the safe-area strip below the bar too, so
-              // the system gesture pill sits on the bar and the two read as one
-              // surface instead of a white bar floating over the app background.
+              // The bar colour fills the safe-area strip below the bar too,
+              // so the system gesture pill sits on the bar and the two read as
+              // one surface instead of a white bar over the app background.
               Positioned(
                 top: _barHeight,
                 left: 0,
@@ -404,9 +404,8 @@ class _KhatwaBottomNavState extends State<KhatwaBottomNav>
                               duration: const Duration(milliseconds: 220),
                               switchInCurve: Curves.easeOutCubic,
                               switchOutCurve: Curves.easeInCubic,
-                              // In-place fade + scale only: the old icon fades out
-                              // exactly where it sits — it never slides or spins out
-                              // of the circle (that was the "old icon pops out").
+                              // In-place fade + scale only: the icon fades
+                              // where it sits, never sliding or spinning.
                               transitionBuilder: (child, animation) {
                                 final curved = CurvedAnimation(
                                   parent: animation,
