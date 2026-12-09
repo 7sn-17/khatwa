@@ -122,8 +122,8 @@ Two real bugs were caught by the suite and fixed:
 - **The screens still read sample data** (`lib/logic/demo/demo_state.dart`).
   Wiring اليوم / الترتيب / صفحة المجموعة to these RPCs happens at the end of the
   backend phase, per the agreed order.
-- **The notification texts** for the five new types still need adding to
-  `supabase/functions/send-notifications/index.ts` (one `case` per type).
+- ~~Notification texts~~ — done: `send-notifications` has a `case` for each of the
+  five new types and is deployed (version 4).
 - **Global (cross-group) ranking** is deliberately not implemented: it would
   expose names outside your groups. Group ranking is complete; a general
   ranking needs a product decision about public groups (Phase 5).

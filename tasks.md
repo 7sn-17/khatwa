@@ -530,8 +530,8 @@ This phase is not in the first version. It starts after launch and after the fir
 Migration `20261209160000_phase_4_points_bids_freeze.sql`, suite
 `supabase/tests/phase_4_points_bids_freeze.sql` (all checks pass). Points are
 derived by `recompute_day_points()`, so late finishes and undos are exact.
-The five new notification types still need their text in
-`supabase/functions/send-notifications/index.ts` when the screens are wired.
+The five new notification types have their Arabic text in
+`supabase/functions/send-notifications/index.ts` (deployed, version 4).
 
 ### Exit Criteria for Phase 4
 - Bidding works, does not give days off, and the personal pointer advances correctly.
