@@ -570,9 +570,9 @@ plus the five earlier suites re-run green. The send-notifications function
 carries the new Arabic texts (deployed v5). See
 `docs/phase-5-public-groups-reports-bans.md`.
 
-Phase 5b added join-by-approval and fixed the repeating reminder; the wording
-of every notification was rewritten and the `(late)` note removed. See
-`docs/phase-5b-join-approval.md`.
+Phase 5b added join-by-approval and fixed the repeating reminder; the `(late)`
+note was removed and the rest of the colloquial wording kept (owner preference).
+See `docs/phase-5b-join-approval.md`.
 
 The public-group, reporting and admin screens are wired in the phase-end
 pass (the screens still read sample data); IP-ban enforcement moves into an

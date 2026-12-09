@@ -66,132 +66,124 @@ function render(row: PendingRow): { title: string; body: string } {
   const d = row.data ?? {};
   switch (row.type) {
     case "wird":
-      // No "this reminder was late" note: the person using the app must never
-      // read the server's own scheduling details (owner's decision, PRD §12.5).
       return {
-        title: "وِرد اليوم",
-        body: fill(
-          "صفحات اليوم {start_page}–{end_page} في «{group_name}».",
-          d,
-        ),
+        title: fill("وِرد اليوم", d),
+        // The reminder may go out late, but the user never reads the
+        // server's own scheduling details (owner's decision).
+        body: fill("صفحات اليوم: {start_page}–{end_page} في «{group_name}»", d),
       };
     case "afternoon":
       return {
-        title: "وِردك اليوم لم يكتمل بعد",
+        title: fill("تذكير: وِردك لم يكتمل", d),
         body: fill(
-          "صفحات اليوم {start_page}–{end_page} في «{group_name}» ما زالت بانتظارك.",
+          "ما زالت صفحات اليوم {start_page}–{end_page} في «{group_name}» بانتظارك.",
           d,
         ),
       };
     case "warning":
       return {
-        title: "بقي القليل على نهاية اليوم",
+        title: "آخر تنبيه قبل منتصف الليل",
         body: fill(
-          "لم تُتمّ وِردك بعد: صفحات {start_page}–{end_page} في «{group_name}». أنهِه قبل منتصف الليل لتحافظ على سلسلتك.",
+          "بقي ساعتان على نهاية اليوم، ولم تُتمّ وِردك ({start_page}–{end_page}).",
           d,
         ),
       };
     case "friend_finished":
       return {
-        title: fill("{name} أتمّ وِرده اليوم", d),
-        body: "أنهِ وِردك أنت أيضًا، وكن معه في الصف.",
+        title: fill("{name} أتمّ وِرده", d),
+        body: fill("{name} أنهى وِرد اليوم. لا تتأخّر أنت أيضًا.", d),
       };
     case "friend_bid":
       return {
         title: fill("{name} زايد اليوم", d),
-        body: fill(
-          "{name} قرأ {extra_pages} صفحات إضافية بعد وِرده.",
-          d,
-        ),
+        body: fill("{name} زايد +{extra_pages} صفحات — لا تتأخّر أنت أيضًا.", d),
       };
     case "winner":
       return {
         title: fill("فائز اليوم: {name}", d),
-        body: fill(
-          "{name} تصدّر المجموعة بـ {points} نقطة، بعد {pages} صفحات أنهى {time}.",
-          d,
-        ),
+        body: fill("{name} تصدّر بـ {points} نقطة ({pages} صفحات، أنهى {time}).", d),
       };
     case "group_frozen":
       return {
-        title: "سلسلة المجموعة لم تنكسر",
-        body: "لم يكتمل وِرد أمس، فحُفظت السلسلة كما هي: لم تزد ولم تنكسر.",
+        title: "تجمّدت سلسلة المجموعة",
+        body: "لم يكتمل اليوم، فوقفت السلسلة مكانها ولم تنكسر.",
       };
     case "freeze_available":
       return {
-        title: "أصبح بإمكانك التجميد",
-        body: fill(
-          "رصيدك {balance} نقطة، ويمكنك الحصول على تجميد من بطاقة الوِرد.",
-          d,
-        ),
+        title: "صار عندك تجميد",
+        body: fill("بلغ رصيدك {balance} نقطة — يمكنك الحصول على تجميد من بطاقة الورد.", d),
       };
     case "nudge":
       return {
-        title: fill("تذكير من {name}", d),
-        body: fill("{name} يذكّرك بإتمام وِردك اليوم.", d),
+        title: fill("{name} يقول لك", d),
+        body: fill("{name} يقول: شدّ حيلك وأنهِ وِردك.", d),
       };
     case "member_joined":
       return {
-        title: fill("{name} انضم إلى «{group}»", d),
-        body: "رحّبوا به، وليكن وِرده معكم.",
+        title: fill("{name} انضم إلى {group}", d),
+        body: fill("{name} صار معكم في المجموعة. رحّبوا به.", d),
       };
     case "member_left":
       return {
-        title: fill("{name} غادر «{group}»", d),
-        body: "خرج من المجموعة، وسلسلة المجموعة كما هي.",
+        title: fill("{name} غادر {group}", d),
+        body: fill("{name} خرج من المجموعة. سلسلة المجموعة لا تتأثّر.", d),
       };
     case "member_kicked":
       return Boolean(d.target)
         ? {
-            title: fill("انتهت عضويتك في «{group}»", d),
-            body: "لم تعُد عضوًا في هذه المجموعة.",
+            title: fill("أُخرجت من {group}", d),
+            body: "لم تعُد عضوًا في هذه المجموعة. يمكنك الانضمام بكود جديد إن سمح المدير.",
           }
         : {
-            title: fill("{name} أُخرج من «{group}»", d),
-            body: "أخرجه مدير المجموعة.",
+            title: fill("{name} أُخرج من {group}", d),
+            body: fill("أخرج المدير {name} من المجموعة.", d),
           };
     case "member_banned":
       return Boolean(d.target)
         ? {
-            title: fill("تم حظرك من «{group}»", d),
-            body: "لا يمكنك الانضمام إلى هذه المجموعة مجددًا.",
+            title: fill("تم حظرك من {group}", d),
+            body: "لا يمكنك العودة إلى هذه المجموعة.",
           }
         : {
-            title: fill("{name} حُظر في «{group}»", d),
-            body: "حظره مدير المجموعة.",
+            title: fill("{name} حُظر في {group}", d),
+            body: fill("حظر المدير {name} في هذه المجموعة.", d),
           };
+    case "report_received":
+      return {
+        title: "بلاغ جديد يحتاج مراجعة",
+        body: fill("بلاغ عن {group}: {reason}. راجعه من لوحة الإشراف.", d),
+      };
     case "join_requested":
       return {
-        title: fill("طلب انضمام إلى «{group}»", d),
-        body: fill(
-          "{name} طلب الانضمام إلى المجموعة، والقرار قرارك.",
-          d,
-        ),
+        title: fill("{name} بدّه ينضم إلى «{group}»", d),
+        body: fill("طلب {name} ينضم للمجموعة، والقرار إلك.", d),
       };
     case "join_approved":
       return {
-        title: fill("تمت الموافقة على انضمامك إلى «{group}»", d),
-        body: "مرحبًا بك معنا، وِرد اليوم بانتظارك.",
+        title: fill("أهلاً بك في «{group}»", d),
+        body: "وافق المدير على انضمامك، وِرد اليوم بانتظارك.",
       };
     case "join_rejected":
       return {
-        title: fill("لم تتم الموافقة على انضمامك إلى «{group}»", d),
-        body: "لم يوافق مدير المجموعة على طلبك هذه المرة.",
-      };
-    case "report_received":
-      return {
-        title: "بلاغ جديد للمراجعة",
-        body: fill("وصل بلاغ في «{group}» بسبب: {reason}.", d),
+        title: "ما تمّت الموافقة على انضمامك",
+        body: fill("«{group}» ما وافقت على طلبك هالمرة.", d),
       };
     case "usage_alert":
       return {
-        title: "تنبيه استهلاك الخطة المجانية",
-        body: fill("{metric} بلغ {percent}% من الحد المجاني ({limit}).", d),
+        title: fill("تنبيه استخدام الخطة المجانية", d),
+        body: fill(
+          "{metric} بلغ {percent}% من الحد المجاني ({limit}).",
+          d,
+        ),
       };
     default:
       return { title: "خطوة", body: "" };
   }
 }
+
+// --------------------------------------------------------------------------
+// FCM HTTP v1 authentication (a signed JWT exchanged for an access token).
+// --------------------------------------------------------------------------
 function base64url(bytes: Uint8Array): string {
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);

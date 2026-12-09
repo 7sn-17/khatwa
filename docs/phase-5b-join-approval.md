@@ -85,20 +85,25 @@ app never reads the server's scheduling details. PRD §16.16 asked for "an
 explanation of the delay"; the owner's decision overrides that and the PRD note
 was updated.
 
-## 3. The wording pass
+## 3. The notification wording
 
-Every notification text was rewritten to one professional Arabic voice: short
-titles, no internal notes, no parenthetical system phrases, no slang. Examples:
+The owner's call: the app talks to people the way people talk, so the
+colloquial texts stay. They were restored exactly as they were — the **only**
+text change is the one asked for:
 
-| before | after |
+- the `(تأخّر إرسال التنبيه)` note is gone from the wird reminder. The user
+  never reads the server's scheduling details, even though PRD §16.16 had
+  asked for "an explanation of the delay"; the owner's decision overrides it
+  and the PRD was updated.
+
+The three texts that had no previous version (join requests) were written in
+the same warm voice rather than a formal one:
+
+| type | text |
 |---|---|
-| "صار عندك تجميد" | "أصبح بإمكانك التجميد" |
-| "{name} يقول: شدّ حيلك وأنهِ وِردك." | "{name} يذكّرك بإتمام وِردك اليوم." |
-| "تجمّدت سلسلة المجموعة" | "سلسلة المجموعة لم تنكسر" |
-| "أُخرجت من {group}" | "انتهت عضويتك في «{group}»" |
-
-Three new texts came with this step: `join_requested` (to the moderator),
-`join_approved` and `join_rejected` (to the requester).
+| `join_requested` | «{name} بدّه ينضم إلى «{group}»» — «طلب {name} ينضم للمجموعة، والقرار إلك.» |
+| `join_approved` | «أهلاً بك في «{group}»» — «وافق المدير على انضمامك، وِرد اليوم بانتظارك.» |
+| `join_rejected` | «ما تمّت الموافقة على انضمامك» — ««{group}» ما وافقت على طلبك هالمرة.» |
 
 ## 4. What the client calls
 
