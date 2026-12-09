@@ -536,9 +536,10 @@ class DemoController extends _$DemoController {
     group.doneAt = '8:10 صباحًا';
     final pending = group.pendingBid;
     group.bidAwarded = group.bid;
-    state.pointsToday += group.points + pending * 10;
-    state.pagesRead += group.pages + pending;
-    state.streak += 1;
+    state
+      ..pointsToday += group.points + pending * 10
+      ..pagesRead += group.pages + pending
+      ..streak += 1;
     group.freezePts += 10;
     if (group.freezePts >= 70) {
       group.freezePts -= 70;
@@ -551,8 +552,9 @@ class DemoController extends _$DemoController {
   void undo(int id) {
     final group = _group(id);
     if (group == null || !group.done) return;
-    state.pointsToday -= group.points + group.bidAwarded * 10;
-    state.pagesRead -= group.pages + group.bidAwarded;
+    state
+      ..pointsToday -= group.points + group.bidAwarded * 10
+      ..pagesRead -= group.pages + group.bidAwarded;
     group.done = false;
     group.doneAt = null;
     group.doneCount = (group.doneCount - 1).clamp(0, group.members);
@@ -601,7 +603,7 @@ class DemoController extends _$DemoController {
   }
 
   /// Joins a public group.
-  void join(group) {
+  void join(DemoPublicGroup group) {
     final id = DateTime.now().millisecondsSinceEpoch.remainder(100000);
     state
       ..groups.add(
