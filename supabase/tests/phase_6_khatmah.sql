@@ -32,6 +32,7 @@ declare
   st text;
   ptr int;
   cert jsonb;
+  aid uuid;
   priv boolean;
   raised text;
 begin
@@ -81,9 +82,18 @@ begin
   -- ===== 1. Ten pages or fewer: one heads-up ============================
   update public.groups set current_group_page = 596 where id = g;
   insert into public.daily_assignments (
-    group_id, user_id, assignment_date, start_page, end_page, status
+    group_id, user_id, assignment_date, start_page, end_page
   )
-  values (g, ub, d1, 1, 4, 'completed');
+  values (g, ub, d1, 1, 4)
+  returning id into aid;
+  -- The real path: a completion row drives the assignment and the points.
+  insert into public.completions (
+    assignment_id, user_id, idempotency_key, completed_at_server
+  )
+  values (
+    aid, ub, 'p6-test-d1-0001',
+    (d1 + time '10:00') at time zone 'Asia/Damascus'
+  );
   perform public.finalize_group_day(g, d1);
 
   select current_group_page into ptr from public.groups where id = g;
@@ -107,9 +117,17 @@ begin
   update public.group_members set personal_page_pointer = 604
     where group_id = g and user_id = ub;
   insert into public.daily_assignments (
-    group_id, user_id, assignment_date, start_page, end_page, status
+    group_id, user_id, assignment_date, start_page, end_page
   )
-  values (g, ub, d2, 1, 4, 'completed');
+  values (g, ub, d2, 1, 4)
+  returning id into aid;
+  insert into public.completions (
+    assignment_id, user_id, idempotency_key, completed_at_server
+  )
+  values (
+    aid, ub, 'p6-test-d2-0001',
+    (d2 + time '10:00') at time zone 'Asia/Damascus'
+  );
   perform public.finalize_group_day(g, d2);
 
   select current_group_page into ptr from public.groups where id = g;
