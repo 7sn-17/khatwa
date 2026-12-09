@@ -79,7 +79,7 @@ class PatchController extends _$PatchController {
 
   @override
   PatchState build() =>
-      PatchState(catalogUrl: PatchRepository.defaultCatalogUrl);
+      const PatchState(catalogUrl: PatchRepository.defaultCatalogUrl);
 
   /// The first thing the app does on each cold start: record the engine's boot
   /// report, decide whether a just-applied patch needs announcing, and return
@@ -95,8 +95,8 @@ class PatchController extends _$PatchController {
     final hasLaunched = prefs.getBool(launchedKey) ?? false;
     if (!hasLaunched) await prefs.setBool(launchedKey, true);
 
-    PatchTargetInfo target = const PatchTargetInfo();
-    bool available = false;
+    var target = const PatchTargetInfo();
+    var available = false;
     try {
       available = await engine.isAvailable().timeout(_engineTimeout);
       if (available) {
@@ -112,7 +112,7 @@ class PatchController extends _$PatchController {
       acceptedSeq: target.acceptedSeq,
     );
 
-    PatchBootReport boot = const PatchBootReport(status: 'none');
+    var boot = const PatchBootReport(status: 'none');
     if (available) {
       try {
         boot = await engine.lastBoot().timeout(_engineTimeout);
