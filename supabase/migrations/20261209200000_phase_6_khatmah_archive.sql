@@ -394,7 +394,8 @@ begin
 
   -- The group pointer is independent of what members read (§10.2, §15.1) and
   -- advances exactly once per finalized day.
-  if not existed and p_advance_pointer then
+  -- ...and only for a day that was actually distributed (PRD §16.16).
+  if not existed and p_advance_pointer and participants > 0 then
     update public.groups
       set current_group_page = least(current_group_page + pages_per_day, 604)
       where id = p_group and status = 'active';
