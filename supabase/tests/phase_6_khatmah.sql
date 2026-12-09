@@ -116,12 +116,16 @@ begin
   from public.khatmahs where group_id = g;
   insert into t_check (name, ok, detail)
   values ('2.1 the last page archives the khatmah with its members',
-          ptr = 604 and x = 1 and y = 2
+          ptr = 604 and x = 1 and y = 1
             and cert ->> 'group' = 'مج-الختمة'
-            and jsonb_array_length(cert -> 'members') = 2,
+            and (cert ->> 'started_day') is not null
+            and jsonb_array_length(cert -> 'members') = 1
+            and (cert -> 'members' -> 0 ->> 'name') = 'بشار'
+            and (cert -> 'members' -> 0 ->> 'pages_read')::int = 8,
           'pointer=' || ptr || ' number=' || coalesce(x::text, '-')
             || ' members=' || coalesce(y::text, '-')
-            || ' cert=' || coalesce(cert ->> 'group', '-'));
+            || ' cert=' || coalesce(cert ->> 'group', '-')
+            || ' read=' || coalesce(cert -> 'members' -> 0 ->> 'pages_read', '-'));
 
   select count(*) into x from public.notifications_log
     where group_id = g and type = 'khatmah_finished';
