@@ -236,7 +236,12 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
 - **Server `Asia/Damascus` time is the only time authority** (`AppConstants.timeZone`)
   — never the device clock. Exactly two jobs/day: 06:00 (wird) and 00:00
   (streaks/points).
-- `personal_page_pointer` is independent of the group's `current_group_page`.
+- `personal_page_pointer` is independent of the group's `current_group_page`: a
+  member's wird ends where that day's portion ends
+  (`least(greatest(pointer, group_page) + pages_per_day, 604)`), so behind → the
+  backlog + today in one range, ahead (after a bid) → their own next pages. Bids
+  move the bidder's pointer only, never anyone else's portion; owed pages earn no
+  points (`pages_read` still records them).
 
 ## Logic that is load-bearing (do not "simplify" away)
 - Personal streak breaks on any missed day. Group streak **freezes** (not breaks)

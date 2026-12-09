@@ -41,6 +41,19 @@ read it. Rows are inserted out-of-band (dashboard SQL editor or MCP
 `execute_sql`), never by a migration and never from the app. See
 `docs/SETUP.md` §9.
 
+## Phase 6b — the daily backlog
+
+A member's wird ends where the group's portion for that day ends:
+`end = least(greatest(personal_page_pointer, current_group_page) +
+pages_per_day, 604)`. Behind → backlog + today in one range; up to date →
+the portion; ahead (after a bid) → their own next pages. `daily_assignments`
+carries `due_start_page`/`due_end_page` for the app to label the three states.
+A khatmah at page 604 hands out nothing until it is restarted.
+
+`recompute_day_points` bills the due portion plus a completed bid's extra
+pages; pages owed from earlier days are recorded in `pages_read` but earn
+nothing, so missing can never pay. See `docs/phase-6b-daily-backlog.md`.
+
 ## Phase 6 — the khatmah archive
 
 `groups.khatmah_number` says which khatmah a group is on. The night

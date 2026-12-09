@@ -611,6 +611,11 @@ See `docs/phase-6-khatmah-archive.md`.
 Open: drawing the certificate (the design phase) and the user-feedback review
 (there is not enough real usage yet).
 
+Phase 6b — the daily backlog (owner's approval, 2026-12-09): the wird now
+ends where the group's portion for the day ends, so a missed day is a backlog
+that one finish clears instead of a permanent lag; owed pages earn no points;
+a closed khatmah hands out nothing. See `docs/phase-6b-daily-backlog.md`.
+
 ### Exit Criteria for Phase 6
 - The khatmah ends correctly, the certificate is issued, and restarting a new khatmah works from page 1.
 - There are no critical user feedback items without handling.

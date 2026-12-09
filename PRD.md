@@ -206,11 +206,18 @@ The principle: **Distribute tasks, do not distribute data. There is one single s
 ### 7.1 Start and Sequence
 - The start is always from **page 1**, in sequence, page after page until page 604.
 - The user does not choose a start page.
-- After finishing 604 pages: a celebration and a khatmah certificate. The certificate details are left for the end. The admin can then: restart a new khatmah from page 1, or end the group, or delete it.
+- After finishing 604 pages: a celebration and a khatmah certificate. The admin can then: restart a new khatmah from page 1, or end the group, or delete it.
+- **A missed day is a backlog, not a permanent lag.** The day's wird ends where the group's portion for that day ends, so whatever the member still owes is prepended to it as one contiguous range: with 20 pages a day, a member who missed yesterday reads 40 pages today (yesterday's 20 + today's 20) and catches up completely. One finish clears it.
+- **Everyone finishes on the group's last day.** A member who never catches up is simply marked as not completed on the certificate; the khatmah still closes for the group. Once the group pointer reaches 604, the group hands out no more wirds until it is restarted.
+- **Reading ahead does not break the rule**: a member who bid (Section 10) keeps receiving their own next pages each day until they finish or the group catches up.
+- The one exception to the daily rhythm: a member who has read all 604 pages has nothing left, so they receive no wird until the khatmah restarts.
 
 ### 7.2 Number of Pages Per Day
 - A free number chosen by the group creator on creation, with no upper limit imposed by the app, with quick options to press: 1, 2, 5, 10, half a Juz (10 pages), a Juz (20 pages).
 - Changing the number of pages in the middle of a khatmah: the admin can change it, but the change applies **from the next day**, not from the same day, so the wird sent in the morning is not confused.
+
+- **The member's wird = the unread pages up to the end of the day's portion.** If the member is behind, it starts at their unread page and ends at the end of the group's portion (backlog + today). If they are up to date, it is exactly the portion. If they are ahead, it is their own next batch.
+- **A bid never changes anyone else's portion**: it only moves the bidder's own pointer forward (Section 10.2).
 
 ### 7.3 Timing — A Binding Rule
 - **Syria time is the only judge:** `Asia/Damascus`.
@@ -291,7 +298,7 @@ The winner is not only the person who read the most pages, and not only the fast
 
 **The approved daily points formula:**
 ```
-Daily points = (number of pages read today × 10) + speed points
+Daily points = (billable pages × 10) + speed points
 Speed points:
   First to finish: 40 points
   Second: 30 points
@@ -305,6 +312,10 @@ Extra bonus: if they finish before 12:00 PM: +20 points
 - A person read one page and finished first: 10 + 40 = 50 points.
 - Pages have more weight, and speed breaks the tie between those who read the same number.
 
+**Billable pages (owner's decision, 2026-12-09):** the pages of the day's due portion, plus any extra pages of a completed bid. Pages a member owes from earlier days (their backlog) are **not** billable, because otherwise missing a day would pay: a member would skip a day, lose only the streak, and then win the day by reading double. The number of pages actually read is still recorded for statistics and the certificate.
+
+Examples: a normal day of 20 pages is 200 points; a catch-up day of 40 pages is also 200; a day with a +10 bid on 20 pages is 300.
+
 **Display:**
 - The winner appears first in the day's ranking, with how many pages they read today, when they finished, and how much they bid.
 
@@ -313,7 +324,7 @@ Extra bonus: if they finish before 12:00 PM: +20 points
 ## 11. Points and Ranking
 
 ### 11.1 Points
-- The points approved in Section 10.4.
+- The points approved in Section 10.4 (the due portion and a bid's extra pages; an owed backlog earns nothing).
 - Points are used for ranking, and for buying a freeze (70 points).
 - In the future points will have another benefit, to be decided later. Now their benefit is ranking and freeze only.
 
@@ -415,7 +426,8 @@ This is a logical schema, not final SQL code. Table and field names may change s
 - `id`
 - `group_id`, `user_id`
 - `date` (Syria time)
-- `start_page`, `end_page` (the pages required from this user on that day)
+- `start_page`, `end_page` (what this user must read that day: the backlog + today's portion, or their own next pages if they are ahead)
+- `due_start_page`, `due_end_page` (the group's portion for that day, so the app can show "وِرد اليوم" separately from "متأخرات" or "متقدّم")
 - `status`: `pending` or `completed` or `missed` or `frozen`
 - `completed_at` (server time)
 
@@ -554,6 +566,10 @@ This list is binding. No scenario is left without handling.
 17. **A large number of users at the same second:** Atomic transactions and row locks prevent duplication and confusion in the ranking.
 18. **A violating name or picture:** It can be reported (Section 13), and the app admin can ban it.
 19. **A user deletes the app and reinstalls it:** Their data on the server remains, and they log in with Google and recover their groups and streak.
+21. **A member misses a day (or several):** the next day's wird is their unread pages up to the end of that day's portion — one contiguous range — so a single finish catches them up. They are never permanently behind, and the owed pages earn no points.
+22. **A member reads ahead with a bid:** they keep receiving their own next pages each day, so they never get a day off; they may reach page 604 before the group, after which they have no wird until the khatmah restarts.
+23. **A member is behind when the khatmah closes:** the khatmah closes for the group on schedule, they are marked as not completed, and the admin's restart returns everyone to page 1.
+
 20. **A khatmah ends in the middle of a bid:** If the remaining pages are less than the bid, the bid is limited to the remaining pages only, and does not exceed page 604.
 
 ---
