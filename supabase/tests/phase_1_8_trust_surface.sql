@@ -31,8 +31,9 @@ begin
           not exists (
             select 1 from information_schema.role_table_grants
             where table_schema = 'public' and grantee = 'anon'
+              and table_name <> 'app_catalogs'
           ),
-          'anon table grants');
+          'anon table grants (app_catalogs is readable by design)');
 
   -- ===== 2. authenticated surface =======================================
   insert into t_check (name, ok, detail)

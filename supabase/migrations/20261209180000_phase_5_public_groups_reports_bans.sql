@@ -62,11 +62,9 @@ create table public.code_attempts (
 create index code_attempts_user_idx
   on public.code_attempts (user_id, attempted_at desc);
 
--- Who may act as the app admin (§2.3). Seeded by the owner, never by the app.
-create table public.app_admins (
-  user_id uuid primary key references public.profiles (id) on delete cascade,
-  created_at timestamptz not null default now()
-);
+-- Who may act as the app admin (§2.3) is `profiles.is_app_admin`, which Phase
+-- 1.5 already added and uses for the usage alerts. Phase 5 reuses that column
+-- instead of inventing a second source of truth; only the owner sets it.
 
 -- A full app-wide ban (§13.3). The account keeps its history but can no longer
 -- create or join a group.
@@ -88,12 +86,11 @@ create table public.blocked_ips (
 
 alter table public.reports enable row level security;
 alter table public.code_attempts enable row level security;
-alter table public.app_admins enable row level security;
 alter table public.blocked_users enable row level security;
 alter table public.blocked_ips enable row level security;
 
-revoke all on public.reports, public.code_attempts, public.app_admins,
-  public.blocked_users, public.blocked_ips from anon, authenticated;
+revoke all on public.reports, public.code_attempts, public.blocked_users,
+  public.blocked_ips from anon, authenticated;
 
 -- ===========================================================================
 -- 3. Helpers
@@ -137,8 +134,9 @@ stable
 security definer
 set search_path = ''
 as $fn$
-  select exists (
-    select 1 from public.app_admins a where a.user_id = p_user
+  select coalesce(
+    (select p.is_app_admin from public.profiles p where p.id = p_user),
+    false
   );
 $fn$;
 
@@ -682,15 +680,16 @@ begin
       user_id, group_id, type, dedupe_key, day, data
     )
     select
-      a.user_id, updated.group_id, 'report_received',
-      'report_escalated:' || updated.id || ':' || a.user_id,
+      pa.id, updated.group_id, 'report_received',
+      'report_escalated:' || updated.id || ':' || pa.id,
       (now() at time zone 'Asia/Damascus')::date,
       jsonb_build_object(
         'group', grp_name,
         'reason', updated.reason,
         'escalated', true
       )
-    from public.app_admins a
+    from public.profiles pa
+    where pa.is_app_admin
     on conflict (dedupe_key) do nothing;
   end if;
 
@@ -1117,8 +1116,9 @@ end;
 $fn$;
 
 -- ---------------------------------------------------------------------------
--- Who is the app admin? One read RPC so the client can show the panel, and one
--- owner-side bootstrap (run once by the owner with the service role key).
+-- Who is the app admin? `profiles.is_app_admin`, set by the owner (Phase 1.5).
+-- This read RPC just lets the client show the panel without reading the column
+-- of a profile it may not be allowed to see.
 -- ---------------------------------------------------------------------------
 create or replace function public.my_app_admin()
 returns boolean

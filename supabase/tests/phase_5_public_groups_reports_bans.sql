@@ -68,7 +68,7 @@ begin
      'authenticated', 'p5-adm@khatwa.test', 'x', now(), now(),
      '{"provider":"google"}', '{"full_name":"حسن"}', now(), now());
 
-  insert into public.app_admins (user_id) values (uadm);
+  update public.profiles set is_app_admin = true where id = uadm;
 
   -- ===== 1. Public groups: create, discover, join (§6.2, §6.3) ==========
   perform set_config('request.jwt.claims',

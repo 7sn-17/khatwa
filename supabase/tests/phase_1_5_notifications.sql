@@ -402,7 +402,18 @@ begin
                 'end_group', 'delete_my_account', 'delete_group',
                 'group_day_view',
                 'register_device', 'unregister_device', 'is_group_member',
-                'is_group_admin', 'shares_group_with', 'can_see_assignment'
+                'is_group_admin', 'shares_group_with', 'can_see_assignment',
+                -- Phase 4
+                'place_bid', 'complete_bid', 'cancel_bid', 'buy_freeze',
+                'use_freeze', 'my_points_balance', 'my_freeze',
+                'nudge_member', 'group_leaderboard',
+                -- Phase 5
+                'join_public_group', 'public_groups_list', 'set_group_type',
+                'report_member', 'group_reports', 'review_report',
+                'kick_member', 'ban_member', 'unban_member',
+                'admin_ban_user', 'admin_unban_user', 'admin_ban_ip',
+                'admin_unban_ip', 'admin_reports', 'my_app_admin',
+                'is_app_admin'
               )
           ),
           'only the client API is exposed');
