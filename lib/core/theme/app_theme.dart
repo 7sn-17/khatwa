@@ -125,7 +125,10 @@ class AppTheme {
       // extensions — it lets token-driven colours animate on a day/night
       // switch instead of snapping.
       extensions: <ThemeExtension<dynamic>>[
-        brightness == Brightness.dark ? KhatwaTokens.dark : KhatwaTokens.light,
+        if (brightness == Brightness.dark)
+          KhatwaTokens.dark
+        else
+          KhatwaTokens.light,
       ],
       appBarTheme: AppBarTheme(
         backgroundColor: background,
