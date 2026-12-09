@@ -37,6 +37,46 @@
   "patchDownloading": "Downloading a quick update…",
   "patchApplying": "Preparing the update…",
   "patchPendingRestart": "The update will apply when you reopen the app.",
+  "patchFailed": "The fast update failed.",
+  "updatesTitle": "Updates",
+  "updatesCheckNow": "Check for updates",
+  "updatesChecking": "Checking for updates…",
+  "updatesUpToDate": "You're up to date.",
+  "updatesApkAvailable": "Version {version} is available.",
+  "@updatesApkAvailable": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "updatesError": "Check failed: {error}",
+  "@updatesError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "otaDetails": "Fast-update details",
+  "otaDetailsHide": "Hide details",
+  "otaEngine": "OTA engine",
+  "otaEngineReady": "available",
+  "otaEngineUnavailable": "unavailable (needs Android 9+ arm64)",
+  "otaStrategy": "Strategy",
+  "otaSigned": "Signing",
+  "otaSignedYes": "signed",
+  "otaSignedNo": "unsigned",
+  "otaCatalogUrl": "Catalog URL",
+  "otaLastCheck": "Last check",
+  "otaNextCheck": "Next auto-check",
+  "otaLastResult": "Last result",
+  "otaInstalled": "Installed build",
+  "otaRunningPatch": "Running patch",
+  "otaAcceptedSeq": "Accepted seq",
+  "otaBootStatus": "Boot status",
+  "otaLastInstall": "Last install",
+  "otaNone": "none",
   "loginFailed": "Couldn't sign in. Try again.",
   "profileEditName": "Name",
   "profileSave": "Save",

@@ -23,7 +23,8 @@ enum PatchPhase {
   failed,
 }
 
-/// The UI-facing state of the OTA patch flow.
+/// The UI-facing state of the OTA patch flow, including the diagnostics the
+/// Profile card shows so a silent failure is never actually silent.
 @freezed
 abstract class PatchState with _$PatchState {
   /// Creates a patch state.
@@ -34,24 +35,66 @@ abstract class PatchState with _$PatchState {
     int? seq,
     String? notes,
     String? error,
+
+    // --- Diagnostics (Profile → OTA status) -------------------------------
+    /// Whether this build can take patches (a host on Android 9+ arm64).
     @Default(false) bool supported,
+
+    /// The catalog URL that was checked.
+    String? catalogUrl,
+
+    /// A human-readable outcome of the last check.
+    String? result,
+
+    /// When the last check finished.
+    DateTime? checkedAt,
+
+    /// When the next background check may run.
+    DateTime? nextCheckAt,
+
+    /// The installed build (`versionCode`) and its marketing name.
+    int? installedBuild,
+    String? installedName,
+
+    /// The host's patch strategy (`so` / `bytecode`) and signing flag.
+    String? strategy,
+    @Default(false) bool signed,
+
+    /// The highest sequence this device already accepted.
+    int? acceptedSeq,
+
+    /// The `seq` of the patch the running session booted (null = none).
+    int? runningSeq,
+
+    /// The last cold-start diagnostic (`patched`, `noPatch`, …).
+    String? bootStatus,
+    bool? bootHealthy,
+
+    /// The engine's reply to the last install attempt.
+    String? applyResult,
+
+    /// True when the last check was requested by the user (the banner shows
+    /// progress and failures instead of staying quiet).
+    @Default(false) bool forced,
   }) = _PatchState;
 
   const PatchState._();
 
-  /// Whether an update is in flight (drives the progress banner).
+  /// Whether an update is in flight.
   bool get busy =>
       phase == PatchPhase.checking ||
       phase == PatchPhase.downloading ||
       phase == PatchPhase.applying;
 
   /// Whether the progress strip should be shown: a download or install is in
-  /// flight, or a patch is ready for the next launch. The quick catalog check
-  /// is deliberately excluded so the strip never flashes on a resume.
+  /// flight, a patch is ready for the next launch, or a **manual** check is
+  /// running / failed (so a tap always gives feedback). A quiet background
+  /// check is deliberately excluded so the strip never flashes on a resume.
   bool get shouldShowBanner =>
       phase == PatchPhase.downloading ||
       phase == PatchPhase.applying ||
-      phase == PatchPhase.pendingRestart;
+      phase == PatchPhase.pendingRestart ||
+      (forced && (phase == PatchPhase.checking || phase == PatchPhase.failed));
 
   /// Whether a downloaded patch is waiting for a restart.
   bool get pendingRestart => phase == PatchPhase.pendingRestart;

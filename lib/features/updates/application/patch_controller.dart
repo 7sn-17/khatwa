@@ -16,6 +16,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 part 'patch_controller.g.dart';
 
+/// Cap on a single engine call, so a stuck platform channel can never hang the
+/// whole update sequence.
+const Duration _engineTimeout = Duration(seconds: 10);
+
 /// The patch repository, sharing the update HTTP client.
 @riverpod
 PatchRepository patchRepository(Ref ref) =>
@@ -42,12 +46,13 @@ Future<Directory> patchDirectory(Ref ref) async {
 /// resumably, install it atomically, and remember it so the app can say what
 /// changed after the restart that runs it.
 ///
-/// Failure is always soft: a patch never blocks the app and never shows a
-/// blocking error. The native engine owns rollback — a patch that fails to boot
-/// is turned off and blacklisted, and the built-in code runs again.
+/// Failure is always soft: a patch never blocks the app. The native engine owns
+/// rollback — a patch that fails to boot is turned off and blacklisted, and the
+/// built-in code runs again. Every check records what happened in the state so
+/// the Profile's status card can show it.
 @riverpod
 class PatchController extends _$PatchController {
-  /// Timestamp of the last successful check (throttles the catalog fetch).
+  /// Timestamp of the last completed check (gates *resume* checks only).
   static const String lastCheckKey = 'patch_last_check_ms';
 
   /// The `seq` we installed and have not announced yet.
@@ -65,33 +70,61 @@ class PatchController extends _$PatchController {
   /// Set on the very first launch, so a fresh install is never announced.
   static const String launchedKey = 'app_has_launched';
 
-  /// Background patch checks are gated on this.
-  static const Duration cooldown = Duration(minutes: 60);
+  /// How long a *completed* check is trusted before the next resume re-checks.
+  /// A cold start always checks regardless.
+  static const Duration cooldown = Duration(minutes: 15);
 
   Future<void>? _inFlight;
   bool _cancelled = false;
 
   @override
-  PatchState build() => const PatchState();
+  PatchState build() =>
+      PatchState(catalogUrl: PatchRepository.defaultCatalogUrl);
 
-  /// The first thing the app does on each cold start: arms the engine, decides
-  /// whether a just-applied patch needs announcing, and returns what to show.
+  /// The first thing the app does on each cold start: record the engine's boot
+  /// report, decide whether a just-applied patch needs announcing, and return
+  /// what to show.
   ///
   /// This also plants the "first launch" marker, so the announcement rules can
-  /// refuse to announce anything on a fresh install.
+  /// refuse to announce anything on a fresh install. It is bounded by a timeout
+  /// so it can never hold up the background checks behind it.
   Future<WhatsNew?> boot() async {
     final prefs = ref.read(sharedPreferencesProvider);
     final engine = ref.read(patchEngineProvider);
 
-    final available = await engine.isAvailable();
-    state = state.copyWith(supported: available);
-
     final hasLaunched = prefs.getBool(launchedKey) ?? false;
     if (!hasLaunched) await prefs.setBool(launchedKey, true);
 
-    final boot = available
-        ? await engine.lastBoot()
-        : const PatchBootReport(status: 'none');
+    PatchTargetInfo target = const PatchTargetInfo();
+    bool available = false;
+    try {
+      available = await engine.isAvailable().timeout(_engineTimeout);
+      if (available) {
+        target = await engine.target().timeout(_engineTimeout);
+      }
+    } on Object {
+      available = false;
+    }
+    state = state.copyWith(
+      supported: available,
+      strategy: target.strategy,
+      signed: target.signed,
+      acceptedSeq: target.acceptedSeq,
+    );
+
+    PatchBootReport boot = const PatchBootReport(status: 'none');
+    if (available) {
+      try {
+        boot = await engine.lastBoot().timeout(_engineTimeout);
+      } on Object {
+        boot = const PatchBootReport(status: 'timeout', healthy: false);
+      }
+    }
+    state = state.copyWith(
+      bootStatus: boot.status,
+      bootHealthy: boot.healthy,
+      runningSeq: boot.patchSeq,
+    );
 
     // A patch that failed to start (rolled back / blacklisted, or dropped by an
     // upgrade) is not news: forget it so it is never announced later.
@@ -125,21 +158,36 @@ class PatchController extends _$PatchController {
     return WhatsNew(seq: pendingSeq, notes: notes, versionName: versionName);
   }
 
-  /// Runs the background patch flow unless one succeeded within [cooldown].
-  Future<void> maybeApply() async {
-    final prefs = ref.read(sharedPreferencesProvider);
-    if (_isRecent(prefs.getInt(lastCheckKey), cooldown)) return;
-    await apply();
+  /// Cold start: always check. The full-APK updater's cooldown must never
+  /// silence the OTA channel, and a completed check is cheap (one small JSON).
+  Future<void> checkOnStart() => _execute(force: false, ignoreCooldown: true);
+
+  /// Resume: honour the [cooldown].
+  Future<void> maybeApply() => _execute(force: false, ignoreCooldown: false);
+
+  /// A user-requested check: bypasses the cooldown and surfaces the outcome.
+  /// Returns the summary the caller can show.
+  Future<String> checkNow() async {
+    await _execute(force: true, ignoreCooldown: true);
+    final current = state;
+    final result = current.result ?? '';
+    if (result.isEmpty && current.error != null) return current.error!;
+    return result;
   }
 
-  /// Runs the patch flow now. A call that lands mid-run joins the running one.
-  Future<void> apply() async {
+  /// Asks a running download to stop (used when the app goes to background).
+  void cancel() => _cancelled = true;
+
+  Future<void> _execute({
+    required bool force,
+    required bool ignoreCooldown,
+  }) async {
     final running = _inFlight;
     if (running != null) {
       await running;
       return;
     }
-    final run = _run();
+    final run = _run(force: force, ignoreCooldown: ignoreCooldown);
     _inFlight = run;
     try {
       await run;
@@ -148,53 +196,108 @@ class PatchController extends _$PatchController {
     }
   }
 
-  /// Asks a running download to stop (used when the app goes to background).
-  void cancel() => _cancelled = true;
-
-  Future<void> _run() async {
+  Future<void> _run({required bool force, required bool ignoreCooldown}) async {
     _cancelled = false;
     final prefs = ref.read(sharedPreferencesProvider);
     final engine = ref.read(patchEngineProvider);
 
-    final available = await engine.isAvailable();
-    state = state.copyWith(supported: available);
-    if (!available) return;
-
-    // Coordination rule: a newer full release supersedes any patch of the
-    // current build, so if one is being offered we do not patch behind it.
-    if (ref.read(updateControllerProvider).hasUpdate) {
-      await _rememberCheck(prefs);
+    if (!ignoreCooldown && _isRecent(prefs.getInt(lastCheckKey), cooldown)) {
       return;
     }
 
-    state = state.copyWith(phase: PatchPhase.checking, error: null);
+    final now = DateTime.now();
+    state = state.copyWith(
+      phase: PatchPhase.checking,
+      error: null,
+      result: null,
+      forced: force,
+      catalogUrl: PatchRepository.defaultCatalogUrl,
+      checkedAt: now,
+    );
+
     try {
       final installed = await ref.read(installedVersionProvider.future);
-      if (installed.build <= 0) {
-        state = state.copyWith(phase: PatchPhase.idle);
+      state = state.copyWith(
+        installedBuild: installed.build,
+        installedName: installed.label,
+      );
+
+      final available = await engine.isAvailable().timeout(_engineTimeout);
+      state = state.copyWith(supported: available);
+      if (!available) {
+        await _finish(
+          'هذه النسخة لا تدعم التحديثات السريعة.',
+          scheduleNext: false,
+        );
         return;
       }
 
-      final catalog = await ref.read(patchRepositoryProvider).fetch();
-      final accepted = await engine.acceptedSeq();
+      final target = await engine.target().timeout(_engineTimeout);
+      state = state.copyWith(
+        strategy: target.strategy,
+        signed: target.signed,
+        acceptedSeq: target.acceptedSeq,
+      );
+
+      // Coordination: a newer full release supersedes any patch of this build.
+      final update = ref.read(updateControllerProvider);
+      if (update.hasUpdate) {
+        final version = update.manifest?.versionName ?? '';
+        await _rememberCheck(prefs);
+        await _finish(
+          'يتوفّر إصدار كامل أحدث ($version) — التحديث الكامل يتقدّم على '
+          'التحديث السريع.',
+        );
+        return;
+      }
+
+      if (installed.build <= 0) {
+        await _finish('تعذّر قراءة رقم إصدار التطبيق.');
+        return;
+      }
+
+      final repository = ref.read(patchRepositoryProvider);
+      final catalog = await repository.fetch();
+      if (catalog.patches.isEmpty) {
+        await _rememberCheck(prefs);
+        await _finish(
+          repository.lastStatus == 404
+              ? 'لم يُنشر أي تحديث سريع بعد (لا يوجد فهرس: HTTP 404).'
+              : 'لا يوجد تحديث سريع لهذا الإصدار (${installed.build}).',
+        );
+        return;
+      }
+
       final patch = catalog.candidateFor(
         installedVersionCode: installed.build,
-        acceptedSeq: accepted,
+        acceptedSeq: target.acceptedSeq,
       );
       if (patch == null) {
         await _rememberCheck(prefs);
-        state = state.copyWith(phase: PatchPhase.idle, error: null);
+        await _finish(
+          'لا يوجد تحديث سريع لهذا الإصدار (${installed.build}، '
+          'المقبول: ${target.acceptedSeq}).',
+        );
         return;
       }
 
-      await _downloadAndInstall(patch);
+      state = state.copyWith(result: 'وُجد تحديث سريع (seq: ${patch.seq}).');
+      await _downloadAndInstall(patch, prefs: prefs);
     } on Object catch (error) {
-      // Leave the timestamp untouched so the next resume retries.
-      state = state.copyWith(phase: PatchPhase.failed, error: '$error');
+      // Leave the timestamp untouched so the next check retries.
+      state = state.copyWith(
+        phase: PatchPhase.failed,
+        error: '$error',
+        result: 'تعذّر الفحص: $error',
+        checkedAt: DateTime.now(),
+      );
     }
   }
 
-  Future<void> _downloadAndInstall(PatchManifest patch) async {
+  Future<void> _downloadAndInstall(
+    PatchManifest patch, {
+    required SharedPreferences prefs,
+  }) async {
     final engine = ref.read(patchEngineProvider);
     final directory = await ref.read(patchDirectoryProvider.future);
     final file = File('${directory.path}/${_fileNameFor(patch)}');
@@ -232,12 +335,26 @@ class PatchController extends _$PatchController {
     }
 
     state = state.copyWith(phase: PatchPhase.applying);
-    final outcome = await engine.applyFile(file.path);
-    final prefs = ref.read(sharedPreferencesProvider);
+    final outcome = await engine
+        .applyFile(file.path)
+        .timeout(
+          const Duration(minutes: 3),
+          onTimeout: () => const PatchApplyOutcome(
+            ok: false,
+            error: 'timeout',
+            message: 'install timed out',
+          ),
+        );
+    state = state.copyWith(applyResult: outcome.error ?? 'ok');
 
     if (!outcome.ok) {
       await _rememberCheck(prefs);
-      state = state.copyWith(phase: PatchPhase.failed, error: outcome.error);
+      state = state.copyWith(
+        phase: PatchPhase.failed,
+        error: outcome.error,
+        result: 'رُفض التحديث السريع (${outcome.error}).',
+        checkedAt: DateTime.now(),
+      );
       return;
     }
 
@@ -254,6 +371,20 @@ class PatchController extends _$PatchController {
       phase: PatchPhase.pendingRestart,
       error: null,
       notes: patch.notes,
+      result: 'نُزِّل التحديث السريع وسيُطبَّق عند إعادة فتح التطبيق.',
+      checkedAt: DateTime.now(),
+    );
+  }
+
+  /// Settles a completed check: idle, with its outcome recorded.
+  Future<void> _finish(String result, {bool scheduleNext = true}) async {
+    final now = DateTime.now();
+    state = state.copyWith(
+      phase: PatchPhase.idle,
+      error: null,
+      result: result,
+      checkedAt: now,
+      nextCheckAt: scheduleNext ? now.add(cooldown) : null,
     );
   }
 
@@ -272,7 +403,9 @@ class PatchController extends _$PatchController {
   }
 
   Future<void> _rememberCheck(SharedPreferences prefs) async {
-    await prefs.setInt(lastCheckKey, DateTime.now().millisecondsSinceEpoch);
+    final now = DateTime.now();
+    await prefs.setInt(lastCheckKey, now.millisecondsSinceEpoch);
+    state = state.copyWith(nextCheckAt: now.add(cooldown));
   }
 
   bool _isRecent(int? milliseconds, Duration window) {

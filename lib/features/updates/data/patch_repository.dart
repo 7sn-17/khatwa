@@ -15,7 +15,7 @@ class PatchRepository {
   PatchRepository(
     this._client, {
     this.catalogUrl = defaultCatalogUrl,
-    this.timeout = const Duration(seconds: 8),
+    this.timeout = const Duration(seconds: 12),
   });
 
   /// Where CI publishes the patch catalog. The release tag and asset name are
@@ -27,18 +27,36 @@ class PatchRepository {
   final String catalogUrl;
   final Duration timeout;
 
+  /// The HTTP status of the last [fetch] (`0` when the request never got an
+  /// answer). Diagnostics only.
+  int? lastStatus;
+
+  /// The transport error of the last [fetch], when there was one.
+  String? lastError;
+
   /// Fetches the current catalog, or [PatchCatalog.empty] when none is
   /// published yet.
   Future<PatchCatalog> fetch() async {
-    final response = await _client
-        .get(
-          Uri.parse(catalogUrl),
-          headers: const <String, String>{
-            'Accept': 'application/json',
-            'User-Agent': 'Khatwa-Android',
-          },
-        )
-        .timeout(timeout);
+    final uri = Uri.parse(catalogUrl);
+    final http.Response response;
+    try {
+      response = await _client
+          .get(
+            uri,
+            headers: const <String, String>{
+              'Accept': 'application/json',
+              'User-Agent': 'Khatwa-Android',
+            },
+          )
+          .timeout(timeout);
+    } on Object catch (error) {
+      lastStatus = 0;
+      lastError = '$error';
+      rethrow;
+    }
+
+    lastStatus = response.statusCode;
+    lastError = null;
 
     // 404 (no `patches` release / no catalog yet) is a normal, empty answer.
     if (response.statusCode == 404) return PatchCatalog.empty;

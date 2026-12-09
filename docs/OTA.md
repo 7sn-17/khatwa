@@ -110,8 +110,29 @@ with a soft scale-and-fade.
 While a patch is downloading or installing, a slim strip sits at the top of the
 app (`PatchProgressBanner`) with a spinner, the phase, and a live percentage.
 When the patch is ready it says it will apply on the next launch and can be
-dismissed. The catalog check is deliberately excluded so the strip never flashes
-on a plain resume.
+dismissed. A quiet background check is deliberately excluded so the strip never
+flashes on a resume — but a **manual** check (and its failure) always shows.
+
+## Visibility: the Profile updater card
+
+`Profile → التحديثات` has a **"فحص التحديثات"** button and an expandable status
+card, built so a silent failure can never hide:
+
+- the button runs the release check **and** the OTA check immediately, bypassing
+  every cooldown, then reports both outcomes in a snackbar;
+- the card shows the installed build, the catalog URL, the last check time and
+  its result, the host strategy and signing flag, the engine availability, the
+  running patch `seq`, the accepted `seq`, the last boot status and the last
+  install result.
+
+### Scheduling
+
+- A **cold start always checks** the OTA catalog. The full-APK updater's
+  60-minute cooldown never silences the patch channel.
+- A **resume** honours a short 15-minute cooldown (`PatchController.cooldown`).
+- A **failure never arms the cooldown**, so the next check retries.
+- Every step of the cold-start sequence is guarded and time-boxed: one failure
+  can never abort the steps behind it.
 
 ## Device requirements
 
@@ -214,9 +235,11 @@ never published.
 
 ## Troubleshooting
 
-- **No patch arrives.** Confirm the installed build was made as a host
-  (`FlutterPatcher.isAvailable`); check the build's version code matches the
-  catalog entry; check the device is API 28+ `arm64-v8a`.
+- **No patch arrives.** Open `Profile → التحديثات` and press **فحص التحديثات**:
+  the card and the snackbar say exactly what happened. The engine must be
+  *available* (a host build, Android 9+, `arm64-v8a`), the installed
+  `versionCode` must match the catalog entry, and the patch `seq` must be above
+  the accepted `seq`.
 - **`PATCH_BASELINE_INCOMPATIBLE`.** The patch job used a different Flutter
   version than the host. Both use `FLUTTER_VERSION` (3.50.1 — the newest
   Flutter `flutter_patcher` builds engines for); keep them equal.

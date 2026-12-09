@@ -5,6 +5,10 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
 import 'package:khatwa/core/constants/app_constants.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
+import 'package:khatwa/features/updates/application/installed_app.dart';
+import 'package:khatwa/features/updates/application/patch_controller.dart';
+import 'package:khatwa/features/updates/application/patch_state.dart';
+import 'package:khatwa/features/updates/application/update_controller.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/notification_provider.dart';
 import 'package:khatwa/logic/providers/profile_controller.dart';
@@ -133,6 +137,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         ),
         SizedBox(height: 16.h),
         const _NotificationsCard(),
+        SizedBox(height: 16.h),
+        const _UpdatesCard(),
         SizedBox(height: 32.h),
         SizedBox(
           width: double.infinity,
@@ -285,6 +291,246 @@ class _NotificationsCard extends ConsumerWidget {
           label: Text(l10n.pushNotificationsEnable),
         ),
       ],
+    );
+  }
+}
+
+/// Shows the full-APK and OTA update state and lets the user force a check.
+///
+/// Built for on-device testing: everything the update flow does is visible
+/// here, so a silent background failure can never hide again.
+class _UpdatesCard extends ConsumerStatefulWidget {
+  const _UpdatesCard();
+
+  @override
+  ConsumerState<_UpdatesCard> createState() => _UpdatesCardState();
+}
+
+class _UpdatesCardState extends ConsumerState<_UpdatesCard> {
+  bool _checking = false;
+  bool _expanded = false;
+
+  /// Forces both channels: the release check (which the gate then presents as
+  /// a dialog) and the OTA patch check (bypassing every cooldown).
+  Future<void> _check() async {
+    final l10n = AppLocalizations.of(context);
+    setState(() => _checking = true);
+    try {
+      await ref.read(updateControllerProvider.notifier).check(force: true);
+      await ref.read(patchControllerProvider.notifier).checkNow();
+      if (!mounted) return;
+
+      final apk = ref.read(updateControllerProvider);
+      final patch = ref.read(patchControllerProvider);
+      final manifest = apk.manifest;
+      final lines = <String>[
+        if (apk.hasUpdate && manifest != null)
+          l10n.updatesApkAvailable(manifest.versionName)
+        else
+          l10n.updatesUpToDate,
+      ];
+      final ota = patch.result ?? patch.error ?? '';
+      if (ota.isNotEmpty) lines.add(ota);
+      _showMessage(lines.join(' — '));
+    } on Object catch (error) {
+      _showMessage(l10n.updatesError('$error'));
+    } finally {
+      if (mounted) setState(() => _checking = false);
+    }
+  }
+
+  void _showMessage(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  String _time(DateTime? at) {
+    if (at == null) return '—';
+    String two(int value) => value.toString().padLeft(2, '0');
+    return '${two(at.hour)}:${two(at.minute)}:${two(at.second)}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final patch = ref.watch(patchControllerProvider);
+    final version = ref.watch(installedVersionProvider);
+    final busy = _checking || patch.busy;
+
+    final versionText = version.maybeWhen(
+      data: (value) => '${value.label} (${value.build})',
+      orElse: () => '—',
+    );
+    final status =
+        patch.result ??
+        (patch.busy ? l10n.updatesChecking : l10n.updatesUpToDate);
+    final running = patch.runningSeq?.toString() ?? l10n.otaNone;
+    final accepted = patch.acceptedSeq?.toString() ?? l10n.otaNone;
+
+    return _SectionCard(
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                l10n.updatesTitle,
+                style: theme.textTheme.titleMedium,
+              ),
+            ),
+            _ValueChip(label: versionText),
+          ],
+        ),
+        SizedBox(height: 10.h),
+        Text(status, style: theme.textTheme.bodyMedium),
+        SizedBox(height: 12.h),
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton.icon(
+            onPressed: busy ? null : () => unawaited(_check()),
+            icon: busy
+                ? SizedBox(
+                    width: 16.r,
+                    height: 16.r,
+                    child: const CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.refresh),
+            label: Text(busy ? l10n.updatesChecking : l10n.updatesCheckNow),
+          ),
+        ),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            onPressed: () => setState(() => _expanded = !_expanded),
+            icon: Icon(_expanded ? Icons.expand_less : Icons.expand_more),
+            label: Text(_expanded ? l10n.otaDetailsHide : l10n.otaDetails),
+          ),
+        ),
+        if (_expanded) ...[
+          Divider(height: 1, color: scheme.outlineVariant),
+          SizedBox(height: 8.h),
+          _DetailRow(
+            label: l10n.otaEngine,
+            value: patch.supported
+                ? l10n.otaEngineReady
+                : l10n.otaEngineUnavailable,
+          ),
+          _DetailRow(
+            label: l10n.otaStrategy,
+            value: patch.strategy ?? l10n.otaNone,
+          ),
+          _DetailRow(
+            label: l10n.otaSigned,
+            value: patch.signed ? l10n.otaSignedYes : l10n.otaSignedNo,
+          ),
+          _DetailRow(
+            label: l10n.otaInstalled,
+            value: patch.installedName == null
+                ? versionText
+                : '${patch.installedName} (${patch.installedBuild})',
+          ),
+          _DetailRow(label: l10n.otaRunningPatch, value: running),
+          _DetailRow(label: l10n.otaAcceptedSeq, value: accepted),
+          _DetailRow(
+            label: l10n.otaBootStatus,
+            value: patch.bootHealthy == null
+                ? (patch.bootStatus ?? l10n.otaNone)
+                : '${patch.bootStatus} '
+                      '(${patch.bootHealthy! ? 'OK' : 'FAILED'})',
+          ),
+          _DetailRow(
+            label: l10n.otaLastInstall,
+            value: patch.applyResult ?? l10n.otaNone,
+          ),
+          _DetailRow(label: l10n.otaLastCheck, value: _time(patch.checkedAt)),
+          _DetailRow(label: l10n.otaNextCheck, value: _time(patch.nextCheckAt)),
+          _DetailRow(
+            label: l10n.otaCatalogUrl,
+            value: patch.catalogUrl ?? l10n.otaNone,
+            small: true,
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// A small rounded label used for the version chip.
+class _ValueChip extends StatelessWidget {
+  const _ValueChip({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 3.h),
+      decoration: BoxDecoration(
+        color: scheme.tertiary.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(999.r),
+        border: Border.all(color: scheme.tertiary.withValues(alpha: 0.4)),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 11.sp,
+          fontWeight: FontWeight.w600,
+          color: scheme.tertiary,
+        ),
+      ),
+    );
+  }
+}
+
+/// One `label: value` line in the diagnostics list.
+class _DetailRow extends StatelessWidget {
+  const _DetailRow({
+    required this.label,
+    required this.value,
+    this.small = false,
+  });
+
+  final String label;
+  final String value;
+  final bool small;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: 3.h),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 128.w,
+            child: Text(
+              label,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              style:
+                  (small
+                          ? theme.textTheme.bodySmall
+                          : theme.textTheme.bodyMedium)
+                      ?.copyWith(
+                        fontSize: small ? 10.sp : null,
+                        color: small ? scheme.onSurfaceVariant : null,
+                      ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

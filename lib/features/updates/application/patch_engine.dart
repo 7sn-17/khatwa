@@ -43,6 +43,30 @@ class PatchBootReport {
   final String? message;
 }
 
+/// What the host says about this install: the build it targets and how it
+/// takes patches. Empty when the build is not a patch host.
+class PatchTargetInfo {
+  /// Creates a target description.
+  const PatchTargetInfo({
+    this.strategy,
+    this.versionCode,
+    this.acceptedSeq = 0,
+    this.signed = false,
+  });
+
+  /// `so` or `bytecode`; null when the build is not a patch host.
+  final String? strategy;
+
+  /// The `versionCode` the host was built for.
+  final String? versionCode;
+
+  /// The highest sequence this device has already accepted.
+  final int acceptedSeq;
+
+  /// Whether the host only installs signed patch files.
+  final bool signed;
+}
+
 /// The device-side OTA engine.
 ///
 /// Behind an interface so the controller and the tests never talk to the native
@@ -51,11 +75,9 @@ abstract interface class PatchEngine {
   /// Whether this install can receive patches (a host build on Android 9+).
   Future<bool> isAvailable();
 
-  /// The highest `seq` this device has accepted.
-  Future<int> acceptedSeq();
-
-  /// The `seq` the next cold start will run, or null.
-  Future<int?> installedSeq();
+  /// The host details (strategy, accepted sequence, signing), or an empty
+  /// description when the build is not a patch host.
+  Future<PatchTargetInfo> target();
 
   /// Installs the patch file at [path] for the next cold start.
   Future<PatchApplyOutcome> applyFile(String path);
@@ -85,25 +107,19 @@ class FlutterPatcherEngine implements PatchEngine {
   }
 
   @override
-  Future<int> acceptedSeq() async {
+  Future<PatchTargetInfo> target() async {
     try {
       final target = await FlutterPatcher.patchTarget;
-      return target.acceptedSeq;
+      return PatchTargetInfo(
+        strategy: target.strategy,
+        versionCode: target.versionCode,
+        acceptedSeq: target.acceptedSeq,
+        signed: target.signed,
+      );
     } on Object catch (error) {
       // Expected on a build that cannot take patches.
-      _log('acceptedSeq', error);
-      return 0;
-    }
-  }
-
-  @override
-  Future<int?> installedSeq() async {
-    try {
-      final raw = await FlutterPatcher.currentVersion;
-      return raw == null ? null : int.tryParse(raw);
-    } on Object catch (error) {
-      _log('installedSeq', error);
-      return null;
+      _log('target', error);
+      return const PatchTargetInfo();
     }
   }
 

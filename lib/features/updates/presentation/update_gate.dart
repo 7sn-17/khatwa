@@ -60,24 +60,51 @@ class _UpdateGateState extends ConsumerState<UpdateGate>
   }
 
   /// Cold start: announce a just-applied patch first, then check for a full
-  /// release, then let the patch flow step aside (a release) or proceed.
+  /// release, then run the OTA check even if the APK check was cooled down.
+  ///
+  /// Each step is guarded: one failure can never abort the ones behind it, so
+  /// the patch channel always gets its turn.
   Future<void> _start() async {
     if (_started) return;
     _started = true;
 
     final patch = ref.read(patchControllerProvider.notifier);
-    final announcement = await patch.boot();
-    if (announcement != null) await _presentWhatsNew(announcement);
 
-    await ref.read(updateControllerProvider.notifier).maybeCheck();
-    await patch.maybeApply();
+    try {
+      final announcement = await patch.boot().timeout(
+        const Duration(seconds: 15),
+      );
+      if (announcement != null) await _presentWhatsNew(announcement);
+    } on Object catch (error) {
+      debugPrint('UpdateGate: boot failed: $error');
+    }
+
+    await _checkUpdates(coldStart: true);
   }
 
   /// Foreground: re-check the release, then the patch flow.
-  Future<void> _resume() async {
+  Future<void> _resume() => _checkUpdates(coldStart: false);
+
+  Future<void> _checkUpdates({required bool coldStart}) async {
     final patch = ref.read(patchControllerProvider.notifier);
-    await ref.read(updateControllerProvider.notifier).maybeCheck();
-    await patch.maybeApply();
+
+    try {
+      await ref.read(updateControllerProvider.notifier).maybeCheck();
+    } on Object catch (error) {
+      debugPrint('UpdateGate: release check failed: $error');
+    }
+
+    try {
+      if (coldStart) {
+        // A cold start always checks: the release updater's cooldown must not
+        // silence the OTA channel.
+        await patch.checkOnStart();
+      } else {
+        await patch.maybeApply();
+      }
+    } on Object catch (error) {
+      debugPrint('UpdateGate: patch check failed: $error');
+    }
   }
 
   Future<void> _presentWhatsNew(WhatsNew announcement) async {

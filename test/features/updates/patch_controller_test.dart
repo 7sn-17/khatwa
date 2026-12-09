@@ -20,11 +20,13 @@ class _FakeEngine implements PatchEngine {
     this.available = true,
     this.boot = const PatchBootReport(),
     this.applyOk = true,
+    this.targetInfo = const PatchTargetInfo(),
   });
 
   final bool available;
   final PatchBootReport boot;
   final bool applyOk;
+  final PatchTargetInfo targetInfo;
 
   String? appliedPath;
   int installs = 0;
@@ -33,10 +35,7 @@ class _FakeEngine implements PatchEngine {
   Future<bool> isAvailable() async => available;
 
   @override
-  Future<int> acceptedSeq() async => 0;
-
-  @override
-  Future<int?> installedSeq() async => null;
+  Future<PatchTargetInfo> target() async => targetInfo;
 
   @override
   Future<PatchApplyOutcome> applyFile(String path) async {
@@ -83,6 +82,20 @@ void main() {
         },
       });
 
+  /// A client that serves the catalog and the patch bytes.
+  MockClient patchServer({int seq = 900, int catalogStatus = 200}) {
+    return MockClient((request) async {
+      if (request.url.path.endsWith('patch.json')) {
+        return http.Response.bytes(
+          utf8.encode(catalogJson(seq: seq)),
+          catalogStatus,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      return http.Response.bytes(patchBytes, 200);
+    });
+  }
+
   ProviderContainer containerWith({
     required SharedPreferences prefs,
     required http.Client client,
@@ -105,78 +118,147 @@ void main() {
     return container;
   }
 
+  Future<
+    ({ProviderContainer container, _FakeEngine engine, SharedPreferences prefs})
+  >
+  mount({
+    int seq = 900,
+    int acceptedSeq = 0,
+    bool available = true,
+    bool applyOk = true,
+    Map<String, Object> prefs = const <String, Object>{},
+    http.Client? client,
+  }) async {
+    SharedPreferences.setMockInitialValues(prefs);
+    final sharedPrefs = await SharedPreferences.getInstance();
+    final dir = await tempDir();
+    final engine = _FakeEngine(
+      available: available,
+      applyOk: applyOk,
+      targetInfo: PatchTargetInfo(
+        strategy: 'so',
+        signed: true,
+        acceptedSeq: acceptedSeq,
+      ),
+    );
+    final container = containerWith(
+      prefs: sharedPrefs,
+      client: client ?? patchServer(seq: seq),
+      engine: engine,
+      directory: dir,
+    );
+    final sub = container.listen(patchControllerProvider, (p, n) {});
+    addTearDown(sub.close);
+    return (container: container, engine: engine, prefs: sharedPrefs);
+  }
+
   test(
     'downloads, installs and remembers a patch for the installed build',
     () async {
-      SharedPreferences.setMockInitialValues(<String, Object>{});
-      final prefs = await SharedPreferences.getInstance();
-      final dir = await tempDir();
-      final client = MockClient((request) async {
-        if (request.url.path.endsWith('patch.json')) {
-          return http.Response.bytes(
-            utf8.encode(catalogJson()),
-            200,
-            headers: {'content-type': 'application/json'},
-          );
-        }
-        return http.Response.bytes(patchBytes, 200);
-      });
-      final engine = _FakeEngine();
+      final mounted = await mount();
+      await mounted.container.read(patchControllerProvider.notifier).checkNow();
 
-      final container = containerWith(
-        prefs: prefs,
-        client: client,
-        engine: engine,
-        directory: dir,
-      );
-      final sub = container.listen(patchControllerProvider, (p, n) {});
-      addTearDown(sub.close);
-
-      await container.read(patchControllerProvider.notifier).apply();
-
-      final state = container.read(patchControllerProvider);
+      final state = mounted.container.read(patchControllerProvider);
       expect(state.phase, PatchPhase.pendingRestart);
       expect(state.seq, 900);
-      expect(engine.installs, 1);
-      expect(engine.appliedPath, isNotNull);
-      expect(prefs.getInt(PatchController.pendingSeqKey), 900);
-      expect(prefs.getString(PatchController.pendingNotesKey), 'إصلاح سريع');
+      expect(state.supported, isTrue);
+      expect(state.strategy, 'so');
+      expect(state.installedBuild, 18);
+      expect(mounted.engine.installs, 1);
+      expect(mounted.engine.appliedPath, isNotNull);
+      expect(mounted.prefs.getInt(PatchController.pendingSeqKey), 900);
+      expect(
+        mounted.prefs.getString(PatchController.pendingNotesKey),
+        'إصلاح سريع',
+      );
     },
   );
 
   test(
     'a rejected install stays soft and never marks the patch ready',
     () async {
-      SharedPreferences.setMockInitialValues(<String, Object>{});
-      final prefs = await SharedPreferences.getInstance();
-      final dir = await tempDir();
-      final client = MockClient((request) async {
-        if (request.url.path.endsWith('patch.json')) {
-          return http.Response.bytes(
-            utf8.encode(catalogJson()),
-            200,
-            headers: {'content-type': 'application/json'},
-          );
-        }
-        return http.Response.bytes(patchBytes, 200);
-      });
-      final engine = _FakeEngine(applyOk: false);
-      final container = containerWith(
-        prefs: prefs,
-        client: client,
-        engine: engine,
-        directory: dir,
-      );
-      final sub = container.listen(patchControllerProvider, (p, n) {});
-      addTearDown(sub.close);
+      final mounted = await mount(applyOk: false);
+      await mounted.container.read(patchControllerProvider.notifier).checkNow();
 
-      await container.read(patchControllerProvider.notifier).apply();
-
-      final state = container.read(patchControllerProvider);
+      final state = mounted.container.read(patchControllerProvider);
       expect(state.phase, PatchPhase.failed);
-      expect(prefs.getInt(PatchController.pendingSeqKey), isNull);
+      expect(state.applyResult, 'signatureInvalid');
+      expect(mounted.prefs.getInt(PatchController.pendingSeqKey), isNull);
     },
   );
+
+  test('checkNow reports the outcome and fills the diagnostics', () async {
+    final mounted = await mount(available: false, acceptedSeq: 3);
+    final summary = await mounted.container
+        .read(patchControllerProvider.notifier)
+        .checkNow();
+
+    final state = mounted.container.read(patchControllerProvider);
+    expect(state.supported, isFalse);
+    expect(state.acceptedSeq, 3);
+    expect(summary, isNotEmpty);
+    expect(state.checkedAt, isNotNull);
+  });
+
+  test('cold start checks even when a check just ran', () async {
+    // The bug: a completed check inside the cooldown used to silence OTA.
+    final mounted = await mount(
+      prefs: <String, Object>{
+        PatchController.lastCheckKey: DateTime.now().millisecondsSinceEpoch,
+      },
+    );
+
+    await mounted.container
+        .read(patchControllerProvider.notifier)
+        .checkOnStart();
+
+    expect(
+      mounted.container.read(patchControllerProvider).phase,
+      PatchPhase.pendingRestart,
+    );
+    expect(mounted.engine.installs, 1);
+  });
+
+  test('a resume inside the cooldown does nothing', () async {
+    var requests = 0;
+    final mounted = await mount(
+      prefs: <String, Object>{
+        PatchController.lastCheckKey: DateTime.now().millisecondsSinceEpoch,
+      },
+      client: MockClient((request) async {
+        requests++;
+        return http.Response('{}', 200);
+      }),
+    );
+
+    await mounted.container.read(patchControllerProvider.notifier).maybeApply();
+
+    expect(requests, 0);
+    expect(mounted.engine.installs, 0);
+  });
+
+  test('a missing catalog is reported, not hidden', () async {
+    final mounted = await mount(
+      client: MockClient((request) async => http.Response('nope', 404)),
+    );
+    final summary = await mounted.container
+        .read(patchControllerProvider.notifier)
+        .checkNow();
+
+    expect(summary, contains('404'));
+    expect(mounted.engine.installs, 0);
+  });
+
+  test('an already-accepted sequence is not offered again', () async {
+    final mounted = await mount(seq: 5, acceptedSeq: 12);
+    await mounted.container.read(patchControllerProvider.notifier).checkNow();
+
+    expect(mounted.engine.installs, 0);
+    expect(
+      mounted.container.read(patchControllerProvider).result,
+      contains('لا يوجد'),
+    );
+  });
 
   test('steps aside when a newer full release is available', () async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
@@ -224,11 +306,28 @@ void main() {
     await container.read(updateControllerProvider.notifier).check(force: true);
     expect(container.read(updateControllerProvider).hasUpdate, isTrue);
 
-    await container.read(patchControllerProvider.notifier).apply();
+    await container.read(patchControllerProvider.notifier).checkNow();
 
     expect(container.read(patchControllerProvider).phase, PatchPhase.idle);
     expect(engine.installs, 0);
     expect(catalogRequests, 0, reason: 'must not patch behind a release');
+  });
+
+  test('does nothing when the build cannot take patches', () async {
+    var requests = 0;
+    final mounted = await mount(
+      available: false,
+      client: MockClient((request) async {
+        requests++;
+        return http.Response('{}', 200);
+      }),
+    );
+
+    await mounted.container.read(patchControllerProvider.notifier).checkNow();
+
+    expect(mounted.container.read(patchControllerProvider).supported, isFalse);
+    expect(mounted.engine.installs, 0);
+    expect(requests, 0);
   });
 
   test('boot announces a running patch once, then never again', () async {
@@ -256,6 +355,7 @@ void main() {
     expect(first, isNotNull);
     expect(first!.seq, 900);
     expect(first.notes, 'ملاحظات');
+    expect(container.read(patchControllerProvider).bootStatus, 'patched');
 
     final second = await controller.boot();
     expect(second, isNull);
@@ -289,31 +389,5 @@ void main() {
 
     expect(await controller.boot(), isNull);
     expect(prefs.getInt(PatchController.pendingSeqKey), isNull);
-  });
-
-  test('does nothing when the build cannot take patches', () async {
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    final prefs = await SharedPreferences.getInstance();
-    final dir = await tempDir();
-    var requests = 0;
-    final client = MockClient((request) async {
-      requests++;
-      return http.Response('{}', 200);
-    });
-    final engine = _FakeEngine(available: false);
-    final container = containerWith(
-      prefs: prefs,
-      client: client,
-      engine: engine,
-      directory: dir,
-    );
-    final sub = container.listen(patchControllerProvider, (p, n) {});
-    addTearDown(sub.close);
-
-    await container.read(patchControllerProvider.notifier).apply();
-
-    expect(container.read(patchControllerProvider).supported, isFalse);
-    expect(engine.installs, 0);
-    expect(requests, 0);
   });
 }

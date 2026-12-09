@@ -30,11 +30,16 @@ class PatchProgressBanner extends StatelessWidget {
     final busy = state.busy;
 
     final (IconData icon, String label) = switch (state.phase) {
-      PatchPhase.checking || PatchPhase.downloading => (
+      PatchPhase.checking => (Icons.cloud_sync_outlined, l10n.updatesChecking),
+      PatchPhase.downloading => (
         Icons.cloud_download_outlined,
         l10n.patchDownloading,
       ),
       PatchPhase.applying => (Icons.autorenew, l10n.patchApplying),
+      PatchPhase.failed => (
+        Icons.error_outline,
+        '${l10n.patchFailed} ${state.error ?? ''}'.trim(),
+      ),
       _ => (Icons.restart_alt, l10n.patchPendingRestart),
     };
 
