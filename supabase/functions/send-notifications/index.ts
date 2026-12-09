@@ -117,6 +117,41 @@ function render(row: PendingRow): { title: string; body: string } {
         title: fill("{name} يقول لك", d),
         body: fill("{name} يقول: شدّ حيلك وأنهِ وِردك.", d),
       };
+    case "member_joined":
+      return {
+        title: fill("{name} انضم إلى {group}", d),
+        body: fill("{name} صار معكم في المجموعة. رحّبوا به.", d),
+      };
+    case "member_left":
+      return {
+        title: fill("{name} غادر {group}", d),
+        body: fill("{name} خرج من المجموعة. سلسلة المجموعة لا تتأثّر.", d),
+      };
+    case "member_kicked":
+      return Boolean(d.target)
+        ? {
+            title: fill("أُخرجت من {group}", d),
+            body: "لم تعُد عضوًا في هذه المجموعة. يمكنك الانضمام بكود جديد إن سمح المدير.",
+          }
+        : {
+            title: fill("{name} أُخرج من {group}", d),
+            body: fill("أخرج المدير {name} من المجموعة.", d),
+          };
+    case "member_banned":
+      return Boolean(d.target)
+        ? {
+            title: fill("تم حظرك من {group}", d),
+            body: "لا يمكنك العودة إلى هذه المجموعة.",
+          }
+        : {
+            title: fill("{name} حُظر في {group}", d),
+            body: fill("حظر المدير {name} في هذه المجموعة.", d),
+          };
+    case "report_received":
+      return {
+        title: "بلاغ جديد يحتاج مراجعة",
+        body: fill("بلاغ عن {group}: {reason}. راجعه من لوحة الإشراف.", d),
+      };
     case "usage_alert":
       return {
         title: fill("تنبيه استخدام الخطة المجانية", d),
