@@ -52,7 +52,12 @@ void main() {
     ).thenAnswer((_) async => const Profile(id: 'u1', displayName: 'Hasan'));
 
     final container = containerWith(
-      account: (id: 'u1', name: 'Hasan', avatarUrl: 'https://img/1.png'),
+      account: (
+        id: 'u1',
+        name: 'Hasan',
+        avatarUrl: 'https://img/1.png',
+        email: null,
+      ),
     );
     final profile = await container.read(profileControllerProvider.future);
 
@@ -72,7 +77,7 @@ void main() {
     ).thenAnswer((_) async => const Profile(id: 'u1', displayName: 'Stored'));
 
     final container = containerWith(
-      account: (id: 'u1', name: 'Hasan', avatarUrl: null),
+      account: (id: 'u1', name: 'Hasan', avatarUrl: null, email: null),
     );
     final profile = await container.read(profileControllerProvider.future);
 
@@ -100,7 +105,7 @@ void main() {
         .thenAnswer((_) async => const Profile(id: 'u1', displayName: 'New'));
 
     final container = containerWith(
-      account: (id: 'u1', name: 'Old', avatarUrl: null),
+      account: (id: 'u1', name: 'Old', avatarUrl: null, email: null),
     );
     await container.read(profileControllerProvider.future);
     await container.read(profileControllerProvider.notifier).rename('  New  ');
@@ -115,7 +120,7 @@ void main() {
     when(auth.deleteAccount).thenAnswer((_) async {});
 
     final container = containerWith(
-      account: (id: 'u1', name: 'Hasan', avatarUrl: null),
+      account: (id: 'u1', name: 'Hasan', avatarUrl: null, email: null),
     );
     await container.read(profileControllerProvider.future);
     await container.read(profileControllerProvider.notifier).deleteAccount();

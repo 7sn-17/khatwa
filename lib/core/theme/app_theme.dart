@@ -84,7 +84,7 @@ class AppTheme {
           minimumSize: const WidgetStatePropertyAll<Size>(Size(48, 48)),
           backgroundColor: WidgetStatePropertyAll<Color>(t.pri),
           foregroundColor: WidgetStatePropertyAll<Color>(scheme.onPrimary),
-          textStyle: WidgetStatePropertyAll<TextStyle>(
+          textStyle: const WidgetStatePropertyAll<TextStyle>(
             TextStyle(
               fontFamily: KhatwaText.family,
               fontSize: 14.5,
@@ -102,7 +102,7 @@ class AppTheme {
           backgroundColor: WidgetStatePropertyAll<Color>(t.card),
           foregroundColor: WidgetStatePropertyAll<Color>(t.ink),
           side: WidgetStatePropertyAll<BorderSide>(BorderSide(color: t.line)),
-          textStyle: WidgetStatePropertyAll<TextStyle>(
+          textStyle: const WidgetStatePropertyAll<TextStyle>(
             TextStyle(
               fontFamily: KhatwaText.family,
               fontSize: 14.5,
@@ -118,7 +118,7 @@ class AppTheme {
         style: ButtonStyle(
           minimumSize: const WidgetStatePropertyAll<Size>(Size(44, 44)),
           foregroundColor: WidgetStatePropertyAll<Color>(t.pri),
-          textStyle: WidgetStatePropertyAll<TextStyle>(
+          textStyle: const WidgetStatePropertyAll<TextStyle>(
             TextStyle(
               fontFamily: KhatwaText.family,
               fontSize: 14,

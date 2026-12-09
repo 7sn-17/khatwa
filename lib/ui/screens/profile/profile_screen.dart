@@ -212,7 +212,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   /// The update diagnostics, kept for on-device support. Hidden behind a long
   /// press so the designed screen never shows internal machinery.
   Future<void> _showDiagnostics(AppLocalizations l10n) {
-    final t = KhatwaTokens.of(context);
     final patch = ref.read(patchControllerProvider);
     final version = ref.read(installedVersionProvider).value;
     final versionText = version == null
@@ -366,7 +365,6 @@ class _Body extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final t = KhatwaTokens.of(context);
     final account = ref.watch(accountUserProvider);
     final registration = ref.watch(deviceRegistrationProvider);
     final update = ref.watch(updateControllerProvider);
@@ -879,7 +877,6 @@ class _ContactChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = KhatwaTokens.of(context);
     return OutlinedButton.icon(
       onPressed: onTap,
       icon: Icon(icon, size: 16.w),

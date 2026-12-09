@@ -164,7 +164,7 @@ class _Knob extends StatelessWidget {
             child: AnimatedRotation(
               turns: isDark ? 0.14 : 0,
               duration: KhatwaMotion.view,
-              child: const Icon(Lu.sun, size: 19.w, color: _knobDayGlyph),
+              child: Icon(Lu.sun, size: 19.w, color: _knobDayGlyph),
             ),
           ),
           AnimatedOpacity(
@@ -173,7 +173,7 @@ class _Knob extends StatelessWidget {
             child: AnimatedRotation(
               turns: isDark ? 0 : -0.14,
               duration: KhatwaMotion.view,
-              child: const Icon(Lu.moon, size: 19.w, color: _knobNightGlyph),
+              child: Icon(Lu.moon, size: 19.w, color: _knobNightGlyph),
             ),
           ),
         ],

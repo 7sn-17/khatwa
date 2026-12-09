@@ -50,7 +50,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         ),
         child: Stack(
           children: <Widget>[
-            // A soft gold glow behind the mark, so the emerald never reads flat.
+            // A soft gold glow, so the emerald never reads flat.
             Positioned(
               top: -120.h,
               left: -80.w,
