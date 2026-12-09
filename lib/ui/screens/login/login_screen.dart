@@ -264,8 +264,9 @@ class _GoogleGPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final scale = size.width / 48;
-    canvas.save();
-    canvas.scale(scale);
+    canvas
+      ..save()
+      ..scale(scale);
 
     final blue = Path()
       ..moveTo(45.12, 24.5)

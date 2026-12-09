@@ -522,7 +522,6 @@ class DemoController extends _$DemoController {
   );
 
   /// Rebuilds listeners after a mutation (same data, new version).
-  // ignore: cascade_invocations
   void _emit() => state = state.bump();
 
   /// Selects the group shown on Today.
@@ -546,8 +545,9 @@ class DemoController extends _$DemoController {
       ..streak += 1;
     group.freezePts += 10;
     if (group.freezePts >= 70) {
-      group.freezePts -= 70;
-      group.freeze += 1;
+      group
+        ..freezePts -= 70
+        ..freeze += 1;
     }
     _emit();
   }
@@ -559,10 +559,11 @@ class DemoController extends _$DemoController {
     state
       ..pointsToday -= group.points + group.bidAwarded * 10
       ..pagesRead -= group.pages + group.bidAwarded;
-    group.done = false;
-    group.doneAt = null;
-    group.doneCount = (group.doneCount - 1).clamp(0, group.members);
-    group.bidAwarded = 0;
+    group
+      ..done = false
+      ..doneAt = null
+      ..doneCount = (group.doneCount - 1).clamp(0, group.members)
+      ..bidAwarded = 0;
     state.streak = (state.streak - 1).clamp(0, 9999);
     _emit();
   }
