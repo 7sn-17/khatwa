@@ -41,11 +41,11 @@ class _GroupViewState extends ConsumerState<GroupView> {
     final demo = ref.watch(demoControllerProvider);
     final controller = ref.read(demoControllerProvider.notifier);
     final group = demo.groups.firstWhere(
-      (DemoGroup item) => item.id == widget.groupId,
+      (item) => item.id == widget.groupId,
       orElse: () => demo.groups.first,
     );
-    final done = demo.members.where((DemoMember m) => m.done).length;
-    final pending = demo.members.where((DemoMember m) => !m.done).length;
+    final done = demo.members.where((m) => m.done).length;
+    final pending = demo.members.where((m) => !m.done).length;
 
     return ListView(
       padding: subPadding(),
@@ -320,9 +320,9 @@ class _GroupViewState extends ConsumerState<GroupView> {
     );
   }
 
-  List<DemoMember> _ranked(DemoState demo) {
+  List<DemoMember> _ranked(demo) {
     final list = demo.members.toList()
-      ..sort((DemoMember a, DemoMember b) {
+      ..sort((a, b) {
         if (a.done != b.done) return a.done ? -1 : 1;
         return b.points.compareTo(a.points);
       });
@@ -517,8 +517,8 @@ class _BiddersCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = KhatwaTokens.of(context);
-    final bidders = members.where((DemoMember m) => m.bid > 0).toList()
-      ..sort((DemoMember a, DemoMember b) => b.bid.compareTo(a.bid));
+    final bidders = members.where((m) => m.bid > 0).toList()
+      ..sort((a, b) => b.bid.compareTo(a.bid));
 
     return KhatwaCard(
       padding: EdgeInsets.symmetric(horizontal: 18.w, vertical: 16.h),

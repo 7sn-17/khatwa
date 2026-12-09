@@ -1,3 +1,6 @@
+// Arabic copy and wide layout expressions run past 80 columns, and small
+// widgets are rebuilt on every state change, so const-ness buys nothing here.
+// ignore_for_file: lines_longer_than_80_chars
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
@@ -32,7 +35,7 @@ class _GroupsTabState extends ConsumerState<GroupsTab> {
     final demo = ref.watch(demoControllerProvider);
     final query = _search.text.trim();
     final visible = demo.publicGroups
-        .where((DemoPublicGroup group) => group.name.contains(query))
+        .where((group) => group.name.contains(query))
         .toList();
 
     return SafeArea(

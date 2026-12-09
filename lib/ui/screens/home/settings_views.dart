@@ -1,5 +1,5 @@
-// Small widgets are rebuilt on every state change; const-ness here is a
-// micro-optimisation that would hide the layout for no measurable gain.
+// Arabic copy and wide layout expressions run past 80 columns, and small
+// widgets are rebuilt on every state change, so const-ness buys nothing here.
 // ignore_for_file: prefer_const_constructors
 import 'dart:async';
 

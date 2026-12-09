@@ -63,7 +63,7 @@ class _MushafTabState extends ConsumerState<MushafTab> {
     final group = demo.selected;
     final page = demo.lastReadPage;
     final pct = (page / 604 * 100).round();
-    final visible = _surahs.where((_Surah surah) {
+    final visible = _surahs.where((surah) {
       final matchesFilter = _filter == 'الكل' || surah.place == _filter;
       final query = _search.text.trim();
       final matchesQuery =

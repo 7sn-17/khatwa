@@ -1,6 +1,6 @@
-// Small widgets are rebuilt on every state change; const-ness here is a
-// micro-optimisation that would hide the layout for no measurable gain.
-// ignore_for_file: prefer_const_constructors
+// Arabic copy and wide layout expressions run past 80 columns, and small
+// widgets are rebuilt on every state change, so const-ness buys nothing here.
+// ignore_for_file: lines_longer_than_80_chars, prefer_const_constructors
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -39,9 +39,7 @@ class TodayView extends ConsumerWidget {
     final demo = ref.watch(demoControllerProvider);
     final controller = ref.read(demoControllerProvider.notifier);
     final group = demo.selected;
-    final unread = demo.notifications
-        .where((DemoNotification item) => item.unread)
-        .length;
+    final unread = demo.notifications.where((item) => item.unread).length;
 
     return SafeArea(
       bottom: false,
@@ -401,9 +399,7 @@ class TodayView extends ConsumerWidget {
     DemoController controller,
   ) {
     final t = KhatwaTokens.of(context);
-    final pending = demo.members
-        .where((DemoMember member) => !member.done)
-        .toList();
+    final pending = demo.members.where((member) => !member.done).toList();
     return showKhatwaSheet<void>(
       context,
       builder: (sheetContext) => Column(
@@ -1211,7 +1207,7 @@ class _StatsRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = KhatwaTokens.of(context);
-    final pending = members.where((DemoMember m) => !m.done).toList();
+    final pending = members.where((m) => !m.done).toList();
     return Padding(
       padding: EdgeInsets.only(top: 9.h),
       child: Row(

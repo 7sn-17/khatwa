@@ -21,9 +21,9 @@ class _RankTabState extends ConsumerState<RankTab> {
   String _scope = 'general';
   String _period = 'اليوم';
 
-  List<DemoMember> _ranked(DemoState demo) {
+  List<DemoMember> _ranked(demo) {
     final list = demo.members.toList()
-      ..sort((DemoMember a, DemoMember b) {
+      ..sort((a, b) {
         if (a.done != b.done) return a.done ? -1 : 1;
         if (a.points != b.points) return b.points.compareTo(a.points);
         return b.streak.compareTo(a.streak);
@@ -38,7 +38,7 @@ class _RankTabState extends ConsumerState<RankTab> {
     final ranked = _ranked(demo);
     final top = ranked.take(3).toList();
     final rest = ranked.skip(3).toList();
-    final myIndex = ranked.indexWhere((DemoMember m) => m.me);
+    final myIndex = ranked.indexWhere((m) => m.me);
     final podium = <(DemoMember?, int)>[
       (top.length > 1 ? top[1] : null, 2),
       (top.isNotEmpty ? top[0] : null, 1),

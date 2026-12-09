@@ -601,28 +601,29 @@ class DemoController extends _$DemoController {
   }
 
   /// Joins a public group.
-  void join(DemoPublicGroup group) {
+  void join(group) {
     final id = DateTime.now().millisecondsSinceEpoch.remainder(100000);
-    state.groups.add(
-      DemoGroup(
-        id: id,
-        name: group.name,
-        icon: group.icon,
-        color: group.color,
-        members: group.members + 1,
-        doneCount: 2,
-        from: 1,
-        to: group.pages,
-        surah: 'سورة الفاتحة',
-        streak: 0,
-        khatmah: 0,
-        points: group.pages * 10,
-        inviteCode: 'KHATWA-${1000 + id % 9000}',
-        desc: '',
-        public: true,
-        week: const <String>['none', 'none', 'none', 'none', 'none', 'none'],
-      ),
-    );
+    state
+      ..groups.add(
+        DemoGroup(
+          id: id,
+          name: group.name,
+          icon: group.icon,
+          color: group.color,
+          members: group.members + 1,
+          doneCount: 2,
+          from: 1,
+          to: group.pages,
+          surah: 'سورة الفاتحة',
+          streak: 0,
+          khatmah: 0,
+          points: group.pages * 10,
+          inviteCode: 'KHATWA-${1000 + id % 9000}',
+          desc: '',
+          public: true,
+          week: const <String>['none', 'none', 'none', 'none', 'none', 'none'],
+        ),
+      );
     state.selectedGroupId = id;
     state = state.bump();
   }
@@ -634,34 +635,35 @@ class DemoController extends _$DemoController {
     required bool isPublic,
   }) {
     final id = DateTime.now().millisecondsSinceEpoch.remainder(100000);
-    state.groups.add(
-      DemoGroup(
-        id: id,
-        name: name,
-        icon: 'users',
-        color: 0,
-        members: 1,
-        doneCount: 0,
-        from: 1,
-        to: pages,
-        surah: 'سورة الفاتحة',
-        streak: 0,
-        khatmah: 0,
-        points: pages * 10,
-        inviteCode: 'KHATWA-${1000 + id % 9000}',
-        desc: '',
-        admin: true,
-        public: isPublic,
-        week: const <String>['none', 'none', 'none', 'none', 'none', 'none'],
-      ),
-    );
-    state.selectedGroupId = id;
+    state
+      ..groups.add(
+        DemoGroup(
+          id: id,
+          name: name,
+          icon: 'users',
+          color: 0,
+          members: 1,
+          doneCount: 0,
+          from: 1,
+          to: pages,
+          surah: 'سورة الفاتحة',
+          streak: 0,
+          khatmah: 0,
+          points: pages * 10,
+          inviteCode: 'KHATWA-${1000 + id % 9000}',
+          desc: '',
+          admin: true,
+          public: isPublic,
+          week: const <String>['none', 'none', 'none', 'none', 'none', 'none'],
+        ),
+      )
+      ..selectedGroupId = id;
     state = state.bump();
   }
 
   /// Leaves a group.
   void leave(int id) {
-    state.groups.removeWhere((DemoGroup group) => group.id == id);
+    state.groups.removeWhere((group) => group.id == id);
     if (state.selectedGroupId == id && state.groups.isNotEmpty) {
       state.selectedGroupId = state.groups.first.id;
     }
