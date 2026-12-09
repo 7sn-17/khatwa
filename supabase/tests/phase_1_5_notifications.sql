@@ -270,12 +270,13 @@ begin
           'queued=' || v_count);
 
   -- A missed 06:00 run is still caught up later that day, marked late
-  -- (PRD §16.16).
+  -- (PRD §16.16). Clearing the batch marker is what makes it "missed".
   -- Scoped to this suite's group: an unscoped delete here once re-sent the
   -- real users' reminders because the dispatcher re-queues whatever it finds
   -- missing.
   delete from public.notifications_log
   where type = 'wird' and day = today and group_id = v_group;
+  delete from public.job_state where job = 'wird_notifications';
   perform public.dispatch_notifications(
     (today + time '09:30') at time zone 'Asia/Damascus'
   );
@@ -340,9 +341,11 @@ begin
       (today + time '16:30') at time zone 'Asia/Damascus'
     );
     select count(*) into v_count from public.notifications_log
-    where day = today and status = 'skipped' and error = 'paused';
+    where day = today and status = 'skipped' and error = 'paused'
+      and group_id = v_group;
     select count(*) into v_pending from public.notifications_log
-    where day = today and status = 'pending' and type = 'wird';
+    where day = today and status = 'pending' and type = 'wird'
+      and group_id = v_group;
     insert into t_check (name, ok, detail)
     values ('while paused only the non-essential types are skipped',
             v_count >= 1 and v_pending >= 1,
