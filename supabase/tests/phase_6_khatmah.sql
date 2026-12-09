@@ -71,6 +71,12 @@ begin
             where m.group_id = g and not m.is_banned) = 2,
           'members=2');
 
+  -- The group must exist on the finalized days (finalize ignores days before
+  -- the group was created).
+  update public.groups
+    set created_at = now() - interval '30 days'
+    where id = g;
+
   -- ===== 1. Ten pages or fewer: one heads-up ============================
   update public.groups set current_group_page = 596 where id = g;
   insert into public.daily_assignments (
