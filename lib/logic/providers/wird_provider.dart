@@ -5,6 +5,7 @@ import 'package:khatwa/core/errors/wird_exception.dart';
 import 'package:khatwa/core/models/day_status.dart';
 import 'package:khatwa/core/storage/shared_preferences_provider.dart';
 import 'package:khatwa/data/models/daily_assignment.dart';
+import 'package:khatwa/data/models/week_day_summary.dart';
 import 'package:khatwa/data/repositories/wird_repository.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
 import 'package:khatwa/logic/services/group_day_store.dart';
@@ -127,8 +128,13 @@ class TodayWird extends _$TodayWird {
       state = AsyncData(WirdView(assignment: updated));
       await ref.read(groupDayStoreProvider).writeAssignment(groupId, updated);
       await _markDay(assignment.userId, DayStatus.finished);
-      // Who finished changed, so the group's day view must refresh (PRD §8.3).
-      ref.invalidate(groupDayProvider(groupId));
+      // Who finished changed, so the group's day view must refresh (PRD §8.3),
+      // and today's dot in the week strip and the groups card's counter just
+      // changed with it.
+      ref
+        ..invalidate(groupDayProvider(groupId))
+        ..invalidate(weekSummaryProvider(groupId))
+        ..invalidate(groupsTodayProvider);
     } on WirdException {
       // The server refused it (wrong day, not yours): surface it, never queue.
       rethrow;
@@ -165,7 +171,10 @@ class TodayWird extends _$TodayWird {
     state = AsyncData(WirdView(assignment: updated));
     await ref.read(groupDayStoreProvider).writeAssignment(groupId, updated);
     await _markDay(assignment.userId, DayStatus.pending);
-    ref.invalidate(groupDayProvider(groupId));
+    ref
+      ..invalidate(groupDayProvider(groupId))
+      ..invalidate(weekSummaryProvider(groupId))
+      ..invalidate(groupsTodayProvider);
   }
 
   /// Patches the cached day view so the group screen is right even before the
@@ -199,5 +208,56 @@ class TodayWird extends _$TodayWird {
   static String _newKey() {
     final suffix = Random().nextInt(1 << 32).toRadixString(16);
     return '${DateTime.now().microsecondsSinceEpoch}-$suffix';
+  }
+}
+
+/// The caller's week in one group: the last seven Damascus days' status, pages
+/// read and points (the Today screen's week strip).
+///
+/// Cache-first like the rest of the day surface (PRD §15.4): a cached week
+/// paints at once and the server answer follows, so a cold start never opens on
+/// an empty strip. Finishing or undoing changes today's dot, so [TodayWird]
+/// invalidates this provider right after.
+@riverpod
+class WeekSummary extends _$WeekSummary {
+  bool _disposed = false;
+
+  @override
+  Future<List<WeekDaySummary>> build(String groupId) async {
+    ref.onDispose(() => _disposed = true);
+
+    final repository = ref.watch(wirdRepositoryProvider);
+    final cache = ref.watch(groupDayStoreProvider);
+
+    final cached = cache.readWeekSummary(groupId);
+    if (cached != null) {
+      unawaited(_refresh(groupId, repository, cache));
+      return cached;
+    }
+    return await _load(groupId, repository, cache);
+  }
+
+  Future<List<WeekDaySummary>> _load(
+    String groupId,
+    WirdRepository repository,
+    GroupDayStore cache,
+  ) async {
+    final days = await repository.fetchWeekSummary(groupId);
+    await cache.writeWeekSummary(groupId, days);
+    return days;
+  }
+
+  /// Refreshes in the background, keeping whatever the screen already shows.
+  Future<void> _refresh(
+    String groupId,
+    WirdRepository repository,
+    GroupDayStore cache,
+  ) async {
+    try {
+      final days = await _load(groupId, repository, cache);
+      if (!_disposed) state = AsyncData(days);
+    } on Object {
+      // Keep the cached week rather than replacing it with an error.
+    }
   }
 }

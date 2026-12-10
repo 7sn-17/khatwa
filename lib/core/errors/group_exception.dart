@@ -37,6 +37,16 @@ enum GroupError {
   /// Too many wrong invite codes in an hour; the user must wait.
   tooManyAttempts,
 
+  /// The member tried to encourage themselves — the button is never shown for
+  /// your own row, so this is a bug guard rather than a real state.
+  nudgeSelf,
+
+  /// The sender already encouraged this member twice today (PRD §8.4).
+  nudgeLimit,
+
+  /// The member has already finished today, so there is nothing to encourage.
+  alreadyFinished,
+
   /// Anything else.
   unknown,
 }

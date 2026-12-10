@@ -1,5 +1,6 @@
 import 'package:khatwa/core/errors/wird_exception.dart';
 import 'package:khatwa/data/models/daily_assignment.dart';
+import 'package:khatwa/data/models/week_day_summary.dart';
 import 'package:khatwa/data/supabase/supabase_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -49,6 +50,23 @@ class WirdRepository {
   Future<DailyAssignment> undo(String assignmentId) async {
     final data = await _rpc('undo_wird', {'p_assignment': assignmentId});
     return _asAssignment(data);
+  }
+
+  /// The caller's last seven `Asia/Damascus` days in [groupId]: status, pages
+  /// read and points earned, oldest first.
+  ///
+  /// The Today screen's week strip and today's points. `points_ledger` is
+  /// private, so the server answers with the caller's own week only.
+  Future<List<WeekDaySummary>> fetchWeekSummary(String groupId) async {
+    final data = await SupabaseService.client.rpc<Object?>(
+      'my_week_summary',
+      params: {'p_group': groupId},
+    );
+    if (data is! List) return const <WeekDaySummary>[];
+    return <WeekDaySummary>[
+      for (final row in data)
+        WeekDaySummary.fromJson(row as Map<String, dynamic>),
+    ];
   }
 
   Future<Object?> _rpc(String function, Map<String, Object?> params) async {

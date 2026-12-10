@@ -3,14 +3,15 @@ import 'dart:convert';
 import 'package:khatwa/core/models/day_status.dart';
 import 'package:khatwa/data/models/daily_assignment.dart';
 import 'package:khatwa/data/models/group_member_day.dart';
+import 'package:khatwa/data/models/week_day_summary.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// The local cache the PRD asks for (PRD §15.4).
 ///
-/// Today's wird and the group's day view are kept on the device and read when a
-/// screen opens, so showing a screen never waits on a request. They are
-/// refreshed when a Realtime event arrives or when the app is opened — and only
-/// then.
+/// Today's wird, the group's day view and the caller's week strip are kept on
+/// the device and read when a screen opens, so showing a screen never waits on
+/// a request. They are refreshed when a Realtime event arrives or when the app
+/// is opened — and only then.
 class GroupDayStore {
   /// Creates a store over the app's preferences.
   GroupDayStore(this._preferences);
@@ -19,6 +20,7 @@ class GroupDayStore {
 
   static const String _dayPrefix = 'cache_day_view_v1:';
   static const String _wirdPrefix = 'cache_today_wird_v1:';
+  static const String _weekPrefix = 'cache_week_summary_v1:';
 
   /// The cached day view for [groupId], or null when there is none.
   List<GroupMemberDay>? readDayView(String groupId) {
@@ -81,11 +83,36 @@ class GroupDayStore {
     return _preferences.setString(key, jsonEncode(assignment.toJson()));
   }
 
+  /// The cached week strip for [groupId], or null when there is none.
+  List<WeekDaySummary>? readWeekSummary(String groupId) {
+    final raw = _preferences.getString('$_weekPrefix$groupId');
+    if (raw == null) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return null;
+      return [
+        for (final row in decoded)
+          WeekDaySummary.fromJson(row as Map<String, dynamic>),
+      ];
+    } on Object {
+      return null;
+    }
+  }
+
+  /// Replaces the cached week strip.
+  Future<void> writeWeekSummary(String groupId, List<WeekDaySummary> days) =>
+      _preferences.setString(
+        '$_weekPrefix$groupId',
+        jsonEncode([for (final day in days) day.toJson()]),
+      );
+
   /// Forgets everything cached, so the next account does not see the previous
   /// one's groups.
   Future<void> clear() async {
     for (final key in _preferences.getKeys().toList()) {
-      if (key.startsWith(_dayPrefix) || key.startsWith(_wirdPrefix)) {
+      if (key.startsWith(_dayPrefix) ||
+          key.startsWith(_wirdPrefix) ||
+          key.startsWith(_weekPrefix)) {
         await _preferences.remove(key);
       }
     }

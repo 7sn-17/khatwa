@@ -488,6 +488,8 @@
   "notFinished": "لم يُنهِ",
   "notFinishedYet": "لم يُنهوا بعد",
   "notifications": "الإشعارات",
+  "nudgeAlreadyFinished": "They already finished today — no encouragement needed.",
+  "nudgeLimitReached": "You have encouraged them twice today already.",
   "page": "صفحة",
   "pages": "صفحات",
   "pagesChangeAppliesNextDay": "يسري تغيير عدد الصفحات من الغد فقط",

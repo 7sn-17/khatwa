@@ -365,6 +365,8 @@
   "notFinished": "لم يُنهِ",
   "notFinishedYet": "لم يُنهوا بعد",
   "notifications": "الإشعارات",
+  "nudgeAlreadyFinished": "أتمّ ورده اليوم — لا حاجة للتشجيع.",
+  "nudgeLimitReached": "شجّعته مرتين اليوم بالفعل.",
   "page": "صفحة",
   "pages": "صفحات",
   "pagesChangeAppliesNextDay": "يسري تغيير عدد الصفحات من الغد فقط",

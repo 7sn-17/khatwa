@@ -4,6 +4,7 @@ import 'package:khatwa/core/models/group_assignment_change.dart';
 import 'package:khatwa/core/storage/shared_preferences_provider.dart';
 import 'package:khatwa/data/models/group.dart';
 import 'package:khatwa/data/models/group_member_day.dart';
+import 'package:khatwa/data/models/group_today_counts.dart';
 import 'package:khatwa/data/models/join_result.dart';
 import 'package:khatwa/data/repositories/group_realtime_repository.dart';
 import 'package:khatwa/data/repositories/group_repository.dart';
@@ -140,6 +141,17 @@ class MyGroups extends _$MyGroups {
 Future<Group?> group(Ref ref, String groupId) =>
     ref.watch(groupRepositoryProvider).fetchGroup(groupId);
 
+/// Today's member and done counts for the caller's groups — the Today screen's
+/// groups card ("5/8 أنهوا" on each tile).
+///
+/// Deliberately one small server call for the whole card, never one
+/// `group_day_view` per group: the free-plan rules forbid prefetching day views
+/// (`docs/free-plan-exit-plan.md`). Finishing changes a count, so `TodayWird`
+/// invalidates this right after a complete or an undo.
+@riverpod
+Future<List<GroupTodayCounts>> groupsToday(Ref ref) =>
+    ref.watch(groupRepositoryProvider).fetchGroupsToday();
+
 /// A group's members for today: who finished, and the streak counts (PRD §8.3).
 ///
 /// Served from the local cache first (PRD §15.4) and refreshed in the
@@ -198,6 +210,16 @@ class GroupDay extends _$GroupDay {
     await ref.read(groupDayStoreProvider).writeDayView(groupId, members);
     return members;
   }
+
+  /// Encourages a member who has not finished today (PRD §8.4).
+  ///
+  /// Returns how many nudges the caller may still send this member today
+  /// (2 → 1 → 0). The server owns every rule — no self-nudge, none for a
+  /// finished member, none for a non-member, at most twice a day — and the
+  /// call is a pure notification: streaks and points are untouched, so the day
+  /// view needs no refresh afterwards.
+  Future<int> nudge(String userId) =>
+      ref.read(groupRepositoryProvider).nudgeMember(groupId, userId);
 
   Future<void> _refresh() async {
     try {

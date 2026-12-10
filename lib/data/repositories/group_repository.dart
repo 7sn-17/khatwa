@@ -1,6 +1,7 @@
 import 'package:khatwa/core/errors/group_exception.dart';
 import 'package:khatwa/data/models/group.dart';
 import 'package:khatwa/data/models/group_member_day.dart';
+import 'package:khatwa/data/models/group_today_counts.dart';
 import 'package:khatwa/data/models/join_result.dart';
 import 'package:khatwa/data/supabase/supabase_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -136,6 +137,35 @@ class GroupRepository {
     return _asGroup(data);
   }
 
+  /// Encourages a member who has not finished today (PRD §8.4): a kind nudge
+  /// that never touches streaks or points. Returns how many nudges the caller
+  /// may still send this member today (2, then 1, then 0).
+  ///
+  /// The server owns the rules — you cannot encourage yourself, a finished
+  /// member, a non-member, or the same member more than twice a day — and
+  /// answers with a `GroupError` in each case.
+  Future<int> nudgeMember(String groupId, String userId) async {
+    final data = await _rpc('nudge_member', {
+      'p_group': groupId,
+      'p_user': userId,
+    });
+    return data is int ? data : 0;
+  }
+
+  /// Today's member and done counts for every group the caller is in, for the
+  /// Today screen's groups card.
+  ///
+  /// One small call for the whole card (`my_groups_today`); the client must
+  /// never fetch one `group_day_view` per group (free-plan rule).
+  Future<List<GroupTodayCounts>> fetchGroupsToday() async {
+    final data = await _rpc('my_groups_today', const <String, Object?>{});
+    if (data is! List) return const <GroupTodayCounts>[];
+    return <GroupTodayCounts>[
+      for (final row in data)
+        GroupTodayCounts.fromJson(row as Map<String, dynamic>),
+    ];
+  }
+
   Future<Object?> _rpc(String function, Map<String, Object?> params) async {
     try {
       return await SupabaseService.client.rpc(function, params: params);
@@ -165,6 +195,10 @@ class GroupRepository {
     if (message.contains('too_many_attempts')) {
       return GroupError.tooManyAttempts;
     }
+    if (message.contains('cannot_nudge_self')) return GroupError.nudgeSelf;
+    if (message.contains('nudge_limit')) return GroupError.nudgeLimit;
+    if (message.contains('already_finished')) return GroupError.alreadyFinished;
+    if (message.contains('not_a_member')) return GroupError.notMember;
     return GroupError.unknown;
   }
 

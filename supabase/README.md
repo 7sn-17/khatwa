@@ -41,6 +41,33 @@ read it. Rows are inserted out-of-band (dashboard SQL editor or MCP
 `execute_sql`), never by a migration and never from the app. See
 `docs/SETUP.md` §9.
 
+## Stage B — the Today screen reads real data (`my_week_summary`)
+
+`my_week_summary(group)` returns the caller's last seven `Asia/Damascus` days in
+one group as `(day, status, pages_read, points)`, oldest first — the Today
+screen's week strip and today's points. It exists because `points_ledger` is
+private (no grants to `authenticated`) and `daily_assignments` has one row per
+day but no week view. It is `SECURITY DEFINER` and filters by `auth.uid()`, so a
+caller can only ever read their own rows. `status` is the `daily_assignments`
+value (`completed`, `pending`, `missed`, `frozen`) or `none` for a day with no
+row (before the 06:00 distribution, or before the member joined); `pages_read`
+and `points` come from the ledger, so both stay 0 until the day is scored. The
+rest of Stage B reuses the existing RPCs (`my_today_assignment`,
+`group_day_view`, `my_points_balance`, `group_leaderboard`).
+
+`my_groups_today()` is the same idea for the groups card: one row per group the
+caller belongs to, with `member_count` and `done_count` for the Damascus day, so
+the "5/8 أنهوا" tag on every tile comes from a single small call. Reading it with
+`group_day_view` would be one request per group, which the free-plan rules
+forbid.
+
+Both were checked against the live project by impersonating a real member (the
+JWT claim set in a transaction): `my_week_summary` returned exactly seven rows,
+oldest first, with the member's own history — a completed two-page day showing
+`pages_read = 2, points = 80` (2 × 10 + 40 speed + 20 before noon, the PRD §10.4
+rule), and today correctly `pending` — and `my_groups_today` returned that
+member's group with the same picture (`member_count = 1, done_count = 0`).
+
 ## Phase 6b — the daily backlog
 
 A member's wird ends where the group's portion for that day ends:
