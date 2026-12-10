@@ -53,9 +53,10 @@ class MushafPage {
 /// wrapped in a future so the reader can render it as an `AsyncValue`.
 /// Kept alive per page, so paging back and forth never rebuilds it.
 @Riverpod(keepAlive: true)
-Future<MushafPage> mushafPage(Ref ref, int page) => Future<MushafPage>.value(
-  _buildPage(ref.watch(mushafRepositoryProvider), page),
-);
+Future<MushafPage> mushafPage(Ref ref, int page) =>
+    Future<MushafPage>.syncValue(
+      _buildPage(ref.watch(mushafRepositoryProvider), page),
+    );
 
 /// Reads one page's ranges and flattens them into ordered verses.
 MushafPage _buildPage(MushafRepository repository, int page) {
