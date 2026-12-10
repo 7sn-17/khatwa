@@ -80,6 +80,15 @@ begin
           kinds like '%group_renamed%' and kinds like '%group_settings%',
           'kinds=' || kinds);
 
+  -- The event names the member it is about, not only who did it: a sheet
+  -- cannot resolve the id of someone who has already left the group.
+  select subject_name into first_kind
+  from public.group_log(g, null, 50, 'member_joined')
+  limit 1;
+  insert into t_check (name, ok, detail)
+  values ('an event names its subject', first_kind is not null,
+          'subject=' || coalesce(first_kind, '-'));
+
   -- A member leaving their own row vs the admin removing someone else.
   perform set_config(
     'request.jwt.claims',

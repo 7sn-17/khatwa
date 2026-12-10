@@ -194,16 +194,19 @@ Cost is one small insert per real change.
   raised a foreign-key error and made a group impossible to delete, which the
   suite caught.
 - **Reads:** `group_log(group, before, limit, kind)` — members only, newest
-  first, paged by time, filtered by kind, at most 50 rows. The table itself is
-  revoked from `anon`/`authenticated`.
+  first, paged by time, filtered by kind, at most 50 rows. It returns the actor's
+  name **and the subject's** (`subject_name`, resolved from `data.user_id`), so a
+  row about someone who has since left the group can still say who — an id is not
+  a name. The table itself is revoked from `anon`/`authenticated`.
 - **Retention:** `prune_group_events(180)` — the log is a feature, not an
   archive.
 
-Verification: `tests/stage_b_group_log.sql` — 9 checks, all true on the live
-project: a join is logged · a rename and a switch flip are logged · a leave is a
-leave · a removal is a kick · a ban and an unban are logged · `group_log` answers
-newest first · a non-member is refused · the kind filter returns only that kind ·
-deleting a group still works and takes its log with it.
+Verification: `tests/stage_b_group_log.sql` — 10 checks, all true on the live
+project: a join is logged · a rename and a switch flip are logged · an event names
+its subject · a leave is a leave · a removal is a kick · a ban and an unban are
+logged · `group_log` answers newest first · a non-member is refused · the kind
+filter returns only that kind · deleting a group still works and takes its log
+with it.
 
 The **sheet** still reads the demo store: it is the next step (B.1.7), now that
 there is a real source to read.
