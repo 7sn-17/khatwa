@@ -186,11 +186,11 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
     } else if (!ready) {
       rows.add(_StatsLoading(priColor: pri));
     } else {
-      final myTotals = totals!;
-      final myFreeze = freeze!;
-      final statList = stats!;
-      final groupList = groups!;
-      final countList = counts!;
+      final myTotals = totals;
+      final myFreeze = freeze;
+      final statList = stats;
+      final groupList = groups;
+      final countList = counts;
       final hasData =
           statList.isNotEmpty &&
           (myTotals.pagesRead > 0 ||
@@ -319,7 +319,7 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
           assignedDays++;
           if (status == DayStatus.finished) completedDays++;
         }
-        final int? consistency = assignedDays == 0
+        final consistency = assignedDays == 0
             ? null
             : (completedDays / assignedDays * 100).round();
 

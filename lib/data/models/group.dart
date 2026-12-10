@@ -49,6 +49,14 @@ abstract class Group with _$Group {
     @Default(true) bool biddingOn,
     @Default(true) bool freezeOn,
     @Default(true) bool rankingOn,
+    // The group's chosen look. Null on a group created before the columns
+    // existed (and on one whose admin never picked), so the mapper keeps its
+    // id-derived icon and gradient for exactly that case.
+    String? iconName,
+    // An index into the app's cover palette; the mapper clamps it into range.
+    int? cover,
+    // The ImageKit HTTPS URL of the group picture, or null for none.
+    String? pictureUrl,
   }) = _Group;
 
   const Group._();

@@ -25,7 +25,8 @@ class GroupRepository {
       'id, name, type, invite_code, join_policy, pages_per_day, '
       'current_group_page, admin_id, status, group_streak, '
       'khatmah_number, khatmah_started_at, '
-      'encourage_on, bidding_on, freeze_on, ranking_on';
+      'encourage_on, bidding_on, freeze_on, ranking_on, '
+      'icon_name, cover, picture_url';
 
   /// The signed-in user's active groups.
   Future<List<Group>> fetchMyGroups() async {
@@ -322,6 +323,9 @@ class GroupRepository {
   /// bar and a single switch, and the server logs the change once. [policy] is
   /// the wire value (`open`/`approval`/`code`), so the UI maps its own
   /// privacy choice without importing a data type.
+  ///
+  /// [iconName], [cover] and [pictureUrl] are the group's look; like every
+  /// other field, a null leaves the stored value untouched.
   Future<Group> updateGroup({
     required String groupId,
     String? name,
@@ -334,8 +338,11 @@ class GroupRepository {
     bool? bidding,
     bool? freeze,
     bool? ranking,
+    String? iconName,
+    int? cover,
+    String? pictureUrl,
   }) async {
-    final data = await _rpc('update_group', <String, Object?>{
+    final params = <String, Object?>{
       'p_group': groupId,
       'p_name': name,
       'p_pages': pagesPerDay,
@@ -347,7 +354,13 @@ class GroupRepository {
       'p_bidding': bidding,
       'p_freeze': freeze,
       'p_ranking': ranking,
-    });
+    };
+    // The identity columns are sent only when chosen: a missing key must mean
+    // "leave unchanged", so an omitted cover keeps the stored one.
+    if (iconName != null) params['p_icon_name'] = iconName;
+    if (cover != null) params['p_cover'] = cover;
+    if (pictureUrl != null) params['p_picture_url'] = pictureUrl;
+    final data = await _rpc('update_group', params);
     return _asGroup(data);
   }
 

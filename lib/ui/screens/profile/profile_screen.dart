@@ -96,6 +96,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final card = isDark ? KhatwaColors.darkCard : KhatwaColors.lightCard;
     final line = isDark ? KhatwaColors.darkLine : KhatwaColors.lightLine;
+    final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
     // One account action at a time: while either waits on the server, both
     // rows are dead and the running one shows a spinner.
     final busy = _signingOut || _deletingAccount;

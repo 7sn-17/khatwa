@@ -45,8 +45,10 @@ const List<(Color, Color)> _groupGradients = <(Color, Color)>[
   (KhatwaColors.freezeBlue, KhatwaColors.freezeDeep),
 ];
 
-/// The icon names `_GroupRow._iconFor` understands. A real group has no icon
-/// column, so one is picked from the group id (stable across launches).
+/// The icon names a group tile understands. Used as the fallback when a group
+/// has no stored `icon_name`: one is picked from the group id (stable across
+/// launches), so a group created before the identity columns existed keeps the
+/// same look.
 const List<String> _groupIcons = <String>[
   'users-round',
   'sunrise',
@@ -59,6 +61,16 @@ const List<String> _groupIcons = <String>[
 /// The gradient pair for [seed], stable across launches.
 (Color, Color) _gradient(String seed) =>
     _groupGradients[seed.hashCode % _groupGradients.length];
+
+/// The tile gradient for [group]: its stored `cover` when it has one, clamped
+/// into the palette so a value from a larger future palette can never index
+/// past the end — and the id-derived gradient otherwise, so a group created
+/// before the identity columns existed keeps a stable look.
+(Color, Color) _groupGradient(Group group) {
+  final cover = group.cover;
+  if (cover == null) return _gradient(group.id);
+  return _groupGradients[cover.clamp(0, _groupGradients.length - 1).toInt()];
+}
 
 /// The group's type and join policy joined back into the design's three chips.
 GroupPrivacy _privacy(Group group) {
@@ -136,23 +148,25 @@ String _surahName(MushafRepository mushaf, int page) {
 /// the whole card). The streak is the group's own — it rides along with the
 /// `groups` row the app already fetches, so it costs no extra read — and null
 /// when the server did not return it, which the card draws as nothing.
-/// [pictureUrl] is optional; a `Group` row carries no picture yet. The gradient
-/// and icon are derived from the id, so a group keeps the same look on every
-/// launch.
+/// The icon and gradient come from the group's own columns when it has them
+/// (the mapper clamps a stored cover into the palette), and from the id
+/// otherwise — so a group created before identity existed looks unchanged.
+/// [pictureUrl] stays an optional caller-supplied override.
 UiGroup uiGroup({
   required Group group,
   required int memberCount,
   required int doneCount,
   String? pictureUrl,
 }) {
-  final (color, colorEnd) = _gradient(group.id);
+  final (color, colorEnd) = _groupGradient(group);
   return UiGroup(
     id: group.id,
     name: group.name,
     memberCount: memberCount,
     pagesPerDay: group.pagesPerDay,
     privacy: _privacy(group),
-    iconName: _groupIcons[group.id.hashCode % _groupIcons.length],
+    iconName:
+        group.iconName ?? _groupIcons[group.id.hashCode % _groupIcons.length],
     color: color,
     colorEnd: colorEnd,
     doneCount: doneCount,
