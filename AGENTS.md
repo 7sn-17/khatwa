@@ -239,7 +239,10 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
   (`KhatwaTokens` light + dark, `KhatwaRadii`, `KhatwaSpace`, `KhatwaMotion`,
   `KhatwaText`). Widgets read them via `KhatwaTokens.of(context)` and never
   hardcode a colour, radius or size. `app_theme.dart` builds both `ThemeData`s
-  from the same tokens, so light and dark can never drift apart.
+  from the same tokens, so light and dark can never drift apart. The flat
+  semantic colours a screen needs by name (`KhatwaColors.heart`, `.gold`,
+  `.freezeBlue`, …) live in `app_theme.dart` in light/dark pairs — add a pair
+  rather than writing a literal in a widget.
 - **Fonts:** IBM Plex Sans Arabic (400/500/600/700) is **bundled** in
   `assets/fonts/ibm_plex_sans_arabic/` — never fetched at runtime (the app is
   offline-first). Amiri is for surah names / mushaf headings only; the mushaf
@@ -255,7 +258,11 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
   as icons.
 - **Shared widgets:** `lib/ui/widgets/design/` (`khatwa_ui.dart`:
   `RowsCard`/`SettingRow`/`SetLabel`/`IconTile`/`ValuePill`/`NewBadge`;
-  `day_night_switch.dart`).
+  `day_night_switch.dart`; `encourage_heart.dart` — `KhatwaHeart.burst`, the
+  heart that flies out of **every** «شجّعه» button once the nudge is accepted.
+  It rides the overlay on purpose: the button is replaced by its «شجّعته» state
+  the moment the server accepts, so anything drawn inside it would vanish
+  mid-flight).
 - **Day/night:** `lib/logic/providers/theme_mode_controller.dart` persists the
   choice (`system` by default) and `app.dart` feeds it to `themeMode`. The
   switch cross-fades the whole app through

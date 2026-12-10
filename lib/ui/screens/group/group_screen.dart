@@ -10,6 +10,7 @@ import 'package:khatwa/ui/screens/admin_settings/admin_settings_screen.dart';
 import 'package:khatwa/ui/screens/group_log/group_log_screen.dart';
 import 'package:khatwa/ui/screens/mushaf/mushaf_screen.dart';
 import 'package:khatwa/ui/screens/statistics/statistics_screen.dart';
+import 'package:khatwa/ui/widgets/design/encourage_heart.dart';
 import 'package:khatwa/ui/widgets/hero_arc.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
@@ -1621,13 +1622,18 @@ class _GroupScreenState extends State<GroupScreen>
                         onPressed: null,
                       )
                     else
-                      KhatwaGoldButton(
-                        label: l10n.encourage,
-                        icon: LucideIcons.heart,
-                        onPressed: () {
-                          Navigator.of(sheetContext).pop();
-                          _encourage(member);
-                        },
+                      Builder(
+                        builder: (buttonContext) => KhatwaGoldButton(
+                          label: l10n.encourage,
+                          icon: LucideIcons.heart,
+                          onPressed: () {
+                            // Aimed before the sheet closes: afterwards there
+                            // would be no button left to fly out of.
+                            unawaited(KhatwaHeart.burst(buttonContext));
+                            Navigator.of(sheetContext).pop();
+                            _encourage(member);
+                          },
+                        ),
                       ),
                     // HTML: the report/block row exists for every
                     // member except yourself, finished or not.
@@ -5116,10 +5122,15 @@ class _MemberRow extends StatelessWidget {
               onPressed: null,
             )
           else
-            _EncourageButton(
-              label: l10n.encourage,
-              icon: LucideIcons.heart,
-              onPressed: onEncourage,
+            Builder(
+              builder: (buttonContext) => _EncourageButton(
+                label: l10n.encourage,
+                icon: LucideIcons.heart,
+                onPressed: () {
+                  unawaited(KhatwaHeart.burst(buttonContext));
+                  onEncourage();
+                },
+              ),
             ),
         ],
       ),

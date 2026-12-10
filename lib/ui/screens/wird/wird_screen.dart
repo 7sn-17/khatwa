@@ -26,6 +26,7 @@ import 'package:khatwa/ui/screens/group/group_screen.dart';
 import 'package:khatwa/ui/screens/group_log/group_log_screen.dart';
 import 'package:khatwa/ui/screens/groups/groups_screen.dart';
 import 'package:khatwa/ui/screens/mushaf/mushaf_screen.dart';
+import 'package:khatwa/ui/widgets/design/encourage_heart.dart';
 import 'package:khatwa/ui/widgets/hero_arc.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
@@ -1194,34 +1195,42 @@ class _NotFinishedSheetState extends State<_NotFinishedSheet> {
                         ),
                       )
                     else
-                      TextButton.icon(
-                        key: const ValueKey<String>('encourage'),
-                        onPressed: () {
-                          // A real nudge: the server sends the notification,
-                          // then the button becomes "شجّعته" for the session.
-                          unawaited(_encourage(members[i]));
-                        },
-                        icon: const Icon(LucideIcons.heart, size: 16),
-                        label: Text(l10n.encourage),
-                        style: TextButton.styleFrom(
-                          backgroundColor: isDark
-                              ? KhatwaColors.goldSoftDark
-                              : KhatwaColors.goldSoft,
-                          foregroundColor: isDark
-                              ? KhatwaColors.goldTextDark
-                              : KhatwaColors.goldText,
-                          minimumSize: const Size(0, 44),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 15,
-                            vertical: 9,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          textStyle: const TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
-                            fontFamily: AppTheme.fontFamily,
+                      Builder(
+                        builder: (buttonContext) => TextButton.icon(
+                          key: const ValueKey<String>('encourage'),
+                          onPressed: () {
+                            // The server sends the notification; the heart only
+                            // flies once it has accepted, and then the button
+                            // becomes "شجّعته" for the session.
+                            unawaited(
+                              KhatwaHeart.burst(
+                                buttonContext,
+                                sent: () => _encourage(members[i]),
+                              ),
+                            );
+                          },
+                          icon: const Icon(LucideIcons.heart, size: 16),
+                          label: Text(l10n.encourage),
+                          style: TextButton.styleFrom(
+                            backgroundColor: isDark
+                                ? KhatwaColors.goldSoftDark
+                                : KhatwaColors.goldSoft,
+                            foregroundColor: isDark
+                                ? KhatwaColors.goldTextDark
+                                : KhatwaColors.goldText,
+                            minimumSize: const Size(0, 44),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 15,
+                              vertical: 9,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            textStyle: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              fontFamily: AppTheme.fontFamily,
+                            ),
                           ),
                         ),
                       ),

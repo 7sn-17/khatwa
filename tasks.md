@@ -75,6 +75,15 @@
 >   an outside tap (its dim moved onto the route barrier; rule in `AGENTS.md`),
 >   the Appearance rows are spaced like every other row group, and wird
 >   notifications use the same switch as «تقليل التأثيرات».
+> - Encourage-heart (2026-12-10): **every** «شجّعه» button now pops a heart when
+>   the encouragement is really sent — the Today sheet and both group-screen
+>   buttons, through one shared `KhatwaHeart.burst` in
+>   `lib/ui/widgets/design/encourage_heart.dart`. It rides the overlay on
+>   purpose (the button becomes «شجّعته» the instant the server accepts, so it
+>   cannot be drawn inside the button), it fires only on an accepted nudge so a
+>   refused one is never celebrated, and it is a single 26px icon on a
+>   `Transform` + fade — no full-screen layer, so it needs no reduced-effects
+>   switch. New token pair `KhatwaColors.heart` / `heartDark`.
 
 ---
 

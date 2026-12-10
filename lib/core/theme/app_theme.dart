@@ -39,6 +39,12 @@ class KhatwaColors {
   static const Color freezeBlue = Color(0xFF4A90C2);
   static const Color freezeDeep = Color(0xFF0369A1);
   static const Color danger = Color(0xFFC4443B);
+
+  /// The heart that flies out of an encouragement («شجّعه»): a warm rose, a
+  /// little brighter than [danger] so it reads as affection rather than an
+  /// error, with a lighter twin for dark surfaces.
+  static const Color heart = Color(0xFFD2544C);
+  static const Color heartDark = Color(0xFFF0938C);
   static const Color info = Color(0xFF2E7CC0);
   static const Color warning = Color(0xFFE08A00);
   static const Color success = Color(0xFF1E8E5A);
