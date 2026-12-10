@@ -1,6 +1,10 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
-import 'package:khatwa/ui/placeholder/placeholder_data.dart';
+import 'package:khatwa/logic/providers/group_provider.dart';
+import 'package:khatwa/logic/providers/selected_group_provider.dart';
+import 'package:khatwa/ui/models/ui_mappers.dart';
+import 'package:khatwa/ui/models/ui_models.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
@@ -27,35 +31,32 @@ import 'package:material_ui/material_ui.dart';
 ///   month); the ranking updates at once. The general ranking is
 ///   visible even to a user in no group.
 ///
-/// DEMO data only: [PlaceholderData.rankingGeneral] for the
-/// general ranking and [PlaceholderData.ranking] for a group,
-/// both sorted by the HTML's one comprehensive `rankScore`.
-// TODO(provider): wire the entries, the selected period and the selected
-/// scope to the repo's ranking providers and drop the demo data.
-class RankingScreen extends StatefulWidget {
+/// A group's ranking is real: the period (day / week / month) goes to
+/// `group_leaderboard`, which answers with every member's place and points, so
+/// this screen neither scores nor sorts. The **general** ranking has no server
+/// source yet (it needs a cross-group read and a privacy decision), so it says
+/// so instead of showing invented people.
+class RankingScreen extends ConsumerStatefulWidget {
   const RankingScreen({super.key, required this.scrollController});
 
   final ScrollController scrollController;
 
   @override
-  State<RankingScreen> createState() => _RankingScreenState();
+  ConsumerState<RankingScreen> createState() => _RankingScreenState();
 }
 
-class _RankingScreenState extends State<RankingScreen> {
+class _RankingScreenState extends ConsumerState<RankingScreen> {
   // 0 = daily, 1 = weekly, 2 = monthly.
   int _periodIndex = 0;
-  bool _generalScope = true;
-  String _groupId = PlaceholderData.groups.first.id;
 
-  static const List<double> _multipliers = <double>[1, 6, 24];
+  /// The general ranking has no server source yet, so the screen opens on the
+  /// group it can actually show. The chip stays, and says why.
+  bool _generalScope = false;
 
-  List<UiRankingEntry> get _entries {
-    final mult = _multipliers[_periodIndex];
-    if (_generalScope) {
-      return PlaceholderData.rankingGeneral(mult);
-    }
-    return PlaceholderData.sortedRanking(PlaceholderData.ranking(), mult);
-  }
+  /// The group picked in the filter sheet; null follows the app's own choice.
+  String? _pickedGroupId;
+
+  static const List<String> _periods = <String>['day', 'week', 'month'];
 
   @override
   Widget build(BuildContext context) {
@@ -63,7 +64,23 @@ class _RankingScreenState extends State<RankingScreen> {
     final scheme = Theme.of(context).colorScheme;
     final isDark = scheme.brightness == Brightness.dark;
     final line = isDark ? KhatwaColors.darkLine : KhatwaColors.lightLine;
-    final entries = _entries;
+    // The scope and the period are the server's inputs; the app never scores
+    // or sorts. The general ranking has no source yet, so it is not offered.
+    final groups = ref.watch(myGroupsProvider).value ?? const [];
+    final chosen = ref.watch(currentGroupProvider).value;
+    final groupId =
+        _pickedGroupId ??
+        chosen?.id ??
+        (groups.isEmpty ? null : groups.first.id);
+    final board = _generalScope || groupId == null
+        ? null
+        : ref.watch(groupLeaderboardProvider(groupId, _periods[_periodIndex]));
+    final entries = board == null
+        ? const <UiRankingEntry>[]
+        : uiLeaderboard(board.value ?? const [], const <UiMember>[]).entries;
+    final boardLoading = board != null && board.isLoading && !board.hasValue;
+    final boardFailed = board != null && board.hasError && !board.hasValue;
+
     final podium = entries.length > 3 ? entries.sublist(0, 3) : entries;
     final rest = entries.length > 3 ? entries.sublist(3) : <UiRankingEntry>[];
     final myIndex = entries.indexWhere((e) => e.isCurrentUser);
@@ -118,7 +135,47 @@ class _RankingScreenState extends State<RankingScreen> {
                 ],
               ),
             ),
-            if (entries.isEmpty)
+            if (boardLoading)
+              Padding(
+                padding: const EdgeInsets.only(top: 36),
+                child: Center(
+                  child: KhatwaSpinner(
+                    color: isDark
+                        ? KhatwaColors.emeraldDark
+                        : KhatwaColors.emerald,
+                  ),
+                ),
+              )
+            else if (boardFailed)
+              Padding(
+                padding: const EdgeInsets.only(top: 16),
+                child: KhatwaEmptyState(
+                  icon: LucideIcons.trophy,
+                  title: l10n.errorGeneric,
+                  detail: l10n.rankReadFailed,
+                  actionLabel: l10n.retry,
+                  onAction: () {
+                    if (groupId != null) {
+                      ref.invalidate(
+                        groupLeaderboardProvider(
+                          groupId,
+                          _periods[_periodIndex],
+                        ),
+                      );
+                    }
+                  },
+                ),
+              )
+            else if (_generalScope)
+              Padding(
+                padding: const EdgeInsets.only(top: 16),
+                child: KhatwaEmptyState(
+                  icon: LucideIcons.trophy,
+                  title: l10n.generalRanking,
+                  detail: l10n.generalRankingSoon,
+                ),
+              )
+            else if (entries.isEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 16),
                 child: KhatwaEmptyState(
@@ -149,7 +206,7 @@ class _RankingScreenState extends State<RankingScreen> {
 
   Future<void> _openFilterSheet() async {
     final l10n = AppLocalizations.of(context);
-    final groups = PlaceholderData.groups;
+    final groups = ref.read(myGroupsProvider).value ?? const [];
     // The shared showKhatwaSheet owns the sizing (content-sized
     // up to 86% of the screen, then scrolling inside — the group
     // chips can make this sheet taller than the screen), the grab
@@ -246,7 +303,7 @@ class _RankingScreenState extends State<RankingScreen> {
                     spacing: 8,
                     runSpacing: 8,
                     children: <Widget>[
-                      for (final UiGroup group in groups)
+                      for (final group in groups)
                         _FilterChip(
                           label: group.name,
                           selected: _groupId == group.id,

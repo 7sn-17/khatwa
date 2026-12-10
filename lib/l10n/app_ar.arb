@@ -1537,6 +1537,8 @@
   "@logJoinRejected": { "placeholders": { "name": { "type": "Object" } } },
   "logEventGeneric": "حدث في المجموعة",
   "leavingGroup": "جارٍ المغادرة…",
+  "rankReadFailed": "تعذّر تحميل الترتيب. تحقّق من اتصالك وحاول مرة أخرى.",
+  "generalRankingSoon": "الترتيب العام غير متاح بعد — ترتيب مجموعتك جاهز الآن.",
   "loadingMore": "جارٍ التحميل…",
   "retry": "إعادة المحاولة",
   "encouragedTodayLabel": "شجّعته اليوم",

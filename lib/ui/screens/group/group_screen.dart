@@ -1762,7 +1762,9 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
     // The ranking is one small read for the whole tab (PRD §8.5). The server
     // scores and places it; this only maps the rows over the members we already
     // have, so the member list and the tab agree on today's points.
-    final boardAsync = ref.watch(groupLeaderboardProvider(widget.group.id));
+    final boardAsync = ref.watch(
+      groupLeaderboardProvider(widget.group.id, 'day'),
+    );
     final board = boardAsync.value ?? const [];
     final boardLoading = boardAsync.isLoading && !boardAsync.hasValue;
     final boardFailed = boardAsync.hasError && !boardAsync.hasValue;
@@ -2017,7 +2019,7 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
                         else if (boardFailed)
                           _RankingError(
                             onRetry: () => ref.invalidate(
-                              groupLeaderboardProvider(widget.group.id),
+                              groupLeaderboardProvider(widget.group.id, 'day'),
                             ),
                           )
                         else

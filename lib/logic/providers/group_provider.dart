@@ -220,14 +220,19 @@ Future<List<PublicGroup>> publicGroups(Ref ref) =>
 Future<List<Khatmah>> khatmahs(Ref ref, String groupId) =>
     ref.watch(groupRepositoryProvider).fetchKhatmahs(groupId);
 
-/// A group's ranking for today (PRD §8.5).
+/// A group's ranking for a period — `day`, `week` or `month` (PRD §8.5).
 ///
 /// One small read for the whole tab: the server answers with every member's
-/// place, pages and points. The screen shows what it is given — it never sorts
-/// or scores locally.
+/// place, pages and points for that period. The screen shows what it is given —
+/// it never sorts, scales or scores locally.
 @riverpod
-Future<List<LeaderboardRow>> groupLeaderboard(Ref ref, String groupId) =>
-    ref.watch(groupRepositoryProvider).fetchLeaderboard(groupId);
+Future<List<LeaderboardRow>> groupLeaderboard(
+  Ref ref,
+  String groupId,
+  String period,
+) => ref
+    .watch(groupRepositoryProvider)
+    .fetchLeaderboard(groupId, period: period);
 
 /// A single group by id.
 @riverpod
