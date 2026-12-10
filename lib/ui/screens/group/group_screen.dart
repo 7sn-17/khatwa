@@ -1603,9 +1603,21 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
                         },
                       )
                     else if (!_encourageOn)
-                      // Admin kill-switch: encouraging is off in this
-                      // group — no button at all, finished or not.
-                      const SizedBox.shrink()
+                      // The group's admin switched encouragement off. The
+                      // button stays — visibly off — and tapping it says why:
+                      // a member must never be left wondering where a feature
+                      // went, only that this group does not use it.
+                      _SoftButton(
+                        label: l10n.encourageOffInGroup,
+                        icon: LucideIcons.heart,
+                        onPressed: () => KhatwaToast.show(
+                          context,
+                          title: l10n.encourageOffInGroup,
+                          detail: l10n.encourageOffDetail(widget.group.name),
+                          type: ToastType.warning,
+                          icon: LucideIcons.heart,
+                        ),
+                      )
                     else if (encouraged)
                       // HTML `openMember`: `.btn soft` disabled,
                       // "شجّعته اليوم" — the arb `encouragedLabel`

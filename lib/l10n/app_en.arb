@@ -458,7 +458,15 @@
   "joining": "جارٍ الانضمام…",
   "saving": "جارٍ الحفظ…",
   "groupFull": "ممتلئة",
-  "encourageOffInGroup": "التشجيع موقوف في هذه المجموعة.",
+  "encourageOffInGroup": "التشجيع موقوف",
+  "encourageOffDetail": "التشجيع موقوف في «{name}» بقرار المشرف.",
+  "@encourageOffDetail": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
   "joinByCode": "انضم بالكود",
   "joinedGroup": "تم الانضمام إلى المجموعة",
   "juz": "الجزء",

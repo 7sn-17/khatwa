@@ -451,12 +451,24 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
       return true;
     } on GroupException catch (error) {
       if (!mounted) return false;
-      final message = switch (error.error) {
-        GroupError.nudgeLimit => l10n.nudgeLimitReached,
-        GroupError.alreadyFinished => l10n.nudgeAlreadyFinished,
-        _ => l10n.errorGeneric,
+      // Every refusal is one clean sentence, including the group's own rule:
+      // when the admin switched encouragement off, the member is told that —
+      // not something vague about the network.
+      final (title, detail) = switch (error.error) {
+        GroupError.nudgeLimit => (l10n.nudgeLimitReached, null),
+        GroupError.alreadyFinished => (l10n.nudgeAlreadyFinished, null),
+        GroupError.encourageOff => (
+          l10n.encourageOffInGroup,
+          l10n.encourageOffDetail(widget.group.name),
+        ),
+        _ => (l10n.errorGeneric, null),
       };
-      KhatwaToast.show(context, title: message, type: ToastType.error);
+      KhatwaToast.show(
+        context,
+        title: title,
+        detail: detail,
+        type: ToastType.error,
+      );
       return false;
     } on Object {
       if (!mounted) return false;

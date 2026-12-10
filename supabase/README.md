@@ -170,6 +170,44 @@ off (`bidding_off`) · an encouragement while it is off (`encourage_off`) · usi
 a freeze while it is off (`freeze_off`) · a bid placed earlier is never stranded
 · switched back on, the same writes pass again.
 
+## Stage B — the group log (`group_events`)
+
+The Group Log sheet read a demo store; there was no table behind it. It now has
+`group_events`, and everything is recorded **by triggers**, not by hand — so no
+write path can forget an event, and the log keeps working as the RPCs change.
+Cost is one small insert per real change.
+
+- **Recorded:** members (join, leave, removal, ban, unban, admin hand-over), the
+  group itself (rename, pages, privacy/join policy, invite code, admin, the four
+  feature switches, ending), the features (freeze used, bid placed/cancelled), a
+  broken group streak, and join requests (request/approve/reject). Each row
+  carries the actor and a small `data` object with old → new, so the sheet
+  renders its sentence without a join.
+- **Deliberately not recorded:** the day's wird, the page pointer and the streak
+  counter — they move on their own and are not events a member reads; logging
+  them would be the expensive mistake.
+- **A leave vs a removal** cannot be told apart from the row, so the actor
+  decides: your own row going is a leave, someone else's from an admin is a
+  removal. A ban is an update, so it is always its own event.
+- **The log never blocks a delete.** A group delete cascades to its members, and
+  the trigger skips logging when the group is already gone — the first version
+  raised a foreign-key error and made a group impossible to delete, which the
+  suite caught.
+- **Reads:** `group_log(group, before, limit, kind)` — members only, newest
+  first, paged by time, filtered by kind, at most 50 rows. The table itself is
+  revoked from `anon`/`authenticated`.
+- **Retention:** `prune_group_events(180)` — the log is a feature, not an
+  archive.
+
+Verification: `tests/stage_b_group_log.sql` — 9 checks, all true on the live
+project: a join is logged · a rename and a switch flip are logged · a leave is a
+leave · a removal is a kick · a ban and an unban are logged · `group_log` answers
+newest first · a non-member is refused · the kind filter returns only that kind ·
+deleting a group still works and takes its log with it.
+
+The **sheet** still reads the demo store: it is the next step (B.1.7), now that
+there is a real source to read.
+
 ## Phase 6b — the daily backlog
 
 A member's wird ends where the group's portion for that day ends:
@@ -483,6 +521,7 @@ require every row to have `ok = true`:
 | `tests/stage_b_group_streak.sql` | the group streak: a new group, a building streak, a frozen day, a break, only-days-after-the-break, the new-member trap and the schema split (`groups.group_streak` only) |
 | `tests/stage_b_public_groups.sql` | public-group discovery: only active public groups, a ban staying gone, the real member count, `is_member` / `is_full` from the server, the invite code never returned, and joining (`not_public`, idempotent, `p_limit`) |
 | `tests/stage_b_group_feature_switches.sql` | the four per-group switches: on by default, admin-only, and refused on the server when off (bid, encouragement notification, freeze use) with an earlier bid never stranded |
+| `tests/stage_b_group_log.sql` | the group log: recorded by trigger, leave vs removal, ban/unban, members-only reads, kind filter, and a group delete still working |
 
 The scripts are self-cleaning: they create throwaway users/groups, exercise the
 paths, and remove everything they made.
