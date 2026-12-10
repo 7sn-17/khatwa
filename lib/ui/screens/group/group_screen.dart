@@ -1874,7 +1874,7 @@ class _GroupScreenState extends State<GroupScreen>
                       children: <Widget>[
                         _GroupStat(
                           icon: LucideIcons.flame,
-                          value: '${widget.group.streak}',
+                          value: '${widget.group.streak ?? '—'}',
                           label: l10n.groupStreak,
                         ),
                         const SizedBox(width: 9),

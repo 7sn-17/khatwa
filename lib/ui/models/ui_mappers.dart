@@ -85,14 +85,16 @@ String _surahName(MushafRepository mushaf, int page) {
 /// Maps a real group to the design's group tile.
 ///
 /// [memberCount] and [doneCount] come from `groupsTodayProvider` (one call for
-/// the whole card); [streak] and [pictureUrl] are optional because a `Group`
-/// row carries neither. The gradient and icon are derived from [UiGroup.id], so
-/// a group keeps the same look on every launch.
+/// the whole card). The streak is the group's own — it rides along with the
+/// `groups` row the app already fetches, so it costs no extra read — and null
+/// when the server did not return it, which the card draws as nothing.
+/// [pictureUrl] is optional; a `Group` row carries no picture yet. The gradient
+/// and icon are derived from the id, so a group keeps the same look on every
+/// launch.
 UiGroup uiGroup({
   required Group group,
   required int memberCount,
   required int doneCount,
-  int streak = 0,
   String? pictureUrl,
 }) {
   final (color, colorEnd) = _gradient(group.id);
@@ -106,7 +108,7 @@ UiGroup uiGroup({
     color: color,
     colorEnd: colorEnd,
     doneCount: doneCount,
-    streak: streak,
+    streak: group.groupStreak,
     pictureUrl: pictureUrl,
     inviteCode: group.inviteCode,
     currentPage: group.currentGroupPage,
@@ -154,14 +156,12 @@ TodayWirdView uiTodayWird({
   required String? currentUserId,
   int memberCount = 0,
   int doneCount = 0,
-  int streak = 0,
   String? pictureUrl,
 }) {
   final ui = uiGroup(
     group: group,
     memberCount: memberCount,
     doneCount: doneCount,
-    streak: streak,
     pictureUrl: pictureUrl,
   );
   final fallback = group.currentGroupPage;

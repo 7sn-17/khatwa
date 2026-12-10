@@ -15,7 +15,7 @@ class GroupRepository {
   // Explicit columns only — no `SELECT *` (PRD §3.2).
   static const _groupColumns =
       'id, name, type, invite_code, join_policy, pages_per_day, '
-      'current_group_page, admin_id, status';
+      'current_group_page, admin_id, status, group_streak';
 
   /// The signed-in user's active groups.
   Future<List<Group>> fetchMyGroups() async {

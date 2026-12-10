@@ -42,7 +42,7 @@ class UiGroup {
     required this.color,
     this.colorEnd = const Color(0xFF0A3A33),
     this.doneCount = 0,
-    this.streak = 0,
+    this.streak,
     this.pictureUrl,
     this.inviteCode = '482913',
     this.currentPage = 1,
@@ -61,9 +61,12 @@ class UiGroup {
   final Color color;
   final Color colorEnd;
 
-  /// Members who finished today's wird, and the group streak.
+  /// Members who finished today's wird.
   final int doneCount;
-  final int streak;
+
+  /// The group's streak in days, or null when it was not available. Null makes
+  /// the card draw nothing for it, instead of a 0 that nothing measured.
+  final int? streak;
   final String? pictureUrl;
   final String inviteCode;
   final int currentPage;

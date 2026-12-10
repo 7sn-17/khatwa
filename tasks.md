@@ -129,6 +129,25 @@ releases (the 1.2.0+27 baseline, now 1.2.2+29). Stage B starts below.
   > bid badges and the pointer move — plus the freeze chip. Both are Stage B.2
   > and are deliberately invisible until then rather than fed invented numbers
   > (the `bids` table has no read RPC yet by design).
+  >
+  > **The group streak on the cards (2026-12-10).** It was the one number the
+  > tiles could not show, and the reason was the schema: `streaks` carried both
+  > streaks on one row per member, so the group-level value was copied onto
+  > every member's row — a member who joined after the last recompute kept a
+  > stale `0`, and `group_day_view` joined that table once per member to read a
+  > single group-wide number. It now lives on `groups.group_streak` (with
+  > `last_group_success_date`, which was written and never read), written only
+  > by `recompute_streaks`; `streaks` keeps personal data only. The app reads it
+  > with the group list it already fetches, so the card costs **exactly what it
+  > did before** — no extra query, no extra row — and the old per-member copy
+  > that could read `0` is gone rather than worked around. Write cost fell
+  > (the group's member rows are written once instead of twice, plus one group
+  > row) and `group_day_view` lost a per-member join. Freeze/broken/new rules
+  > are unchanged: the counter still counts successful days after the last
+  > break, so a freeze day adds nothing and breaks nothing. Pinned by
+  > `supabase/tests/stage_b_group_streak.sql` (10 checks, all true on the live
+  > project) and a Dart unit test for the null-means-nothing rule.
+  > See `supabase/README.md` → *The group streak has one home*.
 - [x] Wire finish / undo: `complete_wird` (idempotent, one press, trust-based) and same-day `undo_wird` (before midnight only); offline finish is saved locally and syncs with the real finish time.
   > Done with the Today wiring above. `TodayWird.complete()` sends a fresh
   > idempotency key (pressing twice, or syncing the same finish twice, counts

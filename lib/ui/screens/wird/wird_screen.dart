@@ -690,13 +690,6 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
       final week = ref.watch(weekSummaryProvider(current.id)).value ?? const [];
       final account = ref.watch(accountUserProvider);
       final counts = countsById[current.id];
-      var groupStreak = 0;
-      for (final member in members) {
-        if (account != null && member.userId == account.id) {
-          groupStreak = member.groupStreak;
-          break;
-        }
-      }
       built = uiTodayWird(
         group: current,
         wird: wird.value,
@@ -706,7 +699,6 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
         currentUserId: account?.id,
         memberCount: counts?.memberCount ?? 0,
         doneCount: counts?.doneCount ?? 0,
-        streak: groupStreak,
       );
       _currentId = current.id;
     } else if (widget.initialGroups != null && _groups.isNotEmpty) {
@@ -4151,8 +4143,14 @@ class _GroupRowState extends State<_GroupRow> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '${l10n.pagesPerDayShort(group.pagesPerDay)} · '
-                      '${l10n.streakDays(group.streak)}',
+                      <String>[
+                        l10n.pagesPerDayShort(group.pagesPerDay),
+                        // The group's own streak, read with the group row.
+                        // When the server did not send it the line stops at
+                        // the pages instead of printing a 0 nobody measured.
+                        if (group.streak case final streak?)
+                          l10n.streakDays(streak),
+                      ].join(' · '),
                       style: TextStyle(
                         fontSize: 13,
                         color: muted,

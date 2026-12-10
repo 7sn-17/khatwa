@@ -32,6 +32,10 @@ abstract class Group with _$Group {
     // Defaults to `approval` only as a decode fallback; every server row
     // carries the real `join_policy`.
     @Default(JoinPolicy.approval) JoinPolicy joinPolicy,
+    // The group's streak: successful days since the last break, maintained by
+    // `recompute_streaks` on the group row. Null only when the column was not
+    // returned, so the card can show nothing rather than a made-up 0.
+    int? groupStreak,
   }) = _Group;
 
   const Group._();

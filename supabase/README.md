@@ -68,6 +68,36 @@ oldest first, with the member's own history — a completed two-page day showing
 rule), and today correctly `pending` — and `my_groups_today` returned that
 member's group with the same picture (`member_count = 1, done_count = 0`).
 
+### The group streak has one home (`groups.group_streak`)
+
+`streaks` used to carry **both** streaks on one row per member, so the
+group-level number was copied onto every member's row and rewritten for all of
+them on every recompute. Two consequences: a member who joined after the last
+recompute kept the column default `0` (so reading "the group streak" from that
+table needed `max()` to stay honest), and `group_day_view` joined `streaks` once
+per member to read a single group-wide value.
+
+It now lives on the group row — `groups.group_streak`, with
+`last_group_success_date` (which was written and never read) — and only
+`recompute_streaks` writes it. `streaks` keeps personal data only.
+
+- **Write:** the group's member rows are written once per recompute instead of
+  twice, plus one group row — fewer row versions, not more.
+- **Read:** `group_day_view` lost its per-member `streaks` join.
+- **Read, in the app:** the Today card reads the streak from the `groups` row it
+  already fetches with the group list, so the card costs exactly what it did
+  before. `my_groups_today` is untouched.
+- **One writer, one value:** the card and the group screen cannot disagree, and
+  there is no stale per-member copy left to be honest about.
+
+Verification: `tests/stage_b_group_streak.sql` — the four outcomes plus the trap
+the old design had. Run against the live project on 2026-12-10, all ten checks
+`ok = true`: a new group reads a real `0` · three successes read `3` · a frozen
+day stays `3` · a break returns `0` · only days after the break count (`2`) · a
+member who joined after the recompute reads `2`, not a stale `0` · the card and
+the group screen read one number · `streaks.group_streak` is gone ·
+`groups.group_streak` exists.
+
 ## Phase 6b — the daily backlog
 
 A member's wird ends where the group's portion for that day ends:
@@ -378,6 +408,7 @@ require every row to have `ok = true`:
 | `tests/phase_1_5_backup_roundtrip.sql` | a restore smoke test of the core tables |
 | `tests/phase_1_7_robustness.sql` | the limit counts, the empty-day pointer, the distribution watermark, the post-queue pause and the pinned search paths |
 | `tests/phase_1_8_trust_surface.sql` | the grants, the default privileges, the dropped policies, and a real member/non-member RLS check run as `authenticated` |
+| `tests/stage_b_group_streak.sql` | the group streak: a new group, a building streak, a frozen day, a break, only-days-after-the-break, the new-member trap and the schema split (`groups.group_streak` only) |
 
 The scripts are self-cleaning: they create throwaway users/groups, exercise the
 paths, and remove everything they made.

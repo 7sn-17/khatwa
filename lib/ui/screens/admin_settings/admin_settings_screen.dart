@@ -1464,7 +1464,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                         ),
                         const SizedBox(width: 7),
                         _HeroStat(
-                          value: '${widget.group.streak}',
+                          value: '${widget.group.streak ?? '—'}',
                           label: l10n.streakDaysLabel,
                         ),
                         const SizedBox(width: 7),

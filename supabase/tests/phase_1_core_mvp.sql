@@ -294,7 +294,7 @@ begin
           res.broken, 'broken');
 
   perform public.recompute_streaks(gD);
-  select group_streak into n from public.streaks where group_id = gD and user_id = ub;
+  select group_streak into n from public.groups where id = gD;
   select personal_streak into ptr from public.streaks where group_id = gD and user_id = ub;
   insert into t_check (name, ok, detail)
   values ('1.4 the group streak is 0 after the break', n = 0, 'group_streak=' || n);
