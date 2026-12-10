@@ -551,6 +551,8 @@
   "appearance": "المظهر",
   "dayMode": "الوضع النهاري",
   "nightMode": "الوضع الليلي",
+  "reduceEffects": "تقليل التأثيرات",
+  "reduceEffectsSub": "إيقاف الضبابية خلف النوافذ للمعالجات الضعيفة",
   "activitySection": "نشاطي",
   "myStatisticsSub": "صفحاتك وثباتك وختماتك",
   "alertsSection": "التنبيهات",

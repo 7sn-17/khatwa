@@ -1716,6 +1716,31 @@ class _GroupScreenState extends State<GroupScreen>
     );
   }
 
+  /// Ranking-tab tap: a READ-ONLY member profile.
+  ///
+  /// Same visual language as [_openMemberSheet] (grab handle,
+  /// avatar, name, stats, info box) but with NO action at all —
+  /// no encourage / finish / report / block, nothing tappable.
+  /// It only reports the member's ranking numbers and the group
+  /// name, and is dismissed by dragging down or tapping outside.
+  void _openReadOnlyProfile(UiRankingEntry entry) {
+    unawaited(
+      showKhatwaModalBottomSheet<void>(
+        context: context,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+        ),
+        builder: (_) => _ReadOnlyProfileSheet(
+          entry: entry,
+          groupName: widget.group.name,
+          roleLabel: entry.isCurrentUser && _isAdmin
+              ? l10n.supervisorRole
+              : l10n.memberRole,
+        ),
+      ),
+    );
+  }
+
   /// Report form (bottom sheet): the reported member's name is
   /// shown as context ("الإبلاغ عن {name}") — it is never asked
   /// for, because the reporter already tapped that member. Only
@@ -1988,7 +2013,7 @@ class _GroupScreenState extends State<GroupScreen>
                           entries: _rankedEntries,
                           isAdmin: _isAdmin,
                           rankVisible: _rankVisible,
-                          onMemberTap: _openMemberSheet,
+                          onMemberTap: _openReadOnlyProfile,
                         ),
                       ],
                     ),
@@ -5017,7 +5042,7 @@ class _MemberRow extends StatelessWidget {
                                 // old 55px badge pushed the status
                                 // line a whole empty line down).
                                 const SizedBox(width: 1),
-                                KhatwaBidBadge(
+                                _BidBadge(
                                   entry: UiRankingEntry(
                                     rank: 0,
                                     member: member,
@@ -5025,8 +5050,6 @@ class _MemberRow extends StatelessWidget {
                                     pagesRead: 0,
                                     isCurrentUser: isMe,
                                   ),
-                                  small: false,
-                                  tight: true,
                                 ),
                               ],
                             ],
@@ -5104,6 +5127,156 @@ class _MemberRow extends StatelessWidget {
   }
 }
 
+/// The bid ("مزايدة") badge shared by the Members and Ranking
+/// rows — one widget, so the two lists can never drift apart.
+///
+/// Both call sites use the Ranking reference configuration:
+/// [KhatwaBidBadge] in name-line tight mode with
+/// [KhatwaBidBadge.moderate] (13px text / 15px icons).
+class _BidBadge extends StatelessWidget {
+  const _BidBadge({required this.entry});
+
+  /// The ranking entry whose member carries the bid.
+  final UiRankingEntry entry;
+
+  @override
+  Widget build(BuildContext context) {
+    return KhatwaBidBadge(
+      entry: entry,
+      small: false,
+      tight: true,
+      moderate: true,
+    );
+  }
+}
+
+/// Read-only member profile opened by tapping a Ranking row.
+///
+/// Purely informational: avatar, name, ranking numbers (position,
+/// points, streak) and the group name. It has NO button and
+/// nothing tappable — no encourage / finish / report / block — and
+/// is dismissed by dragging down or tapping outside.
+class _ReadOnlyProfileSheet extends StatelessWidget {
+  const _ReadOnlyProfileSheet({
+    required this.entry,
+    required this.groupName,
+    required this.roleLabel,
+  });
+
+  /// The ranking entry shown (position, points, streak).
+  final UiRankingEntry entry;
+
+  /// The group the member is being viewed in.
+  final String groupName;
+
+  /// "مشرف" / "عضو" for the sub-line.
+  final String roleLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final member = entry.member;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
+    final line = isDark ? KhatwaColors.darkLine : KhatwaColors.lightLine;
+    return SafeArea(
+      child: SingleChildScrollView(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              _GrabHandle(),
+              const SizedBox(height: 12),
+              CircleAvatar(
+                radius: 31,
+                backgroundColor: member.color,
+                child: Text(
+                  member.name.characters.first,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 27,
+                    fontWeight: FontWeight.w700,
+                    fontFamily: AppTheme.fontFamily,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                entry.isCurrentUser
+                    ? '${member.name} ${l10n.youInParens}'
+                    : member.name,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w800,
+                  fontFamily: AppTheme.fontFamily,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                // Reuses the member-sheet sub-line: role + group
+                // name + wird status — no new strings.
+                l10n.memberSheetSub(
+                  groupName,
+                  roleLabel,
+                  member.status == MemberStatus.finished
+                      ? l10n.finishedToday
+                      : l10n.notFinishedWirdToday,
+                ),
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: muted,
+                  fontFamily: AppTheme.fontFamily,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: <Widget>[
+                  StatBlock(value: '${entry.rank}', label: l10n.ranking),
+                  StatBlock(value: '${entry.points}', label: l10n.points),
+                  StatBlock(value: '${member.streak}', label: l10n.streak),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 15,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: isDark ? KhatwaColors.darkCard : Colors.white,
+                  border: Border.all(color: line),
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: Column(
+                  children: <Widget>[
+                    _CalcRow(
+                      label: l10n.wirdStatusLabel,
+                      value: member.status == MemberStatus.finished
+                          ? l10n.wirdDoneStatus
+                          : l10n.wirdPendingStatus,
+                    ),
+                    _CalcRow(
+                      label: l10n.lastActivityLabel,
+                      value: member.status == MemberStatus.finished
+                          ? l10n.finishedAtLabel(member.finishedAt ?? '')
+                          : l10n.notFinishedToday,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Group ranking tab: the HTML group-detail ranking rows.
 ///
 /// A header (trophy tile + "ترتيب المجموعة اليوم" + your rank
@@ -5120,7 +5293,7 @@ class _MemberRow extends StatelessWidget {
 ///   chip with a gold flame.
 /// * "أنت" chip next to the name (gold on the first-place card).
 /// No points shown, no explanation text, no progress bar.
-/// Tapping a row opens the member sheet.
+/// Tapping a row opens a READ-ONLY profile sheet (no actions).
 /// NO shadow on any row, and none on the first-place card:
 /// HTML `.grank2` has 0 2 10 on every row and 0 14 30
 /// rgba(7,66,51,.28) on the first-place card, but that shadow
@@ -5147,7 +5320,7 @@ class _RankingTab extends StatelessWidget {
   /// Admin kill-switch: ranking hidden → no rows at all, just the
   /// admin's note (the tab button is hidden too, see build()).
   final bool rankVisible;
-  final ValueChanged<UiMember> onMemberTap;
+  final ValueChanged<UiRankingEntry> onMemberTap;
 
   @override
   Widget build(BuildContext context) {
@@ -5183,7 +5356,7 @@ class _RankingTab extends StatelessWidget {
             child: _GroupRankRow(
               entry: entry,
               isAdmin: isAdmin,
-              onTap: () => onMemberTap(entry.member),
+              onTap: () => onMemberTap(entry),
             ),
           ),
       ],
@@ -5441,15 +5614,8 @@ class _GroupRankRow extends StatelessWidget {
                     // NO gap: the badge touches the name (or the
                     // "مشرف" chip) directly — the user said it
                     // still looked detached with even a 1px gap.
-                    // Moderate size (2026-12-09): the tight badge
-                    // was 21/22px text, bigger than the 16px
-                    // ranking name — now 13px, balanced with it.
-                    KhatwaBidBadge(
-                      entry: entry,
-                      small: false,
-                      tight: true,
-                      moderate: true,
-                    ),
+                    // Same shared [_BidBadge] as the Members row.
+                    _BidBadge(entry: entry),
                   ],
                   if (isMe) ...<Widget>[
                     const SizedBox(width: 6),

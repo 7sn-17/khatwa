@@ -110,6 +110,7 @@ class AboutScreen extends StatelessWidget {
                   borderRadius: BorderRadius.circular(26),
                   child: Stack(
                     clipBehavior: Clip.none,
+                    alignment: Alignment.topCenter,
                     children: <Widget>[
                       // HTML `.about-hero::after`: 158px circle at
                       // top:-46px, inset-inline-end:-46px (LEFT in
@@ -148,6 +149,7 @@ class AboutScreen extends StatelessWidget {
                             const SizedBox(height: 14),
                             Text(
                               l10n.appName,
+                              textAlign: TextAlign.center,
                               style: const TextStyle(
                                 fontSize: 30,
                                 fontWeight: FontWeight.w800,
@@ -159,6 +161,7 @@ class AboutScreen extends StatelessWidget {
                             const SizedBox(height: 3),
                             Text(
                               l10n.appTagline,
+                              textAlign: TextAlign.center,
                               style: const TextStyle(
                                 fontSize: 14.5,
                                 fontWeight: FontWeight.w700,

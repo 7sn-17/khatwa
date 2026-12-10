@@ -250,32 +250,10 @@ class _MushafScreenState extends State<MushafScreen>
                   _Entrance(
                     animation: _entrance,
                     interval: const Interval(0.3, 0.8),
-                    child: Row(
-                      children: <Widget>[
-                        Expanded(
-                          child: _QuickTool(
-                            icon: LucideIcons.bookmark,
-                            label: l10n.marks,
-                            onTap: _showBookmarksSheet,
-                          ),
-                        ),
-                        const SizedBox(width: 9),
-                        Expanded(
-                          child: _QuickTool(
-                            icon: LucideIcons.clock,
-                            label: l10n.lastReading,
-                            onTap: () => _openPage(_currentPage),
-                          ),
-                        ),
-                        const SizedBox(width: 9),
-                        Expanded(
-                          child: _QuickTool(
-                            icon: LucideIcons.search,
-                            label: l10n.specificPage,
-                            onTap: _showGoToSheet,
-                          ),
-                        ),
-                      ],
+                    child: _QuickToolsBar(
+                      onBookmark: _showBookmarksSheet,
+                      onLastReading: () => _openPage(_currentPage),
+                      onSpecificPage: _showGoToSheet,
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -1294,8 +1272,75 @@ class _AjzaButton extends StatelessWidget {
   }
 }
 
-class _QuickTool extends StatelessWidget {
-  const _QuickTool({
+/// The three quick actions (العلامات / آخر قراءة / صفحة محددة) drawn
+/// as ONE rounded container split into three equal-width segments,
+/// joined edge-to-edge with thin 1px separators between them.
+/// Only the outer container is rounded; each segment shares the
+/// container's colour and has no border or radius of its own.
+class _QuickToolsBar extends StatelessWidget {
+  const _QuickToolsBar({
+    required this.onBookmark,
+    required this.onLastReading,
+    required this.onSpecificPage,
+  });
+
+  final VoidCallback onBookmark;
+  final VoidCallback onLastReading;
+  final VoidCallback onSpecificPage;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final line = isDark ? KhatwaColors.darkLine : KhatwaColors.lightLine;
+    return Container(
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        border: Border.all(color: line),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      // Clips the segments (and their ripples) to the rounded
+      // container; the segments themselves stay rectangular.
+      clipBehavior: Clip.antiAlias,
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Expanded(
+              child: _QuickToolSegment(
+                icon: LucideIcons.bookmark,
+                label: l10n.marks,
+                onTap: onBookmark,
+              ),
+            ),
+            _QuickSeparator(color: line),
+            Expanded(
+              child: _QuickToolSegment(
+                icon: LucideIcons.clock,
+                label: l10n.lastReading,
+                onTap: onLastReading,
+              ),
+            ),
+            _QuickSeparator(color: line),
+            Expanded(
+              child: _QuickToolSegment(
+                icon: LucideIcons.search,
+                label: l10n.specificPage,
+                onTap: onSpecificPage,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One segment of the joined [_QuickToolsBar]: icon over label,
+/// tappable with the shared press/ripple feedback. It has no
+/// border or radius of its own — the bar supplies both.
+class _QuickToolSegment extends StatelessWidget {
+  const _QuickToolSegment({
     required this.icon,
     required this.label,
     required this.onTap,
@@ -1309,29 +1354,19 @@ class _QuickTool extends StatelessWidget {
   Widget build(BuildContext context) {
     return _Pressable(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(18),
+      // The segment is rectangular; only the bar is rounded, so
+      // the ripple stays inside its own segment and never spills
+      // over the separators.
+      borderRadius: BorderRadius.zero,
       scale: 0.96, // HTML .mtool:active{transform:scale(.96)}
       child: Container(
         constraints: const BoxConstraints(minHeight: 72),
-        decoration: BoxDecoration(
-          color: Theme.of(context).cardColor,
-          border: Border.all(
-            color: Theme.of(context).brightness == Brightness.dark
-                ? KhatwaColors.darkLine
-                : KhatwaColors.lightLine,
-          ),
-          borderRadius: BorderRadius.circular(18),
-        ),
+        alignment: Alignment.center,
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: <Widget>[
-            Icon(
-              icon,
-              size: 22,
-              color: Theme.of(context).brightness == Brightness.dark
-                  ? KhatwaColors.emeraldDark
-                  : KhatwaColors.emerald,
-            ),
+            Icon(icon, size: 22, color: _emeraldFor(context)),
             const SizedBox(height: 6),
             Text(
               label,
@@ -1346,6 +1381,17 @@ class _QuickTool extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Thin 1px separator drawn between two segments of the joined
+/// quick-actions bar.
+class _QuickSeparator extends StatelessWidget {
+  const _QuickSeparator({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(width: 1, color: color);
 }
 
 class _SurahHead extends StatelessWidget {
@@ -1475,6 +1521,12 @@ class _ToggleButton extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           customBorder: const StadiumBorder(),
+          // Emerald ripple in the segment, clipped to its stadium
+          // shape. The ink paints under the icon on the Material,
+          // so it never covers the icon or the selected-state
+          // colour.
+          splashColor: KhatwaColors.emerald.withValues(alpha: 0.18),
+          highlightColor: KhatwaColors.emerald.withValues(alpha: 0.18),
           child: Center(
             child: Icon(
               icon,

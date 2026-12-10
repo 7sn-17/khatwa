@@ -674,6 +674,8 @@
   "appearance": "المظهر",
   "dayMode": "الوضع النهاري",
   "nightMode": "الوضع الليلي",
+  "reduceEffects": "Reduce effects",
+  "reduceEffectsSub": "Turn off the blur behind windows for slower devices",
   "activitySection": "نشاطي",
   "myStatisticsSub": "صفحاتك وثباتك وختماتك",
   "alertsSection": "التنبيهات",

@@ -6,6 +6,7 @@ import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/features/updates/application/installed_app.dart';
 import 'package:khatwa/features/updates/application/update_controller.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
+import 'package:khatwa/logic/providers/effects_controller.dart';
 import 'package:khatwa/ui/placeholder/placeholder_data.dart';
 import 'package:khatwa/ui/screens/about/about_screen.dart';
 import 'package:khatwa/ui/screens/statistics/statistics_screen.dart';
@@ -262,38 +263,182 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   Future<void> _checkForUpdates() =>
       ref.read(updateControllerProvider.notifier).check(force: true);
 
+  /// Opens the name-edit dialog in Khatwa's own design language (a
+  /// centred rounded card, not the plain Material [AlertDialog]) and
+  /// applies the trimmed, non-empty result through the local
+  /// setState path. Dismissible by the barrier and by Cancel.
   Future<void> _editName() async {
     final l10n = AppLocalizations.of(context);
     final controller = TextEditingController(text: _displayName);
-    final result = await showDialog<String>(
+    final result = await showGeneralDialog<String>(
       context: context,
-      builder: (context) {
-        return AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          title: Text(l10n.edit),
-          content: TextField(
-            controller: controller,
-            decoration: InputDecoration(
-              labelText: l10n.displayName,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
+      barrierDismissible: true,
+      barrierLabel: l10n.cancel,
+      barrierColor: Colors.transparent,
+      transitionDuration: const Duration(milliseconds: 380),
+      pageBuilder: (context, animation, secondaryAnimation) {
+        final isDark = Theme.of(context).brightness == Brightness.dark;
+        final card = isDark ? KhatwaColors.darkCard : KhatwaColors.lightCard;
+        final ink = isDark ? KhatwaColors.darkInk : KhatwaColors.lightInk;
+        final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
+        final soft = isDark ? KhatwaColors.darkSoft : KhatwaColors.lightSoft;
+        final accent = isDark ? KhatwaColors.emeraldDark : KhatwaColors.emerald;
+        return Material(
+          type: MaterialType.transparency,
+          child: Stack(
+            children: <Widget>[
+              Positioned.fill(
+                child: ColoredBox(
+                  color: isDark
+                      ? const Color(0x9905140F)
+                      : const Color(0xB305140F),
+                ),
               ),
+              Center(
+                child: Container(
+                  margin: const EdgeInsets.symmetric(horizontal: 22),
+                  padding: const EdgeInsets.fromLTRB(22, 24, 22, 20),
+                  decoration: BoxDecoration(
+                    color: card,
+                    borderRadius: BorderRadius.circular(26),
+                    boxShadow: const <BoxShadow>[
+                      BoxShadow(
+                        color: Color(0x6105140F),
+                        blurRadius: 70,
+                        offset: Offset(0, 30),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Text(
+                        l10n.edit,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.w700,
+                          color: ink,
+                          fontFamily: AppTheme.fontFamily,
+                          decoration: TextDecoration.none,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      TextField(
+                        controller: controller,
+                        autofocus: true,
+                        textAlign: TextAlign.center,
+                        cursorColor: accent,
+                        textInputAction: TextInputAction.done,
+                        onSubmitted: (value) =>
+                            Navigator.of(context).pop(value.trim()),
+                        style: TextStyle(
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w600,
+                          color: ink,
+                          fontFamily: AppTheme.fontFamily,
+                        ),
+                        decoration: InputDecoration(
+                          hintText: l10n.displayName,
+                          hintStyle: TextStyle(
+                            color: muted,
+                            fontFamily: AppTheme.fontFamily,
+                          ),
+                          filled: true,
+                          fillColor: soft,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 14,
+                          ),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(15),
+                            borderSide: BorderSide.none,
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(15),
+                            borderSide: BorderSide.none,
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(15),
+                            borderSide: BorderSide(color: accent, width: 1.5),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                      Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: SizedBox(
+                              height: 54,
+                              child: TextButton(
+                                onPressed: () => Navigator.of(context).pop(),
+                                style: TextButton.styleFrom(
+                                  backgroundColor: soft,
+                                  foregroundColor: ink,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(16),
+                                  ),
+                                  textStyle: const TextStyle(
+                                    fontSize: 15.5,
+                                    fontWeight: FontWeight.w700,
+                                    fontFamily: AppTheme.fontFamily,
+                                  ),
+                                ),
+                                child: Text(l10n.cancel),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 9),
+                          Expanded(
+                            child: SizedBox(
+                              height: 54,
+                              child: ElevatedButton(
+                                onPressed: () =>
+                                    Navigator.of(context)
+                                        .pop(controller.text.trim()),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: accent,
+                                  foregroundColor: isDark
+                                      ? const Color(0xFF07332B)
+                                      : Colors.white,
+                                  elevation: 0,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(16),
+                                  ),
+                                  textStyle: const TextStyle(
+                                    fontSize: 15.5,
+                                    fontWeight: FontWeight.w700,
+                                    fontFamily: AppTheme.fontFamily,
+                                  ),
+                                ),
+                                child: Text(l10n.save),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+      transitionBuilder: (context, animation, secondaryAnimation, child) {
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: const Cubic(0.3, 1.25, 0.4, 1),
+        );
+        return FadeTransition(
+          opacity: curved,
+          child: Transform.translate(
+            offset: Offset(0, 18 * (1 - curved.value)),
+            child: Transform.scale(
+              scale: 0.92 + 0.08 * curved.value,
+              child: child,
             ),
           ),
-          actionsAlignment: MainAxisAlignment.center,
-          actions: <Widget>[
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: Text(l10n.cancel),
-            ),
-            ElevatedButton(
-              onPressed: () =>
-                  Navigator.of(context).pop(controller.text.trim()),
-              child: Text(l10n.save),
-            ),
-          ],
         );
       },
     );
@@ -952,41 +1097,103 @@ class _AppearanceCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(18),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      child: Row(
+      child: Column(
         children: <Widget>[
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  l10n.appearance,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: ink,
-                    fontFamily: AppTheme.fontFamily,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                ValueListenableBuilder<ThemeMode>(
-                  valueListenable: themeNotifier,
-                  builder: (context, mode, _) {
-                    return Text(
-                      mode == ThemeMode.dark ? l10n.nightMode : l10n.dayMode,
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      l10n.appearance,
                       style: TextStyle(
-                        fontSize: 12,
-                        color: muted,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: ink,
                         fontFamily: AppTheme.fontFamily,
                       ),
-                    );
-                  },
+                    ),
+                    const SizedBox(height: 2),
+                    ValueListenableBuilder<ThemeMode>(
+                      valueListenable: themeNotifier,
+                      builder: (context, mode, _) {
+                        return Text(
+                          mode == ThemeMode.dark
+                              ? l10n.nightMode
+                              : l10n.dayMode,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: muted,
+                            fontFamily: AppTheme.fontFamily,
+                          ),
+                        );
+                      },
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+              _ThemeSwitch(themeNotifier: themeNotifier),
+            ],
           ),
-          _ThemeSwitch(themeNotifier: themeNotifier),
+          Divider(height: 1, color: line),
+          const _ReduceEffectsRow(),
         ],
       ),
+    );
+  }
+}
+
+/// Reduce-effects row inside the appearance card: a title and
+/// subtitle with a [Switch] that turns the soft backdrop blur off
+/// for slower devices. Watches [blurEffectsProvider] directly, so
+/// only this row rebuilds when the preference changes.
+class _ReduceEffectsRow extends ConsumerWidget {
+  const _ReduceEffectsRow();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final ink = isDark ? KhatwaColors.darkInk : KhatwaColors.lightInk;
+    final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
+    final l10n = AppLocalizations.of(context);
+    // The provider tracks whether the blur is DRAWN; the row's switch
+    // means "reduce effects", so its value is the inverse.
+    final blurOn = ref.watch(blurEffectsProvider);
+    return Row(
+      children: <Widget>[
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                l10n.reduceEffects,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: ink,
+                  fontFamily: AppTheme.fontFamily,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                l10n.reduceEffectsSub,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: muted,
+                  fontFamily: AppTheme.fontFamily,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 10),
+        Switch(
+          value: !blurOn,
+          onChanged: (value) =>
+              unawaited(ref.read(blurEffectsProvider.notifier).set(!value)),
+        ),
+      ],
     );
   }
 }

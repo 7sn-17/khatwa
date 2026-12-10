@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:khatwa/core/constants/app_constants.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
+import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/ui/placeholder/placeholder_data.dart';
 import 'package:khatwa/ui/screens/create_group/create_group_screen.dart';
@@ -3756,6 +3757,48 @@ class _DashedCirclePainter extends CustomPainter {
       oldDelegate.color != color;
 }
 
+/// Wraps a tappable child with the standard press-scale feedback
+/// ([KhatwaMotion.pressScaleStrip]) so a tap is felt at once.
+///
+/// It only tracks the press and never owns the tap: the child keeps
+/// its own gesture handling (the row's `onTap`), so navigation is
+/// untouched. The wrapper's own tap recogniser loses the gesture
+/// arena to the child and merely resets its scale on release or on
+/// cancel — including when a scroll drag wins, so it never sticks.
+class _PressableCard extends StatefulWidget {
+  const _PressableCard({required this.child});
+
+  /// The tappable content whose press is animated.
+  final Widget child;
+
+  @override
+  State<_PressableCard> createState() => _PressableCardState();
+}
+
+class _PressableCardState extends State<_PressableCard> {
+  /// The child is currently held down.
+  bool _pressed = false;
+
+  void _setPressed(bool value) {
+    if (_pressed != value) setState(() => _pressed = value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTapDown: (_) => _setPressed(true),
+      onTapUp: (_) => _setPressed(false),
+      onTapCancel: () => _setPressed(false),
+      child: AnimatedScale(
+        scale: _pressed ? KhatwaMotion.pressScaleStrip : 1,
+        duration: KhatwaMotion.press,
+        curve: Curves.easeOut,
+        child: widget.child,
+      ),
+    );
+  }
+}
+
 /// "مجموعاتي" card: white card, 34px gradient tiles, name +
 /// meta, gold "5/8 أنهوا" tag (soft emerald when all done),
 /// hairline dividers, light-fade press only.
@@ -3785,7 +3828,9 @@ class _GroupsCard extends StatelessWidget {
         children: <Widget>[
           for (int i = 0; i < groups.length; i++) ...<Widget>[
             if (i > 0) Divider(height: 1, thickness: 1, color: line),
-            _GroupRow(group: groups[i], onTap: () => onTap(groups[i])),
+            _PressableCard(
+              child: _GroupRow(group: groups[i], onTap: () => onTap(groups[i])),
+            ),
           ],
         ],
       ),
