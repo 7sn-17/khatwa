@@ -129,7 +129,14 @@ releases (the 1.2.0+27 baseline, now 1.2.2+29). Stage B starts below.
   > bid badges and the pointer move — plus the freeze chip. Both are Stage B.2
   > and are deliberately invisible until then rather than fed invented numbers
   > (the `bids` table has no read RPC yet by design).
-- [ ] Wire finish / undo: `complete_wird` (idempotent, one press, trust-based) and same-day `undo_wird` (before midnight only); offline finish is saved locally and syncs with the real finish time.
+- [x] Wire finish / undo: `complete_wird` (idempotent, one press, trust-based) and same-day `undo_wird` (before midnight only); offline finish is saved locally and syncs with the real finish time.
+  > Done with the Today wiring above. `TodayWird.complete()` sends a fresh
+  > idempotency key (pressing twice, or syncing the same finish twice, counts
+  > once); `undo()` is the same-day cancel the server allows before midnight
+  > only. A finish made with no connection lands in `PendingWirdStore` with its
+  > real `clientTime` and is pushed on the next load — the server still decides
+  > the day, so a changed phone clock cannot cheat — and the screen shows the
+  > queued state («سيُزامَن») instead of claiming the server confirmed it.
 - [ ] Wire the Groups tab to the real groups list (create / join-by-code / discover public groups); group rows open the real group screen; press effect stays a light fade.
 - [ ] Wire the Group screen (Wird / Members / Ranking tabs): group day view (`group_day_view`, cache-first, 2-second coalesced refresh after Realtime events), member list with real completion state / points / streak, member detail sheet, khatmah progress ring + Juz bar.
 - [ ] Wire the empty state (user in no group): create / join / discover actions work; general ranking is still visible.
