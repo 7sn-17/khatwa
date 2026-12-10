@@ -250,6 +250,26 @@ releases (the 1.2.0+27 baseline, now 1.2.2+29). Stage B starts below.
   > here is everything else on that screen: name / picture / pages / privacy
   > through their real RPCs, members management, and supervision.
 - [ ] Wire Group Log bottom sheet: real events (join, leave, removal, name/pages/privacy change, code regeneration, admin transfer, freeze used, streak broken, bidding) with date/time and actor; search, type filter, grouping by day, "load more".
+  > **Scoped 2026-12-10 from the live schema — the owner asked for this log to be
+  > real.** There is **no events table** today: the screen writes to a demo store.
+  > The plan:
+  >
+  > 1. `group_events` — `(id, group_id, actor_id nullable, kind, data jsonb,
+  >    created_at)` with an index on `(group_id, created_at desc)`, RLS on and no
+  >    policy (reads go through a `group_log(group, before, limit)` RPC that
+  >    checks membership, like `group_day_view`).
+  > 2. **Recorded by triggers, not by hand**, so no write path can forget an
+  >    event and the cost is one small insert per change: `group_members`
+  >    (join/leave/kick/ban/transfer), `groups` (name, pages, privacy, code,
+  >    admin), `freezes` (used), `bids` (placed/cancelled), `join_requests`
+  >    (requested/approved/rejected), and the streak break from
+  >    `recompute_streaks`. `kind` is a short enum-like text; `data` carries the
+  >    values (old → new), so the sheet renders text without a join.
+  > 3. The sheet reads one page at a time (`limit` + "load more"), filters by
+  >    `kind`, and groups by the Damascus day — never a full read.
+  >
+  > The events already exist in the demo store's vocabulary, so the copy is
+  > ready; what is missing is the table, the triggers and the read RPC.
 - [ ] Wire Profile / Settings: real profile from Google login (editable name, picture, persistent after logout/login), day/night switch, Statistics (pages read, streak, bar chart, 28-day heatmap, badges), account deletion (admin transferred first if admin).
 - [ ] Wire Login: Google sign-in works on device in under 10 seconds; test with a test account.
 - [x] Fix the known seams: `join_group_by_code` must handle the `{ok, pending}` approval response ("waiting for moderator" state); `create_group` must pass the `type` parameter; the `Group` model must carry `join_policy`.
