@@ -438,10 +438,9 @@ releases (the 1.2.0+27 baseline, now 1.2.2+29). Stage B starts below.
   > server's, with accept/reject, kick, transfer admin, and dismiss/remove/ban;
   > the invite code is minted by the server; the group screen's report form calls
   > `report_member` for real.
-  > **Removed rather than faked:** the report «تحذير» action (it needs a member
-  > push, i.e. a `send-notifications` type — the same blocker as before; the
-  > function itself now deploys and carries the two member-limit kinds, so a
-  > warning kind is a small follow-up) and the group announcement (same reason).
+  > **Removed rather than faked:** nothing — the two features that were waiting on
+  > a `send-notifications` kind are now built (see the note below), and the report
+  > «تحذير» action was replaced by the real member warning on the Members tab.
   > **Removed outright:** the Support feature (two tables, eight functions, the
   > tab, the providers, the models and the l10n) and report escalation — a report
   > stays inside its group. This is a cost reduction, not a hidden feature.
@@ -451,8 +450,36 @@ releases (the 1.2.0+27 baseline, now 1.2.2+29). Stage B starts below.
   > an optional note, or rejects with a **required** reason. Approving moves
   > `groups.max_members` at once and notifies **the group's admins only**;
   > a rejection notifies them with the reason. Members are never told either way.
-  > Verified live: 21 + 9 checks, plus the end-to-end join test (10/10 refused →
-  > approve 15 → the same join succeeds and the group reads 11/15).
+  > Each card also opens the group's earlier requests (one indexed read, only when
+  > the card is opened). Verified live: 21 + 9 checks, plus the end-to-end join
+  > test (10/10 refused → approve 15 → the same join succeeds, 11/15).
+
+- [x] Member messages: «تحذير» to one member, and «إعلان المجموعة» to all.
+  > **Done 2026-12-10.** No longer hidden — both are shipped and deployed.
+  > `warn_member(group, member, body)` writes one text (≤300, sanitised) to
+  > **exactly that member**; one field only, no hidden internal reason; the owner
+  > cannot be warned, nor a non-member, nor by anyone who is not that group's
+  > admin. `send_group_announcement(group, body)` (≤500) reaches **every current
+  > member**, at most **2 a day per group** (a third is refused). Both queue a
+  > row in `notifications_log` (`member_warning`, `group_announcement`) rendered
+  > by `send-notifications`, which is **deployed** (v10) with both kinds — nothing
+  > is queued-and-forgotten. The Members tab carries the «تحذير» action per row
+  > (never on the admin's own row, never in member mode) and the General tab
+  > carries «إرسال إعلان»; both use the "wait for the server" pattern. Verified
+  > live: 48 checks in `tests/stage_d_app_admin_security.sql`.
+
+- [x] App-admin security audit and hardening.
+  > **Done 2026-12-10.** The owner's account is the only app admin (set once from
+  > the console; `docs/SETUP.md` §10). `profiles.is_app_admin` cannot be changed
+  > by any client — the grant excludes it and a trigger refuses the write — and
+  > all six app-admin RPCs refuse a non-admin with `forbidden` on their first
+  > line. RLS is on for every table (none off), `member_limit_requests` is **not**
+  > in the Realtime publication and has no client grant, and every decision
+  > appends one row to the insert-only `app_admin_actions`. A report's read lost
+  > its app-admin bypass, and a group's own admins now read the **group's** latest
+  > request (not just their own row), which fixes a group with two admins seeing
+  > nothing while the server refused their request. See
+  > `docs/stage-d-app-admin-hardening.md` for the full findings and the cost table.
 
 ### Exit Criteria for Stage B
 

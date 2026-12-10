@@ -383,6 +383,23 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
   thing that reaches the app admin from a group is a member-limit request. The
   app-admin panel is gated on the server flag (`my_app_admin`), never on local
   state, and is one queue read + one write per decision — no Realtime, no polling.
+- **`profiles.is_app_admin` is set from the console, never from a client.** The
+  grant excludes it, and a `BEFORE UPDATE OF is_app_admin` trigger refuses the
+  change unless the statement runs as a privileged role. Every app-admin RPC
+  (`admin_member_limit_requests`, `review_member_limit_request`,
+  `admin_ban_user`, `admin_unban_user`, `admin_ban_ip`, `admin_unban_ip`) starts
+  with the `forbidden` guard — add it to any new one, and never protect a panel
+  by hiding it. Every decision appends one row to the insert-only
+  `app_admin_actions`; the trail is never updated or deleted, by anyone.
+- **A group admin has exactly two ways to write to members, and both are gated.**
+  `warn_member(group, member, body)` sends the admin's own text to **that one
+  member** (one field, no hidden reason; never the owner/admin, never across
+  groups); `send_group_announcement(group, body)` sends it to **every current
+  member**, at most **2 per Damascus day per group**. Both bodies are required
+  and sanitised server-side, both are insert-only (`warnings`,
+  `announcements`), and neither adds a job, a poll or a Realtime subscription.
+  The Admin Settings screens hide the controls for members, but the server is
+  what refuses them.
 - **Server `Asia/Damascus` time is the only time authority** (`AppConstants.timeZone`)
   — never the device clock. Exactly two jobs/day: 06:00 (wird) and 00:00
   (streaks/points).

@@ -329,7 +329,7 @@ begin
   execute 'reset role';
   insert into t_check (name, ok, detail)
   values ('7.1 only the app admin may ban accounts',
-          b and raised = 'not_app_admin' and x = 0,
+          b and raised = 'forbidden' and x = 0,
           'adm=' || b || ' err=' || coalesce(raised, '-') || ' mine=' || x);
 
   perform set_config('request.jwt.claims',

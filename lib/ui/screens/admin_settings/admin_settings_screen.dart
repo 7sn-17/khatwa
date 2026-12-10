@@ -202,9 +202,6 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
   }
 
   /// Whether a roster row holds the admin role (from the server's answer).
-  bool _isAdminMember(UiMember member) =>
-      _members.any((m) => m.id == member.id) && member.isCurrentUser;
-
   int get _memberCount => widget.group.memberCount;
 
   /// Member mode (HTML `member-mode`): the same screen, read-only. It is the
@@ -544,6 +541,119 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
     );
   }
 
+  /// Warns one member with a text the admin writes.
+  ///
+  /// One field only: the warning **is** the text the member reads, so there is
+  /// no separate internal reason. The sheet owns the write and counts while it
+  /// waits; the roster does not change, so nothing is refetched.
+  Future<void> _warnMember(UiMember member) async {
+    final l10n = AppLocalizations.of(context);
+    final sent = await showKhatwaModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      ),
+      builder: (_) => _MessageSheet(
+        icon: LucideIcons.shield,
+        title: l10n.adminWarnTitle,
+        subtitle: l10n.adminWarnTo(member.name),
+        label: l10n.adminWarnLabel,
+        hint: l10n.adminWarnHint,
+        maxLength: 300,
+        submitLabel: l10n.adminWarnSend,
+        busyLabel: l10n.adminWarnSending,
+        onSubmit: (body) => _submitWarning(member, body),
+      ),
+    );
+    if (sent != true || !mounted) return;
+    _showFx(
+      icon: LucideIcons.shield,
+      title: l10n.adminWarnSent,
+      sub: l10n.adminWarnSentSub,
+      tone: _FxTone.gold,
+    );
+  }
+
+  /// The warning write, turned into one clean sentence when the server refuses.
+  Future<String?> _submitWarning(UiMember member, String body) async {
+    final l10n = AppLocalizations.of(context);
+    try {
+      await ref
+          .read(groupRepositoryProvider)
+          .warnMember(groupId: widget.group.id, userId: member.id, body: body);
+      return null;
+    } on GroupException catch (error) {
+      return switch (error.error) {
+        GroupError.bodyRequired => l10n.errorBodyRequired,
+        GroupError.bodyTooLong => l10n.errorBodyTooLong,
+        GroupError.cannotWarnSelf => l10n.adminErrorWarnSelf,
+        GroupError.cannotWarnOwner => l10n.adminErrorWarnOwner,
+        GroupError.warningTargetMissing => l10n.adminErrorWarnTarget,
+        GroupError.notAdmin => l10n.adminErrorNotAdmin,
+        _ => l10n.errorGeneric,
+      };
+    } on Object {
+      return l10n.errorGeneric;
+    }
+  }
+
+  /// Sends one announcement to every member of the group.
+  ///
+  /// It cannot be undone, and the server caps it at two a day; the sheet says
+  /// both before the button is ever enabled. The write is the sheet's, so the
+  /// screen only reacts to its answer.
+  Future<void> _openAnnouncement() async {
+    final l10n = AppLocalizations.of(context);
+    final sent = await showKhatwaModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      ),
+      builder: (_) => _MessageSheet(
+        icon: LucideIcons.send,
+        title: l10n.adminAnnounceTitle,
+        subtitle: l10n.adminAnnounceHint,
+        label: l10n.adminAnnounceLabel,
+        hint: l10n.adminAnnounceFieldHint,
+        maxLength: 500,
+        note: l10n.adminAnnounceUndoNote,
+        submitLabel: l10n.adminAnnounceSend,
+        busyLabel: l10n.adminAnnounceSending,
+        onSubmit: _submitAnnouncement,
+      ),
+    );
+    if (sent != true || !mounted) return;
+    _showFx(
+      icon: LucideIcons.send,
+      title: l10n.adminAnnounceSent,
+      sub: l10n.adminAnnounceSentSub,
+      tone: _FxTone.ok,
+    );
+  }
+
+  /// The announcement write, turned into one clean sentence when refused.
+  Future<String?> _submitAnnouncement(String body) async {
+    final l10n = AppLocalizations.of(context);
+    try {
+      await ref
+          .read(groupRepositoryProvider)
+          .sendGroupAnnouncement(groupId: widget.group.id, body: body);
+      return null;
+    } on GroupException catch (error) {
+      return switch (error.error) {
+        GroupError.bodyRequired => l10n.errorBodyRequired,
+        GroupError.bodyTooLong => l10n.errorBodyTooLong,
+        GroupError.announcementLimit => l10n.adminErrorAnnounceLimit,
+        GroupError.notAdmin => l10n.adminErrorNotAdmin,
+        _ => l10n.errorGeneric,
+      };
+    } on Object {
+      return l10n.errorGeneric;
+    }
+  }
+
   Future<void> _removeMember(UiMember member) async {
     final l10n = AppLocalizations.of(context);
     final groupName = _nameController.text.trim();
@@ -870,7 +980,7 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
                         for (int i = 0; i < others.length; i++)
                           _TransferMemberRow(
                             member: others[i],
-                            isAdmin: _isAdminMember(others[i]),
+                            isAdmin: others[i].isAdmin,
                             last: i == others.length - 1,
                             onTap: () =>
                                 Navigator.of(sheetContext).pop(others[i].name),
@@ -1769,9 +1879,11 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
                   ),
                 // Above ten is the app admin's decision, so the screen asks
                 // for it in writing instead of letting the stepper pretend.
-                // After a refusal the admin can ask again.
-                if (_limitStatus == null ||
-                    _limitStatus == 'rejected') ...<Widget>[
+                // After a refusal the admin can ask again. Member mode never
+                // offers it: the server refuses anyone but the group's admin.
+                if (!_readOnly &&
+                    (_limitStatus == null ||
+                        _limitStatus == 'rejected')) ...<Widget>[
                   const SizedBox(height: 10),
                   Align(
                     alignment: AlignmentDirectional.centerStart,
@@ -1873,6 +1985,34 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
             ],
           ),
         ),
+        // The group's announcement. Member mode hides it, and the server
+        // refuses a member's announcement outright, so the row is not offered.
+        if (!_readOnly)
+          _GsSection(
+            icon: LucideIcons.info,
+            title: l10n.announcement,
+            hint: l10n.adminAnnounceHint,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                _GsSoftButton(
+                  label: l10n.adminAnnounceAction,
+                  icon: LucideIcons.send,
+                  onPressed: _openAnnouncement,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  l10n.adminAnnounceUndoNote,
+                  style: TextStyle(
+                    fontSize: 12,
+                    height: 1.7,
+                    color: _muted,
+                    fontFamily: AppTheme.fontFamily,
+                  ),
+                ),
+              ],
+            ),
+          ),
       ],
     );
   }
@@ -2082,10 +2222,18 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
               for (int i = 0; i < _members.length; i++)
                 _MemberRow(
                   member: _members[i],
-                  isAdmin: _isAdminMember(_members[i]),
+                  isAdmin: _members[i].isAdmin,
                   last: i == _members.length - 1,
-                  // Member mode: no promote / remove buttons at all
-                  // (HTML disables every `.gs-sec button`).
+                  // Member mode: no warn / promote / remove buttons at all
+                  // (HTML disables every `.gs-sec button`). The group's
+                  // owner/admin is never warned, and neither is the caller —
+                  // the server refuses both, so the button is not offered.
+                  onWarn:
+                      _readOnly ||
+                          _members[i].isAdmin ||
+                          _members[i].isCurrentUser
+                      ? null
+                      : () => _warnMember(_members[i]),
                   onPromote: _readOnly || _members[i].isCurrentUser
                       ? null
                       : () => _togglePromote(_members[i]),
@@ -3536,6 +3684,7 @@ class _MemberRow extends StatelessWidget {
     required this.member,
     required this.isAdmin,
     required this.last,
+    required this.onWarn,
     required this.onPromote,
     required this.onRemove,
   });
@@ -3543,6 +3692,7 @@ class _MemberRow extends StatelessWidget {
   final UiMember member;
   final bool isAdmin;
   final bool last;
+  final VoidCallback? onWarn;
   final VoidCallback? onPromote;
   final VoidCallback? onRemove;
 
@@ -3632,6 +3782,19 @@ class _MemberRow extends StatelessWidget {
               ],
             ),
           ),
+          // The warning is the only action that writes a personal message to
+          // one member, so it reads as the "attention" control (the gold pair
+          // the supervisor pill already uses), never as the destructive one.
+          if (onWarn != null) ...<Widget>[
+            _GsIconButton(
+              icon: LucideIcons.shield,
+              background: goldSoft,
+              foreground: goldText,
+              semanticLabel: l10n.adminWarnAction,
+              onPressed: onWarn,
+            ),
+            const SizedBox(width: 7),
+          ],
           if (onPromote != null) ...<Widget>[
             _GsIconButton(
               icon: LucideIcons.crown,
@@ -3689,12 +3852,17 @@ class _GsIconButton extends StatelessWidget {
     required this.background,
     required this.foreground,
     required this.onPressed,
+    this.semanticLabel,
   });
 
   final IconData icon;
   final Color background;
   final Color foreground;
   final VoidCallback? onPressed;
+
+  /// What the icon does, for a screen reader. An icon-only control has no other
+  /// way to say it.
+  final String? semanticLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -3709,7 +3877,11 @@ class _GsIconButton extends StatelessWidget {
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onPressed,
-            child: Icon(icon, size: 19, color: foreground),
+            child: Semantics(
+              label: semanticLabel,
+              button: true,
+              child: Icon(icon, size: 19, color: foreground),
+            ),
           ),
         ),
       ),
@@ -4929,6 +5101,216 @@ class _LimitRequestSheetState extends ConsumerState<_LimitRequestSheet> {
                   ? l10n.adminLimitRequestSending
                   : l10n.adminLimitRequestSend,
               icon: LucideIcons.send,
+              onPressed: _canSubmit ? () => unawaited(_submit()) : null,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The one-text-field sheet behind a warning and an announcement.
+///
+/// Both write a single plain-text message with the "wait for the server"
+/// pattern: the submit is dead until the text is non-empty, the control counts
+/// while the write is in flight («جارٍ…»), and a refusal keeps the text and
+/// says one clean sentence in place. The write itself is passed in, so the
+/// sheet owns nothing but the text and the waiting.
+class _MessageSheet extends StatefulWidget {
+  const _MessageSheet({
+    required this.icon,
+    required this.title,
+    required this.label,
+    required this.hint,
+    required this.maxLength,
+    required this.submitLabel,
+    required this.busyLabel,
+    required this.onSubmit,
+    this.subtitle,
+    this.note,
+  });
+
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final String label;
+  final String hint;
+  final int maxLength;
+
+  /// A line the sender must read before sending (the announcement's
+  /// "cannot be undone"), or null when there is nothing to warn about.
+  final String? note;
+
+  final String submitLabel;
+  final String busyLabel;
+
+  /// Performs the write: null when it succeeded, or the one sentence to show
+  /// in place when the server refused it.
+  final Future<String?> Function(String body) onSubmit;
+
+  @override
+  State<_MessageSheet> createState() => _MessageSheetState();
+}
+
+class _MessageSheetState extends State<_MessageSheet> {
+  final TextEditingController _body = TextEditingController();
+  bool _busy = false;
+  String? _error;
+
+  bool get _canSubmit => _body.text.trim().isNotEmpty && !_busy;
+
+  @override
+  void initState() {
+    super.initState();
+    _body.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _body.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!_canSubmit) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final failure = await widget.onSubmit(_body.text.trim());
+    if (!mounted) return;
+    if (failure != null) {
+      // The text stays: a refusal never costs the admin what they wrote.
+      setState(() {
+        _busy = false;
+        _error = failure;
+      });
+      return;
+    }
+    Navigator.of(context).pop(true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final line = isDark ? KhatwaColors.darkLine : KhatwaColors.lightLine;
+    final bg = isDark
+        ? KhatwaColors.darkBackground
+        : KhatwaColors.lightBackground;
+    final ink = isDark ? KhatwaColors.darkInk : KhatwaColors.lightInk;
+    final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
+    final pri = isDark ? KhatwaColors.emeraldDark : KhatwaColors.emerald;
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.only(
+          left: 20,
+          right: 20,
+          top: 8,
+          bottom: 20 + MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Icon(widget.icon, size: 26, color: pri),
+            const SizedBox(height: 10),
+            Text(
+              widget.title,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 19,
+                fontWeight: FontWeight.w700,
+                color: ink,
+                fontFamily: AppTheme.fontFamily,
+              ),
+            ),
+            if (widget.subtitle != null) ...<Widget>[
+              const SizedBox(height: 6),
+              Text(
+                widget.subtitle!,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 13,
+                  height: 1.8,
+                  color: muted,
+                  fontFamily: AppTheme.fontFamily,
+                ),
+              ),
+            ],
+            const SizedBox(height: 14),
+            Text(
+              widget.label,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: ink,
+                fontFamily: AppTheme.fontFamily,
+              ),
+            ),
+            const SizedBox(height: 7),
+            TextField(
+              controller: _body,
+              maxLines: 4,
+              maxLength: widget.maxLength,
+              enabled: !_busy,
+              textInputAction: TextInputAction.newline,
+              style: TextStyle(
+                fontSize: 14,
+                color: ink,
+                fontFamily: AppTheme.fontFamily,
+              ),
+              decoration: InputDecoration(
+                hintText: widget.hint,
+                counterText: '',
+                filled: true,
+                fillColor: bg,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 13,
+                  vertical: 12,
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: BorderSide(color: line),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: BorderSide(color: pri, width: 1.6),
+                ),
+              ),
+            ),
+            if (widget.note != null) ...<Widget>[
+              const SizedBox(height: 8),
+              Text(
+                widget.note!,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 12,
+                  height: 1.7,
+                  fontWeight: FontWeight.w700,
+                  color: muted,
+                  fontFamily: AppTheme.fontFamily,
+                ),
+              ),
+            ],
+            if (_error != null) ...<Widget>[
+              const SizedBox(height: 8),
+              Text(
+                _error!,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  height: 1.7,
+                  fontWeight: FontWeight.w700,
+                  color: isDark ? const Color(0xFFFCA5A5) : KhatwaColors.danger,
+                  fontFamily: AppTheme.fontFamily,
+                ),
+              ),
+            ],
+            const SizedBox(height: 14),
+            _GsPrimaryButton(
+              label: _busy ? widget.busyLabel : widget.submitLabel,
+              icon: widget.icon,
               onPressed: _canSubmit ? () => unawaited(_submit()) : null,
             ),
           ],

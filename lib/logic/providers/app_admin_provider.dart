@@ -24,3 +24,17 @@ Future<bool> myAppAdmin(Ref ref) =>
 @riverpod
 Future<List<AdminLimitRequest>> appAdminLimitRequests(Ref ref) =>
     ref.watch(appAdminRepositoryProvider).fetchLimitRequests();
+
+/// One group's request history — every outcome, minus the card that is open.
+///
+/// Read only when a card is expanded, never with the list screen: one indexed
+/// read (`member_limit_requests_group_idx`) for one group. The exclusion is the
+/// server's, so the panel never filters a list on the client.
+@riverpod
+Future<List<AdminLimitRequest>> appAdminGroupLimitHistory(
+  Ref ref,
+  String groupId,
+  String excludeId,
+) => ref
+    .watch(appAdminRepositoryProvider)
+    .fetchLimitRequests(status: null, groupId: groupId, excludeId: excludeId);

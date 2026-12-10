@@ -20,11 +20,19 @@ class AppAdminRepository {
   }
 
   /// The member-limit queue, oldest first (one small call).
+  ///
+  /// [status] filters by outcome; [groupId] narrows to one group; [excludeId]
+  /// drops one request (the panel asks for a group's history without the card
+  /// that is already open, so nothing is filtered on the client).
   Future<List<AdminLimitRequest>> fetchLimitRequests({
-    String status = 'pending',
+    String? status = 'pending',
+    String? groupId,
+    String? excludeId,
   }) async {
     final data = await _rpc('admin_member_limit_requests', <String, Object?>{
       'p_status': status,
+      'p_group': groupId,
+      'p_exclude': excludeId,
     });
     if (data is! List<dynamic>) return const <AdminLimitRequest>[];
     return <AdminLimitRequest>[
@@ -61,7 +69,8 @@ class AppAdminRepository {
 
   /// The server's own error codes, in the order they are worth checking.
   static const List<(String, GroupError)> _codes = <(String, GroupError)>[
-    ('not_app_admin', GroupError.notAppAdmin),
+    // The guard every app-admin RPC raises (SQLSTATE 42501).
+    ('forbidden', GroupError.notAppAdmin),
     ('invalid_limit', GroupError.invalidLimit),
     ('message_too_long', GroupError.messageTooLong),
     ('reason_required', GroupError.reasonRequired),

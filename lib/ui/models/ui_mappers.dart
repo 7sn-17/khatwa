@@ -581,6 +581,18 @@ _NotifStyle _notifStyle(String type, AppLocalizations l10n) => switch (type) {
     tile: _alertTile,
     kind: l10n.notifKindAlert,
   ),
+  // A warning from a group admin is a person's words about that one member, so
+  // it carries the alert tile; an announcement is the group's own notice.
+  'member_warning' => (
+    icon: LucideIcons.shield,
+    tile: _alertTile,
+    kind: l10n.notifKindWarning,
+  ),
+  'group_announcement' => (
+    icon: LucideIcons.info,
+    tile: _goldTile,
+    kind: l10n.notifKindAnnouncement,
+  ),
   _ => (icon: LucideIcons.bell, tile: _emeraldTile, kind: l10n.notifications),
 };
 
@@ -628,6 +640,7 @@ UiMember uiAdminMember(AdminMember m) {
     streak: m.personalStreak,
     color: color,
     isCurrentUser: m.isMe,
+    isAdmin: m.isAdmin,
   );
 }
 
@@ -655,6 +668,9 @@ UiAdminLimitRequest uiAdminLimitRequest(
   currentLimit: r.currentLimit,
   requestedLimit: r.requestedLimit,
   reason: r.reason,
+  status: r.status,
+  grantedLimit: r.approvedLimit,
+  note: r.message,
   at: uiRelativeTime(r.minutesAgo, r.dayOffset, l10n),
 );
 

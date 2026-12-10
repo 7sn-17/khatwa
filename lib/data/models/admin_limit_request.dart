@@ -1,9 +1,10 @@
-/// One member-limit request waiting for the app admin
+/// One member-limit request as the app admin's queue returns it
 /// (`admin_member_limit_requests`).
 ///
 /// Every value is the server's: the group, who asked, the group's cap now, the
-/// number asked for, the written reason, and how long ago the request arrived —
-/// measured against the Damascus clock, never the phone's.
+/// number asked for, the written reason, the outcome once there is one, and how
+/// long ago the request arrived — measured against the Damascus clock, never
+/// the phone's.
 class AdminLimitRequest {
   /// Creates one queue row.
   const AdminLimitRequest({
@@ -14,6 +15,9 @@ class AdminLimitRequest {
     required this.currentLimit,
     required this.requestedLimit,
     required this.reason,
+    required this.status,
+    required this.approvedLimit,
+    required this.message,
     required this.minutesAgo,
     required this.dayOffset,
   });
@@ -28,6 +32,9 @@ class AdminLimitRequest {
         currentLimit: (json['current_limit'] as num?)?.toInt() ?? 0,
         requestedLimit: (json['requested_limit'] as num?)?.toInt() ?? 0,
         reason: (json['reason'] as String?) ?? '',
+        status: (json['status'] as String?) ?? 'pending',
+        approvedLimit: (json['approved_limit'] as num?)?.toInt(),
+        message: json['message'] as String?,
         minutesAgo: (json['minutes_ago'] as num?)?.toInt() ?? 0,
         dayOffset: (json['day_offset'] as num?)?.toInt() ?? 0,
       );
@@ -37,7 +44,7 @@ class AdminLimitRequest {
   final String groupName;
   final String adminName;
 
-  /// The group's cap right now (before any decision).
+  /// The group's cap at the moment the request was written.
   final int currentLimit;
 
   /// The number the group admin asked for.
@@ -45,6 +52,16 @@ class AdminLimitRequest {
 
   /// Why they asked — required by the server.
   final String reason;
+
+  /// `pending`, `approved` or `rejected`.
+  final String status;
+
+  /// The number actually granted, on an approval; null otherwise.
+  final int? approvedLimit;
+
+  /// The decision note, on a decided request (the refusal reason on a
+  /// rejection); null while it is pending.
+  final String? message;
 
   /// How long ago the request arrived, against the server's clock.
   final int minutesAgo;

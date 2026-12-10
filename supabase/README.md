@@ -231,11 +231,15 @@ The app admin is any profile with `profiles.is_app_admin = true`, which
 (`lib/ui/screens/app_admin/`) is reachable **only** when the server says so: the
 profile screen draws its row from `my_app_admin`, never from local state.
 
-- `admin_member_limit_requests(status)` is the queue — group, requester, the
-  current limit, the requested limit, the reason, and the server's «how long ago»;
+- `admin_member_limit_requests(status, group, exclude)` is the queue — group,
+  requester, the current limit, the requested limit, the reason, the outcome once
+  there is one, and the server's «how long ago». Passing `group` + `exclude`
+  answers one group's history without the card that is already open, so the panel
+  never filters a list on the client;
 - `review_member_limit_request(request, status, final_limit, message)` settles
   it. The app admin types the **exact** number to grant (it may differ from the
-  number requested) and may add one short plain note.
+  number requested) and may add one short plain note. Each decision also appends
+  one row to `app_admin_actions`.
 
 The decision is real, not cosmetic: approving writes `groups.max_members`
 immediately, so the very next `join_group_core` compares against the new value
@@ -259,25 +263,94 @@ Notification kinds (queued into `notifications_log`, rendered by
 
 The group admin reads the outcome back from `my_member_limit_request(group)`
 («قيد المراجعة» / «تمت الموافقة» with the granted number / «تم الرفض» with the
-reason), and the same fields ride on `group_admin_overview(group)`. After a
-refusal they can ask again.
+reason), and the same fields ride on `group_admin_overview(group)`. Both answer
+with the **group's** latest request, not the caller's own row, and both are gated
+on the group's admin — a group with two admins reads the same request from either
+of them, while a plain member (and another group's admin) gets `forbidden` and no
+data at all. After a refusal the admin can ask again.
+
+### The flag, the guards, and the trail
+
+`profiles.is_app_admin` is a server fact and nothing else:
+
+- `authenticated` holds `SELECT` on the column and `UPDATE` only on
+  `display_name` / `avatar_url`, so a client cannot name it at all;
+- a `BEFORE UPDATE OF is_app_admin` trigger (`profiles_protect_app_admin`)
+  refuses the change unless the statement runs as a privileged role — so a future
+  grant mistake still cannot hand the panel away;
+- the flag is set only from the platform console (service role), never by a
+  migration or a client. The exact statement is in `docs/SETUP.md` §10.
+
+**Every app-admin RPC refuses a non-admin on its first line**, with `forbidden`
+(SQLSTATE 42501): `admin_member_limit_requests`, `review_member_limit_request`,
+`admin_ban_user`, `admin_unban_user`, `admin_ban_ip`, `admin_unban_ip`.
+`my_app_admin` is the one exception — it is the "am I the admin?" read, so it
+answers `false` instead of raising.
+
+`app_admin_actions` is the trail: one row per decision (`limit_approved` /
+`limit_rejected`), carrying the admin, the request it settled and a JSON detail
+of the numbers and note. It is **insert-only**: no client holds a grant on it,
+RLS is on with no policy (a client sees nothing), and a trigger refuses any
+UPDATE/DELETE that ever reaches it.
+
+### Two messages a group admin can send
+
+Both are insert-only, both reuse the notification channel that already exists,
+and neither adds a job, a poll or a Realtime subscription:
+
+| RPC | Who may call | Body | Audience | Limit |
+|---|---|---|---|---|
+| `warn_member(group, member, body)` | that group's admin | required, ≤300 (sanitised) | **exactly the warned member** | none per day |
+| `send_group_announcement(group, body)` | that group's admin | required, ≤500 (sanitised) | every current member (admin included) | **2 per Damascus day per group** |
+
+A warning has one field only — the text the member reads — so there is no hidden
+internal reason; the server refuses an empty body (`body_required`), refuses to
+warn the group's owner/admin (`cannot_warn_owner`), refuses a non-member target,
+and refuses anyone who is not that group's admin (`forbidden`). An announcement
+is not reversible, and the third of the day is refused with
+`announcement_limit`. Both are stored in their own small table (`warnings`,
+`announcements`) — the announcement row is what the daily cap counts, so nothing
+is duplicated into `group_events`.
+
+Notification kinds (queued into `notifications_log`, rendered by
+`send-notifications`, shown on the bell):
+
+| Type | Audience | Title | Body |
+|---|---|---|---|
+| `member_warning` | the warned member only | «تحذير من مجموعة «<group>»» | the admin's text, verbatim |
+| `group_announcement` | every current member | «إعلان من مجموعة «<group>»» | the announcement, verbatim |
 
 ### What the admin surface costs
 
-| Call | When | Cost |
+| Call | When | Rows touched | Calls per action |
+|---|---|---|---|
+| `group_admin_overview(group)` | the screen opens | one row + four scalar counts + the group's latest request (one lateral read) | 1 |
+| `group_members_list(group)` | the Members tab | ≤50 rows, one join; banned rows only for an admin | 1 |
+| `group_join_requests(group)` | the Members tab | ≤50 rows + two indexed counts each | 1 |
+| `group_reports(group, status)` | the Supervision tab | ≤100 rows, two joins | 1 |
+| `update_group(...)` | the save bar | one update; only the fields passed are written | 1 |
+| `request_member_limit(...)` | the request sheet | one insert (one pending per group) | 1 |
+| `my_app_admin()` | the profile row | one boolean | 1 per screen open |
+| `admin_member_limit_requests(status, group, exclude)` | the app-admin queue, and one read per expanded card | ≤100 rows, two joins; the history read is one group's rows through `member_limit_requests_group_idx` | 1 + 1 per opened card |
+| `review_member_limit_request(...)` | one decision | one update + one insert into `app_admin_actions` + one `notifications_log` insert per group admin (1–2) | 1 |
+| `warn_member(group, member, body)` | one warning | one `warnings` insert + one `notifications_log` insert | 1 |
+| `send_group_announcement(group, body)` | one announcement | one indexed count + one `announcements` insert + one `notifications_log` insert per current member (≤50) | 1 |
+
+Storage added by this slice:
+
+| Object | Size | Why |
 |---|---|---|
-| `group_admin_overview(group)` | the screen opens | one row: the group, four scalar counts, the caller's request (granted number + reason included) |
-| `group_members_list(group)` | the Members tab | ≤50 rows, one join; banned rows only for the admin |
-| `group_join_requests(group)` | the Members tab | ≤50 rows + two indexed counts per row |
-| `group_reports(group, status)` | the Supervision tab | ≤100 rows, two joins, newest first |
-| `update_group(...)` | the save bar | one update; only the fields passed are written |
-| `request_member_limit(...)` | the request sheet | one insert (one pending per group) |
-| `admin_member_limit_requests(status)` | the app-admin panel opens | ≤100 rows, two joins, oldest first (app admin only) |
-| `review_member_limit_request(...)` | one decision | one update + one notification per group admin |
+| `app_admin_actions` | one row per decision | the trail: who decided what, and when |
+| `warnings` | one row per warning (≤300 chars of body) | the admin's own words, kept with their author |
+| `announcements` | one row per announcement (≤500 chars of body) | the daily cap counts these rows |
+| `member_limit_requests_group_idx` | one entry per request | turns the per-card history into a small indexed read instead of a scan of a table that only grows |
+| `announcements_group_created_idx` | one entry per announcement | makes the two-a-day check an indexed range read |
+| `warnings` index | **none** | nothing reads warnings by member or date — the member learns of it through the bell — so an index would be write-only cost |
+| `app_admin_actions` index | **none** | nothing reads the trail by admin or date yet; add one when a screen does |
 
 No Realtime, no polling, and no list refetch after a write: the app-admin panel
 invalidates its one queue read after a decision, which is what drops the answered
-card.
+card, and a card's history is read once, when it is opened.
 
 `group_join_requests`, `group_reports` and `admin_member_limit_requests` also
 return `minutes_ago` / `day_offset`, computed from the server's Damascus clock — a
@@ -309,10 +382,15 @@ the app admin except a member-limit request.** The nightly job is back to the si
 bounded group-event prune it has always been.
 
 Verification, all on the live project: `tests/stage_d_admin_settings.sql` (21
-checks, including the rejection path) and
-`tests/phase_5_public_groups_reports_bans.sql` (escalation refused), plus the
-end-to-end member-limit run — a full group refuses a join, the app admin approves a
-chosen number, the same join then succeeds and the group reads 11/15.
+checks, including the rejection path), `tests/phase_5_public_groups_reports_bans.sql`
+(escalation refused) and `tests/stage_d_app_admin_security.sql` (48 checks: the
+flag is protected, all six app-admin RPCs answer `forbidden` to a non-admin, the
+group's own admins read their group's request while a member is refused, the
+trail survives a client delete, the two new messages reach exactly the right
+audience, and the announcement cap holds) — plus the end-to-end member-limit run:
+a full group refuses a join, the app admin approves a chosen number, the same join
+then succeeds and the group reads 11/15, and the group's admins are the only ones
+told either way.
 
 ## Stage C — the notification inbox (in-app)
 

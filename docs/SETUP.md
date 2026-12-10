@@ -330,3 +330,45 @@ file is reused everywhere and appears instantly on later launches. After an
 upload the bytes are seeded into the cache, so the new picture shows without a
 second download.
 
+
+## 10. The app admin (one-time, service role)
+
+The platform app admin is a **server fact**, never a client decision. It is the
+single flag `profiles.is_app_admin`, and exactly one person holds it. The app
+never writes it: `authenticated` has no `UPDATE`/`INSERT` on that column, and a
+trigger (`profiles_protect_app_admin`) refuses any change to it unless the
+statement runs as a privileged role. There is no in-app way to grant it.
+
+Promote the owner from the platform console — the SQL editor, the Supabase MCP
+`execute_sql` tool, or any connection with the service-role key. Run it once per
+promotion; the account must already exist (sign in once with Google first).
+
+```sql
+-- One targeted lookup by email (auth.users.email is unique) and one update on
+-- exactly one row. Never a table dump, never a client call.
+update public.profiles p
+   set is_app_admin = true
+  from auth.users u
+ where u.id = p.id
+   and lower(u.email) = '<the owner''s Google address>';
+```
+
+Verify with two targeted reads:
+
+```sql
+-- the row itself
+select p.id, p.display_name, p.is_app_admin
+  from public.profiles p join auth.users u on u.id = p.id
+ where lower(u.email) = '<the owner''s Google address>';
+
+-- and that nobody else carries the flag
+select count(*) from public.profiles where is_app_admin;
+```
+
+The service-role key is never committed, never in `.env` for the app build, and
+never in a migration — only in the console/CI secret store. To revoke the flag,
+run the same `update` with `false` from the same console.
+
+**Adding a second app admin** is possible (the trigger never blocks the service
+role) but the panel is designed for one decision maker. Before doing it, read
+`supabase/README.md` → *What the admin surface costs*.

@@ -182,7 +182,7 @@ begin
   exception when others then msg := sqlerrm; end;
   insert into t_check (name, ok, detail)
   values ('the app-admin queue is not readable by a group admin',
-          msg = 'not_app_admin', 'raised=' || msg);
+          msg = 'forbidden', 'raised=' || msg);
 
   perform set_config(
     'request.jwt.claims',

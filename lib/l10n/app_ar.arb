@@ -876,7 +876,7 @@
   "appAdminReasonLabel": "السبب",
   "appAdminFinalLimit": "الحد النهائي",
   "appAdminMessageLabel": "رسالة لمشرفي المجموعة (اختياري)",
-  "appAdminMessageHint": "تُرسل هذه الرسالة إلى مشرفي المجموعة مع الإشعار، ويقبلها الطلب حتى ٢٨٠ حرفًا.",
+  "appAdminMessageHint": "تُرسل هذه الرسالة إلى مشرفي المجموعة مع الإشعار، بحد أقصى ٢٨٠ حرفًا.",
   "appAdminApprove": "موافقة",
   "appAdminWorking": "جارٍ الإرسال…",
   "appAdminReject": "رفض",
@@ -892,6 +892,22 @@
   "appAdminErrorNotFound": "الطلب لم يعد موجودًا.",
   "appAdminErrorNotPending": "تمت الإجابة على هذا الطلب.",
   "appAdminErrorNotAdmin": "هذا الإجراء لمشرف التطبيق فقط.",
+  "appAdminHistoryShow": "عرض الطلبات السابقة",
+  "appAdminHistoryHide": "إخفاء الطلبات السابقة",
+  "appAdminHistoryEmpty": "لا طلبات سابقة لهذه المجموعة.",
+  "appAdminHistoryFailed": "تعذّر جلب السجل. حاول مرة أخرى.",
+  "appAdminStatusPending": "قيد المراجعة",
+  "appAdminStatusApproved": "تمت الموافقة",
+  "appAdminStatusRejected": "تم الرفض",
+  "appAdminGranted": "الحد الجديد: {limit}",
+  "@appAdminGranted": {
+    "placeholders": {
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
+  "appAdminDecisionNote": "ملاحظة القرار",
   "adminSavingSettings": "جارٍ الحفظ…",
   "adminErrorNotAdmin": "هذا الإجراء لمشرف المجموعة فقط.",
   "adminErrorNameInvalid": "اسم المجموعة غير صالح: من حرفين إلى ٤٠ حرفًا.",
@@ -899,6 +915,38 @@
   "adminErrorLimitNeedsRequest": "الحد الذي تضبطه بنفسك ١٠ أعضاء — اطلب زيادة من الإدارة.",
   "adminErrorLimitRange": "عدد الأعضاء المطلوب غير صالح.",
   "adminErrorReasonRequired": "اكتب سبب الطلب أولًا.",
+  "errorBodyRequired": "اكتب النص أولًا.",
+  "errorBodyTooLong": "النص أطول من الحد المسموح.",
+  "adminErrorWarnSelf": "لا يمكنك تحذير نفسك.",
+  "adminErrorWarnOwner": "لا يمكن تحذير مشرف المجموعة.",
+  "adminErrorWarnTarget": "هذا العضو لم يعد في المجموعة.",
+  "adminErrorAnnounceLimit": "أُرسل إعلانان اليوم — يمكنك المحاولة غدًا.",
+  "adminWarnAction": "تحذير",
+  "adminWarnTitle": "تحذير عضو",
+  "adminWarnTo": "إلى {name}",
+  "@adminWarnTo": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "adminWarnLabel": "نص التحذير",
+  "adminWarnHint": "اكتب سبب التحذير الذي سيقرأه العضو",
+  "adminWarnSend": "إرسال التحذير",
+  "adminWarnSending": "جارٍ الإرسال…",
+  "adminWarnSent": "وصل التحذير إلى العضو",
+  "adminWarnSentSub": "سيقرأ العضو نصّك كما كتبته، ولن يطّلع عليه غيره.",
+  "adminAnnounceAction": "إرسال إعلان",
+  "adminAnnounceHint": "رسالة واحدة تصل إلى جميع أعضاء المجموعة.",
+  "adminAnnounceTitle": "إرسال إعلان",
+  "adminAnnounceLabel": "نص الإعلان",
+  "adminAnnounceFieldHint": "اكتب نص الإعلان الذي سيقرأه كل الأعضاء",
+  "adminAnnounceUndoNote": "لا يمكن التراجع بعد الإرسال.",
+  "adminAnnounceSend": "إرسال الإعلان",
+  "adminAnnounceSending": "جارٍ الإرسال…",
+  "adminAnnounceSent": "أُرسل الإعلان إلى المجموعة",
+  "adminAnnounceSentSub": "وصل الإعلان إلى جميع أعضاء المجموعة.",
   "adminErrorRequestPending": "لديك طلب قيد المراجعة بالفعل.",
   "adminErrorGroupFull": "المجموعة وصلت حدّها.",
   "adminErrorBanned": "هذا العضو محظور.",
@@ -917,7 +965,7 @@
   "adminLimitRequestReasonHint": "اكتب سببًا قصيرًا يساعد الإدارة على القرار.",
   "adminLimitRequestSend": "إرسال الطلب",
   "adminLimitRequestSending": "جارٍ إرسال الطلب…",
-  "adminLimitRequestSent": "وصل طلبك للإدارة",
+  "adminLimitRequestSent": "وصل طلبك إلى الإدارة",
   "adminLimitRequestSentSub": "سنراجع طلبك ونردّ عليك.",
   "adminLimitRequestPending": "طلبك قيد المراجعة: {limit} عضواً",
   "@adminLimitRequestPending": {
@@ -1943,6 +1991,8 @@
   "notifKindJoin": "انضمام",
   "notifKindKhatma": "ختمة",
   "notifKindAlert": "تنبيه",
+  "notifKindWarning": "تحذير",
+  "notifKindAnnouncement": "إعلان",
   "notifJustNow": "الآن",
   "notifMinutesAgo": "{count, plural, one{قبل دقيقة} two{قبل دقيقتين} few{قبل {count} دقائق} many{قبل {count} دقيقة} other{قبل {count} دقيقة}}",
   "@notifMinutesAgo": {

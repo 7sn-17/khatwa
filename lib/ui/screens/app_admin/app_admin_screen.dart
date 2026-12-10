@@ -198,6 +198,7 @@ class _LimitRequestCardState extends ConsumerState<_LimitRequestCard> {
   late int _final = widget.request.requestedLimit;
   final TextEditingController _message = TextEditingController();
   bool _busy = false;
+  bool _historyOpen = false;
   String? _error;
 
   AppLocalizations get l10n => AppLocalizations.of(context);
@@ -530,6 +531,223 @@ class _LimitRequestCardState extends ConsumerState<_LimitRequestCard> {
               ),
             ],
           ),
+          const SizedBox(height: 10),
+          // The group's earlier requests, read only when this card is opened:
+          // one indexed read for one group, never part of the list screen.
+          _HistoryToggle(
+            open: _historyOpen,
+            onTap: _busy
+                ? null
+                : () => setState(() => _historyOpen = !_historyOpen),
+          ),
+          if (_historyOpen) ...<Widget>[
+            const SizedBox(height: 10),
+            _HistoryList(
+              groupId: widget.request.groupId,
+              excludeId: widget.request.id,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// The disclosure row that opens a card's history.
+class _HistoryToggle extends StatelessWidget {
+  const _HistoryToggle({required this.open, required this.onTap});
+
+  final bool open;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final line = isDark ? KhatwaColors.darkLine : KhatwaColors.lightLine;
+    final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
+    return Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
+          child: Row(
+            children: <Widget>[
+              Icon(LucideIcons.history, size: 15, color: muted),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  open ? l10n.appAdminHistoryHide : l10n.appAdminHistoryShow,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: muted,
+                    fontFamily: AppTheme.fontFamily,
+                  ),
+                ),
+              ),
+              Icon(
+                open ? LucideIcons.chevronDown : LucideIcons.chevronRight,
+                size: 16,
+                color: muted,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One group's prior requests — the server's rows, oldest first.
+class _HistoryList extends ConsumerWidget {
+  const _HistoryList({required this.groupId, required this.excludeId});
+
+  final String groupId;
+  final String excludeId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final line = isDark ? KhatwaColors.darkLine : KhatwaColors.lightLine;
+    final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
+    final async = ref.watch(
+      appAdminGroupLimitHistoryProvider(groupId, excludeId),
+    );
+    final raw = async.value;
+    final rows = <UiAdminLimitRequest>[
+      if (raw != null)
+        for (final row in raw) uiAdminLimitRequest(row, l10n),
+    ];
+    if (async.hasError && !async.hasValue) {
+      return Text(
+        l10n.appAdminHistoryFailed,
+        style: TextStyle(
+          fontSize: 12,
+          color: muted,
+          fontFamily: AppTheme.fontFamily,
+        ),
+      );
+    }
+    if (!async.hasValue) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Center(child: KhatwaSpinner(color: muted)),
+      );
+    }
+    if (rows.isEmpty) {
+      return Text(
+        l10n.appAdminHistoryEmpty,
+        style: TextStyle(
+          fontSize: 12,
+          color: muted,
+          fontFamily: AppTheme.fontFamily,
+        ),
+      );
+    }
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      decoration: BoxDecoration(
+        border: Border.all(color: line),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[for (final row in rows) _HistoryRow(request: row)],
+      ),
+    );
+  }
+}
+
+/// One prior request: what was asked, what was decided, and when.
+class _HistoryRow extends StatelessWidget {
+  const _HistoryRow({required this.request});
+
+  final UiAdminLimitRequest request;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final line = isDark ? KhatwaColors.darkLine : KhatwaColors.lightLine;
+    final ink = isDark ? KhatwaColors.darkInk : KhatwaColors.lightInk;
+    final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
+    final pri = isDark ? KhatwaColors.emeraldDark : KhatwaColors.emerald;
+    final gold = isDark ? KhatwaColors.goldTextDark : KhatwaColors.goldText;
+    final danger = isDark ? const Color(0xFFE08A82) : KhatwaColors.danger;
+    final (String label, Color color) = switch (request.status) {
+      'approved' => (l10n.appAdminStatusApproved, pri),
+      'rejected' => (l10n.appAdminStatusRejected, danger),
+      _ => (l10n.appAdminStatusPending, gold),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 9),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: line)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  l10n.appAdminRequestedLimit(request.requestedLimit),
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: ink,
+                    fontFamily: AppTheme.fontFamily,
+                  ),
+                ),
+              ),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w800,
+                  color: color,
+                  fontFamily: AppTheme.fontFamily,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                request.at,
+                style: TextStyle(
+                  fontSize: 11,
+                  color: muted,
+                  fontFamily: AppTheme.fontFamily,
+                ),
+              ),
+            ],
+          ),
+          if (request.grantedLimit != null) ...<Widget>[
+            const SizedBox(height: 3),
+            Text(
+              l10n.appAdminGranted(request.grantedLimit!),
+              style: TextStyle(
+                fontSize: 12,
+                color: pri,
+                fontFamily: AppTheme.fontFamily,
+              ),
+            ),
+          ],
+          if (request.note != null && request.note!.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 3),
+            Text(
+              '${l10n.appAdminDecisionNote}: ${request.note}',
+              style: TextStyle(
+                fontSize: 12,
+                height: 1.7,
+                color: muted,
+                fontFamily: AppTheme.fontFamily,
+              ),
+            ),
+          ],
         ],
       ),
     );

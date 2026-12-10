@@ -432,6 +432,36 @@ class GroupRepository {
     await _rpc('kick_member', {'p_group': groupId, 'p_user': userId});
   }
 
+  /// Warns one member of [groupId] with the text they will read.
+  ///
+  /// One field only — the body is the warning itself, so there is no hidden
+  /// "reason". The server refuses an empty body, refuses to warn the group's
+  /// admin, and delivers the text to that one member.
+  Future<void> warnMember({
+    required String groupId,
+    required String userId,
+    required String body,
+  }) async {
+    await _rpc('warn_member', <String, Object?>{
+      'p_group': groupId,
+      'p_member': userId,
+      'p_body': body,
+    });
+  }
+
+  /// Sends one announcement to every member of [groupId].
+  ///
+  /// The server caps it at two a day per group and refuses an empty body.
+  Future<void> sendGroupAnnouncement({
+    required String groupId,
+    required String body,
+  }) async {
+    await _rpc('send_group_announcement', <String, Object?>{
+      'p_group': groupId,
+      'p_body': body,
+    });
+  }
+
   /// Bans a member from the group (they cannot rejoin with the same code).
   Future<void> banMember(String groupId, String userId, String reason) async {
     await _rpc('ban_member', {
@@ -492,6 +522,20 @@ class GroupRepository {
       return GroupError.requestPending;
     }
     if (message.contains('invalid_limit')) return GroupError.invalidLimit;
+    // `forbidden` is the guard every admin-only RPC raises (Stage D hardening).
+    // On the group side it means "you are not this group's admin".
+    if (message.contains('forbidden')) return GroupError.notAdmin;
+    if (message.contains('body_required')) return GroupError.bodyRequired;
+    if (message.contains('body_too_long')) return GroupError.bodyTooLong;
+    if (message.contains('cannot_warn_self')) return GroupError.cannotWarnSelf;
+    if (message.contains('cannot_warn_owner'))
+      return GroupError.cannotWarnOwner;
+    if (message.contains('warning_target_missing')) {
+      return GroupError.warningTargetMissing;
+    }
+    if (message.contains('announcement_limit')) {
+      return GroupError.announcementLimit;
+    }
     return GroupError.unknown;
   }
 

@@ -54,6 +54,24 @@ enum GroupError {
   /// The member-limit request has already been answered.
   requestNotPending,
 
+  /// A warning or an announcement arrived with an empty body.
+  bodyRequired,
+
+  /// A warning or an announcement carries more text than the server allows.
+  bodyTooLong,
+
+  /// The admin tried to warn their own row.
+  cannotWarnSelf,
+
+  /// The group's owner/admin can never be warned.
+  cannotWarnOwner,
+
+  /// The member to warn is not a current member of the group.
+  warningTargetMissing,
+
+  /// The group already sent its two announcements for this Damascus day.
+  announcementLimit,
+
   /// The account (or IP) is blocked by the app admin.
   accountBlocked,
 

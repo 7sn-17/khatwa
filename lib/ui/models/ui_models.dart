@@ -172,6 +172,7 @@ class UiMember {
     this.color = const Color(0xFF0E5A4F),
     this.speed = 24.0,
     this.isCurrentUser = false,
+    this.isAdmin = false,
   });
 
   final String id;
@@ -385,6 +386,9 @@ class UiAdminLimitRequest {
     required this.currentLimit,
     required this.requestedLimit,
     required this.reason,
+    required this.status,
+    required this.grantedLimit,
+    required this.note,
     required this.at,
   });
 
@@ -394,6 +398,16 @@ class UiAdminLimitRequest {
   final int currentLimit;
   final int requestedLimit;
   final String reason;
+
+  /// `pending`, `approved` or `rejected` — the server's own word.
+  final String status;
+
+  /// The number granted, on an approval (else null).
+  final int? grantedLimit;
+
+  /// The decision note / refusal reason, once decided (else null).
+  final String? note;
+
   final String at;
 }
 

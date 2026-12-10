@@ -204,6 +204,19 @@ function render(row: PendingRow): { title: string; body: string } {
         // The rejection reason, verbatim.
         body: typeof d.message === "string" ? d.message : "",
       };
+    case "member_warning":
+      return {
+        title: fill("تحذير من مجموعة «{group}»", d),
+        // The group admin's own words, verbatim — one field, nothing filled in
+        // around it, so the member reads exactly what was written for them.
+        body: typeof d.message === "string" ? d.message : "",
+      };
+    case "group_announcement":
+      return {
+        title: fill("إعلان من مجموعة «{group}»", d),
+        // The announcement, verbatim.
+        body: typeof d.message === "string" ? d.message : "",
+      };
     default:
       return { title: "خطوة", body: "" };
   }
