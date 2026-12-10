@@ -404,6 +404,23 @@ class GroupRepository {
     ];
   }
 
+  /// Files a report against a member. The server records it against the group,
+  /// so it reaches the group admin's Supervision tab (and the app admin when it
+  /// is escalated) — there is no local list.
+  Future<void> reportMember({
+    required String groupId,
+    required String userId,
+    required String reason,
+    required String details,
+  }) async {
+    await _rpc('report_member', <String, Object?>{
+      'p_group': groupId,
+      'p_reported': userId,
+      'p_reason': reason,
+      'p_details': details,
+    });
+  }
+
   /// Settles a report: `dismissed`, `reviewed`, `actioned` or `escalated`.
   ///
   /// Escalating also notifies the app admins (the server does that), and the

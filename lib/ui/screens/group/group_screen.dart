@@ -1215,9 +1215,8 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
   /// reasons, "أخرى" last) + details. Details are OPTIONAL for
   /// the preset reasons, but REQUIRED when the reason is "أخرى".
   /// On submit the report (reporter + reported + reason + details
-  /// + time) is added to [GroupReportsStore], so it reaches the
-  /// group admin complete in Admin Settings (Supervision tab),
-  /// where he can dismiss / warn / remove / ban / send to support.
+  /// + time) is written by `report_member`, so it reaches the group admin's
+  /// Supervision tab, where it can be dismissed, acted on, or escalated.
   void _openReportForm(UiMember member) {
     unawaited(
       showKhatwaModalBottomSheet<void>(
@@ -1226,23 +1225,27 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
         backgroundColor: Colors.transparent,
         builder: (sheetContext) => _ReportFormSheet(
           member: member,
-          onSubmit: (reason, details) {
-            final reporter = PlaceholderData.members
-                .firstWhere(
-                  (m) => m.isCurrentUser,
-                  orElse: () => PlaceholderData.members.first,
-                )
-                .name;
-            GroupReportsStore.add(
-              GroupReport(
-                reporter: reporter,
-                reported: member.name,
-                color: member.color,
-                reason: reason,
-                details: details.trim(),
-                at: l10n.now,
-              ),
-            );
+          onSubmit: (reason, details) async {
+            try {
+              await ref
+                  .read(groupRepositoryProvider)
+                  .reportMember(
+                    groupId: widget.group.id,
+                    userId: member.id,
+                    reason: reason,
+                    details: details.trim(),
+                  );
+              return true;
+            } on Object {
+              if (mounted) {
+                KhatwaToast.show(
+                  context,
+                  title: AppLocalizations.of(context).errorGeneric,
+                  type: ToastType.error,
+                );
+              }
+              return false;
+            }
           },
         ),
       ),
@@ -1605,7 +1608,7 @@ class _ReportFormSheet extends StatefulWidget {
   final UiMember member;
 
   /// Called with (reason, details) when the form is valid.
-  final void Function(String reason, String details) onSubmit;
+  final Future<bool> Function(String reason, String details) onSubmit;
 
   @override
   State<_ReportFormSheet> createState() => _ReportFormSheetState();
@@ -1631,17 +1634,27 @@ class _ReportFormSheetState extends State<_ReportFormSheet> {
   final TextEditingController _detailsController = TextEditingController();
   String? _reason;
 
+  /// The report is with the server: the button is dead until it answers.
+  bool _sending = false;
+
   @override
   void dispose() {
     _detailsController.dispose();
     super.dispose();
   }
 
-  void _submit() {
+  /// The sheet closes and celebrates only once the server accepted it; a
+  /// refusal stays on this sheet with the typed details kept.
+  Future<void> _submit() async {
+    if (_sending) return;
     if (!(_formKey.currentState?.validate() ?? false)) return;
     final reason = _reason!;
     final details = _detailsController.text;
-    widget.onSubmit(reason, details);
+    setState(() => _sending = true);
+    final accepted = await widget.onSubmit(reason, details);
+    if (!mounted) return;
+    setState(() => _sending = false);
+    if (!accepted) return;
     final l10n = AppLocalizations.of(context);
     KhatwaToast.show(
       context,
@@ -1816,7 +1829,7 @@ class _ReportFormSheetState extends State<_ReportFormSheet> {
                 KhatwaGoldButton(
                   label: l10n.reportSubmitLabel,
                   icon: LucideIcons.send,
-                  onPressed: _submit,
+                  onPressed: _sending ? null : () => unawaited(_submit()),
                 ),
               ],
             ),

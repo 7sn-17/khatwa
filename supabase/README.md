@@ -256,6 +256,16 @@ and each group carries `remind_afternoon` / `remind_evening`.
 insert, so a disabled reminder writes **no row at all** — no extra job, no extra
 call, less data than before.
 
+### The Support tab in the app
+
+The tab renders `my_support_tickets` as cards (subject, the last reply preview
+or «بانتظار الرد», the server's «how long ago», and an unread dot), opens one
+ticket with `support_ticket`, marks it read with `mark_support_read`, and opens a
+new one with `create_support_ticket` (subject **and** body are required, and the
+submit button is dead until the server answers). The red badge on the tab title is
+`my_unread_support_count` — the server's number; when it cannot be read no badge
+is drawn, never a 0. Continuing a conversation leaves the app through the
+WhatsApp/Telegram buttons; there is no member reply path.
 ### Support: one-way replies, not a chat
 
 `support_tickets` (owner, group, subject, body, status, `last_reply_at`) and
