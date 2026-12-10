@@ -13,6 +13,7 @@ import 'package:khatwa/logic/providers/theme_mode_controller.dart';
 import 'package:khatwa/ui/widgets/device_registrar.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:khatwa/ui/widgets/push_notifications.dart';
+import 'package:khatwa/ui/widgets/theme_transition.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Root widget: theme, localization and routing only — no business logic.
@@ -42,64 +43,77 @@ class KhatwaApp extends ConsumerWidget {
       splitScreenMode: true,
       builder: (context, _) => ValueListenableBuilder<ThemeMode>(
         valueListenable: khatwaThemeNotifier,
-        builder: (context, mode, _) => MaterialApp.router(
-          onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
-          debugShowCheckedModeBanner: false,
-          theme: AppTheme.light,
-          darkTheme: AppTheme.dark,
-          // The Profile's day/night switch; `system` until the user chooses.
-          themeMode: mode,
-          // A slightly longer, eased theme cross-fade so the day/night switch
-          // reads as a transition rather than a hard snap (Flutter animates the
-          // ThemeData and the KhatwaTokens extension over this).
-          themeAnimationDuration: const Duration(milliseconds: 320),
-          themeAnimationCurve: Curves.easeInOutCubic,
-          // Arabic is the launch language; the structure is ready for English
-          // later (PRD §1). Do not hardcode user-facing strings in widgets.
-          locale: const Locale('ar'),
-          supportedLocales: AppLocalizations.supportedLocales,
-          localizationsDelegates: const [
-            AppLocalizations.delegate,
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
-          routerConfig: appRouter,
-          // Device registration and notifications sit above the router so they
-          // work on every screen (PRD §12).
-          // The system bars read the same colours as the app: a transparent
-          // status bar over the background, and a navigation bar that matches
-          // the bottom bar's surface (with matching icon contrast) so the
-          // gesture strip looks integrated on every Android version — not just
-          // where the app draws behind it under edge-to-edge.
-          builder: (context, child) {
-            final dark =
-                mode == ThemeMode.dark ||
-                (mode == ThemeMode.system &&
-                    MediaQuery.platformBrightnessOf(context) ==
-                        Brightness.dark);
-            final barSurface = dark
-                ? KhatwaBottomNav.darkSurface
-                : KhatwaBottomNav.lightSurface;
-            return AnnotatedRegion<SystemUiOverlayStyle>(
-              value: SystemUiOverlayStyle(
-                statusBarColor: Colors.transparent,
-                statusBarIconBrightness: dark
-                    ? Brightness.light
-                    : Brightness.dark,
-                systemNavigationBarColor: barSurface,
-                systemNavigationBarDividerColor: barSurface,
-                systemNavigationBarIconBrightness: dark
-                    ? Brightness.light
-                    : Brightness.dark,
-              ),
-              child: DeviceRegistrar(
-                child: PushNotifications(
-                  child: UpdateGate(child: child ?? const SizedBox.shrink()),
-                ),
-              ),
-            );
-          },
+        builder: (context, mode, _) => ThemeTransition(
+          mode: mode,
+          // Freeze the outgoing theme to an image, swap the app to the new
+          // theme in the very same frame, then fade the frozen image away.
+          // That whole-app cross-fade replaces Flutter's `ThemeData` lerp,
+          // under which hardcoded colours snapped at the halfway point.
+          builder: (repaintKey, mode) => RepaintBoundary(
+            key: repaintKey,
+            child: MaterialApp.router(
+              onGenerateTitle: (context) =>
+                  AppLocalizations.of(context).appTitle,
+              debugShowCheckedModeBanner: false,
+              theme: AppTheme.light,
+              darkTheme: AppTheme.dark,
+              // The Profile's day/night switch; `system` until the user picks.
+              themeMode: mode,
+              // No `ThemeData` lerp: the snapshot cross-fade above owns the
+              // whole transition, so nothing can snap mid-fade.
+              themeAnimationDuration: Duration.zero,
+              // Arabic is the launch language; the structure is ready for
+              // English later (PRD §1). Do not hardcode user-facing strings in
+              // widgets.
+              locale: const Locale('ar'),
+              supportedLocales: AppLocalizations.supportedLocales,
+              localizationsDelegates: const [
+                AppLocalizations.delegate,
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              routerConfig: appRouter,
+              // Device registration and notifications sit above the router so
+              // they work on every screen (PRD §12).
+              // The system bars read the same colours as the app: a
+              // transparent status bar over the background, and a navigation
+              // bar that matches the bottom bar's surface (with matching icon
+              // contrast) so the gesture strip looks integrated on every
+              // Android version — not just where the app draws behind it
+              // under edge-to-edge.
+              builder: (context, child) {
+                final dark =
+                    mode == ThemeMode.dark ||
+                    (mode == ThemeMode.system &&
+                        MediaQuery.platformBrightnessOf(context) ==
+                            Brightness.dark);
+                final barSurface = dark
+                    ? KhatwaBottomNav.darkSurface
+                    : KhatwaBottomNav.lightSurface;
+                return AnnotatedRegion<SystemUiOverlayStyle>(
+                  value: SystemUiOverlayStyle(
+                    statusBarColor: Colors.transparent,
+                    statusBarIconBrightness: dark
+                        ? Brightness.light
+                        : Brightness.dark,
+                    systemNavigationBarColor: barSurface,
+                    systemNavigationBarDividerColor: barSurface,
+                    systemNavigationBarIconBrightness: dark
+                        ? Brightness.light
+                        : Brightness.dark,
+                  ),
+                  child: DeviceRegistrar(
+                    child: PushNotifications(
+                      child: UpdateGate(
+                        child: child ?? const SizedBox.shrink(),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
         ),
       ),
     );

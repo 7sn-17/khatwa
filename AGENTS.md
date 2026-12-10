@@ -203,7 +203,13 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
   `day_night_switch.dart`).
 - **Day/night:** `lib/logic/providers/theme_mode_controller.dart` persists the
   choice (`system` by default) and `app.dart` feeds it to `themeMode`. The
-  switch changes the theme in the same frame; no expand/fill animation.
+  switch cross-fades the whole app through
+  `lib/ui/widgets/theme_transition.dart` (`ThemeTransition`): it freezes the
+  outgoing frame to an image, swaps the theme with `themeAnimationDuration:
+  Duration.zero`, then dissolves the frozen image — so the hardcoded
+  `KhatwaColors` (which flip at the brightness midpoint) can never snap
+  mid-fade. If the freeze cannot be taken it switches instantly. No
+  expand/fill animation.
 - **Overlay blur / effects:** `lib/logic/providers/effects_controller.dart`
   (`blurEffectsProvider`, **on** by default) gates a *reduced* `BackdropFilter`
   (sigma 4–5) behind the toast, confirm dialogs and sheet barriers. Appearance →

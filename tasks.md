@@ -48,8 +48,7 @@
 >   (the fake one is gone) and the Google/uploaded photo through
 >   `KhatwaAvatar` — with a camera badge whose picker uploads through the
 >   signed `ImageKitService` to `ProfileController.setAvatar`. Still in
->   progress: real mushaf pages 1–5 in the reader, and a whole-app day/night
->   cross-fade.
+>   progress: real mushaf pages 1–5 in the reader.
 
 ---
 
