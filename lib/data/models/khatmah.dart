@@ -1,10 +1,10 @@
 /// One finished khatmah round of a group (maps `group_khatmahs`, PRD §9).
 ///
 /// A group reads the Quran in rounds («حلقة الختمة»): when it reaches page 604
-/// the round is settled, archived with its day and certificate payload, and the
-/// next round starts from page 1 with `groups.khatmah_number` incremented. This
-/// is the archive entry the group's khatmah section lists; the live round is read
-/// off the group row (`khatmahNumber`, `currentGroupPage`, `pagesPerDay`).
+/// the round is settled, archived with its day and certificate payload, and a
+/// new round starts from page 1 with `groups.khatmah_number` incremented. This
+/// is the archive entry the group's khatmah section lists; the live round is
+/// read off the group row (`khatmahNumber`, `currentGroupPage`, `pagesPerDay`).
 class Khatmah {
   /// Creates one archived round.
   const Khatmah({
