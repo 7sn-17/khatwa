@@ -21,7 +21,7 @@ class PlaceholderData {
   // TODO(provider): replace with the real lifetime-total points
   /// provider.
   static int get currentUserTotalPoints =>
-      members.firstWhere((m) => m.isCurrentUser).totalPoints;
+      members.firstWhere((m) => m.isCurrentUser).totalPoints ?? 0;
 
   /// DEMO DATA ONLY — values copied from the approved HTML
   /// prototype's seedDummy() (groups 1–3, membersAll colours).
