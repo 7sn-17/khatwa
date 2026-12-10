@@ -308,6 +308,14 @@ releases (the 1.2.0+27 baseline, now 1.2.2+29). Stage B starts below.
 ### B.4 Khatmah, backlog, certificate
 
 - [ ] Wire khatmah: archive view (`group_khatmahs`), 10-pages-left heads-up, completion celebration, admin restart from page 1 (`restart_khatmah`), end group.
+  > **Data path done 2026-12-10; the screens are what remain.** The group model
+  > now carries the round itself (`khatmah_number`, `khatmah_started_at`), so the
+  > khatmah card shows real numbers *and* which round the group is reading
+  > («الختمة 2»). `group_khatmahs` is readable through a `Khatmah` model and the
+  > `khatmahs(group)` provider, and `restart_khatmah` is on `MyGroups` (the admin
+  > restart re-reads the group and the archive, because the server archives the
+  > finished round when it settles it). Remaining: the archive list UI, the
+  > 10-pages-left heads-up and the completion celebration that consumes those.
 - [ ] Wire the daily backlog labels (`due_start_page` / `due_end_page`): backlog vs today vs ahead; owed pages earn no points.
 - [ ] Build the certificate drawing (shareable image) from the existing certificate payload (group, number, date range, pages per day, every reader including members who left).
 - [ ] Remove the demo layer entirely: `lib/ui/placeholder/placeholder_data.dart` and `lib/logic/demo/demo_state.dart`. No code may import them.
