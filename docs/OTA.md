@@ -296,6 +296,58 @@ at `~/keys/khatwa/flutter_patcher_keys.txt`. CI's `patch` job signs with it.
 `patch` refuses a change it cannot carry and exits non-zero, so a bad patch is
 never published.
 
+## Keeping OTA healthy
+
+A patch is only possible while the current sources still match the baseline of
+the **installed** host. Three rules keep that true, and one check proves it on
+every release.
+
+1. **Freeze the environment.** Every CI job runs on `ubuntu-24.04`, never
+   `ubuntu-latest`. GitHub moves `ubuntu-latest` (a newer Android SDK, AGP and
+   Gradle templates), so the generated `android/` folder would differ from the
+   one the host was built with — and `patch` reports exactly that as
+   `PATCH_NATIVE_CHANGE ... rebuild host`. Move the image deliberately, in
+   **both** workflows at once, and treat the next release as a fresh baseline.
+2. **Pin `flutter_patcher` exactly** (`1.1.3` in `pubspec.yaml`, no caret).
+   `pubspec.lock` is not committed, so a caret would let one pub release change
+   how patches are made: a version other than the host's counts as a native
+   change and the patch is refused.
+3. **Never pass a strategy to `patch`.** The release builds the host with
+   `build --strategy so`; `patch` has no `--strategy` option and always follows
+   the baseline.
+
+### The release health check
+
+Every release, immediately after it saves its baseline, runs one `patch` against
+the host it just built and expects `PATCH_NO_CHANGES`, i.e. "nothing differs from
+the baseline". The outcome is written into the run summary:
+
+| Summary | Meaning | What to do |
+|---|---|---|
+| **OTA health: OK** | The baseline matches; patches will work for this build | Nothing |
+| **OTA health: FAILED — this host is not patchable** | `PATCH_NATIVE_CHANGE` | The release still publishes (users should get the APK), but nothing can ever be hot-fixed into it. Find the cause below and ship a new version |
+
+`PATCH_NO_CHANGES` is an error code from `patch` (exit 2) and that is the healthy
+answer here.
+
+### When `patch` says `PATCH_NATIVE_CHANGE`, check in this order
+
+1. `pubspec.yaml` still pins `flutter_patcher` to the host's version.
+2. Both workflows use the same runner image and the same `FLUTTER_VERSION`.
+3. Nothing native changed since the host commit: `git diff <host>..HEAD` for
+   `android/`, a native plugin, a plugin added to `pubspec.yaml`, or a build
+   hook.
+4. Line endings: every tracked text file is `LF`. A `CRLF` checkout makes every
+   file differ, byte for byte.
+5. The asset **set** is unchanged — a patch can add or change assets, never
+   remove them. (Taking the dev mushaf fonts from 10 pages down to 5 removes
+   five assets, so that change needs a new host.)
+6. A baseline exists for that `versionCode` on the `patches` release.
+
+If the installed build cannot be fixed, the documented remedy is a new host:
+bump `version: X.Y.Z+N` in `pubspec.yaml` and release. That also writes a fresh
+baseline, so patching works again from that build onward.
+
 ## Troubleshooting
 
 - **No patch arrives.** Open `Profile → التحديثات` and press **فحص التحديثات**:

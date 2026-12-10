@@ -121,6 +121,22 @@ after changing models or `@riverpod` providers. CI =
   `docs/OTA.md`.
 - Versioning *is* the release trigger: a commit without a version bump does not
   produce a newer APK; it is delivered as an OTA patch instead.
+- **OTA health is checked on every release, not hoped for.** Three rules keep
+  patching possible, and one check proves it:
+  1. every CI job is pinned to **`ubuntu-24.04`** — never `ubuntu-latest`, which
+     moves and drifts the generated `android/` folder away from the host's;
+  2. `flutter_patcher` is pinned **exactly** in `pubspec.yaml` (`1.1.3`, no
+     caret) because `pubspec.lock` is not committed — a different patcher version
+     counts as a *native* change and makes `patch` refuse;
+  3. **never pass a strategy to `patch`** — it has no `--strategy` option; the
+     strategy comes from the baseline the host wrote (`build --strategy so`).
+  The release job then runs one `patch` against the host it just built (expected
+  answer: `PATCH_NO_CHANGES`, which *is* the healthy result) and writes
+  **OTA health: OK** or **OTA health: FAILED — this host is not patchable** into
+  the run summary. `FAILED` means that build can never be hot-fixed: fix the
+  cause and ship a new host. The full checklist and the
+  `PATCH_NATIVE_CHANGE` triage order are in `docs/OTA.md` → *Keeping OTA
+  healthy*.
 
 ## Confidentiality (never commit)
 This is a **public** repo. Only client-safe code and docs belong here. Never

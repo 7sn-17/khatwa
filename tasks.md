@@ -59,6 +59,14 @@
 >   system font. The reader chrome lost its gradient scrim and every shadow, and
 >   now adapts its ink to the page (dark on the parchment, light on the dark
 >   page).
+> - OTA pipeline hardened (2026-12-10, after a `PATCH_NATIVE_CHANGE` refused the
+>   patch for the 1.2.1 host): every CI job is pinned to `ubuntu-24.04`,
+>   `flutter_patcher` is pinned exactly in `pubspec.yaml`, and the release job now
+>   runs one `patch` against the host it just built and records **OTA health:
+>   OK / FAILED** in its run summary — so an un-patchable build is known on
+>   release day, not during an emergency. `v1.2.2+29` shipped as a patchable host
+>   (`Built a patchable OTA host`). Rule in `AGENTS.md`; triage order in
+>   `docs/OTA.md` → *Keeping OTA healthy*.
 
 ---
 

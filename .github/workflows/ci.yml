@@ -26,7 +26,7 @@ jobs:
   # Gate. The release build never starts unless this job is green.
   verify:
     name: Verify (format, analyze, test)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
@@ -73,7 +73,7 @@ jobs:
   detect:
     name: Should this commit publish a release?
     needs: verify
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
       should_release: ${{ steps.decide.outputs.should_release }}
@@ -117,7 +117,7 @@ jobs:
     name: Build, sign, and publish APK
     needs: [verify, detect]
     if: needs.detect.outputs.should_release == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 40
     permissions:
       contents: write
@@ -327,6 +327,54 @@ jobs:
                  --notes "Rolling baseline archive and patch catalog for over-the-air hotfixes. Managed by CI; do not delete."
           gh release upload patches baselines.tar.gz \
             --repo "$GITHUB_REPOSITORY" --clobber
+
+      # Health check: prove the host we just published can actually take a
+      # patch. `patch` compares the current sources against the baseline this
+      # very build wrote, in this same environment, so the ONLY expected answer
+      # is PATCH_NO_CHANGES ("nothing differs"). A PATCH_NATIVE_CHANGE here means
+      # this release can never be hot-fixed — and the run reports it on release
+      # day, in its summary, instead of during an emergency. It never blocks the
+      # release: the APK is built and users should get it.
+      - name: Check the host can take an OTA patch
+        if: env.OTA_HOST == 'true'
+        run: |
+          set -uo pipefail
+          code="$(grep -m1 '^version:' pubspec.yaml | awk '{print $2}' |
+            cut -d+ -f2)"
+          out="$RUNNER_TEMP/fp-health"
+          dart run flutter_patcher patch android \
+            --version-code "$code" \
+            --baseline-store "file://$PWD/.flutter_patcher/baselines" \
+            --out "$out" > /tmp/fp-health.json 2> /tmp/fp-health.err || true
+          cat /tmp/fp-health.json /tmp/fp-health.err 2>/dev/null || true
+          if grep -q 'PATCH_NATIVE_CHANGE' /tmp/fp-health.json \
+            /tmp/fp-health.err 2>/dev/null; then
+            echo "::warning title=This host is not patchable::flutter_patcher answered PATCH_NATIVE_CHANGE, so this release cannot take OTA hotfixes. See 'Keeping OTA healthy' in docs/OTA.md."
+            {
+              echo "## OTA health: FAILED — this host is not patchable"
+              echo ""
+              echo "flutter_patcher answered \`PATCH_NATIVE_CHANGE\` for versionCode"
+              echo "\`$code\`, so this release can never be hot-fixed by a patch."
+              echo "Read **Keeping OTA healthy** in \`docs/OTA.md\` before relying"
+              echo "on patches for it."
+              echo ""
+              echo '```json'
+              cat /tmp/fp-health.json /tmp/fp-health.err 2>/dev/null || true
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "OTA health: OK — the published host can take a patch."
+            {
+              echo "## OTA health: OK"
+              echo ""
+              echo "VersionCode \`$code\` accepts OTA patches (baseline matches,"
+              echo "nothing native drifted)."
+              echo ""
+              echo '```json'
+              cat /tmp/fp-health.json /tmp/fp-health.err 2>/dev/null || true
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Sign the APK and verify its certificate
         env:

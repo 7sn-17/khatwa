@@ -46,7 +46,7 @@ env:
 jobs:
   patch:
     name: Build and publish an OTA patch
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
