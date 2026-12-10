@@ -954,11 +954,16 @@ class _NotFinishedSheet extends StatefulWidget {
 class _NotFinishedSheetState extends State<_NotFinishedSheet> {
   late final Set<String> _encouraged = <String>{...widget.encouraged};
 
-  Future<void> _encourage(UiMember member) async {
+  /// Returns whether the nudge was accepted, so the heart only flies on a
+  /// real send (the caller passes this as its `sent`).
+  Future<bool> _encourage(UiMember member) async {
     final sent = await widget.onEncourage(member);
-    if (!sent || !mounted) return;
-    setState(() => _encouraged.add(member.id));
-    widget.encouraged.add(member.id);
+    if (!sent) return false;
+    if (mounted) {
+      setState(() => _encouraged.add(member.id));
+      widget.encouraged.add(member.id);
+    }
+    return true;
   }
 
   @override
