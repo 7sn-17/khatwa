@@ -170,6 +170,54 @@ off (`bidding_off`) · an encouragement while it is off (`encourage_off`) · usi
 a freeze while it is off (`freeze_off`) · a bid placed earlier is never stranded
 · switched back on, the same writes pass again.
 
+## Stage B.2 — bidding: two steps, and the read behind it
+
+Bidding was already written server-side — `place_bid`, `complete_bid`,
+`cancel_bid`, the feature guard, and `recompute_day_points` counting only
+`status = 'completed'` bids — and it is a **two-step on purpose**:
+
+- finishing the wird marks the member's own portion done; the bid pages are pages
+  they still have to read, so `complete_bid` refuses until the wird is finished
+  (`finish_wird_first`);
+- the bid's `completed_at` is therefore a **later** moment, which is exactly what
+  `recompute_day_points` anticipates when it takes
+  `greatest(a.completed_at, coalesce(b.completed_at, a.completed_at))` as
+  `finished_at`: the speed rank belongs to whoever finished the *whole* reading,
+  bid pages included;
+- confirming the bid is what pushes the member's own `personal_page_pointer` past
+  the bid pages, and what makes those pages count.
+
+The design already has both steps (the done box's own «أنهيت المزايدة» button with
+its gold overlay), so nothing server-side needed changing. An earlier draft of
+this work made `complete_wird` complete the bid; that would have claimed pages the
+member had not read yet, and made the `greatest` above pointless. The live checks —
+and that `greatest` — are what caught it.
+
+**What was missing is the read.** `group_leaderboard` answers `bid_pages` for
+*completed* bids over a period, so it cannot express «مزايد ولم يُنهِ» — the state
+the bidders row and the dashed badge exist for — and it carries no bid id, so a
+member could not change or cancel their own bid. `group_bids(group)` returns
+**today's** bids in both states, with the bidder's name, the bid's own range and
+`is_me`, members only: the bidders row, every badge and the member's own bid in
+one tiny read (one row per bidder today, on `bids (group_id, day)`).
+
+**Undo already handled it.** `undo_wird` deletes the completion, and the
+pre-existing `on_completion_deleted` trigger returns a counted bid to `active`,
+pulls the pointer back to `start_page - 1`, and recomputes streaks and day points.
+A second release inside `undo_wird` would only fight that trigger.
+
+Verification: `tests/stage_b2_bids.sql` — 19 checks, all true on the live project:
+a bid extends the member's own portion · the group sees it pending · it names its
+bidder and marks the caller · a pending bid is **not** in the ranking · confirming
+before the wird is refused (`finish_wird_first`) · finishing the wird does **not**
+claim the bid pages · confirming completes it · a counted bid is scored
+`(pages + bid) × 10` · the pointer advances past the bid pages · it then appears in
+the ranking · cancelling it is refused (`undo_wird_first`) · undoing the wird
+releases it · the pointer goes back to before the portion · the released bid leaves
+the ledger · a non-member is refused · bidding-off refuses a bid · `my_freeze`
+answers the real price · buying without points is refused · using a freeze you do
+not own is refused.
+
 ## Stage B — the group log (`group_events`)
 
 The Group Log sheet read a demo store; there was no table behind it. It now has
@@ -548,6 +596,7 @@ require every row to have `ok = true`:
 | `tests/stage_b_public_groups.sql` | public-group discovery: only active public groups, a ban staying gone, the real member count, `is_member` / `is_full` from the server, the invite code never returned, and joining (`not_public`, idempotent, `p_limit`) |
 | `tests/stage_b_group_feature_switches.sql` | the four per-group switches: on by default, admin-only, and refused on the server when off (bid, encouragement notification, freeze use) with an earlier bid never stranded |
 | `tests/stage_b_group_log.sql` | the group log: recorded by trigger, leave vs removal, ban/unban, members-only reads, kind filter, the Damascus day/clock, and a group delete still working |
+| `tests/stage_b2_bids.sql` | bidding and freezes: the two-step (a pending bid is not counted, finishing the wird does not claim it, confirming it does), the pointer and the ledger, members-only reads, the bidding switch, and the freeze limits |
 
 The scripts are self-cleaning: they create throwaway users/groups, exercise the
 paths, and remove everything they made.

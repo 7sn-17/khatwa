@@ -1,18 +1,19 @@
 -- Stage B.2 — bidding and freezes, verified against the live project.
 --
--- What this proves (15 checks, all true on the live project):
---   * a bid extends the member's own portion and is visible to the group while
---     it is still unfinished — the «مزايد ولم يُنهِ» state the leaderboard cannot
---     express;
---   * it is **not** counted until the wird is finished, and finishing the wird
---     completes it in the same transaction (so the speed rank can never depend
---     on a second call arriving);
---   * a finished bid is scored as `(pages + bid_pages) × 10` and pushes the
---     member's own pointer past the bid pages;
---   * undoing the wird releases the bid and puts the pointer back where the
---     portion began — done by the pre-existing `on_completion_deleted` trigger,
---     which is why `undo_wird` itself was deliberately left alone;
---   * the read is members-only and a group with bidding switched off refuses a
+-- What this proves (19 checks, all true on the live project):
+--   * a bid extends the member's own portion and the whole group can see it
+--     while it is still unfinished — the «مزايد ولم يُنهِ» state that the
+--     leaderboard (completed bids only) cannot express;
+--   * it **stays uncounted** until the member confirms the extra pages:
+--     finishing the wird does not claim them, and `complete_bid` refuses before
+--     the wird is finished (`finish_wird_first`);
+--   * confirming it scores `(pages + bid pages) × 10`, pushes the member's own
+--     pointer past the bid pages, and agrees with the leaderboard's `bid_pages`;
+--   * a bid that counts can no longer be cancelled (`undo_wird_first`) —
+--     undoing the wird first releases it, and that is the pre-existing
+--     `on_completion_deleted` trigger doing it, which is why `undo_wird` was
+--     deliberately left alone;
+--   * the read is members-only, and a group with bidding switched off refuses a
 --     bid (the switch the sheet has to explain);
 --   * `my_freeze` reports the real price, and buying without points or using a
 --     freeze you do not own are both refused.
@@ -67,6 +68,7 @@ begin
     'request.jwt.claims',
     json_build_object('sub',ub,'role','authenticated')::text, true);
 
+  -- ---- placing a bid ----------------------------------------------------
   b := public.place_bid(ab, 3);
   insert into t_check (name, ok, detail) values
     ('a bid extends the member''s own portion',
@@ -87,23 +89,38 @@ begin
      'name=' || coalesce(nm,'-') || ' mine=' || mine::text
        || ' status=' || coalesce(st,'-'));
 
-  select count(*) into n
-  from public.group_bids(g) gb where gb.bid_status = 'completed';
-  insert into t_check (name, ok, detail)
-  values ('an unfinished bid is not counted', n = 0, 'completed=' || n);
+  select coalesce(bid_pages, -1) into n
+  from public.group_leaderboard(g, 'day', d) l where l.is_me;
+  insert into t_check (name, ok, detail) values
+    ('a pending bid is not in the ranking', n = 0, 'leaderboard bid_pages=' || n);
+
+  -- ---- it counts only when the member confirms it ------------------------
+  begin
+    perform public.complete_bid(b.id);
+    msg := 'allowed';
+  exception when others then msg := sqlerrm; end;
+  insert into t_check (name, ok, detail) values
+    ('confirming a bid before the wird is refused', msg = 'finish_wird_first',
+     'raised=' || msg);
 
   perform public.complete_wird(ab, 'sb-bid-key-0001', now());
-  select b2.status, b2.completed_at into st, fa
-  from public.bids b2 where b2.id = b.id;
+  select b2.status into st from public.bids b2 where b2.id = b.id;
   insert into t_check (name, ok, detail) values
-    ('finishing the wird completes the bid',
+    ('finishing the wird does not claim the bid pages', st = 'active',
+     'bid status=' || coalesce(st,'-'));
+
+  perform public.complete_bid(b.id);
+  select b3.status, b3.completed_at into st, fa
+  from public.bids b3 where b3.id = b.id;
+  insert into t_check (name, ok, detail) values
+    ('confirming the bid completes it',
      st = 'completed' and fa is not null,
      'status=' || coalesce(st,'-') || ' at=' || coalesce(fa::text,'-'));
 
   select coalesce(sum(pages_points),0) into pts from public.points_ledger
   where group_id = g and user_id = ub and day = d and source = 'daily';
   insert into t_check (name, ok, detail) values
-    ('the finished bid is scored with the pages', pts = 80,
+    ('a counted bid is scored with its pages', pts = 80,
      'pages_points=' || pts || ' = (5+3)*10');
 
   select personal_page_pointer into ptr
@@ -111,16 +128,29 @@ begin
   insert into t_check (name, ok, detail)
   values ('the pointer advances past the bid pages', ptr = 8, 'pointer=' || ptr);
 
+  select coalesce(bid_pages, -1) into n
+  from public.group_leaderboard(g, 'day', d) l where l.is_me;
+  insert into t_check (name, ok, detail) values
+    ('a counted bid appears in the ranking', n = 3, 'bid_pages=' || n);
+
+  -- ---- a counted bid cannot simply be cancelled --------------------------
+  begin
+    perform public.cancel_bid(b.id);
+    msg := 'allowed';
+  exception when others then msg := sqlerrm; end;
+  insert into t_check (name, ok, detail) values
+    ('cancelling a counted bid is refused', msg = 'undo_wird_first',
+     'raised=' || msg);
+
+  -- ---- undo releases it (the trigger, not undo_wird) ---------------------
   perform public.undo_wird(ab);
-  select b3.status, b3.completed_at into st, fa
-  from public.bids b3 where b3.id = b.id;
+  select b4.status, b4.completed_at into st, fa
+  from public.bids b4 where b4.id = b.id;
   insert into t_check (name, ok, detail) values
     ('undoing the wird releases the bid',
      st = 'active' and fa is null,
      'status=' || coalesce(st,'-') || ' at=' || coalesce(fa::text,'null'));
 
-  -- `on_completion_deleted` resets the pointer to `start_page - 1` (0 here),
-  -- not to the portion's end: the member is back to just before their pages.
   select personal_page_pointer into ptr
   from public.group_members where group_id = g and user_id = ub;
   insert into t_check (name, ok, detail) values
@@ -130,8 +160,9 @@ begin
   select count(*) into n from public.points_ledger
   where group_id = g and user_id = ub and day = d and source = 'daily';
   insert into t_check (name, ok, detail)
-  values ('the undone bid leaves the ledger', n = 0, 'rows=' || n);
+  values ('the released bid leaves the ledger', n = 0, 'rows=' || n);
 
+  -- ---- who may read it, and the feature switch ---------------------------
   perform set_config(
     'request.jwt.claims',
     json_build_object('sub',uc,'role','authenticated')::text, true);
@@ -140,7 +171,8 @@ begin
     msg := 'allowed';
   exception when others then msg := sqlerrm; end;
   insert into t_check (name, ok, detail) values
-    ('a non-member cannot read the bids', msg = 'not_a_member', 'raised=' || msg);
+    ('a non-member cannot read the bids', msg = 'not_a_member',
+     'raised=' || msg);
 
   perform set_config(
     'request.jwt.claims',
@@ -155,6 +187,7 @@ begin
      'raised=' || msg);
   update public.groups set bidding_on = true where id = g;
 
+  -- ---- freezes -----------------------------------------------------------
   declare
     fb int; price int; cnt int; usedm boolean; canb boolean;
   begin

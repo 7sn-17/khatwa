@@ -1,130 +1,34 @@
--- Stage B.2 — bidding, the write flow the client cannot be trusted with.
+-- Stage B.2 — today's bids, the one read the sheet needs.
 --
--- `place_bid` / `complete_bid` / `cancel_bid` already existed, the tables are
--- private (RLS on, no grant to `anon`/`authenticated`) and `recompute_day_points`
--- counts a bid only when `status = 'completed'`. One thing was missing for that
--- rule to actually hold, and one small read the sheet needs:
+-- **What was already right, and deliberately left alone.**
 --
--- 1. **Nothing completed the bid.** `complete_wird` never touched `bids`, and
---    neither does the `on_completion_inserted` trigger — so "a bid counts only if
---    you finish" rested on a *second* client call (`complete_bid`) landing after
---    the first. That is worse than a lost bid: a bid carries `completed_at`, and
---    `recompute_day_points` folds it into `finished_at`, which decides the speed
---    points (1st 40 / 2nd 30 / 3rd 20). A second round trip therefore made the
---    speed rank depend on the network. Finishing the wird now completes the
---    member's own active bid in the *same* transaction.
+-- Bidding is a two-step by design, and the schema says so:
 --
--- 2. **The undo path already handles bids — checked, not assumed.**
---    `undo_wird` deletes the completion, and the `on_completion_deleted` trigger
---    (which predates this work) already returns a completed bid to `active`
---    with `completed_at = null`, pulls the member's `personal_page_pointer` back
---    to `start_page - 1`, and recomputes both streaks and day points. Adding a
---    second release inside `undo_wird` would duplicate that logic and could only
---    fight it, so `undo_wird` is deliberately left alone.
+--   * `complete_bid` is a separate RPC that refuses until the wird is finished
+--     (`finish_wird_first`) and then advances the bidder's own
+--     `personal_page_pointer` past the bid pages and recomputes the day;
+--   * the design gives the done box its own «أنهيت المزايدة» button with its own
+--     gold overlay, because the bid pages are pages the member still has to read;
+--   * `bids.completed_at` is therefore a **later** moment than the assignment's,
+--     which is exactly what `recompute_day_points` anticipates when it takes
+--     `greatest(a.completed_at, coalesce(b.completed_at, a.completed_at))` as
+--     `finished_at` — the speed rank is decided by when the *whole* reading was
+--     finished, bid pages included;
+--   * undoing the wird already releases the bid: the pre-existing
+--     `on_completion_deleted` trigger returns it to `active`, pulls the pointer
+--     back to `start_page - 1` and recomputes streaks and day points.
 --
--- 3. **`group_bids(group)`** — today's bids for the group, members only. The
---    leaderboard answers with `bid_pages` for *completed* bids over a period, so
---    it cannot show the «مزايد ولم يُنهِ» state, and it carries no bid id for a
---    member to change or cancel their own. One tiny read (today only, one row per
---    bidder) answers the bidders row, every badge, and the member's own bid.
+-- So `complete_wird` is **not** touched: making it complete the bid would have
+-- claimed pages the member had not read yet, and made that `greatest` pointless.
+-- (An earlier draft of this migration did exactly that; the live checks and the
+-- `greatest` above are what caught it.)
+--
+-- **What was missing is the read.** `group_leaderboard` answers `bid_pages` for
+-- *completed* bids over a period, so it cannot express «مزايد ولم يُنهِ» — the
+-- state the bidders row and the dashed badge are for — and it carries no bid id,
+-- so a member could not change or cancel their own. `group_bids(group)` returns
+-- today's bids in both states, members only.
 
--- ---------------------------------------------------------------------------
--- 1. `complete_wird` completes the bidder's own active bid, atomically.
--- ---------------------------------------------------------------------------
-create or replace function public.complete_wird(
-  p_assignment uuid,
-  p_idempotency_key text,
-  p_client_time timestamptz default null
-)
-returns public.daily_assignments
-language plpgsql
-security definer
-set search_path = ''
-as $function$
-declare
-  me uuid := auth.uid();
-  a public.daily_assignments;
-  effective timestamptz;
-  inserted integer;
-  bid_id uuid;
-begin
-  if me is null then
-    raise exception 'not_authenticated' using errcode = '28000';
-  end if;
-  if p_idempotency_key is null
-     or char_length(p_idempotency_key) not between 8 and 128 then
-    raise exception 'invalid_key' using errcode = '22023';
-  end if;
-
-  select * into a
-  from public.daily_assignments
-  where id = p_assignment and user_id = me
-  for update;
-  if a.id is null then
-    raise exception 'not_your_assignment' using errcode = '42501';
-  end if;
-
-  -- Replay (double press, or an offline finish that already synced): success.
-  if a.status = 'completed' then
-    return a;
-  end if;
-
-  effective := coalesce(least(p_client_time, now()), now());
-  if (effective at time zone 'Asia/Damascus')::date <> a.assignment_date then
-    raise exception 'wrong_day' using errcode = 'P0001';
-  end if;
-
-  insert into public.completions (
-    assignment_id, user_id, idempotency_key, completed_at_server,
-    completed_at_client
-  )
-  values (a.id, me, p_idempotency_key, now(), p_client_time)
-  on conflict (assignment_id) do nothing;
-  get diagnostics inserted = row_count;
-
-  select * into a from public.daily_assignments where id = a.id;
-
-  -- A bid counts only if the wird is finished, so finishing it *is* completing
-  -- the bid — here, in one transaction, so `completed_at` (and therefore the
-  -- speed rank) can never depend on a second call arriving.
-  select b.id into bid_id
-  from public.bids b
-  where b.assignment_id = a.id and b.user_id = me and b.status = 'active';
-  if bid_id is not null then
-    perform public.complete_bid(bid_id);
-    select * into a from public.daily_assignments where id = a.id;
-  end if;
-
-  -- If the day had already been finalized, recompute it (and the next day, whose
-  -- outcome depends on it) so streaks match the real finish time.
-  if exists (
-    select 1 from public.group_day_results r
-    where r.group_id = a.group_id and r.day = a.assignment_date
-  ) then
-    perform public.finalize_group_day(a.group_id, a.assignment_date, false);
-    if exists (
-      select 1 from public.group_day_results r
-      where r.group_id = a.group_id and r.day = a.assignment_date + 1
-    ) then
-      perform public.finalize_group_day(a.group_id, a.assignment_date + 1, false);
-    end if;
-    perform public.recompute_streaks(a.group_id);
-  end if;
-
-  -- One asynchronous flush per real completion. Pruning first drops this
-  -- member's now-pointless reminders (PRD §12.5); a replay never pokes.
-  if inserted > 0 then
-    perform public.prune_notifications();
-    perform public.poke_notifier();
-  end if;
-
-  return a;
-end;
-$function$;
-
--- ---------------------------------------------------------------------------
--- 2. Today's bids for a group: one tiny read (members only).
--- ---------------------------------------------------------------------------
 -- Returned columns are deliberately prefixed where they would otherwise collide
 -- with the table's own names (`id`, `status`, `completed_at`).
 create or replace function public.group_bids(p_group uuid)

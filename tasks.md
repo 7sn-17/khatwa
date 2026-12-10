@@ -333,9 +333,24 @@ releases (the 1.2.0+27 baseline, now 1.2.2+29). Stage B starts below.
 - [ ] Create the Bids/Points repository + provider: `place_bid`, `complete_bid`, `cancel_bid`, `buy_freeze`, `use_freeze`, `my_freeze`, `my_points_balance`, `nudge_member`, `group_leaderboard`.
   > **Started 2026-12-10.** `group_leaderboard` is in (`fetchLeaderboard` +
   > `groupLeaderboardProvider`); `nudge_member` already was, from the Today pass.
-  > What is still missing from this box: the bid read/write models (`place_bid`,
-  > `complete_bid`, `cancel_bid`), the freeze models (`my_freeze`, `buy_freeze`,
-  > `use_freeze`) and `my_points_balance`.
+  > Now also in: the bid models and calls (`place_bid`, `complete_bid`,
+  > `cancel_bid`) and the whole freeze set (`my_freeze`, `buy_freeze`,
+  > `use_freeze`) in `PointsRepository` + `PointsError`, with the `groupBids` /
+  > `myFreeze` providers. `my_points_balance` is still the one not wired (it is
+  > the lifetime balance the Profile/Statistics pass owns).
+  > **The server contract was verified before any UI was written**
+  > (`supabase/tests/stage_b2_bids.sql`, 19 checks, all true live). It also
+  > settled a design question worth recording: **bidding is a two-step**, and it
+  > has to be. Finishing the wird marks the portion done; the bid pages are pages
+  > the member still has to read, so `complete_bid` refuses until the wird is
+  > finished, and the bid's own `completed_at` is a later moment — which is what
+  > `recompute_day_points` anticipates with
+  > `greatest(a.completed_at, b.completed_at)` as `finished_at` (the speed rank
+  > belongs to whoever finished the whole reading). An earlier draft of this work
+  > made `complete_wird` complete the bid automatically; that would have claimed
+  > pages the member had not read, and the live checks plus that `greatest`
+  > caught it. The undone side needed nothing either: `on_completion_deleted`
+  > already returns the bid to `active` and restores the pointer.
 - [ ] Wire bidding on Today and in the Group screen: bid sheet (one counter + one summary line + one confirm button), gold "bid and finished" badge vs dashed "bid but not yet finished" badge next to the name, "مزايدو اليوم" row under the wird (collapsing after the first three, no progress bar). A bid counts only if finished; the bidder's personal pointer advances past bid pages.
 - [ ] Wire freeze: small icon with counter on the wird card, accordion details (how to earn / how to use / this group's details), buy (70 points, one per month, one stored) and use (before midnight only, protects personal and group streak).
 - [ ] Wire encouragement ("شجّعه"): button only on unfinished members, max 2 per day per sender → recipient, no effect on streak or points; a finished member gets a different button, never encouragement.
