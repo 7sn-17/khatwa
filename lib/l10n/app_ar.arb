@@ -150,7 +150,7 @@
   "errorWirdInvalidKey": "حدث خطأ في الطلب. حاول مرة أخرى.",
   "errorWirdNotAuthenticated": "يلزم تسجيل الدخول.",
   "errorInvalidCode": "الرمز غير صحيح.",
-  "errorGroupFull": "المجموعة ممتلئة (10 كحد أقصى).",
+  "errorGroupFull": "المجموعة ممتلئة.",
   "errorTooManyGroups": "وصلت الحد الأقصى لعدد المجموعات.",
   "errorTooManyAdminGroups": "يمكنك إنشاء 3 مجموعات كحد أقصى.",
   "errorNotAdmin": "هذا الإجراء للمشرف فقط.",

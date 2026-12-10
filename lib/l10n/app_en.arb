@@ -273,7 +273,7 @@
   "errorWirdInvalidKey": "Something went wrong with the request. Try again.",
   "errorWirdNotAuthenticated": "Please sign in.",
   "errorInvalidCode": "Invalid code.",
-  "errorGroupFull": "The group is full (max 10 members).",
+  "errorGroupFull": "The group is full.",
   "errorTooManyGroups": "You've reached the maximum number of groups.",
   "errorTooManyAdminGroups": "You can create at most 3 groups.",
   "errorNotAdmin": "Only the admin can do this.",

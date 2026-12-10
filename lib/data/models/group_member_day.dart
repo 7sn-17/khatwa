@@ -18,6 +18,7 @@ class GroupMemberDay {
     this.startPage,
     this.endPage,
     this.groupFrozeOn,
+    this.finishedAt,
   });
 
   /// Decodes one `group_day_view` row.
@@ -34,6 +35,7 @@ class GroupMemberDay {
     groupFrozeOn: json['group_froze_on'] == null
         ? null
         : DateTime.parse(json['group_froze_on']! as String),
+    finishedAt: json['finished_at'] as String?,
   );
 
   /// The member's user id.
@@ -66,6 +68,12 @@ class GroupMemberDay {
   /// The last day the group streak froze, if it ever did.
   final DateTime? groupFrozeOn;
 
+  /// When this member finished today's wird, as the server's Damascus clock
+  /// rendered it (`HH24:MI`), or null when they have not finished. It is a
+  /// string, not a `DateTime`: it is a wall-clock reading the server already
+  /// resolved, so the device clock can never move it.
+  final String? finishedAt;
+
   /// A copy with a changed day status, used when a Realtime event patches the
   /// cached view without a new request (PRD §15.3).
   GroupMemberDay copyWith({DayStatus? status}) => GroupMemberDay(
@@ -79,6 +87,7 @@ class GroupMemberDay {
     startPage: startPage,
     endPage: endPage,
     groupFrozeOn: groupFrozeOn,
+    finishedAt: finishedAt,
   );
 
   /// Encodes the member for the local cache (PRD §15.4). The keys match
@@ -94,6 +103,7 @@ class GroupMemberDay {
     'start_page': startPage,
     'end_page': endPage,
     'group_froze_on': groupFrozeOn?.toIso8601String(),
+    'finished_at': finishedAt,
   };
 
   String? get _statusValue => switch (status) {

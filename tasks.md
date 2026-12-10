@@ -122,7 +122,7 @@ each sub-stage.
 
 | Sub-stage | Complete | The remaining half, in one line |
 |---|---|---|
-| B.1 | ~70% | Group screen header/how-long-ago, Create Group's look + invite code, Admin Settings' supervision, Profile sign-out/delete, Statistics, and the mushaf bookmarks/last-read |
+| B.1 | ~75% | Create Group's look + invite code, Admin Settings' supervision, Profile sign-out/delete, Statistics, and the mushaf bookmarks/last-read |
 | B.2 | ~70% | The member sheet's lifetime points, the nudge "can I today?" server state, and the standalone ranking screen's row data |
 | B.3 | ~75% | The member's own pending join requests + cancel, and the app-admin ban wrappers |
 | B.4 | ~25% | The khatmah archive / heads-up / celebration, the backlog labels, the certificate drawing, and deleting the demo layer |
@@ -132,11 +132,8 @@ closes. This is the whole of what the final pass must finish:
 
 - [x] Today: the bid controls were behind the off-by-default `FeatureFlags.bidding`.
 - [x] Router: the Today red dot read `PlaceholderData.groups…`.
-- [ ] Group screen: the header streak/counts and the khatmah ring read the passed
-  `widget.group` snapshot, so they never refresh after a write;
-  `UiMember.finishedAt` is never populated, so every «how long ago» label is
-  empty; another member's «مشرف» role is never shown; the local «حظر» action
-  persists nothing.
+- [x] Group screen: the header/khatmah ring, the server finish time, another
+  member's role, and the local «حظر».
 - [ ] Create Group: the icon/colour/picture are session-only (a `groups` row has
   no such columns), the picture picker is a no-op, and the success popup never
   shows the real 6-digit invite code.
@@ -300,15 +297,24 @@ a real device before starting the next.
   >
   > **The report target is real:** the form's `userId` is the `group_day_view`
   > `user_id` of the member whose sheet was opened, never a placeholder lookup.
-- [ ] Group screen — close the four holes the audit found:
-  - [ ] the header streak/counts and the khatmah ring must read the watched
-    `groupProvider` row, not the `widget.group` snapshot, so a write refreshes
-    them live;
-  - [ ] a member's finish time must reach the row (populate `UiMember.finishedAt`
-    from the day view) so «how long ago» is real, or the label is removed;
-  - [ ] another member's «مشرف» role must show (map `GroupMemberDay.isAdmin`);
-  - [ ] the local «حظر» action must either write the real ban or be removed — it
-    must not add an id to a local set and claim a block.
+- [x] Group screen — closed the four holes the audit found (2026-12-11).
+  > - **Header / khatmah ring:** both now read the watched `groupProvider` row
+  >   (mapped through `uiGroup`) instead of the `widget.group` snapshot, so a
+  >   write refreshes them; `widget.group` stays only as the not-yet-loaded
+  >   fallback.
+  > - **Finish time:** `group_day_view` gained one output column,
+  >   `finished_at` — the assignment's `completed_at` in the Damascus zone as
+  >   `HH24:MI`, null until the member finishes. `UiMember.finishedAt` is now
+  >   populated from it, so «أنهى HH:MM» is a server fact and never the phone's
+  >   clock. It rides the row the screen already reads (no extra call). Pinned by
+  >   `supabase/tests/stage_b1_group_day_view.sql` (7 checks, green live).
+  > - **Role chip:** `uiMember()` now maps `GroupMemberDay.isAdmin`, so
+  >   «مشرف» shows on any admin member, in the members list and the ranking.
+  > - **«حظر»:** the fake local block is deleted. The design's «حظر» is a
+  >   *personal notification mute* («لن تصلك إشعاراته بعد الآن»), which has no
+  >   backend; the owner chose to remove the button rather than fake it or build
+  >   the mute inside this batch. It is recorded under *Future ideas*. «إبلاغ»
+  >   (report) remains.
 - [x] Wire Create Group — the real server create (name, pages/day, the three
   privacy options, and the wait-for-the-server button).
   > **Status 2026-12-10:** the create runs end-to-end inside the screen now — it
@@ -759,7 +765,12 @@ a real device before starting the next.
 
 ## Future ideas (NOT committed — do not build unless the owner asks)
 
-From PRD Appendix B: share a page as an image, share an ayah as image/text, copy an ayah as normal text, audio reading of the page while reading, short tafsir on long-press of an ayah with highlight, family mode. Plus: global (cross-group) ranking (needs a product/privacy decision first), IP-ban enforcement in an Edge Function, certificate design refinements.
+A per-member **notification mute** (the member sheet's designed «حظر»: «لن تصلك
+إشعاراته بعد الآن»). It needs a small `member_blocks` table, a mute filter in the
+inbox reads and a guard where notifications are queued — removes a notification
+the user asked not to get, at the cost of one tiny table and one indexed check.
+The button is removed from the sheet until then. Plus, from
+PRD Appendix B: share a page as an image, share an ayah as image/text, copy an ayah as normal text, audio reading of the page while reading, short tafsir on long-press of an ayah with highlight, family mode. Plus: global (cross-group) ranking (needs a product/privacy decision first), IP-ban enforcement in an Edge Function, certificate design refinements.
 
 ---
 

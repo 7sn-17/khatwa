@@ -30,11 +30,11 @@ import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// One clean sentence for a refused wird action, shared by this screen's finish
-/// and undo (the same mapping Today uses).
 /// One clean sentence for a refused group action, shared by the handlers here.
 String _groupError(AppLocalizations l10n, GroupError error) => switch (error) {
+  GroupError.notAdmin => l10n.errorNotAdmin,
   GroupError.notMember => l10n.errorNotMember,
+  GroupError.groupFull => l10n.errorGroupFull,
   _ => l10n.errorGeneric,
 };
 
@@ -139,7 +139,6 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
   bool _undoing = false;
   bool _rewound = false;
   final Set<String> _encouraged = <String>{};
-  final Set<String> _blockedIds = <String>{};
 
   /// The real group row and the signed-in user, refreshed once per build from
   /// the providers (they are what the admin gate and the invite code read).
@@ -193,6 +192,7 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
             color: member.color,
             speed: member.speed,
             isCurrentUser: true,
+            isAdmin: member.isAdmin,
           )
         else
           member,
@@ -240,6 +240,7 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
       color: member.color,
       speed: member.speed,
       isCurrentUser: member.isCurrentUser,
+      isAdmin: member.isAdmin,
     );
   }
 
@@ -1092,10 +1093,11 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
                           },
                         ),
                       ),
-                    // HTML: the report/block row exists for every
-                    // member except yourself, finished or not.
-                    // `.mp-actions{gap:9px}` between the action
-                    // button and the danger row.
+                    // HTML `.mp-actions`: «إبلاغ» for every member
+                    // except yourself. The design's second action,
+                    // «حظر», is a personal notification mute with no
+                    // server support yet, so it is not shown rather
+                    // than faked — the mute is its own future task.
                     if (!isMe) ...<Widget>[
                       const SizedBox(height: 9),
                       Row(
@@ -1105,64 +1107,13 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
                               label: l10n.report,
                               icon: LucideIcons.flag,
                               onPressed: () {
-                                // The report form: the member's name is
-                                // already known (the reporter tapped him),
-                                // so the form SHOWS it as context and never
-                                // asks for it — only reason + details.
+                                // The report form: the member's name
+                                // is already known (the reporter
+                                // tapped him), so the form SHOWS it as
+                                // context and never asks for it — only
+                                // reason + details.
                                 Navigator.of(sheetContext).pop();
                                 _openReportForm(member);
-                              },
-                            ),
-                          ),
-                          const SizedBox(width: 9),
-                          Expanded(
-                            child: _DangerSoftButton(
-                              label: l10n.block,
-                              icon: LucideIcons.ban,
-                              onPressed: () async {
-                                final confirmed = await showKhatwaConfirm(
-                                  sheetContext,
-                                  icon: LucideIcons.ban,
-                                  title: l10n.blockAboutTitle(member.name),
-                                  message: l10n.blockAboutMessage,
-                                  confirmLabel: l10n.blockConfirmLabel,
-                                  cancelLabel: l10n.cancel,
-                                  danger: true,
-                                );
-                                if (confirmed == true && sheetContext.mounted) {
-                                  Navigator.of(sheetContext).pop();
-                                  if (mounted) {
-                                    // The block can be undone: the
-                                    // toast carries a "تراجع" action
-                                    // that lifts the block again.
-                                    setState(() => _blockedIds.add(member.id));
-                                    KhatwaToast.show(
-                                      context,
-                                      title: l10n.blockedTitle(member.name),
-                                      detail: l10n.blockedMessage,
-                                      type: ToastType.warning,
-                                      // HTML: the block toast carries
-                                      // the ban icon, not the clock.
-                                      icon: LucideIcons.ban,
-                                      actionLabel: l10n.undo,
-                                      onAction: () {
-                                        setState(
-                                          () => _blockedIds.remove(member.id),
-                                        );
-                                        // HTML undo: "تم إلغاء الحظر" +
-                                        // "X عاد يصلك منه كل شيء."
-                                        KhatwaToast.show(
-                                          context,
-                                          title: l10n.unblockedTitle,
-                                          detail: l10n.unblockedMessage(
-                                            member.name,
-                                          ),
-                                          type: ToastType.success,
-                                        );
-                                      },
-                                    );
-                                  }
-                                }
                               },
                             ),
                           ),
@@ -1291,6 +1242,17 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
       break;
     }
 
+    // The header stats and the khatmah ring read the WATCHED group row, so a
+    // write (a new khatmah page, a frozen day) shows the moment the provider
+    // refreshes. Until the row lands, the group this screen was opened with.
+    final headerGroup = realGroup == null
+        ? widget.group
+        : uiGroup(
+            group: realGroup,
+            memberCount: membersNow,
+            doneCount: doneNow,
+          );
+
     // The tick follows the wird's answered state, so the card and the finish
     // button can never disagree with the member list.
     _finished = (wird?.isCompleted ?? false) || _optimisticFinished;
@@ -1416,7 +1378,7 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
                       children: <Widget>[
                         _GroupStat(
                           icon: LucideIcons.flame,
-                          value: '${widget.group.streak ?? '—'}',
+                          value: '${headerGroup.streak ?? '—'}',
                           label: l10n.groupStreak,
                         ),
                         const SizedBox(width: 9),
@@ -1429,7 +1391,7 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
                         _GroupStat(
                           icon: LucideIcons.book,
                           value:
-                              '${(widget.group.khatmahPercent * 100).round()}%',
+                              '${(headerGroup.khatmahPercent * 100).round()}%',
                           label: l10n.khatmahOf,
                         ),
                       ],
@@ -1519,7 +1481,7 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
                       controller: _tabController,
                       children: <Widget>[
                         _WirdTab(
-                          group: widget.group,
+                          group: headerGroup,
                           today: today,
                           finished: _finished,
                           undoing: _undoing,
@@ -1546,7 +1508,6 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
                         _MembersTab(
                           members: _members,
                           doneCount: _doneCount,
-                          isAdmin: _isAdmin,
                           encourageOn: _encourageOn,
                           encouragedIds: _encouraged,
                           onMemberTap: _openMemberSheet,
@@ -1569,7 +1530,6 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
                         else
                           _RankingTab(
                             entries: _rankedEntries,
-                            isAdmin: _isAdmin,
                             rankVisible: _rankingOn,
                             onMemberTap: _openReadOnlyProfile,
                           ),
@@ -4109,7 +4069,6 @@ class _MembersTab extends StatelessWidget {
   const _MembersTab({
     required this.members,
     required this.doneCount,
-    required this.isAdmin,
     required this.encourageOn,
     required this.encouragedIds,
     required this.onMemberTap,
@@ -4118,7 +4077,6 @@ class _MembersTab extends StatelessWidget {
 
   final List<UiMember> members;
   final int doneCount;
-  final bool isAdmin;
 
   /// Admin kill-switch: encouraging off hides every شجّعه button.
   final bool encourageOn;
@@ -4182,7 +4140,6 @@ class _MembersTab extends StatelessWidget {
                 if (i > 0) Divider(height: 1, color: line),
                 _MemberRow(
                   member: members[i],
-                  isAdmin: isAdmin,
                   encourageOn: encourageOn,
                   encouraged: encouragedIds.contains(members[i].id),
                   onTap: () => onMemberTap(members[i]),
@@ -4203,7 +4160,6 @@ class _MembersTab extends StatelessWidget {
 class _MemberRow extends StatelessWidget {
   const _MemberRow({
     required this.member,
-    required this.isAdmin,
     required this.encourageOn,
     required this.encouraged,
     required this.onTap,
@@ -4211,7 +4167,6 @@ class _MemberRow extends StatelessWidget {
   });
 
   final UiMember member;
-  final bool isAdmin;
 
   /// Admin kill-switch: encouraging off hides the شجّعه button.
   final bool encourageOn;
@@ -4324,7 +4279,7 @@ class _MemberRow extends StatelessWidget {
                                   ),
                                 ),
                               ),
-                              if (isMe && isAdmin) ...<Widget>[
+                              if (member.isAdmin) ...<Widget>[
                                 const SizedBox(width: 5),
                                 Container(
                                   padding: const EdgeInsets.symmetric(
@@ -4684,16 +4639,11 @@ class _RankingError extends StatelessWidget {
 class _RankingTab extends StatelessWidget {
   const _RankingTab({
     required this.entries,
-    required this.isAdmin,
     required this.rankVisible,
     required this.onMemberTap,
   });
 
   final List<UiRankingEntry> entries;
-
-  /// The signed-in user is a group admin: the admin member gets
-  /// the "مشرف" chip beside his name (HTML `.mname`).
-  final bool isAdmin;
 
   /// Admin kill-switch: ranking hidden → no rows at all, just the
   /// admin's note (the tab button is hidden too, see build()).
@@ -4731,11 +4681,7 @@ class _RankingTab extends StatelessWidget {
             // _GroupRankRow); the extra gap is what keeps the
             // two cards visually separate in both themes.
             padding: EdgeInsets.only(bottom: entry.rank == 1 ? 16 : 8),
-            child: _GroupRankRow(
-              entry: entry,
-              isAdmin: isAdmin,
-              onTap: () => onMemberTap(entry),
-            ),
+            child: _GroupRankRow(entry: entry, onTap: () => onMemberTap(entry)),
           ),
       ],
     );
@@ -4809,17 +4755,10 @@ class _RankHead extends StatelessWidget {
 /// name + bid badge + "أنت" chip, finish-time and streak chips.
 /// First place (when finished) is the deep emerald card.
 class _GroupRankRow extends StatelessWidget {
-  const _GroupRankRow({
-    required this.entry,
-    required this.isAdmin,
-    required this.onTap,
-  });
+  const _GroupRankRow({required this.entry, required this.onTap});
 
   final UiRankingEntry entry;
 
-  /// The signed-in user is a group admin: the admin member gets
-  /// the "مشرف" chip beside his name, before the bid badge.
-  final bool isAdmin;
   final VoidCallback onTap;
 
   static const Color _gold2 = Color(0xFFE7C26E);
@@ -4955,7 +4894,7 @@ class _GroupRankRow extends StatelessWidget {
                   // (the old 55px badge pushed the chips a whole
                   // empty line down). It must NOT go on its own
                   // line under the name.
-                  if (isMe && isAdmin) ...<Widget>[
+                  if (member.isAdmin) ...<Widget>[
                     const SizedBox(width: 5),
                     Container(
                       padding: const EdgeInsets.symmetric(

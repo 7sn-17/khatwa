@@ -171,9 +171,10 @@ UiGroup uiGroup({
 
 /// Maps one member's day row to the design's member.
 ///
-/// Today's points, the lifetime total, bids and the finish time are Stage B.2
-/// (ranking): they stay neutral here so a screen never shows an invented
-/// number. Only the day status, the personal streak and the identity are real.
+/// Today's points, the lifetime total and bids are Stage B.2 (ranking): they
+/// stay neutral here so a screen never shows an invented number. Only the day
+/// status, the personal streak, the identity, the role and the server's finish
+/// time (if any) are real.
 UiMember uiMember(GroupMemberDay day, {required String? currentUserId}) {
   final (color, _) = _gradient(day.userId);
   return UiMember(
@@ -187,6 +188,8 @@ UiMember uiMember(GroupMemberDay day, {required String? currentUserId}) {
     color: color,
     speed: 1,
     isCurrentUser: currentUserId != null && day.userId == currentUserId,
+    isAdmin: day.isAdmin,
+    finishedAt: day.finishedAt,
   );
 }
 
@@ -431,6 +434,7 @@ UiMember _withBid(UiMember member, GroupBid? bid) {
     color: member.color,
     speed: member.speed,
     isCurrentUser: member.isCurrentUser,
+    isAdmin: member.isAdmin,
   );
 }
 

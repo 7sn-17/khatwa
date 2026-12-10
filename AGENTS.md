@@ -315,8 +315,8 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
   state instead of blocking on the network.
 - **Future features:** a screen that does not exist yet must not be reachable.
   Add its row/button anyway, styled, behind a `FeatureFlags` switch that is
-  **off** by default (see `statistics`, `privacy`, `shareApp`, `bidding`,
-  `ranking`). Never ship dummy data — bind every value to a real provider.
+  **off** by default (see `statistics`, `privacy`, `shareApp`, `ranking`). Never
+  ship dummy data — bind every value to a real provider.
 - OTA surfaces (`patch_banner.dart`, `update_dialog.dart`,
   `whats_new_dialog.dart`) are part of the design: restyle them freely, never
   their logic.

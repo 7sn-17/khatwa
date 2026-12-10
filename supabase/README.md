@@ -68,6 +68,16 @@ oldest first, with the member's own history — a completed two-page day showing
 rule), and today correctly `pending` — and `my_groups_today` returned that
 member's group with the same picture (`member_count = 1, done_count = 0`).
 
+### The members tab's «أنهى HH:MM» is a server fact
+
+`group_day_view(group)` gained one output column, `finished_at` — the
+assignment's `completed_at` formatted in the `Asia/Damascus` zone as `HH24:MI`,
+null while the member has not finished. The members list and the ranking show it
+beside a finished member, so that label is the server's clock and never the
+device's (AGENTS.md: the server's Damascus time is the only time authority). It
+rides the row the screen already reads: no extra call and no extra row. Pinned by
+`supabase/tests/stage_b1_group_day_view.sql` (7 checks).
+
 ### The group streak has one home (`groups.group_streak`)
 
 `streaks` used to carry **both** streaks on one row per member, so the
@@ -675,7 +685,9 @@ Migration `*_phase_1_4_streaks.sql` adds:
   at `0 21 * * *` UTC (= 00:00 `Asia/Damascus`).
 - `group_day_view(group)` — what members see (PRD §8.3): everyone's name,
   picture, personal streak, today's status, plus the group streak and the last
-  freeze day.
+  freeze day. Since Stage B it also carries `finished_at`: the member's finish
+  time as the server's Damascus clock (`HH24:MI`, null until they finish), so
+  «أنهى HH:MM» is a server fact and never the phone's clock.
 - `complete_wird` now folds a late offline finish back into an already-finalized
   day (PRD §7.4, §16.15): the real finish time still decides, and the streak and
   the day's outcome are recomputed.
