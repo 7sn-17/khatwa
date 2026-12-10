@@ -173,7 +173,7 @@ class CreateGroupScreen extends ConsumerStatefulWidget {
   final Future<String?> Function()? pickPicture;
 
   @override
-  State<CreateGroupScreen> createState() => _CreateGroupScreenState();
+  ConsumerState<CreateGroupScreen> createState() => _CreateGroupScreenState();
 }
 
 class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {

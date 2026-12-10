@@ -4226,9 +4226,7 @@ class _JoinByCodeSheetState extends ConsumerState<_JoinByCodeSheet> {
           icon: LucideIcons.clock,
         );
       } else if (result.groupId != null) {
-        await ref
-            .read(selectedGroupIdProvider.notifier)
-            .select(result.groupId!);
+        await ref.read(selectedGroupIdProvider.notifier).select(result.groupId);
         if (!mounted) return;
         KhatwaSuccessFx.show(
           context,

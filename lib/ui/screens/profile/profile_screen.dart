@@ -340,7 +340,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       transitionBuilder: (context, animation, secondaryAnimation, child) {
         final curved = CurvedAnimation(
           parent: animation,
-          curve: const Cubic(0.3, 1.25, 0.4),
+          curve: const Cubic(0.3, 1.25, 0.4, 1),
         );
         return FadeTransition(
           opacity: curved,
@@ -1462,8 +1462,8 @@ class _NameEditDialog extends StatefulWidget {
   /// The name to start from — the loaded profile, never a demo value.
   final String initial;
 
-  /// Saves [name]; answers the one sentence to show on a refusal, or null when
-  /// the server accepted it.
+  /// Saves the typed name; answers the one sentence to show on a refusal, or
+  /// null when the server accepted it.
   final Future<String?> Function(String name) onSave;
 
   @override
