@@ -243,7 +243,7 @@ class _GroupScreenState extends State<GroupScreen>
   String get _inviteCode =>
       widget.group.id == 'g1' ? _kHtmlInviteCode : widget.group.inviteCode;
 
-  TodayWird get _today => PlaceholderData.today(group: widget.group);
+  TodayWirdView get _today => PlaceholderData.today(group: widget.group);
 
   /// Group members, exactly like the HTML `groupMembers()`:
   /// the seed list, with the current user rebuilt from the live
@@ -3623,7 +3623,7 @@ class _WirdTab extends StatelessWidget {
   });
 
   final UiGroup group;
-  final TodayWird today;
+  final TodayWirdView today;
   final bool finished;
   final bool undoing;
   final bool rewound;
@@ -3708,7 +3708,7 @@ class _HeroWirdCard extends StatelessWidget {
     required this.onFreezeTap,
   });
 
-  final TodayWird today;
+  final TodayWirdView today;
   final bool finished;
   final bool undoing;
   final bool rewound;
@@ -4559,7 +4559,7 @@ class _KhatmahCard extends StatelessWidget {
   const _KhatmahCard({required this.group, required this.today});
 
   final UiGroup group;
-  final TodayWird today;
+  final TodayWirdView today;
 
   @override
   Widget build(BuildContext context) {

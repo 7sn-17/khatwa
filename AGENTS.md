@@ -173,7 +173,11 @@ The release upload keystore lives **outside** the repo at
 Strict downward dependency: **ui → logic → data**. Do not skip layers.
 - `lib/ui/` — screens/widgets only. **Never import `data/` or `supabase_flutter`**;
   call logic providers instead. This lets the whole UI be replaced (Phase 7)
-  without touching the backend.
+  without touching the backend. `lib/ui/models/` holds the design's presentation
+  models (`UiGroup`, `UiMember`, `TodayWirdView`, …) plus the pure mappers that
+  build them from logic/data entities: that is how a screen moves from demo data
+  to real data without its design changing (`placeholder_data.dart` is on its
+  way out, screen by screen — see `tasks.md` Stage B).
 - `lib/logic/` — Riverpod providers/controllers and services. Talks to `data/`.
 - `lib/data/` — `models/`, `repositories/`, and the only `SupabaseClient`
   (`supabase/supabase_service.dart`). Only this layer touches Supabase/Firebase.

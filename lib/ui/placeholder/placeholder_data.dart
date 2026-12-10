@@ -1,260 +1,7 @@
+import 'package:khatwa/ui/models/ui_models.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// View models passed into the screens.
-///
-/// Every screen in this package takes its data through these plain
-/// Dart models (constructor parameters) and reports user actions
-/// through callbacks. The screens never read Supabase, never import
-/// `data/`, and never invent a backend call.
-///
-/// HOW TO WIRE TO THE REAL APP (for OpenCode):
-/// map each model from the repo's existing Riverpod providers
-/// (groups, daily wird, completions, streaks, points, bids) in the
-/// shell / parent widget, and pass the mapped models down. The
-/// placeholder factory below is DEMO DATA ONLY — it exists so the
-/// screens can be previewed and so the mapping is obvious. It must
-/// never be shipped as real data.
-///
-/// No stage numbers, no backend changes, no new tables.
-enum GroupPrivacy { public, privateByCode, privateByApproval }
-
-enum MemberStatus { finished, notFinished, frozen }
-
-/// One day in the "هذا الأسبوع" strip, exactly as the prototype
-/// renders it: done (green check), frozen (blue snowflake),
-/// missed (red x), none (before joining), today (dashed outline).
-enum WeekDayState { done, frozen, missed, none, today }
-
-enum BidStatus { finished, pending }
-
-class UiGroup {
-  const UiGroup({
-    required this.id,
-    required this.name,
-    required this.memberCount,
-    required this.pagesPerDay,
-    required this.privacy,
-    required this.iconName,
-    required this.color,
-    this.colorEnd = const Color(0xFF0A3A33),
-    this.doneCount = 0,
-    this.streak = 0,
-    this.pictureUrl,
-    this.inviteCode = '482913',
-    this.currentPage = 1,
-    this.khatmahPercent = 0,
-  });
-
-  final String id;
-  final String name;
-  final int memberCount;
-  final int pagesPerDay;
-  final GroupPrivacy privacy;
-  final String iconName;
-
-  /// Gradient tile colours (HTML COVERS): [color] is the top-left
-  /// stop, [colorEnd] the bottom-right stop.
-  final Color color;
-  final Color colorEnd;
-
-  /// Members who finished today's wird, and the group streak.
-  final int doneCount;
-  final int streak;
-  final String? pictureUrl;
-  final String inviteCode;
-  final int currentPage;
-  final double khatmahPercent;
-
-  /// Demo state updates need a changed copy (e.g. doneCount +1
-  /// when the user finishes the wird in that group).
-  UiGroup copyWith({int? memberCount, int? doneCount, int? streak}) {
-    return UiGroup(
-      id: id,
-      name: name,
-      memberCount: memberCount ?? this.memberCount,
-      pagesPerDay: pagesPerDay,
-      privacy: privacy,
-      iconName: iconName,
-      color: color,
-      colorEnd: colorEnd,
-      doneCount: doneCount ?? this.doneCount,
-      streak: streak ?? this.streak,
-      pictureUrl: pictureUrl,
-      inviteCode: inviteCode,
-      currentPage: currentPage,
-      khatmahPercent: khatmahPercent,
-    );
-  }
-}
-
-class UiMember {
-  const UiMember({
-    required this.id,
-    required this.name,
-    required this.status,
-    required this.points,
-    required this.totalPoints,
-    required this.streak,
-    this.avatarUrl,
-    this.finishedAt,
-    this.bidPages,
-    this.bidFinished = false,
-    this.color = const Color(0xFF0E5A4F),
-    this.speed = 24.0,
-    this.isCurrentUser = false,
-  });
-
-  final String id;
-  final String name;
-  final String? avatarUrl;
-  final MemberStatus status;
-
-  /// Points earned TODAY (ranking, member rows, daily score).
-  final int points;
-
-  /// TOTAL (lifetime) points of this member — what the Statistics
-  /// screen, the member sheet and the user's own profile show.
-  /// Never today's points: [points] is today's, [totalPoints] is
-  /// the whole balance. DEMO ONLY below; TODO(provider): map from
-  /// the real points provider (lifetime total per user) and delete
-  /// the demo values.
-  final int totalPoints;
-
-  final int streak;
-  final String? finishedAt;
-  final int? bidPages;
-  final bool bidFinished;
-
-  /// Avatar tile colour (HTML membersAll `c`).
-  final Color color;
-
-  /// Hours the member usually takes to finish the wird (HTML
-  /// rankScore `speed`): a faster finish scores higher. 24 means
-  /// "not finished yet".
-  final double speed;
-
-  /// This member is the signed-in user (HTML `me`).
-  final bool isCurrentUser;
-}
-
-class UiBidder {
-  const UiBidder({
-    required this.member,
-    required this.extraPages,
-    required this.status,
-  });
-
-  final UiMember member;
-  final int extraPages;
-  final BidStatus status;
-}
-
-class UiRankingEntry {
-  const UiRankingEntry({
-    required this.rank,
-    required this.member,
-    required this.points,
-    required this.pagesRead,
-    this.finishedAt,
-    this.isCurrentUser = false,
-  });
-
-  final int rank;
-  final UiMember member;
-  final int points;
-  final int pagesRead;
-  final String? finishedAt;
-  final bool isCurrentUser;
-}
-
-class TodayWird {
-  const TodayWird({
-    required this.group,
-    required this.fromPage,
-    required this.toPage,
-    required this.surahName,
-    required this.personalStreak,
-    required this.groupStreak,
-    required this.finished,
-    required this.weekDays,
-    required this.weekStates,
-    required this.notFinished,
-    required this.bidders,
-    this.countdown = '08:24:10',
-    this.freezeCount = 0,
-    this.freezePoints = 55,
-    this.bidPages = 0,
-    this.bidAwarded = 0,
-    this.pointsEarned = 100,
-    this.freezeUsed = false,
-  });
-
-  final UiGroup group;
-  final int fromPage;
-  final int toPage;
-  final String surahName;
-  final int personalStreak;
-  final int groupStreak;
-  final bool finished;
-  final List<bool> weekDays;
-
-  /// 7 states (الأحد..الجمعة + اليوم) for the week strip.
-  final List<WeekDayState> weekStates;
-  final List<UiMember> notFinished;
-  final List<UiBidder> bidders;
-  final String countdown;
-  final int freezeCount;
-  final int freezePoints;
-
-  /// Today's bid on this group (0 = no bid) and how much of it
-  /// was finished; points shown in the done box.
-  final int bidPages;
-  final int bidAwarded;
-  final int pointsEarned;
-  final bool freezeUsed;
-
-  int get pageCount => toPage - fromPage + 1;
-
-  /// Last page of the wird including the bid, as the prototype
-  /// shows it ("293 ← 297").
-  int get endPage => toPage + bidPages;
-}
-
-class UiNotificationItem {
-  const UiNotificationItem({
-    required this.id,
-    required this.title,
-    required this.detail,
-    required this.time,
-    required this.iconName,
-    this.read = false,
-  });
-
-  final String id;
-  final String title;
-  final String detail;
-  final String time;
-  final String iconName;
-  final bool read;
-}
-
-class UiLogEvent {
-  const UiLogEvent({
-    required this.id,
-    required this.text,
-    required this.dayLabel,
-    required this.time,
-    required this.type,
-    required this.actor,
-  });
-
-  final String id;
-  final String text;
-  final String dayLabel;
-  final String time;
-  final String type;
-  final String actor;
-}
+export 'package:khatwa/ui/models/ui_models.dart';
 
 /// DEMO DATA ONLY — for previewing the screens.
 /// Replace every call to this factory with a mapping from the real
@@ -411,12 +158,12 @@ class PlaceholderData {
     ),
   ];
 
-  static TodayWird today({UiGroup? group}) {
+  static TodayWirdView today({UiGroup? group}) {
     final g = group ?? groupA;
     // Per-group demo values, copied from the HTML prototype seed.
     switch (g.id) {
       case 'g2':
-        return TodayWird(
+        return TodayWirdView(
           group: g,
           fromPage: 112,
           toPage: 116,
@@ -446,7 +193,7 @@ class PlaceholderData {
           bidAwarded: 2,
         );
       case 'g3':
-        return TodayWird(
+        return TodayWirdView(
           group: g,
           fromPage: 562,
           toPage: 564,
@@ -470,7 +217,7 @@ class PlaceholderData {
         );
       case 'g1':
       default:
-        return TodayWird(
+        return TodayWirdView(
           group: g,
           fromPage: 293,
           toPage: 297,
@@ -757,57 +504,6 @@ class PlaceholderData {
       actor: 'عمر',
     ),
   ];
-}
-
-/// A report filed by a member against another member of the group.
-///
-/// The report has reporter, reported, reason, details and time —
-/// the admin sees all of it in Admin Settings (Supervision tab)
-/// and acts on it. It does NOT auto-delete, and the admin can ban
-/// the member from the group (a banned member cannot return with
-/// the same code or from the public list). The admin can also send
-/// the report to app support, because it may lead to banning the
-/// user from the WHOLE app, not just the group.
-class GroupReport {
-  const GroupReport({
-    required this.reporter,
-    required this.reported,
-    required this.color,
-    required this.reason,
-    required this.details,
-    required this.at,
-    this.sentToSupport = false,
-  });
-
-  /// Who reported.
-  final String reporter;
-
-  /// Who was reported.
-  final String reported;
-
-  /// Avatar colour of the reported member.
-  final Color color;
-
-  /// e.g. "اسم مخالف".
-  final String reason;
-
-  final String details;
-
-  /// e.g. "قبل ساعة".
-  final String at;
-
-  /// True once the admin sent this report to app support.
-  final bool sentToSupport;
-
-  GroupReport copyWith({bool? sentToSupport}) => GroupReport(
-    reporter: reporter,
-    reported: reported,
-    color: color,
-    reason: reason,
-    details: details,
-    at: at,
-    sentToSupport: sentToSupport ?? this.sentToSupport,
-  );
 }
 
 /// DEMO ONLY in-memory store for group reports, shared by the

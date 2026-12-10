@@ -1,0 +1,263 @@
+/// Pure mappers from the logic/data entities to the design's presentation
+/// models (`UiGroup`, `UiMember`, `TodayWirdView`).
+///
+/// A screen watches the Riverpod providers and hands their values here, so the
+/// approved design never depends on the data shape: a screen can move from
+/// demo data to real data without its layout or styling changing. Nothing in
+/// this file reads a provider or performs I/O.
+library;
+
+import 'package:khatwa/core/models/day_status.dart';
+import 'package:khatwa/core/theme/app_theme.dart';
+import 'package:khatwa/data/models/group.dart';
+import 'package:khatwa/data/models/group_member_day.dart';
+import 'package:khatwa/data/models/week_day_summary.dart';
+import 'package:khatwa/data/repositories/mushaf_repository.dart';
+import 'package:khatwa/logic/providers/wird_provider.dart';
+import 'package:khatwa/ui/models/ui_models.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// The number of dots the week strip shows: six past days and today.
+const int _weekLength = 7;
+
+/// The pages in the Madani mushaf, used for the khatmah percentage.
+const int _mushafPages = 604;
+
+/// Five group-tile gradients drawn only from the app's own colours, so a live
+/// group never looks like an accidental rainbow: the emerald, gold and blue
+/// families the approved design hand-picked, with their deeper stops.
+const List<(Color, Color)> _groupGradients = <(Color, Color)>[
+  (KhatwaColors.emerald, KhatwaColors.heroDeep),
+  (KhatwaColors.gold, KhatwaColors.goldText),
+  (KhatwaColors.info, KhatwaColors.freezeDeep),
+  (KhatwaColors.hero, KhatwaColors.emerald),
+  (KhatwaColors.freezeBlue, KhatwaColors.freezeDeep),
+];
+
+/// The icon names `_GroupRow._iconFor` understands. A real group has no icon
+/// column, so one is picked from the group id (stable across launches).
+const List<String> _groupIcons = <String>[
+  'users-round',
+  'sunrise',
+  'house',
+  'moon',
+  'heart',
+  'book',
+];
+
+/// The gradient pair for [seed], stable across launches.
+(Color, Color) _gradient(String seed) =>
+    _groupGradients[seed.hashCode % _groupGradients.length];
+
+/// The group's type and join policy joined back into the design's three chips.
+GroupPrivacy _privacy(Group group) {
+  if (group.type == GroupType.public) return GroupPrivacy.public;
+  return switch (group.joinPolicy) {
+    JoinPolicy.approval => GroupPrivacy.privateByApproval,
+    JoinPolicy.code || JoinPolicy.open => GroupPrivacy.privateByCode,
+  };
+}
+
+/// One member's day status, as the pending list and avatar badges read it.
+MemberStatus _memberStatus(DayStatus status) => switch (status) {
+  DayStatus.finished => MemberStatus.finished,
+  DayStatus.frozen => MemberStatus.frozen,
+  _ => MemberStatus.notFinished,
+};
+
+/// One week-strip dot. A still-pending day that is not today is a day that
+/// was not finished, so it reads as missed rather than as invented progress.
+WeekDayState _weekState(DayStatus status) => switch (status) {
+  DayStatus.finished => WeekDayState.done,
+  DayStatus.frozen => WeekDayState.frozen,
+  DayStatus.pending => WeekDayState.missed,
+  DayStatus.missed => WeekDayState.missed,
+  DayStatus.none => WeekDayState.none,
+};
+
+/// The Arabic surah name that starts [page], from the local mushaf.
+String _surahName(MushafRepository mushaf, int page) {
+  final ranges = mushaf.pageRanges(page);
+  if (ranges.isEmpty) return '';
+  return mushaf.surahName(ranges.first.surah);
+}
+
+/// Maps a real group to the design's group tile.
+///
+/// [memberCount] and [doneCount] come from `groupsTodayProvider` (one call for
+/// the whole card); [streak] and [pictureUrl] are optional because a `Group`
+/// row carries neither. The gradient and icon are derived from [UiGroup.id], so
+/// a group keeps the same look on every launch.
+UiGroup uiGroup({
+  required Group group,
+  required int memberCount,
+  required int doneCount,
+  int streak = 0,
+  String? pictureUrl,
+}) {
+  final (color, colorEnd) = _gradient(group.id);
+  return UiGroup(
+    id: group.id,
+    name: group.name,
+    memberCount: memberCount,
+    pagesPerDay: group.pagesPerDay,
+    privacy: _privacy(group),
+    iconName: _groupIcons[group.id.hashCode % _groupIcons.length],
+    color: color,
+    colorEnd: colorEnd,
+    doneCount: doneCount,
+    streak: streak,
+    pictureUrl: pictureUrl,
+    inviteCode: group.inviteCode,
+    currentPage: group.currentGroupPage,
+    khatmahPercent: (group.currentGroupPage / _mushafPages)
+        .clamp(0.0, 1.0)
+        .toDouble(),
+  );
+}
+
+/// Maps one member's day row to the design's member.
+///
+/// Today's points, the lifetime total, bids and the finish time are Stage B.2
+/// (ranking): they stay neutral here so a screen never shows an invented
+/// number. Only the day status, the personal streak and the identity are real.
+UiMember uiMember(GroupMemberDay day, {required String? currentUserId}) {
+  final (color, _) = _gradient(day.userId);
+  return UiMember(
+    id: day.userId,
+    name: day.displayName,
+    avatarUrl: day.avatarUrl,
+    status: _memberStatus(day.status),
+    points: 0,
+    totalPoints: 0,
+    streak: day.personalStreak,
+    color: color,
+    speed: 1,
+    isCurrentUser: currentUserId != null && day.userId == currentUserId,
+  );
+}
+
+/// Builds the whole Today view from the real providers' values.
+///
+/// The pages come from today's assignment when it exists and fall back to the
+/// group's pointer otherwise; the surah name comes from the local mushaf; the
+/// streaks come from the caller's own member row. The week strip's last row is
+/// today, so it is overridden to `done`/`today` to match the real finish state.
+///
+/// Bids and freezes are Stage B.2 (`bids` has no read RPC yet), so the bid
+/// fields and `bidders` stay at their neutral values. `countdown` is empty
+/// because the live `_CountdownLine` widget computes it in the UI.
+TodayWirdView uiTodayWird({
+  required Group group,
+  required WirdView? wird,
+  required List<GroupMemberDay> members,
+  required List<WeekDaySummary> week,
+  required MushafRepository mushaf,
+  required String? currentUserId,
+  int memberCount = 0,
+  int doneCount = 0,
+  int streak = 0,
+  String? pictureUrl,
+}) {
+  final ui = uiGroup(
+    group: group,
+    memberCount: memberCount,
+    doneCount: doneCount,
+    streak: streak,
+    pictureUrl: pictureUrl,
+  );
+  final fallback = group.currentGroupPage;
+  final fromPage = wird?.startPage ?? fallback;
+  final toPage = wird?.endPage ?? fallback;
+  final finished = wird?.isCompleted ?? false;
+
+  var personalStreak = 0;
+  var groupStreak = 0;
+  for (final member in members) {
+    if (currentUserId != null && member.userId == currentUserId) {
+      personalStreak = member.personalStreak;
+      groupStreak = member.groupStreak;
+      break;
+    }
+  }
+
+  final rows = week.length > _weekLength
+      ? week.sublist(week.length - _weekLength)
+      : week;
+  final weekStates = <WeekDayState>[
+    for (final row in rows) _weekState(row.status),
+  ];
+  // Pad with "none" so the strip is always seven dots: its height never
+  // changes while the week is loading, and nothing is invented.
+  while (weekStates.length < _weekLength) {
+    weekStates.insert(0, WeekDayState.none);
+  }
+  if (weekStates.isNotEmpty) {
+    weekStates[weekStates.length - 1] = finished
+        ? WeekDayState.done
+        : WeekDayState.today;
+  }
+
+  final mapped = <UiMember>[
+    for (final member in members)
+      uiMember(member, currentUserId: currentUserId),
+  ];
+  final notFinished = <UiMember>[
+    for (final member in mapped)
+      if (member.status == MemberStatus.notFinished) member,
+  ];
+
+  return TodayWirdView(
+    group: ui,
+    fromPage: fromPage,
+    toPage: toPage,
+    surahName: _surahName(mushaf, fromPage),
+    personalStreak: personalStreak,
+    groupStreak: groupStreak,
+    finished: finished,
+    weekDays: <bool>[
+      for (final state in weekStates)
+        state == WeekDayState.done || state == WeekDayState.today,
+    ],
+    weekStates: weekStates,
+    notFinished: notFinished,
+    bidders: const <UiBidder>[],
+    countdown: '',
+    freezePoints: 0,
+    pointsEarned: rows.isEmpty ? 0 : rows.last.points,
+  );
+}
+
+/// A neutral Today view for a group that has only presentation data (used by
+/// the screen's preview path, where no live assignment exists).
+///
+/// Every number is zero and the week strip is empty except for today, so a
+/// preview never shows a demo value; once the real providers answer,
+/// [uiTodayWird] replaces it.
+TodayWirdView uiPreviewToday(UiGroup group, MushafRepository mushaf) {
+  final page = group.currentPage;
+  return TodayWirdView(
+    group: group,
+    fromPage: page,
+    toPage: page,
+    surahName: _surahName(mushaf, page),
+    personalStreak: 0,
+    groupStreak: group.streak,
+    finished: false,
+    weekDays: const <bool>[false, false, false, false, false, false, false],
+    weekStates: const <WeekDayState>[
+      WeekDayState.none,
+      WeekDayState.none,
+      WeekDayState.none,
+      WeekDayState.none,
+      WeekDayState.none,
+      WeekDayState.none,
+      WeekDayState.today,
+    ],
+    notFinished: const <UiMember>[],
+    bidders: const <UiBidder>[],
+    countdown: '',
+    freezePoints: 0,
+    pointsEarned: 0,
+  );
+}

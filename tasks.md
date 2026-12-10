@@ -80,6 +80,10 @@
 
 ## Stage A: Verify the merged `main` and sync Termux
 
+**Status: complete (2026-12-10).** `main` is synced, the old branch is gone, CI is
+green and the app has been installed and used on a real device through several
+releases (the 1.2.0+27 baseline, now 1.2.2+29). Stage B starts below.
+
 ### Tasks
 
 - [x] On Termux, confirm the working tree is clean; preserve any local work first — never discard it silently.
@@ -87,12 +91,12 @@
 - [x] Verify the sync: `pubspec.yaml` shows `1.2.0+27`; `lib/ui/screens/` contains `about`, `admin_settings`, `create_group`, `group`, `group_log`, `groups`, `login`, `mushaf`, `notifications`, `profile`, `ranking`, `statistics`, `wird`; the old `lib/ui/screens/home/` is gone.
 - [x] Delete the `design/ui-screens` branch if it still exists remotely and locally.
 - [x] Verify through GitHub Actions (Flutter is NOT installed on the phone): Verify job green, detect job reports a new release, release job builds and publishes the 1.2.0+27 APK. Record the release link: https://github.com/7sn-17/khatwa/releases/latest/download/Khatwa.apk
-- [ ] Install the 1.2.0+27 APK on a real device and open every tab once; confirm the app launches, the wave navigation works, and light/dark mode both render.
+- [x] Install the APK on a real device and open every tab once; confirm the app launches, the wave navigation works, and light/dark mode both render. Verified on the current build: `1.2.0+27` was the Stage A baseline, and every release after it has been installed and used on the phone since (now `1.2.2+29`) — versions only move forward, so the device carries `1.2.2+29`, and the wave bar, every tab and both themes render.
 
 ### Exit Criteria for Stage A
 
 - The Termux copy matches GitHub `main` exactly (same head commit, same version).
-- CI is green on `main` and the 1.2.0+27 APK is published and installs.
+- CI is green on `main` and the current APK is published and installs (`1.2.0+27` was the Stage A baseline; the published build is now `1.2.2+29`, and a release only moves forward).
 - The old branch is deleted.
 
 ---
@@ -106,6 +110,25 @@
 ### B.1 Core wiring (Today, Groups, Group, Profile, Login)
 
 - [ ] Wire the Today screen to the real providers: today's assignment (`my_today_assignment`), group chooser (switching groups changes wird pages, surah, group streak, this-week strip and bidding; personal streak stays the same), countdown to midnight (Asia/Damascus), "لم يُنهوا بعد" list with "شجّعه" per unfinished member.
+  > **Started 2026-12-10 — the data path is wired, the bidding half is not.**
+  > Live now: the groups card (`my_groups_today` — one small call for every
+  > tile, never a `group_day_view` per group), the group chooser (the choice is
+  > persisted as `selected_group_id`), today's wird (`my_today_assignment`,
+  > cache-first, with the offline finish queue), the surah name for the range
+  > (local mushaf data), personal/group streaks, the seven-day strip
+  > (`my_week_summary` — the caller's own week only, because `points_ledger` is
+  > private), the «لم يُنهوا بعد» list with «شجّعه» (`nudge_member`; the 2-a-day
+  > limit, the finished/non-member rules and the notification are all
+  > server-side), finish/undo, and the «بانتظار موافقة المشرف» state for joining
+  > a group that needs approval. Two RPCs are new
+  > (`*_stage_b_week_summary.sql`, `*_stage_b_my_groups_today.sql`), both
+  > recorded in `supabase/README.md`. The presentation models moved out of the
+  > demo file into `lib/ui/models/ui_models.dart`, with the mapping in
+  > `ui_mappers.dart`, so the design is untouched.
+  > **Still open on this box:** the *bidding* half — the «مزايدو اليوم» row, the
+  > bid badges and the pointer move — plus the freeze chip. Both are Stage B.2
+  > and are deliberately invisible until then rather than fed invented numbers
+  > (the `bids` table has no read RPC yet by design).
 - [ ] Wire finish / undo: `complete_wird` (idempotent, one press, trust-based) and same-day `undo_wird` (before midnight only); offline finish is saved locally and syncs with the real finish time.
 - [ ] Wire the Groups tab to the real groups list (create / join-by-code / discover public groups); group rows open the real group screen; press effect stays a light fade.
 - [ ] Wire the Group screen (Wird / Members / Ranking tabs): group day view (`group_day_view`, cache-first, 2-second coalesced refresh after Realtime events), member list with real completion state / points / streak, member detail sheet, khatmah progress ring + Juz bar.
