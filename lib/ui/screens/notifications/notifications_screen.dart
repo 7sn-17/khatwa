@@ -97,8 +97,9 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen>
       });
       return;
     }
-    ref.invalidate(myNotificationsProvider);
-    ref.invalidate(unreadNotificationsProvider);
+    ref
+      ..invalidate(myNotificationsProvider)
+      ..invalidate(unreadNotificationsProvider);
     if (!mounted) return;
     setState(() => _marking.remove(n.id));
   }
@@ -121,8 +122,9 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen>
       });
       return;
     }
-    ref.invalidate(myNotificationsProvider);
-    ref.invalidate(unreadNotificationsProvider);
+    ref
+      ..invalidate(myNotificationsProvider)
+      ..invalidate(unreadNotificationsProvider);
     if (!mounted) return;
     setState(() => _markingAll = false);
   }
@@ -141,8 +143,12 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen>
     // The inbox: auto-dispose, so every open of the sheet reads the truth
     // again.
     final inbox = ref.watch(myNotificationsProvider);
+    // Spelled out rather than `?? const []`: in a list element context that
+    // widens to `dynamic`, and the mapper needs the real row type.
+    final rows = inbox.value;
     final items = <UiNotification>[
-      for (final row in inbox.value ?? const []) uiNotification(row, l10n),
+      if (rows != null)
+        for (final row in rows) uiNotification(row, l10n),
     ];
     final hasUnread = items.any((n) => n.unread);
     final failed = inbox.hasError && !inbox.hasValue;

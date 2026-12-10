@@ -5,8 +5,8 @@
 /// the push and writes them back onto the row, and the read only lists rows
 /// that were sent. So this is not the app inventing copy — it is what arrived.
 ///
-/// [minutesAgo], [dayOffset] and [clock] are the server's Damascus facts, so
-/// «قبل ساعتين» and «أمس» stay right on a phone whose clock is wrong or whose
+/// [minutesAgo] and [dayOffset] are the server's Damascus facts, so «قبل
+/// ساعتين» and «أمس» stay right on a phone whose clock is wrong or whose
 /// timezone is different.
 class AppNotification {
   /// Creates one notification row.
