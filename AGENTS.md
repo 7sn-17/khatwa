@@ -263,6 +263,13 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
   `BackdropFilter` reaches the tree at all. Keep the sigma small: a full-screen
   blur is a `saveLayer` on every frame, which is what used to make overlays
   hang. Never restore a full-strength blur (the old toast used sigma 20).
+- **A dialog's dim lives on the ROUTE's barrier, never inside its page.** Draw it
+  with `barrierColor:` (or via `_KhatwaDialogRoute` in
+  `navigation_and_feedback.dart`). A full-screen `ColoredBox` painted inside the
+  page swallows the outside tap, so `barrierDismissible: true` never fires and
+  that one window cannot be closed by tapping away — while every other window
+  can. Light mode takes a lighter dim than dark (`0x5905140F` vs `0x9905140F`) so
+  it never reads as a black screen.
 - **Future features:** a screen that does not exist yet must not be reachable.
   Add its row/button anyway, styled, behind a `FeatureFlags` switch that is
   **off** by default (see `statistics`, `privacy`, `shareApp`, `bidding`,

@@ -67,6 +67,14 @@
 >   release day, not during an emergency. `v1.2.2+29` shipped as a patchable host
 >   (`Built a patchable OTA host`). Rule in `AGENTS.md`; triage order in
 >   `docs/OTA.md` → *Keeping OTA healthy*.
+> - Profile polish (2026-12-10): the photo now **fills** its circle (`ClipOval` +
+>   `BoxFit.cover`, no gold ring, 68px, camera badge 26px), and the last image URL
+>   is persisted (`avatarCacheProvider`) so a cold start shows the right picture
+>   from the first frame instead of flashing the Google picture while the profile
+>   loads — the same pattern group images will use. The name dialog now closes on
+>   an outside tap (its dim moved onto the route barrier; rule in `AGENTS.md`),
+>   the Appearance rows are spaced like every other row group, and wird
+>   notifications use the same switch as «تقليل التأثيرات».
 
 ---
 

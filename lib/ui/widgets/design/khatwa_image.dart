@@ -15,7 +15,7 @@ class KhatwaImage extends StatelessWidget {
   /// Creates a cached image.
   const KhatwaImage({
     required this.url,
-    this.fit = BoxFit.cover,
+    required this.fit,
     this.width,
     this.height,
     this.radius,
@@ -134,11 +134,14 @@ class KhatwaAvatar extends StatelessWidget {
             ),
           ),
           if (target != null)
-            KhatwaImage(
-              url: target,
-              memCacheWidth: (size.w * 3).round(),
-              placeholder: const SizedBox.shrink(),
-              errorWidget: const SizedBox.shrink(),
+            ClipOval(
+              child: KhatwaImage(
+                url: target,
+                fit: BoxFit.cover,
+                memCacheWidth: (size.w * 3).round(),
+                placeholder: const SizedBox.shrink(),
+                errorWidget: const SizedBox.shrink(),
+              ),
             ),
         ],
       ),

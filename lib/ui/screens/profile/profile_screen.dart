@@ -9,6 +9,7 @@ import 'package:khatwa/features/updates/application/patch_controller.dart';
 import 'package:khatwa/features/updates/application/update_controller.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
+import 'package:khatwa/logic/providers/avatar_cache.dart';
 import 'package:khatwa/logic/providers/effects_controller.dart';
 import 'package:khatwa/logic/providers/image_providers.dart';
 import 'package:khatwa/logic/providers/profile_controller.dart';
@@ -112,7 +113,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     };
     final name = profileData?.displayName ?? account?.name ?? '';
     final email = account?.email ?? '';
-    final avatarUrl = profileData?.avatarUrl ?? account?.avatarUrl;
+    // The uploaded photo first, then the last one we showed (so a cold start
+    // draws the right picture before the profile loads), then Google's.
+    final avatarUrl =
+        profileData?.avatarUrl ??
+        ref.watch(avatarCacheProvider) ??
+        account?.avatarUrl;
 
     return KhatwaBackScope(
       child: Scaffold(
@@ -181,7 +187,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     tile: _TileTone.rose,
                     title: l10n.wirdNotifications,
                     subtitle: l10n.wirdNotificationsSub,
-                    trailing: _MiniSwitch(
+                    trailing: Switch(
                       value: _notificationsEnabled,
                       onChanged: (value) {
                         // DEMO: local toggle until the notifications
@@ -308,14 +314,17 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     };
     final current = loadedName ?? ref.read(accountUserProvider)?.name ?? '';
     final controller = TextEditingController(text: current);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final result = await showGeneralDialog<String>(
       context: context,
       barrierDismissible: true,
       barrierLabel: l10n.cancel,
-      barrierColor: Colors.transparent,
-      transitionDuration: const Duration(milliseconds: 380),
+      // The dim belongs on the ROUTE's barrier, never painted inside the page:
+      // an inner scrim swallows the outside tap, which is why this one window
+      // could not be closed by tapping away while every other one could.
+      barrierColor: isDark ? const Color(0x9905140F) : const Color(0x5905140F),
+      transitionDuration: const Duration(milliseconds: 200),
       pageBuilder: (context, animation, secondaryAnimation) {
-        final isDark = Theme.of(context).brightness == Brightness.dark;
         final card = isDark ? KhatwaColors.darkCard : KhatwaColors.lightCard;
         final ink = isDark ? KhatwaColors.darkInk : KhatwaColors.lightInk;
         final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
@@ -325,13 +334,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           type: MaterialType.transparency,
           child: Stack(
             children: <Widget>[
-              Positioned.fill(
-                child: ColoredBox(
-                  color: isDark
-                      ? const Color(0x9905140F)
-                      : const Color(0xB305140F),
-                ),
-              ),
               Center(
                 child: Container(
                   margin: const EdgeInsets.symmetric(horizontal: 22),
@@ -674,9 +676,9 @@ class _Subhead extends StatelessWidget {
 }
 
 /// Compact one-line profile: avatar letter, name, email, streak
-/// chip — the HTML `.prof-slim` (54px avatar, 2px gold border). The
-/// avatar now shows the real photo when there is one, with a camera
-/// badge that opens the photo picker.
+/// chip — the HTML `.prof-slim`. The avatar now shows the real photo
+/// when there is one, filling its circle edge to edge (no ring, no
+/// margin), with a camera badge that opens the photo picker.
 class _ProfileCard extends StatelessWidget {
   const _ProfileCard({
     required this.name,
@@ -865,9 +867,8 @@ class _ProfileAvatar extends StatelessWidget {
           KhatwaAvatar(
             name: name,
             backgroundColor: emerald,
-            size: 54,
+            size: 68,
             imageUrl: imageUrl,
-            border: Border.all(color: KhatwaColors.goldTextDark, width: 2),
             // The bright dark-mode emerald needs a dark letter, exactly like
             // the letter avatar it replaces.
             foregroundColor: isDark ? const Color(0xFF07332B) : Colors.white,
@@ -878,8 +879,8 @@ class _ProfileAvatar extends StatelessWidget {
             end: -2,
             bottom: -2,
             child: Container(
-              width: 24,
-              height: 24,
+              width: 26,
+              height: 26,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: emerald,
@@ -1285,8 +1286,10 @@ class _SettingsRow extends StatelessWidget {
   }
 }
 
-/// Appearance row: label + state + the sun/moon switch — the
-/// HTML `.appearance` (padding 12/14, radius 18).
+/// Appearance card: the day/night row and the reduce-effects row,
+/// separated by a full-bleed divider and each carrying its own
+/// padding — the same structure as [_RowsCard]. The HTML
+/// `.appearance` supplies the radius-18 look.
 class _AppearanceCard extends StatelessWidget {
   const _AppearanceCard({required this.themeNotifier});
 
@@ -1306,48 +1309,54 @@ class _AppearanceCard extends StatelessWidget {
         border: Border.all(color: line),
         borderRadius: BorderRadius.circular(18),
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      clipBehavior: Clip.antiAlias,
       child: Column(
         children: <Widget>[
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      l10n.appearance,
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: ink,
-                        fontFamily: AppTheme.fontFamily,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        l10n.appearance,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: ink,
+                          fontFamily: AppTheme.fontFamily,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 2),
-                    ValueListenableBuilder<ThemeMode>(
-                      valueListenable: themeNotifier,
-                      builder: (context, mode, _) {
-                        return Text(
-                          mode == ThemeMode.dark
-                              ? l10n.nightMode
-                              : l10n.dayMode,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: muted,
-                            fontFamily: AppTheme.fontFamily,
-                          ),
-                        );
-                      },
-                    ),
-                  ],
+                      const SizedBox(height: 2),
+                      ValueListenableBuilder<ThemeMode>(
+                        valueListenable: themeNotifier,
+                        builder: (context, mode, _) {
+                          return Text(
+                            mode == ThemeMode.dark
+                                ? l10n.nightMode
+                                : l10n.dayMode,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: muted,
+                              fontFamily: AppTheme.fontFamily,
+                            ),
+                          );
+                        },
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              _ThemeSwitch(themeNotifier: themeNotifier),
-            ],
+                _ThemeSwitch(themeNotifier: themeNotifier),
+              ],
+            ),
           ),
           Divider(height: 1, color: line),
-          const _ReduceEffectsRow(),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 14, 16, 14),
+            child: _ReduceEffectsRow(),
+          ),
         ],
       ),
     );
@@ -1577,51 +1586,6 @@ class _Stars extends StatelessWidget {
             ),
           ),
       ],
-    );
-  }
-}
-
-/// The HTML `.switch` (46×27, 21px knob) for the notifications
-/// row — smaller than a Material Switch, matching the prototype.
-class _MiniSwitch extends StatelessWidget {
-  const _MiniSwitch({required this.value, required this.onChanged});
-
-  final bool value;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return GestureDetector(
-      onTap: () => onChanged(!value),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        width: 46,
-        height: 27,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(999),
-          color: value
-              ? (isDark ? KhatwaColors.emeraldDark : KhatwaColors.emerald)
-              : (isDark ? KhatwaColors.darkLine : const Color(0xFFC9D4CF)),
-        ),
-        alignment: value ? Alignment.centerLeft : Alignment.centerRight,
-        child: Container(
-          width: 21,
-          height: 21,
-          margin: const EdgeInsets.symmetric(horizontal: 3),
-          decoration: const BoxDecoration(
-            shape: BoxShape.circle,
-            color: Colors.white,
-            boxShadow: <BoxShadow>[
-              BoxShadow(
-                color: Color(0x33000000),
-                blurRadius: 3,
-                offset: Offset(0, 1),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }

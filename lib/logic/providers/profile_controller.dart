@@ -1,5 +1,6 @@
 import 'package:khatwa/data/models/profile.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
+import 'package:khatwa/logic/providers/avatar_cache.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
 import 'package:khatwa/logic/providers/notification_provider.dart';
 import 'package:khatwa/logic/providers/profile_provider.dart';
@@ -20,14 +21,20 @@ class ProfileController extends _$ProfileController {
 
     final repository = ref.watch(profileRepositoryProvider);
     final existing = await repository.fetchProfile(account.id);
-    if (existing != null) return existing;
-
-    final created = await repository.upsertProfile(
-      id: account.id,
-      displayName: account.name,
-      avatarUrl: account.avatarUrl,
-    );
-    return created;
+    final profile =
+        existing ??
+        await repository.upsertProfile(
+          id: account.id,
+          displayName: account.name,
+          avatarUrl: account.avatarUrl,
+        );
+    // Remember the effective photo so the next cold start draws it at once,
+    // before this profile has finished loading (and so a removed photo
+    // clears the cache).
+    await ref
+        .read(avatarCacheProvider.notifier)
+        .set(profile.avatarUrl ?? account.avatarUrl);
+    return profile;
   }
 
   /// Saves a new display name (trimmed) and updates the local state.
@@ -56,6 +63,10 @@ class ProfileController extends _$ProfileController {
           .read(profileRepositoryProvider)
           .updateAvatar(account.id, url);
       state = AsyncData(updated);
+      // Keep the launch cache in step, so the new photo survives a restart.
+      await ref
+          .read(avatarCacheProvider.notifier)
+          .set(updated.avatarUrl ?? account.avatarUrl);
     } on Object {
       state = previous;
       rethrow;
