@@ -362,11 +362,6 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
     final l10n = AppLocalizations.of(context);
     setState(() => _bidAwarded = _myBid);
 
-    GroupLogStore.add(
-      title: l10n.logFinishedBid(PlaceholderData.currentUserName, pending),
-      sub: l10n.logFinishedBidSub(widget.group.name, pending * 10),
-      type: 'bid',
-    );
     _showFx(
       _FxData(
         icon: LucideIcons.gavel,
@@ -391,11 +386,6 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
     // HTML: no toast here — the button itself becomes "شجّعته"
     // (with a floating heart) and the list re-renders.
     setState(() => _encouraged.add(member.id));
-    GroupLogStore.add(
-      title: l10n.logEncouraged(PlaceholderData.currentUserName, member.name),
-      sub: l10n.logEncourageSub,
-      type: 'heart',
-    );
   }
 
   void _openBidSheet() {
@@ -530,14 +520,6 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
                             final placed = bidPages;
                             setState(() => _myBid = placed);
 
-                            GroupLogStore.add(
-                              title: l10n.logBidPlaced(
-                                PlaceholderData.currentUserName,
-                                placed,
-                              ),
-                              sub: l10n.logBidPlacedSub(widget.group.name),
-                              type: 'bid',
-                            );
                             Navigator.of(sheetContext).pop();
                             _showFx(
                               _FxData(
@@ -770,15 +752,6 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
                               if (_freezeCount > 0) _freezeCount--;
                             });
 
-                            GroupLogStore.add(
-                              title: l10n.logFreezeActivated(
-                                PlaceholderData.currentUserName,
-                              ),
-                              sub: l10n.logFreezeActivatedSub(
-                                widget.group.name,
-                              ),
-                              type: 'freeze',
-                            );
                             if (mounted) {
                               _showFx(
                                 _FxData(
@@ -1311,13 +1284,6 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
                         // leaves the joined list, so Today stops
                         // showing it at once.
                         DemoGroupsStore.removeGroup(widget.group.id);
-                        GroupLogStore.add(
-                          title: l10n.logLeftGroup(
-                            PlaceholderData.currentUserName,
-                          ),
-                          sub: '«${widget.group.name}»',
-                          type: 'leave',
-                        );
                         _showFx(
                           _FxData(
                             icon: LucideIcons.logOut,

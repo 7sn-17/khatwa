@@ -276,16 +276,32 @@ releases (the 1.2.0+27 baseline, now 1.2.2+29). Stage B starts below.
   > refetch) and the server refuses a disabled feature's own writes. What is left
   > here is everything else on that screen: name / picture / pages / privacy
   > through their real RPCs, members management, and supervision.
-- [ ] Wire Group Log bottom sheet: real events (join, leave, removal, name/pages/privacy change, code regeneration, admin transfer, freeze used, streak broken, bidding) with date/time and actor; search, type filter, grouping by day, "load more".
-  > **Backend done 2026-12-10; the sheet is what remains.** `group_events` now
-  > exists and every event is recorded by a trigger (join / leave / removal /
-  > ban / unban / admin hand-over, rename / pages / privacy / code / settings /
-  > ending, freeze used, bid placed or cancelled, streak broken, join requests),
-  > read through `group_log(group, before, limit, kind)` — members only, newest
-  > first, paged, filtered. The nine-check suite passes live. What is left is the
-  > screen: swap its demo store for `group_log`, render each row's sentence from
-  > `kind` + `data`, and keep the search / filter / "load more" already designed.
-  > See `supabase/README.md` → *the group log*.
+- [x] Wire Group Log bottom sheet: real events (join, leave, removal, name/pages/privacy change, code regeneration, admin transfer, freeze used, streak broken, bidding) with date/time and actor; search, type filter, grouping by day, "load more".
+  > **Done 2026-12-10.** The sheet reads `group_log` and nothing else: every event
+  > is a trigger that really fired, with the actor's **and** the subject's name
+  > resolved server-side (a member who left is not in the day view, so the screen
+  > could not have named them), grouped under «اليوم» / «أمس» / a date from the
+  > **server's** Damascus day and clock — never the device's. Every kind the
+  > triggers write has its own Arabic sentence, and an unknown kind (a newer
+  > server than the build) says so plainly rather than vanishing.
+  >
+  > **The demo layer here is gone, writers included.** `GroupLogStore` and its 12
+  > seeded events were deleted, and so were the nine places that *wrote* to it
+  > (finish / bid / freeze / encourage in three screens, and the admin settings
+  > actions) — an event the UI invented would appear in a real log as something
+  > that never happened. The sheet's demo store, its `_kHtmlLogEvents` seed and the
+  > string-matched day labels went with it.
+  >
+  > **Its cost is bounded, because a log is exactly what eats a free tier:**
+  > one paged read of ≤ 50 rows on `(group_id, created_at desc, id desc)`, search
+  > and filtering local on what is already loaded, the next page only when
+  > «تحميل المزيد» is pressed (no polling, no realtime subscription on the table, so
+  > an insert broadcasts nothing), and a **nightly** `prune_group_events(180)` in
+  > bounded batches — the function existed but was never scheduled, which was the
+  > one way this table could grow without limit. Migrations
+  > `20261210180000…subject`, `20261210190000…times`, `20261210200000…budget`;
+  > suite `stage_b_group_log.sql` (13 checks, all true live). See
+  > `supabase/README.md` → *the group log* and *the log's cost is bounded*.
 - [ ] Wire Profile / Settings: real profile from Google login (editable name, picture, persistent after logout/login), day/night switch, Statistics (pages read, streak, bar chart, 28-day heatmap, badges), account deletion (admin transferred first if admin).
 - [ ] Wire Login: Google sign-in works on device in under 10 seconds; test with a test account.
 - [x] Fix the known seams: `join_group_by_code` must handle the `{ok, pending}` approval response ("waiting for moderator" state); `create_group` must pass the `type` parameter; the `Group` model must carry `join_policy`.

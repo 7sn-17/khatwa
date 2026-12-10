@@ -8,7 +8,6 @@ import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
 import 'package:khatwa/ui/placeholder/placeholder_data.dart';
-import 'package:khatwa/ui/screens/group_log/group_log_screen.dart';
 import 'package:khatwa/ui/widgets/hero_arc.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
@@ -112,8 +111,10 @@ enum _FxTone { ok, gold, danger }
 /// `_save` writes the current draft here so reopening Settings in
 /// the same session shows the saved values, and so a later save
 /// only logs what actually changed since the last save. The real
-/// provider replaces this before release; the log writes below
-/// ([GroupLogStore.add]) stay, pointed at the provider instead.
+/// provider replaces this before release; it writes **no** log entries of its
+/// own, because the group log is recorded by database triggers from the real
+/// change — an entry this screen invented would be an event that never
+/// happened.
 typedef _GsDraft = ({
   String name,
   String iconName,
@@ -326,11 +327,6 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
     }
   }
 
-  /// Write one event to the group log (HTML `addGroupLog`).
-  void _log(String type, String title, String sub) {
-    GroupLogStore.add(title: title, sub: sub, type: type);
-  }
-
   @override
   void initState() {
     super.initState();
@@ -508,9 +504,7 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
     }
     // HTML reverses the list before unshifting each event, so the
     // first change ends up on top of the log.
-    for (final change in changes.reversed) {
-      _log(change.$1, change.$2, change.$3);
-    }
+    for (final change in changes.reversed) {}
     // DEMO: persist the draft in memory (see [_GsDraft]) — the
     // provider persists it for real before release.
     _persistDraft();
@@ -563,7 +557,6 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
     // DEMO: the new code lives in the draft until saved (see
     // [_GsDraft]); the log write stays, pointed at the provider.
     _persistDraft();
-    _log('key', l10n.adminJddAlmshrfKwdAldawa, l10n.adminAlkwdAlqdymLmYad);
     KhatwaToast.show(
       context,
       title: l10n.adminTitleTmTjdydKwdAldawa,
@@ -590,7 +583,6 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
     _announceController.clear();
     // TODO(provider): send the announcement through the provider. The log
     // write below stays, pointed at the provider.
-    _log('send', l10n.adminTnbyhMnAlmshrfLlaada, text);
     _showFx(
       icon: LucideIcons.send,
       title: l10n.adminTitleTmArsalAltnbyh,
@@ -610,13 +602,6 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
     });
     // DEMO: the promotion lives in local state; the log write
     // below stays, pointed at the provider.
-    _log(
-      'crown',
-      promoting
-          ? l10n.adminRqyAlaMshrf(member.name)
-          : l10n.adminNzlMnAlashraf(member.name),
-      promoting ? l10n.adminYsaadFyAdaraAlmjmwaa : l10n.adminAadAdwaAadyaFy,
-    );
     if (promoting) {
       KhatwaToast.show(
         context,
@@ -655,11 +640,6 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
     });
     // TODO(provider): remove the member through the provider. The log
     // write below stays, pointed at the provider.
-    _log(
-      'remove',
-      l10n.adminAzylMnAlmjmwaa(member.name),
-      l10n.adminBqrarAlmshrf,
-    );
     _showFx(
       icon: LucideIcons.trash2,
       title: l10n.adminTitleAzylAladw,
@@ -698,7 +678,6 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
     });
     // TODO(provider): accept through the provider. The log write below
     // stays, pointed at the provider.
-    _log('join', l10n.logJoinedGroup(request.name), l10n.adminQbltTlbAndmamh);
     KhatwaToast.show(
       context,
       title: l10n.adminTitleTmQbwlAltlb,
@@ -782,11 +761,6 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
     // TODO(provider): send the warning through the provider (the warned
     // member gets a warning notice from the group admin). The log
     // write below stays, pointed at the provider.
-    _log(
-      'flag',
-      l10n.adminHdhrAlmshrf(report.reported),
-      l10n.adminThdhyrMnMshrfAlmjmwaa,
-    );
     _showFx(
       icon: LucideIcons.megaphone,
       title: l10n.adminTitleTmArsalAlthdhyr,
@@ -819,11 +793,6 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
     setState(() {
       GroupReportsStore.markSentToSupport(report);
     });
-    _log(
-      'flag',
-      l10n.adminArslBlaghAnAla(report.reported),
-      l10n.adminSyrajahFryqAldam,
-    );
     _showFx(
       icon: LucideIcons.send,
       title: l10n.adminTitleTmArsalAlblaghAla,
@@ -850,11 +819,6 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
     });
     // TODO(provider): remove the member through the provider. The log
     // write below stays, pointed at the provider.
-    _log(
-      'remove',
-      l10n.adminAzylMnAlmjmwaa(report.reported),
-      l10n.adminBqrarAlmshrfBadBlagh,
-    );
     _showFx(
       icon: LucideIcons.trash2,
       title: l10n.adminTitleAzylAladw,
@@ -881,11 +845,6 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
     });
     // TODO(provider): ban the member through the provider. The log write
     // below stays, pointed at the provider.
-    _log(
-      'ban',
-      l10n.adminHzrMnAlmjmwaa(report.reported),
-      l10n.adminHzrNhayyLaYsttya,
-    );
     _showFx(
       icon: LucideIcons.ban,
       title: l10n.adminTitleTmHzrAladw,
@@ -992,11 +951,6 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
     if (confirmed != true || !mounted) return;
     // TODO(provider): transfer admin through the provider. The log write
     // below stays, pointed at the provider.
-    _log(
-      'crown',
-      l10n.adminAntqlAshrafAlmjmwaaAla(picked),
-      l10n.adminWbqytAntAdwaFyha,
-    );
     _showFx(
       icon: LucideIcons.crown,
       title: l10n.adminTitleTmNqlAlashraf,

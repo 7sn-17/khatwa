@@ -31,6 +31,9 @@ declare
   rows_seen int;
   msg text;
   first_kind text;
+  first_day date;
+  seen_offset int;
+  first_clock text;
 begin
   insert into auth.users (
     id, instance_id, aud, role, email, encrypted_password,
@@ -88,6 +91,22 @@ begin
   insert into t_check (name, ok, detail)
   values ('an event names its subject', first_kind is not null,
           'subject=' || coalesce(first_kind, '-'));
+
+  -- Time is a Damascus fact from the server, never the device's clock: the day
+  -- it happened on, how many days ago that was, and the wall clock.
+  select l.day, l.day_offset, l.clock into first_day, seen_offset, first_clock
+  from public.group_log(g, null, 50, 'member_joined') l
+  limit 1;
+  insert into t_check (name, ok, detail)
+  values ('the event carries its Damascus day',
+          first_day = (now() at time zone 'Asia/Damascus')::date,
+          'day=' || coalesce(first_day::text, '-'));
+  insert into t_check (name, ok, detail)
+  values ('an event just written is offset 0', seen_offset = 0,
+          'offset=' || coalesce(seen_offset::text, '-'));
+  insert into t_check (name, ok, detail)
+  values ('the wall clock is HH:MM', first_clock ~ '^[0-2][0-9]:[0-5][0-9]$',
+          'clock=' || coalesce(first_clock, '-'));
 
   -- A member leaving their own row vs the admin removing someone else.
   perform set_config(

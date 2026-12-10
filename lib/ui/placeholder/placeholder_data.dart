@@ -797,13 +797,10 @@ class GroupSettingsStore {
   }
 }
 
-/// Group-log events go through the SHARED GroupLogStore in
-/// `lib/ui/screens/group_log/group_log_screen.dart`
-/// (`add(title:, sub:, type:)`), which the Group Log sheet already
-/// reads — do not add a second log store here. The screens in this
-/// track call that store directly (finish / bid / freeze / join /
-/// leave / encourage), so new events appear in the log at once.
-// TODO(provider): replace those calls with the real provider.
+/// The group log is **real**: events are recorded by database triggers on the
+/// change itself and read through `groupLogProvider` / `group_log`. No screen
+/// keeps a log of its own, and nothing here writes log entries — an entry the
+/// UI invented would show an event that never happened.
 /// DEMO ONLY unread-notifications count for the Today bell badge.
 ///
 /// `NotificationsScreen` (notifications_screen.dart) writes here via
@@ -853,9 +850,6 @@ class DemoSession {
       DemoWirdStore.reset();
       GroupSettingsStore.reset();
       NotificationsStore.reset();
-      // NOTE: the shared GroupLogStore (group_log_screen.dart)
-      // is NOT reset here — placeholder_data cannot import it
-      // (import cycle). Its own reset() exists for tests.
     }
   }
 }

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:khatwa/core/models/group_assignment_change.dart';
 import 'package:khatwa/core/storage/shared_preferences_provider.dart';
 import 'package:khatwa/data/models/group.dart';
+import 'package:khatwa/data/models/group_event.dart';
 import 'package:khatwa/data/models/group_member_day.dart';
 import 'package:khatwa/data/models/group_today_counts.dart';
 import 'package:khatwa/data/models/join_result.dart';
@@ -309,6 +310,62 @@ class GroupDay extends _$GroupDay {
       if (!_disposed) state = AsyncData(members);
     } on Object {
       // Offline: the cached view is better than an error.
+    }
+  }
+}
+
+/// A group's log, newest first, paged (PRD §9).
+///
+/// Every event is recorded by a trigger, so this reads history rather than
+/// whatever a screen remembered to write. One small call loads the first page;
+/// [loadMore] appends the next using the oldest loaded event's time as the
+/// cursor. The sheet pages eight at a time inside what is loaded, so the server
+/// is asked only when that page runs out — never one request per row.
+@riverpod
+class GroupLog extends _$GroupLog {
+  /// How many events one call asks for (the server caps a call at 50).
+  static const int pageSize = 30;
+
+  bool _hasMore = true;
+  bool _loadingMore = false;
+
+  @override
+  Future<List<GroupEvent>> build(String groupId) async {
+    final page = await ref
+        .watch(groupRepositoryProvider)
+        .fetchGroupLog(groupId, limit: pageSize);
+    _hasMore = page.length >= pageSize;
+    return page;
+  }
+
+  /// Whether the server may still hold older events.
+  bool get hasMore => _hasMore;
+
+  /// Whether the next page is in flight — the sheet disables its button.
+  bool get loadingMore => _loadingMore;
+
+  /// Appends the next (older) page. Returns whether anything was added.
+  Future<bool> loadMore() async {
+    final current = state.valueOrNull;
+    if (_loadingMore || !_hasMore || current == null || current.isEmpty) {
+      return false;
+    }
+    _loadingMore = true;
+    try {
+      final page = await ref
+          .read(groupRepositoryProvider)
+          .fetchGroupLog(
+            groupId,
+            before: current.last.createdAt,
+            limit: pageSize,
+          );
+      _hasMore = page.length >= pageSize;
+      if (page.isNotEmpty) {
+        state = AsyncData<List<GroupEvent>>(<GroupEvent>[...current, ...page]);
+      }
+      return page.isNotEmpty;
+    } finally {
+      _loadingMore = false;
     }
   }
 }

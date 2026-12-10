@@ -197,19 +197,42 @@ Cost is one small insert per real change.
   first, paged by time, filtered by kind, at most 50 rows. It returns the actor's
   name **and the subject's** (`subject_name`, resolved from `data.user_id`), so a
   row about someone who has since left the group can still say who — an id is not
-  a name. The table itself is revoked from `anon`/`authenticated`.
-- **Retention:** `prune_group_events(180)` — the log is a feature, not an
-  archive.
+  a name. It also returns the **Damascus day, how many days ago that was and the
+  wall clock**, resolved server-side: the device clock is never the time
+  authority, so a phone in another timezone still groups a late-night join under
+  the day it really happened. The table itself is revoked from
+  `anon`/`authenticated` and has RLS on with no policy — it is reachable only
+  through that RPC.
 
-Verification: `tests/stage_b_group_log.sql` — 10 checks, all true on the live
+Verification: `tests/stage_b_group_log.sql` — 13 checks, all true on the live
 project: a join is logged · a rename and a switch flip are logged · an event names
-its subject · a leave is a leave · a removal is a kick · a ban and an unban are
-logged · `group_log` answers newest first · a non-member is refused · the kind
-filter returns only that kind · deleting a group still works and takes its log
-with it.
+its subject · the event carries its Damascus day · a fresh event is offset 0 · the
+wall clock is `HH:MM` · a leave is a leave · a removal is a kick · a ban and an
+unban are logged · `group_log` answers newest first · a non-member is refused ·
+the kind filter returns only that kind · deleting a group still works and takes
+its log with it.
 
-The **sheet** still reads the demo store: it is the next step (B.1.7), now that
-there is a real source to read.
+### The log's cost is bounded on purpose
+
+A log is exactly the kind of feature that quietly eats a free tier, so its budget
+is designed rather than hoped for:
+
+- **Recording** is one small insert per real change, written by triggers — never
+  per member per day, and never for something that moves on its own (the wird,
+  the page pointer, the streak counter).
+- **Reading** is one paged call of at most 50 rows over the single index
+  `(group_id, created_at desc, id desc)`; the sheet filters and searches what it
+  already holds, and asks the server again only when the reader presses «تحميل
+  المزيد». There is no polling and no realtime subscription on the table, so an
+  insert costs **no** broadcast.
+- **Retention** is a nightly job: `prune_group_events(180)` at 21:20 UTC (00:20
+  Damascus, just after the midnight job has written the day's events), deleting
+  in **bounded batches** of 5000 so a neglected table can never produce one
+  enormous transaction. The function is executable by the cron owner only — an
+  app user must never be able to delete another group's history.
+
+The **sheet** reads it now: every row is a real trigger, with the actor, the
+subject and the Damascus time, grouped under «اليوم» / «أمس» / a date.
 
 ## Phase 6b — the daily backlog
 
@@ -524,7 +547,7 @@ require every row to have `ok = true`:
 | `tests/stage_b_group_streak.sql` | the group streak: a new group, a building streak, a frozen day, a break, only-days-after-the-break, the new-member trap and the schema split (`groups.group_streak` only) |
 | `tests/stage_b_public_groups.sql` | public-group discovery: only active public groups, a ban staying gone, the real member count, `is_member` / `is_full` from the server, the invite code never returned, and joining (`not_public`, idempotent, `p_limit`) |
 | `tests/stage_b_group_feature_switches.sql` | the four per-group switches: on by default, admin-only, and refused on the server when off (bid, encouragement notification, freeze use) with an earlier bid never stranded |
-| `tests/stage_b_group_log.sql` | the group log: recorded by trigger, leave vs removal, ban/unban, members-only reads, kind filter, and a group delete still working |
+| `tests/stage_b_group_log.sql` | the group log: recorded by trigger, leave vs removal, ban/unban, members-only reads, kind filter, the Damascus day/clock, and a group delete still working |
 
 The scripts are self-cleaning: they create throwaway users/groups, exercise the
 paths, and remove everything they made.

@@ -2,6 +2,7 @@ import 'package:khatwa/core/errors/group_exception.dart';
 import 'package:khatwa/data/models/group.dart';
 import 'package:khatwa/data/models/group_member_day.dart';
 import 'package:khatwa/data/models/group_today_counts.dart';
+import 'package:khatwa/data/models/group_event.dart';
 import 'package:khatwa/data/models/join_result.dart';
 import 'package:khatwa/data/models/khatmah.dart';
 import 'package:khatwa/data/models/public_group.dart';
@@ -227,6 +228,34 @@ class GroupRepository {
     if (data is! List<dynamic>) return const <Khatmah>[];
     return <Khatmah>[
       for (final row in data) Khatmah.fromJson(row as Map<String, Object?>),
+    ];
+  }
+
+  /// The group's log, newest first (PRD §9).
+  ///
+  /// Members only — the RPC checks it — and paged by time: pass the oldest
+  /// loaded [before] to fetch the next page. At most 50 rows per call, the
+  /// server's own ceiling. Each row already carries the actor's and the
+  /// subject's names and the Damascus day/clock, so the sheet renders a
+  /// sentence without a second request and without reading the device clock.
+  Future<List<GroupEvent>> fetchGroupLog(
+    String groupId, {
+    DateTime? before,
+    int limit = 30,
+    String? kind,
+  }) async {
+    final data = await SupabaseService.client.rpc<Object?>(
+      'group_log',
+      params: <String, Object?>{
+        'p_group': groupId,
+        'p_before': before?.toUtc().toIso8601String(),
+        'p_limit': limit,
+        'p_kind': kind,
+      },
+    );
+    if (data is! List<dynamic>) return const <GroupEvent>[];
+    return <GroupEvent>[
+      for (final row in data) GroupEvent.fromJson(row as Map<String, Object?>),
     ];
   }
 

@@ -343,7 +343,11 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
 - **Free tier by design:** cache aggressively, no polling, batch jobs, no
   `SELECT *`, paginate lists, precomputed leaderboards. Alerts at 70%/90% usage.
   **Never route heavy binaries (APK, `.fptc`) through Supabase** — catalogs and
-  metadata only.
+  metadata only. Anything a user can scroll is bounded on purpose: one paged
+  read, filtering on what is already loaded, and a scheduled prune rather than an
+  ever-growing table (the group log is the worked example — trigger-recorded,
+  one paged RPC, deleted nightly in bounded batches, and deliberately **not** in
+  the Realtime publication so an insert broadcasts nothing).
 - **Honest update errors:** when a check fails, show **one** clean sentence
   derived from the final cause (no connection / timeout / server unavailable).
   In production, never blame the user's internet when a server answered with an

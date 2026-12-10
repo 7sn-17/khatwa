@@ -1,7 +1,11 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
+import 'package:khatwa/data/models/group_event.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
-import 'package:khatwa/ui/placeholder/placeholder_data.dart';
+import 'package:khatwa/logic/providers/group_provider.dart';
+import 'package:khatwa/ui/models/ui_models.dart';
 import 'package:khatwa/ui/widgets/khatwa_search_field.dart';
+import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,139 +13,122 @@ import 'package:material_ui/material_ui.dart';
 /// How many events one "load more" reveals — HTML `GLOG_PAGE`.
 const int _pageSize = 8;
 
-/// One log event: title, sub-line, time string and the icon key
-/// used by [_styleForType] (HTML `e.icon` names, mapped to the
-/// same categories as the HTML `glogCat()`).
-typedef GroupLogEvent = ({String title, String sub, String time, String type});
+/// One log event as the sheet reads it: the sentence, an optional sub-line, the
+/// Damascus clock chip, the icon key [_styleForType] maps, and the day header
+/// it belongs under.
+typedef _LogRowData = ({
+  String title,
+  String sub,
+  String time,
+  String type,
+  String day,
+});
 
-/// The group-1 log, copied verbatim from the HTML prototype's
-/// `seedDummy()` (12 events, newest first). The shared
-/// `PlaceholderData.logEvents` has only 4 generic events and no
-/// `sub` field, so with it the load-more button never appeared and
-/// day grouping showed only اليوم/أمس — the HTML seed lives here
-/// instead, the same precedent as the group screen's local
-/// `_kHtmlGroupMembers`. DEMO DATA ONLY — wire to the real
-/// provider before release.
-const List<GroupLogEvent> _kHtmlLogEvents = <GroupLogEvent>[
-  (
-    title: 'زايد يوسف ناصر +4 صفحات',
-    sub: 'وأنهى مزايدته',
-    time: 'اليوم 9:05 صباحًا',
-    type: 'bid',
-  ),
-  (
-    title: 'أنهى أحمد الخطيب ورده',
-    sub: '5 صفحات ومزايدة +2',
-    time: 'اليوم 6:12 صباحًا',
-    type: 'check',
-  ),
-  (
-    title: 'انضم سامي رامي إلى المجموعة',
-    sub: 'قبلتَ طلب انضمامه',
-    time: 'أمس 8:40 مساءً',
-    type: 'join',
-  ),
-  (
-    title: 'شجّع محمد سامر عمر فاروق',
-    sub: 'على إنهاء ورد اليوم',
-    time: 'أمس 7:15 مساءً',
-    type: 'heart',
-  ),
-  (
-    title: 'فعّل بلال حسن تجميده',
-    sub: 'سلسلته محمية اليوم',
-    time: 'أمس 9:02 صباحًا',
-    type: 'freeze',
-  ),
-  (
-    title: 'تغيّر ورد المجموعة',
-    sub: 'صار 5 صفحات كل يوم',
-    time: 'قبل 3 أيام',
-    type: 'book',
-  ),
-  (
-    title: 'زايد سامي رامي +3 صفحات',
-    sub: 'وأنهى مزايدته',
-    time: 'قبل 3 أيام',
-    type: 'bid',
-  ),
-  (
-    title: 'رُقّي أحمد الخطيب إلى مشرف',
-    sub: 'يساعد في إدارة المجموعة',
-    time: 'قبل 4 أيام',
-    type: 'crown',
-  ),
-  (
-    title: 'جدّد المشرف كود الدعوة',
-    sub: 'الكود القديم لم يعد يعمل',
-    time: 'قبل 5 أيام',
-    type: 'key',
-  ),
-  (
-    title: 'تغيّر اسم المجموعة',
-    sub: 'صار اسمها «رفقة الختمة»',
-    time: 'قبل أسبوع',
-    type: 'settings',
-  ),
-  (
-    title: 'انضم يوسف ناصر إلى المجموعة',
-    sub: 'بكود الدعوة',
-    time: 'قبل أسبوع',
-    type: 'join',
-  ),
-  (
-    title: 'تنبيه من المشرف للأعضاء',
-    sub: 'ورد الغد يبدأ من الصفحة 293',
-    time: 'قبل أسبوعين',
-    type: 'send',
-  ),
-];
-
-/// DEMO ONLY in-memory group log, shared by the log sheet and the
-/// admin actions that write to it (Admin Settings: save, regen code,
-/// promote/demote, remove, accept, warn, send-to-support, transfer).
-/// Seeded with the 12 HTML events above; new events are inserted at
-/// the top with time "الآن", exactly like the HTML `addGroupLog()`
-/// (unshift). The real provider replaces this store before release —
-/// [GroupLogScreen.show] and the event shape are the stable API.
-class GroupLogStore {
-  GroupLogStore._();
-
-  static final List<GroupLogEvent> _events = List<GroupLogEvent>.of(
-    _kHtmlLogEvents,
+/// One recorded event as one readable row.
+///
+/// The server already resolved both names and the Damascus day and clock, so
+/// this is pure presentation: no lookup table, no device clock — and **no demo
+/// data**, because every row is a trigger that really fired.
+_LogRowData _rowFor(
+  GroupEvent event,
+  AppLocalizations l10n, {
+  required String groupName,
+}) {
+  final (title, sub, type) = _sentence(event, l10n, event.person, groupName);
+  return (
+    title: title,
+    sub: sub,
+    time: _clockLabel(event.clock, l10n),
+    type: type,
+    day: _dayHeader(event, l10n),
   );
+}
 
-  /// Newest first. A copy, so callers cannot mutate the log.
-  static List<GroupLogEvent> get events =>
-      List<GroupLogEvent>.unmodifiable(_events);
-
-  /// Append one event to the top of the log (HTML `addGroupLog`).
-  /// [type] is the HTML `e.icon` name, mapped by [_styleForType]
-  /// ('join', 'crown', 'key', 'send', 'remove', 'ban', 'flag',
-  /// 'book', 'settings', …).
-  static void add({
-    required String title,
-    required String sub,
-    required String type,
-  }) {
-    _events.insert(0, (title: title, sub: sub, time: 'الآن', type: type));
-  }
-
-  /// Back to the 12 seed events (tests / demo reset).
-  static void reset() {
-    _events
-      ..clear()
-      ..addAll(_kHtmlLogEvents);
+/// The Arabic sentence for one `kind`, and the style key the sheet maps.
+///
+/// Every kind the triggers write has copy. An unknown kind — an event a newer
+/// server records that this build predates — says so plainly rather than
+/// vanishing: hiding a real event would be worse than a generic line.
+(String, String, String) _sentence(
+  GroupEvent event,
+  AppLocalizations l10n,
+  String name,
+  String groupName,
+) {
+  switch (event.kind) {
+    case 'member_joined':
+      return (l10n.logJoinedGroup(name), '', 'join');
+    case 'member_left':
+      return (l10n.logLeftGroup(name), '', 'leave');
+    case 'member_kicked':
+      return (l10n.logMemberKicked(name), '', 'remove');
+    case 'member_banned':
+      return (l10n.logMemberBanned(name), '', 'remove');
+    case 'member_unbanned':
+      return (l10n.logMemberUnbanned(name), '', 'join');
+    case 'admin_transfer':
+      return (l10n.logAdminTransferred(name), '', 'admin');
+    case 'group_renamed':
+      return (l10n.logGroupRenamed(event.text('to') ?? ''), '', 'edit');
+    case 'pages_changed':
+      return (l10n.logPagesChanged(event.number('to') ?? 0), '', 'edit');
+    case 'privacy_changed':
+      return (l10n.logPrivacyChanged(), '', 'edit');
+    case 'code_regenerated':
+      return (l10n.logCodeRegenerated(), '', 'edit');
+    case 'group_settings':
+      return (l10n.logSettingsChanged(), '', 'settings');
+    case 'group_ended':
+      return (l10n.logGroupEnded(), '', 'edit');
+    case 'freeze_used':
+      return (l10n.logFreezeActivated(name), '', 'freeze');
+    case 'bid_placed':
+      return (
+        l10n.logBidPlaced(name, event.number('pages') ?? 0),
+        l10n.logBidPlacedSub(groupName),
+        'bid',
+      );
+    case 'bid_cancelled':
+      return (
+        l10n.logBidCancelled(name, event.number('pages') ?? 0),
+        l10n.logBidPlacedSub(groupName),
+        'bid',
+      );
+    case 'streak_broken':
+      return (l10n.logStreakBroken(), '', 'freeze');
+    case 'join_requested':
+      return (l10n.logJoinRequested(name), '', 'join');
+    case 'join_approved':
+      return (l10n.logJoinApproved(name), '', 'join');
+    case 'join_rejected':
+      return (l10n.logJoinRejected(name), '', 'join');
+    default:
+      return (l10n.logEventGeneric, '', 'edit');
   }
 }
 
-/// Day label for one event — HTML `glogDay()`: "اليوم" / "أمس"
-/// when the time string starts with either, otherwise the time
-/// string itself ("قبل 3 أيام", "قبل أسبوع", "قبل أسبوعين").
-String _dayLabelFor(String time, AppLocalizations l10n) {
-  if (time.startsWith('اليوم') || time == 'الآن') return l10n.today;
-  if (time.startsWith('أمس')) return l10n.yesterday;
-  return time.isEmpty ? l10n.older : time;
+/// The day header an event belongs under: today, yesterday, or its date.
+///
+/// [GroupEvent.dayOffset] comes from the server's Damascus today, not from the
+/// phone: a device in another timezone (or with a wrong clock) must still
+/// group a late-night join under the day it really happened.
+String _dayHeader(GroupEvent event, AppLocalizations l10n) {
+  if (event.dayOffset <= 0) return l10n.today;
+  if (event.dayOffset == 1) return l10n.yesterday;
+  final day = event.day;
+  return '${day.day}/${day.month}/${day.year}';
+}
+
+/// The Damascus wall clock ("HH:MM" from the server) as a 12-hour chip.
+String _clockLabel(String clock, AppLocalizations l10n) {
+  final parts = clock.split(':');
+  if (parts.length != 2) return clock;
+  final hour24 = int.tryParse(parts[0]);
+  final minute = int.tryParse(parts[1]);
+  if (hour24 == null || minute == null) return clock;
+  final hour = hour24 % 12 == 0 ? 12 : hour24 % 12;
+  final mm = minute.toString().padLeft(2, '0');
+  return '$hour:$mm ${hour24 < 12 ? l10n.timeAm : l10n.timePm}';
 }
 
 /// Group Log (سجل المجموعة), faithful to the HTML prototype sheet
@@ -159,7 +146,7 @@ String _dayLabelFor(String time, AppLocalizations l10n) {
 /// (⋮ → سجل المجموعة); never push this widget as a route.
 /// Shadows appear only where the HTML has one: the active filter
 /// button (`0 2px 8px rgba(18,33,31,.10)`). Everything else is flat.
-class GroupLogScreen extends StatefulWidget {
+class GroupLogScreen extends ConsumerStatefulWidget {
   const GroupLogScreen({super.key, required this.group});
 
   final UiGroup group;
@@ -177,13 +164,14 @@ class GroupLogScreen extends StatefulWidget {
   }
 
   @override
-  State<GroupLogScreen> createState() => _GroupLogScreenState();
+  ConsumerState<GroupLogScreen> createState() => _GroupLogScreenState();
 }
 
-class _GroupLogScreenState extends State<GroupLogScreen> {
+class _GroupLogScreenState extends ConsumerState<GroupLogScreen> {
   final TextEditingController _searchController = TextEditingController();
   String _filter = 'all';
   int _visibleCount = _pageSize;
+  bool _loadingMore = false;
 
   @override
   void dispose() {
@@ -194,40 +182,90 @@ class _GroupLogScreenState extends State<GroupLogScreen> {
   bool get _isFiltered =>
       _filter != 'all' || _searchController.text.trim().isNotEmpty;
 
-  List<GroupLogEvent> _filteredEvents() {
+  /// The loaded events that survive the search and the category filter.
+  ///
+  /// Filtering is local on purpose: the sheet already holds a page, and asking
+  /// the server again for every keystroke would be exactly the cost this
+  /// feature must not have.
+  List<_LogRowData> _rowsFor(List<GroupEvent> events, AppLocalizations l10n) {
     final query = _searchController.text.trim();
-    return GroupLogStore.events.where((event) {
+    final rows = <_LogRowData>[];
+    for (final event in events) {
+      final row = _rowFor(event, l10n, groupName: widget.group.name);
       if (_filter != 'all' &&
-          _styleForType(event.type).category.name != _filter) {
-        return false;
+          _styleForType(row.type).category.name != _filter) {
+        continue;
       }
-      if (query.isEmpty) return true;
-      // HTML `glogFiltered()`: title + sub + time.
-      return event.title.contains(query) ||
-          event.sub.contains(query) ||
-          event.time.contains(query);
-    }).toList();
+      if (query.isNotEmpty &&
+          !row.title.contains(query) &&
+          !row.sub.contains(query) &&
+          !row.time.contains(query)) {
+        continue;
+      }
+      rows.add(row);
+    }
+    return rows;
+  }
+
+  /// Reveals more of what is already loaded, and only then asks the server for
+  /// the next page.
+  ///
+  /// The log is a read, so it is never polled: one call when the sheet opens
+  /// and one more when the reader asks for older events — never a request per
+  /// row and never a refresh in the background.
+  Future<void> _loadMore() async {
+    if (_loadingMore) return;
+    final l10n = AppLocalizations.of(context);
+    final provider = groupLogProvider(widget.group.id);
+    final events = ref.read(provider).valueOrNull ?? const <GroupEvent>[];
+    final rows = _rowsFor(events, l10n);
+    if (_visibleCount < rows.length) {
+      setState(() => _visibleCount += _pageSize);
+      return;
+    }
+    if (!ref.read(provider.notifier).hasMore) return;
+    setState(() => _loadingMore = true);
+    try {
+      await ref.read(provider.notifier).loadMore();
+      if (!mounted) return;
+      setState(() => _visibleCount += _pageSize);
+    } on Object {
+      if (!mounted) return;
+      KhatwaToast.show(
+        context,
+        title: l10n.errorGeneric,
+        type: ToastType.error,
+      );
+    } finally {
+      if (mounted) setState(() => _loadingMore = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final c = _LogColors.of(context);
-    final filtered = _filteredEvents();
+    final provider = groupLogProvider(widget.group.id);
+    final async = ref.watch(provider);
+    final events = async.valueOrNull ?? const <GroupEvent>[];
+    final filtered = _rowsFor(events, l10n);
     final visible = filtered.take(_visibleCount).toList();
-    final remaining = filtered.length - visible.length;
+    final hidden = filtered.length - visible.length;
+    final canFetchMore =
+        async.hasValue &&
+        !async.isLoading &&
+        ref.read(provider.notifier).hasMore;
 
-    // Group the visible events by day label, keeping day order.
+    // Group the visible rows by day header, keeping day order.
     final dayOrder = <String>[];
-    final byDay = <String, List<GroupLogEvent>>{};
-    for (final event in visible) {
-      final dayLabel = _dayLabelFor(event.time, l10n);
+    final byDay = <String, List<_LogRowData>>{};
+    for (final row in visible) {
       byDay
-          .putIfAbsent(dayLabel, () {
-            dayOrder.add(dayLabel);
-            return <GroupLogEvent>[];
+          .putIfAbsent(row.day, () {
+            dayOrder.add(row.day);
+            return <_LogRowData>[];
           })
-          .add(event);
+          .add(row);
     }
 
     // Sheet content (HTML `.sheet`): the shared showKhatwaSheet
@@ -256,8 +294,7 @@ class _GroupLogScreenState extends State<GroupLogScreen> {
           ],
         ),
         const SizedBox(height: 4),
-        // Sheet subtitle — HTML openGroupLog() sets it per group.
-        // `#groupLogSheet .ssub` has margin-bottom 12px.
+        // Sheet subtitle — the group the log belongs to.
         Text(
           l10n.groupLogSub(widget.group.name),
           style: TextStyle(fontSize: 13, height: 1.85, color: c.muted),
@@ -298,7 +335,14 @@ class _GroupLogScreenState extends State<GroupLogScreen> {
               ),
             ),
           ),
-        if (filtered.isEmpty)
+        if (async.isLoading && !async.hasValue)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 28),
+            child: Center(child: KhatwaSpinner(color: c.pri)),
+          )
+        else if (async.hasError && !async.hasValue)
+          _LogErrorState(colors: c, onRetry: () => ref.invalidate(provider))
+        else if (filtered.isEmpty)
           _EmptyState(colors: c, filtered: _isFiltered)
         else ...<Widget>[
           const SizedBox(height: 10),
@@ -311,14 +355,18 @@ class _GroupLogScreenState extends State<GroupLogScreen> {
               _LogRow(event: byDay[dayOrder[d]]![i], colors: c),
             ],
           ],
-          if (remaining > 0) ...<Widget>[
+          if (hidden > 0 || canFetchMore) ...<Widget>[
             const SizedBox(height: 11),
             _PressScale(
               scale: 0.97,
               child: _LoadMoreButton(
-                label: l10n.groupLogLoadMore(remaining),
+                label: _loadingMore
+                    ? l10n.loadingMore
+                    : hidden > 0
+                    ? l10n.groupLogLoadMore(hidden)
+                    : l10n.loadMore,
                 colors: c,
-                onPressed: () => setState(() => _visibleCount += _pageSize),
+                onPressed: _loadMore,
               ),
             ),
           ],
@@ -809,7 +857,7 @@ class _DayHeader extends StatelessWidget {
 class _LogRow extends StatelessWidget {
   const _LogRow({required this.event, required this.colors});
 
-  final GroupLogEvent event;
+  final _LogRowData event;
   final _LogColors colors;
 
   @override
@@ -966,6 +1014,51 @@ class _LoadMoreButton extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// The log could not be read: one clean sentence and one way forward. The sheet
+/// never blames the user's connection for a server answer, and it never shows
+/// an empty log as if the group had no history.
+class _LogErrorState extends StatelessWidget {
+  const _LogErrorState({required this.colors, required this.onRetry});
+
+  final _LogColors colors;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 24, 10, 14),
+      child: Column(
+        children: <Widget>[
+          Icon(LucideIcons.history, size: 36, color: colors.pri),
+          const SizedBox(height: 12),
+          Text(
+            l10n.errorGeneric,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+              color: colors.ink,
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextButton(
+            onPressed: onRetry,
+            child: Text(
+              l10n.retry,
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w800,
+                color: colors.pri,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

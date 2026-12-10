@@ -23,7 +23,6 @@ import 'package:khatwa/ui/models/ui_models.dart';
 import 'package:khatwa/ui/placeholder/placeholder_data.dart' as demo;
 import 'package:khatwa/ui/screens/create_group/create_group_screen.dart';
 import 'package:khatwa/ui/screens/group/group_screen.dart';
-import 'package:khatwa/ui/screens/group_log/group_log_screen.dart';
 import 'package:khatwa/ui/screens/groups/groups_screen.dart';
 import 'package:khatwa/ui/screens/mushaf/mushaf_screen.dart';
 import 'package:khatwa/ui/widgets/design/encourage_heart.dart';
@@ -231,11 +230,6 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
     final gained = today.pointsEarned;
     // TODO(stage-b2): bids and freezes are wired here.
     setState(() => _finished = true);
-    GroupLogStore.add(
-      title: l10n.logFinishedWird(_myName),
-      sub: l10n.logFinishedWirdSub(today.group.name, gained),
-      type: 'check',
-    );
     _showFinishFx(
       title: l10n.wirdFinishedTitle,
       detail: l10n.fxFinishSub(today.group.name, gained),
@@ -310,11 +304,6 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
     final group = today.group;
     // TODO(stage-b2): bids and freezes are wired here.
     setState(() => _bidAwarded = true);
-    GroupLogStore.add(
-      title: l10n.logFinishedBid(_myName, pending),
-      sub: l10n.logFinishedBidSub(group.name, pending * 10),
-      type: 'bid',
-    );
     _showFinishFx(
       title: l10n.fxFinishBidTitle,
       detail: l10n.fxFinishBidSub(group.name, pending, pending * 10),
@@ -531,11 +520,6 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
             // TODO(stage-b2): bids and freezes are wired here. The freeze
             // is unreachable until the freeze provider lands: the sheet's
             // button is disabled while the available count is zero.
-            GroupLogStore.add(
-              title: l10n.logFreezeActivated(_myName),
-              sub: l10n.logFreezeActivatedSub(today.group.name),
-              type: 'freeze',
-            );
             KhatwaSuccessFx.show(
               context,
               icon: LucideIcons.snowflake,
@@ -573,11 +557,6 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
               _bidPages = bidPages;
               _bidAwarded = false;
             });
-            GroupLogStore.add(
-              title: l10n.logBidPlaced(_myName, bidPages),
-              sub: l10n.logBidPlacedSub(group.name),
-              type: 'bid',
-            );
             Navigator.of(sheetContext).pop();
             KhatwaSuccessFx.show(
               context,
