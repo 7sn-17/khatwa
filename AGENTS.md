@@ -61,7 +61,7 @@ Android SDK** — only Dart 3.14, Java 17, git, gh, node, firebase CLI. So:
   notification icon and launch background from `assets/icon/app_icon.png`; the
   artwork is only scaled, never cropped or redrawn. It then runs
   `tool/fetch_mushaf_assets.sh`, which fetches the QCF page fonts from a pinned
-  reference commit before `pub get`: the first 5 pages (~2.3 MB) in dev, or all
+  reference commit before `pub get`: the first 10 pages (~4.6 MB) in dev, or all
   604 (~208 MB) when `FULL_MUSHAF_BUILD=true`. The Quran text itself is vendored
   in `third_party/quran_data`. Only the console steps stay manual (OAuth
   clients, `google-services.json`, the FCM API) — see `docs/SETUP.md`.
@@ -146,7 +146,7 @@ Strict downward dependency: **ui → logic → data**. Do not skip layers.
 - **Mushaf:** fully local. The text/page ranges live in the vendored
   `third_party/quran_data` (Apache 2.0), the reader in `lib/ui/screens/mushaf/`,
   and the QCF TTF page fonts are fetched by `tool/fetch_mushaf_assets.sh`
-  (gitignored): the first 5 pages in dev, all 604 with
+  (gitignored): the first 10 pages in dev, all 604 with
   `FULL_MUSHAF_BUILD=true`. Each page loads its exact `QCF_P{page}` font; a
   system font is never used for mushaf text, and an unbundled page shows a
   placeholder instead.

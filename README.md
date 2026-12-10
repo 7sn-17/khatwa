@@ -36,7 +36,7 @@ Phase 1 is complete (backend and app). This works today on a signed APK:
   surface (RPC-only writes; `anon` gets nothing). The backend is verified by the
   committed SQL suites in `supabase/tests/`.
 - **Mushaf** (2) — the fully local QCF reader (cover + 604 pages, per-page fonts,
-  surah banner, light/dark). Dev builds bundle the first 5 pages so the APK
+  surah banner, light/dark). Dev builds bundle the first 10 pages so the APK
   stays small; a production build bundles all 604 via `FULL_MUSHAF_BUILD=true`.
 - **Updates** — a signed in-app APK updater, plus **OTA patches**
   (`flutter_patcher`): signed Dart/asset hotfixes downloaded in the background,
@@ -102,7 +102,7 @@ flutter run
 The mushaf is 100% local: the text/page ranges are committed in
 `third_party/quran_data`, and `tool/fetch_mushaf_assets.sh` fetches the QCF TTF
 page fonts from a pinned reference commit (gitignored). Dev builds fetch only
-the first 5 pages (~2.3 MB); set `FULL_MUSHAF_BUILD=true` to fetch all 604
+the first 10 pages (~4.6 MB); set `FULL_MUSHAF_BUILD=true` to fetch all 604
 (~208 MB) for a production build. Bootstrap and CI run it before `flutter pub
 get`; pages past the dev limit show a "not bundled in the dev build" placeholder.
 

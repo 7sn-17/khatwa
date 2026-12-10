@@ -101,7 +101,7 @@ Required repository secrets: `ENV_FILE`, `GOOGLE_SERVICES_JSON` (the full
 Optional: `SUPABASE_SERVICE_ROLE_KEY` — the Supabase last-resort catalog mirror
 is skipped (with a warning) without it.
 
-Mushaf fonts: the release bundles only the **first 5 pages** by default, so
+Mushaf fonts: the release bundles only the **first 10 pages** by default, so
 dev builds stay small (the rest show a "not bundled in the dev build"
 placeholder). For a production release set the repository **variable**
 `FULL_MUSHAF_BUILD=true` (Settings → Secrets and variables → Actions →

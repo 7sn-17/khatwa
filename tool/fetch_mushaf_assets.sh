@@ -9,7 +9,7 @@
 #   assets/images/mushaf/basmala.png              (the Basmala, 40% width)
 #
 # Two modes:
-#   * dev (default) — only the first MUSHAF_DEV_PAGES pages (5), ~2.3 MB, so
+#   * dev (default) — only the first MUSHAF_DEV_PAGES pages (10), ~4.6 MB, so
 #     the dev APK stays small. Pages past the limit show a "not bundled"
 #     placeholder in the app instead of trying to render with the wrong font.
 #   * full — all 604 pages. Enable for a production release with
@@ -37,8 +37,8 @@ esac
 if [ "$MODE" = "full" ]; then
   PAGES=604
 else
-  PAGES="${MUSHAF_DEV_PAGES:-5}"
-  case "$PAGES" in ''|*[!0-9]*) PAGES=5 ;; esac
+  PAGES="${MUSHAF_DEV_PAGES:-10}"
+  case "$PAGES" in ''|*[!0-9]*) PAGES=10 ;; esac
   [ "$PAGES" -gt 604 ] && PAGES=604
 fi
 
@@ -52,7 +52,7 @@ fi
 if [ "$MODE" = "full" ]; then
   echo "==> Fetching all 604 QCF page fonts (~208 MB on disk)"
 else
-  echo "==> Fetching the first $PAGES QCF page fonts (dev build, ~2.3 MB)"
+  echo "==> Fetching the first $PAGES QCF page fonts (dev build, ~4.6 MB)"
 fi
 
 tmp="$(mktemp -d)"

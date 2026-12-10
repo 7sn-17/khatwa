@@ -43,7 +43,7 @@ The mushaf needs the QCF TTF page fonts plus the Basmala image. They are not
 committed: `./tool/fetch_mushaf_assets.sh` fetches them from a **pinned** commit
 of the public reference repository into the gitignored `assets/fonts/qcf/` and
 `assets/images/mushaf/`, before `flutter pub get` (the pubspec declares those
-folders). **Dev default:** the first 5 pages only (~2.3 MB), so the APK stays
+folders). **Dev default:** the first 10 pages only (~4.6 MB), so the APK stays
 small; pages past the limit show a "not bundled in the dev build" placeholder.
 **Production:** set `FULL_MUSHAF_BUILD=true` (CI reads the repository variable
 of the same name) and it fetches all 604 pages (~208 MB). The Quran text/page
