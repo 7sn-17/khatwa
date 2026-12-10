@@ -122,7 +122,7 @@ each sub-stage.
 
 | Sub-stage | Complete | The remaining half, in one line |
 |---|---|---|
-| B.1 | ~85% | Create Group's look + invite code, Admin Settings' supervision, Profile sign-out/delete, and Statistics |
+| B.1 | ~90% | Create Group's look + invite code, and Admin Settings' supervision |
 | B.2 | ~70% | The member sheet's lifetime points, the nudge "can I today?" server state, and the standalone ranking screen's row data |
 | B.3 | ~75% | The member's own pending join requests + cancel, and the app-admin ban wrappers |
 | B.4 | ~25% | The khatmah archive / heads-up / celebration, the backlog labels, the certificate drawing, and deleting the demo layer |
@@ -140,11 +140,9 @@ closes. This is the whole of what the final pass must finish:
 - [ ] Admin Settings: Supervision's delete-group and transfer, the group-picture
   upload and the member-mode leave are `TODO(provider)` + an effect only; the
   icon/colour drafts are never saved.
-- [ ] Profile / Settings: the wird-notifications toggle is local state, sign-out
-  and delete-account only play an effect, and Statistics is reachable while its
-  flag is off.
-- [ ] Statistics: demo constants plus `PlaceholderData`; it must read real data
-  (`my_totals`, the week summary, a real heatmap series).
+- [x] Profile / Settings: sign-out, delete-account and the fake notifications
+  toggle.
+- [x] Statistics: a real screen on real data.
 - [x] Mushaf: real bookmarks, a real last-read position, and the real
   «ورد اليوم» page.
   > **Done 2026-12-11.** The screen no longer imports `placeholder_data.dart`.
@@ -400,14 +398,34 @@ a real device before starting the next.
   > Pages / points / freezes come from `my_totals` + `my_freeze`, the shown
   > group's personal streak from the day view, and Settings shows the real
   > installed version with the real update flow.
-- [ ] Profile / Settings — the four holes the audit found:
-  - [ ] sign-out must call the real `signOut` (it only shows an effect);
-  - [ ] delete account must call `delete_my_account` (admin transferred first) —
-    it only shows an effect;
-  - [ ] the wird-notifications toggle must read and write a real setting or be
-    removed (it is local state);
-  - [ ] Statistics must be gated behind `FeatureFlags.statistics` (off) until it
-    reads real data — its row is reachable in three places today.
+- [x] Profile / Settings — the four holes the audit found (2026-12-11).
+  > - **Sign-out** now awaits the real `ProfileController.signOut()`; the row goes
+  >   dead with a spinner while the server answers, and the effect plays only
+  >   after it returns.
+  > - **Delete account** now awaits `ProfileController.deleteAccount()` (the
+  >   `delete-account` Edge Function, which transfers group admin first, then
+  >   signs out). It no longer claims success: the session ends and the app
+  >   returns to Login. One clean sentence on failure.
+  > - **The «التنبيهات» switch is gone.** It was local state with no backend; the
+  >   switch returns in Stage C, wired to the real local-notification scheduling.
+  >   It is a Stage C item, not a hidden feature.
+  > - **Statistics is real** (see the box below), so the `statistics` FeatureFlag
+  >   field is deleted rather than left off.
+
+- [x] Statistics — a real screen, on real data (2026-12-11).
+  > Every number is now a server fact. The hero's pages, points and khatmah
+  > progress come from `my_totals`; the streak is the signed-in member's own
+  > `personalStreak` from the current group's day view (the same source the
+  > Profile card uses, never a client-side recount); freezes are `my_freeze`;
+  > and the week/month/all bars, the 28-day heatmap and the consistency figure
+  > all come from one `my_stats(180)` read (below). The fabricated `_demo*`
+  > constants, the hardcoded series, the invented heatmap and the
+  > `placeholder_data.dart` import are gone. It has a real loading state, an
+  > honest all-zero state («لا توجد بيانات بعد»), and one clean sentence plus a
+  > retry on failure. The badge grid judges each badge by a real number and drops
+  > one — the bid badge — that had no real source rather than guessing it. The
+  > week labels are the design's own fixed list (Sunday → Friday → «اليوم»), the
+  > same one the Today strip uses.
 - [x] Wire Login — real Google sign-in.
   > The flow lives in `app_router.dart` `_LoginRoute`: `_signIn()` calls
   > `authRepositoryProvider.signInWithGoogle()`, redirects home when a session
@@ -506,8 +524,19 @@ a real device before starting the next.
 - [ ] The member sheet and Statistics show **total** points, never today's:
   - [ ] the member sheet's own row shows a lifetime total when the server can
     give one and «—» when it cannot — never a `0` that reads as "measured zero";
-  - [ ] the Statistics screen reads real data (`my_totals`, the week summary, the
-    real heatmap) or is removed from the build.
+  - [x] the Statistics screen reads real data (`my_totals`, `my_stats`, the real
+    heatmap series) — done above.
+
+- [x] `my_stats` — the one read behind Statistics.
+  > **Done 2026-12-11.** `my_stats(days)` returns one row per Damascus day,
+  > oldest first, `days` clamped to 1..366 (default 180), for **every** group the
+  > caller belongs to: that day's status, `pages_read`, `points` and whether a
+  > freeze protected it. `SECURITY DEFINER` filtered on `auth.uid()` because
+  > `points_ledger` is private; `source = 'freeze_purchase'` rows are excluded
+  > because a purchase is not reading. A day with no assignment reads
+  > `none / 0 / 0 / false`, never a gap. **Cost:** one read of at most 366 of the
+  > caller's own rows, once per Statistics open. Pinned by
+  > `supabase/tests/stage_b1_my_stats.sql` (12 checks, green live).
 
 ### Exit Criteria for B.2
 

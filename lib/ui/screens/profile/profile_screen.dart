@@ -52,11 +52,10 @@ String _appShareText() =>
 ///
 /// Layout (HTML v17): subhead with back button + title/subtitle;
 /// compact one-line profile (avatar letter, name, email, streak
-/// chip); quick-stats strip (pages / points today / freezes, a
+/// chip); quick-stats strip (pages / lifetime points / freezes, a
 /// button opening Statistics); labelled card groups — المظهر
-/// (sun/moon switch), نشاطي (statistics), التنبيهات
-/// (wird notifications toggle), التطبيق (updates, about, share),
-/// الحساب (sign out, delete account).
+/// (sun/moon switch), نشاطي (statistics), التطبيق (updates, about,
+/// share), الحساب (sign out, delete account).
 ///
 /// Every row works like the HTML: the theme switch changes the
 /// theme instantly while only its knob slides; the update row
@@ -80,11 +79,16 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   /// Localizations for this screen's methods (build methods
   /// declare their own local `l10n`, which shadows this getter).
   AppLocalizations get l10n => AppLocalizations.of(context);
-  bool _notificationsEnabled = true;
 
   /// True while an avatar upload is running: the avatar shows a
   /// translucent scrim and a small spinner, and ignores further taps.
   bool _uploading = false;
+
+  /// True while the account actions are waiting on the server. The row goes
+  /// dead and shows a spinner until the answer arrives, so nothing is claimed
+  /// before it does.
+  bool _signingOut = false;
+  bool _deletingAccount = false;
 
   @override
   Widget build(BuildContext context) {
@@ -92,6 +96,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final card = isDark ? KhatwaColors.darkCard : KhatwaColors.lightCard;
     final line = isDark ? KhatwaColors.darkLine : KhatwaColors.lightLine;
+    // One account action at a time: while either waits on the server, both
+    // rows are dead and the running one shows a spinner.
+    final busy = _signingOut || _deletingAccount;
     // The real update state: the installed version comes from the package,
     // and availability from the update feature — never a hardcoded version,
     // never a stub check.
@@ -224,32 +231,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   ),
                 ],
               ),
-              _SectionLabel(label: l10n.alertsSection),
-              _RowsCard(
-                cardColor: card,
-                lineColor: line,
-                children: <Widget>[
-                  _SettingsRow(
-                    icon: LucideIcons.bell,
-                    tile: _TileTone.rose,
-                    title: l10n.wirdNotifications,
-                    subtitle: l10n.wirdNotificationsSub,
-                    trailing: Switch(
-                      value: _notificationsEnabled,
-                      onChanged: (value) {
-                        // DEMO: local toggle until the notifications
-                        // setting is wired to the repo's provider.
-                        // TODO(provider): persist through the repo's settings
-                        // provider.
-                        setState(() => _notificationsEnabled = value);
-                      },
-                    ),
-                    onTap: () => setState(
-                      () => _notificationsEnabled = !_notificationsEnabled,
-                    ),
-                  ),
-                ],
-              ),
               _SectionLabel(label: l10n.appSection),
               _RowsCard(
                 cardColor: card,
@@ -311,7 +292,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     tile: _TileTone.plain,
                     title: l10n.signOut,
                     showChevron: false,
-                    onTap: _signOut,
+                    trailing: _signingOut
+                        ? KhatwaSpinner(color: muted, size: 18)
+                        : null,
+                    onTap: busy ? null : _signOut,
                   ),
                   _SettingsRow(
                     icon: LucideIcons.trash2,
@@ -320,7 +304,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     subtitle: l10n.deleteAccountSub,
                     danger: true,
                     showChevron: false,
-                    onTap: _deleteAccount,
+                    trailing: _deletingAccount
+                        ? KhatwaSpinner(color: muted, size: 18)
+                        : null,
+                    onTap: busy ? null : _deleteAccount,
                   ),
                 ],
               ),
@@ -473,15 +460,30 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       danger: true,
     );
     if (confirmed != true) return;
-    // DEMO: no real sign-out is wired yet (google_sign_in lives in
-    // the repo) — the HTML demo feedback instead. TODO(provider): wire to the
-    // repo's google_sign_in sign-out logic.
+    // The real sign-out. The confirm popup is gone and the row is dead with a
+    // spinner until the server answers; only then does the effect play. A
+    // refusal says one clean sentence and re-enables the row.
+    setState(() => _signingOut = true);
+    try {
+      await ref.read(profileControllerProvider.notifier).signOut();
+    } on Object {
+      if (!mounted) return;
+      setState(() => _signingOut = false);
+      KhatwaToast.show(
+        context,
+        title: l10n.errorGeneric,
+        type: ToastType.error,
+        icon: LucideIcons.logOut,
+      );
+      return;
+    }
     if (!mounted) return;
+    setState(() => _signingOut = false);
     KhatwaSuccessFx.show(
       context,
       icon: LucideIcons.logOut,
       title: l10n.signedOutTitle,
-      detail: l10n.signedOutDemoDetail,
+      detail: l10n.signOutMessage,
       tone: FxTone.ice,
     );
   }
@@ -498,16 +500,25 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       danger: true,
     );
     if (confirmed != true) return;
-    // DEMO: no real deletion is wired yet — the HTML demo feedback
-    // instead. TODO(provider): wire to the repo's account-deletion logic.
+    // The real deletion: the server transfers the group admin first, deletes
+    // the account and signs the session out, so the app returns to Login on
+    // its own. The row is dead until that answer; a failure is one sentence.
+    setState(() => _deletingAccount = true);
+    try {
+      await ref.read(profileControllerProvider.notifier).deleteAccount();
+    } on Object {
+      if (!mounted) return;
+      setState(() => _deletingAccount = false);
+      KhatwaToast.show(
+        context,
+        title: l10n.profileDeleteFailed,
+        type: ToastType.error,
+        icon: LucideIcons.trash2,
+      );
+      return;
+    }
     if (!mounted) return;
-    KhatwaSuccessFx.show(
-      context,
-      icon: LucideIcons.trash2,
-      title: l10n.accountDeletedTitle,
-      detail: l10n.accountDeletedDemoDetail,
-      tone: FxTone.danger,
-    );
+    setState(() => _deletingAccount = false);
   }
 }
 

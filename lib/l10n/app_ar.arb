@@ -2076,6 +2076,7 @@
     }
   },
   "noStatsYet": "لا إحصائيات بعد",
+  "noDataYet": "لا توجد بيانات بعد",
   "noStatsDetail": "حين تنضم إلى مجموعة وتبدأ وردك اليومي، ستظهر هنا صفحاتك وثباتك وتقدّم ختماتك.",
   "statsTaadlMnAlmshfKamla": "تعادل {pct}% من المصحف كاملاً",
   "@statsTaadlMnAlmshfKamla": {

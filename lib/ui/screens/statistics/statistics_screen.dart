@@ -1,8 +1,15 @@
 import 'dart:math' as math;
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:khatwa/core/models/day_status.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
-import 'package:khatwa/ui/placeholder/placeholder_data.dart';
+import 'package:khatwa/logic/providers/auth_provider.dart';
+import 'package:khatwa/logic/providers/group_provider.dart';
+import 'package:khatwa/logic/providers/points_provider.dart';
+import 'package:khatwa/logic/providers/selected_group_provider.dart';
+import 'package:khatwa/ui/models/ui_mappers.dart';
+import 'package:khatwa/ui/models/ui_models.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
 import 'package:khatwa/ui/widgets/hero_arc.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
@@ -10,53 +17,84 @@ import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// DEMO DATA ONLY — copied from the HTML prototype's seedDummy()
-/// and renderStats(). TODO(provider): wire to the repo's providers
-/// (completions, streaks, points, groups); never ship as real data.
-const int _demoPagesRead = 486;
-const int _demoStreak = 24;
+/// The mushaf's page count: `pagesRead % 604` is the khatmah progress.
+const int _mushafPages = 604;
 
-// Total points are NOT a const here: the KPI shows the user's
-// TOTAL (lifetime) points, from the placeholder member data
-// ([PlaceholderData.currentUserTotalPoints], demo 2460 for the
-// signed-in user) — NOT today's 120. TODO(provider): replace
-// with the real lifetime-total points provider.
-
-/// Freeze available: personal 0 + groups' freeze (2 + 0 + 0).
-const int _demoFreezesAvailable = 2;
-
-/// Consistency: (ok/freeze week cells + done today) / (cells +
-/// groups) = (17 + 1) / (18 + 3) = 86%.
-const int _demoConsistency = 86;
+/// The one read behind the screen: the last 180 Damascus days, oldest first.
+const int _statsDays = 180;
 
 enum _Period { week, month, all }
 
-/// Statistics — faithful rebuild of the HTML prototype's
-/// `#view-stats` (`renderStats`).
+/// A stable key for one Damascus day (year, month and day), so a chart looks
+/// up a day's row by the day it describes instead of comparing clocks.
+int _dayKey(DateTime day) => day.year * 10000 + day.month * 100 + day.day;
+
+/// The week's labels, exactly as the design's week chart and the Today strip
+/// use them: Sunday → Friday and then «اليوم», the last of the seven days.
+List<String> _weekLabels(AppLocalizations l10n) => <String>[
+  l10n.sunday,
+  l10n.monday,
+  l10n.tuesday,
+  l10n.wednesday,
+  l10n.thursday,
+  l10n.friday,
+  l10n.today,
+];
+
+/// Sums the pages read across [length] days of [days], starting at [start].
+int _sumPages(List<DateTime> days, int start, int length, Map<int, int> pages) {
+  var total = 0;
+  for (var i = start; i < start + length; i++) {
+    total += pages[_dayKey(days[i])] ?? 0;
+  }
+  return total;
+}
+
+/// One heat cell's level (0 empty, 1..3 page bands, 4 freeze) from the real
+/// day: a freeze is 4, an unassigned day is 0, a finished day with no scored
+/// pages is 1, and a read day sits in one of two higher bands.
+int _heatLevel({
+  required DayStatus status,
+  required int pagesRead,
+  required bool froze,
+}) {
+  if (froze || status == DayStatus.frozen) return 4;
+  if (status == DayStatus.none) return 0;
+  if (pagesRead <= 0) return status == DayStatus.finished ? 1 : 0;
+  return pagesRead < 5 ? 2 : 3;
+}
+
+/// A group row's meta tail: how many of the group finished today, or «—» when
+/// that count is not known — never an invented 0/0.
+String _groupMeta(
+  AppLocalizations l10n,
+  ({int memberCount, int doneCount})? counts,
+) => counts == null
+    ? '—'
+    : l10n.doneOfTotal(counts.doneCount, counts.memberCount);
+
+/// Statistics — the member's own history, from the real providers.
 ///
-/// Layout (HTML v17): subhead (back + "إحصائياتي" + "ثباتك
-/// وصفحاتك عبر مجموعاتك"); emerald hero (gradient, decorative
-/// ring, 42px count-up pages, "تعادل 80% من المصحف كاملاً",
-/// flame chip "سلسلة 24 يوماً", gold bar 80%, "118 صفحة على
-/// إتمام ختمة كاملة بإذن الله"); KPI grid (2460 النقاط الكلية / 2
-/// تجميد متاح / 86% نسبة الثبات); period mini-segment
-/// (الأسبوع/الشهر/الكل) that re-computes the chart; panel
-/// "صفحاتك" with animated bars (week [11,12,14,12,15,13,7],
-/// today in gold); panel "ثبات آخر 28 يوماً" with the 28-cell
-/// heatmap (l1/l2/l3/freeze levels, legend); panel "مجموعاتك
-/// وختماتها" with per-group rows (icon tile, pages/day, streak,
-/// khatmah bar + %); panel "شاراتك" with the 2×2 badge grid
-/// (week streak on, finished bid gold on, near-khatmah gold on,
-/// 500 pages locked — "باقي لك 14 صفحة").
+/// Everything here is real: lifetime pages and points from `my_totals`, the
+/// freeze count from `my_freeze`, the personal streak from the shown group's
+/// day view, and the chart, heatmap and consistency from one read of the last
+/// 180 Damascus days (`my_stats`). Nothing is invented — a number that cannot
+/// be measured shows «—», never a 0.
 ///
-/// With no groups, the HTML shows only the hero plus an empty
-/// panel ("لا إحصائيات بعد" + create/discover buttons) instead
-/// of the panels below.
+/// Layout follows the approved design: subhead (back + «إحصائياتي» +
+/// «ثباتك وصفحاتك عبر مجموعاتك»); emerald hero (gradient, decorative ring,
+/// count-up pages, «تعادل N% من المصحف كاملاً», flame chip, gold bar, the
+/// remaining-pages line); KPI grid (lifetime points / freezes / consistency);
+/// period mini-segment (الأسبوع/الشهر/الكل) that re-computes the chart; panel
+/// «صفحاتك» with real bars (week: the last 7 days, month: 4 weekly buckets,
+/// all: 6 monthly buckets); panel «الانتظام خلال 28 يوماً» with the 28-cell
+/// heatmap and its legend; panel «مجموعاتك وختماتها» with per-group rows;
+/// panel «شاراتك» with the badges a real number can judge.
 ///
-/// Flat like the HTML: panels have a 1px border and no shadow;
-/// only the selected period pill has the HTML's soft shadow.
-/// Tapping a group row opens that group (via [onGroupTap]).
-class StatisticsScreen extends StatefulWidget {
+/// Flat like the HTML: panels have a 1px border and no shadow; only the
+/// selected period pill has the HTML's soft shadow. Tapping a group row opens
+/// that group (via [onGroupTap]).
+class StatisticsScreen extends ConsumerStatefulWidget {
   const StatisticsScreen({
     super.key,
     this.onGroupTap,
@@ -69,75 +107,20 @@ class StatisticsScreen extends StatefulWidget {
   final VoidCallback? onDiscoverGroups;
 
   @override
-  State<StatisticsScreen> createState() => _StatisticsScreenState();
+  ConsumerState<StatisticsScreen> createState() => _StatisticsScreenState();
 }
 
-class _StatisticsScreenState extends State<StatisticsScreen> {
+class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
   _Period _period = _Period.week;
 
-  /// Series exactly as HTML `statsSeries()`: week base 13 pages
-  /// (5+5+3 across groups), today 7 (group 2 finished 5 + bid 2);
-  /// month base*7; all personalPages fractions.
-  ({List<String> labels, List<int> values, int days, String unit}) _series() {
-    switch (_period) {
-      case _Period.month:
-        return (
-          labels: const <String>[
-            'قبل 3 أسابيع',
-            'قبل أسبوعين',
-            'الأسبوع الماضي',
-            'هذا الأسبوع',
-          ],
-          values: const <int>[71, 82, 93, 91],
-          days: 28,
-          unit: 'صفحة في 4 أسابيع',
-        );
-      case _Period.all:
-        return (
-          labels: const <String>[
-            'قبل 5 أشهر',
-            'قبل 4 أشهر',
-            'قبل 3 أشهر',
-            'قبل شهرين',
-            'الشهر الماضي',
-            'هذا الشهر',
-          ],
-          values: const <int>[39, 58, 73, 87, 107, 122],
-          days: _demoStreak,
-          unit: 'صفحة منذ بدايتك',
-        );
-      case _Period.week:
-        return (
-          labels: const <String>[
-            'الأحد',
-            'الإثنين',
-            'الثلاثاء',
-            'الأربعاء',
-            'الخميس',
-            'الجمعة',
-            'اليوم',
-          ],
-          values: const <int>[11, 12, 14, 12, 15, 13, 7],
-          days: 7,
-          unit: 'صفحة هذا الأسبوع',
-        );
-    }
-  }
-
-  /// Heat cells exactly as HTML `renderStats()`: for i in 0..27,
-  /// age = 27-i; age < 24 → i%11==5 is a freeze day, else level
-  /// 1 + (i*7)%3; older cells are empty (before joining).
-  /// 0 = empty, 1..3 = levels, 4 = freeze day.
-  List<int> _heatLevels() {
-    return <int>[
-      for (int i = 0; i < 28; i++)
-        if (27 - i >= _demoStreak)
-          0
-        else if (i % 11 == 5)
-          4
-        else
-          1 + (i * 7) % 3,
-    ];
+  /// Re-reads every provider the screen draws from (the error state's retry).
+  void _retry() {
+    ref
+      ..invalidate(myTotalsProvider)
+      ..invalidate(myFreezeProvider)
+      ..invalidate(myStatsProvider(_statsDays))
+      ..invalidate(myGroupsProvider)
+      ..invalidate(groupsTodayProvider);
   }
 
   @override
@@ -150,144 +133,373 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
     final ink = isDark ? KhatwaColors.darkInk : KhatwaColors.lightInk;
     final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
     final pri = isDark ? KhatwaColors.emeraldDark : KhatwaColors.emerald;
-    final pct = (_demoPagesRead % 604 * 100 / 604).round();
-    const remaining = 604 - (_demoPagesRead % 604);
-    final series = _series();
-    final total = series.values.fold<int>(0, (a, v) => a + v);
-    final maxValue = series.values.fold<int>(1, (m, v) => v > m ? v : m);
-    // HTML: Math.round(avg*10)/10 — a whole result prints without
-    // the decimal ("12", not "12.0").
-    final avgRounded = ((total / series.days) * 10).round() / 10;
-    final avg = avgRounded == avgRounded.truncateToDouble()
-        ? '${avgRounded.truncate()}'
-        : '$avgRounded';
+
+    // The reads behind the screen. `myGroups` is keepAlive and the shell
+    // already watches `groupsToday` for its red dot, so neither adds a request.
+    final totalsAsync = ref.watch(myTotalsProvider);
+    final freezeAsync = ref.watch(myFreezeProvider);
+    final statsAsync = ref.watch(myStatsProvider(_statsDays));
+    final groupsAsync = ref.watch(myGroupsProvider);
+    final countsAsync = ref.watch(groupsTodayProvider);
+
+    final totals = totalsAsync.value;
+    final freeze = freezeAsync.value;
+    final stats = statsAsync.value;
+    final groups = groupsAsync.value;
+    final counts = countsAsync.value;
+    final ready =
+        totals != null &&
+        freeze != null &&
+        stats != null &&
+        groups != null &&
+        counts != null;
+    final failed =
+        !ready &&
+        (totalsAsync.hasError ||
+            freezeAsync.hasError ||
+            statsAsync.hasError ||
+            groupsAsync.hasError ||
+            countsAsync.hasError);
+
+    final rows = <Widget>[
+      _Subhead(
+        title: l10n.myStatistics,
+        subtitle: l10n.myStatisticsSub,
+        onBack: () => Navigator.of(context).maybePop(),
+      ),
+      const SizedBox(height: 10),
+    ];
+
+    if (failed) {
+      rows.add(
+        _StatsError(
+          message: l10n.errorGeneric,
+          retryLabel: l10n.retry,
+          onRetry: _retry,
+          cardColor: card,
+          lineColor: line,
+          inkColor: ink,
+          mutedColor: muted,
+          priColor: pri,
+        ),
+      );
+    } else if (!ready) {
+      rows.add(_StatsLoading(priColor: pri));
+    } else {
+      final myTotals = totals!;
+      final myFreeze = freeze!;
+      final statList = stats!;
+      final groupList = groups!;
+      final countList = counts!;
+      final hasData =
+          statList.isNotEmpty &&
+          (myTotals.pagesRead > 0 ||
+              myTotals.points > 0 ||
+              statList.any((s) => s.status != DayStatus.none));
+
+      if (!hasData) {
+        rows.add(
+          _StatsEmpty(
+            cardColor: card,
+            lineColor: line,
+            priColor: pri,
+            mutedColor: muted,
+            inkColor: ink,
+            onCreateGroup: widget.onCreateGroup,
+            onDiscoverGroups: widget.onDiscoverGroups,
+          ),
+        );
+      } else {
+        final pagesRead = myTotals.pagesRead;
+        final pct = (pagesRead % _mushafPages * 100 / _mushafPages).round();
+        final remaining = _mushafPages - (pagesRead % _mushafPages);
+
+        // The personal streak is the shown group's server value; with no group
+        // there is no streak, so it stays null and the UI draws «—».
+        final account = ref.watch(accountUserProvider);
+        final currentGroup = ref.watch(currentGroupProvider).value;
+        int? streak;
+        if (currentGroup != null) {
+          final members =
+              ref.watch(groupDayProvider(currentGroup.id)).value ?? const [];
+          for (final member in members) {
+            if (member.userId == account?.id) {
+              streak = member.personalStreak;
+              break;
+            }
+          }
+        }
+
+        // Index the read days by date once; every chart looks its days up here
+        // instead of scanning the list.
+        final pagesByDay = <int, int>{};
+        final statusByDay = <int, DayStatus>{};
+        final frozeByDay = <int, bool>{};
+        for (final day in statList) {
+          final key = _dayKey(day.day);
+          pagesByDay[key] = day.pagesRead;
+          statusByDay[key] = day.status;
+          frozeByDay[key] = day.froze;
+        }
+        final lastDay = statList.last.day;
+        // [count] Damascus days ending with the last read day (today).
+        List<DateTime> back(int count) => <DateTime>[
+          for (var i = count - 1; i >= 0; i--)
+            DateTime(lastDay.year, lastDay.month, lastDay.day - i),
+        ];
+        final days7 = back(7);
+        final days28 = back(28);
+        final days180 = back(_statsDays);
+
+        final series = switch (_period) {
+          _Period.week => (
+            labels: _weekLabels(l10n),
+            values: <int>[
+              for (final day in days7) pagesByDay[_dayKey(day)] ?? 0,
+            ],
+            days: 7,
+            unit: 'صفحة هذا الأسبوع',
+          ),
+          _Period.month => (
+            labels: const <String>[
+              'قبل 3 أسابيع',
+              'قبل أسبوعين',
+              'الأسبوع الماضي',
+              'هذا الأسبوع',
+            ],
+            values: <int>[
+              for (var b = 0; b < 4; b++)
+                _sumPages(days28, b * 7, 7, pagesByDay),
+            ],
+            days: 28,
+            unit: 'صفحة في 4 أسابيع',
+          ),
+          _Period.all => (
+            labels: const <String>[
+              'قبل 5 أشهر',
+              'قبل 4 أشهر',
+              'قبل 3 أشهر',
+              'قبل شهرين',
+              'الشهر الماضي',
+              'هذا الشهر',
+            ],
+            values: <int>[
+              for (var b = 0; b < 6; b++)
+                _sumPages(days180, b * 30, 30, pagesByDay),
+            ],
+            days: _statsDays,
+            unit: 'صفحة منذ بدايتك',
+          ),
+        };
+        final total = series.values.fold<int>(0, (a, v) => a + v);
+        final maxValue = series.values.fold<int>(1, (m, v) => v > m ? v : m);
+        // HTML: Math.round(avg*10)/10 — a whole result prints without the
+        // decimal ("12", not "12.0").
+        final avgRounded = ((total / series.days) * 10).round() / 10;
+        final avg = avgRounded == avgRounded.truncateToDouble()
+            ? '${avgRounded.truncate()}'
+            : '$avgRounded';
+
+        final heatLevels = <int>[
+          for (final day in days28)
+            _heatLevel(
+              status: statusByDay[_dayKey(day)] ?? DayStatus.none,
+              pagesRead: pagesByDay[_dayKey(day)] ?? 0,
+              froze: frozeByDay[_dayKey(day)] ?? false,
+            ),
+        ];
+
+        // Consistency over the same 28 days: finished days over the days that
+        // had an assignment at all; with no assignment there is no percentage.
+        var assignedDays = 0;
+        var completedDays = 0;
+        for (final day in days28) {
+          final status = statusByDay[_dayKey(day)];
+          if (status == null || status == DayStatus.none) continue;
+          assignedDays++;
+          if (status == DayStatus.finished) completedDays++;
+        }
+        final int? consistency = assignedDays == 0
+            ? null
+            : (completedDays / assignedDays * 100).round();
+
+        final countsById = <String, ({int memberCount, int doneCount})>{
+          for (final c in countList)
+            c.groupId: (memberCount: c.memberCount, doneCount: c.doneCount),
+        };
+        final mappedGroups = <UiGroup>[
+          for (final group in groupList)
+            uiGroup(
+              group: group,
+              memberCount: countsById[group.id]?.memberCount ?? 0,
+              doneCount: countsById[group.id]?.doneCount ?? 0,
+            ),
+        ];
+        // A badge is kept only when a real number can judge it: the streak, a
+        // group's khatmah progress, and the lifetime pages. The bid badge has
+        // no lifetime source, so it is dropped rather than guessed.
+        final badges = <_Badge>[
+          (
+            icon: LucideIcons.flame,
+            title: l10n.badgeStreakWeekTitle,
+            sub: l10n.badgeStreakWeekSub,
+            on: streak != null && streak >= 7,
+            gold: false,
+          ),
+          (
+            icon: LucideIcons.book,
+            title: l10n.badgeKhatmahSoonTitle,
+            sub: l10n.badgeKhatmahSoonSub,
+            on: mappedGroups.any((g) => g.khatmahPercent >= 0.9),
+            gold: true,
+          ),
+          (
+            icon: LucideIcons.target,
+            title: l10n.badge500Title,
+            sub: pagesRead >= 500
+                ? null
+                : l10n.statsSubBaqyLkSfha(500 - pagesRead),
+            on: pagesRead >= 500,
+            gold: false,
+          ),
+        ];
+
+        rows
+          ..add(
+            _Hero(
+              pages: pagesRead,
+              pct: pct,
+              remaining: remaining,
+              streak: streak,
+              ink: ink,
+              pri: pri,
+            ),
+          )
+          ..add(const SizedBox(height: 10))
+          ..add(
+            _KpiGrid(
+              totalPoints: myTotals.points,
+              freezes: myFreeze.activeFreezes,
+              consistency: consistency,
+              cardColor: card,
+              lineColor: line,
+              mutedColor: muted,
+              inkColor: ink,
+            ),
+          )
+          ..add(const SizedBox(height: 12))
+          ..add(
+            _PeriodSeg(
+              period: _period,
+              softColor: soft,
+              cardColor: card,
+              priColor: pri,
+              mutedColor: muted,
+              onChanged: (p) => setState(() => _period = p),
+            ),
+          )
+          ..add(
+            _Panel(
+              cardColor: card,
+              lineColor: line,
+              icon: LucideIcons.calendar,
+              title: l10n.pagesTitle,
+              trailing: l10n.statsPagesTrailing(total, series.unit, avg),
+              priColor: pri,
+              mutedColor: muted,
+              child: _Bars(
+                values: series.values,
+                labels: series.labels,
+                maxValue: maxValue,
+                softColor: soft,
+                priColor: pri,
+                mutedColor: muted,
+                inkColor: ink,
+              ),
+            ),
+          )
+          ..add(
+            _Panel(
+              cardColor: card,
+              lineColor: line,
+              icon: LucideIcons.flame,
+              title: l10n.daysConsistency,
+              trailing: streak == null
+                  ? '—'
+                  : l10n.statsTrailingSlsltkYwma(streak),
+              priColor: pri,
+              mutedColor: muted,
+              child: _Heatmap(
+                levels: heatLevels,
+                softColor: soft,
+                priColor: pri,
+                isDark: isDark,
+                mutedColor: muted,
+              ),
+            ),
+          );
+        if (mappedGroups.isNotEmpty) {
+          rows.add(
+            _Panel(
+              cardColor: card,
+              lineColor: line,
+              icon: LucideIcons.users,
+              title: l10n.myGroupsKhatmahTitle,
+              trailing: l10n.statsTrailingMjmwaat(mappedGroups.length),
+              priColor: pri,
+              mutedColor: muted,
+              child: Column(
+                children: <Widget>[
+                  for (var i = 0; i < mappedGroups.length; i++)
+                    _GroupRow(
+                      group: mappedGroups[i],
+                      metaValue: _groupMeta(
+                        l10n,
+                        countsById[mappedGroups[i].id],
+                      ),
+                      isLast: i == mappedGroups.length - 1,
+                      lineColor: line,
+                      softColor: soft,
+                      priColor: pri,
+                      mutedColor: muted,
+                      inkColor: ink,
+                      onTap: widget.onGroupTap == null
+                          ? null
+                          : () => widget.onGroupTap!(mappedGroups[i]),
+                    ),
+                ],
+              ),
+            ),
+          );
+        }
+        rows.add(
+          _Panel(
+            cardColor: card,
+            lineColor: line,
+            icon: LucideIcons.award,
+            title: l10n.badges,
+            trailing: l10n.achievementsSoFar,
+            priColor: pri,
+            mutedColor: muted,
+            child: _BadgesGrid(
+              badges: badges,
+              softColor: soft,
+              cardColor: card,
+              priColor: pri,
+              mutedColor: muted,
+              inkColor: ink,
+            ),
+          ),
+        );
+      }
+    }
 
     return KhatwaBackScope(
       child: Scaffold(
         body: SafeArea(
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 2, 16, 32),
-            children: <Widget>[
-              _Subhead(
-                title: l10n.myStatistics,
-                subtitle: l10n.myStatisticsSub,
-                onBack: () => Navigator.of(context).maybePop(),
-              ),
-              const SizedBox(height: 10),
-              _Hero(pct: pct, remaining: remaining, ink: ink, pri: pri),
-              if (PlaceholderData.groups.isEmpty)
-                _StatsEmpty(
-                  cardColor: card,
-                  lineColor: line,
-                  priColor: pri,
-                  mutedColor: muted,
-                  inkColor: ink,
-                  onCreateGroup: widget.onCreateGroup,
-                  onDiscoverGroups: widget.onDiscoverGroups,
-                )
-              else ...<Widget>[
-                const SizedBox(height: 10),
-                _KpiGrid(
-                  totalPoints: PlaceholderData.currentUserTotalPoints,
-                  cardColor: card,
-                  lineColor: line,
-                  mutedColor: muted,
-                  inkColor: ink,
-                ),
-                const SizedBox(height: 12),
-                _PeriodSeg(
-                  period: _period,
-                  softColor: soft,
-                  cardColor: card,
-                  priColor: pri,
-                  mutedColor: muted,
-                  onChanged: (p) => setState(() => _period = p),
-                ),
-                _Panel(
-                  cardColor: card,
-                  lineColor: line,
-                  icon: LucideIcons.calendar,
-                  title: l10n.pagesTitle,
-                  trailing: l10n.statsPagesTrailing(total, series.unit, avg),
-                  priColor: pri,
-                  mutedColor: muted,
-                  child: _Bars(
-                    values: series.values,
-                    labels: series.labels,
-                    maxValue: maxValue,
-                    softColor: soft,
-                    priColor: pri,
-                    mutedColor: muted,
-                    inkColor: ink,
-                  ),
-                ),
-                _Panel(
-                  cardColor: card,
-                  lineColor: line,
-                  icon: LucideIcons.flame,
-                  title: l10n.daysConsistency,
-                  trailing: l10n.statsTrailingSlsltkYwma(_demoStreak),
-                  priColor: pri,
-                  mutedColor: muted,
-                  child: _Heatmap(
-                    levels: _heatLevels(),
-                    softColor: soft,
-                    priColor: pri,
-                    isDark: isDark,
-                    mutedColor: muted,
-                  ),
-                ),
-                _Panel(
-                  cardColor: card,
-                  lineColor: line,
-                  icon: LucideIcons.users,
-                  title: l10n.myGroupsKhatmahTitle,
-                  trailing: l10n.statsTrailingMjmwaat(
-                    PlaceholderData.groups.length,
-                  ),
-                  priColor: pri,
-                  mutedColor: muted,
-                  child: Column(
-                    children: <Widget>[
-                      for (int i = 0; i < PlaceholderData.groups.length; i++)
-                        _GroupRow(
-                          group: PlaceholderData.groups[i],
-                          done: PlaceholderData.today(
-                            group: PlaceholderData.groups[i],
-                          ).finished,
-                          isLast: i == PlaceholderData.groups.length - 1,
-                          lineColor: line,
-                          softColor: soft,
-                          priColor: pri,
-                          mutedColor: muted,
-                          inkColor: ink,
-                          onTap: widget.onGroupTap == null
-                              ? null
-                              : () => widget.onGroupTap!(
-                                  PlaceholderData.groups[i],
-                                ),
-                        ),
-                    ],
-                  ),
-                ),
-                _Panel(
-                  cardColor: card,
-                  lineColor: line,
-                  icon: LucideIcons.award,
-                  title: l10n.badges,
-                  trailing: l10n.achievementsSoFar,
-                  priColor: pri,
-                  mutedColor: muted,
-                  child: _BadgesGrid(
-                    softColor: soft,
-                    cardColor: card,
-                    priColor: pri,
-                    mutedColor: muted,
-                    inkColor: ink,
-                  ),
-                ),
-              ],
-            ],
+            children: rows,
           ),
         ),
       ),
@@ -295,8 +507,8 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
   }
 }
 
-/// Empty state (HTML `.stats-empty`): shown instead of every
-/// panel below the hero when the user is in no group yet.
+/// Empty state (the HTML `.stats-empty` card): shown when every real number is
+/// zero, so the screen says there is nothing yet instead of a wall of zeros.
 class _StatsEmpty extends StatelessWidget {
   const _StatsEmpty({
     required this.cardColor,
@@ -332,7 +544,7 @@ class _StatsEmpty extends StatelessWidget {
           Icon(LucideIcons.trendingUp, size: 40, color: priColor),
           const SizedBox(height: 10),
           Text(
-            l10n.noStatsYet,
+            l10n.noDataYet,
             style: TextStyle(
               fontSize: 16.5,
               fontWeight: FontWeight.w700,
@@ -437,14 +649,21 @@ class _CountUp extends StatelessWidget {
 /// count-up pages, flame chip, animated gold bar.
 class _Hero extends StatelessWidget {
   const _Hero({
+    required this.pages,
     required this.pct,
     required this.remaining,
+    required this.streak,
     required this.ink,
     required this.pri,
   });
 
+  final int pages;
   final int pct;
   final int remaining;
+
+  /// The caller's personal streak in the shown group, or null when there is no
+  /// group — the chip then reads «—» rather than a fabricated 0.
+  final int? streak;
   final Color ink;
   final Color pri;
 
@@ -509,9 +728,9 @@ class _Hero extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.baseline,
                           textBaseline: TextBaseline.alphabetic,
                           children: <Widget>[
-                            const _CountUp(
-                              value: _demoPagesRead,
-                              style: TextStyle(
+                            _CountUp(
+                              value: pages,
+                              style: const TextStyle(
                                 fontSize: 42,
                                 fontWeight: FontWeight.w800,
                                 height: 1.15,
@@ -578,7 +797,7 @@ class _Hero extends StatelessWidget {
                         ),
                         const SizedBox(width: 6),
                         Text(
-                          l10n.streakDays(_demoStreak),
+                          streak == null ? '—' : l10n.streakDays(streak!),
                           style: const TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w800,
@@ -638,6 +857,8 @@ class _Hero extends StatelessWidget {
 class _KpiGrid extends StatelessWidget {
   const _KpiGrid({
     required this.totalPoints,
+    required this.freezes,
+    required this.consistency,
     required this.cardColor,
     required this.lineColor,
     required this.mutedColor,
@@ -645,6 +866,11 @@ class _KpiGrid extends StatelessWidget {
   });
 
   final int totalPoints;
+  final int freezes;
+
+  /// Completed days over assigned days in the 28-day window, or null when no
+  /// day had an assignment — the cell then reads «—».
+  final int? consistency;
   final Color cardColor;
   final Color lineColor;
   final Color mutedColor;
@@ -653,7 +879,7 @@ class _KpiGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final kpis = <({IconData icon, int value, String label, bool isPct})>[
+    final kpis = <({IconData icon, int? value, String label, bool isPct})>[
       (
         icon: LucideIcons.star,
         value: totalPoints,
@@ -662,13 +888,13 @@ class _KpiGrid extends StatelessWidget {
       ),
       (
         icon: LucideIcons.snowflake,
-        value: _demoFreezesAvailable,
+        value: freezes,
         label: l10n.freezeAvailableLabel,
         isPct: false,
       ),
       (
         icon: LucideIcons.target,
-        value: _demoConsistency,
+        value: consistency,
         label: l10n.consistencyPercentLabel,
         isPct: true,
       ),
@@ -689,16 +915,27 @@ class _KpiGrid extends StatelessWidget {
                 children: <Widget>[
                   Icon(kpis[i].icon, size: 19, color: KhatwaColors.gold),
                   const SizedBox(height: 2),
-                  _CountUp(
-                    value: kpis[i].value,
-                    suffix: kpis[i].isPct ? '%' : null,
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      color: inkColor,
-                      fontFamily: AppTheme.fontFamily,
+                  if (kpis[i].value == null)
+                    Text(
+                      '—',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: inkColor,
+                        fontFamily: AppTheme.fontFamily,
+                      ),
+                    )
+                  else
+                    _CountUp(
+                      value: kpis[i].value!,
+                      suffix: kpis[i].isPct ? '%' : null,
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: inkColor,
+                        fontFamily: AppTheme.fontFamily,
+                      ),
                     ),
-                  ),
                   Text(
                     kpis[i].label,
                     textAlign: TextAlign.center,
@@ -1068,7 +1305,7 @@ class _LegendDot extends StatelessWidget {
 class _GroupRow extends StatelessWidget {
   const _GroupRow({
     required this.group,
-    required this.done,
+    required this.metaValue,
     required this.isLast,
     required this.lineColor,
     required this.softColor,
@@ -1079,7 +1316,10 @@ class _GroupRow extends StatelessWidget {
   });
 
   final UiGroup group;
-  final bool done;
+
+  /// The meta line's tail: how many of the group finished today («٥/٨ أنهوا»),
+  /// or «—» when that count is not known.
+  final String metaValue;
   final bool isLast;
   final Color lineColor;
   final Color softColor;
@@ -1123,7 +1363,7 @@ class _GroupRow extends StatelessWidget {
                 l10n.statsSfhatYwmyaSlslaYwma(
                   group.pagesPerDay,
                   group.streak ?? 0,
-                  done ? l10n.finishedTodayMeta : l10n.waitingTodayMeta,
+                  metaValue,
                 ),
                 style: TextStyle(
                   fontSize: 11.5,
@@ -1194,10 +1434,23 @@ class _GroupRow extends StatelessWidget {
   }
 }
 
-/// Badges grid (HTML `.badges`): 2 columns; gold cards for
-/// earned special badges; locked cards at 55% opacity.
+/// One badge card: its glyph, its title, an optional subtitle, and the two
+/// switches the design draws (earned / gold).
+typedef _Badge = ({
+  IconData icon,
+  String title,
+  String? sub,
+  bool on,
+  bool gold,
+});
+
+/// Badges grid (HTML `.badges`): 2 columns; gold cards for earned special
+/// badges; locked cards at 55% opacity. The list may be odd — a badge whose
+/// threshold real data cannot judge is dropped rather than guessed — so the
+/// last row may hold a single card.
 class _BadgesGrid extends StatelessWidget {
   const _BadgesGrid({
+    required this.badges,
     required this.softColor,
     required this.cardColor,
     required this.priColor,
@@ -1205,6 +1458,7 @@ class _BadgesGrid extends StatelessWidget {
     required this.inkColor,
   });
 
+  final List<_Badge> badges;
   final Color softColor;
   final Color cardColor;
   final Color priColor;
@@ -1213,77 +1467,59 @@ class _BadgesGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     // HTML .badge-card.gold: gold-soft bg in light; in dark the
     // palette rule switches it to a soft bg.
     final goldSoft = isDark ? softColor : KhatwaColors.goldSoft;
     final goldText = isDark ? KhatwaColors.goldTextDark : KhatwaColors.goldText;
-    final badges =
-        <({IconData icon, String title, String sub, bool on, bool gold})>[
-          (
-            icon: LucideIcons.flame,
-            title: l10n.badgeStreakWeekTitle,
-            sub: l10n.badgeStreakWeekSub,
-            on: true,
-            gold: false,
-          ),
-          (
-            icon: LucideIcons.gavel,
-            title: l10n.badgeBidTitle,
-            sub: l10n.badgeBidSub,
-            on: true,
-            gold: true,
-          ),
-          (
-            icon: LucideIcons.book,
-            title: l10n.badgeKhatmahSoonTitle,
-            sub: l10n.badgeKhatmahSoonSub,
-            on: true,
-            gold: true,
-          ),
-          (
-            icon: LucideIcons.target,
-            title: l10n.badge500Title,
-            sub: l10n.statsSubBaqyLkSfha(500 - _demoPagesRead),
-            on: false,
-            gold: false,
-          ),
-        ];
-    // HTML `.badges` is a CSS grid with auto-height rows: each
-    // card sizes to its content (a 2-line subtitle must fit).
-    // A fixed childAspectRatio overflowed, so the grid is two
-    // IntrinsicHeight rows instead of a fixed-height GridView.
-    return Column(
-      children: <Widget>[
-        for (int r = 0; r < 2; r++)
-          Padding(
-            padding: EdgeInsets.only(bottom: r == 0 ? 9 : 0),
-            child: IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  for (int c = 0; c < 2; c++) ...<Widget>[
-                    if (c > 0) const SizedBox(width: 9),
-                    Expanded(
-                      child: _BadgeCard(
-                        badge: badges[r * 2 + c],
-                        softColor: softColor,
-                        cardColor: cardColor,
-                        priColor: priColor,
-                        mutedColor: mutedColor,
-                        inkColor: inkColor,
-                        goldSoft: goldSoft,
-                        goldText: goldText,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
+    // HTML `.badges` is a CSS grid with auto-height rows: each card sizes to
+    // its content (a 2-line subtitle must fit). A fixed childAspectRatio
+    // overflowed, so IntrinsicHeight rows pair the cards instead.
+    final rows = <Widget>[];
+    for (var i = 0; i < badges.length; i += 2) {
+      final left = badges[i];
+      final right = i + 1 < badges.length ? badges[i + 1] : null;
+      rows.add(
+        Padding(
+          padding: EdgeInsets.only(bottom: i + 2 < badges.length ? 9 : 0),
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Expanded(
+                  child: _BadgeCard(
+                    badge: left,
+                    softColor: softColor,
+                    cardColor: cardColor,
+                    priColor: priColor,
+                    mutedColor: mutedColor,
+                    inkColor: inkColor,
+                    goldSoft: goldSoft,
+                    goldText: goldText,
+                  ),
+                ),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: right == null
+                      ? const SizedBox.shrink()
+                      : _BadgeCard(
+                          badge: right,
+                          softColor: softColor,
+                          cardColor: cardColor,
+                          priColor: priColor,
+                          mutedColor: mutedColor,
+                          inkColor: inkColor,
+                          goldSoft: goldSoft,
+                          goldText: goldText,
+                        ),
+                ),
+              ],
             ),
           ),
-      ],
-    );
+        ),
+      );
+    }
+    return Column(children: rows);
   }
 }
 
@@ -1300,7 +1536,7 @@ class _BadgeCard extends StatelessWidget {
     required this.goldText,
   });
 
-  final ({IconData icon, String title, String sub, bool on, bool gold}) badge;
+  final _Badge badge;
   final Color softColor;
   final Color cardColor;
   final Color priColor;
@@ -1354,15 +1590,16 @@ class _BadgeCard extends StatelessWidget {
                       fontFamily: AppTheme.fontFamily,
                     ),
                   ),
-                  Text(
-                    badge.sub,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      height: 1.65,
-                      color: mutedColor,
-                      fontFamily: AppTheme.fontFamily,
+                  if (badge.sub != null)
+                    Text(
+                      badge.sub!,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        height: 1.65,
+                        color: mutedColor,
+                        fontFamily: AppTheme.fontFamily,
+                      ),
                     ),
-                  ),
                 ],
               ),
             ),
@@ -1433,6 +1670,101 @@ class _Subhead extends StatelessWidget {
                   ),
                 ),
               ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Loading state: a single centred spinner while the reads are in flight, so
+/// the screen never flashes a wall of zeros before the numbers land.
+class _StatsLoading extends StatelessWidget {
+  const _StatsLoading({required this.priColor});
+
+  final Color priColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 90),
+      child: Center(
+        child: KhatwaSpinner(color: priColor, size: 28, strokeWidth: 3),
+      ),
+    );
+  }
+}
+
+/// Error state: one clean Arabic sentence and a retry that re-reads every
+/// provider. No stack trace, no host and no HTTP detail ever reaches the user.
+class _StatsError extends StatelessWidget {
+  const _StatsError({
+    required this.message,
+    required this.retryLabel,
+    required this.onRetry,
+    required this.cardColor,
+    required this.lineColor,
+    required this.inkColor,
+    required this.mutedColor,
+    required this.priColor,
+  });
+
+  final String message;
+  final String retryLabel;
+  final VoidCallback onRetry;
+  final Color cardColor;
+  final Color lineColor;
+  final Color inkColor;
+  final Color mutedColor;
+  final Color priColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.fromLTRB(18, 30, 18, 24),
+      decoration: BoxDecoration(
+        color: cardColor,
+        border: Border.all(color: lineColor),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        children: <Widget>[
+          Icon(LucideIcons.circleAlert, size: 40, color: priColor),
+          const SizedBox(height: 10),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 14,
+              height: 1.9,
+              color: mutedColor,
+              fontFamily: AppTheme.fontFamily,
+            ),
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            height: 52,
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: onRetry,
+              icon: Icon(LucideIcons.refreshCw, size: 20, color: inkColor),
+              label: Text(
+                retryLabel,
+                style: TextStyle(color: inkColor, fontWeight: FontWeight.w700),
+              ),
+              style: OutlinedButton.styleFrom(
+                backgroundColor: cardColor,
+                side: BorderSide(color: lineColor),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                textStyle: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ),
           ),
         ],
