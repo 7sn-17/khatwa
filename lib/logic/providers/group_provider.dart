@@ -4,6 +4,7 @@ import 'package:khatwa/core/models/group_assignment_change.dart';
 import 'package:khatwa/core/storage/shared_preferences_provider.dart';
 import 'package:khatwa/data/models/group.dart';
 import 'package:khatwa/data/models/group_member_day.dart';
+import 'package:khatwa/data/models/join_result.dart';
 import 'package:khatwa/data/repositories/group_realtime_repository.dart';
 import 'package:khatwa/data/repositories/group_repository.dart';
 import 'package:khatwa/logic/providers/push_provider.dart';
@@ -44,22 +45,37 @@ class MyGroups extends _$MyGroups {
   Future<List<Group>> build() =>
       ref.watch(groupRepositoryProvider).fetchMyGroups();
 
-  /// Creates a group and returns it.
-  Future<Group> create({required String name, required int pagesPerDay}) async {
-    final group = await ref
-        .read(groupRepositoryProvider)
-        .createGroup(name: name, pagesPerDay: pagesPerDay);
+  /// Creates a group and returns it. [type] is private (default) or public;
+  /// [joinPolicy] overrides the server default when the owner picked one
+  /// (`approval` is the private default, `code` needs no moderator).
+  Future<Group> create({
+    required String name,
+    required int pagesPerDay,
+    GroupType type = GroupType.private,
+    JoinPolicy? joinPolicy,
+  }) async {
+    final repository = ref.read(groupRepositoryProvider);
+    var group = await repository.createGroup(
+      name: name,
+      pagesPerDay: pagesPerDay,
+      type: type,
+    );
+    if (joinPolicy != null && joinPolicy != group.joinPolicy) {
+      group = await repository.setJoinPolicy(group.id, joinPolicy);
+    }
     await _refreshList();
     return group;
   }
 
-  /// Joins a group by code and returns it.
-  Future<Group> join(String code) async {
-    final group = await ref
+  /// Joins a group by code. Returns a **pending** result when the group needs
+  /// moderator approval (nothing to refresh yet); a real join refreshes the
+  /// list.
+  Future<JoinByCodeResult> join(String code) async {
+    final result = await ref
         .read(groupRepositoryProvider)
         .joinByCode(code.trim());
-    await _refreshList();
-    return group;
+    if (!result.pending) await _refreshList();
+    return result;
   }
 
   /// Leaves a group; an admin may pass a [successor]. Leaving as the last

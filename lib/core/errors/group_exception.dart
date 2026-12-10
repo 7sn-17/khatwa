@@ -28,6 +28,15 @@ enum GroupError {
   /// The number of pages per day is out of range.
   invalidPages,
 
+  /// The account (or IP) is blocked by the app admin.
+  accountBlocked,
+
+  /// The user was banned from this group by its admin.
+  banned,
+
+  /// Too many wrong invite codes in an hour; the user must wait.
+  tooManyAttempts,
+
   /// Anything else.
   unknown,
 }

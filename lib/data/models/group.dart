@@ -6,6 +6,11 @@ part 'group.g.dart';
 /// Whether a group is invite-only or discoverable (PRD §6.3).
 enum GroupType { private, public }
 
+/// Who can join a group (PRD §6.3): `open` (anyone), `approval` (a moderator
+/// must accept the request — the default for a private group), or `code` (the
+/// invite code alone is enough). The DB column is `join_policy`.
+enum JoinPolicy { open, approval, code }
+
 /// Lifecycle state of a group (PRD §14.2).
 enum GroupStatus { active, finished, deleted }
 
@@ -18,6 +23,9 @@ abstract class Group with _$Group {
     required String name,
     required GroupType type,
     required String inviteCode,
+    // Defaults to `approval` only as a decode fallback; every server row
+    // carries the real `join_policy`.
+    @Default(JoinPolicy.approval) JoinPolicy joinPolicy,
     required int pagesPerDay,
     required int currentGroupPage,
     // Null only if the admin's profile was removed without a hand-over; the

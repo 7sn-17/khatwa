@@ -1,6 +1,7 @@
 import 'package:khatwa/core/errors/group_exception.dart';
 import 'package:khatwa/data/models/group.dart';
 import 'package:khatwa/data/models/group_member_day.dart';
+import 'package:khatwa/data/models/join_result.dart';
 import 'package:khatwa/data/supabase/supabase_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -12,8 +13,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 class GroupRepository {
   // Explicit columns only — no `SELECT *` (PRD §3.2).
   static const _groupColumns =
-      'id, name, type, invite_code, pages_per_day, current_group_page, '
-      'admin_id, status';
+      'id, name, type, invite_code, join_policy, pages_per_day, '
+      'current_group_page, admin_id, status';
 
   /// The signed-in user's active groups.
   Future<List<Group>> fetchMyGroups() async {
@@ -50,22 +51,47 @@ class GroupRepository {
     ];
   }
 
-  /// Creates a private group with the caller as admin.
+  /// Creates a group with the caller as admin. [type] is `private` (the
+  /// default) or `public`; for a private group the server starts the policy at
+  /// `approval`, and the owner can switch it to `code` with [setJoinPolicy].
   Future<Group> createGroup({
     required String name,
     required int pagesPerDay,
+    GroupType type = GroupType.private,
   }) async {
     final data = await _rpc('create_group', {
       'p_name': name,
       'p_pages_per_day': pagesPerDay,
+      'p_type': type.name,
+    });
+    return _asGroup(data);
+  }
+
+  /// Changes who may join the group (PRD §6.3): `open`, `approval` or `code`.
+  Future<Group> setJoinPolicy(String groupId, JoinPolicy policy) async {
+    final data = await _rpc('set_join_policy', {
+      'p_group': groupId,
+      'p_policy': policy.name,
     });
     return _asGroup(data);
   }
 
   /// Joins an active group by its 6-digit code.
-  Future<Group> joinByCode(String code) async {
+  ///
+  /// The RPC answers with jsonb: a real join, or a **pending request** when the
+  /// group needs moderator approval. Both come back as a [JoinByCodeResult];
+  /// only a real refusal (bad code, banned, blocked, too many tries) throws.
+  Future<JoinByCodeResult> joinByCode(String code) async {
     final data = await _rpc('join_group_by_code', {'p_code': code});
-    return _asGroup(data);
+    final map = data is Map ? data : const <String, Object?>{};
+    if (map['ok'] == true) {
+      return JoinByCodeResult(
+        pending: map['pending'] == true,
+        groupId: map['group_id'] as String?,
+        name: map['name'] as String?,
+      );
+    }
+    throw GroupException(_mapJoinError('${map['error'] ?? ''}'));
   }
 
   /// Regenerates the invite code and returns the new one.
@@ -134,6 +160,20 @@ class GroupRepository {
     if (message.contains('invalid_pages')) return GroupError.invalidPages;
     if (message.contains('not_admin')) return GroupError.notAdmin;
     if (message.contains('not_member')) return GroupError.notMember;
+    if (message.contains('banned')) return GroupError.banned;
+    if (message.contains('account_blocked')) return GroupError.accountBlocked;
+    if (message.contains('too_many_attempts')) {
+      return GroupError.tooManyAttempts;
+    }
     return GroupError.unknown;
+  }
+
+  /// The join-code RPC answers with an error *code* string, not a Postgres
+  /// message, so it gets its own mapping.
+  static GroupError _mapJoinError(String code) {
+    if (code.contains('too_many_attempts')) return GroupError.tooManyAttempts;
+    if (code.contains('account_blocked')) return GroupError.accountBlocked;
+    if (code.contains('banned')) return GroupError.banned;
+    return _mapError(code);
   }
 }
