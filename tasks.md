@@ -232,6 +232,20 @@ releases (the 1.2.0+27 baseline, now 1.2.2+29). Stage B starts below.
   > The provider work is already there: `GroupDay` is cache-first and coalesces a
   > 2-second refresh after a Realtime event, exactly the behaviour this box asks
   > for, so the screen only has to read it.
+  >
+  > **The next slice (decided 2026-12-10).** The members list, today's wird and
+  > finish/undo must move **together**: a real member list beside a finish button
+  > that still writes to the demo store would show the user as unfinished after
+  > they finished — worse than the honest demo. So: `_members` from
+  > `groupDayProvider` (real status, streak, role, picture), `_today` from
+  > `uiTodayWird` (same mapper as Today), and finish/undo awaiting
+  > `todayWirdProvider(...).complete()` / `.undo()` with a busy button (the
+  > server-wait rule), keeping the 380ms undo animation and the success popup.
+  > **The bid and freeze actions stay reachable until B.2 on purpose:** gating
+  > them behind `FeatureFlags` would hide the very controls the per-group
+  > switches exist to demonstrate (and their off-state reason). They already
+  > honour `bidding_on` / `freeze_on`, so the switch is visible end-to-end; what
+  > is missing there is the server write, which is B.2's own task.
 - [ ] Wire the empty state (user in no group): create / join / discover actions work; general ranking is still visible.
 - [ ] Wire Create Group: live preview, picture/icon choice, the three privacy options (public / private by code / private by admin approval), pages per day (free number + quick options 1, 2, 5, 10, half Juz, Juz), 6-digit invite code.
   > **Status 2026-12-10:** the create runs end-to-end inside the screen now — it
