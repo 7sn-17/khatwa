@@ -125,5 +125,4 @@ flutter test
   APK updater, the patch runbook, baselines and signing keys.
 - [`supabase/README.md`](supabase/README.md) — the database schema and the two
   scheduled jobs.
-- [`CONTRIBUTING.md`](CONTRIBUTING.md) · [`SECURITY.md`](SECURITY.md) ·
-  [`PRODUCT.md`](PRODUCT.md)
+- [`CONTRIBUTING.md`](CONTRIBUTING.md) · [`SECURITY.md`](SECURITY.md)
