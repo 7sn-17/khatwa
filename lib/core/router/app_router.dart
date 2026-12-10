@@ -236,8 +236,8 @@ class _AppShellState extends State<AppShell> {
   /// one's full-screen opacity from zero) is what used to make a tap look like
   /// the whole screen was being redrawn.
   ///
-  /// [showEmptyToday] is fixed at construction, so the list never has to be
-  /// rebuilt for it.
+  /// The empty-Today preview (the shell's `showEmptyToday`) is fixed at
+  /// construction, so the list never has to be rebuilt for it.
   late final List<Widget> _tabs = <Widget>[
     WirdScreen(
       scrollController: _scrollControllers[0],
