@@ -114,30 +114,82 @@ releases (the 1.2.0+27 baseline, now 1.2.2+29). Stage B starts below.
 
 **Goal:** delete the demo/placeholder layer screen by screen. Every value on every screen must come from a real Riverpod provider / Supabase RPC. The design does not change; only the data source does. The demo data the new screens import today is `lib/ui/placeholder/placeholder_data.dart`; the older `lib/logic/demo/demo_state.dart` is no longer imported by anything and must go too.
 
-**Order inside this stage matters:** core first (B.1), then bidding/points (B.2), then public groups/reports/bans (B.3), then khatmah/backlog (B.4). Verify each sub-stage on a real device before starting the next.
+**Status (audited 2026-12-11, before the final pass — read from the code, not assumed).**
+This section was rewritten so every tick matches the code. A box whose own
+blockquote admitted an unfinished half was unchecked and split, so a ticked box
+now means its whole content is live. Figures are the honest share of the work in
+each sub-stage.
+
+| Sub-stage | Complete | The remaining half, in one line |
+|---|---|---|
+| B.1 | ~55% | Group screen header/how-long-ago, Create Group's look + invite code, Admin Settings' supervision, Profile sign-out/delete, Statistics, the mushaf bookmarks/last-read, and the Today red dot |
+| B.2 | ~70% | The member sheet's lifetime points, the nudge "can I today?" server state, and the standalone ranking screen's row data |
+| B.3 | ~75% | The member's own pending join requests + cancel, and the app-admin ban wrappers |
+| B.4 | ~25% | The khatmah archive / heads-up / celebration, the backlog labels, the certificate drawing, and deleting the demo layer |
+
+Exact remaining items, one list (this is what the final pass must close):
+
+1. **Today** — the bid controls (sheet, badges, the pending strip) sit behind the
+   off-by-default `FeatureFlags.bidding`, and there is no «مزايدو اليوم» row on
+   Today itself. Remove the flag now that bidding is real.
+2. **Group screen** — the header streak/counts and the khatmah ring read the
+   passed `widget.group` snapshot instead of the watched `groupProvider` row, so
+   they never refresh after a write; `UiMember.finishedAt` is never populated, so
+   every «how long ago» label is empty; another member's «مشرف» role is never
+   shown; the local «حظر» action persists nothing.
+3. **Create Group** — the icon/colour/picture are session-only (a `groups` row
+   has no such columns), the picture picker is a no-op, and the success popup
+   never shows the real 6-digit invite code.
+4. **Admin Settings** — Supervision's delete-group and transfer, the group-picture
+   upload and the member-mode leave are `TODO(provider)` + an effect only; the
+   icon/colour drafts are never saved.
+5. **Profile / Settings** — the wird-notifications toggle is local state,
+   sign-out and delete-account only play an effect, and Statistics is reachable
+   although `FeatureFlags.statistics` is off.
+6. **Statistics** — the whole screen is demo constants plus `PlaceholderData`; it
+   must read real data or leave the build.
+7. **Mushaf** — the bookmarks, the last-read position and the «ورد اليوم» action
+   are demo (`PlaceholderData`); the page rendering itself is real.
+8. **Router** — the Today red dot is `PlaceholderData.groups…`.
+9. **B.2** — the member sheet must show total points, never today's; the
+   encouragement button's "can I nudge today?" state must come from the server
+   (one small field, no new call); the standalone ranking screen maps its rows
+   with an empty member list, so streaks read `0` and bid badges never show.
+10. **B.3** — `cancel_join_request` and `my_join_requests` have no Dart wrapper
+    and no UI (the member's own pending requests + cancel); `admin_ban_user` and
+    `admin_ban_ip` have no wrapper.
+11. **B.4** — the khatmah archive UI, the 10-pages-left heads-up, the completion
+    celebration, the backlog labels (`due_start_page` / `due_end_page` are not
+    mapped in Dart), and the certificate drawing.
+12. **The demo layer** — `lib/logic/demo/demo_state.dart` (zero importers) and
+    `lib/ui/placeholder/placeholder_data.dart` (four importers: `app_router`,
+    `statistics`, `mushaf`, and `khatwa_widgets` through its `ui_models`
+    re-export) deleted, with zero references left anywhere.
+
+**Order inside this stage matters:** core first (B.1), then bidding/points (B.2), then public groups/reports/bans (B.3), then khatmah/backlog (B.4). The demo
+layer is deleted only after every screen above is bound. Verify each sub-stage on
+a real device before starting the next.
 
 ### B.1 Core wiring (Today, Groups, Group, Profile, Login)
 
-- [ ] Wire the Today screen to the real providers: today's assignment (`my_today_assignment`), group chooser (switching groups changes wird pages, surah, group streak, this-week strip and bidding; personal streak stays the same), countdown to midnight (Asia/Damascus), "لم يُنهوا بعد" list with "شجّعه" per unfinished member.
-  > **Started 2026-12-10 — the data path is wired, the bidding half is not.**
-  > Live now: the groups card (`my_groups_today` — one small call for every
-  > tile, never a `group_day_view` per group), the group chooser (the choice is
-  > persisted as `selected_group_id`), today's wird (`my_today_assignment`,
-  > cache-first, with the offline finish queue), the surah name for the range
-  > (local mushaf data), personal/group streaks, the seven-day strip
-  > (`my_week_summary` — the caller's own week only, because `points_ledger` is
-  > private), the «لم يُنهوا بعد» list with «شجّعه» (`nudge_member`; the 2-a-day
-  > limit, the finished/non-member rules and the notification are all
-  > server-side), finish/undo, and the «بانتظار موافقة المشرف» state for joining
-  > a group that needs approval. Two RPCs are new
-  > (`*_stage_b_week_summary.sql`, `*_stage_b_my_groups_today.sql`), both
-  > recorded in `supabase/README.md`. The presentation models moved out of the
-  > demo file into `lib/ui/models/ui_models.dart`, with the mapping in
-  > `ui_mappers.dart`, so the design is untouched.
-  > **Still open on this box:** the *bidding* half — the «مزايدو اليوم» row, the
-  > bid badges and the pointer move — plus the freeze chip. Both are Stage B.2
-  > and are deliberately invisible until then rather than fed invented numbers
-  > (the `bids` table has no read RPC yet by design).
+- [x] Today — the real data path (the bidding half is its own box below).
+  > Done 2026-12-10. Live: the groups card (`my_groups_today` — one small call
+  > for every tile, never a `group_day_view` per group), the group chooser (the
+  > choice is persisted as `selected_group_id`), today's wird
+  > (`my_today_assignment`, cache-first, with the offline finish queue), the surah
+  > name for the range (local mushaf data), personal/group streaks, the seven-day
+  > strip (`my_week_summary` — the caller's own week only, because
+  > `points_ledger` is private), the «لم يُنهوا بعد» list with «شجّعه»
+  > (`nudge_member`; the 2-a-day limit, the finished/non-member rules and the
+  > notification are all server-side), finish/undo, the «بانتظار موافقة المشرف»
+  > state for joining a group that needs approval, and the real bell badge
+  > (`my_unread_notifications`). Two RPCs are new (`*_stage_b_week_summary.sql`,
+  > `*_stage_b_my_groups_today.sql`), both recorded in `supabase/README.md`. The
+  > presentation models moved out of the demo file into
+  > `lib/ui/models/ui_models.dart`, with the mapping in `ui_mappers.dart`, so the
+  > design is untouched. The freeze chip's counter and protected state are
+  > `my_freeze` + the assignment's own `status = 'frozen'`, and it is drawn only
+  > when there is something true to show.
   >
   > **The group streak on the cards (2026-12-10).** It was the one number the
   > tiles could not show, and the reason was the schema: `streaks` carried both
@@ -157,6 +209,10 @@ releases (the 1.2.0+27 baseline, now 1.2.2+29). Stage B starts below.
   > `supabase/tests/stage_b_group_streak.sql` (10 checks, all true on the live
   > project) and a Dart unit test for the null-means-nothing rule.
   > See `supabase/README.md` → *The group streak has one home*.
+- [ ] Today — the bidding half: the «مزايدو اليوم» row under the wird, the gold
+  / dashed bid badges, and the bid sheet shared with the Group screen. Remove the
+  off-by-default `FeatureFlags.bidding` gate now that bidding is real, so no
+  Today surface reads a local flag.
 - [x] Wire finish / undo: `complete_wird` (idempotent, one press, trust-based) and same-day `undo_wird` (before midnight only); offline finish is saved locally and syncs with the real finish time.
   > Done with the Today wiring above. `TodayWird.complete()` sends a fresh
   > idempotency key (pressing twice, or syncing the same finish twice, counts
@@ -205,85 +261,82 @@ releases (the 1.2.0+27 baseline, now 1.2.2+29). Stage B starts below.
   > database was left with 0 groups, 0 memberships and only the two real
   > accounts. See `supabase/README.md` → *the Groups tab discovers real public
   > groups*.
-- [ ] Wire the Group screen (Wird / Members / Ranking tabs): group day view (`group_day_view`, cache-first, 2-second coalesced refresh after Realtime events), member list with real completion state / points / streak, member detail sheet, khatmah progress ring + Juz bar.
-  > **Data half done 2026-12-10.** The screen now reads the real **wird** and the
-  > real **members**: today's assignment through `todayWirdProvider` and the day
-  > view through `groupDayProvider` (cache-first, with its 2-second coalesced
-  > Realtime refresh), mapped by the same `uiTodayWird` / `uiMember` mappers the
-  > Today screen uses. Finish and undo go through the same provider as Today —
-  > including the offline queue and the «سيُزامَن» state — with the screen's 380ms
-  > undo animation kept. The prototype's seeded member list is deleted, and the
-  > header counts come from `my_groups_today`.
+- [x] The empty state (user in no group) is real: create / join-by-code /
+  discover, each opening the real flow.
+  > The widget is `lib/ui/widgets/no_group_empty_state.dart`, rendered by Today.
+  > Create opens `CreateGroupScreen` (which owns the server create), join opens
+  > the real join-by-code sheet, and discover switches to the Groups tab (which
+  > reads `public_groups_list`). No demo store, no local list. The general
+  > ranking stays visible to a user with no group, as the Ranking tab itself.
+- [x] Group screen — the real wird, the real roster, and the shared finish/undo.
+  > **Done 2026-12-10.** The screen reads the real **wird** and the real
+  > **members**: today's assignment through `todayWirdProvider` and the day view
+  > through `groupDayProvider` (cache-first, with its 2-second coalesced Realtime
+  > refresh), mapped by the same `uiTodayWird` / `uiMember` mappers the Today
+  > screen uses. Finish and undo go through the same provider as Today — including
+  > the offline queue and the «سيُزامَن» state — with the screen's 380ms undo
+  > animation kept. The prototype's seeded member list is deleted, and the header
+  > counts come from `my_groups_today`. The Ranking tab is `group_leaderboard`
+  > through `groupLeaderboardProvider` (server places and scores; the screen never
+  > sorts), merged row-by-row with the real roster, with a real error/retry state.
+  > The bidder cards are derived only from real `groupBids` rows. Leaving is real:
+  > `leave_group` with the busy card and the successor rule (PRD §6.3).
   >
-  > Members now show their **real** completion state, personal streak, name and
-  > picture. Points and the Ranking tab are B.2 (`group_leaderboard`), so the rows
-  > carry no invented score. The member sheet and the bidders card still hold
-  > demo detail — B.2 and the sheet's own pass.
-  > **Scoped 2026-12-10 from the live schema (starting now).** The screen is the
-  > last demo-heavy one (6k lines). What the real tables can carry:
+  > **The switches are real (owner's decision, 2026-12-10).** The prototype's
+  > `GroupSettingsStore` is replaced by four `groups` columns — encourage,
+  > bidding, freeze, ranking — all on by default and enforced by guard triggers on
+  > the server, so a disabled feature is refused, not merely hidden, and costs no
+  > notification or leaderboard. The Group screen reads them off the group row and
+  > hides the disabled feature; the admin settings screen sends one small call per
+  > flip. See `supabase/README.md` → *the group's feature switches are real*.
   >
-  > * **Real from today:** the group row (`name`, `invite_code`,
-  >   `current_group_page`, `pages_per_day`, `group_streak`, `admin_id`) for the
-  >   header, the invite/share sheet and the admin gate; the day view
-  >   (`group_day_view` → members with completion, personal streak and role); the
-  >   wird range (`my_today_assignment`); and the khatmah ring — `groups` really
-  >   has `khatmah_number` and `khatmah_started_at` beside `current_group_page`.
-  > * **B.2, so it stays honestly empty rather than demo:** today's points and
-  >   the group ranking (`group_leaderboard` is that task's repository work),
-  >   bids and freezes. The Ranking tab must not show invented rows.
-  > * **The switches are real now (owner's decision, 2026-12-10).** The prototype's
-  >   `GroupSettingsStore` is replaced by four `groups` columns — encourage,
-  >   bidding, freeze, ranking — all on by default and enforced by guard triggers
-  >   on the server, so a disabled feature is refused, not merely hidden, and
-  >   costs no notification or leaderboard. The Group screen reads them off the
-  >   group row and hides the disabled feature; the admin settings screen sends
-  >   one small call per flip. See `supabase/README.md` → *the group's feature
-  >   switches are real*.
-  > * Points/streak in the member sheet: the day view's personal streak is real;
-  >   member points are B.2.
-  >
-  > The provider work is already there: `GroupDay` is cache-first and coalesces a
-  > 2-second refresh after a Realtime event, exactly the behaviour this box asks
-  > for, so the screen only has to read it.
-  >
-  > **Leaving is real now (2026-12-10).** The menu's «مغادرة المجموعة» calls
-  > `leave_group` instead of dropping the group from a demo list: the confirm
-  > closes, a small non-dismissible busy card (`showKhatwaBusy`) carries the wait,
-  > and the goodbye overlay plays only after the server answered. No successor
-  > named → the oldest member becomes admin (PRD §6.3); the last member out
-  > deletes the group. Today falls back to another group because `currentGroup`
-  > resolves against the real memberships.
-  >
-  > **The next slice (decided 2026-12-10).** The members list, today's wird and
-  > finish/undo must move **together**: a real member list beside a finish button
-  > that still writes to the demo store would show the user as unfinished after
-  > they finished — worse than the honest demo. So: `_members` from
-  > `groupDayProvider` (real status, streak, role, picture), `_today` from
-  > `uiTodayWird` (same mapper as Today), and finish/undo awaiting
-  > `todayWirdProvider(...).complete()` / `.undo()` with a busy button (the
-  > server-wait rule), keeping the 380ms undo animation and the success popup.
-  > **The bid and freeze actions stay reachable until B.2 on purpose:** gating
-  > them behind `FeatureFlags` would hide the very controls the per-group
-  > switches exist to demonstrate (and their off-state reason). They already
-  > honour `bidding_on` / `freeze_on`, so the switch is visible end-to-end; what
-  > is missing there is the server write, which is B.2's own task.
-- [ ] Wire the empty state (user in no group): create / join / discover actions work; general ranking is still visible.
-- [ ] Wire Create Group: live preview, picture/icon choice, the three privacy options (public / private by code / private by admin approval), pages per day (free number + quick options 1, 2, 5, 10, half Juz, Juz), 6-digit invite code.
+  > **The report target is real:** the form's `userId` is the `group_day_view`
+  > `user_id` of the member whose sheet was opened, never a placeholder lookup.
+- [ ] Group screen — close the four holes the audit found:
+  - [ ] the header streak/counts and the khatmah ring must read the watched
+    `groupProvider` row, not the `widget.group` snapshot, so a write refreshes
+    them live;
+  - [ ] a member's finish time must reach the row (populate `UiMember.finishedAt`
+    from the day view) so «how long ago» is real, or the label is removed;
+  - [ ] another member's «مشرف» role must show (map `GroupMemberDay.isAdmin`);
+  - [ ] the local «حظر» action must either write the real ban or be removed — it
+    must not add an id to a local set and claim a block.
+- [x] Wire Create Group — the real server create (name, pages/day, the three
+  privacy options, and the wait-for-the-server button).
   > **Status 2026-12-10:** the create runs end-to-end inside the screen now — it
   > waits on its own button («جارٍ الإنشاء…»), calls the server with the right
   > type and join policy, shows its success popup only after the group exists,
-  > and hands the real group (id and invite code) to the caller. What is left
-  > here is the screen's material half: the live preview bound to the real
-  > choices, **persisting the icon / colour / picture** (a group row has no such
-  > columns yet, so the chosen look is kept for the session only — today it is
-  > the one thing that does not survive a restart), and showing the generated
-  > 6-digit code in the success popup.
-- [ ] Wire Admin Group Settings (admin only): general settings (name, picture, pages per day — applies from the next day), privacy, members management, supervision (delete group with confirmation; members notified; read pages preserved in personal records).
-  > **Started 2026-12-10:** the four feature switches are already real and wired —
-  > they write through `set_group_settings` on every flip (one small call, no list
-  > refetch) and the server refuses a disabled feature's own writes. What is left
-  > here is everything else on that screen: name / picture / pages / privacy
-  > through their real RPCs, members management, and supervision.
+  > and hands the real group (id and invite code) to the caller.
+- [ ] Create Group — the material half:
+  - [ ] add real `groups` columns for the icon / colour / picture (a migration),
+    a write path for them, and wire the screen so the chosen look survives a
+    restart (today it is the one thing kept for the session only);
+  - [ ] make the picture picker real (it is a no-op: no real caller passes it)
+    or remove it honestly;
+  - [ ] show the generated 6-digit invite code in the success popup (it exists in
+    state but is never displayed).
+- [x] Wire Admin Group Settings — general settings, the feature switches, the
+  members, the join requests and the reports.
+  > **Done 2026-12-10.** The screen opens with `group_admin_overview` (settings,
+  > counts, my limit request, and the decision once it exists) and saves with one
+  > `update_group`; the member cap is 2–10 with the reason-required request above
+  > it; the two per-group reminders are enforced where they are enqueued; the
+  > roster, join requests and reports are the server's, with accept/reject, kick,
+  > transfer admin (Members tab), and dismiss/remove/ban; the invite code is
+  > minted by the server; the group screen's report form calls `report_member` for
+  > real. The four feature switches write through `set_group_settings` on every
+  > flip (one small call, no list refetch).
+- [ ] Admin Settings — the supervision half and the group look, still
+  `TODO(provider)` + an effect only:
+  - [ ] delete group with confirmation (members notified, read pages preserved) —
+    `MyGroups.end` exists and is not called here;
+  - [ ] the Supervision tab's transfer must call the real `transferAdmin` or be
+    removed as a duplicate of the Members tab's working promote;
+  - [ ] the group-picture upload must upload through the signed ImageKit path or
+    be removed; `_hasPhoto` is local today;
+  - [ ] the member-mode leave must call `leave_group` (it only plays an effect);
+  - [ ] the icon/colour drafts must be persisted with the rest of the settings
+    (same migration as Create Group), or removed from the screen.
 - [x] Wire Group Log bottom sheet: real events (join, leave, removal, name/pages/privacy change, code regeneration, admin transfer, freeze used, streak broken, bidding) with date/time and actor; search, type filter, grouping by day, "load more".
   > **Done 2026-12-10.** The sheet reads `group_log` and nothing else: every event
   > is a trigger that really fired, with the actor's **and** the subject's name
@@ -310,15 +363,42 @@ releases (the 1.2.0+27 baseline, now 1.2.2+29). Stage B starts below.
   > `20261210180000…subject`, `20261210190000…times`, `20261210200000…budget`;
   > suite `stage_b_group_log.sql` (13 checks, all true live). See
   > `supabase/README.md` → *the group log* and *the log's cost is bounded*.
-- [ ] Wire Profile / Settings: real profile from Google login (editable name, picture, persistent after logout/login), day/night switch, Statistics (pages read, streak, bar chart, 28-day heatmap, badges), account deletion (admin transferred first if admin).
-- [ ] Wire Login: Google sign-in works on device in under 10 seconds; test with a test account.
+- [x] Profile / Settings — the real identity and the real totals.
+  > **Done 2026-12-10.** The card shows the real signed-in user: display name,
+  > the real Google email, and the Google/uploaded photo through `KhatwaAvatar`,
+  > with a camera badge whose picker uploads through the signed `ImageKitService`
+  > to `ProfileController.setAvatar`; the last image URL is persisted
+  > (`avatarCacheProvider`) so a cold start shows the right picture from the first
+  > frame. The name editor is an on-brand dialog writing `profileController.rename`.
+  > Pages / points / freezes come from `my_totals` + `my_freeze`, the shown
+  > group's personal streak from the day view, and Settings shows the real
+  > installed version with the real update flow.
+- [ ] Profile / Settings — the four holes the audit found:
+  - [ ] sign-out must call the real `signOut` (it only shows an effect);
+  - [ ] delete account must call `delete_my_account` (admin transferred first) —
+    it only shows an effect;
+  - [ ] the wird-notifications toggle must read and write a real setting or be
+    removed (it is local state);
+  - [ ] Statistics must be gated behind `FeatureFlags.statistics` (off) until it
+    reads real data — its row is reachable in three places today.
+- [x] Wire Login — real Google sign-in.
+  > The flow lives in `app_router.dart` `_LoginRoute`: `_signIn()` calls
+  > `authRepositoryProvider.signInWithGoogle()`, redirects home when a session
+  > already exists or completes, and shows **one** honest Arabic sentence
+  > (`l10n.loginFailed`) on failure. `login_screen.dart` is pure presentation and
+  > its old "no auth implemented here" comment is stale.
+- [ ] Login — verify on a real device: under 10 seconds from tap to signed-in,
+  and one clean Arabic sentence each for a cancelled sign-in, a network failure
+  and a wrong account. (Code path is real; the device timing and the three
+  refusal sentences are what remain.)
 - [x] Fix the known seams: `join_group_by_code` must handle the `{ok, pending}` approval response ("waiting for moderator" state); `create_group` must pass the `type` parameter; the `Group` model must carry `join_policy`.
   > All three are done: the `{ok, pending}` answer shows the
   > «بانتظار موافقة المشرف» state in both join paths; `create_group` is called
   > with the real type **and** the join policy the privacy chips mean
   > (`groupTypeAndPolicy` in `ui_mappers.dart`, one shared mapping); and
   > `Group.joinPolicy` is decoded from the row the repository already selected.
-- [ ] Delete the demo data for each screen as it is bound. No screen may read `placeholder_data.dart` (or `demo_state.dart`) at the end of B.1.
+- [ ] Delete the demo data for each screen as it is bound. No screen may read
+  `placeholder_data.dart` (or `demo_state.dart`) at the end of B.1.
 
 ### Exit Criteria for B.1
 
@@ -330,70 +410,77 @@ releases (the 1.2.0+27 baseline, now 1.2.2+29). Stage B starts below.
 
 ### B.2 Bidding, points, freeze, encouragement
 
-- [ ] Create the Bids/Points repository + provider: `place_bid`, `complete_bid`, `cancel_bid`, `buy_freeze`, `use_freeze`, `my_freeze`, `my_points_balance`, `nudge_member`, `group_leaderboard`.
-  > **Started 2026-12-10.** `group_leaderboard` is in (`fetchLeaderboard` +
-  > `groupLeaderboardProvider`); `nudge_member` already was, from the Today pass.
-  > Now also in: the bid models and calls (`place_bid`, `complete_bid`,
-  > `cancel_bid`) and the whole freeze set (`my_freeze`, `buy_freeze`,
-  > `use_freeze`) in `PointsRepository` + `PointsError`, with the `groupBids` /
-  > `myFreeze` providers. `my_points_balance` is still the one not wired (it is
-  > the lifetime balance the Profile/Statistics pass owns — so the member
-  > sheet's own row and the Statistics screen wait for that pass).
+- [x] The Bids/Points repository + provider.
+  > **Done 2026-12-10.** `group_leaderboard` (`fetchLeaderboard` +
+  > `groupLeaderboardProvider`), `nudge_member`, the bid set (`place_bid`,
+  > `complete_bid`, `cancel_bid`) and the freeze set (`my_freeze`, `buy_freeze`,
+  > `use_freeze`) are all wrapped in `PointsRepository` / `GroupRepository` with
+  > their providers. **`my_points_balance` was superseded, not skipped:** the
+  > Profile card needs the lifetime pages beside the points, so the read is
+  > `my_totals()` — both numbers in one row, own rows only (5 live checks), under
+  > `myTotalsProvider`. The server contract was verified before any UI was written
+  > (`supabase/tests/stage_b2_bids.sql`, 19 checks, all true live).
   >
-  > **`my_points_balance` turned out to be the wrong shape (2026-12-10).** The
-  > Profile card needs the lifetime pages as well as the points, so the read is
-  > `my_totals()` — both numbers in one row, own rows only (5 live checks). The
-  > Profile now shows real pages, points, freezes and the shown group's personal
-  > streak; its old constants (486 / 2460 / 0 / 24) are deleted.
-  > **The server contract was verified before any UI was written**
-  > (`supabase/tests/stage_b2_bids.sql`, 19 checks, all true live). It also
-  > settled a design question worth recording: **bidding is a two-step**, and it
-  > has to be. Finishing the wird marks the portion done; the bid pages are pages
-  > the member still has to read, so `complete_bid` refuses until the wird is
+  > It also settled a design question worth recording: **bidding is a two-step**,
+  > and it has to be. Finishing the wird marks the portion done; the bid pages are
+  > pages the member still has to read, so `complete_bid` refuses until the wird is
   > finished, and the bid's own `completed_at` is a later moment — which is what
   > `recompute_day_points` anticipates with
-  > `greatest(a.completed_at, b.completed_at)` as `finished_at` (the speed rank
-  > belongs to whoever finished the whole reading). An earlier draft of this work
-  > made `complete_wird` complete the bid automatically; that would have claimed
-  > pages the member had not read, and the live checks plus that `greatest`
-  > caught it. The undone side needed nothing either: `on_completion_deleted`
-  > already returns the bid to `active` and restores the pointer.
+  > `greatest(a.completed_at, b.completed_at)` as `finished_at`.
 - [x] Wire bidding on Today and in the Group screen: bid sheet (one counter + one summary line + one confirm button), gold "bid and finished" badge vs dashed "bid but not yet finished" badge next to the name, "مزايدو اليوم" row under the wird (collapsing after the first three, no progress bar). A bid counts only if finished; the bidder's personal pointer advances past bid pages.
-  > **Done 2026-12-10.** `group_bids` is the one read behind the bidders row and
-  > every badge, so both states are real — including «مزايد ولم يُنهِ», which the
-  > leaderboard cannot express because it counts completed bids only. The sheet
-  > writes through `place_bid` (and `cancel_bid` while the bid is still
-  > uncounted), and **one** implementation of it is shared by the Today and group
-  > screens: a bid placed from either comes from the same code and the same
-  > assignment. The second step is its own control («أنهيت المزايدة» →
-  > `complete_bid`), because the bid pages are pages the member still has to
-  > read: it is what advances their own pointer past the bid pages and what
-  > makes the pages count. Both controls go dead and say they are working until
-  > the server answers, and a refusal keeps the sheet's numbers on screen with
-  > one clean sentence (`PointsError` → `pointsErrorMessage`).
+  > **Done 2026-12-10** (the today-face visibility is B.1's bidding box, which
+  > removes the `FeatureFlags.bidding` gate). `group_bids` is the one read behind
+  > the bidders row and every badge, so both states are real — including
+  > «مزايد ولم يُنهِ», which the leaderboard cannot express because it counts
+  > completed bids only. The sheet writes through `place_bid` (and `cancel_bid`
+  > while the bid is still uncounted), and **one** implementation of it is shared
+  > by the Today and group screens. The second step is its own control
+  > («أنهيت المزايدة» → `complete_bid`), because the bid pages are pages the
+  > member still has to read: it is what advances their own pointer past the bid
+  > pages and what makes the pages count. Both controls go dead and say they are
+  > working until the server answers, and a refusal keeps the sheet's numbers on
+  > screen with one clean sentence.
 - [x] Wire freeze: small icon with counter on the wird card, accordion details (how to earn / how to use / this group's details), buy (70 points, one per month, one stored) and use (before midnight only, protects personal and group streak).
   > **Done 2026-12-10.** The chip's counter and progress are `my_freeze`'s real
-  > balance capped at the real price (never the prototype's "40 of 70"), and the
-  > protected-today state comes from the assignment's own `status = 'frozen'`.
-  > Using it runs the confirm, then a busy card (the sheet is already gone by
-  > then), then the ice overlay — and buying is offered **only** when the server
+  > balance capped at the real price, and the protected-today state comes from the
+  > assignment's own `status = 'frozen'`. Using it runs the confirm, then a busy
+  > card, then the ice overlay — and buying is offered **only** when the server
   > would accept it (`can_buy`: 70 points and none bought this month), with its
   > own spinner and in-place refusal. Both actions invalidate the freeze and the
   > day, so what the chip shows afterwards is the server's answer.
-- [ ] Wire encouragement ("شجّعه"): button only on unfinished members, max 2 per day per sender → recipient, no effect on streak or points; a finished member gets a different button, never encouragement.
-- [ ] Wire Ranking (general + group): one single unified ranking, no explanation of how it is calculated; daily ranking by that day's points only; weekly/monthly sum that period's daily points; filter is an icon only (top-left, opposite the title); podium for the top three, "أنت" marker on the user's own row; no progress bar in group ranking.
-  > **Group ranking done 2026-12-10; the general one is not.** `group_leaderboard`
-  > is wired through `fetchLeaderboard` + `groupLeaderboardProvider` and mapped by
-  > `uiLeaderboard`: the server's place is the order and its points are the score,
-  > so the screen never sorts or scores — the prototype's `_kMemberPages` map and
-  > its `sortedRanking` call are gone. The same read gives the member rows their
-  > real today points. It is **one** small call per group-screen open, which the
-  > day view cannot replace (neither the day view nor the ranking carries a
-  > lifetime total, so the member sheet shows a dash rather than a `0`); D.1 moves
-  > it to the precomputed table. Still B.2 here: the general/cross-group ranking,
-  > the period filter (day / week / month — the RPC already takes it), the podium
-  > for the top three and the bid/freeze read models.
-- [ ] Wire Statistics / member sheet / profile to show **total points**, never today's points.
+- [x] Wire encouragement («شجّعه») — the write and the server rules.
+  > The button calls `nudge_member`; the 2-a-day limit per sender→recipient, the
+  > non-member refusal and the queued notification are all server-side, and the
+  > heart fires only on an accepted nudge, never a refused one.
+- [ ] Encouragement — the button-state half:
+  - [ ] the "can I nudge today?" state must come from the server (add one small
+    field to the roster read — no new call), so a used-up sender sees it before
+    the tap, not after;
+  - [ ] a finished member must show a different button, never encouragement.
+- [x] Wire Ranking — the group ranking and its real controls.
+  > `group_leaderboard` is wired through `fetchLeaderboard` +
+  > `groupLeaderboardProvider` and mapped by `uiLeaderboard`: the server's place
+  > is the order and its points are the score, so the screen never sorts or scores
+  > — the prototype's `_kMemberPages` map and its `sortedRanking` call are gone.
+  > The period filter (`day` / `week` / `month`) is passed straight to the RPC, the
+  > podium is built from the top three real entries, and «أنت» is driven by
+  > `LeaderboardRow.isMe`. It is **one** small call per open; D.1 moves it to the
+  > precomputed table.
+- [ ] Ranking — the two honest gaps:
+  - [ ] the standalone Ranking screen maps its rows with an empty member list, so
+    every streak reads `0` and bid badges never show (`group_screen.dart` passes
+    the real roster; the pushed screen must too);
+  - [x] the general / cross-group ranking has no server source and **stays
+    honestly empty** — a documented decision, not a demo row (the screen shows
+    «soon», and no source is invented in this batch).
+- [x] Wire the Profile to lifetime points, never today's.
+  > Done with `my_totals` (above): the card's pages, points and freezes are the
+  > real lifetime values.
+- [ ] The member sheet and Statistics show **total** points, never today's:
+  - [ ] the member sheet's own row shows a lifetime total when the server can
+    give one and «—» when it cannot — never a `0` that reads as "measured zero";
+  - [ ] the Statistics screen reads real data (`my_totals`, the week summary, the
+    real heatmap) or is removed from the build.
 
 ### Exit Criteria for B.2
 
@@ -403,9 +490,34 @@ releases (the 1.2.0+27 baseline, now 1.2.2+29). Stage B starts below.
 
 ### B.3 Public groups, reports, bans, join approval
 
-- [ ] Create the repository + provider: `public_groups_list`, `join_public_group`, `set_join_policy`, `group_join_requests`, `approve_join_request`, `reject_join_request`, `cancel_join_request`, `my_join_requests`, `report_member`, `group_reports`, `review_report`, `kick_member`, `ban_member`, `unban_member`, `admin_ban_user`, `admin_ban_ip`, `my_app_admin`.
-- [ ] Wire public-groups discovery: real cards with member counts, full flag, is-member flag, join button; public/private conversion works without members leaving.
-- [ ] Wire join approval: pending-request list for the admin (approve / reject), "waiting for moderator" state for the requester, cancel request.
+- [x] The repository + provider for the wrapped set: `public_groups_list`,
+  `join_public_group`, `set_join_policy`, `group_join_requests`,
+  `approve_join_request`, `reject_join_request`, `report_member`, `group_reports`,
+  `review_report`, `kick_member`, `ban_member`, `unban_member`, `my_app_admin`.
+  > All wrapped in `GroupRepository` / `AppAdminRepository` with their providers
+  > (a few are called straight off the repository provider by their screen, which
+  > is the same layer).
+- [ ] B.3 wrappers still missing: `cancel_join_request`, `my_join_requests` (the
+  member's own pending requests), `admin_ban_user`, `admin_ban_ip`.
+- [x] Wire public-groups discovery: real cards with member counts, full flag,
+  is-member flag, join button; public/private conversion works without members
+  leaving.
+  > **Done 2026-12-10.** `publicGroupsProvider` → `public_groups_list`, one small
+  > paged call for the whole page; each card carries the server's `is_member` /
+  > `is_full` / member count, «انضم» joins through `join_public_group`, «عضو»
+  > opens the real group, and «ممتلئة» is the server's own answer. Verified live:
+  > `supabase/tests/stage_b_public_groups.sql`, 15 checks. The public/private
+  > conversion itself is `update_group` (Admin Settings' privacy), covered there.
+- [x] Wire the admin's half of join approval: the pending-request list with
+  approve / reject, and the requester's «بانتظار موافقة المشرف» state.
+  > The admin list is `group_join_requests` through `adminJoinRequestsProvider`
+  > with `approve_join_request` / `reject_join_request`; the requester's waiting
+  > state is shown by both join paths when the server answers
+  > `{ok, pending}`, and the server carries the «how long ago» (`minutes_ago` /
+  > `day_offset`) that the list shows.
+- [ ] Join approval — the requester's own view: a member must see their own
+  pending requests and be able to cancel one (`my_join_requests` +
+  `cancel_join_request` wrappers + UI).
 - [x] Wire reporting: report form (reason dropdown with 9 reasons + "أخرى" last, details optional except for "أخرى", no name field), one report per person per day; the group admin reviews and acts (kick vs ban — a banned member cannot return with the same code or from the public list). **No escalation:** a report stays inside its group.
 - [x] Wire the Supervision tab: reports list, join requests, member management.
 
@@ -416,43 +528,52 @@ releases (the 1.2.0+27 baseline, now 1.2.2+29). Stage B starts below.
 
 ### B.4 Khatmah, backlog, certificate
 
-- [ ] Wire khatmah: archive view (`group_khatmahs`), 10-pages-left heads-up, completion celebration, admin restart from page 1 (`restart_khatmah`), end group.
-  > **Data path done 2026-12-10; the screens are what remain.** The group model
-  > now carries the round itself (`khatmah_number`, `khatmah_started_at`), so the
-  > khatmah card shows real numbers *and* which round the group is reading
-  > («الختمة 2»). `group_khatmahs` is readable through a `Khatmah` model and the
-  > `khatmahs(group)` provider, and `restart_khatmah` is on `MyGroups` (the admin
-  > restart re-reads the group and the archive, because the server archives the
-  > finished round when it settles it). Remaining: the archive list UI, the
-  > 10-pages-left heads-up and the completion celebration that consumes those.
-- [ ] Wire the daily backlog labels (`due_start_page` / `due_end_page`): backlog vs today vs ahead; owed pages earn no points.
-- [ ] Build the certificate drawing (shareable image) from the existing certificate payload (group, number, date range, pages per day, every reader including members who left).
+- [x] Khatmah — the data path.
+  > **Done 2026-12-10.** The group model carries the round itself
+  > (`khatmah_number`, `khatmah_started_at`), so the khatmah card shows real
+  > numbers *and* which round the group is reading («الختمة 2»). `group_khatmahs`
+  > is readable through a `Khatmah` model and the `khatmahs(group)` provider, and
+  > `restart_khatmah` is on `MyGroups` (the admin restart re-reads the group and
+  > the archive, because the server archives the finished round when it settles
+  > it).
+- [ ] Khatmah — the screens:
+  - [ ] the archive list UI (from `group_khatmahs` / `khatmahs(group)`);
+  - [ ] the 10-pages-left heads-up (real signal, real display);
+  - [ ] the completion celebration (as designed, not invented);
+  - [ ] end group wired to `end_group` (the admin delete-group action, above).
+- [ ] Wire the daily backlog labels (`due_start_page` / `due_end_page`): map the
+  two columns into `DailyAssignment` and show «متأخرات» / «وِرد اليوم» / «متقدّم»
+  from the server, with owed pages earning no points. No local computation that
+  can drift from the server.
+- [ ] Build the certificate drawing (its own deliverable, not a "wiring" task):
+  - [ ] uses the existing certificate payload (group, khatmah number, Hijri +
+    Gregorian date range, pages per day, every reader including members who left);
+  - [ ] drawn natively in Flutter at 2x/3x, using the app's fonts and tokens;
+  - [ ] shares as a real image via `share_plus` and saves to the gallery / files;
+  - [ ] not server-generated (free plan); the Arabic text written carefully.
 - [ ] Remove the demo layer entirely: `lib/ui/placeholder/placeholder_data.dart` and `lib/logic/demo/demo_state.dart`. No code may import them.
+- [ ] Admin settings: every tab real (name, pages, privacy, members, supervision).
+  > **Partly done 2026-12-10.** The screen opens with `group_admin_overview` and
+  > saves with one `update_group`; the cap is 2–10 with the reason-required
+  > request; the roster, join requests and reports are the server's; the feature
+  > switches are real; and the report form calls `report_member`.
+  > **Removed rather than faked:** the Support feature (two tables, eight
+  > functions, the tab, the providers, the models and the l10n) and report
+  > escalation — a report stays inside its group; this is a cost reduction.
+  > **Still open:** supervision's delete-group / transfer and the group-picture
+  > upload (see the B.1 Admin Settings box) — so this box stays unchecked until
+  > those are real.
 
-- [x] Admin settings: every tab real (name, pages, privacy, members, supervision).
-  > **Done 2026-12-10.** The screen opens with `group_admin_overview` (settings,
-  > counts, my limit request, and the decision once it exists) and saves with one
-  > `update_group`; the member cap is 2–10 with the reason-required request above
-  > it; the wird send time is gone and the two per-group reminders are enforced
-  > where they are enqueued; the roster, join requests and reports are the
-  > server's, with accept/reject, kick, transfer admin, and dismiss/remove/ban;
-  > the invite code is minted by the server; the group screen's report form calls
-  > `report_member` for real.
-  > **Removed rather than faked:** nothing — the two features that were waiting on
-  > a `send-notifications` kind are now built (see the note below), and the report
-  > «تحذير» action was replaced by the real member warning on the Members tab.
-  > **Removed outright:** the Support feature (two tables, eight functions, the
-  > tab, the providers, the models and the l10n) and report escalation — a report
-  > stays inside its group. This is a cost reduction, not a hidden feature.
-  > **App admin:** an in-app panel (`lib/ui/screens/app_admin/`) exists for
-  > `is_app_admin`, gated on the server flag, showing only member-limit requests —
-  > the app admin types the exact final cap (it may differ from the request) plus
-  > an optional note, or rejects with a **required** reason. Approving moves
-  > `groups.max_members` at once and notifies **the group's admins only**;
-  > a rejection notifies them with the reason. Members are never told either way.
-  > Each card also opens the group's earlier requests (one indexed read, only when
-  > the card is opened). Verified live: 21 + 9 checks, plus the end-to-end join
-  > test (10/10 refused → approve 15 → the same join succeeds, 11/15).
+- [x] App admin: an in-app panel for `is_app_admin`, gated on the server flag,
+  showing only member-limit requests.
+  > **Done 2026-12-10.** The app admin types the exact final cap (it may differ
+  > from the request) plus an optional note, or rejects with a **required**
+  > reason. Approving moves `groups.max_members` at once and notifies **the
+  > group's admins only**; a rejection notifies them with the reason. Members are
+  > never told either way. Each card also opens the group's earlier requests (one
+  > indexed read, only when the card is opened). Verified live: 21 + 9 checks,
+  > plus the end-to-end join test (10/10 refused → approve 15 → the same join
+  > succeeds, 11/15).
 
 - [x] Member messages: «تحذير» to one member, and «إعلان المجموعة» to all.
   > **Done 2026-12-10.** No longer hidden — both are shipped and deployed.
