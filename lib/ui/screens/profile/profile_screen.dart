@@ -8,6 +8,7 @@ import 'package:khatwa/features/updates/application/installed_app.dart';
 import 'package:khatwa/features/updates/application/patch_controller.dart';
 import 'package:khatwa/features/updates/application/update_controller.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
+import 'package:khatwa/logic/providers/app_admin_provider.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
 import 'package:khatwa/logic/providers/avatar_cache.dart';
 import 'package:khatwa/logic/providers/effects_controller.dart';
@@ -18,6 +19,7 @@ import 'package:khatwa/logic/providers/points_provider.dart';
 import 'package:khatwa/logic/providers/profile_controller.dart';
 import 'package:khatwa/logic/providers/selected_group_provider.dart';
 import 'package:khatwa/ui/screens/about/about_screen.dart';
+import 'package:khatwa/ui/screens/app_admin/app_admin_screen.dart';
 import 'package:khatwa/ui/screens/statistics/statistics_screen.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
@@ -175,6 +177,30 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   ),
                 ),
               ),
+              // The platform app admin's own panel — and only theirs. The
+              // flag comes from the server (`my_app_admin`), so the row can
+              // never appear from local state; when it cannot be read, no row
+              // is drawn.
+              if (ref.watch(myAppAdminProvider).value ?? false) ...<Widget>[
+                _SectionLabel(label: l10n.appAdminSection),
+                _RowsCard(
+                  cardColor: card,
+                  lineColor: line,
+                  children: <Widget>[
+                    _SettingsRow(
+                      icon: LucideIcons.shieldCheck,
+                      tile: _TileTone.gold,
+                      title: l10n.appAdminTitle,
+                      subtitle: l10n.appAdminSub,
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const AppAdminScreen(),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
               _SectionLabel(label: l10n.appearance),
               _AppearanceCard(themeNotifier: widget.themeNotifier),
               _SectionLabel(label: l10n.activitySection),

@@ -41,6 +41,19 @@ enum GroupError {
   /// The requested member limit is outside the range a request may ask for.
   invalidLimit,
 
+  /// The action requires the platform app admin (`profiles.is_app_admin`).
+  notAppAdmin,
+
+  /// A member-limit decision carried a note longer than the 280-character
+  /// ceiling the server enforces.
+  messageTooLong,
+
+  /// The member-limit request no longer exists.
+  requestNotFound,
+
+  /// The member-limit request has already been answered.
+  requestNotPending,
+
   /// The account (or IP) is blocked by the app admin.
   accountBlocked,
 

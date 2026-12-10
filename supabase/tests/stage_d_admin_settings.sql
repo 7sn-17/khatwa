@@ -159,6 +159,10 @@ begin
 
   select r.id into rid from public.request_member_limit(g, 15,
     'نحتاج إضافة ثلاثة من العائلة للختمة') r;
+  -- Distinct timestamps: the whole script runs in one transaction, so `now()`
+  -- would tie and the "latest request" ordering would be ambiguous.
+  update public.member_limit_requests
+    set created_at = now() - interval '20 minutes' where id = rid;
   select count(*) into n from public.member_limit_requests where id = rid
     and reason = 'نحتاج إضافة ثلاثة من العائلة للختمة';
   insert into t_check (name, ok, detail)
@@ -223,6 +227,35 @@ begin
   insert into t_check (name, ok, detail)
   values ('the overview knows a plain member is not the admin', not isadm,
           'is_admin=' || isadm);
+
+  -- A rejection is an answer too, and it must carry a reason.
+  perform set_config(
+    'request.jwt.claims',
+    json_build_object('sub',ua,'role','authenticated')::text, true);
+  select r.id into rid from public.request_member_limit(g, 20,
+    'نحتاج مساحة أكبر للأقارب القادمين') r;
+  perform set_config(
+    'request.jwt.claims',
+    json_build_object('sub',ud,'role','authenticated')::text, true);
+  begin
+    perform public.review_member_limit_request(rid, 'rejected');
+    msg := 'allowed';
+  exception when others then msg := sqlerrm; end;
+  insert into t_check (name, ok, detail)
+  values ('a rejection without a reason is refused',
+          msg = 'reason_required', 'raised=' || msg);
+
+  perform public.review_member_limit_request(rid, 'rejected', null,
+    'الحد الأقصى في الوقت الحالي لا يسمح');
+  perform set_config(
+    'request.jwt.claims',
+    json_build_object('sub',ua,'role','authenticated')::text, true);
+  select x.status, x.message into st, msg
+  from public.my_member_limit_request(g) x;
+  insert into t_check (name, ok, detail)
+  values ('a rejection stores the reason the admins read',
+          st = 'rejected' and msg = 'الحد الأقصى في الوقت الحالي لا يسمح',
+          'status=' || st || ' reason=' || coalesce(msg, '-'));
 
   perform public.join_group_core(g, ue);
   perform set_config(

@@ -403,11 +403,11 @@ releases (the 1.2.0+27 baseline, now 1.2.2+29). Stage B starts below.
 
 ### B.3 Public groups, reports, bans, join approval
 
-- [ ] Create the repository + provider: `public_groups_list`, `join_public_group`, `set_join_policy`, `group_join_requests`, `approve_join_request`, `reject_join_request`, `cancel_join_request`, `my_join_requests`, `report_member`, `group_reports`, `review_report`, `admin_reports`, `kick_member`, `ban_member`, `unban_member`, `admin_ban_user`, `admin_ban_ip`, `my_app_admin`.
+- [ ] Create the repository + provider: `public_groups_list`, `join_public_group`, `set_join_policy`, `group_join_requests`, `approve_join_request`, `reject_join_request`, `cancel_join_request`, `my_join_requests`, `report_member`, `group_reports`, `review_report`, `kick_member`, `ban_member`, `unban_member`, `admin_ban_user`, `admin_ban_ip`, `my_app_admin`.
 - [ ] Wire public-groups discovery: real cards with member counts, full flag, is-member flag, join button; public/private conversion works without members leaving.
 - [ ] Wire join approval: pending-request list for the admin (approve / reject), "waiting for moderator" state for the requester, cancel request.
-- [ ] Wire reporting: report form (reason dropdown with 9 reasons + "أخرى" last, details optional except for "أخرى", no name field), one report per person per day; admin review / escalate; group admin kick vs ban (banned member cannot return with the same code or the public list).
-- [ ] Wire the Supervision tab: reports list, join requests, member management.
+- [x] Wire reporting: report form (reason dropdown with 9 reasons + "أخرى" last, details optional except for "أخرى", no name field), one report per person per day; the group admin reviews and acts (kick vs ban — a banned member cannot return with the same code or from the public list). **No escalation:** a report stays inside its group.
+- [x] Wire the Supervision tab: reports list, join requests, member management.
 
 ### Exit Criteria for B.3
 
@@ -429,21 +429,30 @@ releases (the 1.2.0+27 baseline, now 1.2.2+29). Stage B starts below.
 - [ ] Build the certificate drawing (shareable image) from the existing certificate payload (group, number, date range, pages per day, every reader including members who left).
 - [ ] Remove the demo layer entirely: `lib/ui/placeholder/placeholder_data.dart` and `lib/logic/demo/demo_state.dart`. No code may import them.
 
-- [ ] Admin settings: every tab real (name, pages, privacy, members, supervision, support).
-  > **Started 2026-12-10.** Real now: the screen opens with
-  > `group_admin_overview` (settings, counts, my limit request) and saves with
-  > one `update_group`; the member cap is 2–10 with the reason-required
-  > request above it; the wird send time is gone and the two per-group
-  > reminders are enforced where they are enqueued; the roster, join requests
-  > and reports are the server's, with accept/reject, kick, transfer admin,
-  > dismiss/remove/ban/escalate; the invite code is minted by the server.
-  > **Removed rather than faked:** the report «تحذير» action and the group
-  > announcement — the app has no server-side channel for either, and adding
-  > one needs a `send-notifications` type plus a function deploy that this
-  > change cannot verify.
-  > **Still to do:** the Support tab UI (server, RPCs and providers are in and
-  > verified), and the group screen's member-report form still files into the
-  > old demo store instead of `report_member`.
+- [ ] Admin settings: every tab real (name, pages, privacy, members, supervision).
+  > **Done 2026-12-10.** The screen opens with `group_admin_overview` (settings,
+  > counts, my limit request, and the decision once it exists) and saves with one
+  > `update_group`; the member cap is 2–10 with the reason-required request above
+  > it; the wird send time is gone and the two per-group reminders are enforced
+  > where they are enqueued; the roster, join requests and reports are the
+  > server's, with accept/reject, kick, transfer admin, and dismiss/remove/ban;
+  > the invite code is minted by the server; the group screen's report form calls
+  > `report_member` for real.
+  > **Removed rather than faked:** the report «تحذير» action (it needs a member
+  > push, i.e. a `send-notifications` type — the same blocker as before; the
+  > function itself now deploys and carries the two member-limit kinds, so a
+  > warning kind is a small follow-up) and the group announcement (same reason).
+  > **Removed outright:** the Support feature (two tables, eight functions, the
+  > tab, the providers, the models and the l10n) and report escalation — a report
+  > stays inside its group. This is a cost reduction, not a hidden feature.
+  > **App admin:** an in-app panel (`lib/ui/screens/app_admin/`) exists for
+  > `is_app_admin`, gated on the server flag, showing only member-limit requests —
+  > the app admin types the exact final cap (it may differ from the request) plus
+  > an optional note, or rejects with a **required** reason. Approving moves
+  > `groups.max_members` at once and notifies **the group's admins only**;
+  > a rejection notifies them with the reason. Members are never told either way.
+  > Verified live: 21 + 9 checks, plus the end-to-end join test (10/10 refused →
+  > approve 15 → the same join succeeds and the group reads 11/15).
 
 ### Exit Criteria for Stage B
 
@@ -517,7 +526,7 @@ releases (the 1.2.0+27 baseline, now 1.2.2+29). Stage B starts below.
 - [ ] Edit a group: change name, picture, pages per day, privacy, join policy. Open / change a group as the admin.
 - [ ] Per-group member-limit override: default stays 10, never remove the limit entirely. The admin can raise the limit for one group (e.g. a public group or a teacher's group with students). `public_groups_list.is_full` must read the per-group limit, not a hardcoded 10.
 - [ ] Fan-out rule for raised limits — up to 20 members: notifications as-is; 21–50 members: turn off FCM friend-finished for that group (Realtime / digest only); over 50 members: also turn off FCM friend-bid, ranking from the precomputed table only.
-- [ ] Handle support reports sent by group admins: admin report queue, open a report, see the reported member / group / reason / details, take action (warn / kick / ban account / ban IP), mark resolved.
+- [ ] Handle reports sent by group admins: there is no report queue — a report stays inside its group (decided 2026-12-10). The app admin's only group-facing queue is member-limit requests, which is built (see the Stage D note).
 - [ ] Ban accounts and IPs: `admin_ban_user`, `admin_ban_ip`, unban, and verify a banned account / IP cannot join or log in.
 - [ ] App statistics: users, groups, pages read, usage (the six metrics), daily / weekly / monthly. From the `admin_stats` rollup only.
 - [ ] Run a real `pg_dump` / restore check (`tool/backup_db.sh` + `restore_check.sh`).

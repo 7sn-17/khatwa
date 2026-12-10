@@ -4,7 +4,6 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:khatwa/core/constants/app_constants.dart';
 import 'package:khatwa/core/errors/group_exception.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
@@ -17,7 +16,6 @@ import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 // ===========================================================================
 // Admin Group Settings — admin ONLY. Faithful to the HTML prototype
@@ -100,16 +98,14 @@ class _JoinRequest {
 /// the admin sees all of it and acts on it. A report does not
 /// auto-delete, and the admin can ban the member from the group —
 /// a banned member cannot return with the same code or from the
-/// public list. The admin can also send the report to app support,
-/// because it may lead to banning the user from the WHOLE app.
+/// public list. A report stays inside its group: nothing here hands it to
+/// the app admin.
 ///
 /// Action rules (see the handlers): ignore deletes the report from
 /// the pending list with no confirmation (that IS the delete);
 /// warn / remove / ban ask in a centred square confirmation, then
-/// a success overlay, and the report leaves the pending list; send
-/// to support keeps the report in the list with a sent badge and
-/// hides its send button. A report already acted on cannot be acted
-/// on again (double-action guard).
+/// a success overlay, and the report leaves the pending list. A report
+/// already acted on cannot be acted on again (double-action guard).
 enum _FxTone { ok, gold, danger }
 
 /// What a group admin may set themselves: the server refuses anything above
@@ -179,9 +175,13 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
   bool _saving = false;
 
   /// The caller's latest member-limit request for this group, as the server
-  /// reported it: the status and the number asked for. Null when none exists.
+  /// reported it: the status, the number asked for, and — once the app admin
+  /// has answered — the number actually granted and, on a refusal, the reason.
+  /// Null when no request exists.
   String? _limitStatus;
   int? _limitRequested;
+  int? _limitApproved;
+  String? _limitReason;
   late String _inviteCode = widget.group.inviteCode;
 
   // --- the server's lists, read when their tab is open ---
@@ -319,6 +319,8 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
     setState(() {
       _limitStatus = 'pending';
       _limitRequested = requested;
+      _limitApproved = null;
+      _limitReason = null;
     });
     _showFx(
       icon: LucideIcons.send,
@@ -685,12 +687,6 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
   // then a success overlay; the member leaves the group (a banned
   // member can never return with the same code or from the public
   // list) and the report leaves the pending list.
-  // إرسال إلى الدعم (send to support): centred square confirmation,
-  // then a success overlay; the report STAYS in the list with an
-  // "أُرسل إلى الدعم" badge (escalated, not pending) and its send
-  // button hides, so it cannot be sent twice. The other actions stay
-  // available, so the admin can still warn / remove / ban / ignore
-  // (delete) it after sending.
   // Double-action guard: every handler first checks the report is
   // still pending — a report that already left the list cannot be
   // acted on again, and the check runs again after any confirmation
@@ -798,63 +794,6 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
       title: l10n.adminTitleAzylAladw,
       sub: l10n.adminSubLmYadFy(report.reported, _nameController.text.trim()),
       tone: _FxTone.danger,
-    );
-  }
-
-  /// Escalates a report: the server marks it `escalated` (and notifies the app
-  /// admins), then a support ticket carries the context so support can answer
-  /// with the whole story.
-  Future<void> _sendReportToSupport(GroupReport report) async {
-    final confirmed = await _showConfirm(
-      title: l10n.adminLabelArsalAlaAldam,
-      message: l10n.adminMessageSyslAlblaghLldam,
-      confirmLabel: l10n.adminLabelArsalAlaAldam,
-      primary: true,
-    );
-    if (confirmed != true || !mounted) return;
-    try {
-      await ref
-          .read(groupRepositoryProvider)
-          .reviewReport(report.id, 'escalated');
-      await ref
-          .read(supportRepositoryProvider)
-          .createTicket(
-            groupId: widget.group.id,
-            subject: l10n.adminSupportReportSubject(report.reported),
-            body: l10n.adminSupportReportBody(
-              report.reason,
-              report.details,
-              _nameController.text.trim(),
-            ),
-          );
-    } on GroupException catch (error) {
-      if (!mounted) return;
-      KhatwaToast.show(
-        context,
-        title: _groupErrorMessage(l10n, error.error),
-        type: ToastType.error,
-      );
-      return;
-    } on Object {
-      if (!mounted) return;
-      KhatwaToast.show(
-        context,
-        title: l10n.errorGeneric,
-        type: ToastType.error,
-      );
-      return;
-    }
-    if (!mounted) return;
-    ref
-      ..invalidate(adminReportsProvider(widget.group.id))
-      ..invalidate(adminOverviewProvider(widget.group.id))
-      ..invalidate(supportTicketsProvider)
-      ..invalidate(unreadSupportProvider);
-    _showFx(
-      icon: LucideIcons.send,
-      title: l10n.adminTitleArsalAlblaghLldam,
-      sub: l10n.adminSubWslAlblaghFryqAldam(report.reported),
-      tone: _FxTone.ok,
     );
   }
 
@@ -1135,6 +1074,8 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
           _isAdmin = overview.isAdmin;
           _limitStatus = overview.limitRequestStatus;
           _limitRequested = overview.limitRequested;
+          _limitApproved = overview.limitApproved;
+          _limitReason = overview.limitMessage;
         });
       });
     }
@@ -1208,11 +1149,6 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
                         delegate: _GsTabsHeader(
                           tab: _tab,
                           requestCount: _readOnly ? 0 : _requests.length,
-                          // The badge is the server's count; when it cannot be
-                          // read there is no badge, never a 0.
-                          supportUnread: _readOnly
-                              ? 0
-                              : ref.watch(unreadSupportProvider).value ?? 0,
                           isMember: _readOnly,
                           onTab: _setTab,
                         ),
@@ -1534,10 +1470,8 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
       case 2:
         return _buildMembersTab(l10n);
       case 3:
-        return _buildSupervisionTab(l10n);
-      case 4:
       default:
-        return _buildSupportTab(l10n);
+        return _buildSupervisionTab(l10n);
     }
   }
 
@@ -1822,9 +1756,23 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
                   }),
                 ),
                 const SizedBox(height: 10),
-                // Above ten is the app admin's decision, so the screen asks for
-                // it in writing instead of letting the stepper pretend.
-                if (_limitStatus == null || _limitStatus == 'rejected')
+                // The server's answer, said plainly: pending, the granted
+                // number, or the refusal and its reason.
+                if (_limitStatus != null)
+                  _LimitRequestNote(
+                    status: _limitStatus!,
+                    limit:
+                        _limitApproved ??
+                        _limitRequested ??
+                        kSelfServeMemberCap + 1,
+                    reason: _limitReason,
+                  ),
+                // Above ten is the app admin's decision, so the screen asks
+                // for it in writing instead of letting the stepper pretend.
+                // After a refusal the admin can ask again.
+                if (_limitStatus == null ||
+                    _limitStatus == 'rejected') ...<Widget>[
+                  const SizedBox(height: 10),
                   Align(
                     alignment: AlignmentDirectional.centerStart,
                     child: _GsSoftButton(
@@ -1832,12 +1780,8 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
                       icon: LucideIcons.send,
                       onPressed: _openLimitRequest,
                     ),
-                  )
-                else
-                  _LimitRequestNote(
-                    status: _limitStatus!,
-                    limit: _limitRequested ?? kSelfServeMemberCap + 1,
                   ),
+                ],
               ],
             ),
           ),
@@ -2157,114 +2101,6 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
   }
 
   // ---------------------------------------------------------------------------
-  // Tab 4 — Support: one-way tickets, replied to by the platform admin.
-  // Reads: the list on tab open, one ticket when it is opened. No Realtime,
-  // no polling, and no member reply — a conversation continues off the app.
-  // ---------------------------------------------------------------------------
-
-  Widget _buildSupportTab(AppLocalizations l10n) {
-    final async = ref.watch(supportTicketsProvider);
-    final tickets = async.value ?? const [];
-    final failed = async.hasError && !async.hasValue;
-    return Column(
-      children: <Widget>[
-        _GsSection(
-          icon: LucideIcons.megaphone,
-          title: l10n.adminSupportTitle,
-          hint: l10n.adminSupportHint,
-          child: Column(
-            children: <Widget>[
-              if (failed)
-                _GsEmptyState(
-                  icon: LucideIcons.circleAlert,
-                  text: l10n.notifLoadFailed,
-                )
-              else if (!async.hasValue)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 28),
-                  child: Center(
-                    child: KhatwaSpinner(color: KhatwaColors.emerald, size: 20),
-                  ),
-                )
-              else if (tickets.isEmpty)
-                _GsEmptyState(
-                  icon: LucideIcons.megaphone,
-                  text: l10n.adminSupportEmpty,
-                )
-              else
-                for (int i = 0; i < tickets.length; i++)
-                  _SupportTicketCard(
-                    subject: tickets[i].subject,
-                    time: uiRelativeTime(
-                      tickets[i].minutesAgo,
-                      tickets[i].dayOffset,
-                      l10n,
-                    ),
-                    preview: tickets[i].hasReply
-                        ? tickets[i].lastReplyPreview ?? ''
-                        : '',
-                    unread: tickets[i].unread,
-                    last: i == tickets.length - 1,
-                    onTap: () => _openSupportTicket(tickets[i].id),
-                  ),
-            ],
-          ),
-        ),
-        _GsSection(
-          icon: LucideIcons.send,
-          title: l10n.adminSupportNewTicket,
-          hint: l10n.adminSupportSentSub,
-          child: Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: _GsSoftButton(
-              label: l10n.adminSupportNewTicket,
-              icon: LucideIcons.plus,
-              onPressed: () => unawaited(_openSupportCompose()),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  /// Opens a ticket's read-only detail; opening it marks its replies read.
-  Future<void> _openSupportTicket(String ticketId) async {
-    await showKhatwaModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-      ),
-      builder: (_) => _SupportDetailSheet(ticketId: ticketId),
-    );
-  }
-
-  /// Opens a new ticket: subject + body, both required, one real write.
-  Future<void> _openSupportCompose() async {
-    final created = await showKhatwaModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-      ),
-      builder: (_) => _SupportComposeSheet(groupId: widget.group.id),
-    );
-    if (created != true || !mounted) return;
-    ref
-      ..invalidate(supportTicketsProvider)
-      ..invalidate(unreadSupportProvider);
-    final l10n = AppLocalizations.of(context);
-    _showFx(
-      icon: LucideIcons.send,
-      title: l10n.adminSupportSent,
-      sub: l10n.adminSupportSentSub,
-      tone: _FxTone.ok,
-    );
-  }
-
-  // ---------------------------------------------------------------------------
   // Tab 3 — Supervision: reports + transfer admin + delete group (danger zone).
   // Member mode: the leave-group section instead (HTML `.member-only`).
   // ---------------------------------------------------------------------------
@@ -2315,8 +2151,6 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
                         onDismiss: () => _dismissReport(_reports[i]),
                         onRemove: () => _removeReported(_reports[i]),
                         onBan: () => _banReported(_reports[i]),
-                        onSendToSupport: () =>
-                            _sendReportToSupport(_reports[i]),
                       ),
                   ],
                 ),
@@ -2421,16 +2255,12 @@ class _GsTabsHeader extends SliverPersistentHeaderDelegate {
   _GsTabsHeader({
     required this.tab,
     required this.requestCount,
-    required this.supportUnread,
     required this.isMember,
     required this.onTab,
   });
 
   final int tab;
   final int requestCount;
-
-  /// Unread support replies: the Support tab badge, from the server.
-  final int supportUnread;
 
   /// Member mode: the fourth tab reads "المغادرة" (HTML `gsAdminTab`).
   final bool isMember;
@@ -2457,8 +2287,6 @@ class _GsTabsHeader extends SliverPersistentHeaderDelegate {
       l10n.wird,
       l10n.members,
       if (isMember) l10n.adminAlmghadra else l10n.supervision,
-      // Support is the group admin's channel; member mode keeps four tabs.
-      if (!isMember) l10n.adminSupportTitle,
     ];
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
@@ -2492,8 +2320,6 @@ class _GsTabsHeader extends SliverPersistentHeaderDelegate {
                       active: tab == i,
                       badge: i == 2 && requestCount > 0
                           ? '$requestCount'
-                          : i == 4 && supportUnread > 0
-                          ? '$supportUnread'
                           : null,
                       onTap: () => onTab(i),
                     ),
@@ -2510,7 +2336,6 @@ class _GsTabsHeader extends SliverPersistentHeaderDelegate {
   bool shouldRebuild(_GsTabsHeader oldDelegate) {
     return tab != oldDelegate.tab ||
         requestCount != oldDelegate.requestCount ||
-        supportUnread != oldDelegate.supportUnread ||
         isMember != oldDelegate.isMember;
   }
 }
@@ -3506,11 +3331,9 @@ class _RequestRow extends StatelessWidget {
 }
 
 /// Report row: reported member + reporter + reason + details + time,
-/// then the admin's actions — dismiss, warn, remove, ban, and send
-/// the report to app support (it may lead to banning the user from
-/// the whole app, not just the group). Dismiss acts at once (toast);
-/// warn / remove / ban / send-to-support go through the centred
-/// square confirmation in the caller, then a success overlay.
+/// then the admin's actions — dismiss, remove and ban. Dismiss acts at
+/// once (toast); remove and ban go through the centred square
+/// confirmation in the caller, then a success overlay.
 class _ReportRow extends StatelessWidget {
   const _ReportRow({
     required this.report,
@@ -3518,7 +3341,6 @@ class _ReportRow extends StatelessWidget {
     required this.onDismiss,
     required this.onRemove,
     required this.onBan,
-    required this.onSendToSupport,
   });
 
   final GroupReport report;
@@ -3526,13 +3348,11 @@ class _ReportRow extends StatelessWidget {
   final VoidCallback onDismiss;
   final VoidCallback onRemove;
   final VoidCallback onBan;
-  final VoidCallback onSendToSupport;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final pri = isDark ? KhatwaColors.emeraldDark : KhatwaColors.emerald;
     final soft = isDark ? KhatwaColors.darkSoft : KhatwaColors.lightSoft;
     final ink = isDark ? KhatwaColors.darkInk : KhatwaColors.lightInk;
     final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
@@ -3600,35 +3420,6 @@ class _ReportRow extends StatelessWidget {
                   ),
                 ),
               ),
-              if (report.sentToSupport) ...<Widget>[
-                const SizedBox(width: 6),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: soft,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      Icon(LucideIcons.send, size: 11, color: pri),
-                      const SizedBox(width: 4),
-                      Text(
-                        l10n.adminArslAlaAldam,
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w800,
-                          color: pri,
-                          fontFamily: AppTheme.fontFamily,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
             ],
           ),
           const SizedBox(height: 8),
@@ -3679,24 +3470,6 @@ class _ReportRow extends StatelessWidget {
               ),
             ],
           ),
-          // Send the report to app support: the report may lead to
-          // banning the user from the whole app, not just the group.
-          // Hidden once already sent (the badge above shows it) —
-          // the other actions stay available, so the admin can still
-          // warn / remove / ban / ignore (delete) a sent report.
-          if (!report.sentToSupport) ...<Widget>[
-            const SizedBox(height: 7),
-            SizedBox(
-              width: double.infinity,
-              child: _ReportActionButton(
-                label: l10n.adminLabelArsalAlaAldam,
-                icon: LucideIcons.send,
-                color: pri,
-                background: soft,
-                onTap: onSendToSupport,
-              ),
-            ),
-          ],
         ],
       ),
     );
@@ -4869,30 +4642,46 @@ class _RingPainter extends CustomPainter {
 
 /// The state of the caller's own member-limit request, said plainly.
 ///
-/// It reads the server's status (the overview carries it), so a pending request
-/// is visible instead of looking as if it was never sent.
+/// It reads the server's status and words (the overview carries them), so a
+/// pending request is visible, an approval shows the number that was really
+/// granted, and a refusal shows the app admin's reason — never a guess.
 class _LimitRequestNote extends StatelessWidget {
-  const _LimitRequestNote({required this.status, required this.limit});
+  const _LimitRequestNote({
+    required this.status,
+    required this.limit,
+    this.reason,
+  });
 
   final String status;
+
+  /// The granted number on an approval, or the one asked for while pending.
   final int limit;
+
+  /// The app admin's refusal reason, on a rejection.
+  final String? reason;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final soft = isDark ? KhatwaColors.darkSoft : KhatwaColors.lightSoft;
-    final (IconData icon, String text, Color fg) = status == 'approved'
-        ? (
-            LucideIcons.circleCheck,
-            l10n.adminLimitRequestApproved(limit),
-            isDark ? KhatwaColors.emeraldDark : KhatwaColors.emerald,
-          )
-        : (
-            LucideIcons.clock,
-            l10n.adminLimitRequestPending(limit),
-            isDark ? KhatwaColors.goldTextDark : KhatwaColors.goldText,
-          );
+    final (IconData icon, String text, Color fg) = switch (status) {
+      'approved' => (
+        LucideIcons.circleCheck,
+        l10n.adminLimitRequestApproved(limit),
+        isDark ? KhatwaColors.emeraldDark : KhatwaColors.emerald,
+      ),
+      'rejected' => (
+        LucideIcons.x,
+        l10n.adminLimitRequestRejected(reason ?? ''),
+        isDark ? const Color(0xFFE08A82) : KhatwaColors.danger,
+      ),
+      _ => (
+        LucideIcons.clock,
+        l10n.adminLimitRequestPending(limit),
+        isDark ? KhatwaColors.goldTextDark : KhatwaColors.goldText,
+      ),
+    };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
@@ -5141,575 +4930,6 @@ class _LimitRequestSheetState extends ConsumerState<_LimitRequestSheet> {
                   : l10n.adminLimitRequestSend,
               icon: LucideIcons.send,
               onPressed: _canSubmit ? () => unawaited(_submit()) : null,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// One support ticket in the Support tab: subject, the last reply's preview (or
-/// «بانتظار الرد»), the server's «how long ago», and an unread dot.
-class _SupportTicketCard extends StatelessWidget {
-  const _SupportTicketCard({
-    required this.subject,
-    required this.time,
-    required this.preview,
-    required this.unread,
-    required this.last,
-    required this.onTap,
-  });
-
-  final String subject;
-  final String time;
-  final String preview;
-  final bool unread;
-  final bool last;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final ink = isDark ? KhatwaColors.darkInk : KhatwaColors.lightInk;
-    final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
-    final line = isDark ? KhatwaColors.darkLine : KhatwaColors.lightLine;
-    final soft = isDark ? KhatwaColors.darkSoft : KhatwaColors.lightSoft;
-    final pri = isDark ? KhatwaColors.emeraldDark : KhatwaColors.emerald;
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          padding: EdgeInsets.fromLTRB(0, 12, 0, last ? 2 : 12),
-          decoration: BoxDecoration(
-            border: last ? null : Border(bottom: BorderSide(color: line)),
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: soft,
-                  borderRadius: BorderRadius.circular(13),
-                ),
-                alignment: Alignment.center,
-                child: Icon(LucideIcons.megaphone, size: 19, color: pri),
-              ),
-              const SizedBox(width: 11),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      subject,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: unread ? FontWeight.w800 : FontWeight.w700,
-                        color: ink,
-                        fontFamily: AppTheme.fontFamily,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      preview.isEmpty ? l10n.adminSupportWaiting : preview,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: muted,
-                        fontFamily: AppTheme.fontFamily,
-                      ),
-                    ),
-                    const SizedBox(height: 5),
-                    Row(
-                      children: <Widget>[
-                        Icon(LucideIcons.clock, size: 12, color: muted),
-                        const SizedBox(width: 4),
-                        Text(
-                          time,
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            color: muted,
-                            fontFamily: AppTheme.fontFamily,
-                          ),
-                        ),
-                        if (preview.isEmpty) ...<Widget>[
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: soft,
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Text(
-                              l10n.adminSupportWaiting,
-                              style: TextStyle(
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w700,
-                                color: pri,
-                                fontFamily: AppTheme.fontFamily,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              if (unread) ...<Widget>[
-                const SizedBox(width: 8),
-                Container(
-                  width: 9,
-                  height: 9,
-                  margin: const EdgeInsets.only(top: 6),
-                  decoration: const BoxDecoration(
-                    color: KhatwaColors.danger,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// A ticket's read-only detail: what was asked, what support answered, and the
-/// two external channels. Opening it marks the replies read for real.
-class _SupportDetailSheet extends ConsumerStatefulWidget {
-  const _SupportDetailSheet({required this.ticketId});
-
-  final String ticketId;
-
-  @override
-  ConsumerState<_SupportDetailSheet> createState() =>
-      _SupportDetailSheetState();
-}
-
-class _SupportDetailSheetState extends ConsumerState<_SupportDetailSheet> {
-  bool _markFailed = false;
-
-  @override
-  void initState() {
-    super.initState();
-    // Reading is opening: the server marks the replies read, so the tab badge
-    // clears for everyone the next time it is read.
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      try {
-        await ref.read(supportRepositoryProvider).markRead(widget.ticketId);
-        ref
-          ..invalidate(unreadSupportProvider)
-          ..invalidate(supportTicketsProvider);
-      } on Object {
-        if (mounted) setState(() => _markFailed = true);
-      }
-    });
-  }
-
-  Future<void> _open(String url) async {
-    final ok = await launchUrl(
-      Uri.parse(url),
-      mode: LaunchMode.externalApplication,
-    );
-    if (!ok && mounted) {
-      KhatwaToast.show(
-        context,
-        title: AppLocalizations.of(context).adminSupportOpenFailed,
-        type: ToastType.error,
-      );
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final card = isDark ? KhatwaColors.darkCard : KhatwaColors.lightCard;
-    final line = isDark ? KhatwaColors.darkLine : KhatwaColors.lightLine;
-    final soft = isDark ? KhatwaColors.darkSoft : KhatwaColors.lightSoft;
-    final ink = isDark ? KhatwaColors.darkInk : KhatwaColors.lightInk;
-    final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
-    final pri = isDark ? KhatwaColors.emeraldDark : KhatwaColors.emerald;
-    final async = ref.watch(supportTicketProvider(widget.ticketId));
-    final detail = async.value;
-    return SafeArea(
-      top: false,
-      child: Container(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.sizeOf(context).height * 0.86,
-        ),
-        decoration: BoxDecoration(
-          color: card,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
-        ),
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              Center(
-                child: Container(
-                  width: 44,
-                  height: 5,
-                  decoration: BoxDecoration(
-                    color: line,
-                    borderRadius: BorderRadius.circular(99),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              if (async.hasError && !async.hasValue)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 28),
-                  child: Center(
-                    child: Text(
-                      l10n.adminSupportDetailFailed,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        height: 1.8,
-                        color: muted,
-                        fontFamily: AppTheme.fontFamily,
-                      ),
-                    ),
-                  ),
-                )
-              else if (detail == null)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 28),
-                  child: Center(child: KhatwaSpinner(color: pri)),
-                )
-              else ...<Widget>[
-                Text(
-                  detail.subject,
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    color: ink,
-                    fontFamily: AppTheme.fontFamily,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  l10n.adminSupportYourRequest,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                    color: muted,
-                    fontFamily: AppTheme.fontFamily,
-                  ),
-                ),
-                const SizedBox(height: 5),
-                Container(
-                  padding: const EdgeInsets.all(13),
-                  decoration: BoxDecoration(
-                    color: soft,
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Text(
-                    detail.body,
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      height: 1.8,
-                      color: ink,
-                      fontFamily: AppTheme.fontFamily,
-                    ),
-                  ),
-                ),
-                if (detail.replies.isNotEmpty) ...<Widget>[
-                  const SizedBox(height: 14),
-                  Text(
-                    l10n.adminSupportRepliesTitle,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w800,
-                      color: muted,
-                      fontFamily: AppTheme.fontFamily,
-                    ),
-                  ),
-                  for (final reply in detail.replies)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Container(
-                        padding: const EdgeInsets.all(13),
-                        decoration: BoxDecoration(
-                          border: Border.all(color: line),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: Text(
-                          reply.body,
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            height: 1.8,
-                            color: ink,
-                            fontFamily: AppTheme.fontFamily,
-                          ),
-                        ),
-                      ),
-                    ),
-                ] else ...<Widget>[
-                  const SizedBox(height: 12),
-                  Text(
-                    l10n.adminSupportWaiting,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: muted,
-                      fontFamily: AppTheme.fontFamily,
-                    ),
-                  ),
-                ],
-                if (_markFailed) ...<Widget>[
-                  const SizedBox(height: 10),
-                  Text(
-                    l10n.adminSupportReadFailed,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: muted,
-                      fontFamily: AppTheme.fontFamily,
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 18),
-                // Not a chat: continuing the conversation leaves the app.
-                _GsSoftButton(
-                  label: l10n.adminSupportWhatsapp,
-                  icon: LucideIcons.send,
-                  onPressed: () => unawaited(_open(AppConstants.whatsappUrl)),
-                ),
-                const SizedBox(height: 8),
-                _GsSoftButton(
-                  label: l10n.adminSupportTelegram,
-                  icon: LucideIcons.send,
-                  onPressed: () => unawaited(_open(AppConstants.telegramUrl)),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Opening a new ticket: a subject, a body, one real write. The button enables
-/// only when both are filled (the server requires both) and counts while it
-/// waits; a refusal stays here with the text kept.
-class _SupportComposeSheet extends ConsumerStatefulWidget {
-  const _SupportComposeSheet({required this.groupId});
-
-  final String groupId;
-
-  @override
-  ConsumerState<_SupportComposeSheet> createState() =>
-      _SupportComposeSheetState();
-}
-
-class _SupportComposeSheetState extends ConsumerState<_SupportComposeSheet> {
-  final TextEditingController _subject = TextEditingController();
-  final TextEditingController _body = TextEditingController();
-  bool _busy = false;
-  String? _error;
-
-  AppLocalizations get l10n => AppLocalizations.of(context);
-
-  bool get _canSubmit =>
-      !_busy &&
-      _subject.text.trim().length >= 3 &&
-      _body.text.trim().length >= 3;
-
-  @override
-  void initState() {
-    super.initState();
-    _subject.addListener(() => setState(() {}));
-    _body.addListener(() => setState(() {}));
-  }
-
-  @override
-  void dispose() {
-    _subject.dispose();
-    _body.dispose();
-    super.dispose();
-  }
-
-  Future<void> _submit() async {
-    if (!_canSubmit) return;
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    try {
-      await ref
-          .read(supportRepositoryProvider)
-          .createTicket(
-            groupId: widget.groupId,
-            subject: _subject.text.trim(),
-            body: _body.text.trim(),
-          );
-    } on Object {
-      if (!mounted) return;
-      setState(() {
-        _busy = false;
-        _error = l10n.errorGeneric;
-      });
-      return;
-    }
-    if (!mounted) return;
-    Navigator.of(context).pop(true);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final card = isDark ? KhatwaColors.darkCard : KhatwaColors.lightCard;
-    final line = isDark ? KhatwaColors.darkLine : KhatwaColors.lightLine;
-    final bg = isDark
-        ? KhatwaColors.darkBackground
-        : KhatwaColors.lightBackground;
-    final ink = isDark ? KhatwaColors.darkInk : KhatwaColors.lightInk;
-    final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
-    final pri = isDark ? KhatwaColors.emeraldDark : KhatwaColors.emerald;
-    InputDecoration decoration(String hint) => InputDecoration(
-      hintText: hint,
-      counterText: '',
-      filled: true,
-      fillColor: bg,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: line),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: pri, width: 1.6),
-      ),
-    );
-    return SafeArea(
-      child: Container(
-        decoration: BoxDecoration(
-          color: card,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
-        ),
-        padding: EdgeInsets.only(
-          left: 20,
-          right: 20,
-          top: 12,
-          bottom: 20 + MediaQuery.viewInsetsOf(context).bottom,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            Center(
-              child: Container(
-                width: 44,
-                height: 5,
-                decoration: BoxDecoration(
-                  color: line,
-                  borderRadius: BorderRadius.circular(99),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              l10n.adminSupportComposeTitle,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 19,
-                fontWeight: FontWeight.w700,
-                color: ink,
-                fontFamily: AppTheme.fontFamily,
-              ),
-            ),
-            const SizedBox(height: 14),
-            Text(
-              l10n.adminSupportSubject,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: ink,
-                fontFamily: AppTheme.fontFamily,
-              ),
-            ),
-            const SizedBox(height: 7),
-            TextField(
-              controller: _subject,
-              maxLength: 120,
-              enabled: !_busy,
-              style: TextStyle(
-                fontSize: 14,
-                color: ink,
-                fontFamily: AppTheme.fontFamily,
-              ),
-              decoration: decoration(l10n.adminSupportSubjectHint),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              l10n.adminSupportBody,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: ink,
-                fontFamily: AppTheme.fontFamily,
-              ),
-            ),
-            const SizedBox(height: 7),
-            TextField(
-              controller: _body,
-              maxLines: 4,
-              maxLength: 2000,
-              enabled: !_busy,
-              style: TextStyle(
-                fontSize: 14,
-                color: ink,
-                fontFamily: AppTheme.fontFamily,
-              ),
-              decoration: decoration(l10n.adminSupportBodyHint),
-            ),
-            if (_error != null) ...<Widget>[
-              const SizedBox(height: 8),
-              Text(
-                _error!,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  height: 1.7,
-                  fontWeight: FontWeight.w700,
-                  color: isDark ? const Color(0xFFFCA5A5) : KhatwaColors.danger,
-                  fontFamily: AppTheme.fontFamily,
-                ),
-              ),
-            ],
-            const SizedBox(height: 12),
-            _GsPrimaryButton(
-              label: _busy ? l10n.adminSupportSending : l10n.adminSupportSend,
-              icon: LucideIcons.send,
-              onPressed: _canSubmit ? () => unawaited(_submit()) : null,
-            ),
-            const SizedBox(height: 6),
-            Text(
-              l10n.adminSupportSentSub,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 11.5,
-                height: 1.7,
-                color: muted,
-                fontFamily: AppTheme.fontFamily,
-              ),
             ),
           ],
         ),

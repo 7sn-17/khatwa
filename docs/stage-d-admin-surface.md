@@ -1,0 +1,120 @@
+# Stage D — the admin surface, the app admin, and what was removed
+
+This step closes the admin slice: every Admin Settings tab is the server's, the
+app admin has an in-app panel for member-limit requests, and two features that
+had been built ahead of the UI were **deleted** because they cost the free plan
+without earning their place.
+
+## What was removed (and why it is a cost reduction)
+
+**The whole Support feature.** Two tables (`support_tickets`, `support_replies`),
+eight functions (`create_support_ticket`, `my_support_tickets`, `support_ticket`,
+`mark_support_read`, `my_unread_support_count`, `admin_support_tickets`,
+`admin_reply_support_ticket`, `prune_support`), its three indexes, its RLS and
+grants, its prune, the Admin Settings tab, two repository/model files, five
+providers, a red badge and 25 l10n keys — all gone. It was a second in-app inbox
+with a second unread count; the product decision is that a support conversation
+continues on WhatsApp/Telegram, off the app.
+
+**Report escalation.** `escalated` is out of the `reports.status` check,
+`reports_escalated_idx` is dropped, `review_report` no longer accepts it (and no
+longer lets an app admin from outside the group touch a report), the
+`report_escalated` notification branch is gone, and the app-admin queue
+`admin_reports` is dropped. A report now lives entirely inside its group:
+`report_member` → `group_reports` → `review_report`.
+
+**The stale wird send-time copy** (`adminTghyrWqtArsalAlwrd`, `adminSar`) is out
+of both l10n catalogues — the control was removed earlier, and these were the
+leftovers.
+
+The migration `20261210260000_stage_d_revert_and_limit_review.sql` carries the
+drops for a database that already had them (the tombstones), and the earlier
+migration files were corrected so a fresh install never creates them. The
+nightly job is back to its single bounded statement
+(`prune_group_events(180, 5000)`); `prune_nightly` is gone.
+
+**The only thing that now reaches the app admin from a group is a member-limit
+request.** Nothing else — no tickets, no reports, no announcements.
+
+## What the app admin panel does
+
+`lib/ui/screens/app_admin/app_admin_screen.dart`, plus
+`data/models/admin_limit_request.dart`, `data/repositories/app_admin_repository.dart`
+and `logic/providers/app_admin_provider.dart`.
+
+The entry point is a row on the profile screen drawn only when
+`myAppAdminProvider` (the `my_app_admin` RPC) returns `true` — a **server** fact,
+never local state. When the read fails, no row is drawn.
+
+For each pending request the card shows the group, who asked, the group's current
+cap, the number requested, the written reason, and the server's «how long ago».
+The app admin then:
+
+- types the **final** number to grant (a stepper, 2–50 — it may differ from what
+  was asked) and optionally one note («رسالة لمشرفي المجموعة»), then approves;
+  the button is dead and reads «جارٍ الإرسال…» until the server answers, and a
+  refusal is one clean sentence in place;
+- or rejects, which opens a sheet whose **reason field is required** (the server
+  enforces it too, `reason_required`) and whose submit waits the same way.
+
+`review_member_limit_request(request, status, final_limit, message)` is the only
+write. Approving sets `groups.max_members` to the chosen number in the same
+transaction, so the very next `join_group_core` compares against it — there is no
+cache anywhere in the path.
+
+## Who is told, and who is not
+
+Both outcomes notify **the group's admins only**, resolved by one helper,
+`group_admin_ids(group)`, used by both paths. Members are deliberately never
+notified: they do not know a request was made, and simply see the limit (raised
+or unchanged). Two notification kinds carry it, rendered by `send-notifications`:
+
+| Type | Body |
+|---|---|
+| `member_limit_approved` | the app admin's note, or «تمت زيادة حد أعضاء المجموعة» |
+| `member_limit_request_rejected` | the rejection reason, verbatim |
+
+The granted number and the note (or the refusal reason) are frozen on the request
+(`approved_limit`, `message`) and read back by the group admin through
+`my_member_limit_request(group)` and `group_admin_overview(group)` — the Limits
+tab shows «قيد المراجعة», «تمت الموافقة» with the granted number, or «تم الرفض»
+with the reason, and after a refusal the admin can ask again.
+
+The `send-notifications` function **is deployed** with both kinds (version 9), so
+these notifications are delivered, not merely queued — there is no blocker.
+
+## What each call costs
+
+| Call | When | Cost |
+|---|---|---|
+| `group_admin_overview(group)` | the tab opens | one row (the latest request read once, via a lateral join) |
+| `group_members_list(group)` | Members | ≤50 rows, one join |
+| `group_join_requests(group)` | Members | ≤50 rows + two indexed counts each |
+| `group_reports(group, status)` | Supervision | ≤100 rows, two joins |
+| `update_group(...)` | save | one update, only the fields passed |
+| `request_member_limit(...)` | the request sheet | one insert (one pending per group) |
+| `admin_member_limit_requests(status)` | the app-admin panel | ≤100 rows, two joins, oldest first |
+| `review_member_limit_request(...)` | one decision | one update + one notification per group admin |
+| `my_app_admin()` | the profile screen's row | one boolean |
+
+No Realtime, no polling, no list refetch after a flip: the panel invalidates its
+single queue read after a decision, which is what drops the answered card.
+
+## Verification (live, not assumed)
+
+- `adminLimit`/`reject` end-to-end on the live project — **21 checks, 0 failing**:
+  a full 10/10 group refuses a join; the request without a reason is refused; the
+  queue is refused to a non-app-admin; the app admin sees group, requester, count,
+  reason and server time; approving a chosen number sanitises the note, moves the
+  cap immediately, and queues exactly one notification per group admin and **none**
+  to members; the same join then succeeds and the group reads 11/15; the group
+  fills to the new ceiling and refuses again; an over-long note is refused; a
+  rejection without a reason is refused; a rejection with a reason notifies the
+  admins only, with the reason verbatim, and leaves the cap; the group admin reads
+  the refusal; and a new request is accepted afterwards.
+- The escalation revert — **9 checks, 0 failing**: no support table or function
+  remains, the app-admin queue and the escalation index are gone, `escalated` is
+  not an accepted status, a filed report reaches its group admin, escalating is
+  refused, an app admin from outside the group cannot review it, and the group
+  admin can still dismiss it.
+- `tests/stage_d_admin_settings.sql` was extended with the rejection path.

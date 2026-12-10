@@ -189,6 +189,21 @@ function render(row: PendingRow): { title: string; body: string } {
           d,
         ),
       };
+    case "member_limit_approved":
+      return {
+        title: fill("حد أعضاء «{group}» صار {limit}", d),
+        // The app admin's own words, verbatim, when they wrote them; the
+        // default wording otherwise. Never template-filled: it is plain text.
+        body: typeof d.message === "string" && d.message.length > 0
+          ? d.message
+          : "تمت زيادة حد أعضاء المجموعة",
+      };
+    case "member_limit_request_rejected":
+      return {
+        title: fill("حد أعضاء «{group}» بقي كما هو", d),
+        // The rejection reason, verbatim.
+        body: typeof d.message === "string" ? d.message : "",
+      };
     default:
       return { title: "خطوة", body: "" };
   }

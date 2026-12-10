@@ -3,8 +3,9 @@
 /// It carries every field the settings draft edits, the real member count,
 /// whether the caller really is the group's admin (so member mode is a server
 /// fact, not a demo flag), the two tab counts, and the caller's own
-/// member-limit request. The lists (members, requests, reports, support) stay
-/// separate reads, loaded when their tab opens.
+/// member-limit request and, once it is answered, the number that was granted
+/// and the refusal reason. The lists (members, requests, reports) stay separate
+/// reads, loaded when their tab opens.
 class AdminOverview {
   /// Creates the overview.
   const AdminOverview({
@@ -28,6 +29,8 @@ class AdminOverview {
     required this.openReports,
     this.limitRequestStatus,
     this.limitRequested,
+    this.limitApproved,
+    this.limitMessage,
   });
 
   /// Decodes the single `group_admin_overview` row.
@@ -52,6 +55,8 @@ class AdminOverview {
     openReports: (json['open_reports'] as num?)?.toInt() ?? 0,
     limitRequestStatus: json['limit_request_status'] as String?,
     limitRequested: (json['limit_requested'] as num?)?.toInt(),
+    limitApproved: (json['limit_approved'] as num?)?.toInt(),
+    limitMessage: json['limit_message'] as String?,
   );
 
   final String id;
@@ -81,7 +86,12 @@ class AdminOverview {
   final int joinRequests;
   final int openReports;
 
-  /// The caller's latest member-limit request for this group, if any.
+  /// The caller's latest member-limit request for this group, if any: its
+  /// status, the number asked for, and — once the app admin answered — the
+  /// number actually granted and the refusal reason (the reason is what the
+  /// group's admins read; members are never told).
   final String? limitRequestStatus;
   final int? limitRequested;
+  final int? limitApproved;
+  final String? limitMessage;
 }

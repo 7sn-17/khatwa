@@ -1216,7 +1216,7 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
   /// the preset reasons, but REQUIRED when the reason is "أخرى".
   /// On submit the report (reporter + reported + reason + details
   /// + time) is written by `report_member`, so it reaches the group admin's
-  /// Supervision tab, where it can be dismissed, acted on, or escalated.
+  /// Supervision tab, where it can be dismissed or acted on.
   void _openReportForm(UiMember member) {
     unawaited(
       showKhatwaModalBottomSheet<void>(

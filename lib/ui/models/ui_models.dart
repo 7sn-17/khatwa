@@ -331,9 +331,8 @@ class UiLogEvent {
 /// the admin sees all of it in Admin Settings (Supervision tab)
 /// and acts on it. It does NOT auto-delete, and the admin can ban
 /// the member from the group (a banned member cannot return with
-/// the same code or from the public list). The admin can also send
-/// the report to app support, because it may lead to banning the
-/// user from the WHOLE app, not just the group.
+/// the same code or from the public list). A report stays inside its
+/// group: nothing hands it to the app admin.
 class GroupReport {
   const GroupReport({
     required this.reporter,
@@ -344,7 +343,6 @@ class GroupReport {
     required this.at,
     this.id = '',
     this.reportedId = '',
-    this.sentToSupport = false,
   });
 
   /// The report's id — what the decision is recorded against. Empty only for a
@@ -372,21 +370,31 @@ class GroupReport {
 
   /// e.g. "قبل ساعة".
   final String at;
+}
 
-  /// True once the admin sent this report to app support.
-  final bool sentToSupport;
+/// One member-limit request as the app admin's screen renders it.
+///
+/// The numbers and the words are the server's; [at] is the server's own
+/// «how long ago», so the card never measures time with the phone's clock.
+class UiAdminLimitRequest {
+  /// Creates one queue card.
+  const UiAdminLimitRequest({
+    required this.id,
+    required this.groupName,
+    required this.requester,
+    required this.currentLimit,
+    required this.requestedLimit,
+    required this.reason,
+    required this.at,
+  });
 
-  GroupReport copyWith({bool? sentToSupport}) => GroupReport(
-    id: id,
-    reportedId: reportedId,
-    reporter: reporter,
-    reported: reported,
-    color: color,
-    reason: reason,
-    details: details,
-    at: at,
-    sentToSupport: sentToSupport ?? this.sentToSupport,
-  );
+  final String id;
+  final String groupName;
+  final String requester;
+  final int currentLimit;
+  final int requestedLimit;
+  final String reason;
+  final String at;
 }
 
 /// One notification as the sheet renders it.

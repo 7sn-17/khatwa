@@ -59,7 +59,8 @@ alter table public.notifications_log
       'friend_bid', 'winner', 'group_frozen', 'freeze_available', 'nudge',
       'member_joined', 'member_left', 'member_kicked', 'member_banned',
       'report_received', 'join_requested', 'join_approved', 'join_rejected',
-      'khatmah_approaching', 'khatmah_finished'
+      'khatmah_approaching', 'khatmah_finished', 'member_limit_approved',
+      'member_limit_request_rejected'
     )
   );
 
@@ -465,7 +466,7 @@ $fn$;
 --
 -- `prune_notifications` only marks rows skipped, so the log keeps every
 -- notification ever queued (~2–4 per member per day forever). A 60-day window
--- is plenty for the "what's new" card and for support, and it is the single
+-- is plenty for the "what's new" card, and it is the single
 -- most useful guard the free plan has. Once a day is enough; a marker keeps it
 -- out of the fifteen-minute dispatcher.
 -- ===========================================================================

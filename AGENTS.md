@@ -365,11 +365,22 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
 - **Group size is 10 by default and 50 at the ceiling.** A group admin
   self-serves 2–10 members (`update_group`); anything above 10 is an app-admin
   decision through a `member_limit_request` **with a written reason**
-  (`admin_member_limit_requests` / `review_member_limit_request`). Never raise a
-  group's cap from the client.
-- **Support is one-way.** A member (group admin) opens a ticket; the app admin
-  replies; the member reads and continues on WhatsApp/Telegram. Never add an
-  in-app member reply to a ticket, Realtime for tickets, or polling.
+  (`admin_member_limit_requests` / `review_member_limit_request`). The app admin
+  grants the **exact** number (it may differ from the request) and may add one
+  short note; the write moves `groups.max_members` at once, so the next join
+  compares against it with no cache in between. Never raise a group's cap from
+  the client.
+- **A member-limit decision answers the group's admins only — both ways.** An
+  approval and a rejection each queue one in-app notification per group admin
+  (`group_admin_ids`), and **members are never told**: they do not know a request
+  was made and simply see the limit. A rejection must carry a reason
+  (`reason_required`), and that reason is what the admins read, verbatim.
+- **A report never leaves its group.** `report_member` → `group_reports` →
+  `review_report` (`dismissed` / `reviewed` / `actioned`). There is no
+  escalation status, no app-admin report queue, and no second channel: the ONLY
+  thing that reaches the app admin from a group is a member-limit request. The
+  app-admin panel is gated on the server flag (`my_app_admin`), never on local
+  state, and is one queue read + one write per decision — no Realtime, no polling.
 - **Server `Asia/Damascus` time is the only time authority** (`AppConstants.timeZone`)
   — never the device clock. Exactly two jobs/day: 06:00 (wird) and 00:00
   (streaks/points).

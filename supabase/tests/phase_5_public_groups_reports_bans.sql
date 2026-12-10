@@ -10,7 +10,7 @@
 --
 -- It proves: a public group is discoverable and joinable without a code while a
 -- private one is not; conversion keeps members; a report reaches its group admin
--- with the reason and escalates to the app admin; a group ban survives a code
+-- with the reason; a group ban survives a code
 -- change and blocks the public list while a kick does not; the app-admin account
 -- ban stops creating and joining; ten wrong codes pause entry; and every
 -- membership change is announced.
@@ -200,19 +200,14 @@ begin
   begin
     perform public.review_report(rid, 'escalated');
   exception when others then
-    st := 'ERROR:' || sqlerrm;
+    raised := sqlerrm;
   end;
   execute 'reset role';
   insert into t_check (name, ok, detail)
-  values ('4.2 the group admin sees the reason and escalates it',
-          st = 'اسم مخالف', coalesce(st, '-'));
-
-  select status into st from public.reports where id = rid;
-  select count(*) into x from public.notifications_log
-    where type = 'report_received' and user_id = uadm;
-  insert into t_check (name, ok, detail)
-  values ('4.3 escalation reaches the app admin', st = 'escalated' and x = 1,
-          'status=' || coalesce(st, '-') || ' notices=' || x);
+  values ('4.2 the group admin sees the reason; escalation is refused',
+          st = 'اسم مخالف' and raised = 'invalid_status',
+          'reason=' || coalesce(st, '-') || ' escalate='
+            || coalesce(raised, '-'));
 
   perform set_config('request.jwt.claims',
                      json_build_object('sub', ud)::text, true);
@@ -228,13 +223,21 @@ begin
   values ('4.4 a non-admin cannot read the group reports',
           raised = 'not_admin', coalesce(raised, 'allowed'));
 
+  -- A report stays inside its group: an app admin who does not administer it
+  -- cannot settle it.
   perform set_config('request.jwt.claims',
                      json_build_object('sub', uadm)::text, true);
   execute 'set local role authenticated';
-  select count(*) into x from public.admin_reports('escalated') t where t.id = rid;
+  begin
+    perform public.review_report(rid, 'dismissed');
+    raised := null;
+  exception when others then
+    raised := sqlerrm;
+  end;
   execute 'reset role';
   insert into t_check (name, ok, detail)
-  values ('4.5 the app admin sees the escalated report', x = 1, 'rows=' || x);
+  values ('4.5 an app admin from outside the group cannot review the report',
+          raised = 'not_admin', coalesce(raised, 'allowed'));
 
   -- ===== 5. Ban inside a group (§13.2) ==================================
   perform set_config('request.jwt.claims',

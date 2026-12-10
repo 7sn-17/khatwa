@@ -206,92 +206,112 @@ pre-existing `on_completion_deleted` trigger returns a counted bid to `active`,
 pulls the pointer back to `start_page - 1`, and recomputes streaks and day points.
 A second release inside `undo_wird` would only fight that trigger.
 
-## Stage D — admin settings, the member cap, and support
+## Stage D — admin settings, the member cap, and the app admin
 
 ### The member cap is 10, and above it is an app-admin decision
 
 `groups.max_members` is the hard cap `join_group_core` enforces (the old
-hardcoded `>= 10` now reads the column). The group admin self-serves **2–10**
-through `update_group`; asking for `11` returns `limit_requires_request` and no
-write happens. The column itself allows up to 50 because only an app admin can
-raise a group above the self-serve ceiling.
+hardcoded `>= 10` now reads the column, so every join path compares against the
+value the app admin set — no cache in between). The group admin self-serves
+**2–10** through `update_group`; asking for `11` returns `limit_requires_request`
+and no write happens. The column itself allows up to 50 because only an app admin
+can raise a group above the self-serve ceiling.
 
-**How the app admin sees and answers a request** (this is the mechanism, not a
-plan): the app admin is any profile with `profiles.is_app_admin = true`, which
-`my_app_admin()` / `is_app_admin()` read. From a signed-in app-admin session:
+A group admin asks for more with `request_member_limit(group, limit, reason)`:
+the number must be 11–50 and the reason is **required** (at least 5 characters,
+at most 500) — the server refuses a bare number. One pending request per group is
+enforced by a partial unique index.
 
-- `admin_member_limit_requests(status)` returns the queue — group, requester,
-  the current limit, the requested limit, **the reason**, and when it was made;
-- `review_member_limit_request(request, 'approved'|'rejected')` settles it;
-  approving writes `groups.max_members = requested_limit`.
+### The app admin answers it, in the app
 
-Both are `security definer` and refuse with `not_app_admin` otherwise. There is
-no app-admin UI in this repo yet, so it is run from the Supabase SQL editor (or
-a future admin console) with a normal signed-in app-admin JWT. The group admin
-then sees the outcome in `my_member_limit_request(group)` — «قيد المراجعة» /
-«تمت الموافقة» — not a local guess. One pending request per group is enforced by
-a partial unique index.
+The app admin is any profile with `profiles.is_app_admin = true`, which
+`my_app_admin()` / `is_app_admin()` read. The in-app panel
+(`lib/ui/screens/app_admin/`) is reachable **only** when the server says so: the
+profile screen draws its row from `my_app_admin`, never from local state.
 
-### What the admin screen costs
+- `admin_member_limit_requests(status)` is the queue — group, requester, the
+  current limit, the requested limit, the reason, and the server's «how long ago»;
+- `review_member_limit_request(request, status, final_limit, message)` settles
+  it. The app admin types the **exact** number to grant (it may differ from the
+  number requested) and may add one short plain note.
+
+The decision is real, not cosmetic: approving writes `groups.max_members`
+immediately, so the very next `join_group_core` compares against the new value
+and new members can join up to it right away. The granted number and the note are
+frozen on the request (`approved_limit`, `message`) and never change afterwards.
+
+**Both outcomes notify the group's admins only.** A rejection is an answer too, so
+the server requires a reason for it (`reason_required`); that reason is what the
+group's admins read, verbatim. Members are never notified of either outcome — they
+do not know a request was made, and simply see the limit (unchanged or raised).
+The audience is resolved in exactly one place, `group_admin_ids(group)`, used by
+both paths.
+
+Notification kinds (queued into `notifications_log`, rendered by
+`send-notifications`, shown on the bell):
+
+| Type | Audience | Body |
+|---|---|---|
+| `member_limit_approved` | the group's admins | the app admin's note, or «تمت زيادة حد أعضاء المجموعة» |
+| `member_limit_request_rejected` | the group's admins | the rejection reason, verbatim |
+
+The group admin reads the outcome back from `my_member_limit_request(group)`
+(«قيد المراجعة» / «تمت الموافقة» with the granted number / «تم الرفض» with the
+reason), and the same fields ride on `group_admin_overview(group)`. After a
+refusal they can ask again.
+
+### What the admin surface costs
 
 | Call | When | Cost |
 |---|---|---|
-| `group_admin_overview(group)` | the screen opens | one row: the group, four scalar counts, the caller's request |
+| `group_admin_overview(group)` | the screen opens | one row: the group, four scalar counts, the caller's request (granted number + reason included) |
 | `group_members_list(group)` | the Members tab | ≤50 rows, one join; banned rows only for the admin |
 | `group_join_requests(group)` | the Members tab | ≤50 rows + two indexed counts per row |
 | `group_reports(group, status)` | the Supervision tab | ≤100 rows, two joins, newest first |
 | `update_group(...)` | the save bar | one update; only the fields passed are written |
 | `request_member_limit(...)` | the request sheet | one insert (one pending per group) |
+| `admin_member_limit_requests(status)` | the app-admin panel opens | ≤100 rows, two joins, oldest first (app admin only) |
+| `review_member_limit_request(...)` | one decision | one update + one notification per group admin |
 
-`group_join_requests` and `group_reports` now also return `minutes_ago` and
-`day_offset`, computed from the server's Damascus clock — the request row and
-the report row say «قبل ساعتين» without reading the phone's clock, exactly like
-the group log and the notification inbox.
+No Realtime, no polling, and no list refetch after a write: the app-admin panel
+invalidates its one queue read after a decision, which is what drops the answered
+card.
+
+`group_join_requests`, `group_reports` and `admin_member_limit_requests` also
+return `minutes_ago` / `day_offset`, computed from the server's Damascus clock — a
+row says «قبل ساعتين» without reading the phone's clock, exactly like the group log
+and the notification inbox.
+
 ### Reminders are per group, enforced where they are enqueued
 
-There is no "wird send time": the wird is fixed at 06:00 Damascus. The
-afternoon (16:00) and last-warning (22:00) reminders keep their existing jobs,
-and each group carries `remind_afternoon` / `remind_evening`.
-`enqueue_reminder_notifications` filters on the matching switch in the same
-insert, so a disabled reminder writes **no row at all** — no extra job, no extra
-call, less data than before.
+There is no "wird send time": the wird is fixed at 06:00 Damascus. The afternoon
+(16:00) and last-warning (22:00) reminders keep their existing jobs, and each group
+carries `remind_afternoon` / `remind_evening`. `enqueue_reminder_notifications`
+filters on the matching switch in the same insert, so a disabled reminder writes
+**no row at all** — no extra job, no extra call, less data than before.
 
-### The Support tab in the app
+### Reports stay inside their group
 
-The tab renders `my_support_tickets` as cards (subject, the last reply preview
-or «بانتظار الرد», the server's «how long ago», and an unread dot), opens one
-ticket with `support_ticket`, marks it read with `mark_support_read`, and opens a
-new one with `create_support_ticket` (subject **and** body are required, and the
-submit button is dead until the server answers). The red badge on the tab title is
-`my_unread_support_count` — the server's number; when it cannot be read no badge
-is drawn, never a 0. Continuing a conversation leaves the app through the
-WhatsApp/Telegram buttons; there is no member reply path.
-### Support: one-way replies, not a chat
+`report_member(group, reported, reason, details)` files one from the group screen;
+`group_reports(group, status)` reads them for that group's admin;
+`review_report(report, status)` settles it as `dismissed`, `reviewed` or
+`actioned`. There is **no escalation**: `escalated` is not an accepted status,
+`reports_escalated_idx` is gone, and `admin_reports` was dropped. An app admin who
+does not administer the group cannot settle its reports (`not_admin`).
 
-`support_tickets` (owner, group, subject, body, status, `last_reply_at`) and
-`support_replies` (ticket, admin, body, `read_at`). The member opens a ticket;
-the app admin replies; the member reads. **There is no member→ticket second
-message path** — continuing the conversation leaves the app (WhatsApp/Telegram),
-which is the product decision.
+### Support was removed
 
-| Call | When | Cost |
-|---|---|---|
-| `create_support_ticket(group, subject, body)` | the admin sends one | one insert |
-| `my_support_tickets(limit)` | Support tab opens | ≤30 rows, one join; preview + two `exists` per row on indexed columns |
-| `my_unread_support_count()` | tab badge | one indexed count over the caller's replies |
-| `support_ticket(id)` | a card is opened | one jsonb document: the ticket + its replies, in one call |
-| `mark_support_read(id)` | opening a card | one update over that ticket's unread replies |
+The support inbox (`support_tickets` / `support_replies` and its eight functions)
+was deleted outright, along with report escalation. **Nothing from a group reaches
+the app admin except a member-limit request.** The nightly job is back to the single
+bounded group-event prune it has always been.
 
-Deliberately: **no Realtime**, **no polling**, and no list refetch after a read —
-the badge is invalidated once, on the write that changed it. Closed tickets older
-than 180 days (or anything untouched for a year) are pruned by `prune_support`
-from the **existing** nightly prune job (`prune_nightly`), so no new cron exists.
+Verification, all on the live project: `tests/stage_d_admin_settings.sql` (21
+checks, including the rejection path) and
+`tests/phase_5_public_groups_reports_bans.sql` (escalation refused), plus the
+end-to-end member-limit run — a full group refuses a join, the app admin approves a
+chosen number, the same join then succeeds and the group reads 11/15.
 
-The app admin reads `admin_support_tickets(status)` and writes
-`admin_reply_support_ticket(ticket, body)`; both refuse `not_app_admin`.
-
-Verification: `tests/stage_d_admin_settings.sql` — 19 checks, and
-`tests/stage_d_support.sql` — 12 checks, all true on the live project.
 ## Stage C — the notification inbox (in-app)
 
 The notification *list* was the last demo a member could still see on the Today
@@ -733,9 +753,8 @@ require every row to have `ok = true`:
 | `tests/stage_b_group_feature_switches.sql` | the four per-group switches: on by default, admin-only, and refused on the server when off (bid, encouragement notification, freeze use) with an earlier bid never stranded |
 | `tests/stage_b_group_log.sql` | the group log: recorded by trigger, leave vs removal, ban/unban, members-only reads, kind filter, the Damascus day/clock, and a group delete still working |
 | `tests/stage_b2_bids.sql` | bidding and freezes: the two-step (a pending bid is not counted, finishing the wird does not claim it, confirming it does), the pointer and the ledger, members-only reads, the bidding switch, and the freeze limits |
-| `tests/stage_d_admin_settings.sql` | the member cap (2–10 self-serve, `limit_requires_request` above), one-save `update_group`, `group_full` at the cap, the per-group reminder switches, the reason-required request queue, the app-admin read/approve, the overview counts, and the roster hiding banned members |
+| `tests/stage_d_admin_settings.sql` | the member cap (2–10 self-serve, `limit_requires_request` above), one-save `update_group`, `group_full` at the cap, the per-group reminder switches, the reason-required request queue, the app-admin read, approve and reject (a refusal needs a reason), the overview counts, and the roster hiding banned members |
 | `tests/stage_d_admin_lists_time.sql` | the join-request and report lists carry the server's «how long ago» and stay admin-only |
-| `tests/stage_d_support.sql` | support: a real ticket, group attachment refused for a non-admin, the waiting state, the app-admin queue and reply, the unread badge, the one-call detail, marking read, and members-only access |
 | `tests/stage_c_notifications.sql` | the in-app inbox: only sent rows, the skipped/pending exclusions, newest first, the limit, the server clock and Damascus day, the unread count, mark-one/mark-all/idempotence, members-only, the signed-out caller, and the grants |
 | `tests/stage_b2_my_totals.sql` | the member's own lifetime totals: points minus freeze purchases, pages read, nobody else's rows, a signed-out caller, and the grant |
 

@@ -9,6 +9,7 @@ library;
 
 import 'package:khatwa/core/models/day_status.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
+import 'package:khatwa/data/models/admin_limit_request.dart';
 import 'package:khatwa/data/models/admin_member.dart';
 import 'package:khatwa/data/models/admin_requests.dart';
 import 'package:khatwa/data/models/app_notification.dart';
@@ -640,7 +641,21 @@ GroupReport uiReport(ReportEntry r, AppLocalizations l10n) => GroupReport(
   reason: r.reason,
   details: r.details ?? '',
   at: uiRelativeTime(r.minutesAgo, r.dayOffset, l10n),
-  sentToSupport: r.status == 'escalated',
+);
+
+/// One member-limit request (`admin_member_limit_requests`) as the app
+/// admin's screen renders it.
+UiAdminLimitRequest uiAdminLimitRequest(
+  AdminLimitRequest r,
+  AppLocalizations l10n,
+) => UiAdminLimitRequest(
+  id: r.id,
+  groupName: r.groupName,
+  requester: r.adminName,
+  currentLimit: r.currentLimit,
+  requestedLimit: r.requestedLimit,
+  reason: r.reason,
+  at: uiRelativeTime(r.minutesAgo, r.dayOffset, l10n),
 );
 
 /// The avatar colour a member's id maps to — the same one the day view uses,

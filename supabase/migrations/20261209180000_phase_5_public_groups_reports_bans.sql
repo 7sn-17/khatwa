@@ -29,7 +29,9 @@ alter table public.notifications_log
 -- ===========================================================================
 
 -- A report is a member flagging another member; it never acts by itself
--- (§13.1). `escalated` moves it from the group admin to the app admin.
+-- (§13.1). It stays inside its group: it is filed with `report_member`, read by
+-- the group admin with `group_reports`, and settled there with `review_report`.
+-- Nothing hands a report to the app admin.
 create table public.reports (
   id uuid primary key default gen_random_uuid(),
   reporter_id uuid not null references public.profiles (id) on delete cascade,
@@ -38,7 +40,7 @@ create table public.reports (
   reason text not null check (char_length(btrim(reason)) between 2 and 60),
   details text check (details is null or char_length(details) <= 500),
   status text not null default 'open'
-    check (status in ('open', 'reviewed', 'actioned', 'escalated', 'dismissed')),
+    check (status in ('open', 'reviewed', 'actioned', 'dismissed')),
   created_at timestamptz not null default now(),
   reviewed_by uuid references public.profiles (id) on delete set null,
   reviewed_at timestamptz,
@@ -47,8 +49,6 @@ create table public.reports (
 
 create index reports_group_open_idx
   on public.reports (group_id, status, created_at desc);
-create index reports_escalated_idx
-  on public.reports (created_at desc) where status = 'escalated';
 create index reports_reporter_idx
   on public.reports (reporter_id, created_at desc);
 
@@ -636,7 +636,8 @@ begin
 end;
 $fn$;
 
--- `escalated` hands a report to the app admin (§2.3, §13.3).
+-- The group admin settles a report: `dismissed`, `reviewed` or `actioned`. A
+-- report never leaves its group — there is no escalation path.
 create or replace function public.review_report(p_report uuid, p_status text)
 returns public.reports
 language plpgsql
@@ -646,14 +647,12 @@ as $fn$
 declare
   me uuid := auth.uid();
   updated public.reports;
-  grp_name text;
-  escalated boolean := false;
 begin
   if me is null then
     raise exception 'not_authenticated' using errcode = '28000';
   end if;
   if p_status is null
-     or p_status not in ('open', 'reviewed', 'actioned', 'escalated', 'dismissed') then
+     or p_status not in ('open', 'reviewed', 'actioned', 'dismissed') then
     raise exception 'invalid_status' using errcode = '22023';
   end if;
 
@@ -661,37 +660,15 @@ begin
   if updated.id is null then
     raise exception 'report_not_found' using errcode = 'P0001';
   end if;
-  if not public.is_app_admin(me)
-     and not (updated.group_id is not null
-              and public.is_group_admin(updated.group_id)) then
+  if updated.group_id is null
+     or not public.is_group_admin(updated.group_id) then
     raise exception 'not_admin' using errcode = '42501';
   end if;
-
-  escalated := p_status = 'escalated';
 
   update public.reports
     set status = p_status, reviewed_by = me, reviewed_at = now()
     where id = p_report
     returning * into updated;
-
-  if escalated then
-    select name into grp_name from public.groups where id = updated.group_id;
-    insert into public.notifications_log (
-      user_id, group_id, type, dedupe_key, day, data
-    )
-    select
-      pa.id, updated.group_id, 'report_received',
-      'report_escalated:' || updated.id || ':' || pa.id,
-      (now() at time zone 'Asia/Damascus')::date,
-      jsonb_build_object(
-        'group', grp_name,
-        'reason', updated.reason,
-        'escalated', true
-      )
-    from public.profiles pa
-    where pa.is_app_admin
-    on conflict (dedupe_key) do nothing;
-  end if;
 
   return updated;
 end;
@@ -955,7 +932,7 @@ end;
 $fn$;
 
 -- ===========================================================================
--- 8. App admin: account bans, IP bans, escalated reports (§13.3, §2.3)
+-- 8. App admin: account bans, IP bans (§13.3, §2.3)
 -- ===========================================================================
 create or replace function public.admin_ban_user(
   p_user uuid,
@@ -1076,45 +1053,6 @@ begin
 end;
 $fn$;
 
--- The app admin's queue: escalated reports across every group.
-create or replace function public.admin_reports(p_status text default 'escalated')
-returns table (
-  id uuid,
-  reporter_id uuid,
-  reporter_name text,
-  reported_id uuid,
-  reported_name text,
-  group_id uuid,
-  group_name text,
-  reason text,
-  details text,
-  status text,
-  created_at timestamptz
-)
-language plpgsql
-stable
-security definer
-set search_path = ''
-as $fn$
-begin
-  if not public.is_app_admin() then
-    raise exception 'not_app_admin' using errcode = '42501';
-  end if;
-
-  return query
-  select
-    r.id, r.reporter_id, rp.display_name, r.reported_id, pd.display_name,
-    r.group_id, g.name, r.reason, r.details, r.status, r.created_at
-  from public.reports r
-  join public.profiles rp on rp.id = r.reporter_id
-  join public.profiles pd on pd.id = r.reported_id
-  left join public.groups g on g.id = r.group_id
-  where p_status is null or r.status = p_status
-  order by r.created_at desc
-  limit 200;
-end;
-$fn$;
-
 -- ---------------------------------------------------------------------------
 -- Who is the app admin? `profiles.is_app_admin`, set by the owner (Phase 1.5).
 -- This read RPC just lets the client show the panel without reading the column
@@ -1165,7 +1103,6 @@ revoke all on function public.admin_ban_user(uuid, text) from public;
 revoke all on function public.admin_unban_user(uuid) from public;
 revoke all on function public.admin_ban_ip(text, text) from public;
 revoke all on function public.admin_unban_ip(text) from public;
-revoke all on function public.admin_reports(text) from public;
 revoke all on function public.my_app_admin() from public;
 revoke all on function public.leave_group(uuid, uuid) from public;
 
@@ -1185,6 +1122,5 @@ grant execute on function public.admin_ban_user(uuid, text) to authenticated;
 grant execute on function public.admin_unban_user(uuid) to authenticated;
 grant execute on function public.admin_ban_ip(text, text) to authenticated;
 grant execute on function public.admin_unban_ip(text) to authenticated;
-grant execute on function public.admin_reports(text) to authenticated;
 grant execute on function public.my_app_admin() to authenticated;
 grant execute on function public.leave_group(uuid, uuid) to authenticated;

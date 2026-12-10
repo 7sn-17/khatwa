@@ -971,31 +971,50 @@
       }
     }
   },
-  "adminTghyrWqtArsalAlwrd": "تغيّر وقت إرسال الورد",
-  "adminSar": "صار {remindTime}",
-  "adminSupportTitle": "الدعم",
-  "adminSupportHint": "طلباتك لفريق الدعم وردودهم عليها.",
-  "adminSupportNewTicket": "طلب دعم جديد",
-  "adminSupportComposeTitle": "طلب دعم جديد",
-  "adminSupportSubject": "الموضوع",
-  "adminSupportSubjectHint": "عنوان قصير للمشكلة",
-  "adminSupportBody": "التفاصيل",
-  "adminSupportBodyHint": "اشرح المشكلة باختصار",
-  "adminSupportSend": "إرسال الطلب",
-  "adminSupportSending": "جارٍ الإرسال…",
-  "adminSupportSent": "وصل طلبك للدعم",
-  "adminSupportSentSub": "سنردّ هنا، ويمكنك المتابعة على واتساب أو تيليجرام.",
-  "adminSupportEmpty": "لا طلبات دعم بعد",
-  "adminSupportEmptyDetail": "إن واجهت مشكلة، افتح طلبًا وسيصل إلى فريق الدعم.",
-  "adminSupportWaiting": "بانتظار الرد",
-  "adminSupportRepliesTitle": "ردود الدعم",
-  "adminSupportYourRequest": "طلبك",
-  "adminSupportWhatsapp": "متابعة عبر واتساب",
-  "adminSupportTelegram": "متابعة عبر تيليجرام",
-  "adminSupportOpenFailed": "تعذّر فتح الرابط.",
-  "adminSupportDetailFailed": "تعذّر جلب الطلب. حاول مرة أخرى.",
-  "adminSupportReadFailed": "تعذّر تعليم الرد كمقروء. حاول مرة أخرى.",
-  "adminSupportBadgeLabel": "ردود غير مقروءة",
+
+  "appAdminSection": "الإدارة",
+  "appAdminTitle": "إدارة التطبيق",
+  "appAdminSub": "طلبات زيادة الأعضاء بانتظار قرارك.",
+  "appAdminLimitsHint": "لكل طلب: المجموعة، الطالب، العدد المطلوب، والسبب.",
+  "appAdminLimitsEmpty": "لا طلبات بانتظارك",
+  "appAdminLimitsEmptyDetail": "ستظهر هنا طلبات المجموعات التي تحتاج قرارك.",
+  "appAdminLimitsFailed": "تعذّر جلب الطلبات. حاول مرة أخرى.",
+  "appAdminRequester": "الطالب",
+  "appAdminCurrentLimit": "الحد الحالي: {limit}",
+  "@appAdminCurrentLimit": {
+    "placeholders": {
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
+  "appAdminRequestedLimit": "المطلوب: {limit}",
+  "@appAdminRequestedLimit": {
+    "placeholders": {
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
+  "appAdminReasonLabel": "السبب",
+  "appAdminFinalLimit": "الحد النهائي",
+  "appAdminMessageLabel": "رسالة لمشرفي المجموعة (اختياري)",
+  "appAdminMessageHint": "تُرسل هذه الرسالة إلى مشرفي المجموعة مع الإشعار، ويقبلها الطلب حتى ٢٨٠ حرفًا.",
+  "appAdminApprove": "موافقة",
+  "appAdminWorking": "جارٍ الإرسال…",
+  "appAdminReject": "رفض",
+  "appAdminRejectTitle": "رفض الطلب",
+  "appAdminRejectReason": "سبب الرفض",
+  "appAdminRejectReasonHint": "سيصل نص سبب الرفض إلى مشرفي المجموعة كما هو.",
+  "appAdminRejectSend": "إرسال الرفض",
+  "appAdminApprovedToast": "تمت الموافقة على الطلب",
+  "appAdminRejectedToast": "تم رفض الطلب",
+  "appAdminErrorLimit": "الحد النهائي يجب أن يكون بين ٢ و ٥٠.",
+  "appAdminErrorReason": "اكتب سبب الرفض أولًا.",
+  "appAdminErrorMessage": "الرسالة طويلة — ٢٨٠ حرفًا كحد أقصى.",
+  "appAdminErrorNotFound": "الطلب لم يعد موجودًا.",
+  "appAdminErrorNotPending": "تمت الإجابة على هذا الطلب.",
+  "appAdminErrorNotAdmin": "هذا الإجراء لمشرف التطبيق فقط.",
   "adminSavingSettings": "جارٍ الحفظ…",
   "adminErrorNotAdmin": "هذا الإجراء لمشرف المجموعة فقط.",
   "adminErrorNameInvalid": "اسم المجموعة غير صالح: من حرفين إلى ٤٠ حرفًا.",
@@ -1039,11 +1058,11 @@
       }
     }
   },
-  "adminLimitRequestRejected": "لم تتم الموافقة على طلبك هذه المرة.",
-  "@adminSar": {
+  "adminLimitRequestRejected": "تم الرفض — {reason}",
+  "@adminLimitRequestRejected": {
     "placeholders": {
-      "remindTime": {
-        "type": "Object"
+      "reason": {
+        "type": "String"
       }
     }
   },
@@ -1056,38 +1075,6 @@
   "adminFal": "فُعّل ",
   "adminAwqf": "أُوقف ",
   "adminBqrarAlmshrf": "بقرار المشرف",
-  "adminMessageSyslAlblaghLldam": "سيصل البلاغ إلى فريق الدعم مع تفاصيله، ويمكنك متابعته من تبويب الدعم.",
-  "adminSupportReportSubject": "بلاغ عن {name}",
-  "@adminSupportReportSubject": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "adminSupportReportBody": "السبب: {reason}\nالتفاصيل: {details}\nالمجموعة: {group}",
-  "@adminSupportReportBody": {
-    "placeholders": {
-      "reason": {
-        "type": "String"
-      },
-      "details": {
-        "type": "String"
-      },
-      "group": {
-        "type": "String"
-      }
-    }
-  },
-  "adminTitleArsalAlblaghLldam": "أُرسل البلاغ إلى الدعم",
-  "adminSubWslAlblaghFryqAldam": "وصل بلاغ «{name}» إلى فريق الدعم.",
-  "@adminSubWslAlblaghFryqAldam": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "adminTitleHzr": "حظر {name}",
   "@adminTitleHzr": {
     "placeholders": {
@@ -1581,12 +1568,10 @@
       }
     }
   },
-  "adminArslAlaAldam": "أُرسل إلى الدعم",
   "adminLabelTjahl": "تجاهل",
   "adminLabelThdhyr": "تحذير",
   "adminLabelAzalaAladw": "إزالة العضو",
   "adminLabelHzrMnAlmjmwaa": "حظر من المجموعة",
-  "adminLabelArsalAlaAldam": "إرسال إلى الدعم",
   "adminMshrfHalya": " · مشرف حالياً",
   "adminSlslaYwm2": "سلسلة {streak} يوم{value}",
   "@adminSlslaYwm2": {

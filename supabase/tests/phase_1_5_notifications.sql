@@ -438,7 +438,7 @@ begin
                 'report_member', 'group_reports', 'review_report',
                 'kick_member', 'ban_member', 'unban_member',
                 'admin_ban_user', 'admin_unban_user', 'admin_ban_ip',
-                'admin_unban_ip', 'admin_reports', 'my_app_admin',
+                'admin_unban_ip', 'my_app_admin',
                 'is_app_admin',
                 -- Phase 5b (join approval)
                 'group_join_requests', 'approve_join_request',

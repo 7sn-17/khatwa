@@ -1,5 +1,5 @@
--- Stage D — admin settings, real: the member limit, per-group reminders, the
--- limit-request queue, and support tickets.
+-- Stage D — admin settings, real: the member limit, per-group reminders, and
+-- the limit-request queue the app admin answers.
 --
 -- Everything here follows the same two rules as the rest of the schema:
 --   * the group admin self-serves only what the product allows (2–10 members,
@@ -330,7 +330,12 @@ create table if not exists public.member_limit_requests (
     check (status in ('pending', 'approved', 'rejected')),
   created_at timestamptz not null default now(),
   reviewed_at timestamptz,
-  reviewed_by uuid references public.profiles(id)
+  reviewed_by uuid references public.profiles(id),
+  -- The app admin's decision, written once and immutable after: the exact cap
+  -- they chose (which may differ from `requested_limit`) and the optional plain
+  -- message that was delivered to the members with the approval.
+  approved_limit integer check (approved_limit between 2 and 50),
+  message text check (message is null or char_length(message) <= 280)
 );
 
 create unique index if not exists member_limit_requests_one_pending
@@ -400,13 +405,19 @@ end;
 $fn$;
 
 -- What the group admin sees: their latest request for that group, so the
--- screen can say «قيد المراجعة» / «تمت الموافقة» instead of pretending.
-create or replace function public.my_member_limit_request(p_group uuid)
+-- screen can say «قيد المراجعة» / «تمت الموافقة» instead of pretending — and,
+-- once approved, with the real number that was granted (`approved_limit`).
+-- The OUT list changed, so the function is dropped before it is recreated.
+drop function if exists public.my_member_limit_request(uuid);
+
+create function public.my_member_limit_request(p_group uuid)
 returns table (
   id uuid,
   requested_limit integer,
+  approved_limit integer,
   reason text,
   status text,
+  message text,
   created_at timestamptz,
   reviewed_at timestamptz
 )
@@ -415,7 +426,8 @@ stable
 security definer
 set search_path = ''
 as $fn$
-  select r.id, r.requested_limit, r.reason, r.status, r.created_at, r.reviewed_at
+  select r.id, r.requested_limit, r.approved_limit, r.reason, r.status,
+         r.message, r.created_at, r.reviewed_at
   from public.member_limit_requests r
   where r.group_id = p_group
     and r.requested_by = (select auth.uid())
@@ -425,8 +437,12 @@ $fn$;
 
 -- The app admin's queue — this is the documented mechanism: a signed-in app
 -- admin (`profiles.is_app_admin = true`) calls this, sees the count **and the
--- reason**, and answers it with review_member_limit_request below.
-create or replace function public.admin_member_limit_requests(
+-- reason**, and answers it with review_member_limit_request below. The
+-- «how long ago» label comes from the server's Damascus clock, like every other
+-- list in the app.
+drop function if exists public.admin_member_limit_requests(text);
+
+create function public.admin_member_limit_requests(
   p_status text default 'pending'
 )
 returns table (
@@ -437,7 +453,9 @@ returns table (
   current_limit integer,
   requested_limit integer,
   reason text,
-  created_at timestamptz
+  created_at timestamptz,
+  minutes_ago integer,
+  day_offset integer
 )
 language plpgsql
 stable
@@ -451,7 +469,13 @@ begin
 
   return query
   select r.id, r.group_id, g.name, p.display_name,
-         r.current_limit, r.requested_limit, r.reason, r.created_at
+         r.current_limit, r.requested_limit, r.reason, r.created_at,
+         greatest(0, (extract(epoch from (
+           (now() at time zone 'Asia/Damascus')
+             - (r.created_at at time zone 'Asia/Damascus')
+         )) / 60)::int),
+         ((now() at time zone 'Asia/Damascus')::date
+           - (r.created_at at time zone 'Asia/Damascus')::date)
   from public.member_limit_requests r
   join public.groups g on g.id = r.group_id
   join public.profiles p on p.id = r.requested_by
@@ -461,12 +485,54 @@ begin
 end;
 $fn$;
 
--- Approving raises the group's cap to the requested number; rejecting leaves it
--- where it was. Either way the request is settled, and the group admin sees the
--- outcome in `my_member_limit_request`.
+-- The group's admins, resolved in exactly one place. Both outcomes of a
+-- member-limit request (approved, rejected) are answered to these people and
+-- to nobody else: members never learn that a request was made. They just see
+-- the new limit in the group, or the old one.
+--
+-- `group_members.role` is constrained to ('admin','member') today, so this is
+-- exactly `role = 'admin'`; the owner value is listed so a future fourth role
+-- is added here, once, instead of in every caller.
+create or replace function public.group_admin_ids(p_group uuid)
+returns table (user_id uuid)
+language sql
+stable
+security definer
+set search_path = ''
+as $fn$
+  select m.user_id
+  from public.group_members m
+  where m.group_id = p_group
+    and m.role in ('admin', 'owner')
+    and not m.is_banned;
+$fn$;
+
+-- The app admin answers a request. They choose the **exact** number to grant
+-- (`p_final_limit`, defaulting to what was asked) and may add one short plain
+-- message for the group's admins; approving writes `groups.max_members`
+-- immediately, so the very next join compares against the new value with no
+-- cache in between.
+--
+-- A rejection is an answer too, so it needs a reason: the server refuses an
+-- empty one (`reason_required`), and the reason is what the group's admins
+-- read in the notification and on the Limits tab.
+--
+-- Both outcomes queue exactly one in-app notification per group admin, through
+-- the existing dispatcher — no new job. Members are deliberately excluded.
+--
+-- The message is sanitised here (control characters and runs of whitespace
+-- collapsed, trimmed) and frozen with the decision: it is what the admins
+-- receive, and it never changes afterwards.
+--
+-- The two-argument form is dropped first: an older `(uuid, text)` overload
+-- would otherwise linger as a dead RPC next to this one.
+drop function if exists public.review_member_limit_request(uuid, text);
+
 create or replace function public.review_member_limit_request(
   p_request uuid,
-  p_status text
+  p_status text,
+  p_final_limit integer default null,
+  p_message text default null
 )
 returns public.member_limit_requests
 language plpgsql
@@ -476,6 +542,12 @@ as $fn$
 declare
   me uuid := auth.uid();
   req public.member_limit_requests;
+  final integer;
+  grp_name text;
+  clean_message text := nullif(btrim(coalesce(p_message, '')), '');
+  note text;
+  kind text;
+  payload jsonb;
 begin
   if not public.is_app_admin() then
     raise exception 'not_app_admin' using errcode = '42501';
@@ -495,14 +567,69 @@ begin
     raise exception 'request_not_pending' using errcode = 'P0001';
   end if;
 
-  if p_status = 'approved' then
-    update public.groups
-      set max_members = req.requested_limit
-      where id = req.group_id;
+  -- One note, collapsed and trimmed, or none.
+  if clean_message is not null then
+    note := nullif(btrim(regexp_replace(
+      regexp_replace(clean_message, '[[:cntrl:]]+', ' ', 'g'),
+      '[[:space:]]+', ' ', 'g'
+    )), '');
+  end if;
+  if note is not null and char_length(note) > 280 then
+    raise exception 'message_too_long' using errcode = '22023';
   end if;
 
+  select name into grp_name from public.groups where id = req.group_id;
+
+  if p_status = 'approved' then
+    final := coalesce(p_final_limit, req.requested_limit);
+    if final not between 2 and 50 then
+      raise exception 'invalid_limit' using errcode = '22023';
+    end if;
+
+    update public.groups
+      set max_members = final
+      where id = req.group_id;
+
+    kind := 'member_limit_approved';
+    payload := jsonb_build_object(
+      'group', coalesce(grp_name, ''),
+      'limit', final,
+      'message', coalesce(note, '')
+    );
+  else
+    -- A rejection must say why.
+    if note is null then
+      raise exception 'reason_required' using errcode = '22023';
+    end if;
+
+    kind := 'member_limit_request_rejected';
+    payload := jsonb_build_object(
+      'group', coalesce(grp_name, ''),
+      'message', note
+    );
+  end if;
+
+  -- The group's admins only. One row per admin, deduped by the request and the
+  -- admin so re-reading a decision can never queue it twice.
+  insert into public.notifications_log (
+    user_id, group_id, type, dedupe_key, day, data
+  )
+  select
+    a.user_id,
+    req.group_id,
+    kind,
+    kind || ':' || req.id || ':' || a.user_id,
+    (now() at time zone 'Asia/Damascus')::date,
+    payload
+  from public.group_admin_ids(req.group_id) a
+  on conflict (dedupe_key) do nothing;
+
   update public.member_limit_requests
-    set status = p_status, reviewed_at = now(), reviewed_by = me
+    set status = p_status,
+        reviewed_at = now(),
+        reviewed_by = me,
+        approved_limit = case when p_status = 'approved' then final end,
+        message = note
     where id = req.id
     returning * into req;
 
@@ -512,16 +639,19 @@ $fn$;
 
 revoke all on function public.request_member_limit(uuid, integer, text)
   from public, anon;
+-- Internal helper: it resolves an audience, it is never called from the app.
+revoke all on function public.group_admin_ids(uuid)
+  from public, anon, authenticated;
 revoke all on function public.my_member_limit_request(uuid) from public, anon;
 revoke all on function public.admin_member_limit_requests(text) from public, anon;
-revoke all on function public.review_member_limit_request(uuid, text)
+revoke all on function public.review_member_limit_request(uuid, text, integer, text)
   from public, anon;
 grant execute on function public.request_member_limit(uuid, integer, text)
   to authenticated;
 grant execute on function public.my_member_limit_request(uuid) to authenticated;
 grant execute on function public.admin_member_limit_requests(text)
   to authenticated;
-grant execute on function public.review_member_limit_request(uuid, text)
+grant execute on function public.review_member_limit_request(uuid, text, integer, text)
   to authenticated;
 
 -- ---------------------------------------------------------------------------
@@ -531,7 +661,12 @@ grant execute on function public.review_member_limit_request(uuid, text)
 -- whether the caller really is the admin, the two tab counts, and the member's
 -- own limit request. The members/requests/reports lists stay separate reads,
 -- loaded when their tab is opened.
-create or replace function public.group_admin_overview(p_group uuid)
+-- The OUT list gains the app admin's decision (the granted number and the
+-- refusal reason), so it is dropped before it is recreated. The latest request
+-- is read once through a lateral join instead of once per column.
+drop function if exists public.group_admin_overview(uuid);
+
+create function public.group_admin_overview(p_group uuid)
 returns table (
   id uuid,
   name text,
@@ -553,7 +688,8 @@ returns table (
   open_reports integer,
   limit_request_status text,
   limit_requested integer,
-  limit_requested_at timestamptz
+  limit_approved integer,
+  limit_message text
 )
 language plpgsql
 stable
@@ -585,16 +721,15 @@ begin
       select count(*)::int from public.reports r
       where r.group_id = g.id and r.status = 'open'
     ) else 0 end,
-    (select r.status from public.member_limit_requests r
-      where r.group_id = g.id and r.requested_by = me
-      order by r.created_at desc limit 1),
-    (select r.requested_limit from public.member_limit_requests r
-      where r.group_id = g.id and r.requested_by = me
-      order by r.created_at desc limit 1),
-    (select r.created_at from public.member_limit_requests r
-      where r.group_id = g.id and r.requested_by = me
-      order by r.created_at desc limit 1)
+    lr.status, lr.requested_limit, lr.approved_limit, lr.message
   from public.groups g
+  left join lateral (
+    select r.status, r.requested_limit, r.approved_limit, r.message
+    from public.member_limit_requests r
+    where r.group_id = g.id and r.requested_by = me
+    order by r.created_at desc
+    limit 1
+  ) lr on true
   where g.id = p_group;
 end;
 $fn$;
@@ -642,364 +777,13 @@ grant execute on function public.group_admin_overview(uuid) to authenticated;
 grant execute on function public.group_members_list(uuid) to authenticated;
 
 -- ---------------------------------------------------------------------------
--- 6. Support: one-way replies, not a chat.
+-- 6. Retention.
 -- ---------------------------------------------------------------------------
--- A ticket belongs to one member (the group admin who wrote it) and one group.
--- The platform admin replies; the member reads. There is deliberately no
--- member→ticket second message path: continuing the conversation leaves the
--- app (WhatsApp/Telegram), which is the product decision.
-create table if not exists public.support_tickets (
-  id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references public.profiles(id) on delete cascade,
-  group_id uuid references public.groups(id) on delete set null,
-  subject text not null check (char_length(subject) between 3 and 120),
-  body text not null check (char_length(body) between 3 and 2000),
-  status text not null default 'open'
-    check (status in ('open', 'closed')),
-  created_at timestamptz not null default now(),
-  last_reply_at timestamptz
-);
-
-create table if not exists public.support_replies (
-  id uuid primary key default gen_random_uuid(),
-  ticket_id uuid not null references public.support_tickets(id) on delete cascade,
-  admin_id uuid references public.profiles(id) on delete set null,
-  body text not null check (char_length(body) between 1 and 2000),
-  created_at timestamptz not null default now(),
-  read_at timestamptz
-);
-
--- The member's list: own tickets, newest activity first.
-create index if not exists support_tickets_owner_idx
-  on public.support_tickets (user_id, created_at desc);
--- The detail read and the unread count both go through the ticket.
-create index if not exists support_replies_ticket_idx
-  on public.support_replies (ticket_id, created_at);
--- The app admin's queue.
-create index if not exists support_tickets_status_idx
-  on public.support_tickets (status, created_at);
-
-alter table public.support_tickets enable row level security;
-alter table public.support_replies enable row level security;
-revoke all on table public.support_tickets from public, anon, authenticated;
-revoke all on table public.support_replies from public, anon, authenticated;
-
-comment on table public.support_tickets is
-  'One-way support: a member asks, the app admin replies (support_replies). '
-  'There is no in-app follow-up from the member; they continue on '
-  'WhatsApp/Telegram. Read only through the support_* functions.';
-
--- The member opens a ticket. A group admin may attach their group (the
--- escalation path); the group is validated so nobody can attach a stranger's.
-create or replace function public.create_support_ticket(
-  p_group uuid,
-  p_subject text,
-  p_body text
-)
-returns public.support_tickets
-language plpgsql
-security definer
-set search_path = ''
-as $fn$
-declare
-  me uuid := auth.uid();
-  subject text := nullif(btrim(coalesce(p_subject, '')), '');
-  body text := nullif(btrim(coalesce(p_body, '')), '');
-  made public.support_tickets;
-begin
-  if me is null then
-    raise exception 'not_authenticated' using errcode = '28000';
-  end if;
-  if subject is null or char_length(subject) < 3 then
-    raise exception 'subject_required' using errcode = '22023';
-  end if;
-  if body is null or char_length(body) < 3 then
-    raise exception 'body_required' using errcode = '22023';
-  end if;
-  if char_length(subject) > 120 or char_length(body) > 2000 then
-    raise exception 'message_too_long' using errcode = '22023';
-  end if;
-  if p_group is not null and not public.is_group_admin(p_group) then
-    raise exception 'not_admin' using errcode = '42501';
-  end if;
-
-  insert into public.support_tickets (user_id, group_id, subject, body)
-  values (me, p_group, subject, body)
-  returning * into made;
-
-  return made;
-end;
-$fn$;
-
--- The Support tab's list: the caller's own tickets, with the last reply's
--- preview and whether it is unread. One small read per tab open.
-create or replace function public.my_support_tickets(p_limit integer default 30)
-returns table (
-  id uuid,
-  group_id uuid,
-  subject text,
-  status text,
-  created_at timestamptz,
-  last_activity_at timestamptz,
-  last_reply_preview text,
-  has_reply boolean,
-  unread boolean
-)
-language sql
-stable
-security definer
-set search_path = ''
-as $fn$
-  select
-    t.id,
-    t.group_id,
-    t.subject,
-    t.status,
-    t.created_at,
-    coalesce(t.last_reply_at, t.created_at),
-    (select left(r.body, 140) from public.support_replies r
-      where r.ticket_id = t.id order by r.created_at desc limit 1),
-    exists (select 1 from public.support_replies r where r.ticket_id = t.id),
-    exists (select 1 from public.support_replies r
-      where r.ticket_id = t.id and r.read_at is null)
-  from public.support_tickets t
-  where t.user_id = (select auth.uid())
-  order by coalesce(t.last_reply_at, t.created_at) desc, t.id desc
-  limit least(greatest(coalesce(p_limit, 30), 1), 100);
-$fn$;
-
--- One ticket with its replies, as one jsonb document: opening a card costs one
--- call, not two.
-create or replace function public.support_ticket(p_ticket uuid)
-returns jsonb
-language plpgsql
-stable
-security definer
-set search_path = ''
-as $fn$
-declare
-  t public.support_tickets;
-  doc jsonb;
-begin
-  select * into t
-  from public.support_tickets
-  where id = p_ticket
-    and (user_id = auth.uid() or public.is_app_admin());
-  if t.id is null then
-    raise exception 'not_found' using errcode = 'P0001';
-  end if;
-
-  select jsonb_build_object(
-    'ticket', jsonb_build_object(
-      'id', t.id, 'group_id', t.group_id, 'subject', t.subject,
-      'body', t.body, 'status', t.status, 'created_at', t.created_at
-    ),
-    'replies', coalesce((
-      select jsonb_agg(jsonb_build_object(
-        'id', r.id, 'body', r.body, 'created_at', r.created_at,
-        'read', r.read_at is not null
-      ) order by r.created_at asc)
-      from public.support_replies r where r.ticket_id = t.id
-    ), '[]'::jsonb)
-  ) into doc;
-
-  return doc;
-end;
-$fn$;
-
--- Opening a ticket is reading it: the member's own unread replies are marked
--- read here, which is what makes the tab badge clear for real.
-create or replace function public.mark_support_read(p_ticket uuid)
-returns integer
-language plpgsql
-security definer
-set search_path = ''
-as $fn$
-declare
-  me uuid := auth.uid();
-  marked integer;
-begin
-  if me is null then
-    raise exception 'not_authenticated' using errcode = '28000';
-  end if;
-  if not exists (
-    select 1 from public.support_tickets t
-    where t.id = p_ticket and t.user_id = me
-  ) then
-    raise exception 'not_found' using errcode = 'P0001';
-  end if;
-
-  update public.support_replies r
-    set read_at = now()
-    where r.ticket_id = p_ticket and r.read_at is null;
-  get diagnostics marked = row_count;
-  return marked;
-end;
-$fn$;
-
-create or replace function public.my_unread_support_count()
-returns integer
-language sql
-stable
-security definer
-set search_path = ''
-as $fn$
-  select count(*)::int
-  from public.support_replies r
-  join public.support_tickets t on t.id = r.ticket_id
-  where t.user_id = (select auth.uid())
-    and r.read_at is null;
-$fn$;
-
--- The app admin's side of support: the queue (with the ticket body, so one
--- call is enough to answer) and the reply write. The app admin is
--- `profiles.is_app_admin = true`; there is no member-side reply path at all.
-create or replace function public.admin_support_tickets(
-  p_status text default 'open'
-)
-returns table (
-  id uuid,
-  group_id uuid,
-  group_name text,
-  requester_name text,
-  subject text,
-  body text,
-  status text,
-  created_at timestamptz,
-  replies integer
-)
-language plpgsql
-stable
-security definer
-set search_path = ''
-as $fn$
-begin
-  if not public.is_app_admin() then
-    raise exception 'not_app_admin' using errcode = '42501';
-  end if;
-
-  return query
-  select t.id, t.group_id, g.name, p.display_name, t.subject, t.body,
-         t.status, t.created_at,
-         (select count(*)::int from public.support_replies r
-           where r.ticket_id = t.id)
-  from public.support_tickets t
-  join public.profiles p on p.id = t.user_id
-  left join public.groups g on g.id = t.group_id
-  where p_status is null or t.status = p_status
-  order by t.created_at asc
-  limit 100;
-end;
-$fn$;
-
-create or replace function public.admin_reply_support_ticket(
-  p_ticket uuid,
-  p_body text
-)
-returns public.support_replies
-language plpgsql
-security definer
-set search_path = ''
-as $fn$
-declare
-  me uuid := auth.uid();
-  body text := nullif(btrim(coalesce(p_body, '')), '');
-  made public.support_replies;
-begin
-  if not public.is_app_admin() then
-    raise exception 'not_app_admin' using errcode = '42501';
-  end if;
-  if body is null then
-    raise exception 'body_required' using errcode = '22023';
-  end if;
-  if char_length(body) > 2000 then
-    raise exception 'message_too_long' using errcode = '22023';
-  end if;
-  if not exists (select 1 from public.support_tickets t where t.id = p_ticket) then
-    raise exception 'not_found' using errcode = 'P0001';
-  end if;
-
-  insert into public.support_replies (ticket_id, admin_id, body)
-  values (p_ticket, me, body)
-  returning * into made;
-
-  update public.support_tickets
-    set last_reply_at = now()
-    where id = p_ticket;
-
-  return made;
-end;
-$fn$;
-
-revoke all on function public.create_support_ticket(uuid, text, text)
-  from public, anon;
-revoke all on function public.my_support_tickets(integer) from public, anon;
-revoke all on function public.support_ticket(uuid) from public, anon;
-revoke all on function public.mark_support_read(uuid) from public, anon;
-revoke all on function public.my_unread_support_count() from public, anon;
-revoke all on function public.admin_support_tickets(text) from public, anon;
-revoke all on function public.admin_reply_support_ticket(uuid, text)
-  from public, anon;
-grant execute on function public.create_support_ticket(uuid, text, text)
-  to authenticated;
-grant execute on function public.my_support_tickets(integer) to authenticated;
-grant execute on function public.support_ticket(uuid) to authenticated;
-grant execute on function public.mark_support_read(uuid) to authenticated;
-grant execute on function public.my_unread_support_count() to authenticated;
-grant execute on function public.admin_support_tickets(text) to authenticated;
-grant execute on function public.admin_reply_support_ticket(uuid, text)
-  to authenticated;
-
--- ---------------------------------------------------------------------------
--- 7. Support is bounded like every other growing table.
--- ---------------------------------------------------------------------------
--- Closed tickets older than 180 days, or anything untouched for a year, pruned
--- in bounded batches by the nightly job that already exists. No new cron.
-create or replace function public.prune_support(p_limit integer default 200)
-returns integer
-language plpgsql
-security definer
-set search_path = ''
-as $fn$
-declare
-  gone integer;
-begin
-  with victims as (
-    select t.id
-    from public.support_tickets t
-    where (t.status = 'closed' and t.created_at < now() - interval '180 days')
-       or t.created_at < now() - interval '365 days'
-    order by t.created_at
-    limit least(greatest(coalesce(p_limit, 200), 1), 1000)
-  )
-  delete from public.support_tickets t
-  using victims v
-  where t.id = v.id;
-  get diagnostics gone = row_count;
-  return gone;
-end;
-$fn$;
-
-revoke all on function public.prune_support(integer) from public, anon, authenticated;
-
--- The existing nightly prune job runs both prunes, through one wrapper: no new
--- schedule is added, and pg_cron still has a single statement to execute.
-create or replace function public.prune_nightly()
-returns void
-language plpgsql
-security definer
-set search_path = ''
-as $fn$
-begin
-  perform public.prune_group_events(180, 5000);
-  perform public.prune_support(200);
-end;
-$fn$;
-
-revoke all on function public.prune_nightly() from public, anon, authenticated;
-
+-- Support's prune is gone with its tables, so the nightly job is back to the
+-- single statement it has always been: the bounded group-event prune. (The
+-- notification prune keeps its own midnight slot and is not duplicated here.)
 select cron.schedule(
   'khatwa_prune_group_events',
   '20 21 * * *',
-  'select public.prune_nightly()'
+  'select public.prune_group_events(180, 5000)'
 );
