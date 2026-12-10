@@ -12,8 +12,10 @@ import 'package:khatwa/logic/providers/auth_provider.dart';
 import 'package:khatwa/logic/providers/avatar_cache.dart';
 import 'package:khatwa/logic/providers/effects_controller.dart';
 import 'package:khatwa/logic/providers/image_providers.dart';
+import 'package:khatwa/logic/providers/group_provider.dart';
+import 'package:khatwa/logic/providers/points_provider.dart';
 import 'package:khatwa/logic/providers/profile_controller.dart';
-import 'package:khatwa/ui/placeholder/placeholder_data.dart';
+import 'package:khatwa/logic/providers/selected_group_provider.dart';
 import 'package:khatwa/ui/screens/about/about_screen.dart';
 import 'package:khatwa/ui/screens/statistics/statistics_screen.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
@@ -23,18 +25,10 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
-// The profile card now shows the REAL signed-in user: the display
-// name and photo come from `profileControllerProvider`, and the
-// email and Google photo from `accountUserProvider` — never a
-// demo value. The numbers that remain below are still the HTML
-// prototype's seed (streak 24, 486 pages read, 2460 TOTAL points,
-// 0 freezes available). The points are the user's TOTAL points,
-// not today's ([PlaceholderData.currentUserTotalPoints], demo 2460).
-// TODO(provider): wire the streak, read pages, freezes, points and
-// the notification setting to the real providers, like Statistics.
-const int _demoStreak = 24;
-const int _demoPagesRead = 486;
-const int _demoFreezesAvailable = 0;
+// The whole card is real now: the name and photo from
+// `profileControllerProvider` (and Google's meanwhile), the totals from the
+// ledger (`my_totals`), the freeze count from `my_freeze`, and the streak from
+// the shown group's day view — a personal streak is per group (PRD §5).
 
 // Settings subtitle, WITHOUT the privacy mention: the Privacy
 // screen was deleted entirely (user decision 2026-12-09), so the
@@ -120,6 +114,25 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         profileData?.avatarUrl ??
         ref.watch(avatarCacheProvider) ??
         account?.avatarUrl;
+    // The member's own numbers, from the ledger and the freeze counter — null
+    // until those reads land, so the card shows «—» rather than a 0 nobody
+    // took.
+    final totals = ref.watch(myTotalsProvider).value;
+    final freeze = ref.watch(myFreezeProvider).value;
+    // The personal streak is a **per-group** fact (PRD §5), so the badge shows
+    // the streak in the group the app is currently showing; with no group there
+    // is no streak, and 0 is the truth rather than a guess.
+    final current = ref.watch(currentGroupProvider).value;
+    var streak = 0;
+    if (current != null) {
+      final rows = ref.watch(groupDayProvider(current.id)).value ?? const [];
+      for (final row in rows) {
+        if (row.userId == account?.id) {
+          streak = row.personalStreak;
+          break;
+        }
+      }
+    }
 
     return KhatwaBackScope(
       child: Scaffold(
@@ -138,16 +151,16 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 email: email,
                 avatarUrl: avatarUrl,
                 uploading: _uploading,
-                streak: _demoStreak,
+                streak: streak,
                 streakLabel: l10n.daysWord,
                 onTap: _editName,
                 onAvatarTap: _pickAvatar,
               ),
               const SizedBox(height: 10),
               _QuickStats(
-                pages: _demoPagesRead,
-                points: PlaceholderData.currentUserTotalPoints,
-                freezes: _demoFreezesAvailable,
+                pages: totals?.pagesRead,
+                points: totals?.points,
+                freezes: freeze?.activeFreezes,
                 pagesLabel: l10n.pagesReadLabel,
                 pointsLabel: l10n.totalPointsLabel,
                 freezesLabel: l10n.freezeAvailableLabel,
@@ -169,7 +182,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     tile: _TileTone.gold,
                     title: l10n.myStatistics,
                     subtitle: l10n.myStatisticsSub,
-                    value: l10n.pagesCount(_demoPagesRead),
+                    value: totals == null
+                        ? '—'
+                        : l10n.pagesCount(totals.pagesRead),
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
                         builder: (_) => const StatisticsScreen(),
@@ -795,9 +810,11 @@ class _QuickStats extends StatefulWidget {
     required this.onTap,
   });
 
-  final int pages;
-  final int points;
-  final int freezes;
+  /// Null means **not measured yet**: the cell shows a dash, never a 0 that
+  /// nothing read.
+  final int? pages;
+  final int? points;
+  final int? freezes;
   final String pagesLabel;
   final String pointsLabel;
   final String freezesLabel;
@@ -817,10 +834,11 @@ class _QuickStatsState extends State<_QuickStats> {
     final line = isDark ? KhatwaColors.darkLine : KhatwaColors.lightLine;
     final ink = isDark ? KhatwaColors.darkInk : KhatwaColors.lightInk;
     final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
+    String show(int? value) => value == null ? '—' : '$value';
     final cells = <({String value, String label})>[
-      (value: '${widget.pages}', label: widget.pagesLabel),
-      (value: '${widget.points}', label: widget.pointsLabel),
-      (value: '${widget.freezes}', label: widget.freezesLabel),
+      (value: show(widget.pages), label: widget.pagesLabel),
+      (value: show(widget.points), label: widget.pointsLabel),
+      (value: show(widget.freezes), label: widget.freezesLabel),
     ];
     return AnimatedScale(
       scale: _pressed ? 0.985 : 1.0,

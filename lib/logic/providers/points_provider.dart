@@ -1,5 +1,6 @@
 import 'package:khatwa/data/models/group_bid.dart';
 import 'package:khatwa/data/models/my_freeze.dart';
+import 'package:khatwa/data/models/my_totals.dart';
 import 'package:khatwa/data/repositories/points_repository.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -21,6 +22,15 @@ PointsRepository pointsRepository(Ref ref) => PointsRepository();
 @riverpod
 Future<List<GroupBid>> groupBids(Ref ref, String groupId) =>
     ref.watch(pointsRepositoryProvider).fetchGroupBids(groupId);
+
+/// The caller's own lifetime totals (points and pages read) — one small read.
+///
+/// The Profile and the statistics screen show these instead of the prototype's
+/// fixed numbers, and the numbers are the member's own: the server filters on
+/// the caller.
+@riverpod
+Future<MyTotals> myTotals(Ref ref) =>
+    ref.watch(pointsRepositoryProvider).fetchMyTotals();
 
 /// The caller's freeze counter (PRD §7): the real balance, the real price, and
 /// whether buying is actually allowed right now.

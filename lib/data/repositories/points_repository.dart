@@ -1,6 +1,7 @@
 import 'package:khatwa/core/errors/points_exception.dart';
 import 'package:khatwa/data/models/group_bid.dart';
 import 'package:khatwa/data/models/my_freeze.dart';
+import 'package:khatwa/data/models/my_totals.dart';
 import 'package:khatwa/data/supabase/supabase_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -59,6 +60,17 @@ class PointsRepository {
   /// Cancels the caller's own bid (only while the wird is unfinished, today).
   Future<void> cancelBid(String bidId) async {
     await _rpc('cancel_bid', <String, Object?>{'p_bid': bidId});
+  }
+
+  /// The caller's own lifetime totals — points and pages read (one small read).
+  ///
+  /// The ledger is private, so this is the only way a member can see their own
+  /// numbers; it is what the Profile's quick stats and the statistics screen
+  /// show instead of the prototype's fixed values.
+  Future<MyTotals> fetchMyTotals() async {
+    final data = await SupabaseService.client.rpc<Object?>('my_totals');
+    final row = data is List ? data.first : data;
+    return MyTotals.fromJson(row! as Map<String, Object?>);
   }
 
   /// The caller's freeze counter: balance, price, stored freezes, buyable.
