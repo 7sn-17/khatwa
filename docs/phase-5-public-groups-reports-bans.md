@@ -16,7 +16,7 @@ project · **PRD refs:** §2.3, §6.2–§6.5, §13.1–§13.3, §14.11, §15.5,
 | `create_group(name, pages, type)` | Creation now takes the type (private/public) |
 | `set_join_policy()` | Convert public↔private (keeps every member); renamed from `set_group_type` in Phase 5b |
 | `reports` | A member flagging another member, with reason and details |
-| `report_member` / `group_reports` / `review_report` / `admin_reports` | Reporting, the group admin's view, escalation, the app admin's queue |
+| `report_member` / `group_reports` / `review_report` | Reporting and the group admin's view — reports stay in their group |
 | `kick_member` | Remove a member (they may rejoin with a live code) |
 | `ban_member` / `unban_member` | Permanent, code-proof exclusion from one group |
 | `admin_ban_user` / `admin_unban_user` | App-wide account ban |
@@ -54,13 +54,14 @@ Returned errors: `invalid_code`, `too_many_attempts`, `banned`,
 ### Reporting (§13.1, §14.11)
 A member reports another member of the same group, once per person per day,
 with a 10-a-day cap. The report never acts by itself. The group admin reads it
-(`group_reports`) with the reporter's and the reported member's names; they can
-mark it reviewed/actioned/dismissed or **escalate** it, which moves it to the
-app admin's queue (`admin_reports`) and queues a `report_received` notification
-for every app admin.
+(`group_reports`) with the reporter's and the reported member's names, and
+marks it `reviewed`, `actioned` or `dismissed`.
 
-Statuses: `open`, `reviewed`, `actioned`, `escalated`, `dismissed` (PRD §14.11
-named the first three; escalation is what the app-admin queue needs).
+Statuses: `open`, `reviewed`, `actioned`, `dismissed` (PRD §14.11 named the
+first three). **Escalation was removed** (2026-12-10): a report stays inside its
+group, `admin_reports` is gone, and `escalated` is no longer an accepted
+status. The only thing that reaches the app admin from a group is a member-limit
+request.
 
 ### Kick is not a ban (§6.5, §13.2)
 - **Kick** deletes the membership row: they can come back with a live code.
@@ -106,7 +107,6 @@ set_join_policy(group, policy)    -> groups   -- see Phase 5b
 report_member(group, user, reason, details) -> reports
 group_reports(group, status)      -> rows            -- group admin or app admin
 review_report(report, status)     -> reports
-admin_reports(status)             -> rows            -- app admin only
 kick_member(group, user)          -> void
 ban_member(group, user, reason)   -> void
 unban_member(group, user)         -> void
@@ -122,10 +122,10 @@ six throwaway users and passes every check: a public group is discoverable and
 joinable without a code while a private one is invisible and refuses; ten wrong
 codes are counted and the eleventh is paused (even with the right code);
 reporting is once per day, never about yourself, reaches the group admin with
-the reason, and escalates to the app admin; a group ban survives a code change
-and the public list while a kick does not; the app-admin account ban stops both
-creating and joining; conversion keeps the members; and leaving hands the group
-to the oldest member.
+the reason and stays there (escalation is refused); a group ban survives a code
+change and the public list while a kick does not; the app-admin account ban stops
+both creating and joining; conversion keeps the members; and leaving hands the
+group to the oldest member.
 
 The older suites were re-run as a regression net and all six pass
 (`phase_1_core_mvp`, `phase_1_5_notifications`, `phase_1_7_robustness`,

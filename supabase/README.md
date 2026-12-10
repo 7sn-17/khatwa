@@ -498,7 +498,7 @@ Nothing here is directly writable by a client. The RPCs are
 `public_groups_list`, `join_public_group`, `join_group_by_code` (returns
 `{ok, error}` and never raises for a wrong code — an exception would roll
 back the attempt row the pause depends on), `create_group`, `set_group_type`,
-`report_member`, `group_reports`, `review_report`, `admin_reports`,
+`report_member`, `group_reports`, `review_report`,
 `kick_member`, `ban_member`, `unban_member`, `admin_ban_user`,
 `admin_unban_user`, `admin_ban_ip`, `admin_unban_ip` and `my_app_admin`.
 
