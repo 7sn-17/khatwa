@@ -337,7 +337,8 @@ releases (the 1.2.0+27 baseline, now 1.2.2+29). Stage B starts below.
   > `cancel_bid`) and the whole freeze set (`my_freeze`, `buy_freeze`,
   > `use_freeze`) in `PointsRepository` + `PointsError`, with the `groupBids` /
   > `myFreeze` providers. `my_points_balance` is still the one not wired (it is
-  > the lifetime balance the Profile/Statistics pass owns).
+  > the lifetime balance the Profile/Statistics pass owns — so the member
+  > sheet's own row and the Statistics screen wait for that pass).
   > **The server contract was verified before any UI was written**
   > (`supabase/tests/stage_b2_bids.sql`, 19 checks, all true live). It also
   > settled a design question worth recording: **bidding is a two-step**, and it
@@ -351,8 +352,28 @@ releases (the 1.2.0+27 baseline, now 1.2.2+29). Stage B starts below.
   > pages the member had not read, and the live checks plus that `greatest`
   > caught it. The undone side needed nothing either: `on_completion_deleted`
   > already returns the bid to `active` and restores the pointer.
-- [ ] Wire bidding on Today and in the Group screen: bid sheet (one counter + one summary line + one confirm button), gold "bid and finished" badge vs dashed "bid but not yet finished" badge next to the name, "مزايدو اليوم" row under the wird (collapsing after the first three, no progress bar). A bid counts only if finished; the bidder's personal pointer advances past bid pages.
-- [ ] Wire freeze: small icon with counter on the wird card, accordion details (how to earn / how to use / this group's details), buy (70 points, one per month, one stored) and use (before midnight only, protects personal and group streak).
+- [x] Wire bidding on Today and in the Group screen: bid sheet (one counter + one summary line + one confirm button), gold "bid and finished" badge vs dashed "bid but not yet finished" badge next to the name, "مزايدو اليوم" row under the wird (collapsing after the first three, no progress bar). A bid counts only if finished; the bidder's personal pointer advances past bid pages.
+  > **Done 2026-12-10.** `group_bids` is the one read behind the bidders row and
+  > every badge, so both states are real — including «مزايد ولم يُنهِ», which the
+  > leaderboard cannot express because it counts completed bids only. The sheet
+  > writes through `place_bid` (and `cancel_bid` while the bid is still
+  > uncounted), and **one** implementation of it is shared by the Today and group
+  > screens: a bid placed from either comes from the same code and the same
+  > assignment. The second step is its own control («أنهيت المزايدة» →
+  > `complete_bid`), because the bid pages are pages the member still has to
+  > read: it is what advances their own pointer past the bid pages and what
+  > makes the pages count. Both controls go dead and say they are working until
+  > the server answers, and a refusal keeps the sheet's numbers on screen with
+  > one clean sentence (`PointsError` → `pointsErrorMessage`).
+- [x] Wire freeze: small icon with counter on the wird card, accordion details (how to earn / how to use / this group's details), buy (70 points, one per month, one stored) and use (before midnight only, protects personal and group streak).
+  > **Done 2026-12-10.** The chip's counter and progress are `my_freeze`'s real
+  > balance capped at the real price (never the prototype's "40 of 70"), and the
+  > protected-today state comes from the assignment's own `status = 'frozen'`.
+  > Using it runs the confirm, then a busy card (the sheet is already gone by
+  > then), then the ice overlay — and buying is offered **only** when the server
+  > would accept it (`can_buy`: 70 points and none bought this month), with its
+  > own spinner and in-place refusal. Both actions invalidate the freeze and the
+  > day, so what the chip shows afterwards is the server's answer.
 - [ ] Wire encouragement ("شجّعه"): button only on unfinished members, max 2 per day per sender → recipient, no effect on streak or points; a finished member gets a different button, never encouragement.
 - [ ] Wire Ranking (general + group): one single unified ranking, no explanation of how it is calculated; daily ranking by that day's points only; weekly/monthly sum that period's daily points; filter is an icon only (top-left, opposite the title); podium for the top three, "أنت" marker on the user's own row; no progress bar in group ranking.
   > **Group ranking done 2026-12-10; the general one is not.** `group_leaderboard`
