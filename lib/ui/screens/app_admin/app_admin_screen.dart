@@ -564,7 +564,6 @@ class _HistoryToggle extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final line = isDark ? KhatwaColors.darkLine : KhatwaColors.lightLine;
     final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
     return Material(
       color: Colors.transparent,

@@ -205,6 +205,10 @@ class UiMember {
 
   /// This member is the signed-in user (HTML `me`).
   final bool isCurrentUser;
+
+  /// This member holds the group's admin role — the server's `role`, so the
+  /// «مشرف» pill marks the admin rather than guessing from who is looking.
+  final bool isAdmin;
 }
 
 class UiBidder {
@@ -381,6 +385,7 @@ class UiAdminLimitRequest {
   /// Creates one queue card.
   const UiAdminLimitRequest({
     required this.id,
+    required this.groupId,
     required this.groupName,
     required this.requester,
     required this.currentLimit,
@@ -393,6 +398,9 @@ class UiAdminLimitRequest {
   });
 
   final String id;
+
+  /// The group the request belongs to — what the history read is keyed on.
+  final String groupId;
   final String groupName;
   final String requester;
   final int currentLimit;

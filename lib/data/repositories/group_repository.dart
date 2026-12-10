@@ -528,8 +528,9 @@ class GroupRepository {
     if (message.contains('body_required')) return GroupError.bodyRequired;
     if (message.contains('body_too_long')) return GroupError.bodyTooLong;
     if (message.contains('cannot_warn_self')) return GroupError.cannotWarnSelf;
-    if (message.contains('cannot_warn_owner'))
+    if (message.contains('cannot_warn_owner')) {
       return GroupError.cannotWarnOwner;
+    }
     if (message.contains('warning_target_missing')) {
       return GroupError.warningTargetMissing;
     }

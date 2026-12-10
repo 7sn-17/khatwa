@@ -663,6 +663,7 @@ UiAdminLimitRequest uiAdminLimitRequest(
   AppLocalizations l10n,
 ) => UiAdminLimitRequest(
   id: r.id,
+  groupId: r.groupId,
   groupName: r.groupName,
   requester: r.adminName,
   currentLimit: r.currentLimit,
