@@ -6,7 +6,11 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'mushaf_reader_provider.g.dart';
 
 /// The device-local mushaf store (bookmarks, last-read page).
-@riverpod
+///
+/// Kept alive like [`sharedPreferences`] under it: both notifiers below are
+/// `keepAlive`, and a `keepAlive` provider may only read other `keepAlive`
+/// providers.
+@Riverpod(keepAlive: true)
 MushafPrefsStore mushafPrefsStore(Ref ref) =>
     MushafPrefsStore(ref.watch(sharedPreferencesProvider));
 
