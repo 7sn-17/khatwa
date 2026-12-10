@@ -207,6 +207,11 @@ class _RankingScreenState extends ConsumerState<RankingScreen> {
   Future<void> _openFilterSheet() async {
     final l10n = AppLocalizations.of(context);
     final groups = ref.read(myGroupsProvider).value ?? const [];
+    final chosen = ref.read(currentGroupProvider).value;
+    final activeId =
+        _pickedGroupId ??
+        chosen?.id ??
+        (groups.isEmpty ? null : groups.first.id);
     // The shared showKhatwaSheet owns the sizing (content-sized
     // up to 86% of the screen, then scrolling inside — the group
     // chips can make this sheet taller than the screen), the grab
@@ -306,9 +311,9 @@ class _RankingScreenState extends ConsumerState<RankingScreen> {
                       for (final group in groups)
                         _FilterChip(
                           label: group.name,
-                          selected: _groupId == group.id,
+                          selected: activeId == group.id,
                           onTap: () => update(() {
-                            _groupId = group.id;
+                            _pickedGroupId = group.id;
                             _generalScope = false;
                           }),
                         ),
