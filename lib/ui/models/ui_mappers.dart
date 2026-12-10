@@ -240,7 +240,10 @@ TodayWirdView uiPreviewToday(UiGroup group, MushafRepository mushaf) {
     toPage: page,
     surahName: _surahName(mushaf, page),
     personalStreak: 0,
-    groupStreak: group.streak,
+    // The preview path has no data behind it; it is only shown for the empty
+    // state and tests, so the neutral 0 is explicit here rather than a real
+    // reading that does not exist.
+    groupStreak: group.streak ?? 0,
     finished: false,
     weekDays: const <bool>[false, false, false, false, false, false, false],
     weekStates: const <WeekDayState>[

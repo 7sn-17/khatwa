@@ -1122,7 +1122,7 @@ class _GroupRow extends StatelessWidget {
               Text(
                 l10n.statsSfhatYwmyaSlslaYwma(
                   group.pagesPerDay,
-                  group.streak,
+                  group.streak ?? 0,
                   done ? l10n.finishedTodayMeta : l10n.waitingTodayMeta,
                 ),
                 style: TextStyle(
