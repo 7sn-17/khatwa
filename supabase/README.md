@@ -215,7 +215,9 @@ hardcoded `>= 10` now reads the column, so every join path compares against the
 value the app admin set — no cache in between). The group admin self-serves
 **2–10** through `update_group`; asking for `11` returns `limit_requires_request`
 and no write happens. The column itself allows up to 50 because only an app admin
-can raise a group above the self-serve ceiling.
+can raise a group above the self-serve ceiling. **Every** cap read uses the
+column — `join_group_core`, `public_groups_list.is_full`, `unban_member` and
+the overview — so an approved raise is visible on the very next read.
 
 A group admin asks for more with `request_member_limit(group, limit, reason)`:
 the number must be 11–50 and the reason is **required** (at least 5 characters,

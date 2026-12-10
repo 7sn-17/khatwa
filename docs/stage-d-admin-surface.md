@@ -117,4 +117,9 @@ single queue read after a decision, which is what drops the answered card.
   not an accepted status, a filed report reaches its group admin, escalating is
   refused, an app admin from outside the group cannot review it, and the group
   admin can still dismiss it.
-- `tests/stage_d_admin_settings.sql` was extended with the rejection path.
+- The cap reads — **4 checks, 0 failing**: a public group at its cap reads
+  «ممتلئة», raising the cap un-fulls it on the next read, `unban_member` is
+  refused at the cap and allowed once it is raised. This closed a real bug:
+  `is_full` (and `unban_member`) still compared against a literal `10`.
+- `tests/stage_d_admin_settings.sql` was extended with the rejection path and
+  re-run green (21 checks).

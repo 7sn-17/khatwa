@@ -367,9 +367,11 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
   decision through a `member_limit_request` **with a written reason**
   (`admin_member_limit_requests` / `review_member_limit_request`). The app admin
   grants the **exact** number (it may differ from the request) and may add one
-  short note; the write moves `groups.max_members` at once, so the next join
-  compares against it with no cache in between. Never raise a group's cap from
-  the client.
+  short note; the write moves `groups.max_members` at once, and **every** cap
+  read uses that column — `join_group_core`, `public_groups_list.is_full`,
+  `unban_member`, the overview — so a raised cap is real on the very next read.
+  Never raise a group's cap from the client, and never re-introduce a literal
+  `10` in a cap check.
 - **A member-limit decision answers the group's admins only — both ways.** An
   approval and a rejection each queue one in-app notification per group admin
   (`group_admin_ids`), and **members are never told**: they do not know a request
