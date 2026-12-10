@@ -331,10 +331,26 @@ releases (the 1.2.0+27 baseline, now 1.2.2+29). Stage B starts below.
 ### B.2 Bidding, points, freeze, encouragement
 
 - [ ] Create the Bids/Points repository + provider: `place_bid`, `complete_bid`, `cancel_bid`, `buy_freeze`, `use_freeze`, `my_freeze`, `my_points_balance`, `nudge_member`, `group_leaderboard`.
+  > **Started 2026-12-10.** `group_leaderboard` is in (`fetchLeaderboard` +
+  > `groupLeaderboardProvider`); `nudge_member` already was, from the Today pass.
+  > What is still missing from this box: the bid read/write models (`place_bid`,
+  > `complete_bid`, `cancel_bid`), the freeze models (`my_freeze`, `buy_freeze`,
+  > `use_freeze`) and `my_points_balance`.
 - [ ] Wire bidding on Today and in the Group screen: bid sheet (one counter + one summary line + one confirm button), gold "bid and finished" badge vs dashed "bid but not yet finished" badge next to the name, "مزايدو اليوم" row under the wird (collapsing after the first three, no progress bar). A bid counts only if finished; the bidder's personal pointer advances past bid pages.
 - [ ] Wire freeze: small icon with counter on the wird card, accordion details (how to earn / how to use / this group's details), buy (70 points, one per month, one stored) and use (before midnight only, protects personal and group streak).
 - [ ] Wire encouragement ("شجّعه"): button only on unfinished members, max 2 per day per sender → recipient, no effect on streak or points; a finished member gets a different button, never encouragement.
 - [ ] Wire Ranking (general + group): one single unified ranking, no explanation of how it is calculated; daily ranking by that day's points only; weekly/monthly sum that period's daily points; filter is an icon only (top-left, opposite the title); podium for the top three, "أنت" marker on the user's own row; no progress bar in group ranking.
+  > **Group ranking done 2026-12-10; the general one is not.** `group_leaderboard`
+  > is wired through `fetchLeaderboard` + `groupLeaderboardProvider` and mapped by
+  > `uiLeaderboard`: the server's place is the order and its points are the score,
+  > so the screen never sorts or scores — the prototype's `_kMemberPages` map and
+  > its `sortedRanking` call are gone. The same read gives the member rows their
+  > real today points. It is **one** small call per group-screen open, which the
+  > day view cannot replace (neither the day view nor the ranking carries a
+  > lifetime total, so the member sheet shows a dash rather than a `0`); D.1 moves
+  > it to the precomputed table. Still B.2 here: the general/cross-group ranking,
+  > the period filter (day / week / month — the RPC already takes it), the podium
+  > for the top three and the bid/freeze read models.
 - [ ] Wire Statistics / member sheet / profile to show **total points**, never today's points.
 
 ### Exit Criteria for B.2
