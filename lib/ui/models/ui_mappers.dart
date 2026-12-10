@@ -401,8 +401,9 @@ List<UiMember> uiMembersWithBids(List<UiMember> members, List<GroupBid> bids) {
 /// screen goes through a mapper).
 ({String id, int pages, bool counts})? uiMyBid(Iterable<GroupBid> bids) {
   for (final bid in bids) {
-    if (bid.isMe)
+    if (bid.isMe) {
       return (id: bid.id, pages: bid.extraPages, counts: bid.counts);
+    }
   }
   return null;
 }

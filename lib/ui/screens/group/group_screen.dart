@@ -11,17 +11,17 @@ import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
-import 'package:khatwa/logic/providers/points_provider.dart';
 import 'package:khatwa/logic/providers/mushaf_provider.dart';
+import 'package:khatwa/logic/providers/points_provider.dart';
 import 'package:khatwa/logic/providers/wird_provider.dart';
 import 'package:khatwa/ui/models/ui_mappers.dart';
 import 'package:khatwa/ui/placeholder/placeholder_data.dart';
 import 'package:khatwa/ui/screens/admin_settings/admin_settings_screen.dart';
 import 'package:khatwa/ui/screens/group_log/group_log_screen.dart';
 import 'package:khatwa/ui/screens/mushaf/mushaf_screen.dart';
+import 'package:khatwa/ui/screens/statistics/statistics_screen.dart';
 import 'package:khatwa/ui/screens/wird/wird_screen.dart'
     show showKhatwaBidSheet, showKhatwaFreezeSheet;
-import 'package:khatwa/ui/screens/statistics/statistics_screen.dart';
 import 'package:khatwa/ui/widgets/design/encourage_heart.dart';
 import 'package:khatwa/ui/widgets/design/points_message.dart';
 import 'package:khatwa/ui/widgets/hero_arc.dart';
@@ -410,7 +410,6 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
   Future<void> _finishBid() async {
     if (_finishingBid) return;
     final today = _today;
-    if (today == null) return;
     final pending = today.bidPages - today.bidAwarded;
     if (pending <= 0) return;
     final myBid = uiMyBid(
@@ -489,7 +488,7 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
         .read(todayWirdProvider(widget.group.id))
         .value
         ?.assignment;
-    if (today == null || assignment == null) return;
+    if (assignment == null) return;
     final myBid = uiMyBid(
       ref.read(groupBidsProvider(widget.group.id)).value ?? const [],
     );
@@ -530,7 +529,6 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
       return;
     }
     final today = _today;
-    if (today == null) return;
     unawaited(
       showKhatwaFreezeSheet(
         context: context,
@@ -1846,46 +1844,6 @@ class _GrabHandle extends StatelessWidget {
   }
 }
 
-/// Round stepper button in the bid sheet (HTML `.bid-btn`):
-/// 54px, card background, 1px line border, 24px pri icon.
-class _StepperButton extends StatelessWidget {
-  const _StepperButton({required this.icon, required this.onPressed});
-
-  final IconData icon;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return KhatwaPressScale(
-      pressedScale: 0.93,
-      child: InkWell(
-        onTap: onPressed,
-        customBorder: const CircleBorder(),
-        child: Container(
-          width: 54,
-          height: 54,
-          decoration: BoxDecoration(
-            color: isDark ? KhatwaColors.darkCard : Colors.white,
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: isDark ? KhatwaColors.darkLine : KhatwaColors.lightLine,
-            ),
-          ),
-          alignment: Alignment.center,
-          child: Icon(
-            icon,
-            size: 24,
-            color: onPressed == null
-                ? (isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted)
-                : (isDark ? KhatwaColors.emeraldDark : KhatwaColors.emerald),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// One freeze accordion (HTML `.freeze-acc`): card with a border,
 /// 54px header, blue leading icon, chevron that rotates open.
 class _FreezeAcc extends StatefulWidget {
@@ -1969,110 +1927,6 @@ class _FreezeAccState extends State<_FreezeAcc> {
   }
 }
 
-/// One freeze step (HTML `.freeze-step`): 34px soft-blue icon
-/// tile + 13px muted text.
-class _FreezeStep extends StatelessWidget {
-  const _FreezeStep({required this.icon, required this.text});
-
-  final IconData icon;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
-      decoration: BoxDecoration(
-        color: isDark ? KhatwaColors.darkSoft : KhatwaColors.lightSoft,
-        borderRadius: BorderRadius.circular(15),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF082F49) : const Color(0xFFE0F2FE),
-              borderRadius: BorderRadius.circular(11),
-            ),
-            alignment: Alignment.center,
-            child: Icon(
-              icon,
-              size: 18,
-              color: isDark ? const Color(0xFF7DD3FC) : const Color(0xFF0284C7),
-            ),
-          ),
-          const SizedBox(width: 11),
-          Expanded(
-            child: Text(
-              text,
-              style: TextStyle(
-                fontSize: 13,
-                height: 1.75,
-                color: isDark
-                    ? KhatwaColors.darkMuted
-                    : KhatwaColors.lightMuted,
-                fontFamily: AppTheme.fontFamily,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Disabled freeze action button (HTML `openFreeze` `action` when
-/// the freeze cannot be used right now): soft, 54px, centred —
-/// `.btn.soft` is a soft background with PRI text, 17px icon.
-class _FreezeActionButton extends StatelessWidget {
-  const _FreezeActionButton({
-    required this.label,
-    this.icon,
-    this.enabled = true,
-  });
-
-  final String label;
-  final IconData? icon;
-  final bool enabled;
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final pri = isDark ? KhatwaColors.emeraldDark : KhatwaColors.emerald;
-    return SizedBox(
-      height: 54,
-      child: ElevatedButton.icon(
-        onPressed: null,
-        style: ElevatedButton.styleFrom(
-          backgroundColor: isDark
-              ? KhatwaColors.darkSoft
-              : KhatwaColors.lightSoft,
-          foregroundColor: pri,
-          disabledBackgroundColor: isDark
-              ? KhatwaColors.darkSoft
-              : KhatwaColors.lightSoft,
-          disabledForegroundColor: pri,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-        ),
-        icon: icon == null ? const SizedBox.shrink() : Icon(icon, size: 17),
-        label: Text(
-          label,
-          style: const TextStyle(
-            fontSize: 14.5,
-            fontWeight: FontWeight.w700,
-            fontFamily: AppTheme.fontFamily,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// One row of the HTML `.calc` box: label on one side, bold
 /// value on the other.
 class _CalcRow extends StatelessWidget {
@@ -2108,48 +1962,6 @@ class _CalcRow extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-/// Bid-sheet summary line (HTML `#bidSummary`): "اليوم تقرأ حتى
-/// الصفحة <b>{to}</b> · غدًا تبدأ من <b>{next}</b>" — 13.5px muted
-/// with the two page numbers bold in gold.
-class _BidSummaryLine extends StatelessWidget {
-  const _BidSummaryLine({required this.toPage, required this.nextPage});
-
-  final int toPage;
-  final int nextPage;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
-    final gold = isDark ? KhatwaColors.goldTextDark : KhatwaColors.goldText;
-    return Text.rich(
-      TextSpan(
-        style: TextStyle(
-          fontSize: 13.5,
-          height: 1.9,
-          color: muted,
-          fontFamily: AppTheme.fontFamily,
-        ),
-        children: <TextSpan>[
-          TextSpan(text: '${l10n.bidSummaryReadTo} '),
-          TextSpan(
-            text: '$toPage',
-            style: TextStyle(fontWeight: FontWeight.w800, color: gold),
-          ),
-          const TextSpan(text: ' · '),
-          TextSpan(text: '${l10n.bidSummaryStartFrom} '),
-          TextSpan(
-            text: '$nextPage',
-            style: TextStyle(fontWeight: FontWeight.w800, color: gold),
-          ),
-        ],
-      ),
-      textAlign: TextAlign.center,
     );
   }
 }
@@ -3168,7 +2980,6 @@ class _WirdTab extends StatelessWidget {
     required this.rewound,
     required this.myBid,
     required this.bidAwarded,
-    required this.finishingBid,
     required this.freezeCount,
     required this.freezeUsed,
     required this.freezeOn,
@@ -3192,7 +3003,6 @@ class _WirdTab extends StatelessWidget {
   final bool rewound;
   final int myBid;
   final int bidAwarded;
-  final bool finishingBid;
   final int freezeCount;
   final bool freezeUsed;
 
@@ -3273,6 +3083,7 @@ class _HeroWirdCard extends StatelessWidget {
     required this.onReadNow,
     required this.onBid,
     required this.onFinishBid,
+    required this.finishingBid,
     required this.onFreezeTap,
   });
 
@@ -3293,6 +3104,9 @@ class _HeroWirdCard extends StatelessWidget {
   final VoidCallback onReadNow;
   final VoidCallback onBid;
   final VoidCallback onFinishBid;
+
+  /// The bid confirmation is in flight: the button is dead and says so.
+  final bool finishingBid;
   final VoidCallback onFreezeTap;
 
   @override

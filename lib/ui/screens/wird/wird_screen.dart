@@ -6,7 +6,6 @@ import 'package:khatwa/core/config/feature_flags.dart';
 import 'package:khatwa/core/constants/app_constants.dart';
 import 'package:khatwa/core/errors/group_exception.dart';
 import 'package:khatwa/core/errors/points_exception.dart';
-import 'package:khatwa/ui/widgets/design/points_message.dart';
 import 'package:khatwa/core/errors/wird_exception.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
@@ -28,6 +27,7 @@ import 'package:khatwa/ui/screens/group/group_screen.dart';
 import 'package:khatwa/ui/screens/groups/groups_screen.dart';
 import 'package:khatwa/ui/screens/mushaf/mushaf_screen.dart';
 import 'package:khatwa/ui/widgets/design/encourage_heart.dart';
+import 'package:khatwa/ui/widgets/design/points_message.dart';
 import 'package:khatwa/ui/widgets/hero_arc.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
@@ -3038,6 +3038,10 @@ class _DoneBox extends StatelessWidget {
 
   final int points;
   final int pendingBid;
+
+  /// The bid pages are being confirmed with the server: the button goes dead
+  /// and says so, so it can never be sent twice.
+  final bool finishingBid;
 
   /// The undo icon is spinning its -360° while undoing.
   final bool undoing;

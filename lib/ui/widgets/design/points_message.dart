@@ -15,6 +15,9 @@ String pointsErrorMessage(
   PointsError.biddingOff => l10n.biddingOffDetail(groupName),
   PointsError.freezeOff => l10n.freezeOffDetail(groupName),
   PointsError.alreadyFinished => l10n.bidAlreadyFinished,
+  // The assignment is not today's: nothing to change, and nothing to explain
+  // beyond «this is not today's wird».
+  PointsError.notToday => l10n.bidWrongDay,
   PointsError.khatmahComplete => l10n.bidKhatmahComplete,
   PointsError.wrongDay => l10n.bidWrongDay,
   PointsError.undoWirdFirst => l10n.bidUndoWirdFirst,
