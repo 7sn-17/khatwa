@@ -246,6 +246,14 @@ releases (the 1.2.0+27 baseline, now 1.2.2+29). Stage B starts below.
   > 2-second refresh after a Realtime event, exactly the behaviour this box asks
   > for, so the screen only has to read it.
   >
+  > **Leaving is real now (2026-12-10).** The menu's «مغادرة المجموعة» calls
+  > `leave_group` instead of dropping the group from a demo list: the confirm
+  > closes, a small non-dismissible busy card (`showKhatwaBusy`) carries the wait,
+  > and the goodbye overlay plays only after the server answered. No successor
+  > named → the oldest member becomes admin (PRD §6.3); the last member out
+  > deletes the group. Today falls back to another group because `currentGroup`
+  > resolves against the real memberships.
+  >
   > **The next slice (decided 2026-12-10).** The members list, today's wird and
   > finish/undo must move **together**: a real member list beside a finish button
   > that still writes to the demo store would show the user as unfinished after
