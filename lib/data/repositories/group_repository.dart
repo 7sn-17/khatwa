@@ -1,8 +1,8 @@
 import 'package:khatwa/core/errors/group_exception.dart';
-import 'package:khatwa/data/models/group.dart';
 import 'package:khatwa/data/models/admin_member.dart';
 import 'package:khatwa/data/models/admin_overview.dart';
 import 'package:khatwa/data/models/admin_requests.dart';
+import 'package:khatwa/data/models/group.dart';
 import 'package:khatwa/data/models/group_event.dart';
 import 'package:khatwa/data/models/group_member_day.dart';
 import 'package:khatwa/data/models/group_today_counts.dart';
@@ -319,12 +319,14 @@ class GroupRepository {
   /// One save for the whole admin draft.
   ///
   /// Only the arguments passed are written, so the same call serves the save
-  /// bar and a single switch, and the server logs the change once.
+  /// bar and a single switch, and the server logs the change once. [policy] is
+  /// the wire value (`open`/`approval`/`code`), so the UI maps its own
+  /// privacy choice without importing a data type.
   Future<Group> updateGroup({
     required String groupId,
     String? name,
     int? pagesPerDay,
-    JoinPolicy? policy,
+    String? policy,
     int? maxMembers,
     bool? remindAfternoon,
     bool? remindEvening,
@@ -337,7 +339,7 @@ class GroupRepository {
       'p_group': groupId,
       'p_name': name,
       'p_pages': pagesPerDay,
-      'p_join_policy': policy?.name,
+      'p_join_policy': policy,
       'p_max_members': maxMembers,
       'p_remind_afternoon': remindAfternoon,
       'p_remind_evening': remindEvening,

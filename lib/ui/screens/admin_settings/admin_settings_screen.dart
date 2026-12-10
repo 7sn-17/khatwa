@@ -201,7 +201,7 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
 
   /// Whether a roster row holds the admin role (from the server's answer).
   bool _isAdminMember(UiMember member) =>
-      _members.any((m) => m.id == member.id) ? member.isCurrentUser : false;
+      _members.any((m) => m.id == member.id) && member.isCurrentUser;
 
   int get _memberCount => widget.group.memberCount;
 
@@ -297,9 +297,10 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
   /// its answer as the new state so nothing is refetched.
   Future<void> _openLimitRequest() async {
     final l10n = AppLocalizations.of(context);
-    final suggested = (_limitRequested ?? kSelfServeMemberCap + 1)
-        .clamp(kSelfServeMemberCap + 1, 50)
-        .toInt();
+    final suggested = (_limitRequested ?? kSelfServeMemberCap + 1).clamp(
+      kSelfServeMemberCap + 1,
+      50,
+    );
     final requested = await showKhatwaModalBottomSheet<int>(
       context: context,
       isScrollControlled: true,
@@ -2607,7 +2608,6 @@ class _GsTextField extends StatelessWidget {
     required this.textColor,
     this.focusNode,
     this.maxLength,
-    this.hint,
     this.readOnly = false,
   });
 
@@ -2618,7 +2618,6 @@ class _GsTextField extends StatelessWidget {
   final Color textColor;
   final FocusNode? focusNode;
   final int? maxLength;
-  final String? hint;
 
   /// Member mode: the name field shows the value but cannot be edited.
   final bool readOnly;
@@ -4016,13 +4015,11 @@ class _GsPrimaryButton extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.icon,
-    this.compact = false,
   });
 
   final String label;
   final VoidCallback? onPressed;
   final IconData? icon;
-  final bool compact;
 
   @override
   Widget build(BuildContext context) {

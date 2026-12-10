@@ -8,7 +8,7 @@ part 'name_cache.g.dart';
 /// The profile loads over the network, so on a cold start the card would draw
 /// the Google account's name first and then swap to the name the member
 /// actually saved — the visible flicker the owner reported. Remembering the
-/// last shown name lets the first frame be right, exactly like [AvatarCache]
+/// last shown name lets the first frame be right, exactly like AvatarCache
 /// does for the photo.
 ///
 /// Only a small string is stored; it is not a second source of truth. The

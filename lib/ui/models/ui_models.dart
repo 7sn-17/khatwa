@@ -336,14 +336,14 @@ class UiLogEvent {
 /// user from the WHOLE app, not just the group.
 class GroupReport {
   const GroupReport({
-    this.id = '',
-    this.reportedId = '',
     required this.reporter,
     required this.reported,
     required this.color,
     required this.reason,
     required this.details,
     required this.at,
+    this.id = '',
+    this.reportedId = '',
     this.sentToSupport = false,
   });
 

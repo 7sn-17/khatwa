@@ -2,7 +2,6 @@ import 'package:khatwa/data/models/admin_member.dart';
 import 'package:khatwa/data/models/admin_overview.dart';
 import 'package:khatwa/data/models/admin_requests.dart';
 import 'package:khatwa/data/models/support_ticket.dart';
-import 'package:khatwa/data/repositories/group_repository.dart';
 import 'package:khatwa/data/repositories/support_repository.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';

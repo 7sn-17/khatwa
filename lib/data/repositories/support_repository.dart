@@ -58,9 +58,9 @@ class SupportRepository {
   /// Opens a ticket. The subject and body are required by the server; a group
   /// id is only accepted from that group's admin.
   Future<void> createTicket({
-    String? groupId,
     required String subject,
     required String body,
+    String? groupId,
   }) async {
     await SupabaseService.client.rpc<Object?>(
       'create_support_ticket',
