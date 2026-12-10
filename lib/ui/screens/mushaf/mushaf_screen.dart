@@ -6,7 +6,9 @@ import 'package:khatwa/core/constants/app_constants.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/mushaf_page_provider.dart';
-import 'package:khatwa/ui/placeholder/placeholder_data.dart';
+import 'package:khatwa/logic/providers/mushaf_reader_provider.dart';
+import 'package:khatwa/logic/providers/selected_group_provider.dart';
+import 'package:khatwa/logic/providers/wird_provider.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
 import 'package:khatwa/ui/widgets/hero_arc.dart';
 import 'package:khatwa/ui/widgets/khatwa_search_field.dart';
@@ -37,46 +39,19 @@ import 'package:material_ui/material_ui.dart';
 ///
 /// Surah names, revelation type and ayah counts below are the
 /// standard Madani mushaf metadata (names only — no Quran text).
-// TODO(provider): wire the hero, bookmarks and go-to-page to the repo's
-/// mushaf providers and drop the demo values.
-class MushafScreen extends StatefulWidget {
+class MushafScreen extends ConsumerStatefulWidget {
   const MushafScreen({super.key, required this.scrollController});
 
   /// Drives the surah list's scroll position, shared with the shell.
   final ScrollController scrollController;
 
   @override
-  State<MushafScreen> createState() => _MushafScreenState();
+  ConsumerState<MushafScreen> createState() => _MushafScreenState();
 }
 
 enum _SurahFilter { all, makki, madani }
 
-/// Demo bookmarks, kept in memory only until the repo's bookmarks
-/// provider exists. Seeded like the HTML prototype: سورة الكهف
-/// (page 293) and سورة الملك (page 562).
-// TODO(provider): replace with the provider.
-final Set<int> _savedBookmarks = <int>{293, 562};
-
-/// Demo reading position (DEMO ONLY): the last page the reader was
-/// on. Seeded from the demo group; the reader writes back on open
-/// and on every page turn, so the hero ("تابع من حيث وقفت") updates
-/// when the reader closes. TODO(provider): replace with the repo's
-/// reading-position provider.
-class MushafReadingPosition {
-  MushafReadingPosition._();
-
-  static int _page = PlaceholderData.groupA.currentPage;
-
-  /// The 1-based page the reader is on.
-  static int get page => _page;
-
-  /// Sets the reading position, clamped to a real page.
-  static set page(int value) {
-    _page = value.clamp(1, AppConstants.totalMushafPages);
-  }
-}
-
-class _MushafScreenState extends State<MushafScreen>
+class _MushafScreenState extends ConsumerState<MushafScreen>
     with SingleTickerProviderStateMixin {
   /// Localizations for this screen's methods (build methods
   /// declare their own local `l10n`, which shadows this getter).
@@ -87,16 +62,6 @@ class _MushafScreenState extends State<MushafScreen>
   final TextEditingController _searchController = TextEditingController();
   final TextEditingController _goToPageController = TextEditingController();
   late final AnimationController _entrance;
-
-  // DEMO: the user's current page — the last page the reader was
-  // on (see [MushafReadingPosition]); the reader writes back here,
-  // so the hero follows it. TODO(provider): wire to the repo's
-  // reading-position provider.
-  int get _currentPage => MushafReadingPosition.page;
-
-  int get _currentJuz => _juzOfPage(_currentPage);
-
-  int get _currentSurah => _surahForPage(_currentPage);
 
   @override
   void initState() {
@@ -137,18 +102,33 @@ class _MushafScreenState extends State<MushafScreen>
         builder: (_) => MushafReaderPage(page: clamped, title: title),
       ),
     );
-    // The reader wrote the last page back to [MushafReadingPosition]
-    // — refresh the hero ("تابع من حيث وقفت") on return.
+    // The reader persisted the last page through its notifier — refresh
+    // the hero ("تابع من حيث وقفت") on return.
     if (mounted) setState(() {});
   }
 
-  void _openWirdToday() {
+  void _openWirdToday() => unawaited(_openTodaysWird());
+
+  /// Opens the reader on today's assigned page for the shown group.
+  ///
+  /// Falls back to the «لا ورد بعد» note when the user is in no group,
+  /// when today has no wird, or when it cannot be resolved offline: the
+  /// button never invents a page.
+  Future<void> _openTodaysWird() async {
     final l10n = AppLocalizations.of(context);
-    // HTML: "ورد اليوم" opens the reader for the current group; if the
-    // user is in no group at all, it shows the info toast "لا ورد بعد"
-    // and switches to the Today tab (the tab switch needs AppShell
-    // wiring — flagged to the parent; the toast lives here).
-    if (PlaceholderData.groups.isEmpty) {
+    int? startPage;
+    try {
+      final group = await ref.read(currentGroupProvider.future);
+      if (group != null) {
+        final view = await ref.read(todayWirdProvider(group.id).future);
+        startPage = view.startPage;
+      }
+    } on Object {
+      // Offline with nothing cached: fall through to the honest note.
+      startPage = null;
+    }
+    if (!mounted) return;
+    if (startPage == null) {
       KhatwaToast.show(
         context,
         title: l10n.noWirdYet,
@@ -158,8 +138,10 @@ class _MushafScreenState extends State<MushafScreen>
       );
       return;
     }
-    final wird = PlaceholderData.today();
-    unawaited(_openPage(wird.fromPage, title: wird.surahName));
+    final title =
+        '${l10n.surahNamePrefix} '
+        '${_surahNames(l10n)[_surahForPage(startPage) - 1]}';
+    unawaited(_openPage(startPage, title: title));
   }
 
   void _openSurah(int surah) {
@@ -212,6 +194,11 @@ class _MushafScreenState extends State<MushafScreen>
     final l10n = AppLocalizations.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final surahs = _filteredSurahs;
+    // The page the reader last stored, or page 1 (سورة الفاتحة) until the
+    // user has read anything here — a real start, never an invented page.
+    final currentPage = ref.watch(mushafReadingPositionProvider) ?? 1;
+    final currentJuz = _juzOfPage(currentPage);
+    final currentSurah = _surahForPage(currentPage);
     return Scaffold(
       body: SafeArea(
         child: Column(
@@ -236,12 +223,12 @@ class _MushafScreenState extends State<MushafScreen>
                     animation: _entrance,
                     interval: const Interval(0, 0.5),
                     child: _HeroCard(
-                      currentPage: _currentPage,
-                      currentJuz: _currentJuz,
+                      currentPage: currentPage,
+                      currentJuz: currentJuz,
                       surahName:
                           '${l10n.surahNamePrefix} '
-                          '${_surahNames(l10n)[_currentSurah - 1]}',
-                      onContinue: () => _openPage(_currentPage),
+                          '${_surahNames(l10n)[currentSurah - 1]}',
+                      onContinue: () => _openPage(currentPage),
                       onWirdToday: _openWirdToday,
                     ),
                   ),
@@ -250,8 +237,8 @@ class _MushafScreenState extends State<MushafScreen>
                     animation: _entrance,
                     interval: const Interval(0.15, 0.65),
                     child: _AjzaButton(
-                      currentJuz: _currentJuz,
-                      onTap: _showJuzSheet,
+                      currentJuz: currentJuz,
+                      onTap: () => _showJuzSheet(currentJuz),
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -260,7 +247,7 @@ class _MushafScreenState extends State<MushafScreen>
                     interval: const Interval(0.3, 0.8),
                     child: _QuickToolsBar(
                       onBookmark: _showBookmarksSheet,
-                      onLastReading: () => _openPage(_currentPage),
+                      onLastReading: () => _openPage(currentPage),
                       onSpecificPage: _showGoToSheet,
                     ),
                   ),
@@ -376,7 +363,7 @@ class _MushafScreenState extends State<MushafScreen>
     );
   }
 
-  Future<void> _showJuzSheet() async {
+  Future<void> _showJuzSheet(int currentJuz) async {
     await showKhatwaModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -442,8 +429,8 @@ class _MushafScreenState extends State<MushafScreen>
                   itemCount: 30,
                   itemBuilder: (context, index) {
                     final juz = index + 1;
-                    final isCurrent = juz == _currentJuz;
-                    final isDone = juz < _currentJuz;
+                    final isCurrent = juz == currentJuz;
+                    final isDone = juz < currentJuz;
                     return _Pressable(
                       onTap: () {
                         Navigator.of(context).pop();
@@ -539,6 +526,9 @@ class _MushafScreenState extends State<MushafScreen>
   }
 
   Future<void> _showBookmarksSheet() async {
+    // The real bookmarks saved on this device, ascending; empty until the
+    // user saves one. Read once when the sheet opens: no toggle lives here.
+    final marks = ref.read(mushafBookmarksProvider);
     await showKhatwaModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -548,7 +538,6 @@ class _MushafScreenState extends State<MushafScreen>
       ),
       builder: (context) {
         final l10n = AppLocalizations.of(context);
-        final marks = _savedBookmarks.toList()..sort();
         return SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
@@ -1916,7 +1905,7 @@ class _MushafReaderPageState extends ConsumerState<MushafReaderPage> {
     _page = widget.page.clamp(1, AppConstants.totalMushafPages);
     // The reader opens ON this page: it becomes the current reading
     // position, so the mushaf hero follows it on return.
-    MushafReadingPosition.page = _page;
+    unawaited(ref.read(mushafReadingPositionProvider.notifier).setPage(_page));
     // TODO(provider): keep the screen awake while reading — add wakelock_plus
     // to the real repo's pubspec and enable it here on open (disable
     // on dispose). No new dependency is added in this UI package.
@@ -1973,43 +1962,42 @@ class _MushafReaderPageState extends ConsumerState<MushafReaderPage> {
       // HTML paintReader keeps the reader title unchanged on a
       // page turn (only the page number / juz change).
     });
-    // Write the new page back, so the mushaf hero follows it.
-    MushafReadingPosition.page = _page;
+    // Persist the new page, so the mushaf hero follows it.
+    unawaited(ref.read(mushafReadingPositionProvider.notifier).setPage(_page));
     _scheduleHide();
   }
 
   void _toggleBookmark() {
     final l10n = AppLocalizations.of(context);
-    setState(() {
-      if (_savedBookmarks.contains(_page)) {
-        _savedBookmarks.remove(_page);
-        // HTML: warn toast "أُزيلت العلامة" with the bookmark icon.
-        KhatwaToast.show(
-          context,
-          title: l10n.bookmarkRemovedTitle,
-          detail: l10n.bookmarkRemovedDetail(_page),
-          type: ToastType.warning,
-          icon: LucideIcons.bookmark,
-        );
-      } else {
-        _savedBookmarks.add(_page);
-        // HTML: gold toast "حُفظت العلامة" with the bookmark icon.
-        KhatwaToast.show(
-          context,
-          title: l10n.bookmarkSavedTitle,
-          detail: l10n.bookmarkSavedDetail(_page),
-          type: ToastType.gold,
-          icon: LucideIcons.bookmark,
-        );
-      }
-    });
+    final bookmarks = ref.read(mushafBookmarksProvider);
+    final wasSaved = bookmarks.contains(_page);
+    unawaited(ref.read(mushafBookmarksProvider.notifier).toggle(_page));
+    if (wasSaved) {
+      // HTML: warn toast "أُزيلت العلامة" with the bookmark icon.
+      KhatwaToast.show(
+        context,
+        title: l10n.bookmarkRemovedTitle,
+        detail: l10n.bookmarkRemovedDetail(_page),
+        type: ToastType.warning,
+        icon: LucideIcons.bookmark,
+      );
+    } else {
+      // HTML: gold toast "حُفظت العلامة" with the bookmark icon.
+      KhatwaToast.show(
+        context,
+        title: l10n.bookmarkSavedTitle,
+        detail: l10n.bookmarkSavedDetail(_page),
+        type: ToastType.gold,
+        icon: LucideIcons.bookmark,
+      );
+    }
     _scheduleHide();
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final bookmarked = _savedBookmarks.contains(_page);
+    final bookmarked = ref.watch(mushafBookmarksProvider).contains(_page);
     final topPad = MediaQuery.of(context).padding.top;
     final bottomPad = MediaQuery.of(context).padding.bottom;
     // Chrome ink adapts to the page instead of using a scrim: dark

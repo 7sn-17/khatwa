@@ -122,7 +122,7 @@ each sub-stage.
 
 | Sub-stage | Complete | The remaining half, in one line |
 |---|---|---|
-| B.1 | ~75% | Create Group's look + invite code, Admin Settings' supervision, Profile sign-out/delete, Statistics, and the mushaf bookmarks/last-read |
+| B.1 | ~85% | Create Group's look + invite code, Admin Settings' supervision, Profile sign-out/delete, and Statistics |
 | B.2 | ~70% | The member sheet's lifetime points, the nudge "can I today?" server state, and the standalone ranking screen's row data |
 | B.3 | ~75% | The member's own pending join requests + cancel, and the app-admin ban wrappers |
 | B.4 | ~25% | The khatmah archive / heads-up / celebration, the backlog labels, the certificate drawing, and deleting the demo layer |
@@ -145,8 +145,21 @@ closes. This is the whole of what the final pass must finish:
   flag is off.
 - [ ] Statistics: demo constants plus `PlaceholderData`; it must read real data
   (`my_totals`, the week summary, a real heatmap series).
-- [ ] Mushaf: the bookmarks, the last-read position and the «ورد اليوم» action are
-  demo (`PlaceholderData`); the page rendering itself is real.
+- [x] Mushaf: real bookmarks, a real last-read position, and the real
+  «ورد اليوم» page.
+  > **Done 2026-12-11.** The screen no longer imports `placeholder_data.dart`.
+  > The seeded demo bookmarks (`{293, 562}`) and the static demo reading position
+  > (page 293) are gone. Both are now the device's own persisted state —
+  > `MushafPrefsStore` over `SharedPreferences` behind
+  > `mushafBookmarksProvider` / `mushafReadingPositionProvider` — because a
+  > bookmark and a reading position are the device's convenience, not data the
+  > server owns: the mushaf is fully local and offline-first, so there is nothing
+  > to sync and no request to make. On a first-ever open there is no stored page,
+  > so the hero shows **page 1** (سورة الفاتحة) rather than inventing a mid-Quran
+  > position, and the bookmarks sheet is honestly empty. «ورد اليوم» now resolves
+  > the real `currentGroupProvider` + `todayWirdProvider` and opens today's
+  > assigned `startPage`, or keeps the existing «لا ورد بعد» note when there is no
+  > group, no wird, or nothing cached offline.
 - [ ] B.2: the member sheet's lifetime points; the nudge can-I-today server state;
   the standalone ranking screen maps its rows with an empty member list, so
   streaks read `0` and bid badges never show.
