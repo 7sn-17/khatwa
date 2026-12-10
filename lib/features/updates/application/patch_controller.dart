@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:khatwa/core/storage/shared_preferences_provider.dart';
 import 'package:khatwa/features/updates/application/installed_app.dart';
@@ -78,15 +79,28 @@ class PatchController extends _$PatchController {
   static const String launchedKey = 'app_has_launched';
 
   /// How long a *completed* check is trusted before the next resume re-checks.
-  /// A cold start always checks regardless.
-  static const Duration cooldown = Duration(minutes: 15);
+  /// A cold start uses [coldStartFloor] instead, so a hotfix is never delayed
+  /// by this.
+  static const Duration cooldown = Duration(minutes: 30);
+
+  /// How recently a check may have run for a **cold start** to skip it. A
+  /// hotfix still lands within minutes, but an app that Android kills and
+  /// reopens all day no longer re-reads the catalog on every single launch.
+  static const Duration coldStartFloor = Duration(minutes: 5);
 
   Future<void>? _inFlight;
   bool _cancelled = false;
 
+  /// This process's share of a small random spread added to [coldStartFloor],
+  /// so a fleet that launches together does not hit one mirror at the same
+  /// second. See [checkOnStart].
+  int _jitterSeconds = 0;
+
   @override
-  PatchState build() =>
-      const PatchState(catalogUrl: PatchRepository.defaultCatalogUrl);
+  PatchState build() {
+    _jitterSeconds = math.Random().nextInt(180);
+    return const PatchState(catalogUrl: PatchRepository.defaultCatalogUrl);
+  }
 
   /// The first thing the app does on each cold start: record the engine's boot
   /// report, decide whether a just-applied patch needs announcing, and return
@@ -165,9 +179,17 @@ class PatchController extends _$PatchController {
     return WhatsNew(seq: pendingSeq, notes: notes, versionName: versionName);
   }
 
-  /// Cold start: always check. The full-APK updater's cooldown must never
-  /// silence the OTA channel, and a completed check is cheap (one small JSON).
-  Future<void> checkOnStart() => _execute(force: false, ignoreCooldown: true);
+  /// Cold start: check unless one ran within [coldStartFloor], plus this
+  /// process's share of a small random spread — so a fleet that opens the app
+  /// at the same time (a morning routine, a push) does not hit one mirror at
+  /// same second. The full-APK updater's hour-long cooldown must never silence
+  /// the OTA channel, which is why this floor is minutes, not an hour.
+  Future<void> checkOnStart() async {
+    final prefs = ref.read(sharedPreferencesProvider);
+    final floor = coldStartFloor + Duration(seconds: _jitterSeconds);
+    if (_isRecent(prefs.getInt(lastCheckKey), floor)) return;
+    await _execute(force: false, ignoreCooldown: true);
+  }
 
   /// Resume: honour the [cooldown].
   Future<void> maybeApply() => _execute(force: false, ignoreCooldown: false);

@@ -121,6 +121,20 @@ after changing models or `@riverpod` providers. CI =
   `docs/OTA.md`.
 - Versioning *is* the release trigger: a commit without a version bump does not
   produce a newer APK; it is delivered as an OTA patch instead.
+- **Update load is bounded on purpose** — a growing user base must not hammer the
+  mirrors. The APK catalog is checked at most **once per foreground session** and
+  not more often than every **60 minutes**; the OTA catalog at most once per
+  resume and no sooner than **30 minutes** after the previous check, and a cold
+  start skips it if one ran within **5 minutes + a per-process random jitter**
+  (a hotfix still lands fast, but an app that Android kills and reopens all day
+  does not re-read the catalog every time; the jitter stops a fleet that opens
+  together from hitting one mirror at the same second). Every catalog request is
+  **conditional** (`If-None-Match`), so an unchanged catalog answers `304` with
+  no body — `MirroredJsonFetcher` caches the last body and validator per tier in
+  memory. GitHub stays the *first* tier deliberately: it is the freshness
+  authority, and jsDelivr caches `@branch` URLs for hours. The mirrors behind it
+  exist for networks where GitHub is blocked, not to carry normal traffic. See
+  `docs/OTA.md` → *Scheduling* and *Conditional requests*.
 - **OTA health is checked on every release, not hoped for.** Three rules keep
   patching possible, and one check proves it:
   1. every CI job is pinned to **`ubuntu-24.04`** — never `ubuntu-latest`, which

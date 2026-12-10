@@ -57,6 +57,18 @@ class MirrorHit {
   final String tier;
 }
 
+/// One mirror's last good document and the validator it arrived with, so the
+/// next check can ask "has this changed?" instead of downloading it again.
+class _CachedBody {
+  const _CachedBody({required this.etag, required this.json});
+
+  /// The `ETag` the mirror sent with [json].
+  final String etag;
+
+  /// The decoded document, reused when the mirror answers `304`.
+  final Object? json;
+}
+
 /// Fetches a small JSON document from a list of mirrors, silently.
 ///
 /// The rules the whole update system depends on:
@@ -88,6 +100,10 @@ class MirroredJsonFetcher {
   final http.Client _client;
   final Future<void> Function(Duration) _delay;
   final math.Random _random;
+
+  /// Last good document per tier URL, for conditional requests. In memory only:
+  /// one process, one catalog, and a miss just costs a normal full fetch.
+  final Map<String, _CachedBody> _cache = <String, _CachedBody>{};
 
   /// Cap on a single request.
   final Duration timeout;
@@ -127,9 +143,28 @@ class MirroredJsonFetcher {
 
       for (var attempt = 1; attempt <= attemptsPerTier; attempt++) {
         try {
+          // Conditional request: when this tier answered before, send its
+          // validator, so an unchanged catalog comes back as a cheap `304` with
+          // no body. That is the difference between a few KB on every open and
+          // "almost nothing", and it keeps the mirrors quiet as the user base
+          // grows.
+          final key = tier.uri.toString();
+          final cached = _cache[key];
+          final headers = <String, String>{
+            ..._headersFor(tier),
+            if (cached != null) 'If-None-Match': cached.etag,
+          };
           final response = await _client
-              .get(tier.uri, headers: _headersFor(tier))
+              .get(tier.uri, headers: headers)
               .timeout(timeout);
+
+          // Unchanged since the last check: reuse the copy we already have.
+          if (response.statusCode == 304 && cached != null) {
+            final unchanged = tier.read(cached.json);
+            if (unchanged != null) {
+              return MirrorHit(document: unchanged, tier: tier.name);
+            }
+          }
 
           // Not published at this mirror: an answer, not a failure.
           if (response.statusCode == 404 || response.statusCode == 410) {
@@ -146,9 +181,8 @@ class MirroredJsonFetcher {
             break;
           }
 
-          final document = tier.read(
-            jsonDecode(utf8.decode(response.bodyBytes)),
-          );
+          final json = jsonDecode(utf8.decode(response.bodyBytes));
+          final document = tier.read(json);
           if (document == null) {
             failures.add(
               UpdateFailure(
@@ -157,6 +191,10 @@ class MirroredJsonFetcher {
               ),
             );
             break;
+          }
+          final etag = response.headers['etag'];
+          if (etag != null && etag.isNotEmpty) {
+            _cache[key] = _CachedBody(etag: etag, json: json);
           }
           return MirrorHit(document: document, tier: tier.name);
         } on TimeoutException catch (error) {

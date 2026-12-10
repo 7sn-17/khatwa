@@ -44,6 +44,11 @@ class _UpdateGateState extends ConsumerState<UpdateGate>
   int _lastRequestId = 0;
   bool _started = false;
 
+  /// One **release** check per foreground session: Android can deliver many
+  /// resume events, and none of them should start another request. The patch
+  /// channel keeps its own cooldown and is never delayed by this.
+  bool _releaseCheckedThisSession = false;
+
   @override
   void initState() {
     super.initState();
@@ -93,10 +98,13 @@ class _UpdateGateState extends ConsumerState<UpdateGate>
   Future<void> _checkUpdates({required bool coldStart}) async {
     final patch = ref.read(patchControllerProvider.notifier);
 
-    try {
-      await ref.read(updateControllerProvider.notifier).maybeCheck();
-    } on Object catch (error) {
-      debugPrint('UpdateGate: release check failed: $error');
+    if (!_releaseCheckedThisSession) {
+      _releaseCheckedThisSession = true;
+      try {
+        await ref.read(updateControllerProvider.notifier).maybeCheck();
+      } on Object catch (error) {
+        debugPrint('UpdateGate: release check failed: $error');
+      }
     }
 
     try {

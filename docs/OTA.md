@@ -190,12 +190,33 @@ card, built so a silent failure can never hide:
 
 ### Scheduling
 
-- A **cold start always checks** the OTA catalog. The full-APK updater's
-  60-minute cooldown never silences the patch channel.
-- A **resume** honours a short 15-minute cooldown (`PatchController.cooldown`).
+- A **cold start** checks the OTA catalog unless one ran within
+  `coldStartFloor` (5 minutes) plus a per-process random jitter of up to 3
+  minutes. That keeps a hotfix landing within minutes while an app that Android
+  kills and reopens all day no longer re-reads the catalog on every launch, and
+  the jitter stops a fleet that opens together from hitting one mirror at the
+  same second.
+- A **resume** honours `PatchController.cooldown` — **30 minutes**.
+- The full-APK updater is checked at most **once per foreground session**, and
+  not more often than every **60 minutes** (`UpdateController.cooldown`).
 - A **failure never arms the cooldown**, so the next check retries.
 - Every step of the cold-start sequence is guarded and time-boxed: one failure
   can never abort the steps behind it.
+
+### Conditional requests (why the load stays low)
+
+`MirroredJsonFetcher` keeps the last good body and its `ETag` **per tier, in
+memory**, and sends `If-None-Match` on the next check. An unchanged catalog
+answers `304` with no body, so a check that finds nothing new costs almost no
+bytes and no decode. A miss (a cold process, a rotated `ETag`) simply falls back
+to a normal full fetch.
+
+**The tier order is deliberate and load-sensitive.** GitHub is the first tier
+because it is the freshness authority — jsDelivr caches `@branch` URLs for
+hours, so putting it first would delay a new release by up to that long. The
+mirrors behind it (jsDelivr, `raw.githubusercontent.com`, Supabase) exist to keep
+updates working when GitHub is blocked or throttled on a network, not to carry
+the normal traffic.
 
 ## Device requirements
 
