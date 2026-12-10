@@ -640,16 +640,27 @@ class _ProfileCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text(
-                      name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 16.5,
-                        fontWeight: FontWeight.w800,
-                        color: ink,
-                        fontFamily: AppTheme.fontFamily,
-                      ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Flexible(
+                          child: Text(
+                            name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 16.5,
+                              fontWeight: FontWeight.w800,
+                              color: ink,
+                              fontFamily: AppTheme.fontFamily,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        // A pencil next to the name, so it is obvious the
+                        // card is tappable and the name can be edited.
+                        Icon(LucideIcons.pencil, size: 14, color: muted),
+                      ],
                     ),
                     const SizedBox(height: 1),
                     Text(

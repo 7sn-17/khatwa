@@ -183,7 +183,7 @@ class _NavTabState extends State<_NavTab> {
               child: Align(
                 alignment: Alignment.topCenter,
                 child: Padding(
-                  padding: EdgeInsets.only(top: _centreY - _disc / 2),
+                  padding: const EdgeInsets.only(top: _centreY - _disc / 2),
                   child: AnimatedScale(
                     scale: widget.active ? 1 : 0.72,
                     duration: _swap,
@@ -224,7 +224,7 @@ class _NavTabState extends State<_NavTab> {
               child: Align(
                 alignment: Alignment.topCenter,
                 child: Padding(
-                  padding: EdgeInsets.only(top: _centreY - _iconSize / 2),
+                  padding: const EdgeInsets.only(top: _centreY - _iconSize / 2),
                   child: AnimatedScale(
                     scale: _pressed ? 0.9 : 1,
                     duration: const Duration(milliseconds: 130),
@@ -263,7 +263,7 @@ class _NavTabState extends State<_NavTab> {
               child: Align(
                 alignment: Alignment.topCenter,
                 child: Padding(
-                  padding: EdgeInsets.only(top: _centreY + _disc / 2 + 6),
+                  padding: const EdgeInsets.only(top: _centreY + _disc / 2 + 6),
                   child: AnimatedDefaultTextStyle(
                     duration: _swap,
                     style: TextStyle(
@@ -292,7 +292,9 @@ class _NavTabState extends State<_NavTab> {
                 child: Align(
                   alignment: Alignment.topCenter,
                   child: Padding(
-                    padding: EdgeInsets.only(top: _centreY - _iconSize / 2 - 5),
+                    padding: const EdgeInsets.only(
+                      top: _centreY - _iconSize / 2 - 5,
+                    ),
                     child: Transform.translate(
                       offset: const Offset(11, 0),
                       child: Container(
@@ -1325,9 +1327,10 @@ class _TopToastState extends State<_TopToast>
                         end: Alignment.bottomCenter,
                         colors: <Color>[
                           cardColor,
-                          isDark
-                              ? const Color(0xFF101C19)
-                              : const Color(0xFFF6FAF8),
+                          if (isDark)
+                            const Color(0xFF101C19)
+                          else
+                            const Color(0xFFF6FAF8),
                         ],
                       ),
                       borderRadius: BorderRadius.circular(22),
@@ -2127,18 +2130,16 @@ class _KhatwaBlur extends StatelessWidget {
 /// black dim "shrank inside" the screen.
 class _KhatwaDialogRoute<T> extends RawDialogRoute<T> {
   _KhatwaDialogRoute({
-    required RoutePageBuilder pageBuilder,
+    required super.pageBuilder,
     required Color barrierColor,
     required String barrierLabel,
-    RouteTransitionsBuilder? transitionBuilder,
+    super.transitionBuilder,
     this.blur = true,
   }) : super(
-         pageBuilder: pageBuilder,
          barrierDismissible: true,
          barrierColor: barrierColor,
          barrierLabel: barrierLabel,
          transitionDuration: const Duration(milliseconds: 200),
-         transitionBuilder: transitionBuilder,
        );
 
   /// Whether to draw the reduced blur behind the barrier.
