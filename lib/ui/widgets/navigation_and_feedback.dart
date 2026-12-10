@@ -237,9 +237,6 @@ class _KhatwaBottomNavState extends State<KhatwaBottomNav>
     final barColor = isDark
         ? KhatwaBottomNav.darkSurface
         : KhatwaBottomNav.lightSurface;
-    final lineColor = isDark
-        ? const Color(0xFF22352E)
-        : const Color(0xFFE0E8E4);
     final inactiveColor = isDark
         ? const Color(0xFF93A79D)
         : const Color(0xFF66766F);
@@ -299,7 +296,6 @@ class _KhatwaBottomNavState extends State<KhatwaBottomNav>
                         half: _half + 10 * _deform,
                         lean: _trail * 0.7,
                         barColor: barColor,
-                        lineColor: lineColor,
                       ),
                     ),
                   ),
@@ -446,6 +442,10 @@ class _KhatwaBottomNavState extends State<KhatwaBottomNav>
 /// trailing side by `lean`; control points are pushed well out
 /// from the circle so the dome keeps a clear, even gap around it.
 /// Near the edges the wave itself forms the 28px corner.
+///
+/// Filled only — the wave is never stroked. The bar's edge is defined by its
+/// colour alone, so it reads as one surface with the gesture strip below it
+/// (the HTML strokes the same path with a 1px hairline; the app does not).
 class _WaveBarPainter extends CustomPainter {
   _WaveBarPainter({
     required this.waveCx,
@@ -453,7 +453,6 @@ class _WaveBarPainter extends CustomPainter {
     required this.half,
     required this.lean,
     required this.barColor,
-    required this.lineColor,
   });
 
   final double waveCx;
@@ -461,7 +460,6 @@ class _WaveBarPainter extends CustomPainter {
   final double half;
   final double lean;
   final Color barColor;
-  final Color lineColor;
 
   static const double _base = 42;
   static const double _corner = 28;
@@ -515,17 +513,11 @@ class _WaveBarPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final path = _path(size.width);
-    // The 1px top border, following the wave curve (the HTML
-    // strokes the same path).
-    canvas
-      ..drawPath(path, Paint()..color = barColor)
-      ..drawPath(
-        path,
-        Paint()
-          ..color = lineColor
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1,
-      );
+    // Filled only — no hairline along the wave. The bar must read as one
+    // surface with the Android gesture strip below it, so its edge is defined
+    // by the bar colour alone. (The HTML strokes this same path; the app
+    // deliberately does not.)
+    canvas.drawPath(path, Paint()..color = barColor);
   }
 
   @override
@@ -534,8 +526,7 @@ class _WaveBarPainter extends CustomPainter {
         amp != old.amp ||
         half != old.half ||
         lean != old.lean ||
-        barColor != old.barColor ||
-        lineColor != old.lineColor;
+        barColor != old.barColor;
   }
 }
 
