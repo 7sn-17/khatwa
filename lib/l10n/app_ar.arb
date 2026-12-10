@@ -335,6 +335,7 @@
   "joining": "جارٍ الانضمام…",
   "saving": "جارٍ الحفظ…",
   "groupFull": "ممتلئة",
+  "khatmahRound": "الختمة {number}",
   "encourageOffInGroup": "التشجيع موقوف",
   "encourageOffDetail": "التشجيع موقوف في «{name}» بقرار المشرف.",
   "@encourageOffDetail": {

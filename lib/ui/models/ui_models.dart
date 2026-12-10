@@ -95,6 +95,7 @@ class UiGroup {
     this.inviteCode = '482913',
     this.currentPage = 1,
     this.khatmahPercent = 0,
+    this.khatmahNumber = 1,
     this.encourageOn = true,
     this.biddingOn = true,
     this.freezeOn = true,
@@ -123,6 +124,9 @@ class UiGroup {
   final String inviteCode;
   final int currentPage;
   final double khatmahPercent;
+
+  /// Which khatmah round the group is reading now (1 for its first).
+  final int khatmahNumber;
 
   /// The group's real feature switches (PRD §6.4). Off means the group refuses
   /// that feature on the server and this app hides it.

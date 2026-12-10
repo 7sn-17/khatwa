@@ -439,6 +439,13 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
     final groupId = _currentId;
     if (groupId == null) return false;
     final l10n = AppLocalizations.of(context);
+    var groupName = '';
+    for (final group in _groups) {
+      if (group.id == groupId) {
+        groupName = group.name;
+        break;
+      }
+    }
     try {
       await ref.read(groupDayProvider(groupId).notifier).nudge(member.id);
       if (!mounted) return true;
@@ -459,7 +466,7 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
         GroupError.alreadyFinished => (l10n.nudgeAlreadyFinished, null),
         GroupError.encourageOff => (
           l10n.encourageOffInGroup,
-          l10n.encourageOffDetail(widget.group.name),
+          l10n.encourageOffDetail(groupName),
         ),
         _ => (l10n.errorGeneric, null),
       };

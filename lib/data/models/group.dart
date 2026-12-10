@@ -36,6 +36,12 @@ abstract class Group with _$Group {
     // `recompute_streaks` on the group row. Null only when the column was not
     // returned, so the card can show nothing rather than a made-up 0.
     int? groupStreak,
+    // The current khatmah round: the group's page pointer is inside round
+    // `khatmahNumber`. When the pointer reaches 604 the round is settled and
+    // archived, and this number goes up by one (PRD §9).
+    @Default(1) int khatmahNumber,
+    // When the current round started (Damascus time, from the server).
+    DateTime? khatmahStartedAt,
     // Per-group feature switches (PRD §6.4). Off means the group refuses the
     // feature on the server *and* the app hides it. They default to on, so a
     // decode of an older row never changes what a group gets.

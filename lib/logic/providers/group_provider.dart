@@ -6,6 +6,7 @@ import 'package:khatwa/data/models/group.dart';
 import 'package:khatwa/data/models/group_member_day.dart';
 import 'package:khatwa/data/models/group_today_counts.dart';
 import 'package:khatwa/data/models/join_result.dart';
+import 'package:khatwa/data/models/khatmah.dart';
 import 'package:khatwa/data/models/public_group.dart';
 import 'package:khatwa/data/repositories/group_realtime_repository.dart';
 import 'package:khatwa/data/repositories/group_repository.dart';
@@ -121,6 +122,19 @@ class MyGroups extends _$MyGroups {
     return group;
   }
 
+  /// Starts a new khatmah round from page 1 (admin only, PRD §9): the finished
+  /// round is archived by the server, so both the group row and the archive are
+  /// re-read.
+  Future<Group> restartKhatmah(String groupId) async {
+    final group = await ref
+        .read(groupRepositoryProvider)
+        .restartKhatmah(groupId);
+    ref
+      ..invalidate(groupProvider(groupId))
+      ..invalidate(khatmahsProvider(groupId));
+    return group;
+  }
+
   /// Leaves a group; an admin may pass a [successor]. Leaving as the last
   /// member deletes the group server-side, so it just drops off the list.
   Future<void> leave(String groupId, {String? successor}) async {
@@ -195,6 +209,14 @@ class MyGroups extends _$MyGroups {
 @riverpod
 Future<List<PublicGroup>> publicGroups(Ref ref) =>
     ref.watch(groupRepositoryProvider).fetchPublicGroups();
+
+/// A group's finished khatmah rounds, newest first (PRD §9).
+///
+/// The live round is the group row's `khatmahNumber` plus its page pointer, so
+/// this only pages the archive: a round's number, day and member count.
+@riverpod
+Future<List<Khatmah>> khatmahs(Ref ref, String groupId) =>
+    ref.watch(groupRepositoryProvider).fetchKhatmahs(groupId);
 
 /// A single group by id.
 @riverpod

@@ -3,6 +3,7 @@ import 'package:khatwa/data/models/group.dart';
 import 'package:khatwa/data/models/group_member_day.dart';
 import 'package:khatwa/data/models/group_today_counts.dart';
 import 'package:khatwa/data/models/join_result.dart';
+import 'package:khatwa/data/models/khatmah.dart';
 import 'package:khatwa/data/models/public_group.dart';
 import 'package:khatwa/data/supabase/supabase_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -17,6 +18,7 @@ class GroupRepository {
   static const _groupColumns =
       'id, name, type, invite_code, join_policy, pages_per_day, '
       'current_group_page, admin_id, status, group_streak, '
+      'khatmah_number, khatmah_started_at, '
       'encourage_on, bidding_on, freeze_on, ranking_on';
 
   /// The signed-in user's active groups.
@@ -209,6 +211,31 @@ class GroupRepository {
       'p_freeze': freeze,
       'p_ranking': ranking,
     });
+    return _asGroup(data);
+  }
+
+  /// The group's finished khatmah rounds, newest first (PRD §9).
+  ///
+  /// Each round carries its number, its day and its member count. The live
+  /// round is not here — it is the group row's `khatmah_number` and page
+  /// pointer.
+  Future<List<Khatmah>> fetchKhatmahs(String groupId) async {
+    final data = await SupabaseService.client.rpc<Object?>(
+      'group_khatmahs',
+      params: <String, Object?>{'p_group': groupId},
+    );
+    if (data is! List<dynamic>) return const <Khatmah>[];
+    return <Khatmah>[
+      for (final row in data) Khatmah.fromJson(row as Map<String, Object?>),
+    ];
+  }
+
+  /// Starts a new khatmah round from page 1 (admin only, PRD §9).
+  ///
+  /// The finished round is archived by the server, so the caller only has to
+  /// re-read the group and its archive.
+  Future<Group> restartKhatmah(String groupId) async {
+    final data = await _rpc('restart_khatmah', {'p_group': groupId});
     return _asGroup(data);
   }
 

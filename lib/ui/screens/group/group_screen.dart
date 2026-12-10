@@ -4675,6 +4675,19 @@ class _KhatmahCard extends StatelessWidget {
                         fontFamily: AppTheme.fontFamily,
                       ),
                     ),
+                    const SizedBox(height: 3),
+                    // Which round this is: the group's khatmah is a series of
+                    // rounds («حلقة الختمة»), not a single pass, and the number
+                    // comes from the group row.
+                    Text(
+                      l10n.khatmahRound(group.khatmahNumber),
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: muted,
+                        fontFamily: AppTheme.fontFamily,
+                      ),
+                    ),
                     const SizedBox(height: 7),
                     Container(
                       padding: const EdgeInsets.symmetric(
