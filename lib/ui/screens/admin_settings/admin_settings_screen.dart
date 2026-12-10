@@ -2641,7 +2641,6 @@ class _GsTextField extends StatelessWidget {
         fontFamily: AppTheme.fontFamily,
       ),
       decoration: InputDecoration(
-        hintText: hint,
         filled: true,
         fillColor: fillColor,
         contentPadding: const EdgeInsets.symmetric(
@@ -4034,20 +4033,20 @@ class _GsPrimaryButton extends StatelessWidget {
         child: InkWell(
           onTap: onPressed,
           child: Container(
-            height: compact ? 52 : 58,
+            height: 58,
             padding: const EdgeInsets.symmetric(horizontal: 18),
             alignment: Alignment.center,
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
                 if (icon != null) ...<Widget>[
-                  Icon(icon, size: compact ? 17 : 22, color: fg),
+                  Icon(icon, size: 22, color: fg),
                   const SizedBox(width: 7),
                 ],
                 Text(
                   label,
                   style: TextStyle(
-                    fontSize: compact ? 14 : 16,
+                    fontSize: 16,
                     fontWeight: FontWeight.w700,
                     color: fg,
                     fontFamily: AppTheme.fontFamily,

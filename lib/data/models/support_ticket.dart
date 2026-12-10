@@ -11,6 +11,8 @@ class SupportTicketSummary {
     required this.status,
     required this.hasReply,
     required this.unread,
+    required this.minutesAgo,
+    required this.dayOffset,
     this.groupId,
     this.lastActivityAt,
     this.lastReplyPreview,
@@ -25,6 +27,8 @@ class SupportTicketSummary {
         status: (json['status'] as String?) ?? 'open',
         hasReply: (json['has_reply'] as bool?) ?? false,
         unread: (json['unread'] as bool?) ?? false,
+        minutesAgo: (json['minutes_ago'] as num?)?.toInt() ?? 0,
+        dayOffset: (json['day_offset'] as num?)?.toInt() ?? 0,
         lastActivityAt: json['last_activity_at'] == null
             ? null
             : DateTime.parse(json['last_activity_at']! as String),
@@ -42,6 +46,12 @@ class SupportTicketSummary {
 
   /// Whether support's latest reply has not been read yet.
   final bool unread;
+
+  /// How long ago the last activity was, against the server's Damascus clock.
+  final int minutesAgo;
+
+  /// 0 = today in Damascus, 1 = yesterday.
+  final int dayOffset;
   final DateTime? lastActivityAt;
   final String? lastReplyPreview;
 }
