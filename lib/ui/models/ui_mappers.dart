@@ -11,6 +11,7 @@ import 'package:khatwa/core/models/day_status.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/data/models/group.dart';
 import 'package:khatwa/data/models/group_member_day.dart';
+import 'package:khatwa/data/models/public_group.dart';
 import 'package:khatwa/data/models/week_day_summary.dart';
 import 'package:khatwa/data/repositories/mushaf_repository.dart';
 import 'package:khatwa/logic/providers/wird_provider.dart';
@@ -56,6 +57,43 @@ GroupPrivacy _privacy(Group group) {
     JoinPolicy.approval => GroupPrivacy.privateByApproval,
     JoinPolicy.code || JoinPolicy.open => GroupPrivacy.privateByCode,
   };
+}
+
+/// The data-layer split behind the design's three privacy chips, so a screen
+/// that collects a [GroupPrivacy] can ask the server for exactly it.
+///
+/// Public groups join without a code or approval (`open`); the two private
+/// choices differ only in who lets you in. The database enforces the same
+/// pairing: `open` ⇔ public.
+(GroupType type, JoinPolicy policy) groupTypeAndPolicy(GroupPrivacy privacy) {
+  switch (privacy) {
+    case GroupPrivacy.public:
+      return (GroupType.public, JoinPolicy.open);
+    case GroupPrivacy.privateByCode:
+      return (GroupType.private, JoinPolicy.code);
+    case GroupPrivacy.privateByApproval:
+      return (GroupType.private, JoinPolicy.approval);
+  }
+}
+
+/// Maps one discovery row to the Groups tab's card.
+///
+/// The tile's gradient and icon are derived from the id exactly as [uiGroup]
+/// does it, so the same group looks the same in the discovery list and in the
+/// group screen it opens.
+UiPublicGroup uiPublicGroup(PublicGroup group) {
+  final (color, colorEnd) = _gradient(group.id);
+  return UiPublicGroup(
+    id: group.id,
+    name: group.name,
+    memberCount: group.memberCount,
+    pagesPerDay: group.pagesPerDay,
+    iconName: _groupIcons[group.id.hashCode % _groupIcons.length],
+    color: color,
+    colorEnd: colorEnd,
+    isMember: group.isMember,
+    isFull: group.isFull,
+  );
 }
 
 /// One member's day status, as the pending list and avatar badges read it.

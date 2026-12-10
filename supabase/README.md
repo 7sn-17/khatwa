@@ -98,6 +98,46 @@ member who joined after the recompute reads `2`, not a stale `0` · the card and
 the group screen read one number · `streaks.group_streak` is gone ·
 `groups.group_streak` exists.
 
+## Stage B — the Groups tab discovers real public groups
+
+The Groups tab (المجموعات) is discovery, not "my groups" (those are on Today).
+It reads `public_groups_list`, which Phase 5 already defined and nothing used.
+
+- **One small paged call for the whole page** (`p_limit` default 30, clamped to
+  50 server-side), never one call per card: `member_count`, `is_member` and
+  `is_full` ride along on each row, so nothing grows with the number of cards.
+- **The invite code never leaves the server** — the function's result has no
+  such column, and neither does `join_public_group`.
+- **`is_member` / `is_full` are the server's answers**, so the card does not
+  re-derive a rule it does not own. The prototype's list was static seed data
+  and had no "already a member" state; a real one needs it, because showing
+  «انضم» on a group you are in is a lie. So the same pill carries the real
+  state: «انضم» (tap joins through `join_public_group`), «عضو» (tap opens the
+  real group screen), and a muted «انضم» for a group that is already full —
+  where the tap says the server's own sentence instead of sending a request
+  that is certain to be refused.
+- **Joining is a real server call** from both places that offer it (the Groups
+  tab and Today's empty state), through `MyGroups.joinPublic` / `join`, and the
+  created/joined group becomes the shown one. A join invalidates the discovery
+  page, so the card the caller just joined flips to «عضو».
+- **Create is real too.** The create screen collects name, pages and privacy;
+  the screen behind it owns the server call (`MyGroups.create` with the type and
+  join policy the three privacy chips map to), so a refusal ends in one honest
+  sentence instead of a group that does not exist. The create screen's own
+  polish (preview, picture/icon, showing the generated code, moving its success
+  popup behind the server answer) is the Create Group task.
+
+Verification: `tests/stage_b_public_groups.sql` — run against the live project on
+2026-12-10, all fifteen checks `ok = true`: a public active group is
+discoverable · a private one is not · an ended one is not · a caller the group
+banned does not see it · `member_count` is the real count · a non-member reads
+`is_member = false` and a member reads `true` · ten members make a group full
+and two do not · a banned row neither counts towards `member_count` nor towards
+the limit · no public-group function returns the invite code · a private group
+cannot be joined through the public door (`not_public`) · joining twice leaves
+one membership · after joining, the same row says member · `p_limit` is
+honoured.
+
 ## Phase 6b — the daily backlog
 
 A member's wird ends where the group's portion for that day ends:
@@ -409,6 +449,7 @@ require every row to have `ok = true`:
 | `tests/phase_1_7_robustness.sql` | the limit counts, the empty-day pointer, the distribution watermark, the post-queue pause and the pinned search paths |
 | `tests/phase_1_8_trust_surface.sql` | the grants, the default privileges, the dropped policies, and a real member/non-member RLS check run as `authenticated` |
 | `tests/stage_b_group_streak.sql` | the group streak: a new group, a building streak, a frozen day, a break, only-days-after-the-break, the new-member trap and the schema split (`groups.group_streak` only) |
+| `tests/stage_b_public_groups.sql` | public-group discovery: only active public groups, a ban staying gone, the real member count, `is_member` / `is_full` from the server, the invite code never returned, and joining (`not_public`, idempotent, `p_limit`) |
 
 The scripts are self-cleaning: they create throwaway users/groups, exercise the
 paths, and remove everything they made.

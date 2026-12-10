@@ -3,6 +3,7 @@ import 'package:khatwa/data/models/group.dart';
 import 'package:khatwa/data/models/group_member_day.dart';
 import 'package:khatwa/data/models/group_today_counts.dart';
 import 'package:khatwa/data/models/join_result.dart';
+import 'package:khatwa/data/models/public_group.dart';
 import 'package:khatwa/data/supabase/supabase_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -35,6 +36,31 @@ class GroupRepository {
         .eq('id', groupId)
         .maybeSingle();
     return row == null ? null : Group.fromJson(row);
+  }
+
+  /// The public groups anyone may discover (PRD §6.2).
+  ///
+  /// One small paged call for the whole list — never one call per card: the
+  /// member count, `is_member` and `is_full` all ride along on each row, and
+  /// the invite code is never returned.
+  Future<List<PublicGroup>> fetchPublicGroups({int limit = 30}) async {
+    final data = await SupabaseService.client.rpc<Object?>(
+      'public_groups_list',
+      params: <String, Object?>{'p_limit': limit},
+    );
+    if (data is! List<dynamic>) return const <PublicGroup>[];
+    return <PublicGroup>[
+      for (final row in data) PublicGroup.fromJson(row as Map<String, Object?>),
+    ];
+  }
+
+  /// Joins a public group straight from the discovery list (PRD §6.2).
+  ///
+  /// The server owns every rule — it is full, the caller is banned, the caller
+  /// is in too many groups — and throws a `GroupException` when it refuses.
+  Future<Group> joinPublicGroup(String groupId) async {
+    final data = await _rpc('join_public_group', {'p_group': groupId});
+    return _asGroup(data);
   }
 
   /// The group's members today (admin first): names, pictures, both streak

@@ -1,12 +1,19 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:khatwa/core/constants/app_constants.dart';
+import 'package:khatwa/core/errors/group_exception.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
-import 'package:khatwa/ui/placeholder/placeholder_data.dart';
+import 'package:khatwa/logic/providers/group_provider.dart';
+import 'package:khatwa/logic/providers/selected_group_provider.dart';
+import 'package:khatwa/ui/models/ui_mappers.dart';
+import 'package:khatwa/ui/models/ui_models.dart';
 import 'package:khatwa/ui/screens/create_group/create_group_screen.dart';
 import 'package:khatwa/ui/screens/group/group_screen.dart';
-import 'package:khatwa/ui/screens/group_log/group_log_screen.dart';
 import 'package:khatwa/ui/widgets/khatwa_search_field.dart';
+import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -31,24 +38,36 @@ import 'package:material_ui/material_ui.dart';
 /// COLOUR RULE: every colour on this screen comes from the HTML
 /// theme tokens only — `--pri` (#0E5A4F light, #4CC5A5 dark, with
 /// #07332B text on it in dark), `--gold`, `--bg`, `--card`,
-/// `--line`, `--muted`, `--soft`. The four public-group tiles keep
-/// their distinct HTML gradient colours; nothing else on the
-/// screen invents a colour. In particular the seed-generated
+/// `--line`, `--muted`, `--soft`. The public-group tiles keep the
+/// design's gradient families, picked from the group id so a group
+/// looks the same on every launch; nothing else on the screen
+/// invents a colour. In particular the seed-generated
 /// `ColorScheme.primary` is NOT used here: it does not follow the
 /// HTML dark `--pri`, so the join pill, the filled `+` button and
 /// the join-sheet button all use [_pri]/[_onPri] below.
 ///
-/// DEMO: the public-group cards are the HTML prototype's
-/// `publicGroups` seed data, kept in this file so no shared file is
-/// touched. Replace with a mapping from the real Riverpod providers.
-// TODO(provider): wire public groups + join from Riverpod providers.
-class GroupsScreen extends StatefulWidget {
+/// LIVE DATA: the list is `public_groups_list` through
+/// `publicGroupsProvider` — **one** small paged call for the whole
+/// page, never one call per card, and the RPC deliberately never
+/// returns an invite code. Each row carries `is_member` and
+/// `is_full` from the server, so the card can tell the truth
+/// without re-deriving a rule it does not own:
+///
+/// * a group the caller already belongs to shows «عضو» and the card
+///   opens the real group screen (the prototype had no such state:
+///   its list was static seed data);
+/// * a full group shows a muted «انضم» — the server would refuse it;
+/// * anything else joins on tap, as in the prototype.
+///
+/// The search box filters the page that was fetched: discovery is
+/// paged and the tab never pulls the whole table (free-tier rule).
+class GroupsScreen extends ConsumerStatefulWidget {
   const GroupsScreen({super.key, required this.scrollController});
 
   final ScrollController scrollController;
 
   @override
-  State<GroupsScreen> createState() => _GroupsScreenState();
+  ConsumerState<GroupsScreen> createState() => _GroupsScreenState();
 }
 
 /// HTML `--pri`: light #0E5A4F, dark #4CC5A5 (HTML dark `--pri`).
@@ -59,139 +78,130 @@ Color _pri(bool isDark) =>
 /// dark (HTML: `#groupsAdd` / `.pub-join` dark colour).
 Color _onPri(bool isDark) => isDark ? const Color(0xFF07332B) : Colors.white;
 
-/// One public/discovery group, exactly the HTML `publicGroups` shape.
-class _PublicGroup {
-  const _PublicGroup({
-    required this.name,
-    required this.memberCount,
-    required this.pagesPerDay,
-    required this.icon,
-    required this.color,
-    required this.colorEnd,
-  });
-
-  final String name;
-  final int memberCount;
-  final int pagesPerDay;
-  final IconData icon;
-
-  /// Gradient tile colours (HTML `cover`, 145deg top-left → bottom-right).
-  final Color color;
-  final Color colorEnd;
-}
-
-class _GroupsScreenState extends State<GroupsScreen> {
+class _GroupsScreenState extends ConsumerState<GroupsScreen> {
   /// Localizations for this screen's methods (build methods
   /// declare their own local `l10n`, which shadows this getter).
   AppLocalizations get l10n => AppLocalizations.of(context);
   final TextEditingController _searchController = TextEditingController();
   String _query = '';
 
-  /// DEMO DATA ONLY — HTML prototype `publicGroups`, in order.
-  List<_PublicGroup> _publicGroups(AppLocalizations l10n) => <_PublicGroup>[
-    _PublicGroup(
-      name: l10n.groupsNameKhtmaRmdan,
-      memberCount: 124,
-      pagesPerDay: 10,
-      icon: LucideIcons.moon,
-      color: const Color(0xFFC08A2E),
-      colorEnd: const Color(0xFF8A5E14),
-    ),
-    _PublicGroup(
-      name: l10n.groupsNameSfhaKlYwm,
-      memberCount: 58,
-      pagesPerDay: 1,
-      icon: LucideIcons.bookOpen,
-      color: const Color(0xFF2F6FA3),
-      colorEnd: const Color(0xFF1D4D78),
-    ),
-    _PublicGroup(
-      name: l10n.groupsNameRfqaAlfjr,
-      memberCount: 37,
-      pagesPerDay: 3,
-      icon: LucideIcons.sunrise,
-      color: const Color(0xFF12705F),
-      colorEnd: const Color(0xFF0A3A33),
-    ),
-    _PublicGroup(
-      name: l10n.groupsNameKhtmaFyShhryn,
-      memberCount: 86,
-      pagesPerDay: 5,
-      icon: LucideIcons.usersRound,
-      color: const Color(0xFFB5651D),
-      colorEnd: const Color(0xFF7A4210),
-    ),
-  ];
-
-  @override
-  void initState() {
-    super.initState();
-    DemoSession.screenMounted();
-  }
+  /// Groups whose join is in flight, so a double tap cannot send the same
+  /// request twice and celebrate twice.
+  final Set<String> _joining = <String>{};
 
   @override
   void dispose() {
     _searchController.dispose();
-    DemoSession.screenDisposed();
     super.dispose();
   }
 
-  List<_PublicGroup> get _filtered => _query.isEmpty
-      ? _publicGroups(l10n)
-      : _publicGroups(l10n)
-            .where((g) => g.name.contains(_query))
-            .toList(growable: false);
-
-  void _join(_PublicGroup group) {
-    // HTML: card tap joins immediately and shows the success
-    // overlay with confetti (showFx), NOT a toast:
-    // title "انضممت إلى المجموعة", sub
-    // "«name» — وردك اليوم بانتظارك في شاشة اليوم".
-    // DEMO: the join is real in the demo stores — the group is
-    // added to the joined list and becomes today's group, so
-    // Today shows it at once. A second tap is guarded.
-    // TODO(provider): call the real join provider, then show this on success.
-    final id = 'pub-${group.name}';
-    if (DemoGroupsStore.isJoined(id)) {
-      // HTML `addJoinedGroup`: error toast, users icon.
+  /// Joins a public group straight from its card (PRD §6.2).
+  ///
+  /// The server owns every rule and the card shows what it answered: a join
+  /// selects the new group so Today shows its wird at once, exactly as joining
+  /// by code does.
+  Future<void> _join(UiPublicGroup group) async {
+    final l10n = AppLocalizations.of(context);
+    if (group.isFull) {
+      // The server's own rule, said the way it says it — no request that is
+      // certain to be refused.
       KhatwaToast.show(
         context,
-        title: l10n.alreadyMember,
-        detail: l10n.alreadyMemberDetail(group.name),
+        title: l10n.errorGroupFull,
         type: ToastType.error,
         icon: LucideIcons.users,
       );
       return;
     }
-    final joined = UiGroup(
-      id: id,
-      name: group.name,
-      memberCount: group.memberCount + 1,
-      pagesPerDay: group.pagesPerDay,
-      privacy: GroupPrivacy.public,
-      iconName: _iconNameFor(group.icon),
-      color: group.color,
-      colorEnd: group.colorEnd,
-    );
-    DemoGroupsStore.addGroup(joined);
-    GroupLogStore.add(
-      title: l10n.logJoinedGroup(PlaceholderData.currentUserName),
-      sub: '«${group.name}»',
-      type: 'join',
-    );
-    KhatwaSuccessFx.show(
-      context,
-      icon: LucideIcons.users,
-      title: l10n.joinedGroup,
-      detail: l10n.logJoinedGroupDetail(group.name),
-    );
+    if (!_joining.add(group.id)) return;
+    try {
+      final joined = await ref
+          .read(myGroupsProvider.notifier)
+          .joinPublic(group.id);
+      if (!mounted) return;
+      await ref.read(selectedGroupIdProvider.notifier).select(joined.id);
+      if (!mounted) return;
+      KhatwaSuccessFx.show(
+        context,
+        icon: LucideIcons.users,
+        title: l10n.joinedGroup,
+        detail: l10n.logJoinedGroupDetail(joined.name),
+      );
+    } on GroupException catch (error) {
+      if (!mounted) return;
+      KhatwaToast.show(
+        context,
+        title: _joinError(l10n, error.error),
+        type: ToastType.error,
+        icon: LucideIcons.users,
+      );
+    } on Object {
+      if (!mounted) return;
+      KhatwaToast.show(
+        context,
+        title: l10n.errorGeneric,
+        type: ToastType.error,
+      );
+    } finally {
+      _joining.remove(group.id);
+    }
   }
 
-  static String _iconNameFor(IconData icon) {
-    if (icon == LucideIcons.moon) return 'moon';
-    if (icon == LucideIcons.bookOpen) return 'book';
-    if (icon == LucideIcons.sunrise) return 'sunrise';
-    return 'users-round';
+  /// One clean sentence for a refused join or create.
+  String _joinError(AppLocalizations l10n, GroupError error) => switch (error) {
+    GroupError.invalidCode => l10n.errorInvalidCode,
+    GroupError.groupFull => l10n.errorGroupFull,
+    GroupError.tooManyGroups => l10n.errorTooManyGroups,
+    GroupError.tooManyAdminGroups => l10n.errorTooManyAdminGroups,
+    _ => l10n.errorGeneric,
+  };
+
+  /// Opens the real group screen for a row the caller belongs to.
+  ///
+  /// The group is read back from the server (the discovery row carries no
+  /// invite code or khatmah pointer), and its day counts ride along with the
+  /// one call the Today card already makes. When that has not answered yet the
+  /// figures the list already had are kept, so nothing is invented.
+  Future<void> _openGroup(
+    String groupId, {
+    int memberCount = 0,
+    int doneCount = 0,
+  }) async {
+    final l10n = AppLocalizations.of(context);
+    final group = await ref.read(groupProvider(groupId).future);
+    if (!mounted) return;
+    if (group == null) {
+      KhatwaToast.show(
+        context,
+        title: l10n.groupUnavailable,
+        type: ToastType.error,
+        icon: LucideIcons.users,
+      );
+      return;
+    }
+    try {
+      final counts = await ref.read(groupsTodayProvider.future);
+      for (final row in counts) {
+        if (row.groupId != groupId) continue;
+        memberCount = row.memberCount;
+        doneCount = row.doneCount;
+        break;
+      }
+    } on Object {
+      // Offline: the group still opens with the figures the list had.
+    }
+    if (!mounted) return;
+    await Navigator.of(context).push(
+      KhatwaSubRoute<void>(
+        builder: (_) => GroupScreen(
+          group: uiGroup(
+            group: group,
+            memberCount: memberCount,
+            doneCount: doneCount,
+          ),
+        ),
+      ),
+    );
   }
 
   void _openJoinSheet() {
@@ -214,49 +224,63 @@ class _GroupsScreenState extends State<GroupsScreen> {
           borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
         ),
         builder: (context) => const _JoinByCodeSheet(),
-      ).then((code) {
-        if (code != null && code.isNotEmpty && mounted) {
-          // HTML join-by-code success (showFx, confetti):
-          // "انضممت إلى المجموعة" — "بالكود CODE — وردك اليوم بانتظارك".
-          // DEMO: the code really joins — a known code joins its
-          // group, an unknown code joins a group named by the code;
-          // an already-joined group is guarded, not re-joined.
-          final l10n = AppLocalizations.of(context);
-          final known = DemoGroupsStore.seedGroupByCode(code);
-          if (known != null && DemoGroupsStore.isJoined(known.id)) {
-            // HTML `addJoinedGroup`: error toast, users icon.
+      ).then((code) async {
+        if (code == null || code.isEmpty || !mounted) return;
+        final l10n = AppLocalizations.of(context);
+        final normalized = code.trim().toUpperCase();
+        // Already in it? Say so instead of asking the server to join twice.
+        final mine = ref.read(myGroupsProvider).value ?? const [];
+        for (final group in mine) {
+          if (group.inviteCode.toUpperCase() != normalized) continue;
+          // HTML `addJoinedGroup`: error toast, users icon.
+          KhatwaToast.show(
+            context,
+            title: l10n.alreadyMember,
+            detail: l10n.alreadyMemberDetail(group.name),
+            type: ToastType.error,
+            icon: LucideIcons.users,
+          );
+          return;
+        }
+        try {
+          final result = await ref.read(myGroupsProvider.notifier).join(code);
+          if (!mounted) return;
+          if (result.pending) {
+            // Known seam: the code opened a request, not a membership.
             KhatwaToast.show(
               context,
-              title: l10n.alreadyMember,
-              detail: l10n.alreadyMemberDetail(known.name),
-              type: ToastType.error,
-              icon: LucideIcons.users,
+              title: l10n.groupJoinTitle,
+              detail: l10n.privacyByApprovalTitle,
+              icon: LucideIcons.clock,
             );
             return;
           }
-          final joined =
-              known ??
-              UiGroup(
-                id: 'code-${code.toUpperCase()}',
-                name: 'مجموعة $code',
-                memberCount: 1,
-                pagesPerDay: 5,
-                privacy: GroupPrivacy.privateByCode,
-                iconName: 'users-round',
-                color: const Color(0xFF12705F),
-                inviteCode: code.toUpperCase(),
-              );
-          DemoGroupsStore.addGroup(joined);
-          GroupLogStore.add(
-            title: l10n.logJoinedGroup(PlaceholderData.currentUserName),
-            sub: l10n.logJoinedByCodeSub(joined.name, code),
-            type: 'join',
-          );
+          final groupId = result.groupId;
+          if (groupId != null) {
+            await ref.read(selectedGroupIdProvider.notifier).select(groupId);
+          }
+          if (!mounted) return;
+          final name = result.name ?? code;
           KhatwaSuccessFx.show(
             context,
             icon: LucideIcons.users,
             title: l10n.joinedGroup,
-            detail: l10n.logJoinedByCodeDetail(joined.name, code),
+            detail: l10n.logJoinedByCodeDetail(name, code),
+          );
+        } on GroupException catch (error) {
+          if (!mounted) return;
+          KhatwaToast.show(
+            context,
+            title: _joinError(l10n, error.error),
+            type: ToastType.error,
+            icon: LucideIcons.users,
+          );
+        } on Object {
+          if (!mounted) return;
+          KhatwaToast.show(
+            context,
+            title: l10n.errorGeneric,
+            type: ToastType.error,
           );
         }
       }),
@@ -265,30 +289,136 @@ class _GroupsScreenState extends State<GroupsScreen> {
 
   void _openCreateGroup() {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
+      KhatwaSubRoute<void>(
         builder: (_) => CreateGroupScreen(
-          // DOUBLE-POP FIX: CreateGroupScreen already pops itself
-          // after onCreated (create_group_screen.dart `_create`
-          // calls onCreated then maybePop), so this callback must
-          // NOT pop again — the old pop() here popped the Groups
-          // tab underneath. The group is registered first, then
-          // opened on the next frame, after the create route has
-          // popped itself.
-          onCreated: (group) {
-            DemoGroupsStore.addGroup(group);
-            Future<void>.delayed(Duration.zero, () {
-              if (mounted) _openGroup(group);
-            });
-          },
+          // DOUBLE-POP FIX: CreateGroupScreen already pops itself after
+          // onCreated, so this callback must NOT pop again — the old pop()
+          // here popped the Groups tab underneath. The group is created on the
+          // server first, then opened once the create route has popped.
+          onCreated: (draft) => unawaited(_createFrom(draft)),
         ),
       ),
     );
   }
 
-  void _openGroup(UiGroup group) {
-    Navigator.of(
-      context,
-    ).push(MaterialPageRoute<void>(builder: (_) => GroupScreen(group: group)));
+  /// Creates the group the create screen collected, on the server.
+  ///
+  /// The screen owns the preview and the choices; the host owns the call, so
+  /// the widget stays a plain widget. Its success popup is shown before this
+  /// runs (a create-screen detail that moves behind the server answer with the
+  /// rest of that screen's wiring), so a refusal still ends in one honest
+  /// sentence instead of a group that does not exist.
+  Future<void> _createFrom(UiGroup draft) async {
+    final l10n = AppLocalizations.of(context);
+    final (type, policy) = groupTypeAndPolicy(draft.privacy);
+    try {
+      final group = await ref
+          .read(myGroupsProvider.notifier)
+          .create(
+            name: draft.name,
+            pagesPerDay: draft.pagesPerDay,
+            type: type,
+            joinPolicy: policy,
+          );
+      if (!mounted) return;
+      // A group that was just created has exactly one member — the caller —
+      // and nobody has finished today yet; the list's next refresh carries the
+      // real counts.
+      await _openGroup(group.id, memberCount: 1);
+    } on GroupException catch (error) {
+      if (!mounted) return;
+      KhatwaToast.show(
+        context,
+        title: _joinError(l10n, error.error),
+        type: ToastType.error,
+        icon: LucideIcons.users,
+      );
+    } on Object {
+      if (!mounted) return;
+      KhatwaToast.show(
+        context,
+        title: l10n.errorGeneric,
+        type: ToastType.error,
+      );
+    }
+  }
+
+  /// The area under the search box: the page's cards, or one muted note that
+  /// says why there are none.
+  Widget _body({
+    required AppLocalizations l10n,
+    required List<UiPublicGroup> visible,
+    required bool ready,
+    required bool failed,
+    required Color muted,
+  }) {
+    if (failed) {
+      return Padding(
+        key: const ValueKey<String>('error'),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 22),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Text(
+              l10n.errorGeneric,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: muted,
+                fontSize: 13,
+                height: 1.9,
+                fontFamily: AppTheme.fontFamily,
+              ),
+            ),
+            TextButton(
+              onPressed: () => ref.invalidate(publicGroupsProvider),
+              child: Text(l10n.groupRetry),
+            ),
+          ],
+        ),
+      );
+    }
+    // First load only: the title and the search box stay put, the cards
+    // appear — no spinner that shifts the layout (the Today screen's rule).
+    if (!ready) return const SizedBox.shrink(key: ValueKey<String>('loading'));
+    if (visible.isEmpty) {
+      return Padding(
+        // Two different notes: an empty server page and an empty search are
+        // not the same thing, and saying the wrong one is a lie.
+        key: ValueKey<String>('empty-${_query.isEmpty}'),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 22),
+        child: Text(
+          _query.isEmpty ? l10n.noPublicGroups : l10n.noGroupsWithName,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: muted,
+            fontSize: 13,
+            height: 1.9,
+            fontFamily: AppTheme.fontFamily,
+          ),
+        ),
+      );
+    }
+    return Column(
+      key: ValueKey<String>('list-${visible.length}'),
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        for (int i = 0; i < visible.length; i++)
+          _Entrance(
+            delay: Duration(milliseconds: 50 * i),
+            child: _PublicGroupCard(
+              group: visible[i],
+              onTap: () => unawaited(
+                visible[i].isMember
+                    ? _openGroup(
+                        visible[i].id,
+                        memberCount: visible[i].memberCount,
+                      )
+                    : _join(visible[i]),
+              ),
+            ),
+          ),
+      ],
+    );
   }
 
   @override
@@ -297,7 +427,18 @@ class _GroupsScreenState extends State<GroupsScreen> {
     final scheme = Theme.of(context).colorScheme;
     final isDark = scheme.brightness == Brightness.dark;
     final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
-    final visible = _filtered;
+
+    // One paged discovery call; the cards are filtered from it locally.
+    final groups = ref.watch(publicGroupsProvider);
+    final visible = <UiPublicGroup>[];
+    final rows = groups.value;
+    if (rows != null) {
+      for (final group in rows) {
+        if (_query.isEmpty || group.name.contains(_query)) {
+          visible.add(uiPublicGroup(group));
+        }
+      }
+    }
 
     return ListView(
       controller: widget.scrollController,
@@ -371,39 +512,13 @@ class _GroupsScreenState extends State<GroupsScreen> {
           transitionBuilder: (child, animation) {
             return FadeTransition(opacity: animation, child: child);
           },
-          child: visible.isEmpty
-              // HTML .empty-note (muted, like the HTML).
-              ? Padding(
-                  key: const ValueKey<String>('empty'),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 22,
-                  ),
-                  child: Text(
-                    l10n.noGroupsWithName,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: muted,
-                      fontSize: 13,
-                      height: 1.9,
-                      fontFamily: AppTheme.fontFamily,
-                    ),
-                  ),
-                )
-              : Column(
-                  key: ValueKey<String>('list-${visible.length}'),
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    for (int i = 0; i < visible.length; i++)
-                      _Entrance(
-                        delay: Duration(milliseconds: 50 * i),
-                        child: _PublicGroupCard(
-                          group: visible[i],
-                          onJoin: () => _join(visible[i]),
-                        ),
-                      ),
-                  ],
-                ),
+          child: _body(
+            l10n: l10n,
+            visible: visible,
+            ready: groups.hasValue,
+            failed: groups.hasError && !groups.hasValue,
+            muted: muted,
+          ),
         ),
       ],
     );
@@ -542,17 +657,18 @@ class _HeaderIconButtonState extends State<_HeaderIconButton> {
 }
 
 /// Clean public-group card (HTML .pub-card): 56px gradient tile,
-/// name, "N عضواً · M صفحات يومياً" meta, emerald "انضم" pill.
+/// name, "N عضواً · M صفحات يومياً" meta, and the state pill.
 /// The whole card is one button, as in the HTML: tapping anywhere
-/// on it joins the group immediately.
+/// on it joins the group immediately (or opens it, when the caller
+/// is already a member).
 /// Press feedback (HTML `.pub-card:active`): the card shrinks to
 /// 0.99 and its background fades to soft, 130/150ms, plus the
 /// native InkWell ripple.
 class _PublicGroupCard extends StatefulWidget {
-  const _PublicGroupCard({required this.group, required this.onJoin});
+  const _PublicGroupCard({required this.group, required this.onTap});
 
-  final _PublicGroup group;
-  final VoidCallback onJoin;
+  final UiPublicGroup group;
+  final VoidCallback onTap;
 
   @override
   State<_PublicGroupCard> createState() => _PublicGroupCardState();
@@ -565,7 +681,7 @@ class _PublicGroupCardState extends State<_PublicGroupCard> {
     if (_pressed != value) setState(() => _pressed = value);
   }
 
-  _PublicGroup get group => widget.group;
+  UiPublicGroup get group => widget.group;
 
   @override
   Widget build(BuildContext context) {
@@ -576,7 +692,7 @@ class _PublicGroupCardState extends State<_PublicGroupCard> {
     final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
     final soft = isDark ? KhatwaColors.darkSoft : KhatwaColors.lightSoft;
     return AnimatedScale(
-      key: ValueKey<String>('pressScale-${group.name}'),
+      key: ValueKey<String>('pressScale-${group.id}'),
       scale: _pressed ? 0.99 : 1.0,
       duration: const Duration(milliseconds: 130),
       curve: Curves.easeOut,
@@ -592,8 +708,8 @@ class _PublicGroupCardState extends State<_PublicGroupCard> {
         child: Material(
           color: Colors.transparent,
           child: InkWell(
-            key: ValueKey<String>('join-${group.name}'),
-            onTap: widget.onJoin,
+            key: ValueKey<String>('join-${group.id}'),
+            onTap: widget.onTap,
             onTapDown: (_) => _setPressed(true),
             onTapUp: (_) => _setPressed(false),
             onTapCancel: () => _setPressed(false),
@@ -612,7 +728,11 @@ class _PublicGroupCardState extends State<_PublicGroupCard> {
                         colors: <Color>[group.color, group.colorEnd],
                       ),
                     ),
-                    child: Icon(group.icon, size: 27, color: Colors.white),
+                    child: Icon(
+                      groupIconFor(group.iconName),
+                      size: 27,
+                      color: Colors.white,
+                    ),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
@@ -645,30 +765,51 @@ class _PublicGroupCardState extends State<_PublicGroupCard> {
                     ),
                   ),
                   const SizedBox(width: 14),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 10,
-                    ),
-                    decoration: BoxDecoration(
-                      // HTML `.pub-join`: background var(--pri).
-                      color: _pri(isDark),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      l10n.join,
-                      style: TextStyle(
-                        color: _onPri(isDark),
-                        fontWeight: FontWeight.w700,
-                        fontSize: 13.5,
-                        fontFamily: AppTheme.fontFamily,
-                      ),
-                    ),
-                  ),
+                  _JoinPill(member: group.isMember, full: group.isFull),
                 ],
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The card's pill: «انضم» for a group the caller can join, «عضو» for one they
+/// already belong to (its card opens the group), and a muted «انضم» for a full
+/// group the server would refuse. Same shape and place as the prototype's
+/// pill — only the state changes, because the prototype's list was static.
+class _JoinPill extends StatelessWidget {
+  const _JoinPill({required this.member, required this.full});
+
+  final bool member;
+  final bool full;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final isDark = Theme.of(context).colorScheme.brightness == Brightness.dark;
+    final soft = isDark ? KhatwaColors.darkSoft : KhatwaColors.lightSoft;
+    final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
+    final (label, background, foreground) = member
+        ? (l10n.groupRoleMember, soft, _pri(isDark))
+        : full
+        ? (l10n.join, soft, muted)
+        : (l10n.join, _pri(isDark), _onPri(isDark));
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: foreground,
+          fontWeight: FontWeight.w700,
+          fontSize: 13.5,
+          fontFamily: AppTheme.fontFamily,
         ),
       ),
     );
@@ -767,12 +908,17 @@ class _JoinByCodeSheetState extends State<_JoinByCodeSheet> {
             const SizedBox(height: 18),
             TextField(
               controller: _codeController,
+              // The real code is six digits, so the field takes digits only
+              // and caps at that length — the same field Today's join has.
+              keyboardType: TextInputType.number,
+              inputFormatters: <TextInputFormatter>[
+                FilteringTextInputFormatter.digitsOnly,
+              ],
               // HTML caret-color is var(--emerald-2): the seed
               // primary (#0E5A4F) caret is nearly invisible in
               // dark mode, so use --pri.
               cursorColor: _pri(isDark),
-              maxLength: 12,
-              textCapitalization: TextCapitalization.characters,
+              maxLength: AppConstants.inviteCodeLength,
               textAlign: TextAlign.center,
               textDirection: TextDirection.ltr,
               onSubmitted: (_) => _submit(),

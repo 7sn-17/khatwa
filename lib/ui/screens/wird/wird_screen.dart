@@ -656,6 +656,58 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
         .push(KhatwaSubRoute<void>(builder: (_) => GroupScreen(group: group)));
   }
 
+  /// Creates the group the create screen collected, on the server.
+  ///
+  /// The create screen owns its preview and its choices; the screen behind it
+  /// owns the call, so a refusal ends in one honest sentence instead of a
+  /// group that does not exist. The new group becomes the shown one and opens,
+  /// which is what "create a group" means from an empty Today.
+  Future<void> _createFromDraft(UiGroup draft) async {
+    final l10n = AppLocalizations.of(context);
+    final (type, policy) = groupTypeAndPolicy(draft.privacy);
+    try {
+      final created = await ref
+          .read(myGroupsProvider.notifier)
+          .create(
+            name: draft.name,
+            pagesPerDay: draft.pagesPerDay,
+            type: type,
+            joinPolicy: policy,
+          );
+      if (!mounted) return;
+      await ref.read(selectedGroupIdProvider.notifier).select(created.id);
+      if (!mounted) return;
+      // The create route pops itself as soon as this callback returns, so the
+      // group opens on the next frame. A brand-new group has one member — the
+      // caller — and nobody has finished today yet; the card's own call
+      // carries the counts from then on.
+      Future<void>.delayed(Duration.zero, () {
+        if (mounted) {
+          _openGroup(uiGroup(group: created, memberCount: 1, doneCount: 0));
+        }
+      });
+    } on GroupException catch (error) {
+      if (!mounted) return;
+      KhatwaToast.show(
+        context,
+        title: switch (error.error) {
+          GroupError.tooManyAdminGroups => l10n.errorTooManyAdminGroups,
+          GroupError.tooManyGroups => l10n.errorTooManyGroups,
+          _ => l10n.errorGeneric,
+        },
+        type: ToastType.error,
+        icon: LucideIcons.users,
+      );
+    } on Object {
+      if (!mounted) return;
+      KhatwaToast.show(
+        context,
+        title: l10n.errorGeneric,
+        type: ToastType.error,
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -793,16 +845,11 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
                             // this callback must NOT pop again —
                             // the old pop() here popped the Today
                             // screen underneath. The group is
-                            // registered first, then opened on the
-                            // next frame, after the create route
-                            // has popped itself.
-                            onCreated: (group) {
-                              // CreateGroupScreen owns the server create;
-                              // open the new group once its route has popped.
-                              Future<void>.delayed(Duration.zero, () {
-                                if (mounted) _openGroup(group);
-                              });
-                            },
+                            // created on the server first, then
+                            // opened once the create route has
+                            // popped itself.
+                            onCreated: (draft) =>
+                                unawaited(_createFromDraft(draft)),
                           ),
                         ),
                       );

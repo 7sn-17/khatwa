@@ -165,15 +165,59 @@ releases (the 1.2.0+27 baseline, now 1.2.2+29). Stage B starts below.
   > real `clientTime` and is pushed on the next load — the server still decides
   > the day, so a changed phone clock cannot cheat — and the screen shows the
   > queued state («سيُزامَن») instead of claiming the server confirmed it.
-- [ ] Wire the Groups tab to the real groups list (create / join-by-code / discover public groups); group rows open the real group screen; press effect stays a light fade.
+- [x] Wire the Groups tab to the real groups list (create / join-by-code / discover public groups); group rows open the real group screen; press effect stays a light fade.
+  > **Done 2026-12-10.** The tab reads `public_groups_list` through
+  > `publicGroupsProvider` — one small paged call for the whole page (≤ 30 rows,
+  > clamped to 50 server-side), never one call per card, and the RPC never
+  > returns an invite code. `is_member` and `is_full` come from the server, so
+  > the card carries a truth the prototype's static list could not: «انضم» joins
+  > through `join_public_group`, «عضو» opens the real group screen, and a full
+  > group's muted pill answers with the server's own sentence instead of sending
+  > a request that is certain to be refused. Nothing is invented — the pill says
+  > what is actually true about this group and this caller.
+  >
+  > Join-by-code is the real flow (`join_group_by_code`), including the
+  > «بانتظار موافقة المشرف» state for a group that needs approval, and the group
+  > just joined becomes the shown one so Today follows. **Create is real too:**
+  > the create screen collects name / pages / privacy and the screen behind it
+  > performs `MyGroups.create` with the type and join policy those three chips
+  > map to, so no screen fabricates a group locally any more (Today's empty
+  > state was fixed the same way). The create screen's own polish — preview,
+  > picture/icon choice, showing the real 6-digit code, and moving its success
+  > popup behind the server's answer — stays on the Create Group task below.
+  >
+  > The tab no longer imports `placeholder_data.dart`: its demo store, its demo
+  > log writes and its fake groups are gone. Search filters the page that was
+  > fetched (discovery is paged; the tab never pulls the whole table). Press
+  > feedback and every pixel are unchanged — the native cards keep their 0.99
+  > press scale, their soft flash and their stagger.
+  >
+  > **Verified live:** `supabase/tests/stage_b_public_groups.sql`, 15 checks all
+  > `true` on the live project (what discovery returns and what it must not, a
+  > ban staying gone, the real member count, `is_member` / `is_full`, the invite
+  > code never returned, `not_public`, an idempotent join, `p_limit`). The
+  > database was left with 0 groups, 0 memberships and only the two real
+  > accounts. See `supabase/README.md` → *the Groups tab discovers real public
+  > groups*.
 - [ ] Wire the Group screen (Wird / Members / Ranking tabs): group day view (`group_day_view`, cache-first, 2-second coalesced refresh after Realtime events), member list with real completion state / points / streak, member detail sheet, khatmah progress ring + Juz bar.
 - [ ] Wire the empty state (user in no group): create / join / discover actions work; general ranking is still visible.
 - [ ] Wire Create Group: live preview, picture/icon choice, the three privacy options (public / private by code / private by admin approval), pages per day (free number + quick options 1, 2, 5, 10, half Juz, Juz), 6-digit invite code.
+  > **Status 2026-12-10:** the server create already runs end-to-end from both
+  > entry points (see the Groups-tab box above) — `MyGroups.create` with the
+  > right type and join policy, and a real group opens afterwards. What is left
+  > here is the screen itself: the live preview bound to the real choices, the
+  > picture upload, and — the one honesty gap — showing its success popup only
+  > *after* the server has answered, so a refused create never celebrates first.
 - [ ] Wire Admin Group Settings (admin only): general settings (name, picture, pages per day — applies from the next day), privacy, members management, supervision (delete group with confirmation; members notified; read pages preserved in personal records).
 - [ ] Wire Group Log bottom sheet: real events (join, leave, removal, name/pages/privacy change, code regeneration, admin transfer, freeze used, streak broken, bidding) with date/time and actor; search, type filter, grouping by day, "load more".
 - [ ] Wire Profile / Settings: real profile from Google login (editable name, picture, persistent after logout/login), day/night switch, Statistics (pages read, streak, bar chart, 28-day heatmap, badges), account deletion (admin transferred first if admin).
 - [ ] Wire Login: Google sign-in works on device in under 10 seconds; test with a test account.
-- [ ] Fix the known seams: `join_group_by_code` must handle the `{ok, pending}` approval response ("waiting for moderator" state); `create_group` must pass the `type` parameter; the `Group` model must carry `join_policy`.
+- [x] Fix the known seams: `join_group_by_code` must handle the `{ok, pending}` approval response ("waiting for moderator" state); `create_group` must pass the `type` parameter; the `Group` model must carry `join_policy`.
+  > All three are done: the `{ok, pending}` answer shows the
+  > «بانتظار موافقة المشرف» state in both join paths; `create_group` is called
+  > with the real type **and** the join policy the privacy chips mean
+  > (`groupTypeAndPolicy` in `ui_mappers.dart`, one shared mapping); and
+  > `Group.joinPolicy` is decoded from the row the repository already selected.
 - [ ] Delete the demo data for each screen as it is bound. No screen may read `placeholder_data.dart` (or `demo_state.dart`) at the end of B.1.
 
 ### Exit Criteria for B.1

@@ -10,6 +10,17 @@ Flutter app scaffold + planning docs. Requirements: `PRD.md` (authority for
 behavior). Sequence: `tasks.md` (authority for order; mark done as `[x]`). Keep
 the two in sync when requirements change.
 
+**`tasks.md` is a plan, not a contract.** It was written before much of the work
+existed, so parts of it are stale, already superseded, or simply not what a
+professional app needs. Work the way a good engineer would for a product owner:
+follow the *intent* and each stage's exit criteria, use judgement when an item
+is outdated, and bring the plan up to date in the same change rather than
+bending the product to match an old line. "Professional" is the bar — honest
+states, verified behaviour, real data, docs that agree with the code — even
+where the list is silent or wrong. Never do something worse *because* the file
+says so, and never silently skip something the file asks for: either do it, or
+say why and correct the file.
+
 ## Docs follow every change (do not skip)
 After **every** modification, update the related files and documentation in the
 same change — never leave them stale. A change is not finished until the code and

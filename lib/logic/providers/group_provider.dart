@@ -6,6 +6,7 @@ import 'package:khatwa/data/models/group.dart';
 import 'package:khatwa/data/models/group_member_day.dart';
 import 'package:khatwa/data/models/group_today_counts.dart';
 import 'package:khatwa/data/models/join_result.dart';
+import 'package:khatwa/data/models/public_group.dart';
 import 'package:khatwa/data/repositories/group_realtime_repository.dart';
 import 'package:khatwa/data/repositories/group_repository.dart';
 import 'package:khatwa/logic/providers/push_provider.dart';
@@ -79,6 +80,17 @@ class MyGroups extends _$MyGroups {
     return result;
   }
 
+  /// Joins a **public** group from the discovery list — no code, no approval,
+  /// straight in (PRD §6.2). The server still owns the rules (full, banned,
+  /// too many groups) and refuses with a `GroupException`.
+  Future<Group> joinPublic(String groupId) async {
+    final group = await ref
+        .read(groupRepositoryProvider)
+        .joinPublicGroup(groupId);
+    await _refreshList();
+    return group;
+  }
+
   /// Leaves a group; an admin may pass a [successor]. Leaving as the last
   /// member deletes the group server-side, so it just drops off the list.
   Future<void> leave(String groupId, {String? successor}) async {
@@ -132,9 +144,23 @@ class MyGroups extends _$MyGroups {
 
   Future<void> _refreshList() async {
     ref.invalidateSelf();
+    // The caller's memberships changed, so the discovery list's per-card
+    // "member" state is stale too. One invalidation, not a call per card: the
+    // Groups tab refetches the same small page it already reads.
+    ref.invalidate(publicGroupsProvider);
     await future;
   }
 }
+
+/// The public groups the discovery tab lists (PRD §6.2).
+///
+/// One small paged call for the whole page: `is_member` and `is_full` come on
+/// each row, so nothing here grows with the number of cards. A join or a leave
+/// invalidates it (see `MyGroups._refreshList`), which is what flips a card
+/// from «انضم» to «عضو».
+@riverpod
+Future<List<PublicGroup>> publicGroups(Ref ref) =>
+    ref.watch(groupRepositoryProvider).fetchPublicGroups();
 
 /// A single group by id.
 @riverpod

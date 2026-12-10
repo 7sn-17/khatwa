@@ -186,19 +186,29 @@ class GroupAvatar extends StatelessWidget {
     );
   }
 
-  static IconData _iconFor(String name) {
-    switch (name) {
-      case 'sunrise':
-        return LucideIcons.sunrise;
-      case 'moon':
-        return LucideIcons.moon;
-      case 'heart':
-        return LucideIcons.heart;
-      case 'book':
-        return LucideIcons.bookOpen;
-      default:
-        return LucideIcons.users;
-    }
+  static IconData _iconFor(String name) => groupIconFor(name);
+}
+
+/// The Lucide glyph for a group's stored icon name (`UiGroup.iconName`).
+///
+/// An unknown name falls back to the members glyph rather than to nothing, so
+/// a card always has a picture.
+IconData groupIconFor(String name) {
+  switch (name) {
+    case 'sunrise':
+      return LucideIcons.sunrise;
+    case 'moon':
+      return LucideIcons.moon;
+    case 'heart':
+      return LucideIcons.heart;
+    case 'book':
+      return LucideIcons.bookOpen;
+    case 'house':
+      return LucideIcons.house;
+    case 'users-round':
+      return LucideIcons.usersRound;
+    default:
+      return LucideIcons.users;
   }
 }
 

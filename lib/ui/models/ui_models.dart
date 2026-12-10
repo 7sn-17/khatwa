@@ -19,7 +19,55 @@ import 'package:material_ui/material_ui.dart';
 /// every screen takes these plain models through its constructor.
 enum GroupPrivacy { public, privateByCode, privateByApproval }
 
-/// How a member's day reads in the "لم يُنهوا بعد" list and the members tab.
+/// One card in the Groups tab's discovery list (maps `public_groups_list`).
+///
+/// The design's public-group card draws a 56px gradient tile, the name, the
+/// "N عضواً · M صفحات يومياً" meta and a pill. A real group has no icon or
+/// colour of its own yet, so both come from the id — stable across launches,
+/// exactly as the Today card's tiles do it.
+class UiPublicGroup {
+  /// Creates one discovery card.
+  const UiPublicGroup({
+    required this.id,
+    required this.name,
+    required this.memberCount,
+    required this.pagesPerDay,
+    required this.iconName,
+    required this.color,
+    required this.colorEnd,
+    this.isMember = false,
+    this.isFull = false,
+  });
+
+  /// The group's id.
+  final String id;
+
+  /// The group's name.
+  final String name;
+
+  /// How many members it has today.
+  final int memberCount;
+
+  /// Pages the group reads each day.
+  final int pagesPerDay;
+
+  /// The icon to draw in the tile (`groupIconFor` turns it into a glyph).
+  final String iconName;
+
+  /// The gradient tile's top-left stop.
+  final Color color;
+
+  /// The gradient tile's bottom-right stop.
+  final Color colorEnd;
+
+  /// The caller is already a member: the card opens the group.
+  final bool isMember;
+
+  /// The group is at its ten members, so joining would be refused.
+  final bool isFull;
+}
+
+/// The member's day read in the "لم يُنهوا بعد" list and the members tab.
 enum MemberStatus { finished, notFinished, frozen }
 
 /// One day in the "هذا الأسبوع" strip, exactly as the prototype
