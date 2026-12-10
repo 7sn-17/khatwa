@@ -429,6 +429,22 @@ releases (the 1.2.0+27 baseline, now 1.2.2+29). Stage B starts below.
 - [ ] Build the certificate drawing (shareable image) from the existing certificate payload (group, number, date range, pages per day, every reader including members who left).
 - [ ] Remove the demo layer entirely: `lib/ui/placeholder/placeholder_data.dart` and `lib/logic/demo/demo_state.dart`. No code may import them.
 
+- [ ] Admin settings: every tab real (name, pages, privacy, members, supervision, support).
+  > **Started 2026-12-10.** Real now: the screen opens with
+  > `group_admin_overview` (settings, counts, my limit request) and saves with
+  > one `update_group`; the member cap is 2–10 with the reason-required
+  > request above it; the wird send time is gone and the two per-group
+  > reminders are enforced where they are enqueued; the roster, join requests
+  > and reports are the server's, with accept/reject, kick, transfer admin,
+  > dismiss/remove/ban/escalate; the invite code is minted by the server.
+  > **Removed rather than faked:** the report «تحذير» action and the group
+  > announcement — the app has no server-side channel for either, and adding
+  > one needs a `send-notifications` type plus a function deploy that this
+  > change cannot verify.
+  > **Still to do:** the Support tab UI (server, RPCs and providers are in and
+  > verified), and the group screen's member-report form still files into the
+  > old demo store instead of `report_member`.
+
 ### Exit Criteria for Stage B
 
 - The demo layer is deleted and nothing imports it.

@@ -77,18 +77,18 @@ const List<(Color, Color)> _groupCovers = <(Color, Color)>[
 /// A pending join request (HTML seed data for this group).
 class _JoinRequest {
   const _JoinRequest({
+    required this.id,
     required this.name,
     required this.color,
     required this.at,
-    required this.streak,
   });
 
+  final String id;
   final String name;
   final Color color;
 
-  /// e.g. "طلب قبل ساعتين".
+  /// When it arrived, in the server's words.
   final String at;
-  final int streak;
 }
 
 /// Reports use the shared [GroupReport] model + [GroupReportsStore]
@@ -147,11 +147,9 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
   late final TextEditingController _nameController = TextEditingController(
     text: widget.group.name,
   );
-  final TextEditingController _announceController = TextEditingController();
   final FocusNode _nameFocus = FocusNode();
 
   int _tab = 0;
-  int _acceptedCount = 0;
 
   // --- the editable draft (HTML `gsDraft`) ---
   late String _iconName = widget.group.iconName;
@@ -184,35 +182,13 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
   int? _limitRequested;
   late String _inviteCode = widget.group.inviteCode;
 
-  // --- members & requests (local state, HTML seed values) ---
-  late List<UiMember> _members = List<UiMember>.of(PlaceholderData.members);
-  final Set<String> _promotedIds = <String>{};
-  List<_JoinRequest> _requests = const <_JoinRequest>[
-    _JoinRequest(
-      name: 'طارق زياد',
-      color: Color(0xFF2F6FA3),
-      at: 'طلب قبل ساعتين',
-      streak: 5,
-    ),
-    _JoinRequest(
-      name: 'نور الدين',
-      color: Color(0xFFB5651D),
-      at: 'طلب أمس',
-      streak: 11,
-    ),
-  ];
+  // --- the server's lists, read when their tab is open ---
+  List<UiMember> _members = const <UiMember>[];
+  List<_JoinRequest> _requests = const <_JoinRequest>[];
+  List<GroupReport> _reports = const <GroupReport>[];
 
-  // --- reports (shared store, dummy data in the HTML style) ---
-  // Reports reach the group admin; he sees them here and acts on
-  // them. The list lives in [GroupReportsStore], so a report filed
-  // from a member sheet in the Group screen appears here.
-  List<GroupReport> get _reports => GroupReportsStore.reports;
-
-  /// Members banned from this group (cannot return with the same
-  /// code or from the public list). Enforced here on the join-request
-  /// path ([_acceptRequest] refuses a banned name); the real backend
-  /// enforces it on the code / public-list join paths too.
-  final Set<String> _bannedIds = <String>{};
+  /// Rows whose action is in flight, so a control cannot be pressed twice.
+  final Set<String> _busyIds = <String>{};
 
   static (Color, Color) _coverForGroup(UiGroup group) {
     for (final cover in _groupCovers) {
@@ -223,10 +199,11 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
     return (group.color, group.colorEnd);
   }
 
+  /// Whether a roster row holds the admin role (from the server's answer).
   bool _isAdminMember(UiMember member) =>
-      member.isCurrentUser || _promotedIds.contains(member.id);
+      _members.any((m) => m.id == member.id) ? member.isCurrentUser : false;
 
-  int get _memberCount => widget.group.memberCount + _acceptedCount;
+  int get _memberCount => widget.group.memberCount;
 
   /// Member mode (HTML `member-mode`): the same screen, read-only. It is the
   /// server's answer (`group_admin_overview.is_admin`), not a demo flag.
@@ -283,7 +260,6 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
   void dispose() {
     _nameController.removeListener(_onDraftChanged);
     _nameController.dispose();
-    _announceController.dispose();
     _nameFocus.dispose();
     super.dispose();
   }
@@ -507,66 +483,64 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
     );
   }
 
-  void _sendAnnouncement() {
-    final text = _announceController.text.trim();
-    if (text.isEmpty) {
+  /// Hands the group's admin role to [member].
+  ///
+  /// There is one admin, so "make admin" is a real transfer: the server moves
+  /// the role and the caller becomes a member, which is why the screen re-reads
+  /// itself afterwards. A refusal keeps everything as it was.
+  Future<void> _togglePromote(UiMember member) async {
+    final l10n = AppLocalizations.of(context);
+    final confirmed = await _showConfirm(
+      title: l10n.transferAdmin,
+      message: l10n.adminSubTslymAdaraAlmjmwaaLadw,
+      confirmLabel: l10n.transferAdmin,
+      primary: true,
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _busyIds.add(member.id));
+    try {
+      await ref
+          .read(groupRepositoryProvider)
+          .transferAdmin(widget.group.id, member.id);
+    } on GroupException catch (error) {
+      if (!mounted) return;
+      setState(() => _busyIds.remove(member.id));
       KhatwaToast.show(
         context,
-        title: l10n.adminTitleAltnbyhFargh,
-        detail: l10n.adminDetailAktbNsAltnbyhAldhy,
+        title: _groupErrorMessage(l10n, error.error),
         type: ToastType.error,
-        // HTML: the empty-announcement toast carries the send icon.
-        icon: LucideIcons.send,
+      );
+      return;
+    } on Object {
+      if (!mounted) return;
+      setState(() => _busyIds.remove(member.id));
+      KhatwaToast.show(
+        context,
+        title: l10n.errorGeneric,
+        type: ToastType.error,
       );
       return;
     }
-    _announceController.clear();
-    // TODO(provider): send the announcement through the provider. The log
-    // write below stays, pointed at the provider.
-    _showFx(
-      icon: LucideIcons.send,
-      title: l10n.adminTitleTmArsalAltnbyh,
-      sub: l10n.adminSubWslAlaAada(_nameController.text.trim()),
-      tone: _FxTone.ok,
+    if (!mounted) return;
+    ref
+      ..invalidate(adminOverviewProvider(widget.group.id))
+      ..invalidate(adminMembersProvider(widget.group.id))
+      ..invalidate(groupProvider(widget.group.id));
+    setState(() => _busyIds.remove(member.id));
+    KhatwaToast.show(
+      context,
+      title: l10n.adminTitleTmtAltrqyaAlaMshrf,
+      detail: l10n.adminDetailSarMshrfaYsaadkFy(
+        member.name,
+        _nameController.text.trim(),
+      ),
+      type: ToastType.gold,
+      icon: LucideIcons.crown,
     );
   }
 
-  void _togglePromote(UiMember member) {
-    final promoting = !_promotedIds.contains(member.id);
-    setState(() {
-      if (promoting) {
-        _promotedIds.add(member.id);
-      } else {
-        _promotedIds.remove(member.id);
-      }
-    });
-    // DEMO: the promotion lives in local state; the log write
-    // below stays, pointed at the provider.
-    if (promoting) {
-      KhatwaToast.show(
-        context,
-        title: l10n.adminTitleTmtAltrqyaAlaMshrf,
-        detail: l10n.adminDetailSarMshrfaYsaadkFy(
-          member.name,
-          _nameController.text.trim(),
-        ),
-        type: ToastType.gold,
-        // HTML: the promote toast carries the crown icon.
-        icon: LucideIcons.crown,
-      );
-    } else {
-      KhatwaToast.show(
-        context,
-        title: l10n.adminTitleTmAltnzylMnAlashraf,
-        detail: l10n.adminDetailAadAdwaAadyaFy(member.name),
-        type: ToastType.warning,
-        // HTML: the demote toast carries the crown icon.
-        icon: LucideIcons.crown,
-      );
-    }
-  }
-
   Future<void> _removeMember(UiMember member) async {
+    final l10n = AppLocalizations.of(context);
     final groupName = _nameController.text.trim();
     final confirmed = await _showConfirm(
       title: l10n.adminTitleAzala(member.name),
@@ -574,12 +548,35 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
       confirmLabel: l10n.adminConfirmLabelNamAzala,
     );
     if (confirmed != true || !mounted) return;
-    setState(() {
-      _members = _members.where((m) => m.id != member.id).toList();
-      _promotedIds.remove(member.id);
-    });
-    // TODO(provider): remove the member through the provider. The log
-    // write below stays, pointed at the provider.
+    setState(() => _busyIds.add(member.id));
+    try {
+      await ref
+          .read(groupRepositoryProvider)
+          .kickMember(widget.group.id, member.id);
+    } on GroupException catch (error) {
+      if (!mounted) return;
+      setState(() => _busyIds.remove(member.id));
+      KhatwaToast.show(
+        context,
+        title: _groupErrorMessage(l10n, error.error),
+        type: ToastType.error,
+      );
+      return;
+    } on Object {
+      if (!mounted) return;
+      setState(() => _busyIds.remove(member.id));
+      KhatwaToast.show(
+        context,
+        title: l10n.errorGeneric,
+        type: ToastType.error,
+      );
+      return;
+    }
+    if (!mounted) return;
+    ref
+      ..invalidate(adminMembersProvider(widget.group.id))
+      ..invalidate(adminOverviewProvider(widget.group.id));
+    setState(() => _busyIds.remove(member.id));
     _showFx(
       icon: LucideIcons.trash2,
       title: l10n.adminTitleAzylAladw,
@@ -588,36 +585,39 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
     );
   }
 
-  void _acceptRequest(_JoinRequest request) {
-    // A banned member cannot return: if he asks to join again, the
-    // request is refused (no join, no silent accept) with a toast.
-    if (_bannedIds.contains(request.name)) {
+  /// Accepts a pending request. The server decides: a full group or a blocked
+  /// account refuses, and the request stays pending for the moderator to see.
+  Future<void> _acceptRequest(_JoinRequest request) async {
+    final l10n = AppLocalizations.of(context);
+    if (_busyIds.contains(request.id)) return;
+    setState(() => _busyIds.add(request.id));
+    try {
+      await ref.read(groupRepositoryProvider).approveJoinRequest(request.id);
+    } on GroupException catch (error) {
+      if (!mounted) return;
+      setState(() => _busyIds.remove(request.id));
       KhatwaToast.show(
         context,
-        title: l10n.adminTitleLaYmknQbwlAltlb,
-        detail: l10n.adminDetailMhzwrMnAlmjmwaaWla(request.name),
+        title: _groupErrorMessage(l10n, error.error),
+        type: ToastType.error,
+      );
+      return;
+    } on Object {
+      if (!mounted) return;
+      setState(() => _busyIds.remove(request.id));
+      KhatwaToast.show(
+        context,
+        title: l10n.errorGeneric,
         type: ToastType.error,
       );
       return;
     }
-    setState(() {
-      _requests = _requests.where((r) => r != request).toList();
-      _acceptedCount++;
-      _members = <UiMember>[
-        ..._members,
-        UiMember(
-          id: 'req_${request.name}',
-          name: request.name,
-          status: MemberStatus.notFinished,
-          points: 0,
-          totalPoints: 0,
-          streak: request.streak,
-          color: request.color,
-        ),
-      ];
-    });
-    // TODO(provider): accept through the provider. The log write below
-    // stays, pointed at the provider.
+    if (!mounted) return;
+    ref
+      ..invalidate(adminJoinRequestsProvider(widget.group.id))
+      ..invalidate(adminMembersProvider(widget.group.id))
+      ..invalidate(adminOverviewProvider(widget.group.id));
+    setState(() => _busyIds.remove(request.id));
     KhatwaToast.show(
       context,
       title: l10n.adminTitleTmQbwlAltlb,
@@ -626,21 +626,46 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
         _nameController.text.trim(),
       ),
       type: ToastType.success,
-      // HTML: the accept toast carries the users icon.
       icon: LucideIcons.users,
     );
   }
 
-  void _rejectRequest(_JoinRequest request) {
-    setState(() {
-      _requests = _requests.where((r) => r != request).toList();
-    });
+  /// Declines a pending request.
+  Future<void> _rejectRequest(_JoinRequest request) async {
+    final l10n = AppLocalizations.of(context);
+    if (_busyIds.contains(request.id)) return;
+    setState(() => _busyIds.add(request.id));
+    try {
+      await ref.read(groupRepositoryProvider).rejectJoinRequest(request.id);
+    } on GroupException catch (error) {
+      if (!mounted) return;
+      setState(() => _busyIds.remove(request.id));
+      KhatwaToast.show(
+        context,
+        title: _groupErrorMessage(l10n, error.error),
+        type: ToastType.error,
+      );
+      return;
+    } on Object {
+      if (!mounted) return;
+      setState(() => _busyIds.remove(request.id));
+      KhatwaToast.show(
+        context,
+        title: l10n.errorGeneric,
+        type: ToastType.error,
+      );
+      return;
+    }
+    if (!mounted) return;
+    ref
+      ..invalidate(adminJoinRequestsProvider(widget.group.id))
+      ..invalidate(adminOverviewProvider(widget.group.id));
+    setState(() => _busyIds.remove(request.id));
     KhatwaToast.show(
       context,
       title: l10n.adminTitleTmRfdAltlb,
       detail: l10n.adminDetailLnYslAshaarBalrfd(request.name),
       type: ToastType.warning,
-      // HTML: the reject toast carries the x icon, not the clock.
       icon: LucideIcons.x,
     );
   }
@@ -667,14 +692,40 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
   // still pending — a report that already left the list cannot be
   // acted on again, and the check runs again after any confirmation
   // dialog returns.
-  bool _reportStillPending(GroupReport report) =>
-      GroupReportsStore.reports.contains(report);
+  /// Settles a report on the server, then re-reads the list.
+  Future<void> _decideReport(GroupReport report, String status) async {
+    if (_busyIds.contains(report.id)) return;
+    setState(() => _busyIds.add(report.id));
+    try {
+      await ref.read(groupRepositoryProvider).reviewReport(report.id, status);
+    } on GroupException catch (error) {
+      if (!mounted) return;
+      setState(() => _busyIds.remove(report.id));
+      KhatwaToast.show(
+        context,
+        title: _groupErrorMessage(l10n, error.error),
+        type: ToastType.error,
+      );
+      return;
+    } on Object {
+      if (!mounted) return;
+      setState(() => _busyIds.remove(report.id));
+      KhatwaToast.show(
+        context,
+        title: l10n.errorGeneric,
+        type: ToastType.error,
+      );
+      return;
+    }
+    if (!mounted) return;
+    ref
+      ..invalidate(adminReportsProvider(widget.group.id))
+      ..invalidate(adminOverviewProvider(widget.group.id));
+    setState(() => _busyIds.remove(report.id));
+  }
 
   void _dismissReport(GroupReport report) {
-    if (!_reportStillPending(report)) return;
-    setState(() {
-      GroupReportsStore.remove(report);
-    });
+    unawaited(_decideReport(report, 'dismissed'));
     KhatwaToast.show(
       context,
       title: l10n.adminTitleTmTjahlAlblagh,
@@ -683,113 +734,124 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
     );
   }
 
-  Future<void> _warnReported(GroupReport report) async {
-    if (!_reportStillPending(report)) return;
-    final groupName = _nameController.text.trim();
-    final confirmed = await _showConfirm(
-      title: l10n.adminTitleThdhyr(report.reported),
-      message: l10n.adminMessageSyslThdhyrMnMshrf(report.reported, groupName),
-      confirmLabel: l10n.adminConfirmLabelNamHdhr,
-      primary: true,
-    );
-    if (confirmed != true || !mounted || !_reportStillPending(report)) {
-      return;
-    }
-    setState(() {
-      GroupReportsStore.remove(report);
-    });
-    // TODO(provider): send the warning through the provider (the warned
-    // member gets a warning notice from the group admin). The log
-    // write below stays, pointed at the provider.
-    _showFx(
-      icon: LucideIcons.megaphone,
-      title: l10n.adminTitleTmArsalAlthdhyr,
-      sub: l10n.adminSubWslThdhyrMnMshrf(report.reported),
-      tone: _FxTone.ok,
-    );
-  }
-
-  /// Send the report to app support: the report may lead to banning
-  /// the user from the WHOLE app, not just the group, and that
-  /// system exists in the backend. Centred square confirmation,
-  /// then a success overlay; the report stays in the list with an
-  /// "أُرسل إلى الدعم" badge so the admin sees its state.
-  // TODO(provider): send the report through the provider to app support.
-  /// The log write below stays, pointed at the provider.
-  Future<void> _sendReportToSupport(GroupReport report) async {
-    if (!_reportStillPending(report)) return;
-    final confirmed = await _showConfirm(
-      title: l10n.adminTitleArsalAlblaghAlaAldam,
-      message: l10n.adminMessageSyslBlaghkAnAla(
-        report.reported,
-        report.reported,
-      ),
-      confirmLabel: l10n.adminConfirmLabelNamArslAlaAldam,
-      primary: true,
-    );
-    if (confirmed != true || !mounted || !_reportStillPending(report)) {
-      return;
-    }
-    setState(() {
-      GroupReportsStore.markSentToSupport(report);
-    });
-    _showFx(
-      icon: LucideIcons.send,
-      title: l10n.adminTitleTmArsalAlblaghAla,
-      sub: l10n.adminSubSyrajaFryqAldamBlaghk(report.reported),
-      tone: _FxTone.ok,
-    );
-  }
-
+  /// Removes the reported member, then closes the report.
   Future<void> _removeReported(GroupReport report) async {
-    if (!_reportStillPending(report)) return;
-    final groupName = _nameController.text.trim();
     final confirmed = await _showConfirm(
       title: l10n.adminTitleAzala(report.reported),
-      message: l10n.adminMessageSykhrjMnWlnYslh(groupName),
+      message: l10n.adminMessageSykhrjMnWlnYslh(_nameController.text.trim()),
       confirmLabel: l10n.adminConfirmLabelNamAzala,
     );
-    if (confirmed != true || !mounted || !_reportStillPending(report)) {
+    if (confirmed != true || !mounted) return;
+    await _actOnReported(report, kick: true);
+  }
+
+  /// Bans the reported member, then closes the report.
+  Future<void> _banReported(GroupReport report) async {
+    final confirmed = await _showConfirm(
+      title: l10n.adminTitleHzr(report.reported),
+      message: l10n.adminMessageSykhrjWlnYadMnAlmjmwaa(
+        report.reported,
+        _nameController.text.trim(),
+      ),
+      confirmLabel: l10n.adminConfirmLabelNamHzr,
+    );
+    if (confirmed != true || !mounted) return;
+    await _actOnReported(report, kick: false);
+  }
+
+  Future<void> _actOnReported(GroupReport report, {required bool kick}) async {
+    final repo = ref.read(groupRepositoryProvider);
+    try {
+      if (kick) {
+        await repo.kickMember(widget.group.id, report.reportedId);
+      } else {
+        await repo.banMember(widget.group.id, report.reportedId, report.reason);
+      }
+      await repo.reviewReport(report.id, 'actioned');
+    } on GroupException catch (error) {
+      if (!mounted) return;
+      KhatwaToast.show(
+        context,
+        title: _groupErrorMessage(l10n, error.error),
+        type: ToastType.error,
+      );
+      return;
+    } on Object {
+      if (!mounted) return;
+      KhatwaToast.show(
+        context,
+        title: l10n.errorGeneric,
+        type: ToastType.error,
+      );
       return;
     }
-    setState(() {
-      _members = _members.where((m) => m.name != report.reported).toList();
-      _promotedIds.removeWhere((id) => !_members.any((m) => m.id == id));
-      GroupReportsStore.remove(report);
-    });
-    // TODO(provider): remove the member through the provider. The log
-    // write below stays, pointed at the provider.
+    if (!mounted) return;
+    ref
+      ..invalidate(adminReportsProvider(widget.group.id))
+      ..invalidate(adminMembersProvider(widget.group.id))
+      ..invalidate(adminOverviewProvider(widget.group.id));
     _showFx(
       icon: LucideIcons.trash2,
       title: l10n.adminTitleAzylAladw,
-      sub: l10n.adminSubLmYadFy(report.reported, groupName),
+      sub: l10n.adminSubLmYadFy(report.reported, _nameController.text.trim()),
       tone: _FxTone.danger,
     );
   }
 
-  Future<void> _banReported(GroupReport report) async {
-    if (!_reportStillPending(report)) return;
-    final groupName = _nameController.text.trim();
+  /// Escalates a report: the server marks it `escalated` (and notifies the app
+  /// admins), then a support ticket carries the context so support can answer
+  /// with the whole story.
+  Future<void> _sendReportToSupport(GroupReport report) async {
     final confirmed = await _showConfirm(
-      title: l10n.blockAboutTitle(report.reported),
-      message: l10n.adminMessageSyhzrMnNhayyaWln(groupName),
-      confirmLabel: l10n.adminConfirmLabelNamAhzr,
+      title: l10n.adminLabelArsalAlaAldam,
+      message: l10n.adminMessageSyslAlblaghLldam,
+      confirmLabel: l10n.adminLabelArsalAlaAldam,
+      primary: true,
     );
-    if (confirmed != true || !mounted || !_reportStillPending(report)) {
+    if (confirmed != true || !mounted) return;
+    try {
+      await ref
+          .read(groupRepositoryProvider)
+          .reviewReport(report.id, 'escalated');
+      await ref
+          .read(supportRepositoryProvider)
+          .createTicket(
+            groupId: widget.group.id,
+            subject: l10n.adminSupportReportSubject(report.reported),
+            body: l10n.adminSupportReportBody(
+              report.reason,
+              report.details,
+              _nameController.text.trim(),
+            ),
+          );
+    } on GroupException catch (error) {
+      if (!mounted) return;
+      KhatwaToast.show(
+        context,
+        title: _groupErrorMessage(l10n, error.error),
+        type: ToastType.error,
+      );
+      return;
+    } on Object {
+      if (!mounted) return;
+      KhatwaToast.show(
+        context,
+        title: l10n.errorGeneric,
+        type: ToastType.error,
+      );
       return;
     }
-    setState(() {
-      _members = _members.where((m) => m.name != report.reported).toList();
-      _bannedIds.add(report.reported);
-      GroupReportsStore.remove(report);
-    });
-    // TODO(provider): ban the member through the provider. The log write
-    // below stays, pointed at the provider.
+    if (!mounted) return;
+    ref
+      ..invalidate(adminReportsProvider(widget.group.id))
+      ..invalidate(adminOverviewProvider(widget.group.id))
+      ..invalidate(supportTicketsProvider)
+      ..invalidate(unreadSupportProvider);
     _showFx(
-      icon: LucideIcons.ban,
-      title: l10n.adminTitleTmHzrAladw,
-      sub: l10n.adminSubMhzwrMn(report.reported, groupName),
-      tone: _FxTone.danger,
+      icon: LucideIcons.send,
+      title: l10n.adminTitleArsalAlblaghLldam,
+      sub: l10n.adminSubWslAlblaghFryqAldam(report.reported),
+      tone: _FxTone.ok,
     );
   }
 
@@ -1072,6 +1134,33 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
           _limitRequested = overview.limitRequested;
         });
       });
+    }
+    // The tab lists, read from the server. Assigning them during build is
+    // fine: they are derived from the providers on every frame.
+    final roster = ref.watch(adminMembersProvider(widget.group.id)).value;
+    if (roster != null) {
+      _members = <UiMember>[
+        for (final row in roster)
+          if (!row.isBanned) uiAdminMember(row),
+      ];
+    }
+    final joins = ref.watch(adminJoinRequestsProvider(widget.group.id)).value;
+    if (joins != null) {
+      _requests = <_JoinRequest>[
+        for (final row in joins)
+          _JoinRequest(
+            id: row.id,
+            name: row.displayName,
+            color: uiMemberColor(row.userId),
+            at: uiRelativeTime(row.minutesAgo, row.dayOffset, l10n),
+          ),
+      ];
+    }
+    final openReports = ref.watch(adminReportsProvider(widget.group.id)).value;
+    if (openReports != null) {
+      _reports = <GroupReport>[
+        for (final row in openReports) uiReport(row, l10n),
+      ];
     }
     // Member mode is the same screen, read-only (HTML `member-mode`)
     // — never a blocked screen.
@@ -2053,36 +2142,6 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
             ],
           ),
         ),
-        // Member mode (HTML `data-admin-only`): the announcement
-        // section is hidden for members.
-        if (!_readOnly)
-          _GsSection(
-            icon: LucideIcons.send,
-            title: l10n.adminTitleTnbyhLlaada,
-            hint: l10n.adminHintRsalaQsyraTslKl,
-            child: Row(
-              children: <Widget>[
-                Expanded(
-                  child: _GsTextField(
-                    controller: _announceController,
-                    maxLength: 90,
-                    hint: l10n.adminHintMthalGhdaNbdaSwra,
-                    fillColor: _bg,
-                    borderColor: _line,
-                    focusedColor: _pri,
-                    textColor: _ink,
-                  ),
-                ),
-                const SizedBox(width: 9),
-                _GsPrimaryButton(
-                  label: l10n.adminLabelArsal,
-                  icon: LucideIcons.send,
-                  compact: true,
-                  onPressed: _sendAnnouncement,
-                ),
-              ],
-            ),
-          ),
       ],
     );
   }
@@ -2136,7 +2195,6 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
                         report: _reports[i],
                         last: i == _reports.length - 1,
                         onDismiss: () => _dismissReport(_reports[i]),
-                        onWarn: () => _warnReported(_reports[i]),
                         onRemove: () => _removeReported(_reports[i]),
                         onBan: () => _banReported(_reports[i]),
                         onSendToSupport: () =>
@@ -3244,7 +3302,7 @@ class _RequestRow extends StatelessWidget {
                 ),
                 const SizedBox(height: 1),
                 Text(
-                  l10n.adminSlslaYwm(request.at, request.streak),
+                  request.at,
                   style: TextStyle(
                     fontSize: 12,
                     color: muted,
@@ -3334,7 +3392,6 @@ class _ReportRow extends StatelessWidget {
     required this.report,
     required this.last,
     required this.onDismiss,
-    required this.onWarn,
     required this.onRemove,
     required this.onBan,
     required this.onSendToSupport,
@@ -3343,7 +3400,6 @@ class _ReportRow extends StatelessWidget {
   final GroupReport report;
   final bool last;
   final VoidCallback onDismiss;
-  final VoidCallback onWarn;
   final VoidCallback onRemove;
   final VoidCallback onBan;
   final VoidCallback onSendToSupport;
@@ -3471,16 +3527,6 @@ class _ReportRow extends StatelessWidget {
                   color: ink,
                   background: soft,
                   onTap: onDismiss,
-                ),
-              ),
-              const SizedBox(width: 7),
-              Expanded(
-                child: _ReportActionButton(
-                  label: l10n.adminLabelThdhyr,
-                  icon: LucideIcons.megaphone,
-                  color: pri,
-                  background: soft,
-                  onTap: onWarn,
                 ),
               ),
             ],

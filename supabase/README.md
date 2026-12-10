@@ -232,6 +232,21 @@ then sees the outcome in `my_member_limit_request(group)` — «قيد المر�
 «تمت الموافقة» — not a local guess. One pending request per group is enforced by
 a partial unique index.
 
+### What the admin screen costs
+
+| Call | When | Cost |
+|---|---|---|
+| `group_admin_overview(group)` | the screen opens | one row: the group, four scalar counts, the caller's request |
+| `group_members_list(group)` | the Members tab | ≤50 rows, one join; banned rows only for the admin |
+| `group_join_requests(group)` | the Members tab | ≤50 rows + two indexed counts per row |
+| `group_reports(group, status)` | the Supervision tab | ≤100 rows, two joins, newest first |
+| `update_group(...)` | the save bar | one update; only the fields passed are written |
+| `request_member_limit(...)` | the request sheet | one insert (one pending per group) |
+
+`group_join_requests` and `group_reports` now also return `minutes_ago` and
+`day_offset`, computed from the server's Damascus clock — the request row and
+the report row say «قبل ساعتين» without reading the phone's clock, exactly like
+the group log and the notification inbox.
 ### Reminders are per group, enforced where they are enqueued
 
 There is no "wird send time": the wird is fixed at 06:00 Damascus. The
@@ -709,6 +724,7 @@ require every row to have `ok = true`:
 | `tests/stage_b_group_log.sql` | the group log: recorded by trigger, leave vs removal, ban/unban, members-only reads, kind filter, the Damascus day/clock, and a group delete still working |
 | `tests/stage_b2_bids.sql` | bidding and freezes: the two-step (a pending bid is not counted, finishing the wird does not claim it, confirming it does), the pointer and the ledger, members-only reads, the bidding switch, and the freeze limits |
 | `tests/stage_d_admin_settings.sql` | the member cap (2–10 self-serve, `limit_requires_request` above), one-save `update_group`, `group_full` at the cap, the per-group reminder switches, the reason-required request queue, the app-admin read/approve, the overview counts, and the roster hiding banned members |
+| `tests/stage_d_admin_lists_time.sql` | the join-request and report lists carry the server's «how long ago» and stay admin-only |
 | `tests/stage_d_support.sql` | support: a real ticket, group attachment refused for a non-admin, the waiting state, the app-admin queue and reply, the unread badge, the one-call detail, marking read, and members-only access |
 | `tests/stage_c_notifications.sql` | the in-app inbox: only sent rows, the skipped/pending exclusions, newest first, the limit, the server clock and Damascus day, the unread count, mark-one/mark-all/idempotence, members-only, the signed-out caller, and the grants |
 | `tests/stage_b2_my_totals.sql` | the member's own lifetime totals: points minus freeze purchases, pages read, nobody else's rows, a signed-out caller, and the grant |

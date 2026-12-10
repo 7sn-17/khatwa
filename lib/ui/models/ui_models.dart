@@ -336,6 +336,8 @@ class UiLogEvent {
 /// user from the WHOLE app, not just the group.
 class GroupReport {
   const GroupReport({
+    this.id = '',
+    this.reportedId = '',
     required this.reporter,
     required this.reported,
     required this.color,
@@ -344,6 +346,15 @@ class GroupReport {
     required this.at,
     this.sentToSupport = false,
   });
+
+  /// The report's id — what the decision is recorded against. Empty only for a
+  /// report that has not been persisted (the group screen's demo form); every
+  /// report the admin screen reads comes from the server and has one.
+  final String id;
+
+  /// The reported member's id — what a remove/ban acts on. Empty for an
+  /// unpersisted report, like [id].
+  final String reportedId;
 
   /// Who reported.
   final String reporter;
@@ -366,6 +377,8 @@ class GroupReport {
   final bool sentToSupport;
 
   GroupReport copyWith({bool? sentToSupport}) => GroupReport(
+    id: id,
+    reportedId: reportedId,
     reporter: reporter,
     reported: reported,
     color: color,

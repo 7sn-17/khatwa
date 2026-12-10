@@ -9,6 +9,8 @@ library;
 
 import 'package:khatwa/core/models/day_status.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
+import 'package:khatwa/data/models/admin_member.dart';
+import 'package:khatwa/data/models/admin_requests.dart';
 import 'package:khatwa/data/models/app_notification.dart';
 import 'package:khatwa/data/models/daily_assignment.dart';
 import 'package:khatwa/data/models/group.dart';
@@ -583,12 +585,18 @@ _NotifStyle _notifStyle(String type, AppLocalizations l10n) => switch (type) {
 
 /// When it arrived, in words: minutes and hours for today, then «أمس», then
 /// days. All of it from the server's Damascus facts, never the phone's clock.
-String _notifTime(AppNotification n, AppLocalizations l10n) {
-  if (n.dayOffset >= 2) return l10n.notifDaysAgo(n.dayOffset);
-  if (n.dayOffset == 1) return l10n.yesterday;
-  if (n.minutesAgo < 1) return l10n.notifJustNow;
-  if (n.minutesAgo < 60) return l10n.notifMinutesAgo(n.minutesAgo);
-  return l10n.notifHoursAgo(n.minutesAgo ~/ 60);
+String _notifTime(AppNotification n, AppLocalizations l10n) =>
+    uiRelativeTime(n.minutesAgo, n.dayOffset, l10n);
+
+/// The server's «how long ago», in words: minutes and hours for today, then
+/// «أمس», then days. Both inputs are Damascus facts computed server-side, so a
+/// phone with a wrong clock cannot relabel an event.
+String uiRelativeTime(int minutesAgo, int dayOffset, AppLocalizations l10n) {
+  if (dayOffset >= 2) return l10n.notifDaysAgo(dayOffset);
+  if (dayOffset == 1) return l10n.yesterday;
+  if (minutesAgo < 1) return l10n.notifJustNow;
+  if (minutesAgo < 60) return l10n.notifMinutesAgo(minutesAgo);
+  return l10n.notifHoursAgo(minutesAgo ~/ 60);
 }
 
 /// The wire value the server expects for a design privacy choice.
@@ -600,3 +608,41 @@ String uiPolicyWire(GroupPrivacy privacy) => switch (privacy) {
   GroupPrivacy.privateByApproval => 'approval',
   GroupPrivacy.privateByCode => 'code',
 };
+
+/// A roster row (`group_members_list`) as the Members tab renders it.
+///
+/// The colour follows the member's id, like every other avatar, so the roster
+/// and the day view paint the same person the same way. [UiMember.status] is
+/// not a claim here — the roster carries no day state, and the row shows the
+/// streak and the ban state instead of pretending someone finished today.
+UiMember uiAdminMember(AdminMember m) {
+  final (color, _) = _gradient(m.userId);
+  return UiMember(
+    id: m.userId,
+    name: m.displayName,
+    avatarUrl: m.avatarUrl,
+    status: MemberStatus.notFinished,
+    points: 0,
+    totalPoints: null,
+    streak: m.personalStreak,
+    color: color,
+    isCurrentUser: m.isMe,
+  );
+}
+
+/// A report (`group_reports`) as the Supervision tab renders it.
+GroupReport uiReport(ReportEntry r, AppLocalizations l10n) => GroupReport(
+  id: r.id,
+  reportedId: r.reportedId,
+  reporter: r.reporterName,
+  reported: r.reportedName,
+  color: _gradient(r.reportedId).$1,
+  reason: r.reason,
+  details: r.details ?? '',
+  at: uiRelativeTime(r.minutesAgo, r.dayOffset, l10n),
+  sentToSupport: r.status == 'escalated',
+);
+
+/// The avatar colour a member's id maps to — the same one the day view uses,
+/// so a person looks the same on the roster, in a join request and in a report.
+Color uiMemberColor(String userId) => _gradient(userId).$1;

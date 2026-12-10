@@ -5,6 +5,8 @@ class JoinRequestEntry {
     required this.id,
     required this.userId,
     required this.displayName,
+    required this.minutesAgo,
+    required this.dayOffset,
     required this.memberOf,
     required this.atGroupLimit,
     this.avatarUrl,
@@ -21,6 +23,8 @@ class JoinRequestEntry {
         requestedAt: json['requested_at'] == null
             ? null
             : DateTime.parse(json['requested_at']! as String),
+        minutesAgo: (json['minutes_ago'] as num?)?.toInt() ?? 0,
+        dayOffset: (json['day_offset'] as num?)?.toInt() ?? 0,
         memberOf: (json['member_of'] as num?)?.toInt() ?? 0,
         atGroupLimit: (json['at_group_limit'] as bool?) ?? false,
       );
@@ -30,6 +34,12 @@ class JoinRequestEntry {
   final String displayName;
   final String? avatarUrl;
   final DateTime? requestedAt;
+
+  /// How long ago it arrived, against the server's Damascus clock.
+  final int minutesAgo;
+
+  /// 0 = today in Damascus, 1 = yesterday.
+  final int dayOffset;
 
   /// How many groups this person is already a member of.
   final int memberOf;
@@ -49,6 +59,8 @@ class ReportEntry {
     required this.reportedName,
     required this.reason,
     required this.status,
+    required this.minutesAgo,
+    required this.dayOffset,
     this.details,
     this.createdAt,
   });
@@ -63,6 +75,8 @@ class ReportEntry {
     reason: (json['reason'] as String?) ?? '',
     details: json['details'] as String?,
     status: (json['status'] as String?) ?? 'open',
+    minutesAgo: (json['minutes_ago'] as num?)?.toInt() ?? 0,
+    dayOffset: (json['day_offset'] as num?)?.toInt() ?? 0,
     createdAt: json['created_at'] == null
         ? null
         : DateTime.parse(json['created_at']! as String),
@@ -76,5 +90,11 @@ class ReportEntry {
   final String reason;
   final String? details;
   final String status;
+
+  /// How long ago it was filed, against the server's Damascus clock.
+  final int minutesAgo;
+
+  /// 0 = today in Damascus, 1 = yesterday.
+  final int dayOffset;
   final DateTime? createdAt;
 }

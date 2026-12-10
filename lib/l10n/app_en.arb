@@ -1033,6 +1033,58 @@
   "adminFal": "فُعّل ",
   "adminAwqf": "أُوقف ",
   "adminBqrarAlmshrf": "بقرار المشرف",
+  "adminMessageSyslAlblaghLldam": "سيصل البلاغ إلى فريق الدعم مع تفاصيله، ويمكنك متابعته من تبويب الدعم.",
+  "adminSupportReportSubject": "بلاغ عن {name}",
+  "@adminSupportReportSubject": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "adminSupportReportBody": "السبب: {reason}\nالتفاصيل: {details}\nالمجموعة: {group}",
+  "@adminSupportReportBody": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      },
+      "details": {
+        "type": "String"
+      },
+      "group": {
+        "type": "String"
+      }
+    }
+  },
+  "adminTitleArsalAlblaghLldam": "أُرسل البلاغ إلى الدعم",
+  "adminSubWslAlblaghFryqAldam": "وصل بلاغ «{name}» إلى فريق الدعم.",
+  "@adminSubWslAlblaghFryqAldam": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "adminTitleHzr": "حظر {name}",
+  "@adminTitleHzr": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "adminMessageSykhrjWlnYadMnAlmjmwaa": "سيخرج {name} ولن يعود إلى «{group}» بكود الدعوة.",
+  "@adminMessageSykhrjWlnYadMnAlmjmwaa": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "group": {
+        "type": "String"
+      }
+    }
+  },
+  "adminConfirmLabelNamHzr": "نعم، احظر",
   "adminTitleTmHfzAadadatAlmjmwaa": "تم حفظ إعدادات المجموعة",
   "adminSubSfhatYwmya": "«{name}» · {pages} صفحات يومياً · {privacyLabel}",
   "@adminSubSfhatYwmya": {
