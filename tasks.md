@@ -30,6 +30,22 @@
 >   GitHub fetch) are gone; Settings shows the real installed version. The
 >   day/night switch cross-fades (the design tokens are now a real
 >   `ThemeExtension`, so they animate and are correct in dark mode).
+> - UI polish pass 2 (2026-12-10, committed to `main`; ships with the next
+>   version bump or OTA patch): the travelling-wave nav is deleted — a static
+>   bar with a straight top edge, no hairline above it, and one disc drawn in
+>   place behind the active tab's own icon; the toast is opaque (a
+>   `BoxDecoration` paints the gradient *instead* of the colour, so the old
+>   translucent gradient was its whole background); blur is back but reduced
+>   (σ4–5) and optional via Appearance → "تقليل التأثيرات"; confirm and update
+>   dialogs put the dim on the route so it no longer "shrinks inside" on
+>   dismiss, and the light-mode dim is lighter; the mushaf quick actions are one
+>   joined segmented control again and the grid/list toggle ripples at the
+>   touch point; the group bid badge is one shared widget (members = ranking)
+>   and ranking rows open a read-only profile sheet; Today group cards
+>   press-scale; the name editor is an on-brand dialog with a pencil affordance
+>   in the Settings card; the About hero is centred. Still in progress: real
+>   mushaf pages 1–5 in the reader, a single seamless launch screen, and a
+>   whole-app day/night cross-fade.
 
 ---
 

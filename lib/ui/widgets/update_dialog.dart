@@ -117,14 +117,16 @@ class UpdateDialog {
     );
   }
 
-  /// The dialog scrim: dimmed + blurred (HTML `.overlay`:
-  /// rgba(5,20,15,.55) + blur 3px), the same scrim as the centred
-  /// confirm popups. `showDialog` has no blur, so this uses
-  /// [showGeneralDialog] with a fade + scale-in transition.
+  /// The dialog scrim: dimmed (HTML `.overlay`: rgba(5,20,15,.55)), the same
+  /// scrim as the centred confirm popups. The dim fades with the page but the
+  /// card alone scales, so dismissing never looks like the dark scrim shrinking
+  /// into the screen; the light-mode dim is lighter, so it does not read as a
+  /// black screen over a light page.
   static Future<void> _showBlurredDialog(
     BuildContext context, {
     required Widget child,
   }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return showGeneralDialog<void>(
       context: context,
       barrierDismissible: true,
@@ -132,24 +134,32 @@ class UpdateDialog {
       barrierColor: Colors.transparent,
       transitionDuration: const Duration(milliseconds: 220),
       pageBuilder: (context, animation, secondaryAnimation) {
-        return Stack(
-          children: <Widget>[
-            const Positioned.fill(child: ColoredBox(color: Color(0xA605140F))),
-            Center(child: child),
-          ],
-        );
-      },
-      transitionBuilder: (context, animation, secondaryAnimation, child) {
         final curved = CurvedAnimation(
           parent: animation,
           curve: Curves.easeOut,
         );
+        return Stack(
+          children: <Widget>[
+            Positioned.fill(
+              child: ColoredBox(
+                color: isDark
+                    ? const Color(0x9905140F)
+                    : const Color(0x5905140F),
+              ),
+            ),
+            Center(
+              child: ScaleTransition(
+                scale: Tween<double>(begin: 0.96, end: 1).animate(curved),
+                child: child,
+              ),
+            ),
+          ],
+        );
+      },
+      transitionBuilder: (context, animation, secondaryAnimation, child) {
         return FadeTransition(
-          opacity: curved,
-          child: ScaleTransition(
-            scale: Tween<double>(begin: 0.96, end: 1).animate(curved),
-            child: child,
-          ),
+          opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
+          child: child,
         );
       },
     );
