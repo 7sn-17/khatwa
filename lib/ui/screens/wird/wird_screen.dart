@@ -6,6 +6,7 @@ import 'package:khatwa/core/config/feature_flags.dart';
 import 'package:khatwa/core/constants/app_constants.dart';
 import 'package:khatwa/core/errors/group_exception.dart';
 import 'package:khatwa/core/errors/points_exception.dart';
+import 'package:khatwa/ui/widgets/design/points_message.dart';
 import 'package:khatwa/core/errors/wird_exception.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
@@ -306,7 +307,7 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
       setState(() => _finishingBid = false);
       KhatwaToast.show(
         context,
-        title: _pointsError(l10n, error.error, group.name),
+        title: pointsErrorMessage(l10n, error.error, group.name),
         type: ToastType.error,
       );
       return;
@@ -507,68 +508,60 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
     final groupId = _currentId;
     if (today == null || groupId == null) return;
     unawaited(
-      showKhatwaModalBottomSheet<void>(
+      showKhatwaFreezeSheet(
         context: context,
-        isScrollControlled: true,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-        ),
-        builder: (sheetContext) => _FreezeSheet(
-          today: today,
-          groupId: groupId,
-          onActivate: () async {
-            // The design closes the freeze sheet BEFORE the confirm appears, so
-            // the confirm runs on the screen's own context — and the wait that
-            // follows has no control left on screen, which is what the busy
-            // card is for.
-            Navigator.of(sheetContext).pop();
-            final l10n = AppLocalizations.of(context);
-            final confirmed = await showKhatwaConfirm(
-              context,
-              icon: LucideIcons.shield,
-              title: l10n.freezeActivateTitle,
-              message: l10n.freezeActivateMessage(today.group.name),
-              confirmLabel: l10n.freezeActivateConfirm,
-              cancelLabel: l10n.cancel,
-            );
-            if (confirmed != true || !mounted) return;
-            final closeBusy = showKhatwaBusy(context, l10n.freezeBusy);
-            try {
-              await ref.read(pointsRepositoryProvider).useFreeze(groupId);
-            } on PointsException catch (error) {
-              closeBusy();
-              if (!mounted) return;
-              KhatwaToast.show(
-                context,
-                title: _pointsError(l10n, error.error, today.group.name),
-                type: ToastType.error,
-              );
-              return;
-            } on Object {
-              closeBusy();
-              if (!mounted) return;
-              KhatwaToast.show(
-                context,
-                title: l10n.errorGeneric,
-                type: ToastType.error,
-              );
-              return;
-            }
+        today: today,
+        groupId: groupId,
+        onActivate: () async {
+          // The freeze sheet closed itself before this ran, so the confirm
+          // appears over the screen — and the wait that follows has no control
+          // left on screen, which is what the busy card is for.
+          final l10n = AppLocalizations.of(context);
+          final confirmed = await showKhatwaConfirm(
+            context,
+            icon: LucideIcons.shield,
+            title: l10n.freezeActivateTitle,
+            message: l10n.freezeActivateMessage(today.group.name),
+            confirmLabel: l10n.freezeActivateConfirm,
+            cancelLabel: l10n.cancel,
+          );
+          if (confirmed != true || !mounted) return;
+          final closeBusy = showKhatwaBusy(context, l10n.freezeBusy);
+          try {
+            await ref.read(pointsRepositoryProvider).useFreeze(groupId);
+          } on PointsException catch (error) {
             closeBusy();
             if (!mounted) return;
-            ref
-              ..invalidate(myFreezeProvider)
-              ..invalidate(todayWirdProvider(groupId))
-              ..invalidate(groupBidsProvider(groupId));
-            KhatwaSuccessFx.show(
+            KhatwaToast.show(
               context,
-              icon: LucideIcons.snowflake,
-              title: l10n.freezeActivatedTitle,
-              detail: l10n.freezeActivatedSub(today.group.name),
-              tone: FxTone.ice,
+              title: pointsErrorMessage(l10n, error.error, today.group.name),
+              type: ToastType.error,
             );
-          },
-        ),
+            return;
+          } on Object {
+            closeBusy();
+            if (!mounted) return;
+            KhatwaToast.show(
+              context,
+              title: l10n.errorGeneric,
+              type: ToastType.error,
+            );
+            return;
+          }
+          closeBusy();
+          if (!mounted) return;
+          ref
+            ..invalidate(myFreezeProvider)
+            ..invalidate(todayWirdProvider(groupId))
+            ..invalidate(groupBidsProvider(groupId));
+          KhatwaSuccessFx.show(
+            context,
+            icon: LucideIcons.snowflake,
+            title: l10n.freezeActivatedTitle,
+            detail: l10n.freezeActivatedSub(today.group.name),
+            tone: FxTone.ice,
+          );
+        },
       ),
     );
   }
@@ -666,7 +659,6 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
     // group re-reads the wird, the streaks and the week strip automatically.
     final current = ref.watch(currentGroupProvider).value;
     TodayWirdView? built;
-    ({String id, int pages, bool counts})? myBid;
     if (current != null) {
       final wird = ref.watch(todayWirdProvider(current.id));
       final members = ref.watch(groupDayProvider(current.id)).value ?? const [];
@@ -676,7 +668,6 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
       // Today's bids and the member's own freeze: two small reads, and the only
       // source for the bid row, every badge and the freeze chip.
       final bids = ref.watch(groupBidsProvider(current.id)).value ?? const [];
-      myBid = uiMyBid(bids);
       built = uiTodayWird(
         group: current,
         wird: wird.value,
@@ -1319,6 +1310,14 @@ class _FreezeSheetState extends ConsumerState<_FreezeSheet>
 
   AppLocalizations get l10n => AppLocalizations.of(context);
 
+  /// Asks to use the stored freeze: the sheet closes first, the way the design
+  /// opens the confirm over the screen and not over this sheet.
+  Future<void> _use() async {
+    if (_busy) return;
+    Navigator.of(context).pop();
+    await widget.onActivate();
+  }
+
   /// Buys one freeze for 70 points (one a month, one stored). The counter is
   /// re-read afterwards, so what the sheet shows is the server's answer.
   Future<void> _buy() async {
@@ -1333,7 +1332,7 @@ class _FreezeSheetState extends ConsumerState<_FreezeSheet>
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = _pointsError(l10n, error.error, widget.today.group.name);
+        _error = pointsErrorMessage(l10n, error.error, widget.today.group.name);
       });
       return;
     } on Object {
@@ -1481,7 +1480,7 @@ class _FreezeSheetState extends ConsumerState<_FreezeSheet>
             SizedBox(
               height: 56,
               child: ElevatedButton(
-                onPressed: _busy ? null : () => unawaited(widget.onActivate()),
+                onPressed: _busy ? null : () => unawaited(_use()),
                 style: ElevatedButton.styleFrom(
                   // HTML `.btn.primary` in dark mode: the bright
                   // pri fill with dark text.
@@ -2120,7 +2119,7 @@ class _BidSheetState extends ConsumerState<_BidSheet> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = _pointsError(l10n, error.error, widget.today.group.name);
+        _error = pointsErrorMessage(l10n, error.error, widget.today.group.name);
       });
       return;
     } on Object {
@@ -2153,7 +2152,7 @@ class _BidSheetState extends ConsumerState<_BidSheet> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = _pointsError(l10n, error.error, widget.today.group.name);
+        _error = pointsErrorMessage(l10n, error.error, widget.today.group.name);
       });
       return;
     } on Object {
@@ -2332,6 +2331,53 @@ class _BidSheetState extends ConsumerState<_BidSheet> {
   }
 }
 
+/// Opens the real bid sheet — shared by the Today screen and the group screen,
+/// which show the same sheet for the same assignment.
+///
+/// The sheet owns the write: its controls go dead while it waits, a refusal
+/// keeps the chosen pages and says one clean sentence in place, and [onPlaced]
+/// runs only after the server accepted.
+Future<void> showKhatwaBidSheet({
+  required BuildContext context,
+  required TodayWirdView today,
+  required String assignmentId,
+  required ({String id, int pages, bool counts})? myBid,
+  required ValueChanged<int> onPlaced,
+}) {
+  return showKhatwaModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+    ),
+    builder: (_) => _BidSheet(
+      today: today,
+      assignmentId: assignmentId,
+      myBid: myBid,
+      onPlaced: onPlaced,
+    ),
+  );
+}
+
+/// Opens the real freeze sheet — shared the same way. [onActivate] belongs to
+/// the screen, because the design closes the sheet before the confirm appears.
+Future<void> showKhatwaFreezeSheet({
+  required BuildContext context,
+  required TodayWirdView today,
+  required String groupId,
+  required Future<void> Function() onActivate,
+}) {
+  return showKhatwaModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+    ),
+    builder: (_) =>
+        _FreezeSheet(today: today, groupId: groupId, onActivate: onActivate),
+  );
+}
+
 /// Bid stepper round button: 54px circle, card bg + line border,
 /// pri icon 24.
 class _BidRoundButton extends StatelessWidget {
@@ -2402,10 +2448,6 @@ class _WirdCard extends StatelessWidget {
   final VoidCallback onFinishBid;
 
   /// The bid confirmation is in flight (the done box's button goes dead).
-  final bool finishingBid;
-
-  /// The bid pages are being confirmed with the server: the button goes dead
-  /// and shows that it is working, so it can never be sent twice.
   final bool finishingBid;
 
   static const TextStyle _white15 = TextStyle(

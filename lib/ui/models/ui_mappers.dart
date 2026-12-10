@@ -382,6 +382,18 @@ uiLeaderboard(Iterable<LeaderboardRow> rows, List<UiMember> members) {
   return (entries: entries, scores: scores);
 }
 
+/// The day view's member rows with today's **real** bids on them (PRD §6.4).
+///
+/// The group screen's bidders card and every bid badge read from this, so a
+/// badge can only ever show a bid the server recorded — never the prototype's
+/// per-member page map.
+List<UiMember> uiMembersWithBids(List<UiMember> members, List<GroupBid> bids) {
+  final byUser = <String, GroupBid>{for (final bid in bids) bid.userId: bid};
+  return <UiMember>[
+    for (final member in members) _withBid(member, byUser[member.id]),
+  ];
+}
+
 /// The caller's own bid today, as the Today screen's sheets need it.
 ///
 /// A tiny record rather than the model itself: the UI layer maps what it shows

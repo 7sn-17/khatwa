@@ -5,11 +5,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khatwa/core/constants/app_constants.dart';
 import 'package:khatwa/core/errors/group_exception.dart';
+import 'package:khatwa/core/errors/points_exception.dart';
 import 'package:khatwa/core/errors/wird_exception.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
+import 'package:khatwa/logic/providers/points_provider.dart';
 import 'package:khatwa/logic/providers/mushaf_provider.dart';
 import 'package:khatwa/logic/providers/wird_provider.dart';
 import 'package:khatwa/ui/models/ui_mappers.dart';
@@ -17,8 +19,11 @@ import 'package:khatwa/ui/placeholder/placeholder_data.dart';
 import 'package:khatwa/ui/screens/admin_settings/admin_settings_screen.dart';
 import 'package:khatwa/ui/screens/group_log/group_log_screen.dart';
 import 'package:khatwa/ui/screens/mushaf/mushaf_screen.dart';
+import 'package:khatwa/ui/screens/wird/wird_screen.dart'
+    show showKhatwaBidSheet, showKhatwaFreezeSheet;
 import 'package:khatwa/ui/screens/statistics/statistics_screen.dart';
 import 'package:khatwa/ui/widgets/design/encourage_heart.dart';
+import 'package:khatwa/ui/widgets/design/points_message.dart';
 import 'package:khatwa/ui/widgets/hero_arc.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
@@ -77,10 +82,6 @@ class GroupScreen extends ConsumerStatefulWidget {
   ConsumerState<GroupScreen> createState() => _GroupScreenState();
 }
 
-/// Freeze points towards the next freeze (HTML group 1
-/// `freezePts`: 40 of 70).
-const int _kHtmlFreezePts = 40;
-
 /// One success overlay (HTML `showFx`): icon + title + sub,
 /// shown briefly after finish / bid / freeze / leave.
 class _FxData {
@@ -111,11 +112,10 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
   // DEMO state for the features that are still Stage B.2: a bid and a freeze
   // have no provider yet, so they start at their honest empty values. Their
   // controls still honour the group's switches and explain an off feature.
-  int _myBid = 0;
-  int _bidAwarded = 0;
-  int _freezeCount = 0;
-  bool _freezeUsed = false;
-  final int _freezePts = _kHtmlFreezePts;
+
+  /// The bid pages are being confirmed with the server («أنهيت المزايدة»): the
+  /// button is dead until it answers, so it can never be sent twice.
+  bool _finishingBid = false;
 
   // The real data, refreshed once per build from the providers: today's
   // wird (`my_today_assignment`) and the day view (`group_day_view`). The demo
@@ -405,12 +405,44 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
     });
   }
 
-  void _finishBid() {
-    final pending = _myBid - _bidAwarded;
+  /// Confirms the bid pages the member has read (PRD §6.4) — the second step of
+  /// a bid, which the server makes count, then moves the pointer past them.
+  Future<void> _finishBid() async {
+    if (_finishingBid) return;
+    final today = _today;
+    if (today == null) return;
+    final pending = today.bidPages - today.bidAwarded;
     if (pending <= 0) return;
+    final myBid = uiMyBid(
+      ref.read(groupBidsProvider(widget.group.id)).value ?? const [],
+    );
+    if (myBid == null) return;
     final l10n = AppLocalizations.of(context);
-    setState(() => _bidAwarded = _myBid);
-
+    setState(() => _finishingBid = true);
+    try {
+      await ref.read(pointsRepositoryProvider).completeBid(myBid.id);
+    } on PointsException catch (error) {
+      if (!mounted) return;
+      setState(() => _finishingBid = false);
+      KhatwaToast.show(
+        context,
+        title: pointsErrorMessage(l10n, error.error, widget.group.name),
+        type: ToastType.error,
+      );
+      return;
+    } on Object {
+      if (!mounted) return;
+      setState(() => _finishingBid = false);
+      KhatwaToast.show(
+        context,
+        title: l10n.errorGeneric,
+        type: ToastType.error,
+      );
+      return;
+    }
+    ref.invalidate(groupBidsProvider(widget.group.id));
+    if (!mounted) return;
+    setState(() => _finishingBid = false);
     _showFx(
       _FxData(
         icon: LucideIcons.gavel,
@@ -437,10 +469,12 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
     setState(() => _encouraged.add(member.id));
   }
 
+  /// The real bid sheet, shared with the Today screen (same sheet, same
+  /// assignment): it writes through `place_bid` and reports the server's answer
+  /// in place.
   void _openBidSheet() {
-    // Admin kill-switch: bidding off → the sheet never opens.
+    // Admin kill-switch: bidding off → explain it, never a silent no-op.
     if (!_biddingOn) {
-      // HTML `openBid`: warn toast, gavel icon.
       KhatwaToast.show(
         context,
         title: l10n.biddingOffInGroup,
@@ -450,171 +484,42 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
       );
       return;
     }
-    var bidPages = _myBid > 0 ? _myBid : 3;
+    final today = _today;
+    final assignment = ref
+        .read(todayWirdProvider(widget.group.id))
+        .value
+        ?.assignment;
+    if (today == null || assignment == null) return;
+    final myBid = uiMyBid(
+      ref.read(groupBidsProvider(widget.group.id)).value ?? const [],
+    );
     unawaited(
-      showKhatwaModalBottomSheet<void>(
+      showKhatwaBidSheet(
         context: context,
-        isScrollControlled: true,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-        ),
-        builder: (sheetContext) {
-          return StatefulBuilder(
-            builder: (context, setSheetState) {
-              final isDark = Theme.of(context).brightness == Brightness.dark;
-              final muted = isDark
-                  ? KhatwaColors.darkMuted
-                  : KhatwaColors.lightMuted;
-              return SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 22),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[
-                      _GrabHandle(),
-                      const SizedBox(height: 12),
-                      // HTML `.sheet h3` / `.ssub`: 19px title and
-                      // 13px muted sub, both start-aligned (the
-                      // confirm modal centres its own, regular
-                      // sheets do not).
-                      Text(
-                        l10n.bidSheetTitle,
-                        style: const TextStyle(
-                          fontSize: 19,
-                          fontWeight: FontWeight.w700,
-                          fontFamily: AppTheme.fontFamily,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        l10n.bidSheetSub,
-                        style: TextStyle(
-                          fontSize: 13,
-                          height: 1.85,
-                          color: muted,
-                          fontFamily: AppTheme.fontFamily,
-                        ),
-                      ),
-                      const SizedBox(height: 18),
-                      // HTML `.bid-stepper`: soft rounded container
-                      // (radius 22, padding 14/16) with 54px round
-                      // buttons (card bg, 1px line border, pri icon)
-                      // and a 44px number.
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 14,
-                        ),
-                        decoration: BoxDecoration(
-                          color: isDark
-                              ? KhatwaColors.darkSoft
-                              : KhatwaColors.lightSoft,
-                          borderRadius: BorderRadius.circular(22),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: <Widget>[
-                            _StepperButton(
-                              icon: LucideIcons.minus,
-                              onPressed: bidPages > 1
-                                  ? () => setSheetState(() => bidPages--)
-                                  : null,
-                            ),
-                            Column(
-                              children: <Widget>[
-                                Text(
-                                  '$bidPages',
-                                  style: const TextStyle(
-                                    fontSize: 44,
-                                    height: 1.1,
-                                    fontWeight: FontWeight.w800,
-                                    fontFamily: AppTheme.fontFamily,
-                                    fontFeatures: <FontFeature>[
-                                      FontFeature.tabularFigures(),
-                                    ],
-                                  ),
-                                ),
-                                Text(
-                                  l10n.extraPagesLabel,
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    color: muted,
-                                    fontFamily: AppTheme.fontFamily,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            _StepperButton(
-                              icon: LucideIcons.plus,
-                              onPressed: bidPages < 20
-                                  ? () => setSheetState(() => bidPages++)
-                                  : null,
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      // HTML `#bidSummary`: "اليوم تقرأ حتى الصفحة
-                      // <b>{to+bid}</b> · غدًا تبدأ من <b>{to+bid+1}</b>".
-                      _BidSummaryLine(
-                        toPage: _today.toPage + bidPages,
-                        nextPage: _today.toPage + bidPages + 1,
-                      ),
-                      const SizedBox(height: 18),
-                      SizedBox(
-                        height: 56,
-                        child: ElevatedButton(
-                          onPressed: () {
-                            final placed = bidPages;
-                            setState(() => _myBid = placed);
-
-                            Navigator.of(sheetContext).pop();
-                            _showFx(
-                              _FxData(
-                                icon: LucideIcons.gavel,
-                                iconBackground: KhatwaColors.gold,
-                                title: l10n.bidPlacedTitle(placed),
-                                sub: l10n.bidPlacedSub(widget.group.name),
-                              ),
-                            );
-                          },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: KhatwaColors.gold,
-                            foregroundColor: const Color(0xFF3D2C05),
-                            // Flat: no shadow bleeding onto the
-                            // buttons below (theme default elevation 2).
-                            elevation: 0,
-                            shadowColor: Colors.transparent,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                          ),
-                          child: Text(
-                            l10n.bidConfirmLabel(bidPages),
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
-                              fontFamily: AppTheme.fontFamily,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
+        today: today,
+        assignmentId: assignment.id,
+        myBid: myBid,
+        onPlaced: (placed) {
+          if (!mounted) return;
+          _showFx(
+            _FxData(
+              icon: LucideIcons.gavel,
+              iconBackground: KhatwaColors.gold,
+              title: l10n.bidPlacedTitle(placed),
+              sub: l10n.bidPlacedSub(widget.group.name),
+            ),
           );
         },
       ),
     );
   }
 
+  /// The real freeze sheet, shared with the Today screen. Using a freeze is the
+  /// member's own call, so the confirm runs on this screen after the sheet has
+  /// closed itself, and a busy card carries the wait.
   void _openFreezeSheet() {
-    // Admin kill-switch: freeze off → the sheet never opens.
+    // Admin kill-switch: freeze off → explain it.
     if (!_freezeOn) {
-      // HTML `openFreeze`: warn toast, snowflake icon.
       KhatwaToast.show(
         context,
         title: l10n.freezeOffInGroup,
@@ -625,422 +530,56 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
       return;
     }
     final today = _today;
-    // HTML `openFreeze`: hero text, action button state, points
-    // (group 1: 40 of 70), 7 day-segments, calc rows.
-    final n = _freezeCount;
-    final pts = _freezePts;
-    final left = (70 - pts).clamp(0, 70);
-    final daysLeft = (left / 10).ceil();
-    final heroText = _freezeUsed
-        ? '${l10n.freezeProtectedToday} ${l10n.freezeProtectsOneDay}'
-        : n == 1
-        ? '${l10n.freezeAvailableOne} ${l10n.freezeProtectsOneDay}'
-        : n == 2
-        ? '${l10n.freezeAvailableTwo} ${l10n.freezeProtectsOneDay}'
-        : n > 2
-        ? '${l10n.freezeAvailableMany(n)} ${l10n.freezeProtectsOneDay}'
-        : '${l10n.freezeNoneAvailable} ${l10n.freezeProtectsOneDay}';
-    final todayStatus = _freezeUsed
-        ? l10n.freezeStatusProtected
-        : _finished
-        ? l10n.freezeStatusDone
-        : l10n.freezeStatusPending;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    if (today == null) return;
     unawaited(
-      showKhatwaModalBottomSheet<void>(
+      showKhatwaFreezeSheet(
         context: context,
-        isScrollControlled: true,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-        ),
-        builder: (sheetContext) {
-          return SafeArea(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 22),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  _GrabHandle(),
-                  const SizedBox(height: 12),
-                  // Hero (HTML `.freeze-hero`): light-blue gradient,
-                  // 58px snowflake circle with a shadow, title + text.
-                  // clipBehavior contains the snowflake shadow inside
-                  // the hero card: without it the shadow spills ~3px
-                  // onto the action button below (gap is only 16px).
-                  Container(
-                    clipBehavior: Clip.antiAlias,
-                    padding: const EdgeInsets.all(17),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: isDark
-                            ? const <Color>[
-                                Color(0xFF082F49),
-                                Color(0xFF0C2436),
-                              ]
-                            : const <Color>[
-                                Color(0xFFE0F2FE),
-                                Color(0xFFF0F9FF),
-                              ],
-                      ),
-                      border: Border.all(
-                        color: isDark
-                            ? const Color(0xFF155E75)
-                            : const Color(0xFFBAE6FD),
-                      ),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Row(
-                      children: <Widget>[
-                        Container(
-                          width: 58,
-                          height: 58,
-                          decoration: BoxDecoration(
-                            gradient: const LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: <Color>[
-                                Color(0xFF38BDF8),
-                                Color(0xFF0369A1),
-                              ],
-                            ),
-                            shape: BoxShape.circle,
-                            boxShadow: <BoxShadow>[
-                              BoxShadow(
-                                color: const Color(0xFF0369A1)
-                                    .withValues(alpha: 0.35),
-                                blurRadius: 24,
-                                offset: const Offset(0, 12),
-                              ),
-                            ],
-                          ),
-                          alignment: Alignment.center,
-                          child: const Icon(
-                            LucideIcons.snowflake,
-                            size: 30,
-                            color: Colors.white,
-                          ),
-                        ),
-                        const SizedBox(width: 15),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: <Widget>[
-                              Text(
-                                l10n.freezeSheetTitle(widget.group.name),
-                                style: TextStyle(
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.w700,
-                                  color: isDark
-                                      ? const Color(0xFFE0F2FE)
-                                      : const Color(0xFF0C4A6E),
-                                  fontFamily: AppTheme.fontFamily,
-                                ),
-                              ),
-                              const SizedBox(height: 3),
-                              Text(
-                                heroText,
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  height: 1.75,
-                                  color:
-                                      (isDark
-                                              ? const Color(0xFFE0F2FE)
-                                              : const Color(0xFF0C4A6E))
-                                          .withValues(alpha: 0.85),
-                                  fontFamily: AppTheme.fontFamily,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  // HTML `.freeze-hero{margin-bottom:14px}`.
-                  const SizedBox(height: 14),
-                  // Action button (HTML `openFreeze` `action`).
-                  if (_freezeUsed)
-                    _FreezeActionButton(
-                      label: l10n.freezeActivatedToday,
-                      icon: LucideIcons.check,
-                      enabled: false,
-                    )
-                  else if (_finished)
-                    _FreezeActionButton(
-                      label: l10n.freezeDoneNoNeed,
-                      enabled: false,
-                    )
-                  else if (n > 0)
-                    SizedBox(
-                      height: 56,
-                      child: ElevatedButton.icon(
-                        onPressed: () async {
-                          // HTML `confirmAction` opens the confirm via
-                          // `openSheet`, which closes every sheet first
-                          // — so the freeze sheet closes BEFORE the
-                          // confirm appears, not after it is answered.
-                          // (Same fix as the Today freeze flow in
-                          // wird_screen.dart.)
-                          Navigator.of(sheetContext).pop();
-                          final confirmed = await showKhatwaConfirm(
-                            context,
-                            icon: LucideIcons.snowflake,
-                            title: l10n.freezeActivateTitle,
-                            message: l10n.freezeActivateMessage(
-                              widget.group.name,
-                            ),
-                            confirmLabel: l10n.freezeActivateConfirm,
-                            cancelLabel: l10n.cancel,
-                          );
-                          if (confirmed == true) {
-                            setState(() {
-                              _freezeUsed = true;
-                              if (_freezeCount > 0) _freezeCount--;
-                            });
-
-                            if (mounted) {
-                              _showFx(
-                                _FxData(
-                                  icon: LucideIcons.snowflake,
-                                  iconBackground: const Color(0xFF0284C7),
-                                  title: l10n.freezeActivatedTitle,
-                                  sub: l10n.freezeActivatedSub(
-                                    widget.group.name,
-                                  ),
-                                ),
-                              );
-                            }
-                          }
-                        },
-                        style: ElevatedButton.styleFrom(
-                          // HTML `.btn.primary` in dark mode: the bright
-                          // pri fill with dark text — the dark emerald
-                          // fill with white text is the light theme.
-                          backgroundColor: isDark
-                              ? KhatwaColors.emeraldDark
-                              : KhatwaColors.emerald,
-                          foregroundColor: isDark
-                              ? const Color(0xFF07332B)
-                              : Colors.white,
-                          // Flat: no shadow bleeding onto the
-                          // buttons below (theme default elevation 2).
-                          elevation: 0,
-                          shadowColor: Colors.transparent,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                        ),
-                        icon: const Icon(LucideIcons.snowflake, size: 18),
-                        label: Text(
-                          l10n.freezeUseToday,
-                          style: const TextStyle(
-                            fontSize: 15.5,
-                            fontWeight: FontWeight.w700,
-                            fontFamily: AppTheme.fontFamily,
-                          ),
-                        ),
-                      ),
-                    )
-                  else
-                    _FreezeActionButton(
-                      label: l10n.freezeNoneYet,
-                      enabled: false,
-                    ),
-                  const SizedBox(height: 16),
-                  // Accordions (HTML `.freeze-acc`, folded until tapped).
-                  // Titles match the HTML exactly: "كيف تحصل عليه؟" /
-                  // "كيف تستخدمه؟".
-                  _FreezeAcc(
-                    key: const ValueKey<String>('freezeHowToEarn'),
-                    icon: LucideIcons.star,
-                    title: l10n.freezeHowToEarnHtml,
-                    children: <Widget>[
-                      _FreezeStep(
-                        icon: LucideIcons.check,
-                        text: l10n.freezeEarnStep1,
-                      ),
-                      _FreezeStep(
-                        icon: LucideIcons.snowflake,
-                        text: l10n.freezeEarnStep2,
-                      ),
-                      Container(
-                        padding: const EdgeInsets.all(13),
-                        decoration: BoxDecoration(
-                          color: isDark
-                              ? KhatwaColors.darkSoft
-                              : KhatwaColors.lightSoft,
-                          borderRadius: BorderRadius.circular(15),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: <Widget>[
-                                Text(
-                                  l10n.freezeProgressTitle,
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: isDark
-                                        ? KhatwaColors.darkMuted
-                                        : KhatwaColors.lightMuted,
-                                    fontFamily: AppTheme.fontFamily,
-                                  ),
-                                ),
-                                Text(
-                                  '$pts / 70',
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w800,
-                                    color: isDark
-                                        ? const Color(0xFF7DD3FC)
-                                        : const Color(0xFF0369A1),
-                                    fontFamily: AppTheme.fontFamily,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            Container(
-                              height: 9,
-                              decoration: BoxDecoration(
-                                color: isDark
-                                    ? KhatwaColors.darkCard
-                                    : Colors.white,
-                                borderRadius: BorderRadius.circular(99),
-                              ),
-                              clipBehavior: Clip.antiAlias,
-                              child: Align(
-                                alignment: AlignmentDirectional.centerStart,
-                                child: FractionallySizedBox(
-                                  widthFactor: (pts / 70).clamp(0.0, 1.0),
-                                  child: Container(
-                                    decoration: const BoxDecoration(
-                                      gradient: LinearGradient(
-                                        colors: <Color>[
-                                          Color(0xFF38BDF8),
-                                          Color(0xFF0369A1),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 9),
-                            Row(
-                              children: <Widget>[
-                                for (int i = 0; i < 7; i++)
-                                  Expanded(
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 2.5,
-                                      ),
-                                      child: Container(
-                                        height: 5,
-                                        decoration: BoxDecoration(
-                                          color: i < pts ~/ 10
-                                              ? const Color(0xFF38BDF8)
-                                              : (isDark
-                                                    ? KhatwaColors.darkCard
-                                                    : Colors.white),
-                                          borderRadius: BorderRadius.circular(
-                                            99,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                            const SizedBox(height: 9),
-                            Text(
-                              left > 0
-                                  ? (daysLeft == 1
-                                        ? l10n.freezeProgressNoteLeftOne(left)
-                                        : l10n.freezeProgressNoteLeftMany(
-                                            // gen-l10n orders parameters
-                                            // alphabetically (days, left).
-                                            daysLeft,
-                                            left,
-                                          ))
-                                  : l10n.freezeProgressNoteReady,
-                              style: TextStyle(
-                                fontSize: 12,
-                                height: 1.7,
-                                color: isDark
-                                    ? KhatwaColors.darkMuted
-                                    : KhatwaColors.lightMuted,
-                                fontFamily: AppTheme.fontFamily,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  _FreezeAcc(
-                    key: const ValueKey<String>('freezeHowToUse'),
-                    icon: LucideIcons.shield,
-                    title: l10n.freezeHowToUse,
-                    children: <Widget>[
-                      _FreezeStep(
-                        icon: LucideIcons.clock,
-                        text: l10n.freezeUseStep1,
-                      ),
-                      _FreezeStep(
-                        icon: LucideIcons.flame,
-                        text: l10n.freezeUseStep2,
-                      ),
-                      _FreezeStep(
-                        icon: LucideIcons.users,
-                        text: l10n.freezeUseStep3,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  _FreezeAcc(
-                    key: const ValueKey<String>('freezeGroupDetails'),
-                    icon: LucideIcons.flame,
-                    title: l10n.freezeGroupDetails,
-                    children: <Widget>[
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 15,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: isDark
-                              ? KhatwaColors.darkSoft
-                              : KhatwaColors.lightSoft,
-                          borderRadius: BorderRadius.circular(18),
-                        ),
-                        child: Column(
-                          children: <Widget>[
-                            _CalcRow(
-                              label: l10n.freezeGroupStreakLabel,
-                              value: l10n.groupStreakDays(today.groupStreak),
-                            ),
-                            _CalcRow(
-                              label: l10n.freezeAvailableHere,
-                              value: '$n',
-                            ),
-                            _CalcRow(
-                              label: l10n.freezeTodayStatus,
-                              value: todayStatus,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
+        today: today,
+        groupId: widget.group.id,
+        onActivate: () async {
+          final confirmed = await showKhatwaConfirm(
+            context,
+            icon: LucideIcons.shield,
+            title: l10n.freezeActivateTitle,
+            message: l10n.freezeActivateMessage(today.group.name),
+            confirmLabel: l10n.freezeActivateConfirm,
+            cancelLabel: l10n.cancel,
+          );
+          if (confirmed != true || !mounted) return;
+          final closeBusy = showKhatwaBusy(context, l10n.freezeBusy);
+          try {
+            await ref.read(pointsRepositoryProvider).useFreeze(widget.group.id);
+          } on PointsException catch (error) {
+            closeBusy();
+            if (!mounted) return;
+            KhatwaToast.show(
+              context,
+              title: pointsErrorMessage(l10n, error.error, widget.group.name),
+              type: ToastType.error,
+            );
+            return;
+          } on Object {
+            closeBusy();
+            if (!mounted) return;
+            KhatwaToast.show(
+              context,
+              title: l10n.errorGeneric,
+              type: ToastType.error,
+            );
+            return;
+          }
+          closeBusy();
+          if (!mounted) return;
+          ref
+            ..invalidate(myFreezeProvider)
+            ..invalidate(todayWirdProvider(widget.group.id))
+            ..invalidate(groupBidsProvider(widget.group.id));
+          _showFx(
+            _FxData(
+              icon: LucideIcons.snowflake,
+              iconBackground: KhatwaColors.freezeBlue,
+              title: l10n.freezeActivatedTitle,
+              sub: l10n.freezeActivatedSub(today.group.name),
             ),
           );
         },
@@ -1768,9 +1307,14 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
     final board = boardAsync.value ?? const [];
     final boardLoading = boardAsync.isLoading && !boardAsync.hasValue;
     final boardFailed = boardAsync.hasError && !boardAsync.hasValue;
-    final rawMembers = <UiMember>[
+    // Today's real bids: they give every member row its badge, and the bidders
+    // card is derived from those rows — so it can only list real bids, in both
+    // states (a bid counts once the member confirms the extra pages).
+    final bids =
+        ref.watch(groupBidsProvider(widget.group.id)).value ?? const [];
+    final rawMembers = uiMembersWithBids(<UiMember>[
       for (final row in dayRows) uiMember(row, currentUserId: _myId),
-    ];
+    ], bids);
     final boardView = uiLeaderboard(board, rawMembers);
     _scores = boardView.scores;
     _rankingCache = boardView.entries;
@@ -1788,6 +1332,8 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
             currentUserId: _myId,
             memberCount: membersNow,
             doneCount: doneNow,
+            freeze: ref.watch(myFreezeProvider).value,
+            bids: bids,
           );
 
     final today = _today;
@@ -1981,10 +1527,11 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
                           finished: _finished,
                           undoing: _undoing,
                           rewound: _rewound,
-                          myBid: _myBid,
-                          bidAwarded: _bidAwarded,
-                          freezeCount: _freezeCount,
-                          freezeUsed: _freezeUsed,
+                          myBid: today.bidPages,
+                          bidAwarded: today.bidAwarded,
+                          finishingBid: _finishingBid,
+                          freezeCount: today.freezeCount,
+                          freezeUsed: today.freezeUsed,
                           freezeOn: _freezeOn,
                           biddingOn: _biddingOn,
                           bidders: bidders,
@@ -3621,6 +3168,7 @@ class _WirdTab extends StatelessWidget {
     required this.rewound,
     required this.myBid,
     required this.bidAwarded,
+    required this.finishingBid,
     required this.freezeCount,
     required this.freezeUsed,
     required this.freezeOn,
@@ -3633,6 +3181,7 @@ class _WirdTab extends StatelessWidget {
     required this.onReadNow,
     required this.onBid,
     required this.onFinishBid,
+    required this.finishingBid,
     required this.onFreezeTap,
   });
 
@@ -3643,6 +3192,7 @@ class _WirdTab extends StatelessWidget {
   final bool rewound;
   final int myBid;
   final int bidAwarded;
+  final bool finishingBid;
   final int freezeCount;
   final bool freezeUsed;
 
@@ -3658,6 +3208,9 @@ class _WirdTab extends StatelessWidget {
   final VoidCallback onReadNow;
   final VoidCallback onBid;
   final VoidCallback onFinishBid;
+
+  /// The bid confirmation is in flight: the button is dead and says so.
+  final bool finishingBid;
   final VoidCallback onFreezeTap;
 
   @override
@@ -3681,6 +3234,7 @@ class _WirdTab extends StatelessWidget {
           onReadNow: onReadNow,
           onBid: onBid,
           onFinishBid: onFinishBid,
+          finishingBid: finishingBid,
           onFreezeTap: onFreezeTap,
         ),
         const SizedBox(height: 14),
@@ -3974,7 +3528,7 @@ class _HeroWirdCard extends StatelessWidget {
                                     clipBehavior: Clip.antiAlias,
                                     child: InkWell(
                                       key: const ValueKey<String>('finishBid'),
-                                      onTap: onFinishBid,
+                                      onTap: finishingBid ? null : onFinishBid,
                                       borderRadius: BorderRadius.circular(999),
                                       child: Container(
                                         constraints: const BoxConstraints(
@@ -3986,7 +3540,9 @@ class _HeroWirdCard extends StatelessWidget {
                                         ),
                                         alignment: Alignment.center,
                                         child: Text(
-                                          l10n.finishBidNow,
+                                          finishingBid
+                                              ? l10n.bidPlacingBusy
+                                              : l10n.finishBidNow,
                                           style: const TextStyle(
                                             color: Color(0xFF3D2C05),
                                             fontSize: 13,

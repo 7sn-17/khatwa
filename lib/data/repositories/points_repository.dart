@@ -91,10 +91,12 @@ class PointsRepository {
   static PointsError _mapError(String message) {
     if (message.contains('bidding_off')) return PointsError.biddingOff;
     if (message.contains('freeze_off')) return PointsError.freezeOff;
-    if (message.contains('already_finished'))
+    if (message.contains('already_finished')) {
       return PointsError.alreadyFinished;
-    if (message.contains('khatmah_complete'))
+    }
+    if (message.contains('khatmah_complete')) {
       return PointsError.khatmahComplete;
+    }
     if (message.contains('not_enough_points')) {
       return PointsError.notEnoughPoints;
     }
