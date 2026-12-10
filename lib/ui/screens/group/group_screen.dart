@@ -1821,7 +1821,7 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
     _myId = ref.watch(accountUserProvider)?.id;
     // Admin kill-switch: ranking hidden → the tab button goes
     // away too, and a stale ranking tab bounces back to Wird.
-    if (!_rankVisible && tabIndex == 2) {
+    if (!_rankingOn && tabIndex == 2) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _tabController.animateTo(0);
       });
@@ -1935,7 +1935,7 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
                           // one emerald thumb slides between them
                           // (200ms, strong ease-out) instead of every
                           // tab fading its own fill in and out.
-                          final tabCount = _rankVisible ? 3 : 2;
+                          final tabCount = _rankingOn ? 3 : 2;
                           const gap = 5.0;
                           final width =
                               (constraints.maxWidth - gap * (tabCount - 1)) /
@@ -1979,7 +1979,7 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
                                     active: tabIndex == 1,
                                     onTap: () => _tabController.animateTo(1),
                                   ),
-                                  if (_rankVisible) ...<Widget>[
+                                  if (_rankingOn) ...<Widget>[
                                     const SizedBox(width: 5),
                                     _GroupTabButton(
                                       key: const ValueKey<String>('ranking'),
@@ -2038,7 +2038,7 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
                         _RankingTab(
                           entries: _rankedEntries,
                           isAdmin: _isAdmin,
-                          rankVisible: _rankVisible,
+                          rankVisible: _rankingOn,
                           onMemberTap: _openReadOnlyProfile,
                         ),
                       ],
