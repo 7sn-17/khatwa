@@ -113,6 +113,144 @@ void main() {
     expect(File('${destination.path}.part').existsSync(), isTrue);
   });
 
+  group('parallel fast path', () {
+    // A server that slices `data` exactly as the Range header asks.
+    MockClient rangeCapable(List<int> data, {required List<String> ranged}) {
+      return MockClient((request) async {
+        final range = request.headers['Range'];
+        if (range == null) return http.Response.bytes(data, 200);
+        ranged.add(range);
+        final match = RegExp(r'bytes=(\d+)-(\d+)').firstMatch(range)!;
+        final start = int.parse(match.group(1)!);
+        final end = int.parse(match.group(2)!);
+        return http.Response.bytes(
+          data.sublist(start, end + 1),
+          206,
+          headers: {'content-range': 'bytes $start-$end/${data.length}'},
+        );
+      });
+    }
+
+    test('is not used below the threshold', () async {
+      final dir = await tempDir();
+      final destination = File('${dir.path}/patch.fptc');
+      final ranged = <String>[];
+      final client = rangeCapable(body, ranged: ranged);
+
+      await PatchDownloader(client)
+          .download(url, destination: destination, expectedSize: body.length);
+
+      // One plain request: no probe, no ranges.
+      expect(ranged, isEmpty);
+      expect(await destination.readAsBytes(), body);
+    });
+
+    test('splits a large fresh download into ranged chunks', () async {
+      final dir = await tempDir();
+      final destination = File('${dir.path}/patch.fptc');
+      final data = List<int>.generate(1000, (i) => i % 256);
+      final ranged = <String>[];
+      final progress = <int>[];
+      final client = rangeCapable(data, ranged: ranged);
+
+      await PatchDownloader(client, parallelThresholdBytes: 100).download(
+        url,
+        destination: destination,
+        expectedSize: data.length,
+        onProgress: (received, total) => progress.add(received),
+      );
+
+      expect(await destination.readAsBytes(), data);
+      expect(File('${destination.path}.part').existsSync(), isFalse);
+      expect(File('${destination.path}.part.parallel').existsSync(), isFalse);
+      // One probe plus two chunks (1000 bytes / 2 MiB, floored to 2).
+      expect(ranged.where((r) => r == 'bytes=0-0'), hasLength(1));
+      expect(ranged.where((r) => r != 'bytes=0-0'), hasLength(2));
+      expect(progress, isNotEmpty);
+      for (var i = 1; i < progress.length; i++) {
+        expect(progress[i], greaterThanOrEqualTo(progress[i - 1]));
+      }
+      expect(progress.last, data.length);
+    });
+
+    test('falls back to one stream when a chunk keeps failing', () async {
+      final dir = await tempDir();
+      final destination = File('${dir.path}/patch.fptc');
+      final data = List<int>.generate(1000, (i) => i % 256);
+      var fullRequests = 0;
+      final client = MockClient((request) async {
+        final range = request.headers['Range'];
+        if (range == null) {
+          fullRequests++;
+          return http.Response.bytes(data, 200);
+        }
+        if (range == 'bytes=0-0') {
+          return http.Response.bytes(
+            data.sublist(0, 1),
+            206,
+            headers: {'content-range': 'bytes 0-0/${data.length}'},
+          );
+        }
+        return http.Response('boom', 500);
+      });
+
+      await PatchDownloader(client, parallelThresholdBytes: 100).download(
+        url,
+        destination: destination,
+        expectedSize: data.length,
+        maxAttempts: 2,
+        initialBackoff: const Duration(milliseconds: 1),
+        maxBackoff: const Duration(milliseconds: 2),
+      );
+
+      expect(fullRequests, 1);
+      expect(await destination.readAsBytes(), data);
+      expect(File('${destination.path}.part.parallel').existsSync(), isFalse);
+    });
+
+    test('ignores a server that answers 200 to a ranged probe', () async {
+      final dir = await tempDir();
+      final destination = File('${dir.path}/patch.fptc');
+      final data = List<int>.generate(1000, (i) => i % 256);
+      final ranged = <String>[];
+      final client = MockClient((request) async {
+        final range = request.headers['Range'];
+        if (range != null) ranged.add(range);
+        return http.Response.bytes(data, 200);
+      });
+
+      await PatchDownloader(
+        client,
+        parallelThresholdBytes: 100,
+      ).download(url, destination: destination, expectedSize: data.length);
+
+      // Only the probe is ranged; the file arrives in one stream.
+      expect(ranged, ['bytes=0-0']);
+      expect(await destination.readAsBytes(), data);
+    });
+
+    test('never chunks when a resumable partial exists', () async {
+      final dir = await tempDir();
+      final destination = File('${dir.path}/patch.fptc');
+      final data = List<int>.generate(1000, (i) => i % 256);
+      await File('${destination.path}.part').writeAsBytes(data.sublist(0, 400));
+      final ranged = <String>[];
+      final client = MockClient((request) async {
+        final range = request.headers['Range'];
+        if (range != null) ranged.add(range);
+        return http.Response.bytes(data.sublist(400), 206);
+      });
+
+      await PatchDownloader(
+        client,
+        parallelThresholdBytes: 100,
+      ).download(url, destination: destination, expectedSize: data.length);
+
+      expect(ranged, ['bytes=400-']);
+      expect(await destination.readAsBytes(), data);
+    });
+  });
+
   group('backoffFor', () {
     test('grows, jitters and never exceeds the ceiling', () {
       final random = math.Random(7);

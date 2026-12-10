@@ -129,16 +129,6 @@ come and go; closing the client under an in-flight request is what produced
 
 ## Robustness and fault tolerance
 
-- **Atomic install.** The download lands in `<name>.part` and is renamed onto
-  `<name>` only after a size check. A kill, reboot or power loss leaves either
-  the previous file or a resumable partial — never a half file that looks
-  complete.
-- **Resumable.** A partial survives the app dying; the next run continues it
-  with an HTTP `Range` request instead of starting over. A server that ignores
-  `Range` (answers `200`) is handled by restarting the file cleanly.
-- **Backoff with jitter.** Transient failures retry up to 6 times, doubling the
-  delay from 2 s to a 60 s ceiling, with ±25 % jitter so devices do not retry in
-  lockstep. A stalled transfer (no data for 30 s) is retried.
 - **Automatic rollback.** The native engine verifies the whole file (host
   fingerprint, payload SHA-256, Ed25519 signature, sequence) and installs it
   atomically. If the patched build fails to start, the patch is turned off and
@@ -150,6 +140,35 @@ come and go; closing the client under an in-flight request is what produced
 - **Fail-soft everywhere.** OTA never blocks a screen, never throws to the UI,
   and never delays launch. Every plugin call is wrapped and every failure is
   silent.
+
+### Download robustness
+
+The transfer itself (`data/patch_downloader.dart`) is built so a weak or
+flapping connection — or Android killing the app — never costs the whole
+transfer and never installs a broken file:
+
+- **Atomic install.** The bytes land in `<name>.part` and are renamed onto
+  `<name>` only after a size check. A kill, reboot or power loss leaves either
+  the previous file or a resumable partial — never a half file that looks
+  complete.
+- **Resumable across a kill.** A partial survives the app dying; the next run
+  continues it with an HTTP `Range` request instead of starting over. A server
+  that ignores `Range` (answers `200`) is handled by restarting the file
+  cleanly.
+- **Backoff with jitter.** Transient failures retry up to 6 times, doubling the
+  delay from 2 s to a 60 s ceiling, with ±25 % jitter so devices do not retry in
+  lockstep. A stalled transfer (no data for 30 s) is retried.
+- **Size-gated parallel chunks.** A *fresh* download of **8 MB or more** is
+  split into 2–3 ranged chunks fetched at once, each with the same retries and
+  timeout, written straight into the one `.part` file. The fast path is used
+  only when there is no usable partial and the server has proved it honours
+  `Range` (a `206` whose `Content-Range` matches, or `Accept-Ranges: bytes`).
+  If any chunk fails after its retries, the parallel attempt is abandoned, its
+  partial removed, and the ordinary single-stream download takes over, so the
+  user is never worse off.
+- **No foreground service, on purpose.** A download simply continues while the
+  app is alive in the background and resumes after a kill. A patch is only a
+  few MB, so a persistent notification is deliberately not wanted.
 
 ## The "what's new" experience
 

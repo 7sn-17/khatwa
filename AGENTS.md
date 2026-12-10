@@ -113,12 +113,17 @@ after changing models or `@riverpod` providers. CI =
   60-minute cooldown + ETag; compares semantic version then Android `versionCode`;
   "Update now" opens the APK in the browser (no silent install).
 - **OTA patches** (same folder): signed Dart/asset hotfixes via `flutter_patcher`,
-  downloaded in the background (resumable, backoff, atomic install), applied on
-  the next launch with automatic rollback, a "what's new" card once per patch, a
-  quiet progress strip, and — crucially — **an APK update always supersedes a
-  patch**, so the user never sees two prompts. Publish a hotfix by committing to
-  `main` (no version bump) and running `.github/workflows/patch.yml`. See
-  `docs/OTA.md`.
+  downloaded in the background — resumable across a process kill (bytes land in
+  `.part`, resume with an HTTP `Range`), atomic install, retries with exponential
+  backoff **+ jitter**, and a **size-gated parallel-chunk fast path** (2–3 range
+  chunks only at ≥ 8 MB on a range-capable server, always falling back to the
+  single stream) — applied on the next launch with automatic rollback, a "what's
+  new" card once per patch, a quiet progress strip, and — crucially — **an APK
+  update always supersedes a patch**, so the user never sees two prompts.
+  **Deliberately no foreground service / persistent notification**: a patch is a
+  few MB, so it continues while the app is alive in the background and resumes
+  after a kill. Publish a hotfix by committing to `main` (no version bump) and
+  running `.github/workflows/patch.yml`. See `docs/OTA.md`.
 - Versioning *is* the release trigger: a commit without a version bump does not
   produce a newer APK; it is delivered as an OTA patch instead.
 - **Update load is bounded on purpose** — a growing user base must not hammer the
