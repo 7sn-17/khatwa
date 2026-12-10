@@ -4,10 +4,14 @@ import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khatwa/core/constants/app_constants.dart';
+import 'package:khatwa/core/errors/wird_exception.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
+import 'package:khatwa/logic/providers/mushaf_provider.dart';
+import 'package:khatwa/logic/providers/wird_provider.dart';
+import 'package:khatwa/ui/models/ui_mappers.dart';
 import 'package:khatwa/ui/placeholder/placeholder_data.dart';
 import 'package:khatwa/ui/screens/admin_settings/admin_settings_screen.dart';
 import 'package:khatwa/ui/screens/group_log/group_log_screen.dart';
@@ -19,6 +23,17 @@ import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
+
+/// One clean sentence for a refused wird action, shared by this screen's finish
+/// and undo (the same mapping Today uses).
+String _wirdError(AppLocalizations l10n, WirdError error) => switch (error) {
+  WirdError.notYours => l10n.errorWirdNotYours,
+  WirdError.wrongDay => l10n.errorWirdWrongDay,
+  WirdError.undoAfterMidnight => l10n.errorWirdUndoAfterMidnight,
+  WirdError.invalidKey => l10n.errorWirdInvalidKey,
+  WirdError.notAuthenticated => l10n.errorWirdNotAuthenticated,
+  WirdError.unknown => l10n.errorGeneric,
+};
 
 /// Group screen — faithful to the HTML prototype's `#view-group`.
 ///
@@ -51,116 +66,6 @@ class GroupScreen extends ConsumerStatefulWidget {
 
   final UiGroup group;
 
-  @override
-  ConsumerState<GroupScreen> createState() => _GroupScreenState();
-}
-
-/// DEMO DATA ONLY — copied verbatim from the HTML prototype's
-/// `seedDummy()` group 1 + `membersAll` (8 members, full names,
-/// finish times, bids, speeds, colours).
-///
-/// The shared [PlaceholderData.members] list is the Today screen's
-/// 6 short-name list and does NOT match the HTML group screen, so
-/// the HTML seed lives here, in this screen only.
-// TODO(provider): replace with the real group-members provider.
-List<UiMember> _kHtmlGroupMembers(AppLocalizations l10n) => <UiMember>[
-  UiMember(
-    id: 'g1m1',
-    name: l10n.groupNameAhmdAlkhtyb,
-    status: MemberStatus.finished,
-    points: 140,
-    totalPoints: 3120,
-    streak: 41,
-    finishedAt: l10n.groupFinishedAtSbaha,
-    bidPages: 2,
-    bidFinished: true,
-    color: const Color(0xFF0B6B52),
-    speed: 6.2,
-  ),
-  const UiMember(
-    id: 'g1m2',
-    name: 'حسن المحمد',
-    status: MemberStatus.notFinished,
-    points: 0,
-    totalPoints: 2460,
-    streak: 24,
-    color: Color(0xFF12A37F),
-    speed: 24,
-    isCurrentUser: true,
-  ),
-  UiMember(
-    id: 'g1m3',
-    name: l10n.groupNameMhmdSamr,
-    status: MemberStatus.finished,
-    points: 120,
-    totalPoints: 1980,
-    streak: 18,
-    finishedAt: l10n.groupFinishedAtSbaha2,
-    bidPages: 1,
-    bidFinished: true,
-    color: const Color(0xFFB8892E),
-    speed: 7.7,
-  ),
-  UiMember(
-    id: 'g1m4',
-    name: l10n.groupNameYwsfNasr,
-    status: MemberStatus.finished,
-    points: 130,
-    totalPoints: 1450,
-    streak: 12,
-    finishedAt: l10n.groupFinishedAtSbaha3,
-    bidPages: 4,
-    bidFinished: true,
-    color: const Color(0xFF0E7490),
-    speed: 9.1,
-  ),
-  UiMember(
-    id: 'g1m5',
-    name: l10n.groupNameAmrFarwq,
-    status: MemberStatus.notFinished,
-    points: 0,
-    totalPoints: 480,
-    streak: 6,
-    bidPages: 6,
-    color: const Color(0xFF6D5A8F),
-    speed: 24,
-  ),
-  UiMember(
-    id: 'g1m6',
-    name: l10n.groupNameKhaldWlyd,
-    status: MemberStatus.finished,
-    points: 70,
-    totalPoints: 890,
-    streak: 9,
-    finishedAt: l10n.groupFinishedAtZhra,
-    color: const Color(0xFFA34A6B),
-    speed: 12.5,
-  ),
-  UiMember(
-    id: 'g1m7',
-    name: l10n.groupNameBlalHsn,
-    status: MemberStatus.notFinished,
-    points: 0,
-    totalPoints: 310,
-    streak: 3,
-    bidPages: 3,
-    color: const Color(0xFFB45309),
-    speed: 24,
-  ),
-  UiMember(
-    id: 'g1m8',
-    name: l10n.groupNameSamyRamy,
-    status: MemberStatus.finished,
-    points: 110,
-    totalPoints: 1650,
-    streak: 14,
-    finishedAt: l10n.groupFinishedAtAsra,
-    bidPages: 3,
-    bidFinished: true,
-    color: const Color(0xFF334155),
-    speed: 15.25,
-  ),
-];
 
 /// Pages read today per member (HTML `membersAll` `pages`):
 /// a finisher's base 5 pages plus finished bid pages, except
@@ -207,13 +112,26 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
   );
 
   // DEMO state, mirroring the HTML prototype's per-group state.
-  late bool _finished;
-  late int _myBid;
-  late int _bidAwarded;
-  late int _freezeCount;
-  late bool _freezeUsed;
-  late int _freezePts;
-  bool _freezeEarnedAtFinish = false;
+  // DEMO state for the features that are still Stage B.2: a bid and a freeze
+  // have no provider yet, so they start at their honest empty values. Their
+  // controls still honour the group's switches and explain an off feature.
+  int _myBid = 0;
+  int _bidAwarded = 0;
+  int _freezeCount = 0;
+  bool _freezeUsed = false;
+  final int _freezePts = _kHtmlFreezePts;
+
+  // The real data, refreshed once per build from the providers: today's
+  // wird (`my_today_assignment`) and the day view (`group_day_view`). The demo
+  // stores this screen used to read are gone.
+  late TodayWirdView _today;
+  List<UiMember> _membersCache = const <UiMember>[];
+
+  /// Whether today's wird is done — the real answer, plus the optimistic tick
+  /// while the server (or the offline queue) answers.
+  bool _finished = false;
+  bool _optimisticFinished = false;
+
   bool _showAllBidders = false;
   _FxData? _fx;
   Timer? _fxTimer;
@@ -251,46 +169,35 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
   /// screen already carries it; the row is the authority once it has loaded).
   String get _inviteCode => _serverInviteCode ?? widget.group.inviteCode;
 
-  TodayWirdView get _today => PlaceholderData.today(group: widget.group);
-
-  /// Group members, exactly like the HTML `groupMembers()`:
-  /// the seed list, with the current user rebuilt from the live
-  /// group state (finished / bid) the way the HTML builds `me`.
+  /// Group members for today, from `group_day_view`: real completion state,
+  /// personal streak, role and picture.
+  ///
+  /// The current user's own row follows the wird's answered state, so the
+  /// member list and the finish button can never disagree — the day view's own
+  /// refresh (patched by Realtime) then replaces it.
   List<UiMember> get _members {
+    if (!_finished) return _membersCache;
     return <UiMember>[
-      for (final UiMember m in _kHtmlGroupMembers(l10n))
-        if (m.isCurrentUser)
+      for (final member in _membersCache)
+        if (member.isCurrentUser && member.status != MemberStatus.finished)
           UiMember(
-            id: m.id,
-            name: m.name,
-            status: _finished
-                ? MemberStatus.finished
-                : MemberStatus.notFinished,
-            points: _finished ? _today.pointsEarned + _bidAwarded * 10 : 0,
-            totalPoints: m.totalPoints,
-            streak: m.streak,
-            finishedAt: _finished ? _doneAtNow(l10n) : null,
-            bidPages: _myBid > 0 ? _myBid : null,
-            bidFinished: _myBid > 0 && _bidAwarded >= _myBid,
-            color: m.color,
-            speed: _finished ? 9 : 24,
+            id: member.id,
+            name: member.name,
+            status: MemberStatus.finished,
+            points: member.points,
+            totalPoints: member.totalPoints,
+            streak: member.streak,
+            avatarUrl: member.avatarUrl,
+            finishedAt: member.finishedAt,
+            color: member.color,
+            speed: member.speed,
             isCurrentUser: true,
           )
         else
-          m,
+          member,
     ];
   }
 
-  /// Current time in the HTML `finishGroup` format:
-  /// "h:mm صباحًا/مساءً" (12-hour, Damascus time is the device
-  /// time in the demo, as in the HTML prototype).
-  static String _doneAtNow(AppLocalizations l10n) {
-    final now = DateTime.now();
-    var h = now.hour % 12;
-    if (h == 0) h = 12;
-    final mm = now.minute.toString().padLeft(2, '0');
-    return '$h:$mm ${now.hour < 12 ? l10n.timeAm : l10n.timePm}';
-  }
 
   int get _doneCount =>
       _members.where((m) => m.status == MemberStatus.finished).length;
@@ -347,40 +254,9 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
   void initState() {
     super.initState();
     DemoSession.screenMounted();
-    final today = _today;
-    _finished = today.finished;
-    _myBid = today.bidPages;
-    _bidAwarded = today.bidAwarded;
-    _freezeCount = today.freezeCount;
-    _freezeUsed = today.freezeUsed;
-    _freezePts = _kHtmlFreezePts;
-    // A finish / bid / freeze done on Today (or here before) is
-    // shared through DemoWirdStore — pick it up, don't re-seed.
-    final saved = DemoWirdStore.progressFor(widget.group.id);
-    if (saved != null) {
-      _finished = saved.finished;
-      _freezeCount = saved.freezeCount;
-      _freezeUsed = saved.freezeUsed;
-      _myBid = saved.bidPages;
-      _bidAwarded = saved.bidAwarded;
-    }
     _tabController.addListener(() {
       if (mounted) setState(() {});
     });
-  }
-
-  /// Shares this group's progress with the Today screen.
-  void _saveProgress() {
-    DemoWirdStore.put(
-      widget.group.id,
-      DemoWirdProgress(
-        finished: _finished,
-        freezeCount: _freezeCount,
-        freezeUsed: _freezeUsed,
-        bidPages: _myBid,
-        bidAwarded: _bidAwarded,
-      ),
-    );
   }
 
   @override
@@ -391,67 +267,90 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
     super.dispose();
   }
 
-  void _finishWird() {
+  Future<void> _finishWird() async {
+    final groupId = widget.group.id;
     if (_finished) return;
+    final view = ref.read(todayWirdProvider(groupId)).value;
+    // Nothing to finish before the day's distribution: the card shows the
+    // group's pointer, but there is no assignment row yet.
+    if (view == null || (view.assignment == null && view.pending == null)) {
+      return;
+    }
     final l10n = AppLocalizations.of(context);
-    final gained = _today.pointsEarned + (_myBid - _bidAwarded) * 10;
-    // HTML `finishGroup`: +10 freeze points; at 70 they become
-    // a new freeze (max one stored, one per month).
-    final newFreeze = _freezePts + 10 >= 70;
-    setState(() {
-      _finished = true;
-      _bidAwarded = _myBid;
-      _freezeEarnedAtFinish = newFreeze;
-      if (newFreeze) {
-        _freezePts -= 60;
-        _freezeCount++;
-      } else {
-        _freezePts += 10;
-      }
-    });
-    _saveProgress();
-    DemoGroupsStore.bumpDone(widget.group.id, 1);
-    GroupLogStore.add(
-      title: l10n.logFinishedWird(PlaceholderData.currentUserName),
-      sub: l10n.logFinishedWirdSub(widget.group.name, gained),
-      type: 'check',
-    );
+    // The tick is immediate — it is the user's own hand, and the provider
+    // reports a queued (offline) finish as done (PRD §15.4). A refusal puts it
+    // back and says why.
+    setState(() => _optimisticFinished = true);
     _showFx(
       _FxData(
         icon: LucideIcons.check,
         title: l10n.fxFinishTitle,
-        sub:
-            (newFreeze
-                ? l10n.fxFinishSubNewFreeze(widget.group.name, gained)
-                : l10n.fxFinishSub(widget.group.name, gained)) +
-            (_myBid > 0 ? ' · ${l10n.bidWord} +$_myBid' : ''),
+        sub: l10n.fxFinishSub(widget.group.name, _today.pointsEarned),
       ),
     );
+    try {
+      await ref.read(todayWirdProvider(groupId).notifier).complete();
+    } on WirdException catch (error) {
+      if (!mounted) return;
+      setState(() => _optimisticFinished = false);
+      KhatwaToast.show(
+        context,
+        title: _wirdError(l10n, error.error),
+        type: ToastType.error,
+      );
+      return;
+    } on Object {
+      if (!mounted) return;
+      setState(() => _optimisticFinished = false);
+      KhatwaToast.show(
+        context,
+        title: l10n.errorGeneric,
+        type: ToastType.error,
+      );
+      return;
+    }
+    if (!mounted) return;
+    // A network failure is not an error: the provider queued the finish. Say so
+    // rather than pretend the server confirmed it.
+    if (ref.read(todayWirdProvider(groupId)).value?.pendingSync ?? false) {
+      KhatwaToast.show(context, title: l10n.wirdPendingSync);
+    }
   }
 
-  void _undoFinish() {
+  Future<void> _undoFinish() async {
     if (_undoing) return;
-    // HTML `undoGroup`: the done-box plays a 380ms "undoing"
-    // animation first, then the state reverts and the finish
-    // button returns with a "rewind-in" animation.
+    final groupId = widget.group.id;
     setState(() => _undoing = true);
-    Timer(const Duration(milliseconds: 380), () {
+    // The done-box plays a 380ms "undoing" animation first, then the state
+    // reverts and the finish button returns with a rewind-in animation.
+    await Future<void>.delayed(const Duration(milliseconds: 380));
+    if (!mounted) return;
+    try {
+      await ref.read(todayWirdProvider(groupId).notifier).undo();
+    } on WirdException catch (error) {
       if (!mounted) return;
-      setState(() {
-        _finished = false;
-        _bidAwarded = 0;
-        if (_freezeEarnedAtFinish) {
-          _freezePts += 60;
-          _freezeCount = _freezeCount > 0 ? _freezeCount - 1 : 0;
-          _freezeEarnedAtFinish = false;
-        } else {
-          _freezePts -= 10;
-        }
-        _undoing = false;
-        _rewound = true;
-      });
-      DemoGroupsStore.bumpDone(widget.group.id, -1);
-      _saveProgress();
+      setState(() => _undoing = false);
+      KhatwaToast.show(
+        context,
+        title: _wirdError(AppLocalizations.of(context), error.error),
+        type: ToastType.error,
+      );
+      return;
+    } on Object {
+      if (!mounted) return;
+      setState(() => _undoing = false);
+      KhatwaToast.show(
+        context,
+        title: AppLocalizations.of(context).errorGeneric,
+        type: ToastType.error,
+      );
+      return;
+    }
+    if (!mounted) return;
+    setState(() {
+      _optimisticFinished = false;
+      _undoing = false;
+      _rewound = true;
     });
   }
 
@@ -460,7 +359,7 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
     if (pending <= 0) return;
     final l10n = AppLocalizations.of(context);
     setState(() => _bidAwarded = _myBid);
-    _saveProgress();
+
     GroupLogStore.add(
       title: l10n.logFinishedBid(PlaceholderData.currentUserName, pending),
       sub: l10n.logFinishedBidSub(widget.group.name, pending * 10),
@@ -628,7 +527,7 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
                           onPressed: () {
                             final placed = bidPages;
                             setState(() => _myBid = placed);
-                            _saveProgress();
+
                             GroupLogStore.add(
                               title: l10n.logBidPlaced(
                                 PlaceholderData.currentUserName,
@@ -868,7 +767,7 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
                               _freezeUsed = true;
                               if (_freezeCount > 0) _freezeCount--;
                             });
-                            _saveProgress();
+
                             GroupLogStore.add(
                               title: l10n.logFreezeActivated(
                                 PlaceholderData.currentUserName,
@@ -1816,12 +1715,22 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
     final line = isDark ? KhatwaColors.darkLine : KhatwaColors.lightLine;
     final ink = isDark ? KhatwaColors.darkInk : KhatwaColors.lightInk;
     final tabIndex = _tabController.index;
-    final today = _today;
-    final bidders = _bidders;
-    // The real group row and the signed-in user. They are mirrored onto fields
-    // because the admin gate and the invite code are also read by handlers
-    // (share, leave, the options menu) that run outside a build.
+
+    // The real data for this group, once per build: the group row, today's
+    // wird, the day view, the week's points and today's counts. The demo stores
+    // this screen used to read are gone; nothing below is invented.
     final realGroup = ref.watch(groupProvider(widget.group.id)).value;
+    final dayRows =
+        ref.watch(groupDayProvider(widget.group.id)).value ?? const [];
+    final wird = ref.watch(todayWirdProvider(widget.group.id)).value;
+    final week =
+        ref.watch(weekSummaryProvider(widget.group.id)).value ?? const [];
+    final countsToday = ref.watch(groupsTodayProvider).value ?? const [];
+    final mushaf = ref.watch(mushafRepositoryProvider);
+    _myId = ref.watch(accountUserProvider)?.id;
+
+    // The group row is mirrored onto fields because the admin gate, the invite
+    // code and the switches are also read by handlers that run outside a build.
     if (realGroup != null) {
       _adminId = realGroup.adminId;
       _serverInviteCode = realGroup.inviteCode;
@@ -1830,7 +1739,37 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
       _freezeOn = realGroup.freezeOn;
       _rankingOn = realGroup.rankingOn;
     }
-    _myId = ref.watch(accountUserProvider)?.id;
+
+    var membersNow = 0;
+    var doneNow = 0;
+    for (final row in countsToday) {
+      if (row.groupId != widget.group.id) continue;
+      membersNow = row.memberCount;
+      doneNow = row.doneCount;
+      break;
+    }
+
+    // The tick follows the wird's answered state, so the card and the finish
+    // button can never disagree with the member list.
+    _finished = (wird?.isCompleted ?? false) || _optimisticFinished;
+    _membersCache = <UiMember>[
+      for (final row in dayRows) uiMember(row, currentUserId: _myId),
+    ];
+    _today = realGroup == null
+        ? uiPreviewToday(widget.group, mushaf)
+        : uiTodayWird(
+            group: realGroup,
+            wird: wird,
+            members: dayRows,
+            week: week,
+            mushaf: mushaf,
+            currentUserId: _myId,
+            memberCount: membersNow,
+            doneCount: doneNow,
+          );
+
+    final today = _today;
+    final bidders = _bidders;
     // Admin kill-switch: ranking hidden → the tab button goes
     // away too, and a stale ranking tab bounces back to Wird.
     if (!_rankingOn && tabIndex == 2) {

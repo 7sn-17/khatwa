@@ -206,6 +206,19 @@ releases (the 1.2.0+27 baseline, now 1.2.2+29). Stage B starts below.
   > accounts. See `supabase/README.md` → *the Groups tab discovers real public
   > groups*.
 - [ ] Wire the Group screen (Wird / Members / Ranking tabs): group day view (`group_day_view`, cache-first, 2-second coalesced refresh after Realtime events), member list with real completion state / points / streak, member detail sheet, khatmah progress ring + Juz bar.
+  > **Data half done 2026-12-10.** The screen now reads the real **wird** and the
+  > real **members**: today's assignment through `todayWirdProvider` and the day
+  > view through `groupDayProvider` (cache-first, with its 2-second coalesced
+  > Realtime refresh), mapped by the same `uiTodayWird` / `uiMember` mappers the
+  > Today screen uses. Finish and undo go through the same provider as Today —
+  > including the offline queue and the «سيُزامَن» state — with the screen's 380ms
+  > undo animation kept. The prototype's seeded member list is deleted, and the
+  > header counts come from `my_groups_today`.
+  >
+  > Members now show their **real** completion state, personal streak, name and
+  > picture. Points and the Ranking tab are B.2 (`group_leaderboard`), so the rows
+  > carry no invented score. The member sheet and the bidders card still hold
+  > demo detail — B.2 and the sheet's own pass.
   > **Scoped 2026-12-10 from the live schema (starting now).** The screen is the
   > last demo-heavy one (6k lines). What the real tables can carry:
   >
