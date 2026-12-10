@@ -445,7 +445,16 @@ begin
                 'reject_join_request', 'cancel_join_request',
                 'my_join_requests',
                 -- Phase 6
-                'restart_khatmah', 'group_khatmahs'
+                'restart_khatmah', 'group_khatmahs',
+                -- Stage B/C/D (the live-data pass): the newer client API
+                'my_groups_today', 'my_week_summary', 'my_totals',
+                'group_bids', 'group_log', 'group_members_list',
+                'group_admin_overview', 'set_group_settings', 'update_group',
+                'mark_notifications_read', 'my_notifications',
+                'my_unread_notifications', 'request_member_limit',
+                'my_member_limit_request', 'admin_member_limit_requests',
+                'review_member_limit_request', 'warn_member',
+                'send_group_announcement'
               )
           ),
           'only the client API is exposed');

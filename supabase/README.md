@@ -728,7 +728,16 @@ monitor, Realtime, and the hardening of the function surface:
   an event when a member finishes or undoes — never a poll (PRD §15.3).
 - `phase_1_5_function_privileges` makes the `public` function surface private by
   default and grants EXECUTE to `authenticated` only for the API the app calls
-  (PRD §15.5).
+  (PRD §15.5). **That default only covered the functions that existed then:**
+  PostgreSQL hands every *new* function EXECUTE to PUBLIC, so a later migration
+  that forgot its `revoke` leaked the function to `anon`. Stage B's pass made the
+  convention real — `alter default privileges in schema public revoke execute on
+  functions from public, anon`, so a migrated function now starts closed and must
+  be granted to `authenticated` on purpose — and closed the three RPCs
+  (`update_group`, `my_groups_today`, `my_week_summary`) and the three
+  `assert_*` trigger guards (fired by triggers, checked at creation, not at fire
+  time) that had slipped through. `anon` can now execute nothing in `public`, and
+  the Phase 1.5 suite asserts exactly that.
 
 The `send-notifications` Edge Function implements FCM HTTP v1 and leaves the
 queue untouched (`not_configured`) until the `FIREBASE_SERVICE_ACCOUNT` secret
