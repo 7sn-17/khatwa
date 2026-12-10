@@ -23,15 +23,15 @@ abstract class Group with _$Group {
     required String name,
     required GroupType type,
     required String inviteCode,
-    // Defaults to `approval` only as a decode fallback; every server row
-    // carries the real `join_policy`.
-    @Default(JoinPolicy.approval) JoinPolicy joinPolicy,
     required int pagesPerDay,
     required int currentGroupPage,
     // Null only if the admin's profile was removed without a hand-over; the
     // normal flows always transfer first (PRD §5.3, §6.5).
     required String? adminId,
     required GroupStatus status,
+    // Defaults to `approval` only as a decode fallback; every server row
+    // carries the real `join_policy`.
+    @Default(JoinPolicy.approval) JoinPolicy joinPolicy,
   }) = _Group;
 
   const Group._();
