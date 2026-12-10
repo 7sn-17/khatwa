@@ -12,7 +12,6 @@ import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
 import 'package:khatwa/logic/providers/mushaf_provider.dart';
-import 'package:khatwa/logic/providers/profile_controller.dart';
 import 'package:khatwa/logic/providers/selected_group_provider.dart';
 import 'package:khatwa/logic/providers/wird_provider.dart';
 import 'package:khatwa/ui/models/ui_mappers.dart';
@@ -173,12 +172,6 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
   /// Bumped on every undo so the finish button springs back in
   /// (HTML `rewind-in`) exactly once per undo.
   int _finishKey = 0;
-
-  /// The signed-in user's display name, for the group-log lines.
-  String get _myName =>
-      ref.read(profileControllerProvider).value?.displayName ??
-      ref.read(accountUserProvider)?.name ??
-      '';
 
   void _showFinishFx({
     required String title,

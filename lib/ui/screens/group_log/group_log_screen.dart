@@ -73,13 +73,13 @@ _LogRowData _rowFor(
     case 'pages_changed':
       return (l10n.logPagesChanged(event.number('to') ?? 0), '', 'edit');
     case 'privacy_changed':
-      return (l10n.logPrivacyChanged(), '', 'edit');
+      return (l10n.logPrivacyChanged, '', 'edit');
     case 'code_regenerated':
-      return (l10n.logCodeRegenerated(), '', 'edit');
+      return (l10n.logCodeRegenerated, '', 'edit');
     case 'group_settings':
-      return (l10n.logSettingsChanged(), '', 'settings');
+      return (l10n.logSettingsChanged, '', 'settings');
     case 'group_ended':
-      return (l10n.logGroupEnded(), '', 'edit');
+      return (l10n.logGroupEnded, '', 'edit');
     case 'freeze_used':
       return (l10n.logFreezeActivated(name), '', 'freeze');
     case 'bid_placed':
@@ -95,7 +95,7 @@ _LogRowData _rowFor(
         'bid',
       );
     case 'streak_broken':
-      return (l10n.logStreakBroken(), '', 'freeze');
+      return (l10n.logStreakBroken, '', 'freeze');
     case 'join_requested':
       return (l10n.logJoinRequested(name), '', 'join');
     case 'join_approved':
@@ -217,13 +217,13 @@ class _GroupLogScreenState extends ConsumerState<GroupLogScreen> {
     if (_loadingMore) return;
     final l10n = AppLocalizations.of(context);
     final provider = groupLogProvider(widget.group.id);
-    final events = ref.read(provider).valueOrNull ?? const <GroupEvent>[];
+    final events = ref.read(provider).value?.events ?? const <GroupEvent>[];
     final rows = _rowsFor(events, l10n);
     if (_visibleCount < rows.length) {
       setState(() => _visibleCount += _pageSize);
       return;
     }
-    if (!ref.read(provider.notifier).hasMore) return;
+    if (!(ref.read(provider).value?.hasMore ?? false)) return;
     setState(() => _loadingMore = true);
     try {
       await ref.read(provider.notifier).loadMore();
@@ -247,14 +247,12 @@ class _GroupLogScreenState extends ConsumerState<GroupLogScreen> {
     final c = _LogColors.of(context);
     final provider = groupLogProvider(widget.group.id);
     final async = ref.watch(provider);
-    final events = async.valueOrNull ?? const <GroupEvent>[];
+    final events = async.value?.events ?? const <GroupEvent>[];
     final filtered = _rowsFor(events, l10n);
     final visible = filtered.take(_visibleCount).toList();
     final hidden = filtered.length - visible.length;
     final canFetchMore =
-        async.hasValue &&
-        !async.isLoading &&
-        ref.read(provider.notifier).hasMore;
+        async.hasValue && !async.isLoading && (async.value?.hasMore ?? false);
 
     // Group the visible rows by day header, keeping day order.
     final dayOrder = <String>[];

@@ -421,90 +421,10 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
       );
       return;
     }
-    // Document every change in the group log before applying it
-    // (HTML `gsSave`): only what actually changed since the last
-    // save. Pages changes apply from the next day only (HTML gsSave).
-    final before = _savedBaseline;
-    final after = _currentDraft();
-    final changes = <(String, String, String)>[];
-    if (after.name != before.name) {
-      changes.add((
-        'settings',
-        l10n.adminTghyrAsmAlmjmwaa,
-        l10n.adminMnAla(before.name, after.name),
-      ));
-    }
-    if (after.hasPhoto != before.hasPhoto) {
-      changes.add((
-        'camera',
-        after.hasPhoto
-            ? l10n.adminTghyrtSwraAlmjmwaa
-            : l10n.adminAzyltSwraAlmjmwaaWrjat,
-        '',
-      ));
-    } else if (after.iconName != before.iconName ||
-        after.cover != before.cover) {
-      changes.add(('settings', l10n.adminTghyrtAyqwnaAlmjmwaaAw, ''));
-    }
-    if (after.pages != before.pages) {
-      changes.add((
-        'book',
-        l10n.adminTghyrWrdAlmjmwaa,
-        l10n.adminSarSfhatKlYwm(after.pages),
-      ));
-    }
-    if (after.fromPage != before.fromPage) {
-      changes.add((
-        'book',
-        l10n.adminTghyrMwdaAlwrd,
-        l10n.adminYbdaWrdAlywmMn(after.fromPage),
-      ));
-    }
-    if (after.privacy != before.privacy) {
-      changes.add((
-        after.privacy == GroupPrivacy.public ? 'globe' : 'lock',
-        l10n.adminTghyrtKhswsyaAlmjmwaa,
-        l10n.adminSart(
-          after.privacy == GroupPrivacy.public
-              ? l10n.privacyPublic
-              : l10n.privacyPrivate,
-        ),
-      ));
-    }
-    if (after.maxMembers != before.maxMembers) {
-      changes.add((
-        'users',
-        l10n.adminTghyrAqsaAddLlaada,
-        l10n.adminSarAdwa(after.maxMembers),
-      ));
-    }
-    if (after.remindTime != before.remindTime) {
-      changes.add((
-        'clock',
-        l10n.adminTghyrWqtArsalAlwrd,
-        l10n.adminSar(after.remindTime),
-      ));
-    }
-    for (final toggle in <(String, bool, bool)>[
-      (l10n.adminTdhkyrAlasr, after.remindAfternoon, before.remindAfternoon),
-      (l10n.adminThdhyr10Msa, after.remindNight, before.remindNight),
-      (l10n.bidSheetTitle, after.biddingOn, before.biddingOn),
-      (l10n.adminTshjyaAlaada, after.encourageOn, before.encourageOn),
-      (l10n.adminTjmydAlslsla, after.freezeOn, before.freezeOn),
-      (l10n.adminAzharTrtybAlmjmwaa, after.rankVisible, before.rankVisible),
-      (l10n.adminAlandmamBkwdAldawa, after.inviteOn, before.inviteOn),
-    ]) {
-      if (toggle.$2 != toggle.$3) {
-        changes.add((
-          'sliders',
-          '${toggle.$2 ? l10n.adminFal : l10n.adminAwqf}${toggle.$1}',
-          l10n.adminBqrarAlmshrf,
-        ));
-      }
-    }
-    // HTML reverses the list before unshifting each event, so the
-    // first change ends up on top of the log.
-    for (final change in changes.reversed) {}
+    // The change list used to be written to a demo log here. The group log is
+    // recorded by database triggers from the real change now, so this screen
+    // keeps no list of its own — an entry it invented would describe a change
+    // that may never have reached the server.
     // DEMO: persist the draft in memory (see [_GsDraft]) — the
     // provider persists it for real before release.
     _persistDraft();

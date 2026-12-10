@@ -314,6 +314,19 @@ class GroupDay extends _$GroupDay {
   }
 }
 
+/// One loaded slice of a group's log: what is loaded, and whether the server
+/// may still hold older events.
+class GroupLogPage {
+  /// Creates one slice.
+  const GroupLogPage({required this.events, required this.hasMore});
+
+  /// The events loaded so far, newest first.
+  final List<GroupEvent> events;
+
+  /// Whether the server may still hold older events.
+  final bool hasMore;
+}
+
 /// A group's log, newest first, paged (PRD §9).
 ///
 /// Every event is recorded by a trigger, so this reads history rather than
@@ -324,45 +337,38 @@ class GroupDay extends _$GroupDay {
 @riverpod
 class GroupLog extends _$GroupLog {
   /// How many events one call asks for (the server caps a call at 50).
-  static const int pageSize = 30;
+  static const int pageSize = GroupRepository.logPageSize;
 
-  bool _hasMore = true;
   bool _loadingMore = false;
 
   @override
-  Future<List<GroupEvent>> build(String groupId) async {
-    final page = await ref
+  Future<GroupLogPage> build(String groupId) async {
+    final events = await ref
         .watch(groupRepositoryProvider)
-        .fetchGroupLog(groupId, limit: pageSize);
-    _hasMore = page.length >= pageSize;
-    return page;
+        .fetchGroupLog(groupId);
+    return GroupLogPage(events: events, hasMore: events.length >= pageSize);
   }
-
-  /// Whether the server may still hold older events.
-  bool get hasMore => _hasMore;
-
-  /// Whether the next page is in flight — the sheet disables its button.
-  bool get loadingMore => _loadingMore;
 
   /// Appends the next (older) page. Returns whether anything was added.
   Future<bool> loadMore() async {
-    final current = state.valueOrNull;
-    if (_loadingMore || !_hasMore || current == null || current.isEmpty) {
+    final current = state.value;
+    if (_loadingMore ||
+        current == null ||
+        current.events.isEmpty ||
+        !current.hasMore) {
       return false;
     }
     _loadingMore = true;
     try {
       final page = await ref
           .read(groupRepositoryProvider)
-          .fetchGroupLog(
-            groupId,
-            before: current.last.createdAt,
-            limit: pageSize,
-          );
-      _hasMore = page.length >= pageSize;
-      if (page.isNotEmpty) {
-        state = AsyncData<List<GroupEvent>>(<GroupEvent>[...current, ...page]);
-      }
+          .fetchGroupLog(groupId, before: current.events.last.createdAt);
+      state = AsyncData<GroupLogPage>(
+        GroupLogPage(
+          events: <GroupEvent>[...current.events, ...page],
+          hasMore: page.length >= pageSize,
+        ),
+      );
       return page.isNotEmpty;
     } finally {
       _loadingMore = false;

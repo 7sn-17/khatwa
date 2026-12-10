@@ -1,8 +1,8 @@
 import 'package:khatwa/core/errors/group_exception.dart';
 import 'package:khatwa/data/models/group.dart';
+import 'package:khatwa/data/models/group_event.dart';
 import 'package:khatwa/data/models/group_member_day.dart';
 import 'package:khatwa/data/models/group_today_counts.dart';
-import 'package:khatwa/data/models/group_event.dart';
 import 'package:khatwa/data/models/join_result.dart';
 import 'package:khatwa/data/models/khatmah.dart';
 import 'package:khatwa/data/models/public_group.dart';
@@ -231,6 +231,9 @@ class GroupRepository {
     ];
   }
 
+  /// The page size a group log read uses: one small call, never a full read.
+  static const int logPageSize = 30;
+
   /// The group's log, newest first (PRD §9).
   ///
   /// Members only — the RPC checks it — and paged by time: pass the oldest
@@ -241,7 +244,7 @@ class GroupRepository {
   Future<List<GroupEvent>> fetchGroupLog(
     String groupId, {
     DateTime? before,
-    int limit = 30,
+    int? limit,
     String? kind,
   }) async {
     final data = await SupabaseService.client.rpc<Object?>(
@@ -249,7 +252,7 @@ class GroupRepository {
       params: <String, Object?>{
         'p_group': groupId,
         'p_before': before?.toUtc().toIso8601String(),
-        'p_limit': limit,
+        'p_limit': limit ?? logPageSize,
         'p_kind': kind,
       },
     );
