@@ -452,3 +452,99 @@ $fn$;
 
 revoke all on function public.group_admin_overview(uuid) from public, anon;
 grant execute on function public.group_admin_overview(uuid) to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 6. The member cap is the group's, in the two places that still assumed 10.
+-- ---------------------------------------------------------------------------
+-- A group the app admin raised to 15 must not read as «ممتلئة» at 10 members,
+-- and must be able to take a previously banned member back. Both reads now use
+-- `groups.max_members`; nothing else assumed the literal.
+create or replace function public.public_groups_list(
+  p_limit int default 30,
+  p_offset int default 0
+)
+returns table (
+  id uuid,
+  name text,
+  pages_per_day int,
+  member_count int,
+  admin_name text,
+  admin_avatar_url text,
+  created_at timestamptz,
+  is_member boolean,
+  is_full boolean
+)
+language sql
+stable
+security definer
+set search_path = ''
+as $fn$
+  select
+    g.id,
+    g.name,
+    g.pages_per_day,
+    (select count(*) from public.group_members m
+      where m.group_id = g.id and not m.is_banned)::int,
+    p.display_name,
+    p.avatar_url,
+    g.created_at,
+    exists (
+      select 1 from public.group_members m
+      where m.group_id = g.id and m.user_id = (select auth.uid())
+        and not m.is_banned
+    ),
+    (select count(*) from public.group_members m
+      where m.group_id = g.id and not m.is_banned) >= g.max_members
+  from public.groups g
+  left join public.profiles p on p.id = g.admin_id
+  where g.status = 'active'
+    and g.type = 'public'
+    and not exists (
+      select 1 from public.group_members m
+      where m.group_id = g.id and m.user_id = (select auth.uid())
+        and m.is_banned
+    )
+  order by g.created_at desc, g.id
+  limit least(greatest(coalesce(p_limit, 30), 1), 50)
+  offset greatest(coalesce(p_offset, 0), 0);
+$fn$;
+
+revoke all on function public.public_groups_list(int, int) from public, anon;
+grant execute on function public.public_groups_list(int, int) to authenticated;
+
+create or replace function public.unban_member(p_group uuid, p_user uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $fn$
+declare
+  member_count int;
+  cap int;
+begin
+  if not public.is_group_admin(p_group) then
+    raise exception 'not_admin' using errcode = '42501';
+  end if;
+  if not exists (
+    select 1 from public.group_members m
+    where m.group_id = p_group and m.user_id = p_user and m.is_banned
+  ) then
+    raise exception 'target_not_banned' using errcode = 'P0001';
+  end if;
+
+  select max_members into cap from public.groups where id = p_group;
+  select count(*) into member_count
+  from public.group_members m
+  where m.group_id = p_group and not m.is_banned;
+  if member_count >= cap then
+    raise exception 'group_full' using errcode = 'P0001';
+  end if;
+
+  update public.group_members
+    set is_banned = false
+    where group_id = p_group and user_id = p_user;
+end;
+$fn$;
+
+revoke all on function public.unban_member(uuid, uuid) from public, anon;
+grant execute on function public.unban_member(uuid, uuid) to authenticated;

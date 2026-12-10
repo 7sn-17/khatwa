@@ -429,7 +429,7 @@ releases (the 1.2.0+27 baseline, now 1.2.2+29). Stage B starts below.
 - [ ] Build the certificate drawing (shareable image) from the existing certificate payload (group, number, date range, pages per day, every reader including members who left).
 - [ ] Remove the demo layer entirely: `lib/ui/placeholder/placeholder_data.dart` and `lib/logic/demo/demo_state.dart`. No code may import them.
 
-- [ ] Admin settings: every tab real (name, pages, privacy, members, supervision).
+- [x] Admin settings: every tab real (name, pages, privacy, members, supervision).
   > **Done 2026-12-10.** The screen opens with `group_admin_overview` (settings,
   > counts, my limit request, and the decision once it exists) and saves with one
   > `update_group`; the member cap is 2–10 with the reason-required request above

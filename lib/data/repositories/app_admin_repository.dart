@@ -59,15 +59,19 @@ class AppAdminRepository {
     }
   }
 
+  /// The server's own error codes, in the order they are worth checking.
+  static const List<(String, GroupError)> _codes = <(String, GroupError)>[
+    ('not_app_admin', GroupError.notAppAdmin),
+    ('invalid_limit', GroupError.invalidLimit),
+    ('message_too_long', GroupError.messageTooLong),
+    ('reason_required', GroupError.reasonRequired),
+    ('request_not_found', GroupError.requestNotFound),
+    ('request_not_pending', GroupError.requestNotPending),
+  ];
+
   static GroupError _mapError(String message) {
-    if (message.contains('not_app_admin')) return GroupError.notAppAdmin;
-    if (message.contains('invalid_limit')) return GroupError.invalidLimit;
-    if (message.contains('message_too_long')) return GroupError.messageTooLong;
-    if (message.contains('reason_required')) return GroupError.reasonRequired;
-    if (message.contains('request_not_found'))
-      return GroupError.requestNotFound;
-    if (message.contains('request_not_pending')) {
-      return GroupError.requestNotPending;
+    for (final (needle, error) in _codes) {
+      if (message.contains(needle)) return error;
     }
     return GroupError.unknown;
   }

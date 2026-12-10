@@ -403,7 +403,7 @@ as $fn$
         and not m.is_banned
     ),
     (select count(*) from public.group_members m
-      where m.group_id = g.id and not m.is_banned) >= 10
+      where m.group_id = g.id and not m.is_banned) >= g.max_members
   from public.groups g
   left join public.profiles p on p.id = g.admin_id
   where g.status = 'active'
@@ -817,6 +817,7 @@ set search_path = ''
 as $fn$
 declare
   member_count int;
+  cap int;
 begin
   if not public.is_group_admin(p_group) then
     raise exception 'not_admin' using errcode = '42501';
@@ -828,10 +829,12 @@ begin
     raise exception 'target_not_banned' using errcode = 'P0001';
   end if;
 
+  -- The group's own cap: an approved raise lets the member come back.
+  select max_members into cap from public.groups where id = p_group;
   select count(*) into member_count
   from public.group_members m
   where m.group_id = p_group and not m.is_banned;
-  if member_count >= 10 then
+  if member_count >= cap then
     raise exception 'group_full' using errcode = 'P0001';
   end if;
 
