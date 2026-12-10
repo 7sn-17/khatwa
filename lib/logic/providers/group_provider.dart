@@ -143,11 +143,15 @@ class MyGroups extends _$MyGroups {
   }
 
   Future<void> _refreshList() async {
-    ref.invalidateSelf();
-    // The caller's memberships changed, so the discovery list's per-card
-    // "member" state is stale too. One invalidation, not a call per card: the
-    // Groups tab refetches the same small page it already reads.
-    ref.invalidate(publicGroupsProvider);
+    // The caller's memberships changed, so both lists that describe them are
+    // stale: the discovery page's per-card "member" state, and today's counts
+    // (a group just joined or created has real members and a real 0 finished —
+    // never a 0 that nothing measured). Each is one small call, not a call per
+    // card.
+    ref
+      ..invalidateSelf()
+      ..invalidate(groupsTodayProvider)
+      ..invalidate(publicGroupsProvider);
     await future;
   }
 }

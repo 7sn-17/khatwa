@@ -179,12 +179,16 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
       );
       return;
     }
+    // Start from the figures the list had; the day counts replace them when
+    // the caller's one small call answers.
+    var members = memberCount;
+    var done = doneCount;
     try {
       final counts = await ref.read(groupsTodayProvider.future);
       for (final row in counts) {
         if (row.groupId != groupId) continue;
-        memberCount = row.memberCount;
-        doneCount = row.doneCount;
+        members = row.memberCount;
+        done = row.doneCount;
         break;
       }
     } on Object {
@@ -194,11 +198,7 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
     await Navigator.of(context).push(
       KhatwaSubRoute<void>(
         builder: (_) => GroupScreen(
-          group: uiGroup(
-            group: group,
-            memberCount: memberCount,
-            doneCount: doneCount,
-          ),
+          group: uiGroup(group: group, memberCount: members, doneCount: done),
         ),
       ),
     );
