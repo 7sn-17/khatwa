@@ -59,9 +59,12 @@ begin
   insert into public.group_members (group_id, user_id, role, is_banned)
   values (g, bn, 'member', true);
 
+  -- One hour older than the request the audit section creates, so "the group's
+  -- latest request" is unambiguous inside this single transaction.
   insert into public.member_limit_requests
-    (group_id, requested_by, current_limit, requested_limit, reason)
-  values (g, ga, 10, 15, 'العائلة كبيرة ونريد إضافة الأقارب')
+    (group_id, requested_by, current_limit, requested_limit, reason, created_at)
+  values (g, ga, 10, 15, 'العائلة كبيرة ونريد إضافة الأقارب',
+          now() - interval '1 hour')
   returning id into req;
 
   -- =========================================================================
@@ -382,6 +385,16 @@ begin
     ('the group history is scoped, and excludes the open card',
      i = 1 and k = 2 and n = 0,
      'excluded=' || i || ' all=' || k || ' pending=' || n);
+
+  -- The screen's one read carries the decision too, not just the RPC.
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', ga, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  select o.limit_message into msg from public.group_admin_overview(g) o;
+  execute 'reset role';
+  insert into t_check (name, ok, detail) values
+    ('the group admin overview carries the refusal reason',
+     msg = 'الحد الأقصى في الوقت الحالي لا يسمح', 'message=' || coalesce(msg, '(null)'));
 
   -- Append-only: even with the strongest client grant, the row survives a
   -- delete and an update. Two independent locks stop it — the table grants RLS

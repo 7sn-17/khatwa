@@ -383,7 +383,7 @@ bounded group-event prune it has always been.
 
 Verification, all on the live project: `tests/stage_d_admin_settings.sql` (21
 checks, including the rejection path), `tests/phase_5_public_groups_reports_bans.sql`
-(escalation refused) and `tests/stage_d_app_admin_security.sql` (49 checks: the
+(escalation refused) and `tests/stage_d_app_admin_security.sql` (50 checks: the
 flag is protected, all six app-admin RPCs answer `forbidden` to a non-admin, the
 group's own admins read their group's request while a member is refused, the
 trail survives a client delete, the two new messages reach exactly the right
