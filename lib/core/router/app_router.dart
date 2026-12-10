@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
-import 'package:khatwa/ui/placeholder/placeholder_data.dart';
+import 'package:khatwa/logic/providers/group_provider.dart';
 import 'package:khatwa/ui/screens/groups/groups_screen.dart';
 import 'package:khatwa/ui/screens/login/login_screen.dart';
 import 'package:khatwa/ui/screens/mushaf/mushaf_screen.dart';
@@ -108,7 +108,7 @@ class _LoginRouteState extends ConsumerState<_LoginRoute> {
 ///
 /// Labels come from AppLocalizations (Arabic first). The profile
 /// screen is NOT a tab: it opens from the top-bar avatar.
-class AppShell extends StatefulWidget {
+class AppShell extends ConsumerStatefulWidget {
   /// Optional external notifier. If given, the caller (e.g. main.dart)
   /// owns it and wires it to MaterialApp.themeMode; otherwise the
   /// shell creates and owns its own.
@@ -133,10 +133,10 @@ class AppShell extends StatefulWidget {
   final bool showEmptyToday;
 
   @override
-  State<AppShell> createState() => _AppShellState();
+  ConsumerState<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends State<AppShell> {
+class _AppShellState extends ConsumerState<AppShell> {
   late int _index = widget.initialIndex;
 
   /// Second-press exit: the first back press on a main tab with an
@@ -254,6 +254,14 @@ class _AppShellState extends State<AppShell> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    // The Today tab's red dot: true while any of the caller's groups still
+    // has a member who has not finished today. This is the same
+    // `my_groups_today` read the Today screen already makes (one call for
+    // the whole card), so watching it here adds no request.
+    final countsToday = ref.watch(groupsTodayProvider).value ?? const [];
+    final todayDotVisible = countsToday.any(
+      (counts) => counts.doneCount < counts.memberCount,
+    );
     // Wave bottom nav (exact copy of the wave test space
     // `shryt-tnql-khtw-lmwj`): 118px bar whose top edge waves
     // around the floating circle, bottom-anchored and connected
@@ -289,12 +297,9 @@ class _AppShellState extends State<AppShell> {
                 currentIndex: _index,
                 onTap: _onTap,
                 // HTML `.ndot`: the red dot on the Today tab while
-                // any group still has members who have not finished.
-                // TODO(provider): derive from real groups, not the
-                // demo placeholder list.
-                todayDotVisible: PlaceholderData.groups.any(
-                  (g) => g.doneCount < g.memberCount,
-                ),
+                // any group still has members who have not finished
+                // (see `todayDotVisible` above).
+                todayDotVisible: todayDotVisible,
                 labels: <String>[
                   l10n.today,
                   l10n.mushaf,

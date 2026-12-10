@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:khatwa/core/config/feature_flags.dart';
 import 'package:khatwa/core/constants/app_constants.dart';
 import 'package:khatwa/core/errors/group_exception.dart';
 import 'package:khatwa/core/errors/points_exception.dart';
@@ -51,8 +50,8 @@ String _joinError(AppLocalizations l10n, GroupError error) => switch (error) {
 /// behind them changes. Today's wird, the group chooser, the personal and group
 /// streaks, the «لم يُنهوا بعد» list with «شجّعه» and the week strip all follow
 /// `currentGroupProvider`, so switching groups re-reads every value from the
-/// server. Bidding and freezes are Stage B.2 and render their empty state until
-/// those providers exist.
+/// server. Bidding and freezes follow their real reads and the shown group's
+/// own switches.
 ///
 /// Measured from the prototype at 390px (light theme):
 /// view padding 14/16/122; header 48px with a 42px solid emerald
@@ -287,7 +286,7 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
   /// The button goes dead while it waits, and the gold overlay plays only once
   /// the server has answered: nothing is claimed early.
   Future<void> _finishBid() async {
-    if (!FeatureFlags.bidding || _finishingBid) return;
+    if (_finishingBid) return;
     final today = _today;
     final groupId = _currentId;
     if (today == null || groupId == null) return;
@@ -567,7 +566,6 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
   }
 
   void _openBidSheet() {
-    if (!FeatureFlags.bidding) return;
     final today = _today;
     final groupId = _currentId;
     if (today == null || groupId == null) return;
@@ -2593,6 +2591,7 @@ class _WirdCard extends StatelessWidget {
                       child: _DoneBox(
                         points: today.pointsEarned + today.bidAwarded * 10,
                         pendingBid: pendingBid,
+                        biddingOn: today.group.biddingOn,
                         finishingBid: finishingBid,
                         undoing: undoing,
                         onUndo: onUndo,
@@ -2629,8 +2628,9 @@ class _WirdCard extends StatelessWidget {
                             onPressed: onReadNow,
                           ),
                         ),
-                        // Behind FeatureFlags.bidding: real bids are Stage B.2.
-                        if (FeatureFlags.bidding) ...<Widget>[
+                        // The group's own switch: off means the server
+                        // refuses bids, so the button is hidden.
+                        if (today.group.biddingOn) ...<Widget>[
                           const SizedBox(width: 8),
                           Expanded(
                             child: _HeroSoftButton(
@@ -3021,6 +3021,7 @@ class _DoneBox extends StatelessWidget {
   const _DoneBox({
     required this.points,
     required this.pendingBid,
+    required this.biddingOn,
     required this.undoing,
     required this.onUndo,
     required this.onFinishBid,
@@ -3031,6 +3032,10 @@ class _DoneBox extends StatelessWidget {
 
   final int points;
   final int pendingBid;
+
+  /// The shown group's own bidding switch: off hides the pending-bid strip
+  /// and the bid button, because the server refuses bid writes then.
+  final bool biddingOn;
 
   /// The bid pages are being confirmed with the server: the button goes dead
   /// and says so, so it can never be sent twice.
@@ -3123,8 +3128,8 @@ class _DoneBox extends StatelessWidget {
             ],
           ),
         ),
-        // Behind FeatureFlags.bidding: real bids are Stage B.2.
-        if (FeatureFlags.bidding && pendingBid > 0) ...<Widget>[
+        // The group's own switch gates the strip and the button further down.
+        if (biddingOn && pendingBid > 0) ...<Widget>[
           // HTML `.pending-bid`: white-14% box with a 1.5px
           // dashed gold border, clock icon in gold-2, 13px bold
           // text, and a gold pill button to finish the bid now.
@@ -3202,8 +3207,7 @@ class _DoneBox extends StatelessWidget {
                   onPressed: onReadNow,
                 ),
               ),
-              // Behind FeatureFlags.bidding: real bids are Stage B.2.
-              if (FeatureFlags.bidding) ...<Widget>[
+              if (biddingOn) ...<Widget>[
                 const SizedBox(width: 8),
                 Expanded(
                   child: _HeroSoftButton(

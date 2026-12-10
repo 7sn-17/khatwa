@@ -122,49 +122,44 @@ each sub-stage.
 
 | Sub-stage | Complete | The remaining half, in one line |
 |---|---|---|
-| B.1 | ~55% | Group screen header/how-long-ago, Create Group's look + invite code, Admin Settings' supervision, Profile sign-out/delete, Statistics, the mushaf bookmarks/last-read, and the Today red dot |
+| B.1 | ~70% | Group screen header/how-long-ago, Create Group's look + invite code, Admin Settings' supervision, Profile sign-out/delete, Statistics, and the mushaf bookmarks/last-read |
 | B.2 | ~70% | The member sheet's lifetime points, the nudge "can I today?" server state, and the standalone ranking screen's row data |
 | B.3 | ~75% | The member's own pending join requests + cancel, and the app-admin ban wrappers |
 | B.4 | ~25% | The khatmah archive / heads-up / celebration, the backlog labels, the certificate drawing, and deleting the demo layer |
 
-Exact remaining items, one list (this is what the final pass must close):
+Exact remaining items — the same work as the boxes below, ticked as it
+closes. This is the whole of what the final pass must finish:
 
-1. **Today** — the bid controls (sheet, badges, the pending strip) sit behind the
-   off-by-default `FeatureFlags.bidding`, and there is no «مزايدو اليوم» row on
-   Today itself. Remove the flag now that bidding is real.
-2. **Group screen** — the header streak/counts and the khatmah ring read the
-   passed `widget.group` snapshot instead of the watched `groupProvider` row, so
-   they never refresh after a write; `UiMember.finishedAt` is never populated, so
-   every «how long ago» label is empty; another member's «مشرف» role is never
-   shown; the local «حظر» action persists nothing.
-3. **Create Group** — the icon/colour/picture are session-only (a `groups` row
-   has no such columns), the picture picker is a no-op, and the success popup
-   never shows the real 6-digit invite code.
-4. **Admin Settings** — Supervision's delete-group and transfer, the group-picture
-   upload and the member-mode leave are `TODO(provider)` + an effect only; the
-   icon/colour drafts are never saved.
-5. **Profile / Settings** — the wird-notifications toggle is local state,
-   sign-out and delete-account only play an effect, and Statistics is reachable
-   although `FeatureFlags.statistics` is off.
-6. **Statistics** — the whole screen is demo constants plus `PlaceholderData`; it
-   must read real data or leave the build.
-7. **Mushaf** — the bookmarks, the last-read position and the «ورد اليوم» action
-   are demo (`PlaceholderData`); the page rendering itself is real.
-8. **Router** — the Today red dot is `PlaceholderData.groups…`.
-9. **B.2** — the member sheet must show total points, never today's; the
-   encouragement button's "can I nudge today?" state must come from the server
-   (one small field, no new call); the standalone ranking screen maps its rows
-   with an empty member list, so streaks read `0` and bid badges never show.
-10. **B.3** — `cancel_join_request` and `my_join_requests` have no Dart wrapper
-    and no UI (the member's own pending requests + cancel); `admin_ban_user` and
-    `admin_ban_ip` have no wrapper.
-11. **B.4** — the khatmah archive UI, the 10-pages-left heads-up, the completion
-    celebration, the backlog labels (`due_start_page` / `due_end_page` are not
-    mapped in Dart), and the certificate drawing.
-12. **The demo layer** — `lib/logic/demo/demo_state.dart` (zero importers) and
-    `lib/ui/placeholder/placeholder_data.dart` (four importers: `app_router`,
-    `statistics`, `mushaf`, and `khatwa_widgets` through its `ui_models`
-    re-export) deleted, with zero references left anywhere.
+- [x] Today: the bid controls were behind the off-by-default `FeatureFlags.bidding`.
+- [x] Router: the Today red dot read `PlaceholderData.groups…`.
+- [ ] Group screen: the header streak/counts and the khatmah ring read the passed
+  `widget.group` snapshot, so they never refresh after a write;
+  `UiMember.finishedAt` is never populated, so every «how long ago» label is
+  empty; another member's «مشرف» role is never shown; the local «حظر» action
+  persists nothing.
+- [ ] Create Group: the icon/colour/picture are session-only (a `groups` row has
+  no such columns), the picture picker is a no-op, and the success popup never
+  shows the real 6-digit invite code.
+- [ ] Admin Settings: Supervision's delete-group and transfer, the group-picture
+  upload and the member-mode leave are `TODO(provider)` + an effect only; the
+  icon/colour drafts are never saved.
+- [ ] Profile / Settings: the wird-notifications toggle is local state, sign-out
+  and delete-account only play an effect, and Statistics is reachable while its
+  flag is off.
+- [ ] Statistics: demo constants plus `PlaceholderData`; it must read real data
+  (`my_totals`, the week summary, a real heatmap series).
+- [ ] Mushaf: the bookmarks, the last-read position and the «ورد اليوم» action are
+  demo (`PlaceholderData`); the page rendering itself is real.
+- [ ] B.2: the member sheet's lifetime points; the nudge can-I-today server state;
+  the standalone ranking screen maps its rows with an empty member list, so
+  streaks read `0` and bid badges never show.
+- [ ] B.3: `cancel_join_request` and `my_join_requests` have no wrapper or UI;
+  `admin_ban_user` and `admin_ban_ip` have no wrapper.
+- [ ] B.4: the khatmah archive UI, the 10-pages-left heads-up, the completion
+  celebration, the backlog labels (`due_start_page` / `due_end_page` are not
+  mapped in Dart), and the certificate drawing.
+- [ ] The demo layer: `lib/logic/demo/demo_state.dart` (zero importers) and
+  `lib/ui/placeholder/placeholder_data.dart` deleted, with zero references left.
 
 **Order inside this stage matters:** core first (B.1), then bidding/points (B.2), then public groups/reports/bans (B.3), then khatmah/backlog (B.4). The demo
 layer is deleted only after every screen above is bound. Verify each sub-stage on
@@ -209,10 +204,23 @@ a real device before starting the next.
   > `supabase/tests/stage_b_group_streak.sql` (10 checks, all true on the live
   > project) and a Dart unit test for the null-means-nothing rule.
   > See `supabase/README.md` → *The group streak has one home*.
-- [ ] Today — the bidding half: the «مزايدو اليوم» row under the wird, the gold
-  / dashed bid badges, and the bid sheet shared with the Group screen. Remove the
-  off-by-default `FeatureFlags.bidding` gate now that bidding is real, so no
-  Today surface reads a local flag.
+- [x] Today — the bidding half, exactly as designed.
+  > **Done 2026-12-11.** The off-by-default `FeatureFlags.bidding` gate is gone
+  > (the `bidding` field is deleted from `feature_flags.dart`), so the designed
+  > Today bid surfaces are live: the «زايد» hero button in both hero states, the
+  > «أنهيت وردي ومزايدتي» finish label, and the dashed pending-bid strip with
+  > «أنهيت المزايدة». They honour the shown group's real `bidding_on` switch,
+  > read from the group row the screen already holds (no extra call): when a group
+  > disabled bidding the controls are hidden, because the server refuses a bid
+  > there. The «مزايدو اليوم» row and the per-member bid badges stay on the Group
+  > screen, where the approved design puts them (`gdBidders`, `bidBadge()`);
+  > the owner confirmed this reading on 2026-12-11.
+- [x] Router — the Today tab's red dot reads a real signal.
+  > **Done 2026-12-11.** The dot was fed by `PlaceholderData.groups`. It now
+  > reads the existing `groupsTodayProvider` — the same `my_groups_today` call
+  > the Today card already makes, so no new request and no new provider — and is
+  > visible while any of the caller's groups has `doneCount < memberCount`. The
+  > shell watches it, so finishing or joining re-evaluates the dot on its own.
 - [x] Wire finish / undo: `complete_wird` (idempotent, one press, trust-based) and same-day `undo_wird` (before midnight only); offline finish is saved locally and syncs with the real finish time.
   > Done with the Today wiring above. `TodayWird.complete()` sends a fresh
   > idempotency key (pressing twice, or syncing the same finish twice, counts
