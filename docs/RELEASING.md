@@ -32,6 +32,10 @@ OTA patch may ship without one:
 Write it for the user: what changed and why it matters, in the app's own voice,
 with no internal detail (no tiers, mirrors, hosts, URLs or HTTP codes).
 
+Write the **body only**. The dialog renders its own
+«ما الجديد في هذا الإصدار؟» title above your text, so never put a
+"ما الجديد" heading in the notes file — it would appear twice.
+
 ## 3. Ship
 
 Commit the version bump and notes, then push to `main`; the pipeline verifies

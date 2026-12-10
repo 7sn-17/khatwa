@@ -30,6 +30,9 @@ the docs that describe it agree:
   «ما الجديد» (the update dialog for a release, the post-patch card for a
   patch). A release also bumps `version: X.Y.Z+N` in `pubspec.yaml`. Never
   publish a build or a patch with no notes.
+  The files hold the **body only** — the dialog and the card render their own
+  «ما الجديد في هذا الإصدار؟» title, so never repeat a "ما الجديد" heading in
+  the notes.
 
 This list is not exhaustive: **if a change touches a documented area, update the
 document that describes it.** Code and docs must agree before a change is done.
@@ -92,7 +95,9 @@ after changing models or `@riverpod` providers. CI =
   `release_notes/patch_ar.txt` — it is the `notes` input of `patch.yml`, and
   `whats_new_dialog.dart` shows it once after the patch applies. Notes are
   user-facing: say what changed in the app's own voice, with no internal detail
-  (no tiers, hosts, URLs or HTTP codes).
+  (no tiers, hosts, URLs or HTTP codes). They are the **body only**: the dialog
+  renders the «ما الجديد في هذا الإصدار؟» title itself, so never repeat a
+  "ما الجديد" heading inside the notes file.
 - `.github/workflows/ci.yml` has three jobs: `verify` (format → pub get →
   build_runner → analyze → test), `detect` (skip a `main` push whose
   `versionCode` is already released — it is a hotfix; also step aside when a
