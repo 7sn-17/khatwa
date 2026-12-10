@@ -2,9 +2,12 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khatwa/core/constants/app_constants.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
+import 'package:khatwa/logic/providers/auth_provider.dart';
+import 'package:khatwa/logic/providers/group_provider.dart';
 import 'package:khatwa/ui/placeholder/placeholder_data.dart';
 import 'package:khatwa/ui/screens/admin_settings/admin_settings_screen.dart';
 import 'package:khatwa/ui/screens/group_log/group_log_screen.dart';
@@ -43,13 +46,13 @@ import 'package:material_ui/material_ui.dart';
 /// [PlaceholderData]. Replace with a mapping from the real Riverpod
 /// providers before release.
 // TODO(provider): wire group data from Riverpod providers.
-class GroupScreen extends StatefulWidget {
+class GroupScreen extends ConsumerStatefulWidget {
   const GroupScreen({super.key, required this.group});
 
   final UiGroup group;
 
   @override
-  State<GroupScreen> createState() => _GroupScreenState();
+  ConsumerState<GroupScreen> createState() => _GroupScreenState();
 }
 
 /// DEMO DATA ONLY — copied verbatim from the HTML prototype's
@@ -173,11 +176,6 @@ const Map<String, int> _kMemberPages = <String, int>{
   'g1m8': 8,
 };
 
-/// The HTML prototype's invite code for group 1
-/// (`seedDummy()`). The shared [UiGroup] default ('482913')
-/// is not this group's code.
-const String _kHtmlInviteCode = 'KHATWA-4821';
-
 /// Freeze points towards the next freeze (HTML group 1
 /// `freezePts`: 40 of 70).
 const int _kHtmlFreezePts = 40;
@@ -198,7 +196,7 @@ class _FxData {
   final Color iconBackground;
 }
 
-class _GroupScreenState extends State<GroupScreen>
+class _GroupScreenState extends ConsumerState<GroupScreen>
     with SingleTickerProviderStateMixin {
   /// Localizations for this screen's methods (build methods
   /// declare their own local `l10n`, which shadows this getter).
@@ -224,15 +222,22 @@ class _GroupScreenState extends State<GroupScreen>
   final Set<String> _encouraged = <String>{};
   final Set<String> _blockedIds = <String>{};
 
-  // DEMO admin flag + kill-switches from the shared demo store —
-  // NOT hardcoded: group A is administered by the demo user, other
-  // groups are not (see GroupSettingsStore; TODO(provider): the
-  // real admin check is group.adminId == currentUser.id).
-  bool get _isAdmin => GroupSettingsStore.isAdmin(widget.group.id);
+  /// The real group row and the signed-in user, refreshed once per build from
+  /// the providers (they are what the admin gate and the invite code read).
+  String? _adminId;
+  String? _serverInviteCode;
+  String? _myId;
 
-  /// Admin kill-switches (Admin Settings → "قواعد المجموعة"),
-  /// actually checked here: freeze / bidding / encourage /
-  /// ranking visibility.
+  /// Real admin gate: the group row's `admin_id`, against the signed-in user.
+  ///
+  /// The demo store this used to read only ever made the prototype's own group
+  /// ("g1") admin, so a real group could never reach its own settings. While the
+  /// row is still loading the gate stays closed rather than guessing.
+  bool get _isAdmin => _adminId != null && _adminId == _myId;
+
+  /// Group settings kill-switches (Admin Settings → "قواعد المجموعة") — still
+  /// the prototype's store; the `groups` table has no such columns and the
+  /// design says bidding is always visible, so this goes with Stage B.2.
   GroupSettings get _settings =>
       GroupSettingsStore.settingsFor(widget.group.id);
   bool get _freezeOn => _settings.freezeOn;
@@ -240,9 +245,9 @@ class _GroupScreenState extends State<GroupScreen>
   bool get _encourageOn => _settings.encourageOn;
   bool get _rankVisible => _settings.rankVisible;
 
-  /// The HTML invite code for this group (see [_kHtmlInviteCode]).
-  String get _inviteCode =>
-      widget.group.id == 'g1' ? _kHtmlInviteCode : widget.group.inviteCode;
+  /// The real invite code from the group row (the [UiGroup] handed to this
+  /// screen already carries it; the row is the authority once it has loaded).
+  String get _inviteCode => _serverInviteCode ?? widget.group.inviteCode;
 
   TodayWirdView get _today => PlaceholderData.today(group: widget.group);
 
@@ -1799,6 +1804,15 @@ class _GroupScreenState extends State<GroupScreen>
     final tabIndex = _tabController.index;
     final today = _today;
     final bidders = _bidders;
+    // The real group row and the signed-in user. They are mirrored onto fields
+    // because the admin gate and the invite code are also read by handlers
+    // (share, leave, the options menu) that run outside a build.
+    final realGroup = ref.watch(groupProvider(widget.group.id)).value;
+    if (realGroup != null) {
+      _adminId = realGroup.adminId;
+      _serverInviteCode = realGroup.inviteCode;
+    }
+    _myId = ref.watch(accountUserProvider)?.id;
     // Admin kill-switch: ranking hidden → the tab button goes
     // away too, and a stale ranking tab bounces back to Wird.
     if (!_rankVisible && tabIndex == 2) {
