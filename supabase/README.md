@@ -206,6 +206,37 @@ pre-existing `on_completion_deleted` trigger returns a counted bid to `active`,
 pulls the pointer back to `start_page - 1`, and recomputes streaks and day points.
 A second release inside `undo_wird` would only fight that trigger.
 
+## Stage C — the notification inbox (in-app)
+
+The notification *list* was the last demo a member could still see on the Today
+screen: four invented cards and an invented unread count. The rows themselves
+already existed — `notifications_log` is the outbox behind FCM, one row per user
+per notification — and the `send-notifications` function writes the rendered
+Arabic `title` and `body` back onto the row when it delivers the push. So the
+inbox needed exposing, not building:
+
+- **Only what was really sent appears.** `my_notifications(limit)` lists the
+  caller's own rows with `status = 'sent'` and a title. A pending row (not sent
+  yet), a skipped row (stale day, already completed, paused) or a failed one
+  never appears as if it had arrived.
+- **The clock is the server's.** Every row carries `minutes_ago`, `day_offset`
+  and the Damascus `clock`, computed inside the function, so «قبل ساعتين» and
+  «أمس» stay right on a phone with a wrong clock or another timezone.
+- **Read state is real.** The table grants `authenticated` SELECT only (with an
+  own-rows policy), so marking read goes through
+  `mark_notifications_read(ids)` — `security definer`, filtered on
+  `auth.uid()`, idempotent, and all rows when `ids` is null.
+  `my_unread_notifications()` is the number behind the bell badge.
+- **Bounded on purpose.** `limit` is clamped to 1–100 (default 30), the read is
+  covered by `notifications_log (user_id, sent_at desc, id desc) where status =
+  'sent'`, and the existing retention job still prunes older than 60 days.
+
+Verification: `tests/stage_c_notifications.sql` — 16 checks, all true on the
+live project: only sent rows · pending and skipped stay out · every row has a
+title · newest first · the limit · the server's «how long ago» · the Damascus
+day and clock · the unread count · marking one · marking all · idempotence ·
+another member's inbox is not mine · a signed-out caller can neither read nor
+mark · the grants.
 ## Stage B.2 — the member's own totals (`my_totals`)
 
 The Profile card showed the prototype's numbers to every member (486 pages
@@ -616,6 +647,7 @@ require every row to have `ok = true`:
 | `tests/stage_b_group_feature_switches.sql` | the four per-group switches: on by default, admin-only, and refused on the server when off (bid, encouragement notification, freeze use) with an earlier bid never stranded |
 | `tests/stage_b_group_log.sql` | the group log: recorded by trigger, leave vs removal, ban/unban, members-only reads, kind filter, the Damascus day/clock, and a group delete still working |
 | `tests/stage_b2_bids.sql` | bidding and freezes: the two-step (a pending bid is not counted, finishing the wird does not claim it, confirming it does), the pointer and the ledger, members-only reads, the bidding switch, and the freeze limits |
+| `tests/stage_c_notifications.sql` | the in-app inbox: only sent rows, the skipped/pending exclusions, newest first, the limit, the server clock and Damascus day, the unread count, mark-one/mark-all/idempotence, members-only, the signed-out caller, and the grants |
 | `tests/stage_b2_my_totals.sql` | the member's own lifetime totals: points minus freeze purchases, pages read, nobody else's rows, a signed-out caller, and the grant |
 
 The scripts are self-cleaning: they create throwaway users/groups, exercise the

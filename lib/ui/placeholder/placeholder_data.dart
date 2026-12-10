@@ -797,32 +797,6 @@ class GroupSettingsStore {
   }
 }
 
-/// The group log is **real**: events are recorded by database triggers on the
-/// change itself and read through `groupLogProvider` / `group_log`. No screen
-/// keeps a log of its own, and nothing here writes log entries — an entry the
-/// UI invented would show an event that never happened.
-/// DEMO ONLY unread-notifications count for the Today bell badge.
-///
-/// `NotificationsScreen` (notifications_screen.dart) writes here via
-/// [markAllRead] / [markOneRead] when an item is tapped or
-/// "تعليم الكل كمقروء" is pressed; the Today screen reads
-/// [unreadCount] and rebuilds from it, so the badge stays in sync.
-class NotificationsStore {
-  NotificationsStore._();
-
-  /// Seed: the notifications sheet's demo list has 3 unread items.
-  static final ValueNotifier<int> unreadCount = ValueNotifier<int>(3);
-
-  static void markAllRead() => unreadCount.value = 0;
-
-  static void markOneRead() {
-    if (unreadCount.value > 0) unreadCount.value--;
-  }
-
-  /// Tests only.
-  static void reset() => unreadCount.value = 3;
-}
-
 /// DEMO ONLY session scope for the stores above.
 ///
 /// The stores are static so the screens share one demo state
@@ -849,7 +823,6 @@ class DemoSession {
       DemoGroupsStore.reset();
       DemoWirdStore.reset();
       GroupSettingsStore.reset();
-      NotificationsStore.reset();
     }
   }
 }

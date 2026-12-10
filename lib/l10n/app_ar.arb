@@ -1833,6 +1833,41 @@
   "notifKindSlsla": "سلسلة",
   "notifTitleSlsltk24YwmaWrd": "سلسلتك 24 يوماً — ورد «رفقة الختمة» بانتظارك اليوم",
   "notifKindTdhkyr": "تذكير",
+  "notifKindWinner": "فائز",
+  "notifKindFreeze": "تجميد",
+  "notifKindNudge": "تشجيع",
+  "notifKindMembers": "أعضاء",
+  "notifKindAdmin": "إشراف",
+  "notifKindJoin": "انضمام",
+  "notifKindKhatma": "ختمة",
+  "notifKindAlert": "تنبيه",
+  "notifJustNow": "الآن",
+  "notifMinutesAgo": "{count, plural, one{قبل دقيقة} two{قبل دقيقتين} few{قبل {count} دقائق} many{قبل {count} دقيقة} other{قبل {count} دقيقة}}",
+  "@notifMinutesAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notifHoursAgo": "{count, plural, one{قبل ساعة} two{قبل ساعتين} few{قبل {count} ساعات} many{قبل {count} ساعة} other{قبل {count} ساعة}}",
+  "@notifHoursAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notifDaysAgo": "{count, plural, one{قبل يوم} two{قبل يومين} few{قبل {count} أيام} many{قبل {count} يوماً} other{قبل {count} يوم}}",
+  "@notifDaysAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notifLoadFailed": "تعذّر جلب إشعاراتك. حاول مرة أخرى.",
+  "notifMarkFailed": "تعذّر تعليم الإشعار كمقروء. حاول مرة أخرى.",
   "notifTitleTdhkyrWrdHlqaAlaayla": "تذكير: ورد «حلقة العائلة» لم يُنهَ بعد",
   "updateCheckFailedTitle": "تعذّر التحقق من التحديث",
   "updateCheckFailedDetail": "تحقق من اتصالك بالإنترنت وحاول مجدداً.",

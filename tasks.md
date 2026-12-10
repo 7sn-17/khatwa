@@ -442,7 +442,19 @@ releases (the 1.2.0+27 baseline, now 1.2.2+29). Stage B starts below.
 - [ ] Implement **local notifications** for the fixed reminders: 6:00 AM wird, afternoon reminder (only if not finished), 10:00 PM last warning. Scheduled once on the phone; they must not depend on the server. Reschedule correctly after reboot and after the app updates.
 - [ ] Keep server-side notifications for things only the server can know: friend finished, friend bid, winner, join/leave/kick, khatmah approaching/complete, streak broken/frozen, freeze available, achievements (7/30/100 days), weekly summary.
 - [ ] Cap friend-finished push: FCM only for the **first 3 finishers per group per day**; the rest appear in-app only or in a daily digest. Implement in `enqueue_friend_finished` + `send-notifications`.
-- [ ] Wire the Notifications bottom sheet to the real notifications list (clean rows with icon, title, detail, time; tapping opens the relevant screen; unread badge on the bell, fully visible, not clipped).
+- [x] Wire the Notifications bottom sheet to the real notifications list (clean rows with icon, title, detail, time; tapping opens the relevant screen; unread badge on the bell, fully visible, not clipped).
+  > **Done 2026-12-10.** The list is `my_notifications` — the member's own
+  > `notifications_log` rows that were **really sent**, with the Arabic title and
+  > body the `send-notifications` function wrote on delivery. A pending or
+  > skipped row never appears, the time and the Damascus day come from the
+  > server, and the read state is real: `mark_notifications_read` on tap and on
+  > «تعليم الكل كمقروء», with `my_unread_notifications` behind the bell badge.
+  > Both controls go dead while the server answers. Verified live
+  > (`supabase/tests/stage_c_notifications.sql`, 16 checks).
+  > **Corrected against the plan:** tapping marks the row read — that is the
+  > approved design's own behaviour (`renderNotifs`) — rather than opening a
+  > screen. The row keeps its `group_id`, so deep-linking stays a small
+  > follow-up that needs no new read.
 - [ ] Enforce the encouragement limit (max 2 per day per sender → recipient) and the notification dedupe keys (each notification sent once, never repeated if already finished; nothing after midnight).
 - [ ] Verify on device: notifications arrive at 06:00, 16:00 and 22:00; a friend finishing triggers the capped push; Realtime updates still arrive in under 3 seconds.
 

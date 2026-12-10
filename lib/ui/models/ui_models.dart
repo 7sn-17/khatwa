@@ -375,3 +375,56 @@ class GroupReport {
     sentToSupport: sentToSupport ?? this.sentToSupport,
   );
 }
+
+/// One notification as the sheet renders it.
+///
+/// [title] and [body] are the server's own words (what the member was sent);
+/// [kind], [time], [icon] and the tile colours are the app's presentation of
+/// *which kind* it is and *when* it arrived. Nothing here is invented: the
+/// mapper only maps.
+class UiNotification {
+  const UiNotification({
+    required this.id,
+    required this.title,
+    required this.body,
+    required this.kind,
+    required this.time,
+    required this.icon,
+    required this.tileBg,
+    required this.tileFg,
+    required this.tileBgDark,
+    required this.tileFgDark,
+    required this.unread,
+    this.groupId,
+  });
+
+  /// The row id, for marking it read.
+  final int id;
+
+  /// The headline the member was sent.
+  final String title;
+
+  /// The detail line the member was sent (may be empty).
+  final String body;
+
+  /// The kind pill's label.
+  final String kind;
+
+  /// When it arrived, relative to the server's Damascus now.
+  final String time;
+
+  final IconData icon;
+  final Color tileBg;
+  final Color tileFg;
+
+  /// Dark-mode tile colours: a pale box on a dark card is unreadable, so each
+  /// kind keeps its own dark tint (the prototype's rule).
+  final Color tileBgDark;
+  final Color tileFgDark;
+
+  /// Whether the member has not read it yet.
+  final bool unread;
+
+  /// The group it is about, when it is about one.
+  final String? groupId;
+}

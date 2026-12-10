@@ -13,6 +13,7 @@ import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
 import 'package:khatwa/logic/providers/mushaf_provider.dart';
+import 'package:khatwa/logic/providers/notifications_provider.dart';
 import 'package:khatwa/logic/providers/points_provider.dart';
 import 'package:khatwa/logic/providers/selected_group_provider.dart';
 import 'package:khatwa/logic/providers/wird_provider.dart';
@@ -21,7 +22,6 @@ import 'package:khatwa/ui/models/ui_models.dart';
 // The bell badge's unread count is still the demo store (notifications are a
 // separate B.1 item); the import is prefixed so the presentation models come
 // from `ui_models.dart`, not its re-export.
-import 'package:khatwa/ui/placeholder/placeholder_data.dart' as demo;
 import 'package:khatwa/ui/screens/create_group/create_group_screen.dart';
 import 'package:khatwa/ui/screens/group/group_screen.dart';
 import 'package:khatwa/ui/screens/groups/groups_screen.dart';
@@ -722,20 +722,13 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
             // .apphead padding-top 9px.
             Padding(
               padding: const EdgeInsets.only(top: 9),
-              // Bell badge syncs with the shared notifications
-              // store: it rebuilds whenever the unread count
-              // changes (see NotificationsStore — the notifications
-              // sheet still has to write to it, TODO there).
-              child: ValueListenableBuilder<int>(
-                valueListenable: demo.NotificationsStore.unreadCount,
-                builder: (context, unread, child) {
-                  return KhatwaTopBar(
-                    unreadCount: unread,
-                    greeting: l10n.greeting,
-                    onAvatarTap: widget.onOpenProfile,
-                    onBellTap: widget.onOpenNotifications,
-                  );
-                },
+              // The bell's badge is the server's unread count, re-read whenever
+              // the notifications sheet marks something read.
+              child: KhatwaTopBar(
+                unreadCount: ref.watch(unreadNotificationsProvider).value ?? 0,
+                greeting: l10n.greeting,
+                onAvatarTap: widget.onOpenProfile,
+                onBellTap: widget.onOpenNotifications,
               ),
             ),
             const SizedBox(height: 9),

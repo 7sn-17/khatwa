@@ -9,6 +9,7 @@ library;
 
 import 'package:khatwa/core/models/day_status.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
+import 'package:khatwa/data/models/app_notification.dart';
 import 'package:khatwa/data/models/daily_assignment.dart';
 import 'package:khatwa/data/models/group.dart';
 import 'package:khatwa/data/models/group_bid.dart';
@@ -18,8 +19,10 @@ import 'package:khatwa/data/models/my_freeze.dart';
 import 'package:khatwa/data/models/public_group.dart';
 import 'package:khatwa/data/models/week_day_summary.dart';
 import 'package:khatwa/data/repositories/mushaf_repository.dart';
+import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/wird_provider.dart';
 import 'package:khatwa/ui/models/ui_models.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The number of dots the week strip shows: six past days and today.
@@ -441,3 +444,150 @@ UiMember _bidderRow(GroupBid bid) => UiMember(
   bidPages: bid.extraPages,
   bidFinished: bid.counts,
 );
+
+/// One notification, mapped for the sheet: what kind it is, when it arrived,
+/// and the tile the design gives that kind.
+///
+/// The title and body pass through untouched — they are the words the member
+/// was actually sent. Only the presentation is ours.
+UiNotification uiNotification(AppNotification n, AppLocalizations l10n) {
+  final style = _notifStyle(n.type, l10n);
+  return UiNotification(
+    id: n.id,
+    title: n.title,
+    body: n.body,
+    kind: style.kind,
+    time: _notifTime(n, l10n),
+    icon: style.icon,
+    tileBg: style.tile.bg,
+    tileFg: style.tile.fg,
+    tileBgDark: style.tile.bgDark,
+    tileFgDark: style.tile.fgDark,
+    unread: !n.read,
+    groupId: n.groupId,
+  );
+}
+
+/// The design's per-kind tiles: the prototype's light tints, each with a dark
+/// tint that stays readable on a dark card.
+const _emeraldTile = (
+  bg: Color(0xFFDCF2E7),
+  fg: Color(0xFF0D6B4A),
+  bgDark: KhatwaColors.darkSoft,
+  fgDark: KhatwaColors.emeraldDark,
+);
+const _goldTile = (
+  bg: KhatwaColors.goldSoft,
+  fg: KhatwaColors.goldText,
+  bgDark: KhatwaColors.goldSoftDark,
+  fgDark: KhatwaColors.goldTextDark,
+);
+const _warmTile = (
+  bg: Color(0xFFFDEEE2),
+  fg: Color(0xFFB45309),
+  bgDark: Color(0xFF3A2415),
+  fgDark: Color(0xFFE8A25A),
+);
+const _blueTile = (
+  bg: Color(0xFFE0F2FE),
+  fg: KhatwaColors.freezeDeep,
+  bgDark: Color(0xFF10222E),
+  fgDark: KhatwaColors.freezeBlue,
+);
+const _alertTile = (
+  bg: Color(0xFFFDE8E6),
+  fg: KhatwaColors.danger,
+  bgDark: Color(0xFF3A1D1B),
+  fgDark: KhatwaColors.heartDark,
+);
+
+/// A notification's kind, drawn: which icon, which tile, which pill.
+typedef _NotifStyle = ({
+  IconData icon,
+  ({Color bg, Color fg, Color bgDark, Color fgDark}) tile,
+  String kind,
+});
+
+/// Every type the server can send, mapped to its pill, icon and tile.
+///
+/// The list mirrors the renderer in `send-notifications`, so a type this build
+/// does not know (a newer server) still shows up — with a bell and the plain
+/// «الإشعارات» pill, rather than vanishing.
+_NotifStyle _notifStyle(String type, AppLocalizations l10n) => switch (type) {
+  'friend_finished' => (
+    icon: LucideIcons.check,
+    tile: _emeraldTile,
+    kind: l10n.notifKindWrd,
+  ),
+  'wird' || 'afternoon' || 'warning' => (
+    icon: LucideIcons.clock,
+    tile: _emeraldTile,
+    kind: l10n.notifKindTdhkyr,
+  ),
+  'friend_bid' => (
+    icon: LucideIcons.gavel,
+    tile: _goldTile,
+    kind: l10n.bidWord,
+  ),
+  'daily_winner' => (
+    icon: LucideIcons.trophy,
+    tile: _goldTile,
+    kind: l10n.notifKindWinner,
+  ),
+  'group_streak_frozen' => (
+    icon: LucideIcons.flame,
+    tile: _warmTile,
+    kind: l10n.notifKindSlsla,
+  ),
+  'freeze_available' => (
+    icon: LucideIcons.snowflake,
+    tile: _blueTile,
+    kind: l10n.notifKindFreeze,
+  ),
+  'nudge' => (
+    icon: LucideIcons.heart,
+    tile: _emeraldTile,
+    kind: l10n.notifKindNudge,
+  ),
+  'member_joined' || 'member_left' => (
+    icon: LucideIcons.users,
+    tile: _emeraldTile,
+    kind: l10n.notifKindMembers,
+  ),
+  'member_kicked' || 'member_banned' || 'report_new' || 'join_request' => (
+    icon: LucideIcons.shield,
+    tile: _blueTile,
+    kind: l10n.notifKindAdmin,
+  ),
+  'join_approved' => (
+    icon: LucideIcons.check,
+    tile: _emeraldTile,
+    kind: l10n.notifKindJoin,
+  ),
+  'join_rejected' => (
+    icon: LucideIcons.x,
+    tile: _alertTile,
+    kind: l10n.notifKindJoin,
+  ),
+  'khatmah_soon' || 'khatmah_complete' => (
+    icon: LucideIcons.bookOpen,
+    tile: _warmTile,
+    kind: l10n.notifKindKhatma,
+  ),
+  'usage_alert' => (
+    icon: LucideIcons.circleAlert,
+    tile: _alertTile,
+    kind: l10n.notifKindAlert,
+  ),
+  _ => (icon: LucideIcons.bell, tile: _emeraldTile, kind: l10n.notifications),
+};
+
+/// When it arrived, in words: minutes and hours for today, then «أمس», then
+/// days. All of it from the server's Damascus facts, never the phone's clock.
+String _notifTime(AppNotification n, AppLocalizations l10n) {
+  if (n.dayOffset >= 2) return l10n.notifDaysAgo(n.dayOffset);
+  if (n.dayOffset == 1) return l10n.yesterday;
+  if (n.minutesAgo < 1) return l10n.notifJustNow;
+  if (n.minutesAgo < 60) return l10n.notifMinutesAgo(n.minutesAgo);
+  return l10n.notifHoursAgo(n.minutesAgo ~/ 60);
+}

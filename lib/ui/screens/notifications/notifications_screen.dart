@@ -1,119 +1,38 @@
+import 'dart:async';
+
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
-import 'package:khatwa/ui/placeholder/placeholder_data.dart';
+import 'package:khatwa/logic/providers/notifications_provider.dart';
+import 'package:khatwa/ui/models/ui_mappers.dart';
+import 'package:khatwa/ui/models/ui_models.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// One notification, exactly as the HTML prototype's `dummyNotifs()`
-/// renders it: icon, coloured tile, title, kind pill, time, unread.
-class _Notif {
-  const _Notif({
-    required this.icon,
-    required this.tileBg,
-    required this.tileFg,
-    required this.tileBgDark,
-    required this.tileFgDark,
-    required this.kind,
-    required this.time,
-    required this.title,
-    required this.unread,
-  });
-
-  final IconData icon;
-  final Color tileBg;
-  final Color tileFg;
-
-  /// Dark-mode tile colours: the light tints above are unreadable as
-  /// pale boxes on a dark card, so each kind keeps its own dark tint
-  /// (emerald / gold / orange / soft) instead of collapsing to one
-  /// soft tile for every kind.
-  final Color tileBgDark;
-  final Color tileFgDark;
-  final String kind;
-  final String time;
-  final String title;
-  final bool unread;
-}
-
-/// DEMO DATA ONLY — copied from the HTML prototype's dummyNotifs().
-// TODO(provider): wire to the repo's notifications provider; never ship as
-/// real data.
-List<_Notif> _demoNotifs(AppLocalizations l10n) => <_Notif>[
-  _Notif(
-    icon: LucideIcons.check,
-    tileBg: const Color(0xFFDCF2E7),
-    tileFg: const Color(0xFF0D6B4A),
-    tileBgDark: KhatwaColors.darkSoft,
-    tileFgDark: KhatwaColors.emeraldDark,
-    kind: l10n.notifKindWrd,
-    time: l10n.notifTimeQblSaaa,
-    title: l10n.notifTitleAnhaAhmdAlkhtybWrdh,
-    unread: true,
-  ),
-  _Notif(
-    icon: LucideIcons.gavel,
-    tileBg: const Color(0xFFF6E9CC),
-    tileFg: const Color(0xFF7A5412),
-    tileBgDark: KhatwaColors.goldSoftDark,
-    tileFgDark: KhatwaColors.goldTextDark,
-    kind: l10n.bidWord,
-    time: l10n.notifTimeQblSaatyn,
-    title: l10n.notifTitleZaydYwsfNasr4,
-    unread: true,
-  ),
-  _Notif(
-    icon: LucideIcons.flame,
-    tileBg: const Color(0xFFFDEEE2),
-    tileFg: const Color(0xFFB45309),
-    tileBgDark: const Color(0xFF3A2415),
-    tileFgDark: const Color(0xFFE8A25A),
-    kind: l10n.notifKindSlsla,
-    time: '6 صباحًا',
-    title: l10n.notifTitleSlsltk24YwmaWrd,
-    unread: true,
-  ),
-  _Notif(
-    icon: LucideIcons.clock,
-    tileBg: const Color(0xFFE2EFEA),
-    tileFg: const Color(0xFF0E5A4F),
-    tileBgDark: KhatwaColors.darkSoft,
-    tileFgDark: KhatwaColors.emeraldDark,
-    kind: l10n.notifKindTdhkyr,
-    time: l10n.yesterday,
-    title: l10n.notifTitleTdhkyrWrdHlqaAlaayla,
-    unread: false,
-  ),
-];
-
-/// Notifications — faithful rebuild of the HTML prototype's
-/// `#notifSheet`: a BOTTOM SHEET that slides up from the bottom
-/// (HTML `.sheet`: card background, radius 26px top, padding
-/// 12px 20px 22px, max-height 86%, translateY(105%) → 0 in .34s),
-/// NOT a full screen. Grab handle 44×5, header with bell icon +
-/// "الإشعارات" + "تعليم الكل كمقروء" pill (visible only while
-/// there are unread notifications); cards in a 9px grid — 14px
-/// padding, radius 18, 1px line border; an unread card has a soft
-/// background and transparent border, its title bold; 46px icon
-/// tile (radius 15), kind pill (11px bold) + time with a clock
-/// icon, and a 9px red unread dot with a soft red ring.
+/// Notifications — the design's `#notifSheet`: a bottom sheet with a header
+/// (bell + «الإشعارات» + «تعليم الكل كمقروء» while anything is unread), cards
+/// in a 9px grid, per-kind icon tiles, and a kind pill + time on every card.
 ///
-/// Behaviour (HTML `renderNotifs`): tapping a notification marks
-/// it read and re-renders; "تعليم الكل كمقروء" marks all read.
-/// Empty state: bell icon + "لا إشعارات بعد" + explanatory text.
-/// Press feedback is scale .985 (HTML `.notif:active`).
+/// **Every row is real.** The list comes from `my_notifications`: the member's
+/// own notifications that the server actually sent, with the words it actually
+/// sent them (the `send-notifications` function renders them per type when it
+/// delivers the push). A pending or deliberately skipped row never appears, so
+/// nothing on this sheet claims something happened that did not.
 ///
-/// Open it with [NotificationsScreen.show] — the bell in the top
-/// bar calls that; never push this widget as a route.
-class NotificationsScreen extends StatefulWidget {
+/// Read state lives on the server too (`mark_notifications_read`): tapping a
+/// card and «تعليم الكل كمقروء» both wait for the answer, and the bell badge
+/// the top bar shows is the server's unread count.
+///
+/// Open it with [NotificationsScreen.show] — the bell calls that; never push
+/// this widget as a route.
+class NotificationsScreen extends ConsumerStatefulWidget {
   const NotificationsScreen({super.key});
 
   /// Opens the notifications bottom sheet, exactly like the HTML
   /// `openSheet("#notifSheet")` (overlay + sheet sliding up).
-  /// The shared [showKhatwaSheet] owns the sizing (content-sized
-  /// up to 86% of the screen, then scrolling inside), the grab
-  /// handle, the padding and the .34s HTML entrance.
+  /// [showKhatwaSheet] owns the sizing (content-sized up to 86% of the screen,
+  /// then scrolling inside), the grab handle, the padding and the entrance.
   static Future<void> show(BuildContext context) {
     return showKhatwaSheet<void>(
       context,
@@ -122,22 +41,31 @@ class NotificationsScreen extends StatefulWidget {
   }
 
   @override
-  State<NotificationsScreen> createState() => _NotificationsScreenState();
+  ConsumerState<NotificationsScreen> createState() =>
+      _NotificationsScreenState();
 }
 
-class _NotificationsScreenState extends State<NotificationsScreen>
+class _NotificationsScreenState extends ConsumerState<NotificationsScreen>
     with SingleTickerProviderStateMixin {
-  /// Localizations for this screen's methods (build methods
-  /// declare their own local `l10n`, which shadows this getter).
+  /// Localizations for this screen's methods (build declares its own `l10n`,
+  /// which shadows this getter).
   AppLocalizations get l10n => AppLocalizations.of(context);
-  late List<bool> _unread;
-  bool _seededUnread = false;
 
   /// Staggered entrance (HTML `rowIn`): rows fade + slide in.
   late final AnimationController _entrance = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 400),
   );
+
+  /// «تعليم الكل كمقروء» is in flight: the pill counts, so it cannot be sent
+  /// twice.
+  bool _markingAll = false;
+
+  /// Rows whose own mark is in flight: their dot fades while they wait.
+  final Set<int> _marking = <int>{};
+
+  /// The server's refusal, in one clean sentence inside the sheet.
+  String? _error;
 
   @override
   void initState() {
@@ -146,25 +74,57 @@ class _NotificationsScreenState extends State<NotificationsScreen>
   }
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    // Seed the read/unread flags once. Localizations are not
-    // available in initState, so this lives here.
-    if (!_seededUnread) {
-      _seededUnread = true;
-      _unread = _demoNotifs(AppLocalizations.of(context))
-          .map((n) => n.unread)
-          .toList();
-    }
-  }
-
-  @override
   void dispose() {
     _entrance.dispose();
     super.dispose();
   }
 
-  int get _unreadCount => _unread.where((u) => u).length;
+  /// Marks one notification read, then re-reads the list and the bell badge.
+  Future<void> _markOne(UiNotification n) async {
+    if (!n.unread || _markingAll || _marking.contains(n.id)) return;
+    setState(() {
+      _marking.add(n.id);
+      _error = null;
+    });
+    try {
+      await ref.read(notificationsRepositoryProvider).markRead(ids: [n.id]);
+    } on Object {
+      if (!mounted) return;
+      setState(() {
+        _marking.remove(n.id);
+        _error = l10n.notifMarkFailed;
+      });
+      return;
+    }
+    ref.invalidate(myNotificationsProvider);
+    ref.invalidate(unreadNotificationsProvider);
+    if (!mounted) return;
+    setState(() => _marking.remove(n.id));
+  }
+
+  /// Marks **every** unread notification read — including any older than the
+  /// page this sheet loaded, which is what «الكل» means.
+  Future<void> _markAll() async {
+    if (_markingAll) return;
+    setState(() {
+      _markingAll = true;
+      _error = null;
+    });
+    try {
+      await ref.read(notificationsRepositoryProvider).markRead();
+    } on Object {
+      if (!mounted) return;
+      setState(() {
+        _markingAll = false;
+        _error = l10n.notifMarkFailed;
+      });
+      return;
+    }
+    ref.invalidate(myNotificationsProvider);
+    ref.invalidate(unreadNotificationsProvider);
+    if (!mounted) return;
+    setState(() => _markingAll = false);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -177,11 +137,15 @@ class _NotificationsScreenState extends State<NotificationsScreen>
     final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
     final pri = isDark ? KhatwaColors.emeraldDark : KhatwaColors.emerald;
 
-    // Sheet content (HTML `.sheet`): the shared showKhatwaSheet
-    // shell owns the grab handle, the 12/20/22 padding and the
-    // scrolling, so this is a plain Column sized to its content —
-    // a ListView here would stretch the sheet to the full 86%
-    // and leave empty space below short content.
+    // The inbox: auto-dispose, so every open of the sheet reads the truth
+    // again.
+    final inbox = ref.watch(myNotificationsProvider);
+    final items = <UiNotification>[
+      for (final row in inbox.value ?? const []) uiNotification(row, l10n),
+    ];
+    final hasUnread = items.any((n) => n.unread);
+    final failed = inbox.hasError && !inbox.hasValue;
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -202,7 +166,7 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                 ),
               ),
             ),
-            if (_unreadCount > 0)
+            if (hasUnread)
               KhatwaPressScale(
                 pressedScale: 0.95,
                 child: Material(
@@ -210,15 +174,7 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                   borderRadius: BorderRadius.circular(999),
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
-                    onTap: () {
-                      setState(
-                        () =>
-                            _unread = List<bool>.filled(_unread.length, false),
-                      );
-                      // Sync the Today bell badge (it reads
-                      // NotificationsStore.unreadCount).
-                      NotificationsStore.markAllRead();
-                    },
+                    onTap: _markingAll ? null : () => unawaited(_markAll()),
                     child: Container(
                       constraints: const BoxConstraints(minHeight: 42),
                       padding: const EdgeInsets.symmetric(
@@ -226,15 +182,17 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                         vertical: 9,
                       ),
                       alignment: Alignment.center,
-                      child: Text(
-                        l10n.markAllRead,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
-                          color: pri,
-                          fontFamily: AppTheme.fontFamily,
-                        ),
-                      ),
+                      child: _markingAll
+                          ? KhatwaSpinner(color: pri, size: 14)
+                          : Text(
+                              l10n.markAllRead,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                                color: pri,
+                                fontFamily: AppTheme.fontFamily,
+                              ),
+                            ),
                     ),
                   ),
                 ),
@@ -254,13 +212,40 @@ class _NotificationsScreenState extends State<NotificationsScreen>
             ),
           ),
         ),
-        if (_demoNotifs(l10n).isEmpty)
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Text(
+              _error!,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 12.5,
+                height: 1.7,
+                fontWeight: FontWeight.w700,
+                color: isDark ? const Color(0xFFFCA5A5) : KhatwaColors.danger,
+                fontFamily: AppTheme.fontFamily,
+              ),
+            ),
+          ),
+        if (failed)
+          _LoadFailed(
+            message: l10n.notifLoadFailed,
+            ink: ink,
+            muted: muted,
+            pri: pri,
+            onRetry: () => ref.invalidate(myNotificationsProvider),
+          )
+        else if (!inbox.hasValue)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 34),
+            child: Center(child: KhatwaSpinner(color: pri, size: 22)),
+          )
+        else if (items.isEmpty)
           _EmptyState(ink: ink, muted: muted, pri: pri)
         else
-          ...List<Widget>.generate(_demoNotifs(l10n).length, (i) {
-            final notif = _demoNotifs(l10n)[i];
-            final unread = _unread[i];
-            final Animation<double> delay = CurvedAnimation(
+          ...List<Widget>.generate(items.length, (i) {
+            final notif = items[i];
+            final delay = CurvedAnimation(
               parent: _entrance,
               curve: Interval(
                 (i * 0.12).clamp(0, 0.6),
@@ -282,23 +267,18 @@ class _NotificationsScreenState extends State<NotificationsScreen>
               child: Padding(
                 padding: EdgeInsets.only(
                   // HTML .notif: margin-bottom 10.
-                  bottom: i == _demoNotifs(l10n).length - 1 ? 0 : 10,
+                  bottom: i == items.length - 1 ? 0 : 10,
                 ),
                 child: _NotifCard(
                   notif: notif,
-                  unread: unread,
+                  busy: _marking.contains(notif.id),
                   cardColor: card,
                   lineColor: line,
                   softColor: soft,
                   inkColor: ink,
                   mutedColor: muted,
                   priColor: pri,
-                  onTap: () {
-                    // Sync the Today bell badge (it reads
-                    // NotificationsStore.unreadCount).
-                    if (_unread[i]) NotificationsStore.markOneRead();
-                    setState(() => _unread[i] = false);
-                  },
+                  onTap: () => unawaited(_markOne(notif)),
                 ),
               ),
             );
@@ -308,13 +288,12 @@ class _NotificationsScreenState extends State<NotificationsScreen>
   }
 }
 
-/// One notification card (HTML `.notif`): flat, 1px border, no
-/// shadow — the HTML has no shadow here. Unread: soft background,
-/// transparent border, bold title.
+/// One notification card (HTML `.notif`): flat, 1px border, no shadow.
+/// Unread: soft background, transparent border, bold title, red dot.
 class _NotifCard extends StatelessWidget {
   const _NotifCard({
     required this.notif,
-    required this.unread,
+    required this.busy,
     required this.cardColor,
     required this.lineColor,
     required this.softColor,
@@ -324,8 +303,11 @@ class _NotifCard extends StatelessWidget {
     required this.onTap,
   });
 
-  final _Notif notif;
-  final bool unread;
+  final UiNotification notif;
+
+  /// This card's own "mark read" is in flight: the dot fades while it waits, so
+  /// it never claims to be read before the server says so.
+  final bool busy;
   final Color cardColor;
   final Color lineColor;
   final Color softColor;
@@ -336,10 +318,8 @@ class _NotifCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // HTML dark rule: .screen[data-theme="dark"] .notif .nic uses
-    // a soft bg + pri icon for EVERY tile, ignoring the demo
-    // colours (the light theme keeps the per-kind colours).
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final unread = notif.unread;
     return KhatwaPressScale(
       pressedScale: 0.985,
       child: Material(
@@ -385,6 +365,22 @@ class _NotifCard extends StatelessWidget {
                           fontFamily: AppTheme.fontFamily,
                         ),
                       ),
+                      // The server's detail line, when it wrote one: the
+                      // prototype's demo strings were a single sentence, real
+                      // notifications carry a body, and hiding it would hide
+                      // what the member was actually told.
+                      if (notif.body.isNotEmpty) ...<Widget>[
+                        const SizedBox(height: 3),
+                        Text(
+                          notif.body,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            height: 1.7,
+                            color: mutedColor,
+                            fontFamily: AppTheme.fontFamily,
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 6),
                       Wrap(
                         spacing: 8,
@@ -436,18 +432,22 @@ class _NotifCard extends StatelessWidget {
                 ),
                 if (unread) ...<Widget>[
                   const SizedBox(width: 8),
-                  Container(
-                    width: 9,
-                    height: 9,
-                    decoration: BoxDecoration(
-                      color: KhatwaColors.danger,
-                      shape: BoxShape.circle,
-                      boxShadow: <BoxShadow>[
-                        BoxShadow(
-                          color: KhatwaColors.danger.withValues(alpha: 0.16),
-                          spreadRadius: 4,
-                        ),
-                      ],
+                  AnimatedOpacity(
+                    opacity: busy ? 0.35 : 1,
+                    duration: const Duration(milliseconds: 180),
+                    child: Container(
+                      width: 9,
+                      height: 9,
+                      decoration: BoxDecoration(
+                        color: KhatwaColors.danger,
+                        shape: BoxShape.circle,
+                        boxShadow: <BoxShadow>[
+                          BoxShadow(
+                            color: KhatwaColors.danger.withValues(alpha: 0.16),
+                            spreadRadius: 4,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ],
@@ -455,6 +455,77 @@ class _NotifCard extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// The list could not be read: one clean sentence and a retry, never a blank
+/// sheet that looks like «لا إشعارات».
+class _LoadFailed extends StatelessWidget {
+  const _LoadFailed({
+    required this.message,
+    required this.ink,
+    required this.muted,
+    required this.pri,
+    required this.onRetry,
+  });
+
+  final String message;
+  final Color ink;
+  final Color muted;
+  final Color pri;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 24, 10, 16),
+      child: Column(
+        children: <Widget>[
+          Icon(LucideIcons.circleAlert, size: 34, color: pri),
+          const SizedBox(height: 8),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 13.5,
+              height: 1.9,
+              color: muted,
+              fontFamily: AppTheme.fontFamily,
+            ),
+          ),
+          const SizedBox(height: 10),
+          KhatwaPressScale(
+            pressedScale: 0.96,
+            child: Material(
+              color: pri,
+              borderRadius: BorderRadius.circular(999),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: onRetry,
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 42),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 9,
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    l10n.retry,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                      fontFamily: AppTheme.fontFamily,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
