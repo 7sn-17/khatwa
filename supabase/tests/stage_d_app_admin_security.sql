@@ -370,6 +370,19 @@ begin
     ('no client role holds any grant on the audit trail', n = 0,
      'grants=' || n);
 
+  -- The same read, scoped: the group's history without the open card.
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', pa, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  select count(*) into i from public.admin_member_limit_requests(null, g, req);
+  select count(*) into k from public.admin_member_limit_requests(null, g, null);
+  select count(*) into n from public.admin_member_limit_requests('pending');
+  execute 'reset role';
+  insert into t_check (name, ok, detail) values
+    ('the group history is scoped, and excludes the open card',
+     i = 1 and k = 2 and n = 0,
+     'excluded=' || i || ' all=' || k || ' pending=' || n);
+
   -- Append-only: even with the strongest client grant, the row survives a
   -- delete and an update. Two independent locks stop it — the table grants RLS
   -- with no policy hides the row (0 rows matched), and the trigger refuses the

@@ -466,7 +466,7 @@ releases (the 1.2.0+27 baseline, now 1.2.2+29). Stage B starts below.
   > is queued-and-forgotten. The Members tab carries the «تحذير» action per row
   > (never on the admin's own row, never in member mode) and the General tab
   > carries «إرسال إعلان»; both use the "wait for the server" pattern. Verified
-  > live: 48 checks in `tests/stage_d_app_admin_security.sql`.
+  > live: 49 checks in `tests/stage_d_app_admin_security.sql`.
 
 - [x] App-admin security audit and hardening.
   > **Done 2026-12-10.** The owner's account is the only app admin (set once from

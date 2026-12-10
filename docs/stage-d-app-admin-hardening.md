@@ -107,7 +107,7 @@ nightly job is still the single bounded group-event prune.
 
 ## 5. Verification (live, not assumed)
 
-`supabase/tests/stage_d_app_admin_security.sql` — **48 checks, 0 failing** — proves,
+`supabase/tests/stage_d_app_admin_security.sql` — **49 checks, 0 failing** — proves,
 in one transaction on the live project:
 
 - no client role holds `UPDATE`/`INSERT` on `is_app_admin`, the trigger exists, a
