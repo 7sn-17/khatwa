@@ -821,6 +821,13 @@ ignores RLS because it is not row-level) and direct `INSERT`/`DELETE` on
 Run each against the linked project (Supabase MCP `execute_sql` or `psql`) and
 require every row to have `ok = true`:
 
+**Every suite cleans up after itself.** Each creates its own throwaway accounts
+under a distinct `sb-…@khatwa.test` prefix and deletes them, with their rows, in
+the same transaction, so a full run against the live project leaves no fixtures
+behind. Keep that true when adding one: an account created inside a loop must be
+in the `delete from auth.users` list — a leaking suite leaves synthetic accounts
+in a production database.
+
 | Script | Covers |
 |---|---|
 | `tests/phase_1_core_mvp.sql` | sub-phases 1.1–1.4 and 1.6: the auth trigger and RLS, group create/join/regenerate/transfer/leave/delete, the wird complete/undo/day rule, and the personal + group streak freeze/break model |
@@ -834,7 +841,8 @@ require every row to have `ok = true`:
 | `tests/stage_b_group_log.sql` | the group log: recorded by trigger, leave vs removal, ban/unban, members-only reads, kind filter, the Damascus day/clock, and a group delete still working |
 | `tests/stage_b2_bids.sql` | bidding and freezes: the two-step (a pending bid is not counted, finishing the wird does not claim it, confirming it does), the pointer and the ledger, members-only reads, the bidding switch, and the freeze limits |
 | `tests/stage_d_admin_settings.sql` | the member cap (2–10 self-serve, `limit_requires_request` above), one-save `update_group`, `group_full` at the cap, the per-group reminder switches, the reason-required request queue, the app-admin read, approve and reject (a refusal needs a reason), the overview counts, and the roster hiding banned members |
-| `tests/stage_d_admin_lists_time.sql` | the join-request and report lists carry the server's «how long ago» and stay admin-only |
+| `tests/stage_d_admin_lists_time.sql` | the join-request and report lists carry the server's «how long ago» (a fresh row reads as today, a two-day-old row as two days back) and stay admin-only — a member, an outsider and an app admin who does not administer the group are each refused |
+| `tests/stage_d_app_admin_security.sql` | the app-admin surface: the flag is untouchable from a client, all six app-admin RPCs answer `forbidden`, the group's own admins read their group's request while a member is refused, the decision trail survives a client delete, the two group messages reach exactly the right audience, and the announcement cap holds |
 | `tests/stage_c_notifications.sql` | the in-app inbox: only sent rows, the skipped/pending exclusions, newest first, the limit, the server clock and Damascus day, the unread count, mark-one/mark-all/idempotence, members-only, the signed-out caller, and the grants |
 | `tests/stage_b2_my_totals.sql` | the member's own lifetime totals: points minus freeze purchases, pages read, nobody else's rows, a signed-out caller, and the grant |
 
