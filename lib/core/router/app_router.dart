@@ -227,6 +227,30 @@ class _AppShellState extends State<AppShell> {
     setState(() => _index = index);
   }
 
+  /// The four tab views, built **once**.
+  ///
+  /// They live here rather than in `build` on purpose: switching a tab then
+  /// hands [IndexedStack] the very same widget instances, so Flutter skips
+  /// rebuilding the three tabs whose widget did not change and only paints the
+  /// one that is now on top. Rebuilding all four screens (and animating each
+  /// one's full-screen opacity from zero) is what used to make a tap look like
+  /// the whole screen was being redrawn.
+  ///
+  /// [showEmptyToday] is fixed at construction, so the list never has to be
+  /// rebuilt for it.
+  late final List<Widget> _tabs = <Widget>[
+    WirdScreen(
+      scrollController: _scrollControllers[0],
+      onOpenProfile: () => _openProfile(context),
+      onOpenNotifications: () => _openNotifications(context),
+      initialGroups: widget.showEmptyToday ? const [] : null,
+      onSwitchToGroups: () => _onTap(2),
+    ),
+    MushafScreen(scrollController: _scrollControllers[1]),
+    GroupsScreen(scrollController: _scrollControllers[2]),
+    RankingScreen(scrollController: _scrollControllers[3]),
+  ];
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -256,33 +280,7 @@ class _AppShellState extends State<AppShell> {
       child: Scaffold(
         body: Stack(
           children: <Widget>[
-            IndexedStack(
-              index: _index,
-              children: <Widget>[
-                _TabTransition(
-                  active: _index == 0,
-                  child: WirdScreen(
-                    scrollController: _scrollControllers[0],
-                    onOpenProfile: () => _openProfile(context),
-                    onOpenNotifications: () => _openNotifications(context),
-                    initialGroups: widget.showEmptyToday ? const [] : null,
-                    onSwitchToGroups: () => _onTap(2),
-                  ),
-                ),
-                _TabTransition(
-                  active: _index == 1,
-                  child: MushafScreen(scrollController: _scrollControllers[1]),
-                ),
-                _TabTransition(
-                  active: _index == 2,
-                  child: GroupsScreen(scrollController: _scrollControllers[2]),
-                ),
-                _TabTransition(
-                  active: _index == 3,
-                  child: RankingScreen(scrollController: _scrollControllers[3]),
-                ),
-              ],
-            ),
+            IndexedStack(index: _index, children: _tabs),
             Positioned(
               left: 0,
               right: 0,
@@ -323,69 +321,5 @@ class _AppShellState extends State<AppShell> {
     // HTML: the bell opens the notifications bottom sheet
     // (openSheet("#notifSheet")), it does not navigate to a screen.
     unawaited(NotificationsScreen.show(context));
-  }
-}
-
-/// Tab entrance — the HTML `.view` fade: opacity 0 → 1 with a
-/// 6px rise (`@keyframes fade`), 180ms. The outgoing tab is
-/// hidden by the IndexedStack, so there is no blank frame in
-/// between. Tabs stay alive (no redraw, no lost scroll position).
-class _TabTransition extends StatefulWidget {
-  const _TabTransition({required this.active, required this.child});
-
-  final bool active;
-  final Widget child;
-
-  @override
-  State<_TabTransition> createState() => _TabTransitionState();
-}
-
-class _TabTransitionState extends State<_TabTransition>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 180),
-  );
-  late final Animation<double> _animation = CurvedAnimation(
-    parent: _controller,
-    curve: Curves.easeOut,
-  );
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.active) _controller.forward();
-  }
-
-  @override
-  void didUpdateWidget(_TabTransition oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.active && !oldWidget.active) {
-      _controller.forward(from: 0);
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _animation,
-      builder: (context, child) {
-        final t = _animation.value;
-        return Opacity(
-          opacity: t,
-          child: Transform.translate(
-            offset: Offset(0, 6 * (1 - t)),
-            child: child,
-          ),
-        );
-      },
-      child: widget.child,
-    );
   }
 }
