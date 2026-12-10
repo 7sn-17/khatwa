@@ -182,13 +182,12 @@ class UiMember {
   /// Points earned TODAY (ranking, member rows, daily score).
   final int points;
 
-  /// TOTAL (lifetime) points of this member — what the Statistics
-  /// screen, the member sheet and the user's own profile show.
-  /// Never today's points: [points] is today's, [totalPoints] is
-  /// the whole balance. DEMO ONLY below; TODO(provider): map from
-  /// the real points provider (lifetime total per user) and delete
-  /// the demo values.
-  final int totalPoints;
+  /// TOTAL (lifetime) points of this member, when a source knows them.
+  /// Never today's points: [points] is today's, [totalPoints] is the whole
+  /// balance. Null means **not measured** — the group day view and the
+  /// leaderboard both describe a period, not a lifetime — so a screen shows
+  /// nothing rather than a 0 nobody took.
+  final int? totalPoints;
 
   final int streak;
   final String? finishedAt;

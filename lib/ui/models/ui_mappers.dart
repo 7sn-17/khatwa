@@ -11,6 +11,7 @@ import 'package:khatwa/core/models/day_status.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/data/models/group.dart';
 import 'package:khatwa/data/models/group_member_day.dart';
+import 'package:khatwa/data/models/leaderboard_row.dart';
 import 'package:khatwa/data/models/public_group.dart';
 import 'package:khatwa/data/models/week_day_summary.dart';
 import 'package:khatwa/data/repositories/mushaf_repository.dart';
@@ -172,7 +173,7 @@ UiMember uiMember(GroupMemberDay day, {required String? currentUserId}) {
     avatarUrl: day.avatarUrl,
     status: _memberStatus(day.status),
     points: 0,
-    totalPoints: 0,
+    totalPoints: null,
     streak: day.personalStreak,
     color: color,
     speed: 1,
@@ -304,4 +305,47 @@ TodayWirdView uiPreviewToday(UiGroup group, MushafRepository mushaf) {
     freezePoints: 0,
     pointsEarned: 0,
   );
+}
+
+/// A group's real ranking for a period, plus each member's real scores.
+///
+/// The server's `place` is the order (sorted here only to be explicit, never
+/// re-scored), and a member with no ledger row still appears because the server
+/// returns them — nobody silently disappears from the ranking.
+///
+/// `scores` is keyed by user id so the member rows can show what the server
+/// actually scored today instead of a number the app made up.
+({List<UiRankingEntry> entries, Map<String, ({int points, int pages})> scores})
+uiLeaderboard(Iterable<LeaderboardRow> rows, List<UiMember> members) {
+  final byId = <String, UiMember>{
+    for (final member in members) member.id: member,
+  };
+  final entries = <UiRankingEntry>[];
+  final scores = <String, ({int points, int pages})>{};
+  for (final row in rows) {
+    scores[row.userId] = (points: row.totalPoints, pages: row.pagesRead);
+    entries.add(
+      UiRankingEntry(
+        rank: row.place,
+        member:
+            byId[row.userId] ??
+            UiMember(
+              id: row.userId,
+              name: row.displayName,
+              avatarUrl: row.avatarUrl,
+              status: row.finishedAt == null
+                  ? MemberStatus.notFinished
+                  : MemberStatus.finished,
+              points: row.totalPoints,
+              totalPoints: null,
+              streak: 0,
+            ),
+        points: row.totalPoints,
+        pagesRead: row.pagesRead,
+        isCurrentUser: row.isMe,
+      ),
+    );
+  }
+  entries.sort((a, b) => a.rank.compareTo(b.rank));
+  return (entries: entries, scores: scores);
 }

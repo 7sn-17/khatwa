@@ -77,20 +77,6 @@ class GroupScreen extends ConsumerStatefulWidget {
   ConsumerState<GroupScreen> createState() => _GroupScreenState();
 }
 
-/// Pages read today per member (HTML `membersAll` `pages`):
-/// a finisher's base 5 pages plus finished bid pages, except
-/// خالد وليد (3). Unfinished members read 0.
-const Map<String, int> _kMemberPages = <String, int>{
-  'g1m1': 7,
-  'g1m2': 0,
-  'g1m3': 6,
-  'g1m4': 9,
-  'g1m5': 0,
-  'g1m6': 3,
-  'g1m7': 0,
-  'g1m8': 8,
-};
-
 /// Freeze points towards the next freeze (HTML group 1
 /// `freezePts`: 40 of 70).
 const int _kHtmlFreezePts = 40;
@@ -136,6 +122,13 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
   // stores this screen used to read are gone.
   late TodayWirdView _today;
   List<UiMember> _membersCache = const <UiMember>[];
+
+  /// The group's real ranking for today (scored and placed by the server) and
+  /// each member's real scores, keyed by user id. Empty until the read lands —
+  /// never filled with a demo row.
+  List<UiRankingEntry> _rankingCache = const <UiRankingEntry>[];
+  Map<String, ({int points, int pages})> _scores =
+      const <String, ({int points, int pages})>{};
 
   /// Whether today's wird is done — the real answer, plus the optimistic tick
   /// while the server (or the offline queue) answers.
@@ -224,31 +217,32 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
     return <UiMember>[...done, ...pending];
   }
 
-  /// Pages read today by a member (HTML `membersAll` `pages`),
-  /// with the current user's pages from the live state.
-  int _pagesRead(UiMember member) {
-    if (member.isCurrentUser) {
-      return _finished ? 5 + _bidAwarded : 0;
-    }
-    return _kMemberPages[member.id] ?? 0;
-  }
+  /// Pages a member really read today, from the server's ranking read. Zero
+  /// only when the read has not landed yet — never a guessed 5.
+  int _pagesRead(UiMember member) => _scores[member.id]?.pages ?? 0;
 
-  /// Group ranking entries, exactly like the HTML
-  /// `renderGroupRank`: the group members (not the general
-  /// ranking) sorted by the one comprehensive `rankScore`.
-  List<UiRankingEntry> get _rankedEntries {
-    final entries = <UiRankingEntry>[
-      for (final UiMember m in _members)
-        UiRankingEntry(
-          rank: 0,
-          member: m,
-          points: m.points,
-          pagesRead: _pagesRead(m),
-          finishedAt: m.finishedAt,
-          isCurrentUser: m.isCurrentUser,
-        ),
-    ];
-    return PlaceholderData.sortedRanking(entries, 1);
+  /// The group's ranking as the server placed it (PRD §8.5).
+  List<UiRankingEntry> get _rankedEntries => _rankingCache;
+
+  /// The day view's member row with today's real points from the ranking read.
+  UiMember _withScore(UiMember member) {
+    final score = _scores[member.id];
+    if (score == null) return member;
+    return UiMember(
+      id: member.id,
+      name: member.name,
+      status: member.status,
+      points: score.points,
+      totalPoints: member.totalPoints,
+      streak: member.streak,
+      avatarUrl: member.avatarUrl,
+      finishedAt: member.finishedAt,
+      bidPages: member.bidPages,
+      bidFinished: member.bidFinished,
+      color: member.color,
+      speed: member.speed,
+      isCurrentUser: member.isCurrentUser,
+    );
   }
 
   void _showFx(_FxData fx) {
@@ -1432,7 +1426,12 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
                         // 2026-12-09: Statistics, member sheet and
                         // own profile all show total points).
                         StatBlock(
-                          value: '${member.totalPoints}',
+                          // The day view and the ranking read describe a
+                          // period, not a lifetime: show a dash rather than a 0
+                          // nobody measured.
+                          value: member.totalPoints == null
+                              ? '—'
+                              : '${member.totalPoints}',
                           label: l10n.totalPointsLabel,
                         ),
                         StatBlock(
@@ -1759,8 +1758,22 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
     // The tick follows the wird's answered state, so the card and the finish
     // button can never disagree with the member list.
     _finished = (wird?.isCompleted ?? false) || _optimisticFinished;
-    _membersCache = <UiMember>[
+
+    // The ranking is one small read for the whole tab (PRD §8.5). The server
+    // scores and places it; this only maps the rows over the members we already
+    // have, so the member list and the tab agree on today's points.
+    final boardAsync = ref.watch(groupLeaderboardProvider(widget.group.id));
+    final board = boardAsync.value ?? const [];
+    final boardLoading = boardAsync.isLoading && !boardAsync.hasValue;
+    final boardFailed = boardAsync.hasError && !boardAsync.hasValue;
+    final rawMembers = <UiMember>[
       for (final row in dayRows) uiMember(row, currentUserId: _myId),
+    ];
+    final boardView = uiLeaderboard(board, rawMembers);
+    _scores = boardView.scores;
+    _rankingCache = boardView.entries;
+    _membersCache = <UiMember>[
+      for (final member in rawMembers) _withScore(member),
     ];
     _today = realGroup == null
         ? uiPreviewToday(widget.group, mushaf)
@@ -1993,12 +2006,27 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
                           onMemberTap: _openMemberSheet,
                           onEncourage: _encourage,
                         ),
-                        _RankingTab(
-                          entries: _rankedEntries,
-                          isAdmin: _isAdmin,
-                          rankVisible: _rankingOn,
-                          onMemberTap: _openReadOnlyProfile,
-                        ),
+                        if (boardLoading)
+                          Center(
+                            child: KhatwaSpinner(
+                              color: isDark
+                                  ? KhatwaColors.emeraldDark
+                                  : KhatwaColors.emerald,
+                            ),
+                          )
+                        else if (boardFailed)
+                          _RankingError(
+                            onRetry: () => ref.invalidate(
+                              groupLeaderboardProvider(widget.group.id),
+                            ),
+                          )
+                        else
+                          _RankingTab(
+                            entries: _rankedEntries,
+                            isAdmin: _isAdmin,
+                            rankVisible: _rankingOn,
+                            onMemberTap: _openReadOnlyProfile,
+                          ),
                       ],
                     ),
                   ),
@@ -5305,6 +5333,56 @@ class _ReadOnlyProfileSheet extends StatelessWidget {
 /// instead (see _RankingTab). The "me" row keeps its inset 1px
 /// emerald border (1.5px here, the closest Flutter equivalent
 /// to border + inset shadow).
+/// The ranking could not be read: one clean sentence and a retry. Never an
+/// empty list pretending the group has no scores.
+class _RankingError extends StatelessWidget {
+  const _RankingError({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final isDark = scheme.brightness == Brightness.dark;
+    final ink = isDark ? KhatwaColors.darkInk : KhatwaColors.lightInk;
+    final pri = isDark ? KhatwaColors.emeraldDark : KhatwaColors.emerald;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Icon(LucideIcons.trophy, size: 34, color: pri),
+            const SizedBox(height: 12),
+            Text(
+              l10n.errorGeneric,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: ink,
+              ),
+            ),
+            const SizedBox(height: 8),
+            TextButton(
+              onPressed: onRetry,
+              child: Text(
+                l10n.retry,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                  color: pri,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _RankingTab extends StatelessWidget {
   const _RankingTab({
     required this.entries,
