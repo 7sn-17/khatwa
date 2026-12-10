@@ -66,6 +66,9 @@ class GroupScreen extends ConsumerStatefulWidget {
 
   final UiGroup group;
 
+  @override
+  ConsumerState<GroupScreen> createState() => _GroupScreenState();
+}
 
 /// Pages read today per member (HTML `membersAll` `pages`):
 /// a finisher's base 5 pages plus finished bid pages, except
@@ -197,7 +200,6 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
           member,
     ];
   }
-
 
   int get _doneCount =>
       _members.where((m) => m.status == MemberStatus.finished).length;
