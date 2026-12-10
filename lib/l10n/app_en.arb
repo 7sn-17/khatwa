@@ -410,6 +410,8 @@
   "deleteGroupNote": "سيتم إشعار كل الأعضاء بالحذف، وتبقى صفحاتهم المقروءة في سجلاتهم الشخصية.",
   "discoverGroups": "اكتشف مجموعات عامة",
   "displayName": "الاسم",
+  "avatarUpdated": "Photo updated",
+  "avatarUpdateFailed": "Couldn't update the photo. Try again.",
   "downloadApp": "تحميل التطبيق",
   "edit": "تعديل",
   "encourage": "شجّعه",

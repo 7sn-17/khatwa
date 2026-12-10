@@ -287,6 +287,8 @@
   "deleteGroupNote": "سيتم إشعار كل الأعضاء بالحذف، وتبقى صفحاتهم المقروءة في سجلاتهم الشخصية.",
   "discoverGroups": "اكتشف مجموعات عامة",
   "displayName": "الاسم",
+  "avatarUpdated": "تم تحديث الصورة",
+  "avatarUpdateFailed": "تعذّر تحديث الصورة. حاول مرة أخرى.",
   "downloadApp": "تحميل التطبيق",
   "edit": "تعديل",
   "encourage": "شجّعه",

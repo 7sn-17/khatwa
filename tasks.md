@@ -43,9 +43,13 @@
 >   touch point; the group bid badge is one shared widget (members = ranking)
 >   and ranking rows open a read-only profile sheet; Today group cards
 >   press-scale; the name editor is an on-brand dialog with a pencil affordance
->   in the Settings card; the About hero is centred. Still in progress: real
->   mushaf pages 1–5 in the reader, a single seamless launch screen, and a
->   whole-app day/night cross-fade.
+>   in the Settings card; the About hero is centred. The Profile screen now
+>   shows the **real** signed-in user — display name, the real Google email
+>   (the fake one is gone) and the Google/uploaded photo through
+>   `KhatwaAvatar` — with a camera badge whose picker uploads through the
+>   signed `ImageKitService` to `ProfileController.setAvatar`. Still in
+>   progress: real mushaf pages 1–5 in the reader, and a whole-app day/night
+>   cross-fade.
 
 ---
 

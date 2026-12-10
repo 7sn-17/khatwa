@@ -1,32 +1,34 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:khatwa/core/constants/app_constants.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/features/updates/application/installed_app.dart';
 import 'package:khatwa/features/updates/application/update_controller.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
+import 'package:khatwa/logic/providers/auth_provider.dart';
 import 'package:khatwa/logic/providers/effects_controller.dart';
+import 'package:khatwa/logic/providers/image_providers.dart';
+import 'package:khatwa/logic/providers/profile_controller.dart';
 import 'package:khatwa/ui/placeholder/placeholder_data.dart';
 import 'package:khatwa/ui/screens/about/about_screen.dart';
 import 'package:khatwa/ui/screens/statistics/statistics_screen.dart';
+import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
-// DEMO values only, aligned to the HTML prototype seed
-// (streak 24, 486 pages read, 2460 TOTAL points, 0 freezes
-// available, name حسن المحمد, email hassan@example.com).
-// The points here are the user's TOTAL points, not today's
-// ([PlaceholderData.currentUserTotalPoints], demo 2460) —
-// TODO(provider): wire to the real lifetime-total points
-// provider, like the Statistics screen.
-// TODO(provider): wire name, email, avatar, numbers, notification setting,
-// sign-out and account deletion to the repo's profile providers and
-// google_sign_in logic; drop the demo values.
-String _demoDisplayName() => 'حسن المحمد';
-const String _demoEmail = 'hassan@example.com';
+// The profile card now shows the REAL signed-in user: the display
+// name and photo come from `profileControllerProvider`, and the
+// email and Google photo from `accountUserProvider` — never a
+// demo value. The numbers that remain below are still the HTML
+// prototype's seed (streak 24, 486 pages read, 2460 TOTAL points,
+// 0 freezes available). The points are the user's TOTAL points,
+// not today's ([PlaceholderData.currentUserTotalPoints], demo 2460).
+// TODO(provider): wire the streak, read pages, freezes, points and
+// the notification setting to the real providers, like Statistics.
 const int _demoStreak = 24;
 const int _demoPagesRead = 486;
 const int _demoFreezesAvailable = 0;
@@ -78,8 +80,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   /// Localizations for this screen's methods (build methods
   /// declare their own local `l10n`, which shadows this getter).
   AppLocalizations get l10n => AppLocalizations.of(context);
-  String _displayName = _demoDisplayName();
   bool _notificationsEnabled = true;
+
+  /// True while an avatar upload is running: the avatar shows a
+  /// translucent scrim and a small spinner, and ignores further taps.
+  bool _uploading = false;
 
   @override
   Widget build(BuildContext context) {
@@ -94,6 +99,19 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final installed = ref.watch(installedVersionProvider).value?.label ?? '—';
     final checkingUpdate = update.isChecking;
     final latest = update.hasUpdate ? update.manifest!.versionName : null;
+    // The real signed-in user: the profile row once it has loaded and
+    // the Google account meanwhile (name, photo, email) — so the card
+    // is never empty, never a demo value, and never crashes while the
+    // profile request is loading or has failed.
+    final profile = ref.watch(profileControllerProvider);
+    final account = ref.watch(accountUserProvider);
+    final profileData = switch (profile) {
+      AsyncData(:final value) => value,
+      _ => null,
+    };
+    final name = profileData?.displayName ?? account?.name ?? '';
+    final email = account?.email ?? '';
+    final avatarUrl = profileData?.avatarUrl ?? account?.avatarUrl;
 
     return KhatwaBackScope(
       child: Scaffold(
@@ -108,11 +126,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               ),
               const SizedBox(height: 8),
               _ProfileCard(
-                name: _displayName,
-                email: _demoEmail,
+                name: name,
+                email: email,
+                avatarUrl: avatarUrl,
+                uploading: _uploading,
                 streak: _demoStreak,
                 streakLabel: l10n.daysWord,
                 onTap: _editName,
+                onAvatarTap: _pickAvatar,
               ),
               const SizedBox(height: 10),
               _QuickStats(
@@ -265,11 +286,19 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
   /// Opens the name-edit dialog in Khatwa's own design language (a
   /// centred rounded card, not the plain Material [AlertDialog]) and
-  /// applies the trimmed, non-empty result through the local
-  /// setState path. Dismissible by the barrier and by Cancel.
+  /// saves the trimmed, non-empty result through the profile
+  /// controller — no local demo state. Dismissible by the barrier and
+  /// by Cancel. A failed save shows one short, plain sentence.
   Future<void> _editName() async {
     final l10n = AppLocalizations.of(context);
-    final controller = TextEditingController(text: _displayName);
+    // The name to edit: the loaded profile first, the Google account
+    // while it loads. Never a demo value; never crashes on an error.
+    final loadedName = switch (ref.read(profileControllerProvider)) {
+      AsyncData(:final value) => value?.displayName,
+      _ => null,
+    };
+    final current = loadedName ?? ref.read(accountUserProvider)?.name ?? '';
+    final controller = TextEditingController(text: current);
     final result = await showGeneralDialog<String>(
       context: context,
       barrierDismissible: true,
@@ -443,11 +472,75 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       },
     );
     controller.dispose();
-    if (result != null && result.isNotEmpty) {
-      // DEMO: local name until the profile provider is wired.
-      // TODO(provider): save through the repo's profile provider.
-      setState(() => _displayName = result);
+    if (result == null || result.isEmpty) return;
+    try {
+      await ref.read(profileControllerProvider.notifier).rename(result);
+    } on Object {
+      if (!mounted) return;
+      // One short, plain sentence — no error details, no codes.
+      KhatwaToast.show(
+        context,
+        title: l10n.errorGeneric,
+        type: ToastType.error,
+      );
     }
+  }
+
+  /// Picks a picture from the gallery and uploads it as the avatar.
+  ///
+  /// Cancelling does nothing. The picker result is resized to 1024px
+  /// and uploaded through [imageKitServiceProvider] (the device only
+  /// ever holds a short-lived signature), then saved with the profile
+  /// controller. The avatar shows the upload progress and ignores
+  /// further taps until it finishes.
+  Future<void> _pickAvatar() async {
+    if (_uploading) return;
+    final l10n = AppLocalizations.of(context);
+    final account = ref.read(accountUserProvider);
+    try {
+      final picked = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1024,
+        maxHeight: 1024,
+        imageQuality: 85,
+      );
+      // Cancelling the picker changes nothing.
+      if (picked == null) return;
+      setState(() => _uploading = true);
+      final bytes = await picked.readAsBytes();
+      final upload = await ref
+          .read(imageKitServiceProvider)
+          .upload(
+            bytes: bytes,
+            fileName:
+                'avatar_${account?.id ?? 'user'}_'
+                '${DateTime.now().millisecondsSinceEpoch}.jpg',
+          );
+      await ref.read(profileControllerProvider.notifier).setAvatar(upload.url);
+      if (!mounted) return;
+      KhatwaToast.show(
+        context,
+        title: l10n.avatarUpdated,
+        type: ToastType.success,
+        icon: LucideIcons.camera,
+      );
+    } on Object {
+      if (!mounted) return;
+      _avatarFailed(l10n);
+    } finally {
+      if (mounted && _uploading) setState(() => _uploading = false);
+    }
+  }
+
+  /// One clean, non-technical sentence for a failed avatar upload:
+  /// no HTTP code, no host, no service name reaches the user.
+  void _avatarFailed(AppLocalizations l10n) {
+    KhatwaToast.show(
+      context,
+      title: l10n.avatarUpdateFailed,
+      type: ToastType.error,
+      icon: LucideIcons.camera,
+    );
   }
 
   Future<void> _signOut() async {
@@ -572,21 +665,37 @@ class _Subhead extends StatelessWidget {
 }
 
 /// Compact one-line profile: avatar letter, name, email, streak
-/// chip — the HTML `.prof-slim` (54px avatar, 2px gold border).
+/// chip — the HTML `.prof-slim` (54px avatar, 2px gold border). The
+/// avatar now shows the real photo when there is one, with a camera
+/// badge that opens the photo picker.
 class _ProfileCard extends StatelessWidget {
   const _ProfileCard({
     required this.name,
     required this.email,
     required this.streak,
     required this.streakLabel,
+    required this.uploading,
     required this.onTap,
+    required this.onAvatarTap,
+    this.avatarUrl,
   });
 
   final String name;
   final String email;
   final int streak;
   final String streakLabel;
+
+  /// True while an avatar upload is running.
+  final bool uploading;
+
+  /// Tapping the card edits the name.
   final VoidCallback onTap;
+
+  /// Tapping the avatar (or its badge) picks a new photo.
+  final VoidCallback onAvatarTap;
+
+  /// The stored avatar URL, or the Google one, or null.
+  final String? avatarUrl;
 
   @override
   Widget build(BuildContext context) {
@@ -608,32 +717,11 @@ class _ProfileCard extends StatelessWidget {
           padding: const EdgeInsets.all(14),
           child: Row(
             children: <Widget>[
-              Container(
-                width: 54,
-                height: 54,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  // Dark: solid primary fill is bright #4CC5A5 with
-                  // #07332B letter (HTML dark --pri); dark emerald
-                  // with a white letter is the light-mode treatment.
-                  color: isDark
-                      ? KhatwaColors.emeraldDark
-                      : KhatwaColors.emerald,
-                  border: Border.all(
-                    color: KhatwaColors.goldTextDark,
-                    width: 2,
-                  ),
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  name.characters.first,
-                  style: TextStyle(
-                    color: isDark ? const Color(0xFF07332B) : Colors.white,
-                    fontSize: 22,
-                    fontWeight: FontWeight.w700,
-                    fontFamily: AppTheme.fontFamily,
-                  ),
-                ),
+              _ProfileAvatar(
+                name: name,
+                imageUrl: avatarUrl,
+                uploading: uploading,
+                onTap: onAvatarTap,
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -717,6 +805,108 @@ class _ProfileCard extends StatelessWidget {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The profile avatar: the user's photo (or their initial), with a
+/// camera badge that invites tapping to change it. While an upload
+/// runs, a translucent scrim and a small spinner cover the picture
+/// and taps are ignored.
+class _ProfileAvatar extends StatelessWidget {
+  const _ProfileAvatar({
+    required this.name,
+    required this.uploading,
+    required this.onTap,
+    this.imageUrl,
+  });
+
+  /// Display name (its first letter is the fallback).
+  final String name;
+
+  /// True while an avatar upload is running.
+  final bool uploading;
+
+  /// Opens the photo picker.
+  final VoidCallback onTap;
+
+  /// Stored or Google avatar URL, if any.
+  final String? imageUrl;
+
+  /// Opens the picker, unless an upload is already running — then the
+  /// tap is swallowed so it never reaches the card behind.
+  void _handleTap() {
+    if (uploading) return;
+    onTap();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final card = isDark ? KhatwaColors.darkCard : KhatwaColors.lightCard;
+    final emerald = isDark ? KhatwaColors.emeraldDark : KhatwaColors.emerald;
+    return GestureDetector(
+      onTap: _handleTap,
+      behavior: HitTestBehavior.opaque,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: <Widget>[
+          KhatwaAvatar(
+            name: name,
+            backgroundColor: emerald,
+            size: 54,
+            imageUrl: imageUrl,
+            border: Border.all(color: KhatwaColors.goldTextDark, width: 2),
+            // The bright dark-mode emerald needs a dark letter, exactly like
+            // the letter avatar it replaces.
+            foregroundColor: isDark ? const Color(0xFF07332B) : Colors.white,
+          ),
+          if (uploading) const Positioned.fill(child: _AvatarUploadScrim()),
+          // The camera badge, bottom-trailing (end) corner.
+          PositionedDirectional(
+            end: -2,
+            bottom: -2,
+            child: Container(
+              width: 24,
+              height: 24,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: emerald,
+                border: Border.all(color: card, width: 2),
+              ),
+              alignment: Alignment.center,
+              child: const Icon(
+                LucideIcons.camera,
+                size: 13,
+                color: Colors.white,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Translucent circular scrim with a spinner, shown over the avatar
+/// while its new photo uploads.
+class _AvatarUploadScrim extends StatelessWidget {
+  const _AvatarUploadScrim();
+
+  @override
+  Widget build(BuildContext context) {
+    return const DecoratedBox(
+      decoration: BoxDecoration(
+        color: Color(0x66000000),
+        shape: BoxShape.circle,
+      ),
+      child: Center(
+        child: SizedBox(
+          width: 18,
+          height: 18,
+          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
         ),
       ),
     );

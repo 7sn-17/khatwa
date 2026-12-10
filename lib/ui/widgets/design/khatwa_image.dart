@@ -81,6 +81,7 @@ class KhatwaAvatar extends StatelessWidget {
     this.size = 44,
     this.imageUrl,
     this.border,
+    this.foregroundColor,
     super.key,
   });
 
@@ -98,6 +99,10 @@ class KhatwaAvatar extends StatelessWidget {
 
   /// Optional ring.
   final BoxBorder? border;
+
+  /// Colour of the fallback letter. Defaults to white; a bright seed colour
+  /// (the dark-mode emerald) needs a dark letter to stay readable.
+  final Color? foregroundColor;
 
   @override
   Widget build(BuildContext context) {
@@ -123,7 +128,7 @@ class KhatwaAvatar extends StatelessWidget {
               style: TextStyle(
                 fontSize: size.w * 0.43,
                 fontWeight: FontWeight.w700,
-                color: Colors.white,
+                color: foregroundColor ?? Colors.white,
                 height: 1,
               ),
             ),
