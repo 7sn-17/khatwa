@@ -146,9 +146,8 @@ declare
   me uuid := auth.uid();
   today date := (now() at time zone 'Asia/Damascus')::date;
 begin
-  if me is null then
-    raise exception 'not_authenticated' using errcode = '28000';
-  end if;
+  -- The guard is the first statement: a signed-out caller and a signed-in
+  -- non-admin are both simply "not the app admin".
   if not public.is_app_admin(auth.uid()) then
     raise exception 'forbidden' using errcode = '42501';
   end if;
@@ -191,9 +190,6 @@ security definer
 set search_path = ''
 as $fn$
 begin
-  if auth.uid() is null then
-    raise exception 'not_authenticated' using errcode = '28000';
-  end if;
   if not public.is_app_admin(auth.uid()) then
     raise exception 'forbidden' using errcode = '42501';
   end if;
@@ -213,9 +209,6 @@ as $fn$
 declare
   me uuid := auth.uid();
 begin
-  if me is null then
-    raise exception 'not_authenticated' using errcode = '28000';
-  end if;
   if not public.is_app_admin(auth.uid()) then
     raise exception 'forbidden' using errcode = '42501';
   end if;
@@ -239,9 +232,6 @@ security definer
 set search_path = ''
 as $fn$
 begin
-  if auth.uid() is null then
-    raise exception 'not_authenticated' using errcode = '28000';
-  end if;
   if not public.is_app_admin(auth.uid()) then
     raise exception 'forbidden' using errcode = '42501';
   end if;
