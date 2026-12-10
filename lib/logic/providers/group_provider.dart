@@ -8,6 +8,7 @@ import 'package:khatwa/data/models/group_member_day.dart';
 import 'package:khatwa/data/models/group_today_counts.dart';
 import 'package:khatwa/data/models/join_result.dart';
 import 'package:khatwa/data/models/khatmah.dart';
+import 'package:khatwa/data/models/leaderboard_row.dart';
 import 'package:khatwa/data/models/public_group.dart';
 import 'package:khatwa/data/repositories/group_realtime_repository.dart';
 import 'package:khatwa/data/repositories/group_repository.dart';
@@ -218,6 +219,15 @@ Future<List<PublicGroup>> publicGroups(Ref ref) =>
 @riverpod
 Future<List<Khatmah>> khatmahs(Ref ref, String groupId) =>
     ref.watch(groupRepositoryProvider).fetchKhatmahs(groupId);
+
+/// A group's ranking for today (PRD §8.5).
+///
+/// One small read for the whole tab: the server answers with every member's
+/// place, pages and points. The screen shows what it is given — it never sorts
+/// or scores locally.
+@riverpod
+Future<List<LeaderboardRow>> groupLeaderboard(Ref ref, String groupId) =>
+    ref.watch(groupRepositoryProvider).fetchLeaderboard(groupId);
 
 /// A single group by id.
 @riverpod

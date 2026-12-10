@@ -5,6 +5,7 @@ import 'package:khatwa/data/models/group_member_day.dart';
 import 'package:khatwa/data/models/group_today_counts.dart';
 import 'package:khatwa/data/models/join_result.dart';
 import 'package:khatwa/data/models/khatmah.dart';
+import 'package:khatwa/data/models/leaderboard_row.dart';
 import 'package:khatwa/data/models/public_group.dart';
 import 'package:khatwa/data/supabase/supabase_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -228,6 +229,27 @@ class GroupRepository {
     if (data is! List<dynamic>) return const <Khatmah>[];
     return <Khatmah>[
       for (final row in data) Khatmah.fromJson(row as Map<String, Object?>),
+    ];
+  }
+
+  /// A group's ranking for a period (PRD §8.5) — day by default.
+  ///
+  /// Members only (the RPC checks it). The server returns every member with
+  /// their real place, pages and points, so the screen maps a row and never
+  /// computes a score: a ranking the client scored is a ranking two clients can
+  /// score differently.
+  Future<List<LeaderboardRow>> fetchLeaderboard(
+    String groupId, {
+    String period = 'day',
+  }) async {
+    final data = await SupabaseService.client.rpc<Object?>(
+      'group_leaderboard',
+      params: <String, Object?>{'p_group': groupId, 'p_period': period},
+    );
+    if (data is! List<dynamic>) return const <LeaderboardRow>[];
+    return <LeaderboardRow>[
+      for (final row in data)
+        LeaderboardRow.fromJson(row as Map<String, Object?>),
     ];
   }
 
