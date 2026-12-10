@@ -1536,6 +1536,7 @@
   "logJoinRejected": "رُفض طلب {name}",
   "@logJoinRejected": { "placeholders": { "name": { "type": "Object" } } },
   "logEventGeneric": "حدث في المجموعة",
+  "leavingGroup": "جارٍ المغادرة…",
   "loadingMore": "جارٍ التحميل…",
   "retry": "إعادة المحاولة",
   "encouragedTodayLabel": "شجّعته اليوم",

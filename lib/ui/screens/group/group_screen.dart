@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khatwa/core/constants/app_constants.dart';
+import 'package:khatwa/core/errors/group_exception.dart';
 import 'package:khatwa/core/errors/wird_exception.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
@@ -26,6 +27,12 @@ import 'package:material_ui/material_ui.dart';
 
 /// One clean sentence for a refused wird action, shared by this screen's finish
 /// and undo (the same mapping Today uses).
+/// One clean sentence for a refused group action, shared by the handlers here.
+String _groupError(AppLocalizations l10n, GroupError error) => switch (error) {
+  GroupError.notMember => l10n.errorNotMember,
+  _ => l10n.errorGeneric,
+};
+
 String _wirdError(AppLocalizations l10n, WirdError error) => switch (error) {
   WirdError.notYours => l10n.errorWirdNotYours,
   WirdError.wrongDay => l10n.errorWirdWrongDay,
@@ -353,6 +360,54 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
       _optimisticFinished = false;
       _undoing = false;
       _rewound = true;
+    });
+  }
+
+  /// Leaves the group for real (PRD §6.3): the server removes the membership
+  /// row, hands the admin role to the oldest member when the admin leaves
+  /// without naming a successor, and deletes the group if the last member goes.
+  ///
+  /// The confirmation already closed, so a busy card carries the wait and the
+  /// success overlay only plays once the server has answered. A refusal says
+  /// one clean sentence and leaves the member where they were.
+  Future<void> _leaveGroup() async {
+    final l10n = AppLocalizations.of(context);
+    final closeBusy = showKhatwaBusy(context, l10n.leavingGroup);
+    try {
+      await ref.read(myGroupsProvider.notifier).leave(widget.group.id);
+    } on GroupException catch (error) {
+      closeBusy();
+      if (!mounted) return;
+      KhatwaToast.show(
+        context,
+        title: _groupError(l10n, error.error),
+        type: ToastType.error,
+      );
+      return;
+    } on Object {
+      closeBusy();
+      if (!mounted) return;
+      KhatwaToast.show(
+        context,
+        title: l10n.errorGeneric,
+        type: ToastType.error,
+      );
+      return;
+    }
+    closeBusy();
+    if (!mounted) return;
+    // The overlay plays on THIS screen for 1.75s, then the screen pops — never
+    // just a toast on the screen underneath. The group has already left the
+    // joined list, so Today follows at once.
+    _showFx(
+      _FxData(
+        icon: LucideIcons.logOut,
+        title: l10n.leftGroupTitle,
+        sub: l10n.leftGroupSub(widget.group.name),
+      ),
+    );
+    Timer(const Duration(milliseconds: 1750), () {
+      if (mounted) Navigator.of(context).pop();
     });
   }
 
@@ -1277,23 +1332,7 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
                         danger: true,
                       );
                       if (confirmed == true && mounted) {
-                        // HTML shows the fx overlay on leaving: the
-                        // overlay plays on THIS screen for 1.75s,
-                        // then the screen pops — never just a toast
-                        // on the screen underneath. The group also
-                        // leaves the joined list, so Today stops
-                        // showing it at once.
-                        DemoGroupsStore.removeGroup(widget.group.id);
-                        _showFx(
-                          _FxData(
-                            icon: LucideIcons.logOut,
-                            title: l10n.leftGroupTitle,
-                            sub: l10n.leftGroupSub(widget.group.name),
-                          ),
-                        );
-                        Timer(const Duration(milliseconds: 1750), () {
-                          if (mounted) Navigator.of(context).pop();
-                        });
+                        await _leaveGroup();
                       }
                     },
                   ),

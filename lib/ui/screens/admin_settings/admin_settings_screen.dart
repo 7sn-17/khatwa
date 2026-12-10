@@ -239,26 +239,6 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
   /// Member mode (HTML `member-mode`): the same screen, read-only.
   bool get _readOnly => !widget.isAdmin;
 
-  _GsDraft _draftFromGroup() => (
-    name: widget.group.name,
-    iconName: widget.group.iconName,
-    cover: _coverForGroup(widget.group),
-    hasPhoto: false,
-    pages: widget.group.pagesPerDay,
-    fromPage: widget.group.currentPage,
-    remindTime: '6 صباحًا',
-    remindAfternoon: true,
-    remindNight: true,
-    biddingOn: widget.group.biddingOn,
-    encourageOn: widget.group.encourageOn,
-    freezeOn: widget.group.freezeOn,
-    rankVisible: widget.group.rankingOn,
-    inviteOn: true,
-    privacy: widget.group.privacy,
-    maxMembers: 50,
-    inviteCode: widget.group.inviteCode,
-  );
-
   _GsDraft _currentDraft() => (
     name: _nameController.text.trim(),
     iconName: _iconName,

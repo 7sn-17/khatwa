@@ -8,8 +8,74 @@ import 'package:hugeicons/hugeicons.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/effects_controller.dart';
+import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
+
+/// Shows a small, non-dismissible progress card and returns a function that
+/// closes it.
+///
+/// For an action that must wait for the server but has no control left on
+/// screen — a menu item that already closed, a confirmation that already
+/// answered. The user still has to see that work is happening, and must not be
+/// able to repeat the action while it does. The dim lives on the route barrier
+/// (never inside the page: a full-screen box would swallow the outside tap).
+Future<void> Function() showKhatwaBusy(BuildContext context, String message) {
+  final navigator = Navigator.of(context, rootNavigator: true);
+  final isDark = Theme.of(context).brightness == Brightness.dark;
+  var closed = false;
+  unawaited(
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      useRootNavigator: true,
+      barrierColor: isDark ? const Color(0x9905140F) : const Color(0x5905140F),
+      builder: (_) => PopScope(
+        canPop: false,
+        child: Center(
+          child: Container(
+            margin: const EdgeInsets.symmetric(horizontal: 48),
+            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 20),
+            decoration: BoxDecoration(
+              color: isDark ? KhatwaColors.darkCard : Colors.white,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: isDark ? KhatwaColors.darkLine : KhatwaColors.lightLine,
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                KhatwaSpinner(
+                  color: isDark
+                      ? KhatwaColors.emeraldDark
+                      : KhatwaColors.emerald,
+                ),
+                const SizedBox(width: 14),
+                Flexible(
+                  child: Text(
+                    message,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: isDark ? KhatwaColors.darkInk : KhatwaColors.ink,
+                      fontFamily: AppTheme.fontFamily,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  return () async {
+    if (closed) return;
+    closed = true;
+    if (navigator.canPop()) navigator.pop();
+  };
+}
 
 /// Bottom navigation — an EXACT copy of the wave test space
 /// `shryt-tnql-khtw-lmwj` (its HTML/CSS/JS, read from the exported
