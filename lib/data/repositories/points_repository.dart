@@ -45,6 +45,17 @@ class PointsRepository {
     return GroupBid.fromJson(row! as Map<String, Object?>);
   }
 
+  /// Confirms the bid pages the member has read: the server makes them count,
+  /// advances their own pointer past them and recomputes the day (PRD §6.4).
+  ///
+  /// This is deliberately the **second** step, separate from finishing the
+  /// wird: the bid pages are pages the member still has to read, so the server
+  /// refuses until the wird is finished (`finish_wird_first`) and scores it on
+  /// its own `completed_at`.
+  Future<void> completeBid(String bidId) async {
+    await _rpc('complete_bid', <String, Object?>{'p_bid': bidId});
+  }
+
   /// Cancels the caller's own bid (only while the wird is unfinished, today).
   Future<void> cancelBid(String bidId) async {
     await _rpc('cancel_bid', <String, Object?>{'p_bid': bidId});

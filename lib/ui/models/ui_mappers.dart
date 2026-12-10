@@ -9,9 +9,12 @@ library;
 
 import 'package:khatwa/core/models/day_status.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
+import 'package:khatwa/data/models/daily_assignment.dart';
 import 'package:khatwa/data/models/group.dart';
+import 'package:khatwa/data/models/group_bid.dart';
 import 'package:khatwa/data/models/group_member_day.dart';
 import 'package:khatwa/data/models/leaderboard_row.dart';
+import 'package:khatwa/data/models/my_freeze.dart';
 import 'package:khatwa/data/models/public_group.dart';
 import 'package:khatwa/data/models/week_day_summary.dart';
 import 'package:khatwa/data/repositories/mushaf_repository.dart';
@@ -188,9 +191,10 @@ UiMember uiMember(GroupMemberDay day, {required String? currentUserId}) {
 /// streaks come from the caller's own member row. The week strip's last row is
 /// today, so it is overridden to `done`/`today` to match the real finish state.
 ///
-/// Bids and freezes are Stage B.2 (`bids` has no read RPC yet), so the bid
-/// fields and `bidders` stay at their neutral values. `countdown` is empty
-/// because the live `_CountdownLine` widget computes it in the UI.
+/// Bids and the freeze counter come from their own real reads (`group_bids`
+/// and `my_freeze`), so both are passed in; without them the fields stay at
+/// zero rather than at a prototype number. `countdown` is empty because the
+/// live `_CountdownLine` widget computes it in the UI.
 TodayWirdView uiTodayWird({
   required Group group,
   required WirdView? wird,
@@ -201,6 +205,8 @@ TodayWirdView uiTodayWird({
   int memberCount = 0,
   int doneCount = 0,
   String? pictureUrl,
+  MyFreeze? freeze,
+  List<GroupBid> bids = const <GroupBid>[],
 }) {
   final ui = uiGroup(
     group: group,
@@ -240,14 +246,32 @@ TodayWirdView uiTodayWird({
         : WeekDayState.today;
   }
 
+  final byUser = <String, GroupBid>{for (final bid in bids) bid.userId: bid};
   final mapped = <UiMember>[
     for (final member in members)
-      uiMember(member, currentUserId: currentUserId),
+      _withBid(
+        uiMember(member, currentUserId: currentUserId),
+        byUser[member.userId],
+      ),
   ];
   final notFinished = <UiMember>[
     for (final member in mapped)
       if (member.status == MemberStatus.notFinished) member,
   ];
+  // The bidders row: the server's order (finished first), mapped over the rows
+  // we already have so a bidder's avatar and streak are the day view's.
+  final byId = <String, UiMember>{
+    for (final member in mapped) member.id: member,
+  };
+  final bidders = <UiBidder>[
+    for (final bid in bids)
+      UiBidder(
+        member: byId[bid.userId] ?? _bidderRow(bid),
+        extraPages: bid.extraPages,
+        status: bid.counts ? BidStatus.finished : BidStatus.pending,
+      ),
+  ];
+  final myBid = uiMyBid(bids);
 
   return TodayWirdView(
     group: ui,
@@ -263,9 +287,17 @@ TodayWirdView uiTodayWird({
     ],
     weekStates: weekStates,
     notFinished: notFinished,
-    bidders: const <UiBidder>[],
+    bidders: bidders,
     countdown: '',
-    freezePoints: 0,
+    // What the freeze is bought with, capped at its price so the chip reads as
+    // progress towards the next one — never a number the balance cannot back.
+    freezeCount: freeze?.activeFreezes ?? 0,
+    freezePoints: freeze == null
+        ? 0
+        : (freeze.balance < freeze.price ? freeze.balance : freeze.price),
+    freezeUsed: wird?.assignment?.status == AssignmentStatus.frozen,
+    bidPages: myBid?.pages ?? 0,
+    bidAwarded: (myBid != null && myBid.counts) ? myBid.pages : 0,
     pointsEarned: rows.isEmpty ? 0 : rows.last.points,
   );
 }
@@ -349,3 +381,50 @@ uiLeaderboard(Iterable<LeaderboardRow> rows, List<UiMember> members) {
   entries.sort((a, b) => a.rank.compareTo(b.rank));
   return (entries: entries, scores: scores);
 }
+
+/// The caller's own bid today, as the Today screen's sheets need it.
+///
+/// A tiny record rather than the model itself: the UI layer maps what it shows
+/// and never carries a data-layer type around (the same reason every other
+/// screen goes through a mapper).
+({String id, int pages, bool counts})? uiMyBid(Iterable<GroupBid> bids) {
+  for (final bid in bids) {
+    if (bid.isMe)
+      return (id: bid.id, pages: bid.extraPages, counts: bid.counts);
+  }
+  return null;
+}
+
+/// A member row with today's bid on it, when they have one.
+UiMember _withBid(UiMember member, GroupBid? bid) {
+  if (bid == null) return member;
+  return UiMember(
+    id: member.id,
+    name: member.name,
+    avatarUrl: member.avatarUrl,
+    status: member.status,
+    points: member.points,
+    totalPoints: member.totalPoints,
+    streak: member.streak,
+    finishedAt: member.finishedAt,
+    bidPages: bid.extraPages,
+    bidFinished: bid.counts,
+    color: member.color,
+    speed: member.speed,
+    isCurrentUser: member.isCurrentUser,
+  );
+}
+
+/// A bidder's row when the day view no longer lists them (a member who left
+/// after bidding). Their name and picture come from the read, never a guess.
+UiMember _bidderRow(GroupBid bid) => UiMember(
+  id: bid.userId,
+  name: bid.displayName,
+  avatarUrl: bid.avatarUrl,
+  status: bid.counts ? MemberStatus.finished : MemberStatus.notFinished,
+  points: 0,
+  totalPoints: null,
+  streak: 0,
+  bidPages: bid.extraPages,
+  bidFinished: bid.counts,
+);
