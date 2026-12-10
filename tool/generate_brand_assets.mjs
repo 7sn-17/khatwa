@@ -10,7 +10,8 @@
 //   * adaptive icon foreground (108dp canvas) + a monochrome layer for Android 13
 //     themed icons,
 //   * the FCM/status-bar notification icon (white silhouette),
-//   * the native launch ground (the brand emerald) and the system-bar tint,
+//   * the native launch ground (the brand emerald — must match the Flutter
+//     launch screen's flat background) and the system-bar tint,
 //   * colours.xml + LaunchTheme styles for Android 12 and older.
 //
 // Dependency-free on purpose: only Node's built-ins (zlib). The CI runner and
@@ -36,10 +37,12 @@ const PREVIEW_DIR = 'build/brand-previews';
 const previewOnly = process.argv.includes('--preview');
 
 /* Brand palette — kept in step with lib/core/theme/app_theme.dart. */
-// Launch ground: the brand emerald, so the native window hands off to the
-// Flutter launch screen (lib/ui/screens/splash/launch_screen.dart) with no
-// blank flash.
-const HERO = '#0E4F45'; // brand emerald hero — the launch ground (day and night)
+// Launch ground: the brand emerald. It MUST stay equal to the flat background
+// of `LaunchScreen` (lib/ui/screens/splash/launch_screen.dart) — the
+// `KhatwaColors.hero` colour — so the native window hands off to the Flutter
+// launch screen with no visible change. A gradient there would read as a
+// second screen.
+const HERO = '#0E4F45'; // brand emerald hero — the launch ground (day & night)
 const BRAND_GREEN = '#2E5E4E'; // notification tint (theme primary)
 
 /* Density buckets: name -> pixels per dp. */
@@ -601,8 +604,8 @@ function writeColors(rgb) {
 <resources>
     <!-- Adaptive launcher background, sampled from the artwork's upper band. -->
     <color name="ic_launcher_background">${hex(rgb)}</color>
-    <!-- Launch ground: the brand emerald, so the native frame hands off to
-         the Flutter launch screen (the emerald hero) with no blank flash. -->
+    <!-- Launch ground: the brand emerald. Must match LaunchScreen's flat
+         background (lib/ui/screens/splash/launch_screen.dart) exactly. -->
     <color name="splash_background">${HERO}</color>
     <color name="splash_background_night">${HERO}</color>
     <!-- Status-bar tint the system applies to the notification icon. -->
@@ -626,7 +629,7 @@ function blankDrawable() {
 function styles({ android12, ground }) {
   // The launch ground is the brand emerald (a dark hero), so the system bars
   // use LIGHT icons — the native frame then hands off seamlessly to the
-  // Flutter launch screen's emerald hero.
+  // Flutter launch screen's flat emerald background.
   const bars = `        <item name="android:statusBarColor">@color/${ground}</item>
         <item name="android:navigationBarColor">@color/${ground}</item>
         <item name="android:windowLightStatusBar">false</item>

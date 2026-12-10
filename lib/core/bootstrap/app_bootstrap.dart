@@ -112,8 +112,26 @@ class _AppBootstrapState extends State<AppBootstrap> {
 
   @override
   Widget build(BuildContext context) {
+    // Cross-fade between the launch screen and the app (or the error screen)
+    // instead of a hard cut, so the handoff never flashes.
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 350),
+      switchInCurve: Curves.easeOut,
+      switchOutCurve: Curves.easeIn,
+      child: _branch(),
+    );
+  }
+
+  /// The screen for the current startup state, keyed so the switcher sees a
+  /// new child and cross-fades rather than rebuilding in place.
+  Widget _branch() {
     // The branded launch screen, matching the app's design, while startup runs.
-    if (_running) return const LaunchApp();
+    if (_running) {
+      return const KeyedSubtree(
+        key: ValueKey<String>('launch'),
+        child: LaunchApp(),
+      );
+    }
 
     final preferences = widget.holder.preferences;
     final hasCritical = _failures.any((failure) => failure.critical);
@@ -121,14 +139,22 @@ class _AppBootstrapState extends State<AppBootstrap> {
     if (preferences != null &&
         !hasCritical &&
         (_failures.isEmpty || _proceeded)) {
-      return const KhatwaApp();
+      return const KeyedSubtree(
+        key: ValueKey<String>('app'),
+        child: KhatwaApp(),
+      );
     }
 
     final canContinue = preferences != null && !hasCritical;
-    return StartupErrorScreen(
-      failures: _failures,
-      onRetry: () => unawaited(_run()),
-      onContinue: canContinue ? () => setState(() => _proceeded = true) : null,
+    return KeyedSubtree(
+      key: const ValueKey<String>('error'),
+      child: StartupErrorScreen(
+        failures: _failures,
+        onRetry: () => unawaited(_run()),
+        onContinue: canContinue
+            ? () => setState(() => _proceeded = true)
+            : null,
+      ),
     );
   }
 }

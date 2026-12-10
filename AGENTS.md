@@ -189,8 +189,9 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
   `assets/fonts/ibm_plex_sans_arabic/` — never fetched at runtime (the app is
   offline-first). Amiri is for surah names / mushaf headings only; the mushaf
   body keeps its QCF page fonts.
-- **Icons:** Lucide everywhere except the bottom bar, which uses Material's
-  outlined/filled **pairs** of the same glyph. The single Lucide font is
+- **Icons:** Lucide everywhere except the **bottom bar**, which draws Hugeicons
+  stroke-rounded glyphs (`HugeIcons.strokeRoundedHome01/Quran01/UserGroup/
+  Trophy` in `navigation_and_feedback.dart`). The single Lucide font is
   vendored at `assets/fonts/lucide/lucide.ttf` and mapped by codepoint in
   `lib/ui/widgets/design/lu_icons.dart`; extend it with
   `node tool/generate_lucide_icons.mjs <extracted lucide_icons_flutter dir>`.
@@ -203,6 +204,13 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
 - **Day/night:** `lib/logic/providers/theme_mode_controller.dart` persists the
   choice (`system` by default) and `app.dart` feeds it to `themeMode`. The
   switch changes the theme in the same frame; no expand/fill animation.
+- **Overlay blur / effects:** `lib/logic/providers/effects_controller.dart`
+  (`blurEffectsProvider`, **on** by default) gates a *reduced* `BackdropFilter`
+  (sigma 4–5) behind the toast, confirm dialogs and sheet barriers. Appearance →
+  «تقليل التأثيرات» turns it off for weak devices, and then **no**
+  `BackdropFilter` reaches the tree at all. Keep the sigma small: a full-screen
+  blur is a `saveLayer` on every frame, which is what used to make overlays
+  hang. Never restore a full-strength blur (the old toast used sigma 20).
 - **Future features:** a screen that does not exist yet must not be reachable.
   Add its row/button anyway, styled, behind a `FeatureFlags` switch that is
   **off** by default (see `statistics`, `privacy`, `shareApp`, `bidding`,
