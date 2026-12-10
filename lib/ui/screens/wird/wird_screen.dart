@@ -34,6 +34,16 @@ import 'package:khatwa/ui/widgets/no_group_empty_state.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// One clean sentence for a refused join (the join-by-code sheet owns the call,
+/// so this sits next to it rather than inside the screen's state).
+String _joinError(AppLocalizations l10n, GroupError error) => switch (error) {
+  GroupError.invalidCode => l10n.errorInvalidCode,
+  GroupError.groupFull => l10n.errorGroupFull,
+  GroupError.tooManyGroups => l10n.errorTooManyGroups,
+  GroupError.tooManyAdminGroups => l10n.errorTooManyAdminGroups,
+  _ => l10n.errorGeneric,
+};
+
 /// Today screen — the approved design, wired to the real providers.
 ///
 /// The layout, colours, radii and sizes are the prototype's; only the data
@@ -563,149 +573,29 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
     );
   }
 
-  /// Join by code. An already-joined group is guarded; a group that needs the
-  /// moderator's approval shows the «بانتظار موافقة المشرف» state instead of an
-  /// error (the B.1 known seam); a real join refreshes the list and selects the
-  /// new group.
+  /// Join by code.
+  ///
+  /// The sheet owns the call: it keeps the typed code, disables its button and
+  /// counts until the server answers, and shows a refusal inside itself. A
+  /// group that needs the moderator's approval shows the
+  /// «بانتظار موافقة المشرف» state, and a real join refreshes the list and
+  /// selects the new group.
   void _openJoinSheet() {
     unawaited(
-      showKhatwaModalBottomSheet<String>(
+      showKhatwaModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
         ),
         builder: (context) => const _JoinByCodeSheet(),
-      ).then((code) async {
-        if (code == null || code.isEmpty || !mounted) return;
-        final l10n = AppLocalizations.of(context);
-        final normalized = code.trim().toUpperCase();
-        for (final group in _groups) {
-          if (group.inviteCode.toUpperCase() != normalized) continue;
-          // HTML `addJoinedGroup`: error toast, users icon.
-          KhatwaToast.show(
-            context,
-            title: l10n.alreadyMember,
-            detail: l10n.alreadyMemberDetail(group.name),
-            type: ToastType.error,
-            icon: LucideIcons.users,
-          );
-          return;
-        }
-        try {
-          final result = await ref.read(myGroupsProvider.notifier).join(code);
-          if (!mounted) return;
-          if (result.pending) {
-            // Known seam: the code opened a request, not a membership.
-            KhatwaToast.show(
-              context,
-              title: l10n.groupJoinTitle,
-              detail: l10n.privacyByApprovalTitle,
-              icon: LucideIcons.clock,
-            );
-            return;
-          }
-          final groupId = result.groupId;
-          if (groupId != null) {
-            await ref.read(selectedGroupIdProvider.notifier).select(groupId);
-          }
-          if (!mounted) return;
-          final name = result.name ?? code;
-          GroupLogStore.add(
-            title: l10n.logJoinedGroup(_myName),
-            sub: l10n.logJoinedByCodeSub(name, code),
-            type: 'join',
-          );
-          KhatwaSuccessFx.show(
-            context,
-            icon: LucideIcons.users,
-            title: l10n.joinedGroup,
-            detail: l10n.logJoinedByCodeDetail(name, code),
-          );
-        } on GroupException catch (error) {
-          if (!mounted) return;
-          KhatwaToast.show(
-            context,
-            title: _joinError(l10n, error.error),
-            type: ToastType.error,
-            icon: LucideIcons.users,
-          );
-        } on Object {
-          if (!mounted) return;
-          KhatwaToast.show(
-            context,
-            title: l10n.errorGeneric,
-            type: ToastType.error,
-          );
-        }
-      }),
+      ),
     );
   }
-
-  /// One clean sentence for a refused join.
-  String _joinError(AppLocalizations l10n, GroupError error) => switch (error) {
-    GroupError.invalidCode => l10n.errorInvalidCode,
-    GroupError.groupFull => l10n.errorGroupFull,
-    GroupError.tooManyGroups => l10n.errorTooManyGroups,
-    GroupError.tooManyAdminGroups => l10n.errorTooManyAdminGroups,
-    _ => l10n.errorGeneric,
-  };
 
   void _openGroup(UiGroup group) {
     Navigator.of(context)
         .push(KhatwaSubRoute<void>(builder: (_) => GroupScreen(group: group)));
-  }
-
-  /// Creates the group the create screen collected, on the server.
-  ///
-  /// The create screen owns its preview and its choices; the screen behind it
-  /// owns the call, so a refusal ends in one honest sentence instead of a
-  /// group that does not exist. The new group becomes the shown one and opens,
-  /// which is what "create a group" means from an empty Today.
-  Future<void> _createFromDraft(UiGroup draft) async {
-    final l10n = AppLocalizations.of(context);
-    final (type, policy) = groupTypeAndPolicy(draft.privacy);
-    try {
-      final created = await ref
-          .read(myGroupsProvider.notifier)
-          .create(
-            name: draft.name,
-            pagesPerDay: draft.pagesPerDay,
-            type: type,
-            joinPolicy: policy,
-          );
-      if (!mounted) return;
-      await ref.read(selectedGroupIdProvider.notifier).select(created.id);
-      if (!mounted) return;
-      // The create route pops itself as soon as this callback returns, so the
-      // group opens on the next frame. A brand-new group has one member — the
-      // caller — and nobody has finished today yet; the card's own call
-      // carries the counts from then on.
-      Future<void>.delayed(Duration.zero, () {
-        if (mounted) {
-          _openGroup(uiGroup(group: created, memberCount: 1, doneCount: 0));
-        }
-      });
-    } on GroupException catch (error) {
-      if (!mounted) return;
-      KhatwaToast.show(
-        context,
-        title: switch (error.error) {
-          GroupError.tooManyAdminGroups => l10n.errorTooManyAdminGroups,
-          GroupError.tooManyGroups => l10n.errorTooManyGroups,
-          _ => l10n.errorGeneric,
-        },
-        type: ToastType.error,
-        icon: LucideIcons.users,
-      );
-    } on Object {
-      if (!mounted) return;
-      KhatwaToast.show(
-        context,
-        title: l10n.errorGeneric,
-        type: ToastType.error,
-      );
-    }
   }
 
   @override
@@ -848,8 +738,15 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
                             // created on the server first, then
                             // opened once the create route has
                             // popped itself.
-                            onCreated: (draft) =>
-                                unawaited(_createFromDraft(draft)),
+                            onCreated: (group) {
+                              // CreateGroupScreen owns the server create —
+                              // its button waits for the answer — so open the
+                              // new group on the next frame, after the create
+                              // route has popped itself.
+                              Future<void>.delayed(Duration.zero, () {
+                                if (mounted) _openGroup(group);
+                              });
+                            },
                           ),
                         ),
                       );
@@ -4261,21 +4158,99 @@ class _GroupRowState extends State<_GroupRow> {
 /// Empty state (no groups yet): gradient card with the dashed
 /// ring art, gold create button and two soft buttons.
 /// Join-by-code sheet: 6-digit code field + join button.
-class _JoinByCodeSheet extends StatefulWidget {
+class _JoinByCodeSheet extends ConsumerStatefulWidget {
   const _JoinByCodeSheet();
 
   @override
-  State<_JoinByCodeSheet> createState() => _JoinByCodeSheetState();
+  ConsumerState<_JoinByCodeSheet> createState() => _JoinByCodeSheetState();
 }
 
-class _JoinByCodeSheetState extends State<_JoinByCodeSheet> {
+class _JoinByCodeSheetState extends ConsumerState<_JoinByCodeSheet> {
+  /// Localizations for this sheet's methods (build declares its own `l10n`,
+  /// which shadows this getter).
+  AppLocalizations get l10n => AppLocalizations.of(context);
   final TextEditingController _codeController = TextEditingController();
   bool _invalid = false;
+
+  /// The join is with the server: the button counts, so it cannot be pressed
+  /// twice.
+  bool _busy = false;
+
+  /// The server's refusal, in one clean sentence inside the sheet.
+  String? _error;
 
   @override
   void dispose() {
     _codeController.dispose();
     super.dispose();
+  }
+
+  /// Joins with the typed code. The sheet stays open on a refusal, so the code
+  /// is never lost and the user can fix it.
+  Future<void> _submit() async {
+    if (_busy) return;
+    final code = _codeController.text.trim();
+    if (code.length != AppConstants.inviteCodeLength) {
+      setState(() => _invalid = true);
+      return;
+    }
+    // Already in it? Say so instead of asking the server to join twice.
+    final normalized = code.toUpperCase();
+    final mine = ref.read(myGroupsProvider).value ?? const [];
+    for (final group in mine) {
+      if (group.inviteCode.toUpperCase() != normalized) continue;
+      // HTML `addJoinedGroup`: error toast, users icon.
+      KhatwaToast.show(
+        context,
+        title: l10n.alreadyMember,
+        detail: l10n.alreadyMemberDetail(group.name),
+        type: ToastType.error,
+        icon: LucideIcons.users,
+      );
+      return;
+    }
+    setState(() {
+      _invalid = false;
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final result = await ref.read(myGroupsProvider.notifier).join(code);
+      if (!mounted) return;
+      if (result.pending) {
+        // Known seam: the code opened a request, not a membership.
+        KhatwaToast.show(
+          context,
+          title: l10n.groupJoinTitle,
+          detail: l10n.privacyByApprovalTitle,
+          icon: LucideIcons.clock,
+        );
+      } else if (result.groupId != null) {
+        await ref
+            .read(selectedGroupIdProvider.notifier)
+            .select(result.groupId!);
+        if (!mounted) return;
+        KhatwaSuccessFx.show(
+          context,
+          icon: LucideIcons.users,
+          title: l10n.joinedGroup,
+          detail: l10n.logJoinedByCodeDetail(result.name ?? code, code),
+        );
+      }
+      Navigator.of(context).pop();
+    } on GroupException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = _joinError(l10n, error.error);
+      });
+    } on Object {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = l10n.errorGeneric;
+      });
+    }
   }
 
   @override
@@ -4322,6 +4297,15 @@ class _JoinByCodeSheetState extends State<_JoinByCodeSheet> {
               child: TextField(
                 controller: _codeController,
                 keyboardType: TextInputType.number,
+                // Typing again clears the last refusal.
+                onChanged: (_) {
+                  if (_invalid || _error != null) {
+                    setState(() {
+                      _invalid = false;
+                      _error = null;
+                    });
+                  }
+                },
                 maxLength: AppConstants.inviteCodeLength,
                 inputFormatters: <TextInputFormatter>[
                   FilteringTextInputFormatter.digitsOnly,
@@ -4349,10 +4333,10 @@ class _JoinByCodeSheetState extends State<_JoinByCodeSheet> {
               ),
             ),
           ),
-          if (_invalid) ...<Widget>[
+          if (_invalid || _error != null) ...<Widget>[
             const SizedBox(height: 8),
             Text(
-              l10n.errorTitle,
+              _invalid ? l10n.errorTitle : _error!,
               textAlign: TextAlign.center,
               style: const TextStyle(color: KhatwaColors.danger),
             ),
@@ -4363,21 +4347,18 @@ class _JoinByCodeSheetState extends State<_JoinByCodeSheet> {
           SizedBox(
             height: 54,
             child: ElevatedButton(
-              onPressed: () {
-                // Returns the entered code so the parent can guard
-                // already-joined groups and actually add the group.
-                if (_codeController.text.length ==
-                    AppConstants.inviteCodeLength) {
-                  Navigator.of(context).pop(_codeController.text.trim());
-                } else {
-                  setState(() => _invalid = true);
-                }
-              },
+              onPressed: _busy ? null : () => unawaited(_submit()),
               style: ElevatedButton.styleFrom(
                 backgroundColor: isDark
                     ? KhatwaColors.emeraldDark
                     : KhatwaColors.emerald,
                 foregroundColor: isDark
+                    ? const Color(0xFF07332B)
+                    : Colors.white,
+                disabledBackgroundColor:
+                    (isDark ? KhatwaColors.emeraldDark : KhatwaColors.emerald)
+                        .withValues(alpha: 0.6),
+                disabledForegroundColor: isDark
                     ? const Color(0xFF07332B)
                     : Colors.white,
                 elevation: 0,
@@ -4390,7 +4371,21 @@ class _JoinByCodeSheetState extends State<_JoinByCodeSheet> {
                   fontFamily: AppTheme.fontFamily,
                 ),
               ),
-              child: Text(l10n.join),
+              child: _busy
+                  ? Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: <Widget>[
+                        KhatwaSpinner(
+                          size: 16,
+                          color: isDark
+                              ? const Color(0xFF07332B)
+                              : Colors.white,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(l10n.joining),
+                      ],
+                    )
+                  : Text(l10n.join),
             ),
           ),
         ],

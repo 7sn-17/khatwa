@@ -297,6 +297,16 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
   that one window cannot be closed by tapping away — while every other window
   can. Light mode takes a lighter dim than dark (`0x5905140F` vs `0x9905140F`) so
   it never reads as a black screen.
+- **Every action that waits for the server disables its control and shows
+  progress** — nothing is celebrated, closed or claimed before the answer
+  arrives. The button (or the card's pill) goes dead, shows `KhatwaSpinner`
+  (`khatwa_widgets.dart`) with the action's own wording — «جارٍ الإنشاء…»,
+  «جارٍ الانضمام…» — and a second tap cannot resend it. A success is the only
+  thing that then animates; a refusal re-enables the control and says **one
+  clean sentence in place**, keeping what the user typed (the sheet stays open,
+  the form keeps its values). The one deliberate exception is finishing the
+  wird, which is queued offline on purpose (PRD §15.4) and shows its «سيُزامَن»
+  state instead of blocking on the network.
 - **Future features:** a screen that does not exist yet must not be reachable.
   Add its row/button anyway, styled, behind a `FeatureFlags` switch that is
   **off** by default (see `statistics`, `privacy`, `shareApp`, `bidding`,

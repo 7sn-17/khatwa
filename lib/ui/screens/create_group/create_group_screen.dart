@@ -1,10 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khatwa/core/constants/app_constants.dart';
+import 'package:khatwa/core/errors/group_exception.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
-import 'package:khatwa/ui/placeholder/placeholder_data.dart';
+import 'package:khatwa/logic/providers/group_provider.dart';
+import 'package:khatwa/ui/models/ui_mappers.dart';
+import 'package:khatwa/ui/models/ui_models.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -151,7 +155,7 @@ const Color _darkOnPri = Color(0xFF07332B);
 /// have no key yet — the arb file is shared and was not edited —
 /// so their exact prototype wording is inlined here and marked
 /// `l10n:`; the full list of keys to add is in the final report.
-class CreateGroupScreen extends StatefulWidget {
+class CreateGroupScreen extends ConsumerStatefulWidget {
   const CreateGroupScreen({
     super.key,
     required this.onCreated,
@@ -172,7 +176,7 @@ class CreateGroupScreen extends StatefulWidget {
   State<CreateGroupScreen> createState() => _CreateGroupScreenState();
 }
 
-class _CreateGroupScreenState extends State<CreateGroupScreen> {
+class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
   final TextEditingController _nameController = TextEditingController();
   final FocusNode _nameFocus = FocusNode();
 
@@ -190,6 +194,12 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
 
   /// The create success overlay (HTML `.fx`) is showing.
   bool _showFx = false;
+
+  /// The server is creating the group: the button is disabled and counting.
+  bool _creating = false;
+
+  /// The server's refusal, shown under the button in one clean sentence.
+  String? _error;
 
   _PrivacyOption _selectedPrivacy(AppLocalizations l10n) =>
       _privacyOptions(l10n).firstWhere((o) => o.choice == _privacy);
@@ -249,32 +259,83 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
     _PrivacyChoice.approval => GroupPrivacy.privateByApproval,
   };
 
-  void _create(AppLocalizations l10n) {
-    if (_showFx) return;
+  /// Creates the group on the server, then celebrates.
+  ///
+  /// The button is disabled and shows «جارٍ الإنشاء…» for the whole round trip,
+  /// so a second tap cannot create a second group, and the success popup is
+  /// shown **only after** the server answered: a refused create (three groups
+  /// as admin, a bad name) says its one clean sentence under the button and
+  /// leaves the form exactly as it was filled. The popup is the HTML's
+  /// `showFx({…, ms: 2000})`; the screen pops itself after it and the caller
+  /// opens the group it receives.
+  Future<void> _create(AppLocalizations l10n) async {
+    if (_creating || _showFx) return;
     final name = _nameController.text.trim();
     if (name.isEmpty) {
       setState(() => _showNameError = true);
       _nameFocus.requestFocus();
       return;
     }
-    final group = UiGroup(
-      id: DateTime.now().millisecondsSinceEpoch.toString(),
-      name: name,
-      memberCount: 1,
-      pagesPerDay: _pages,
-      privacy: _groupPrivacy,
-      iconName: _iconName,
-      color: _cover.$1,
-      colorEnd: _cover.$2,
-      pictureUrl: _pictureUrl,
-    );
-    setState(() => _showFx = true);
-    // HTML `showFx({…, ms: 2000})`, then the group opens.
-    Future<void>.delayed(const Duration(milliseconds: 2000), () {
+    final (type, joinPolicy) = groupTypeAndPolicy(_groupPrivacy);
+    setState(() {
+      _creating = true;
+      _error = null;
+    });
+    try {
+      final created = await ref
+          .read(myGroupsProvider.notifier)
+          .create(
+            name: name,
+            pagesPerDay: _pages,
+            type: type,
+            joinPolicy: joinPolicy,
+          );
+      if (!mounted) return;
+      // The group is real now: its id, its invite code and its pages come from
+      // the server. The icon, colour and picture are the ones chosen here —
+      // kept for this session because a group row does not store them yet (that
+      // is the rest of the Create Group task); the counts are the server's
+      // truth for a group created a second ago: one member, nobody finished.
+      final mapped = uiGroup(group: created, memberCount: 1, doneCount: 0);
+      final group = UiGroup(
+        id: mapped.id,
+        name: mapped.name,
+        memberCount: 1,
+        pagesPerDay: mapped.pagesPerDay,
+        privacy: _groupPrivacy,
+        iconName: _iconName,
+        color: _cover.$1,
+        colorEnd: _cover.$2,
+        inviteCode: mapped.inviteCode,
+        currentPage: mapped.currentPage,
+        pictureUrl: _pictureUrl,
+      );
+      setState(() {
+        _creating = false;
+        _showFx = true;
+      });
+      await Future<void>.delayed(const Duration(milliseconds: 2000));
       if (!mounted) return;
       widget.onCreated(group);
       Navigator.of(context).maybePop();
-    });
+    } on GroupException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _creating = false;
+        _error = switch (error.error) {
+          GroupError.tooManyAdminGroups => l10n.errorTooManyAdminGroups,
+          GroupError.tooManyGroups => l10n.errorTooManyGroups,
+          GroupError.invalidName => l10n.groupNameRequired,
+          _ => l10n.errorGeneric,
+        };
+      });
+    } on Object {
+      if (!mounted) return;
+      setState(() {
+        _creating = false;
+        _error = l10n.errorGeneric;
+      });
+    }
   }
 
   @override
@@ -391,20 +452,28 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
                         clipBehavior: Clip.antiAlias,
                         child: InkWell(
                           key: const ValueKey<String>('create-confirm'),
-                          onTap: _showFx ? null : () => _create(l10n),
+                          onTap: (_creating || _showFx)
+                              ? null
+                              : () => unawaited(_create(l10n)),
                           child: SizedBox(
                             height: 58,
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: <Widget>[
-                                Icon(
-                                  LucideIcons.users,
-                                  size: 20,
-                                  color: isDark ? _darkOnPri : Colors.white,
-                                ),
+                                if (_creating)
+                                  KhatwaSpinner(
+                                    size: 18,
+                                    color: isDark ? _darkOnPri : Colors.white,
+                                  )
+                                else
+                                  Icon(
+                                    LucideIcons.users,
+                                    size: 20,
+                                    color: isDark ? _darkOnPri : Colors.white,
+                                  ),
                                 const SizedBox(width: 7),
                                 Text(
-                                  l10n.createGroup,
+                                  _creating ? l10n.creating : l10n.createGroup,
                                   style: TextStyle(
                                     fontSize: 16,
                                     fontWeight: FontWeight.w700,
@@ -418,6 +487,20 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
                         ),
                       ),
                     ),
+                    if (_error != null)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(8, 10, 8, 0),
+                        child: Text(
+                          _error!,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            height: 1.8,
+                            color: KhatwaColors.danger,
+                            fontFamily: AppTheme.fontFamily,
+                          ),
+                        ),
+                      ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(8, 12, 8, 0),
                       child: Text(

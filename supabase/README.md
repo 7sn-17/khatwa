@@ -112,10 +112,10 @@ It reads `public_groups_list`, which Phase 5 already defined and nothing used.
   re-derive a rule it does not own. The prototype's list was static seed data
   and had no "already a member" state; a real one needs it, because showing
   «انضم» on a group you are in is a lie. So the same pill carries the real
-  state: «انضم» (tap joins through `join_public_group`), «عضو» (tap opens the
-  real group screen), and a muted «انضم» for a group that is already full —
-  where the tap says the server's own sentence instead of sending a request
-  that is certain to be refused.
+  state: «انضم» (tap joins through `join_public_group`, and the pill counts
+  while the server answers), «عضو» (tap opens the real group screen), and
+  «ممتلئة» for a group that is already full — where the tap says the server's
+  own sentence instead of sending a request that is certain to be refused.
 - **Joining is a real server call** from both places that offer it (the Groups
   tab and Today's empty state), through `MyGroups.joinPublic` / `join`, and the
   created/joined group becomes the shown one. A join invalidates the discovery

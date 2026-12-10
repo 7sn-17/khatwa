@@ -53,6 +53,42 @@ class _KhatwaPressScaleState extends State<KhatwaPressScale> {
   }
 }
 
+/// The small spinner a control shows while it waits for the server.
+///
+/// One widget on purpose: every action that must wait for the server disables
+/// its control and shows this in place of its icon (or pill label), so a press
+/// can never be sent twice and the user is never left guessing whether the tap
+/// registered. A success is the only thing that then animates; a refusal
+/// re-enables the control and says one clean sentence.
+class KhatwaSpinner extends StatelessWidget {
+  const KhatwaSpinner({
+    super.key,
+    required this.color,
+    this.size = 16,
+    this.strokeWidth = 2,
+  });
+
+  /// The ring's colour (matches the ink it replaces).
+  final Color color;
+
+  /// The square the ring fills.
+  final double size;
+
+  /// Ring thickness.
+  final double strokeWidth;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: size,
+    height: size,
+    child: CircularProgressIndicator(
+      strokeWidth: strokeWidth,
+      color: color,
+      strokeCap: StrokeCap.round,
+    ),
+  );
+}
+
 /// Gold primary button (e.g. "أنهيت وردي").
 class KhatwaGoldButton extends StatelessWidget {
   const KhatwaGoldButton({

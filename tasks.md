@@ -172,19 +172,25 @@ releases (the 1.2.0+27 baseline, now 1.2.2+29). Stage B starts below.
   > returns an invite code. `is_member` and `is_full` come from the server, so
   > the card carries a truth the prototype's static list could not: «انضم» joins
   > through `join_public_group`, «عضو» opens the real group screen, and a full
-  > group's muted pill answers with the server's own sentence instead of sending
-  > a request that is certain to be refused. Nothing is invented — the pill says
-  > what is actually true about this group and this caller.
+  > group's pill says «ممتلئة» — the tap then answers with the server's own
+  > sentence instead of sending a request that is certain to be refused. Nothing
+  > is invented — the pill says what is actually true about this group and this
+  > caller.
   >
   > Join-by-code is the real flow (`join_group_by_code`), including the
   > «بانتظار موافقة المشرف» state for a group that needs approval, and the group
   > just joined becomes the shown one so Today follows. **Create is real too:**
-  > the create screen collects name / pages / privacy and the screen behind it
-  > performs `MyGroups.create` with the type and join policy those three chips
-  > map to, so no screen fabricates a group locally any more (Today's empty
-  > state was fixed the same way). The create screen's own polish — preview,
-  > picture/icon choice, showing the real 6-digit code, and moving its success
-  > popup behind the server's answer — stays on the Create Group task below.
+  > the create screen now performs `MyGroups.create` itself, with the type and
+  > join policy those three privacy chips mean, so no screen fabricates a group
+  > locally any more (Today's empty state was fixed the same way).
+  >
+  > **Nothing claims the server's answer before it arrives.** The create button
+  > disables and reads «جارٍ الإنشاء…» for the whole round trip and its success
+  > popup comes only after the group really exists; both join-by-code sheets own
+  > their call, wait on the button and keep the typed code on a refusal; a public
+  > join shows a counting pill on the card it belongs to; and a full group's pill
+  > says «ممتلئة» rather than a muted «انضم» that would claim you can join. The
+  > rule is in `AGENTS.md` (design system → server waits).
   >
   > The tab no longer imports `placeholder_data.dart`: its demo store, its demo
   > log writes and its fake groups are gone. Search filters the page that was
@@ -202,12 +208,15 @@ releases (the 1.2.0+27 baseline, now 1.2.2+29). Stage B starts below.
 - [ ] Wire the Group screen (Wird / Members / Ranking tabs): group day view (`group_day_view`, cache-first, 2-second coalesced refresh after Realtime events), member list with real completion state / points / streak, member detail sheet, khatmah progress ring + Juz bar.
 - [ ] Wire the empty state (user in no group): create / join / discover actions work; general ranking is still visible.
 - [ ] Wire Create Group: live preview, picture/icon choice, the three privacy options (public / private by code / private by admin approval), pages per day (free number + quick options 1, 2, 5, 10, half Juz, Juz), 6-digit invite code.
-  > **Status 2026-12-10:** the server create already runs end-to-end from both
-  > entry points (see the Groups-tab box above) — `MyGroups.create` with the
-  > right type and join policy, and a real group opens afterwards. What is left
-  > here is the screen itself: the live preview bound to the real choices, the
-  > picture upload, and — the one honesty gap — showing its success popup only
-  > *after* the server has answered, so a refused create never celebrates first.
+  > **Status 2026-12-10:** the create runs end-to-end inside the screen now — it
+  > waits on its own button («جارٍ الإنشاء…»), calls the server with the right
+  > type and join policy, shows its success popup only after the group exists,
+  > and hands the real group (id and invite code) to the caller. What is left
+  > here is the screen's material half: the live preview bound to the real
+  > choices, **persisting the icon / colour / picture** (a group row has no such
+  > columns yet, so the chosen look is kept for the session only — today it is
+  > the one thing that does not survive a restart), and showing the generated
+  > 6-digit code in the success popup.
 - [ ] Wire Admin Group Settings (admin only): general settings (name, picture, pages per day — applies from the next day), privacy, members management, supervision (delete group with confirmation; members notified; read pages preserved in personal records).
 - [ ] Wire Group Log bottom sheet: real events (join, leave, removal, name/pages/privacy change, code regeneration, admin transfer, freeze used, streak broken, bidding) with date/time and actor; search, type filter, grouping by day, "load more".
 - [ ] Wire Profile / Settings: real profile from Google login (editable name, picture, persistent after logout/login), day/night switch, Statistics (pages read, streak, bar chart, 28-day heatmap, badges), account deletion (admin transferred first if admin).

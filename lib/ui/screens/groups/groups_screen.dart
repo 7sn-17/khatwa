@@ -78,6 +78,15 @@ Color _pri(bool isDark) =>
 /// dark (HTML: `#groupsAdd` / `.pub-join` dark colour).
 Color _onPri(bool isDark) => isDark ? const Color(0xFF07332B) : Colors.white;
 
+/// One clean sentence for a refused join (by code or public) or create.
+String _joinError(AppLocalizations l10n, GroupError error) => switch (error) {
+  GroupError.invalidCode => l10n.errorInvalidCode,
+  GroupError.groupFull => l10n.errorGroupFull,
+  GroupError.tooManyGroups => l10n.errorTooManyGroups,
+  GroupError.tooManyAdminGroups => l10n.errorTooManyAdminGroups,
+  _ => l10n.errorGeneric,
+};
+
 class _GroupsScreenState extends ConsumerState<GroupsScreen> {
   /// Localizations for this screen's methods (build methods
   /// declare their own local `l10n`, which shadows this getter).
@@ -114,6 +123,7 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
       return;
     }
     if (!_joining.add(group.id)) return;
+    setState(() {});
     try {
       final joined = await ref
           .read(myGroupsProvider.notifier)
@@ -143,18 +153,9 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
         type: ToastType.error,
       );
     } finally {
-      _joining.remove(group.id);
+      if (mounted) setState(() => _joining.remove(group.id));
     }
   }
-
-  /// One clean sentence for a refused join or create.
-  String _joinError(AppLocalizations l10n, GroupError error) => switch (error) {
-    GroupError.invalidCode => l10n.errorInvalidCode,
-    GroupError.groupFull => l10n.errorGroupFull,
-    GroupError.tooManyGroups => l10n.errorTooManyGroups,
-    GroupError.tooManyAdminGroups => l10n.errorTooManyAdminGroups,
-    _ => l10n.errorGeneric,
-  };
 
   /// Opens the real group screen for a row the caller belongs to.
   ///
@@ -195,12 +196,8 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
       // Offline: the group still opens with the figures the list had.
     }
     if (!mounted) return;
-    await Navigator.of(context).push(
-      KhatwaSubRoute<void>(
-        builder: (_) => GroupScreen(
-          group: uiGroup(group: group, memberCount: members, doneCount: done),
-        ),
-      ),
+    _pushGroupScreen(
+      uiGroup(group: group, memberCount: members, doneCount: done),
     );
   }
 
@@ -212,8 +209,10 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
     // sheet and default scrim, unchanged.
     final scheme = Theme.of(context).colorScheme;
     final isDark = scheme.brightness == Brightness.dark;
+    // The sheet owns the join: it keeps the typed code, shows the wait where
+    // the code was typed, and only closes on a real join.
     unawaited(
-      showKhatwaModalBottomSheet<String>(
+      showKhatwaModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
         barrierColor: isDark ? const Color(0x8C05140F) : null,
@@ -224,66 +223,7 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
           borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
         ),
         builder: (context) => const _JoinByCodeSheet(),
-      ).then((code) async {
-        if (code == null || code.isEmpty || !mounted) return;
-        final l10n = AppLocalizations.of(context);
-        final normalized = code.trim().toUpperCase();
-        // Already in it? Say so instead of asking the server to join twice.
-        final mine = ref.read(myGroupsProvider).value ?? const [];
-        for (final group in mine) {
-          if (group.inviteCode.toUpperCase() != normalized) continue;
-          // HTML `addJoinedGroup`: error toast, users icon.
-          KhatwaToast.show(
-            context,
-            title: l10n.alreadyMember,
-            detail: l10n.alreadyMemberDetail(group.name),
-            type: ToastType.error,
-            icon: LucideIcons.users,
-          );
-          return;
-        }
-        try {
-          final result = await ref.read(myGroupsProvider.notifier).join(code);
-          if (!mounted) return;
-          if (result.pending) {
-            // Known seam: the code opened a request, not a membership.
-            KhatwaToast.show(
-              context,
-              title: l10n.groupJoinTitle,
-              detail: l10n.privacyByApprovalTitle,
-              icon: LucideIcons.clock,
-            );
-            return;
-          }
-          final groupId = result.groupId;
-          if (groupId != null) {
-            await ref.read(selectedGroupIdProvider.notifier).select(groupId);
-          }
-          if (!mounted) return;
-          final name = result.name ?? code;
-          KhatwaSuccessFx.show(
-            context,
-            icon: LucideIcons.users,
-            title: l10n.joinedGroup,
-            detail: l10n.logJoinedByCodeDetail(name, code),
-          );
-        } on GroupException catch (error) {
-          if (!mounted) return;
-          KhatwaToast.show(
-            context,
-            title: _joinError(l10n, error.error),
-            type: ToastType.error,
-            icon: LucideIcons.users,
-          );
-        } on Object {
-          if (!mounted) return;
-          KhatwaToast.show(
-            context,
-            title: l10n.errorGeneric,
-            type: ToastType.error,
-          );
-        }
-      }),
+      ),
     );
   }
 
@@ -291,56 +231,23 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
     Navigator.of(context).push(
       KhatwaSubRoute<void>(
         builder: (_) => CreateGroupScreen(
-          // DOUBLE-POP FIX: CreateGroupScreen already pops itself after
-          // onCreated, so this callback must NOT pop again — the old pop()
-          // here popped the Groups tab underneath. The group is created on the
-          // server first, then opened once the create route has popped.
-          onCreated: (draft) => unawaited(_createFrom(draft)),
+          // The screen creates the group on the server — its own button waits
+          // for the answer — and then pops itself. Opening the group here must
+          // therefore wait a frame, or the pop would take the group screen with
+          // it. It hands back the real group it created.
+          onCreated: (group) {
+            Future<void>.delayed(Duration.zero, () {
+              if (mounted) _pushGroupScreen(group);
+            });
+          },
         ),
       ),
     );
   }
 
-  /// Creates the group the create screen collected, on the server.
-  ///
-  /// The screen owns the preview and the choices; the host owns the call, so
-  /// the widget stays a plain widget. Its success popup is shown before this
-  /// runs (a create-screen detail that moves behind the server answer with the
-  /// rest of that screen's wiring), so a refusal still ends in one honest
-  /// sentence instead of a group that does not exist.
-  Future<void> _createFrom(UiGroup draft) async {
-    final l10n = AppLocalizations.of(context);
-    final (type, policy) = groupTypeAndPolicy(draft.privacy);
-    try {
-      final group = await ref
-          .read(myGroupsProvider.notifier)
-          .create(
-            name: draft.name,
-            pagesPerDay: draft.pagesPerDay,
-            type: type,
-            joinPolicy: policy,
-          );
-      if (!mounted) return;
-      // A group that was just created has exactly one member — the caller —
-      // and nobody has finished today yet; the list's next refresh carries the
-      // real counts.
-      await _openGroup(group.id, memberCount: 1);
-    } on GroupException catch (error) {
-      if (!mounted) return;
-      KhatwaToast.show(
-        context,
-        title: _joinError(l10n, error.error),
-        type: ToastType.error,
-        icon: LucideIcons.users,
-      );
-    } on Object {
-      if (!mounted) return;
-      KhatwaToast.show(
-        context,
-        title: l10n.errorGeneric,
-        type: ToastType.error,
-      );
-    }
+  void _pushGroupScreen(UiGroup group) {
+    Navigator.of(context)
+        .push(KhatwaSubRoute<void>(builder: (_) => GroupScreen(group: group)));
   }
 
   /// The area under the search box: the page's cards, or one muted note that
@@ -407,6 +314,7 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
             delay: Duration(milliseconds: 50 * i),
             child: _PublicGroupCard(
               group: visible[i],
+              joining: _joining.contains(visible[i].id),
               onTap: () => unawaited(
                 visible[i].isMember
                     ? _openGroup(
@@ -665,10 +573,18 @@ class _HeaderIconButtonState extends State<_HeaderIconButton> {
 /// 0.99 and its background fades to soft, 130/150ms, plus the
 /// native InkWell ripple.
 class _PublicGroupCard extends StatefulWidget {
-  const _PublicGroupCard({required this.group, required this.onTap});
+  const _PublicGroupCard({
+    required this.group,
+    required this.onTap,
+    this.joining = false,
+  });
 
   final UiPublicGroup group;
   final VoidCallback onTap;
+
+  /// The join for this card is with the server: the pill counts instead of
+  /// offering the action again.
+  final bool joining;
 
   @override
   State<_PublicGroupCard> createState() => _PublicGroupCardState();
@@ -765,7 +681,11 @@ class _PublicGroupCardState extends State<_PublicGroupCard> {
                     ),
                   ),
                   const SizedBox(width: 14),
-                  _JoinPill(member: group.isMember, full: group.isFull),
+                  _JoinPill(
+                    member: group.isMember,
+                    full: group.isFull,
+                    joining: widget.joining,
+                  ),
                 ],
               ),
             ),
@@ -777,14 +697,22 @@ class _PublicGroupCardState extends State<_PublicGroupCard> {
 }
 
 /// The card's pill: «انضم» for a group the caller can join, «عضو» for one they
-/// already belong to (its card opens the group), and a muted «انضم» for a full
-/// group the server would refuse. Same shape and place as the prototype's
+/// already belong to (its card opens the group), and «ممتلئة» for a group that
+/// is already at its ten members. Same shape and place as the prototype's
 /// pill — only the state changes, because the prototype's list was static.
+///
+/// While the join is with the server the pill counts, so the card cannot be
+/// pressed twice and the user sees that the press registered.
 class _JoinPill extends StatelessWidget {
-  const _JoinPill({required this.member, required this.full});
+  const _JoinPill({
+    required this.member,
+    required this.full,
+    required this.joining,
+  });
 
   final bool member;
   final bool full;
+  final bool joining;
 
   @override
   Widget build(BuildContext context) {
@@ -795,21 +723,28 @@ class _JoinPill extends StatelessWidget {
     final (label, background, foreground) = member
         ? (l10n.groupRoleMember, soft, _pri(isDark))
         : full
-        ? (l10n.join, soft, muted)
+        ? (l10n.groupFull, soft, muted)
         : (l10n.join, _pri(isDark), _onPri(isDark));
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
       decoration: BoxDecoration(
-        color: background,
+        color: joining ? soft : background,
         borderRadius: BorderRadius.circular(999),
       ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: foreground,
-          fontWeight: FontWeight.w700,
-          fontSize: 13.5,
-          fontFamily: AppTheme.fontFamily,
+      child: SizedBox(
+        height: 19,
+        child: Center(
+          child: joining
+              ? KhatwaSpinner(size: 16, color: _pri(isDark))
+              : Text(
+                  label,
+                  style: TextStyle(
+                    color: foreground,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13.5,
+                    fontFamily: AppTheme.fontFamily,
+                  ),
+                ),
         ),
       ),
     );
@@ -818,18 +753,25 @@ class _JoinPill extends StatelessWidget {
 
 /// Join-by-code sheet (HTML #joinSheet): grab handle, title, subtitle,
 /// "KHATWA-0000" code field, 54px primary join button.
-class _JoinByCodeSheet extends StatefulWidget {
+///
+/// The sheet owns the join, so the wait happens where the code was typed: the
+/// button disables itself and counts until the server answers, a refusal is one
+/// clean sentence inside the sheet (which stays open with the code still
+/// there), and only a real join closes it and celebrates.
+class _JoinByCodeSheet extends ConsumerStatefulWidget {
   const _JoinByCodeSheet();
 
   @override
-  State<_JoinByCodeSheet> createState() => _JoinByCodeSheetState();
+  ConsumerState<_JoinByCodeSheet> createState() => _JoinByCodeSheetState();
 }
 
-class _JoinByCodeSheetState extends State<_JoinByCodeSheet> {
+class _JoinByCodeSheetState extends ConsumerState<_JoinByCodeSheet> {
   /// Localizations for this screen's methods (build methods
   /// declare their own local `l10n`, which shadows this getter).
   AppLocalizations get l10n => AppLocalizations.of(context);
   final TextEditingController _codeController = TextEditingController();
+  bool _busy = false;
+  String? _error;
 
   @override
   void dispose() {
@@ -837,7 +779,8 @@ class _JoinByCodeSheetState extends State<_JoinByCodeSheet> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
+    if (_busy) return;
     final code = _codeController.text.trim();
     if (code.isEmpty) {
       // HTML: error toast "أدخل كود الدعوة أولاً" with the message
@@ -852,7 +795,62 @@ class _JoinByCodeSheetState extends State<_JoinByCodeSheet> {
       );
       return;
     }
-    Navigator.of(context).pop(code.toUpperCase());
+    // Already in it? Say so instead of asking the server to join twice.
+    final normalized = code.toUpperCase();
+    final mine = ref.read(myGroupsProvider).value ?? const [];
+    for (final group in mine) {
+      if (group.inviteCode.toUpperCase() != normalized) continue;
+      // HTML `addJoinedGroup`: error toast, users icon.
+      KhatwaToast.show(
+        context,
+        title: l10n.alreadyMember,
+        detail: l10n.alreadyMemberDetail(group.name),
+        type: ToastType.error,
+        icon: LucideIcons.users,
+      );
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final result = await ref.read(myGroupsProvider.notifier).join(code);
+      if (!mounted) return;
+      if (result.pending) {
+        // Known seam: the code opened a request, not a membership.
+        KhatwaToast.show(
+          context,
+          title: l10n.groupJoinTitle,
+          detail: l10n.privacyByApprovalTitle,
+          icon: LucideIcons.clock,
+        );
+      } else if (result.groupId != null) {
+        await ref
+            .read(selectedGroupIdProvider.notifier)
+            .select(result.groupId!);
+        if (!mounted) return;
+        KhatwaSuccessFx.show(
+          context,
+          icon: LucideIcons.users,
+          title: l10n.joinedGroup,
+          detail: l10n.logJoinedByCodeDetail(result.name ?? code, code),
+        );
+      }
+      Navigator.of(context).pop();
+    } on GroupException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = _joinError(l10n, error.error);
+      });
+    } on Object {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = l10n.errorGeneric;
+      });
+    }
   }
 
   @override
@@ -908,6 +906,10 @@ class _JoinByCodeSheetState extends State<_JoinByCodeSheet> {
             const SizedBox(height: 18),
             TextField(
               controller: _codeController,
+              // Typing again clears the server's last refusal.
+              onChanged: (_) {
+                if (_error != null) setState(() => _error = null);
+              },
               // The real code is six digits, so the field takes digits only
               // and caps at that length — the same field Today's join has.
               keyboardType: TextInputType.number,
@@ -961,7 +963,7 @@ class _JoinByCodeSheetState extends State<_JoinByCodeSheet> {
               height: 54,
               child: ElevatedButton(
                 key: const ValueKey<String>('joinByCodeConfirm'),
-                onPressed: _submit,
+                onPressed: _busy ? null : () => unawaited(_submit()),
                 // HTML primary action: emerald --pri, not the generic
                 // gold ElevatedButton theme (that gold belongs to the
                 // "أنهيت وردي" finish button only).
@@ -970,11 +972,36 @@ class _JoinByCodeSheetState extends State<_JoinByCodeSheet> {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: _pri(isDark),
                   foregroundColor: _onPri(isDark),
+                  disabledBackgroundColor: _pri(isDark).withValues(alpha: 0.6),
+                  disabledForegroundColor: _onPri(isDark),
                   elevation: 0,
                 ),
-                child: Text(l10n.join),
+                child: _busy
+                    ? Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: <Widget>[
+                          KhatwaSpinner(size: 16, color: _onPri(isDark)),
+                          const SizedBox(width: 8),
+                          Text(l10n.joining),
+                        ],
+                      )
+                    : Text(l10n.join),
               ),
             ),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
+                child: Text(
+                  _error!,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    height: 1.8,
+                    color: KhatwaColors.danger,
+                    fontFamily: AppTheme.fontFamily,
+                  ),
+                ),
+              ),
           ],
         ),
       ),

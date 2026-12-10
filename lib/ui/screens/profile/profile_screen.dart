@@ -17,6 +17,7 @@ import 'package:khatwa/ui/placeholder/placeholder_data.dart';
 import 'package:khatwa/ui/screens/about/about_screen.dart';
 import 'package:khatwa/ui/screens/statistics/statistics_screen.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
+import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -299,23 +300,23 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     unawaited(ref.read(patchControllerProvider.notifier).checkNow());
   }
 
-  /// Opens the name-edit dialog in Khatwa's own design language (a
-  /// centred rounded card, not the plain Material [AlertDialog]) and
-  /// saves the trimmed, non-empty result through the profile
-  /// controller — no local demo state. Dismissible by the barrier and
-  /// by Cancel. A failed save shows one short, plain sentence.
+  /// Opens the name-edit dialog and saves through the profile controller.
+  ///
+  /// The dialog waits for the server: while it saves, its button is disabled
+  /// and reads «جارٍ الحفظ…», and a refusal is one short sentence inside the
+  /// card with the typed name still there. Nothing is closed or claimed before
+  /// the answer. The name shown before editing is the loaded profile, or the
+  /// Google account while it loads — never a demo value.
   Future<void> _editName() async {
     final l10n = AppLocalizations.of(context);
-    // The name to edit: the loaded profile first, the Google account
-    // while it loads. Never a demo value; never crashes on an error.
     final loadedName = switch (ref.read(profileControllerProvider)) {
       AsyncData(:final value) => value?.displayName,
       _ => null,
     };
     final current = loadedName ?? ref.read(accountUserProvider)?.name ?? '';
-    final controller = TextEditingController(text: current);
+    final rename = ref.read(profileControllerProvider.notifier).rename;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final result = await showGeneralDialog<String>(
+    await showGeneralDialog<void>(
       context: context,
       barrierDismissible: true,
       barrierLabel: l10n.cancel,
@@ -324,151 +325,22 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       // could not be closed by tapping away while every other one could.
       barrierColor: isDark ? const Color(0x9905140F) : const Color(0x5905140F),
       // 200ms is `showGeneralDialog`'s default, so it is not passed.
-      pageBuilder: (context, animation, secondaryAnimation) {
-        final card = isDark ? KhatwaColors.darkCard : KhatwaColors.lightCard;
-        final ink = isDark ? KhatwaColors.darkInk : KhatwaColors.lightInk;
-        final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
-        final soft = isDark ? KhatwaColors.darkSoft : KhatwaColors.lightSoft;
-        final accent = isDark ? KhatwaColors.emeraldDark : KhatwaColors.emerald;
-        return Material(
-          type: MaterialType.transparency,
-          child: Stack(
-            children: <Widget>[
-              Center(
-                child: Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 22),
-                  padding: const EdgeInsets.fromLTRB(22, 24, 22, 20),
-                  decoration: BoxDecoration(
-                    color: card,
-                    borderRadius: BorderRadius.circular(26),
-                    boxShadow: const <BoxShadow>[
-                      BoxShadow(
-                        color: Color(0x6105140F),
-                        blurRadius: 70,
-                        offset: Offset(0, 30),
-                      ),
-                    ],
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      Text(
-                        l10n.edit,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 19,
-                          fontWeight: FontWeight.w700,
-                          color: ink,
-                          fontFamily: AppTheme.fontFamily,
-                          decoration: TextDecoration.none,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      TextField(
-                        controller: controller,
-                        autofocus: true,
-                        textAlign: TextAlign.center,
-                        cursorColor: accent,
-                        textInputAction: TextInputAction.done,
-                        onSubmitted: (value) =>
-                            Navigator.of(context).pop(value.trim()),
-                        style: TextStyle(
-                          fontSize: 15.5,
-                          fontWeight: FontWeight.w600,
-                          color: ink,
-                          fontFamily: AppTheme.fontFamily,
-                        ),
-                        decoration: InputDecoration(
-                          hintText: l10n.displayName,
-                          hintStyle: TextStyle(
-                            color: muted,
-                            fontFamily: AppTheme.fontFamily,
-                          ),
-                          filled: true,
-                          fillColor: soft,
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 14,
-                          ),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(15),
-                            borderSide: BorderSide.none,
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(15),
-                            borderSide: BorderSide.none,
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(15),
-                            borderSide: BorderSide(color: accent, width: 1.5),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 18),
-                      Row(
-                        children: <Widget>[
-                          Expanded(
-                            child: SizedBox(
-                              height: 54,
-                              child: TextButton(
-                                onPressed: () => Navigator.of(context).pop(),
-                                style: TextButton.styleFrom(
-                                  backgroundColor: soft,
-                                  foregroundColor: ink,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(16),
-                                  ),
-                                  textStyle: const TextStyle(
-                                    fontSize: 15.5,
-                                    fontWeight: FontWeight.w700,
-                                    fontFamily: AppTheme.fontFamily,
-                                  ),
-                                ),
-                                child: Text(l10n.cancel),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 9),
-                          Expanded(
-                            child: SizedBox(
-                              height: 54,
-                              child: ElevatedButton(
-                                onPressed: () =>
-                                    Navigator.of(context)
-                                        .pop(controller.text.trim()),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: accent,
-                                  foregroundColor: isDark
-                                      ? const Color(0xFF07332B)
-                                      : Colors.white,
-                                  elevation: 0,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(16),
-                                  ),
-                                  textStyle: const TextStyle(
-                                    fontSize: 15.5,
-                                    fontWeight: FontWeight.w700,
-                                    fontFamily: AppTheme.fontFamily,
-                                  ),
-                                ),
-                                child: Text(l10n.save),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
+      pageBuilder: (context, animation, secondaryAnimation) => _NameEditDialog(
+        initial: current,
+        onSave: (name) async {
+          try {
+            await rename(name);
+            return null;
+          } on Object {
+            // One short, plain sentence — no error details, no codes.
+            return l10n.errorGeneric;
+          }
+        },
+      ),
       transitionBuilder: (context, animation, secondaryAnimation, child) {
         final curved = CurvedAnimation(
           parent: animation,
-          curve: const Cubic(0.3, 1.25, 0.4, 1),
+          curve: const Cubic(0.3, 1.25, 0.4),
         );
         return FadeTransition(
           opacity: curved,
@@ -482,19 +354,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         );
       },
     );
-    controller.dispose();
-    if (result == null || result.isEmpty) return;
-    try {
-      await ref.read(profileControllerProvider.notifier).rename(result);
-    } on Object {
-      if (!mounted) return;
-      // One short, plain sentence — no error details, no codes.
-      KhatwaToast.show(
-        context,
-        title: l10n.errorGeneric,
-        type: ToastType.error,
-      );
-    }
   }
 
   /// Picks a picture from the gallery and uploads it as the avatar.
@@ -1586,6 +1445,237 @@ class _Stars extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// The name-edit card: a centred rounded card in Khatwa's own design language,
+/// not the plain Material [AlertDialog].
+///
+/// It owns the save so the wait happens where the name was typed: the button
+/// disables itself and reads «جارٍ الحفظ…» until the server answers, a refusal
+/// is one short sentence inside the card (which stays open with the typed name,
+/// so nothing the user wrote is lost), and only a saved name closes it.
+class _NameEditDialog extends StatefulWidget {
+  const _NameEditDialog({required this.initial, required this.onSave});
+
+  /// The name to start from — the loaded profile, never a demo value.
+  final String initial;
+
+  /// Saves [name]; answers the one sentence to show on a refusal, or null when
+  /// the server accepted it.
+  final Future<String?> Function(String name) onSave;
+
+  @override
+  State<_NameEditDialog> createState() => _NameEditDialogState();
+}
+
+class _NameEditDialogState extends State<_NameEditDialog> {
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.initial,
+  );
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.addListener(_onChanged);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  /// Typing again clears the last refusal and re-evaluates the save button.
+  void _onChanged() => setState(() => _error = null);
+
+  Future<void> _save() async {
+    if (_saving) return;
+    final name = _controller.text.trim();
+    if (name.isEmpty) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    final error = await widget.onSave(name);
+    if (!mounted) return;
+    if (error == null) {
+      Navigator.of(context).pop();
+      return;
+    }
+    setState(() {
+      _saving = false;
+      _error = error;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final card = isDark ? KhatwaColors.darkCard : KhatwaColors.lightCard;
+    final ink = isDark ? KhatwaColors.darkInk : KhatwaColors.lightInk;
+    final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
+    final soft = isDark ? KhatwaColors.darkSoft : KhatwaColors.lightSoft;
+    final accent = isDark ? KhatwaColors.emeraldDark : KhatwaColors.emerald;
+    final onAccent = isDark ? const Color(0xFF07332B) : Colors.white;
+    final canSave = !_saving && _controller.text.trim().isNotEmpty;
+    return Material(
+      type: MaterialType.transparency,
+      child: Center(
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 22),
+          padding: const EdgeInsets.fromLTRB(22, 24, 22, 20),
+          decoration: BoxDecoration(
+            color: card,
+            borderRadius: BorderRadius.circular(26),
+            boxShadow: const <BoxShadow>[
+              BoxShadow(
+                color: Color(0x6105140F),
+                blurRadius: 70,
+                offset: Offset(0, 30),
+              ),
+            ],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Text(
+                l10n.edit,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w700,
+                  color: ink,
+                  fontFamily: AppTheme.fontFamily,
+                  decoration: TextDecoration.none,
+                ),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: _controller,
+                autofocus: true,
+                enabled: !_saving,
+                textAlign: TextAlign.center,
+                cursorColor: accent,
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => unawaited(_save()),
+                style: TextStyle(
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w600,
+                  color: ink,
+                  fontFamily: AppTheme.fontFamily,
+                ),
+                decoration: InputDecoration(
+                  hintText: l10n.displayName,
+                  hintStyle: TextStyle(
+                    color: muted,
+                    fontFamily: AppTheme.fontFamily,
+                  ),
+                  filled: true,
+                  fillColor: soft,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 14,
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(15),
+                    borderSide: BorderSide.none,
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(15),
+                    borderSide: BorderSide.none,
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(15),
+                    borderSide: BorderSide(color: accent, width: 1.5),
+                  ),
+                ),
+              ),
+              if (_error != null) ...<Widget>[
+                const SizedBox(height: 10),
+                Text(
+                  _error!,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    height: 1.7,
+                    color: KhatwaColors.danger,
+                    fontFamily: AppTheme.fontFamily,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 18),
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: SizedBox(
+                      height: 54,
+                      child: TextButton(
+                        onPressed: _saving
+                            ? null
+                            : () => Navigator.of(context).pop(),
+                        style: TextButton.styleFrom(
+                          backgroundColor: soft,
+                          foregroundColor: ink,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          textStyle: const TextStyle(
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w700,
+                            fontFamily: AppTheme.fontFamily,
+                          ),
+                        ),
+                        child: Text(l10n.cancel),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: SizedBox(
+                      height: 54,
+                      child: ElevatedButton(
+                        onPressed: canSave ? () => unawaited(_save()) : null,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: accent,
+                          foregroundColor: onAccent,
+                          disabledBackgroundColor: accent.withValues(
+                            alpha: 0.6,
+                          ),
+                          disabledForegroundColor: onAccent,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          textStyle: const TextStyle(
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w700,
+                            fontFamily: AppTheme.fontFamily,
+                          ),
+                        ),
+                        child: _saving
+                            ? Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: <Widget>[
+                                  KhatwaSpinner(size: 16, color: onAccent),
+                                  const SizedBox(width: 8),
+                                  Text(l10n.saving),
+                                ],
+                              )
+                            : Text(l10n.save),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
