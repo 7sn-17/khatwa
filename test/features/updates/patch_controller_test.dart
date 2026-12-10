@@ -215,11 +215,36 @@ void main() {
     expect(mounted.engine.installs, 0);
   });
 
-  test('cold start checks even when a check just ran', () async {
-    // The bug: a completed check inside the cooldown used to silence OTA.
+  test('a cold start inside the floor skips the check', () async {
+    // A cold start used to re-read the catalog on every single launch. It now
+    // skips a check that ran within coldStartFloor (+ jitter), so an app that
+    // Android kills and reopens all day stops re-fetching on every open.
     final mounted = await mount(
       prefs: <String, Object>{
         PatchController.lastCheckKey: DateTime.now().millisecondsSinceEpoch,
+      },
+    );
+
+    await mounted.container
+        .read(patchControllerProvider.notifier)
+        .checkOnStart();
+
+    expect(
+      mounted.container.read(patchControllerProvider).phase,
+      PatchPhase.idle,
+    );
+    expect(mounted.engine.installs, 0);
+  });
+
+  test('a cold start past the floor checks again, so a hotfix lands', () async {
+    // The original bug this guards: the APK updater's long cooldown must never
+    // silence the OTA channel. The floor is 5 minutes plus at most 179s of
+    // jitter, so ten minutes is unambiguously past it.
+    final mounted = await mount(
+      prefs: <String, Object>{
+        PatchController.lastCheckKey: DateTime.now()
+            .subtract(const Duration(minutes: 10))
+            .millisecondsSinceEpoch,
       },
     );
 
