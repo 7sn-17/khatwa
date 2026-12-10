@@ -206,6 +206,29 @@ releases (the 1.2.0+27 baseline, now 1.2.2+29). Stage B starts below.
   > accounts. See `supabase/README.md` → *the Groups tab discovers real public
   > groups*.
 - [ ] Wire the Group screen (Wird / Members / Ranking tabs): group day view (`group_day_view`, cache-first, 2-second coalesced refresh after Realtime events), member list with real completion state / points / streak, member detail sheet, khatmah progress ring + Juz bar.
+  > **Scoped 2026-12-10 from the live schema (starting now).** The screen is the
+  > last demo-heavy one (6k lines). What the real tables can carry:
+  >
+  > * **Real from today:** the group row (`name`, `invite_code`,
+  >   `current_group_page`, `pages_per_day`, `group_streak`, `admin_id`) for the
+  >   header, the invite/share sheet and the admin gate; the day view
+  >   (`group_day_view` → members with completion, personal streak and role); the
+  >   wird range (`my_today_assignment`); and the khatmah ring — `groups` really
+  >   has `khatmah_number` and `khatmah_started_at` beside `current_group_page`.
+  > * **B.2, so it stays honestly empty rather than demo:** today's points and
+  >   the group ranking (`group_leaderboard` is that task's repository work),
+  >   bids and freezes. The Ranking tab must not show invented rows.
+  > * **A demo store to delete, not port:** `GroupSettingsStore` (the freeze /
+  >   bidding / encourage / ranking kill-switches) has **no columns** behind it —
+  >   `groups` has none. The design handoff says bidding is always visible with no
+  >   toggle, so these switches go and the features are treated as on. Do not
+  >   invent a schema for a toggle the design never asked for.
+  > * Points/streak in the member sheet: the day view's personal streak is real;
+  >   member points are B.2.
+  >
+  > The provider work is already there: `GroupDay` is cache-first and coalesces a
+  > 2-second refresh after a Realtime event, exactly the behaviour this box asks
+  > for, so the screen only has to read it.
 - [ ] Wire the empty state (user in no group): create / join / discover actions work; general ranking is still visible.
 - [ ] Wire Create Group: live preview, picture/icon choice, the three privacy options (public / private by code / private by admin approval), pages per day (free number + quick options 1, 2, 5, 10, half Juz, Juz), 6-digit invite code.
   > **Status 2026-12-10:** the create runs end-to-end inside the screen now — it
