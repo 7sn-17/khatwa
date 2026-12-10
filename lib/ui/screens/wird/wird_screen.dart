@@ -82,7 +82,8 @@ class WirdScreen extends ConsumerStatefulWidget {
 }
 
 class _WirdScreenState extends ConsumerState<WirdScreen> {
-  /// The groups shown last build (the provider list or [initialGroups]).
+  /// The groups shown last build (the provider list, or the screen's
+  /// `initialGroups` override).
   List<UiGroup> _groups = const <UiGroup>[];
 
   /// The wird built last build, for the sheets and the action handlers.
@@ -242,11 +243,7 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
     final queued =
         ref.read(todayWirdProvider(groupId)).value?.pendingSync ?? false;
     if (queued) {
-      KhatwaToast.show(
-        context,
-        title: l10n.wirdPendingSync,
-        type: ToastType.info,
-      );
+      KhatwaToast.show(context, title: l10n.wirdPendingSync);
     }
   }
 
@@ -603,7 +600,6 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
               context,
               title: l10n.groupJoinTitle,
               detail: l10n.privacyByApprovalTitle,
-              type: ToastType.info,
               icon: LucideIcons.clock,
             );
             return;

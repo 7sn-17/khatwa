@@ -110,9 +110,7 @@ UiGroup uiGroup({
     pictureUrl: pictureUrl,
     inviteCode: group.inviteCode,
     currentPage: group.currentGroupPage,
-    khatmahPercent: (group.currentGroupPage / _mushafPages)
-        .clamp(0.0, 1.0)
-        .toDouble(),
+    khatmahPercent: (group.currentGroupPage / _mushafPages).clamp(0.0, 1.0),
   );
 }
 
