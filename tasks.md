@@ -47,8 +47,14 @@
 >   shows the **real** signed-in user — display name, the real Google email
 >   (the fake one is gone) and the Google/uploaded photo through
 >   `KhatwaAvatar` — with a camera badge whose picker uploads through the
->   signed `ImageKitService` to `ProfileController.setAvatar`. Still in
->   progress: real mushaf pages 1–5 in the reader.
+>   signed `ImageKitService` to `ProfileController.setAvatar`. The mushaf reader
+>   now draws the **real page** (it was a blank placeholder): it renders the
+>   page's verses in the matching `QCF_P{page}` font, loaded at runtime with
+>   `FontLoader` for the first 5 bundled pages and cached per process, and falls
+>   back to the existing "font not bundled" placeholder beyond them — never a
+>   system font. The reader chrome lost its gradient scrim and every shadow, and
+>   now adapts its ink to the page (dark on the parchment, light on the dark
+>   page).
 
 ---
 

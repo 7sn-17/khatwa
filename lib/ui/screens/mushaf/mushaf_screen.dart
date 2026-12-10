@@ -1,8 +1,11 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khatwa/core/constants/app_constants.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
+import 'package:khatwa/logic/providers/mushaf_page_provider.dart';
 import 'package:khatwa/ui/placeholder/placeholder_data.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
 import 'package:khatwa/ui/widgets/hero_arc.dart';
@@ -19,9 +22,11 @@ import 'package:material_ui/material_ui.dart';
 /// three quick tools (العلامات / آخر قراءة / صفحة محددة), surah
 /// section with grid/list toggle, search and مكية/مدنية filter,
 /// surah grid cards and list rows. Tapping a surah, a Juz or a
-/// bookmark opens [MushafReaderPage], which is deliberately BLANK:
-/// no Quran text or data at all. The real mushaf is a separate
-/// session.
+/// bookmark opens [MushafReaderPage], which renders the real QCF
+/// page text with that page's own font when the font is bundled:
+/// the dev build ships the first pages, and a page whose font is
+/// missing shows the "not bundled" placeholder instead of ever
+/// falling back to a system font.
 ///
 /// Polishes over the HTML: full 114-surah list (the HTML dummy had
 /// only 9 named surahs), a working مكية/مدنية filter, a clear
@@ -37,6 +42,7 @@ import 'package:material_ui/material_ui.dart';
 class MushafScreen extends StatefulWidget {
   const MushafScreen({super.key, required this.scrollController});
 
+  /// Drives the surah list's scroll position, shared with the shell.
   final ScrollController scrollController;
 
   @override
@@ -61,8 +67,10 @@ class MushafReadingPosition {
 
   static int _page = PlaceholderData.groupA.currentPage;
 
+  /// The 1-based page the reader is on.
   static int get page => _page;
 
+  /// Sets the reading position, clamped to a real page.
   static set page(int value) {
     _page = value.clamp(1, AppConstants.totalMushafPages);
   }
@@ -1855,26 +1863,29 @@ class _SurahList extends StatelessWidget {
   }
 }
 
-/// Blank mushaf reader — full-screen, like the HTML reader.
+/// Full-screen mushaf reader, like the HTML reader.
 ///
-/// No Quran text or data: the real mushaf is a separate session.
-/// The chrome (top bar + bottom navigation) hides itself a few
-/// seconds after opening, like the HTML reader, and comes back on
-/// tap. Pages change with a slide animation; the bookmark button
-/// pops when toggled. "اقرأ الآن" from Today opens this page with
-/// the assigned wird page, and the real pages replace this empty
-/// state later.
-class MushafReaderPage extends StatefulWidget {
+/// Draws the real QCF text of each page with that page's own font
+/// (`QCF_P<page>`, loaded at runtime once and cached). The chrome
+/// (top bar + bottom navigation) hides itself a few seconds after
+/// opening and comes back on tap; pages change with a slide
+/// animation and the bookmark button pops when toggled. "اقرأ
+/// الآن" from Today opens this page with the assigned wird page.
+class MushafReaderPage extends ConsumerStatefulWidget {
   const MushafReaderPage({super.key, required this.page, this.title});
 
+  /// The 1-based page to open.
   final int page;
+
+  /// Optional title shown in the top chrome; derived from the page
+  /// when omitted.
   final String? title;
 
   @override
-  State<MushafReaderPage> createState() => _MushafReaderPageState();
+  ConsumerState<MushafReaderPage> createState() => _MushafReaderPageState();
 }
 
-class _MushafReaderPageState extends State<MushafReaderPage> {
+class _MushafReaderPageState extends ConsumerState<MushafReaderPage> {
   late int _page;
   late String _title;
   bool _chromeVisible = true;
@@ -2001,9 +2012,15 @@ class _MushafReaderPageState extends State<MushafReaderPage> {
     final bookmarked = _savedBookmarks.contains(_page);
     final topPad = MediaQuery.of(context).padding.top;
     final bottomPad = MediaQuery.of(context).padding.bottom;
-    // HTML .reader: blank parchment page, full-screen, no frame:
-    // #fdfbf3 in light, #0b110d in dark. No Quran text or data —
-    // the page itself is BLANK; the title/page live in the chrome.
+    // Chrome ink adapts to the page instead of using a scrim: dark
+    // text/icons on the light parchment (#fdfbf3), light ones on the
+    // dark page (#0b110d). No gradient, no shadow.
+    final onPage = _readerDark
+        ? const Color(0xFFE8EFE9)
+        : const Color(0xFF16241C);
+    final onPageMuted = _readerDark
+        ? const Color(0xFFA9BCAF)
+        : const Color(0xFF5D6E63);
     return KhatwaBackScope(
       child: Scaffold(
         backgroundColor: _readerDark
@@ -2023,8 +2040,9 @@ class _MushafReaderPageState extends State<MushafReaderPage> {
           behavior: HitTestBehavior.opaque,
           child: Stack(
             children: <Widget>[
-              // The blank page — flip animation only.
-              Center(
+              // The real page — QCF text in this page's own font,
+              // flipped in on a page turn.
+              Positioned.fill(
                 child: AnimatedSwitcher(
                   duration: const Duration(milliseconds: 380),
                   switchInCurve: const Cubic(0.16, 1, 0.3, 1),
@@ -2045,30 +2063,25 @@ class _MushafReaderPageState extends State<MushafReaderPage> {
                       ),
                     );
                   },
-                  child: SizedBox(key: ValueKey<int>(_page)),
+                  child: _QcfPageView(
+                    key: ValueKey<int>(_page),
+                    page: _page,
+                    dark: _readerDark,
+                  ),
                 ),
               ),
-              // Top chrome — HTML .reader-chrome.top: gradient overlay,
-              // white text, hidden with opacity 0 + translateY(-12px).
+              // Top chrome — no scrim: the ink follows the page, and
+              // it hides with opacity 0 + translateY(-12px).
               _ReaderChrome(
                 visible: _chromeVisible,
                 top: true,
-                child: Container(
+                child: Padding(
                   padding: EdgeInsets.fromLTRB(18, 16 + topPad, 18, 26),
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: <Color>[
-                        Color.fromRGBO(10, 25, 18, 0.55),
-                        Colors.transparent,
-                      ],
-                    ),
-                  ),
                   child: Row(
                     children: <Widget>[
                       _ChromeButton(
                         icon: LucideIcons.chevronRight,
+                        dark: _readerDark,
                         onPressed: () => Navigator.of(context).pop(),
                       ),
                       const SizedBox(width: 12),
@@ -2081,11 +2094,11 @@ class _MushafReaderPageState extends State<MushafReaderPage> {
                               _title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 16,
                                 height: 1.4,
                                 fontWeight: FontWeight.w700,
-                                color: Colors.white,
+                                color: onPage,
                               ),
                             ),
                             Text(
@@ -2095,7 +2108,7 @@ class _MushafReaderPageState extends State<MushafReaderPage> {
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontSize: 12,
-                                color: Colors.white.withValues(alpha: 0.92),
+                                color: onPageMuted,
                               ),
                             ),
                           ],
@@ -2106,36 +2119,27 @@ class _MushafReaderPageState extends State<MushafReaderPage> {
                         icon: LucideIcons.bookmark,
                         // HTML .chrome-btn.bookmarked: gold fill, dark
                         // text (#3d2c05), bookmark filled at .35.
+                        dark: _readerDark,
                         filledGold: bookmarked,
                         onPressed: _toggleBookmark,
                       ),
                       const SizedBox(width: 10),
                       _ChromeButton(
                         icon: _readerDark ? LucideIcons.moon : LucideIcons.sun,
+                        dark: _readerDark,
                         onPressed: _toggleReaderTheme,
                       ),
                     ],
                   ),
                 ),
               ),
-              // Bottom chrome — HTML .reader-chrome.bottom: gradient
-              // overlay, 50px round nav buttons, page/juz in the
-              // middle, 5px gold progress bar.
+              // Bottom chrome — no scrim: 50px round nav buttons,
+              // page/juz in the middle, 5px gold progress bar.
               _ReaderChrome(
                 visible: _chromeVisible,
                 top: false,
-                child: Container(
+                child: Padding(
                   padding: EdgeInsets.fromLTRB(16, 30, 16, 14 + bottomPad),
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.bottomCenter,
-                      end: Alignment.topCenter,
-                      colors: <Color>[
-                        Color.fromRGBO(10, 25, 18, 0.62),
-                        Colors.transparent,
-                      ],
-                    ),
-                  ),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
@@ -2143,9 +2147,10 @@ class _MushafReaderPageState extends State<MushafReaderPage> {
                         children: <Widget>[
                           _ChromeButton(
                             icon: LucideIcons.chevronRight,
+                            dark: _readerDark,
+                            onPressed: () => _move(-1),
                             size: 50,
                             enabled: _page > 1,
-                            onPressed: () => _move(-1),
                           ),
                           const SizedBox(width: 10),
                           Expanded(
@@ -2159,10 +2164,10 @@ class _MushafReaderPageState extends State<MushafReaderPage> {
                                     _page,
                                     AppConstants.totalMushafPages,
                                   ),
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 15,
                                     fontWeight: FontWeight.w700,
-                                    color: Colors.white,
+                                    color: onPage,
                                   ),
                                 ),
                                 const SizedBox(height: 1),
@@ -2170,7 +2175,7 @@ class _MushafReaderPageState extends State<MushafReaderPage> {
                                   '${l10n.juz} ${_juzOfPage(_page)}',
                                   style: TextStyle(
                                     fontSize: 11.5,
-                                    color: Colors.white.withValues(alpha: 0.9),
+                                    color: onPageMuted,
                                   ),
                                 ),
                               ],
@@ -2179,9 +2184,10 @@ class _MushafReaderPageState extends State<MushafReaderPage> {
                           const SizedBox(width: 10),
                           _ChromeButton(
                             icon: LucideIcons.chevronLeft,
+                            dark: _readerDark,
+                            onPressed: () => _move(1),
                             size: 50,
                             enabled: _page < AppConstants.totalMushafPages,
-                            onPressed: () => _move(1),
                           ),
                         ],
                       ),
@@ -2193,7 +2199,7 @@ class _MushafReaderPageState extends State<MushafReaderPage> {
                           child: Stack(
                             children: <Widget>[
                               Container(
-                                color: Colors.white.withValues(alpha: 0.3),
+                                color: onPageMuted.withValues(alpha: 0.35),
                               ),
                               FractionallySizedBox(
                                 widthFactor:
@@ -2266,6 +2272,170 @@ class _MushafReaderPageState extends State<MushafReaderPage> {
   }
 }
 
+/// The page fonts registered at runtime in this process, so each QCF
+/// page font loads once even as the reader pages back and forth.
+final Set<String> _loadedQcfFamilies = <String>{};
+
+/// The reader's page body: the real QCF text of one mushaf page.
+///
+/// The page font is not declared in the pubspec as a family (only the
+/// `assets/fonts/qcf/` folder is an asset), so it is loaded at runtime
+/// once per page and cached. Until it is ready — or when the page is
+/// not bundled (dev builds ship the first pages only) — the page shows
+/// the "font not bundled" placeholder: mushaf text is never drawn with
+/// a system font.
+class _QcfPageView extends ConsumerStatefulWidget {
+  const _QcfPageView({required this.page, required this.dark, super.key});
+
+  /// The 1-based mushaf page to draw.
+  final int page;
+
+  /// Whether the reader page is in its dark theme.
+  final bool dark;
+
+  @override
+  ConsumerState<_QcfPageView> createState() => _QcfPageViewState();
+}
+
+class _QcfPageViewState extends ConsumerState<_QcfPageView> {
+  late Future<bool> _fontReady;
+
+  @override
+  void initState() {
+    super.initState();
+    _fontReady = _loadFont(widget.page);
+  }
+
+  @override
+  void didUpdateWidget(covariant _QcfPageView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.page != widget.page) {
+      _fontReady = _loadFont(widget.page);
+    }
+  }
+
+  /// The runtime family name of [page]'s QCF font.
+  static String _family(int page) => 'QCF_P$page';
+
+  /// The bundled asset path of [page]'s font (page 1 → `QCF2001.ttf`).
+  static String _asset(int page) =>
+      'assets/fonts/qcf/QCF2${page.toString().padLeft(3, '0')}.ttf';
+
+  /// Registers [page]'s font family once, returning false when the
+  /// font is not bundled in this build.
+  Future<bool> _loadFont(int page) async {
+    final family = _family(page);
+    if (_loadedQcfFamilies.contains(family)) return true;
+    try {
+      final loader = FontLoader(family)..addFont(rootBundle.load(_asset(page)));
+      await loader.load();
+      _loadedQcfFamilies.add(family);
+      return true;
+    } on Object {
+      // The page is not bundled (dev build): report it instead of
+      // ever drawing QCF glyphs with a system font.
+      return false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final page = ref.watch(mushafPageProvider(widget.page));
+    return FutureBuilder<bool>(
+      future: _fontReady,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const SizedBox.shrink();
+        }
+        if (!(snapshot.data ?? false)) {
+          return _PageNotBundled(dark: widget.dark);
+        }
+        return page.when(
+          data: (data) => _pageContent(context, data),
+          loading: () => const SizedBox.shrink(),
+          error: (error, stack) => _PageNotBundled(dark: widget.dark),
+        );
+      },
+    );
+  }
+
+  /// The scrollable QCF text block, plus the Basmala when the page
+  /// opens a surah.
+  Widget _pageContent(BuildContext context, MushafPage page) {
+    final dark = widget.dark;
+    final topPad = MediaQuery.of(context).padding.top;
+    final bottomPad = MediaQuery.of(context).padding.bottom;
+    final ink = dark ? const Color(0xFFE8EFE9) : const Color(0xFF16241C);
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(22, 104 + topPad, 22, 150 + bottomPad),
+      child: Column(
+        children: <Widget>[
+          if (page.showsBasmala)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 20),
+              child: Image.asset(
+                'assets/images/mushaf/basmala.png',
+                height: 54,
+                fit: BoxFit.contain,
+                // The PNG is black: recolor it to the page ink so it
+                // stays visible on the dark page too.
+                color: ink,
+                colorBlendMode: BlendMode.srcIn,
+                errorBuilder: (context, error, stackTrace) =>
+                    const SizedBox.shrink(),
+              ),
+            ),
+          Text(
+            page.verses.map((verse) => verse.qcf).join(' '),
+            textDirection: TextDirection.rtl,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontFamily: _family(page.page),
+              fontSize: 30,
+              height: 1.9,
+              color: ink,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The reader's "page not bundled" placeholder: shown when a page's
+/// QCF font is unavailable (dev builds ship the first pages only), so
+/// mushaf text is never drawn with a system font.
+class _PageNotBundled extends StatelessWidget {
+  const _PageNotBundled({required this.dark});
+
+  /// Whether the reader page is in its dark theme.
+  final bool dark;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final ink = dark ? const Color(0xFFE8EFE9) : const Color(0xFF16241C);
+    final muted = dark ? const Color(0xFFA9BCAF) : const Color(0xFF5D6E63);
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 40),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Icon(LucideIcons.bookOpen, size: 40, color: muted),
+            const SizedBox(height: 14),
+            Text(
+              l10n.mushafFontMissing,
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 14, height: 1.8, color: ink),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Reader chrome wrapper (HTML `.reader-chrome`): fades + slides
 /// out of view when hidden (.3s) and stops intercepting taps
 /// (HTML `pointer-events:none` when hidden).
@@ -2306,13 +2476,16 @@ class _ReaderChrome extends StatelessWidget {
 }
 
 /// Round translucent chrome button (HTML `.chrome-btn`): 44px
-/// (50px in the bottom nav), rgba(255,255,255,.16) fill, white
-/// icon, backdrop blur; disabled at 35% opacity. A bookmarked
-/// button is gold-filled with dark text (HTML `.bookmarked`).
+/// (50px in the bottom nav). The fill is a contrast-appropriate
+/// translucent wash — dark over the light page, white over the dark
+/// page — with no shadow or blur; disabled at 35% opacity. A
+/// bookmarked button is gold-filled with dark text (HTML
+/// `.bookmarked`).
 class _ChromeButton extends StatelessWidget {
   const _ChromeButton({
     required this.icon,
     required this.onPressed,
+    required this.dark,
     this.size = 44,
     this.enabled = true,
     this.filledGold = false,
@@ -2320,6 +2493,10 @@ class _ChromeButton extends StatelessWidget {
 
   final IconData icon;
   final VoidCallback onPressed;
+
+  /// Whether the page behind the button is dark, so the fill and the
+  /// icon stay legible on either the parchment or the dark page.
+  final bool dark;
   final double size;
   final bool enabled;
   final bool filledGold;
@@ -2334,7 +2511,9 @@ class _ChromeButton extends StatelessWidget {
         child: Material(
           color: filledGold
               ? KhatwaColors.gold
-              : Colors.white.withValues(alpha: 0.16),
+              : (dark ? Colors.white : Colors.black).withValues(
+                  alpha: dark ? 0.16 : 0.08,
+                ),
           shape: const CircleBorder(),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -2342,7 +2521,9 @@ class _ChromeButton extends StatelessWidget {
             child: Icon(
               icon,
               size: 22,
-              color: filledGold ? const Color(0xFF3D2C05) : Colors.white,
+              color: filledGold
+                  ? const Color(0xFF3D2C05)
+                  : (dark ? Colors.white : const Color(0xFF16241C)),
             ),
           ),
         ),
