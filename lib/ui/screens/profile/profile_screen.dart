@@ -323,7 +323,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       // an inner scrim swallows the outside tap, which is why this one window
       // could not be closed by tapping away while every other one could.
       barrierColor: isDark ? const Color(0x9905140F) : const Color(0x5905140F),
-      transitionDuration: const Duration(milliseconds: 200),
+      // 200ms is `showGeneralDialog`'s default, so it is not passed.
       pageBuilder: (context, animation, secondaryAnimation) {
         final card = isDark ? KhatwaColors.darkCard : KhatwaColors.lightCard;
         final ink = isDark ? KhatwaColors.darkInk : KhatwaColors.lightInk;
