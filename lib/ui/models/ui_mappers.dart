@@ -468,33 +468,36 @@ UiNotification uiNotification(AppNotification n, AppLocalizations l10n) {
   );
 }
 
+/// One notification tile: the design's light tint and its dark counterpart.
+typedef _NotifTile = ({Color bg, Color fg, Color bgDark, Color fgDark});
+
 /// The design's per-kind tiles: the prototype's light tints, each with a dark
 /// tint that stays readable on a dark card.
-const _emeraldTile = (
+const _NotifTile _emeraldTile = (
   bg: Color(0xFFDCF2E7),
   fg: Color(0xFF0D6B4A),
   bgDark: KhatwaColors.darkSoft,
   fgDark: KhatwaColors.emeraldDark,
 );
-const _goldTile = (
+const _NotifTile _goldTile = (
   bg: KhatwaColors.goldSoft,
   fg: KhatwaColors.goldText,
   bgDark: KhatwaColors.goldSoftDark,
   fgDark: KhatwaColors.goldTextDark,
 );
-const _warmTile = (
+const _NotifTile _warmTile = (
   bg: Color(0xFFFDEEE2),
   fg: Color(0xFFB45309),
   bgDark: Color(0xFF3A2415),
   fgDark: Color(0xFFE8A25A),
 );
-const _blueTile = (
+const _NotifTile _blueTile = (
   bg: Color(0xFFE0F2FE),
   fg: KhatwaColors.freezeDeep,
   bgDark: Color(0xFF10222E),
   fgDark: KhatwaColors.freezeBlue,
 );
-const _alertTile = (
+const _NotifTile _alertTile = (
   bg: Color(0xFFFDE8E6),
   fg: KhatwaColors.danger,
   bgDark: Color(0xFF3A1D1B),
@@ -502,15 +505,11 @@ const _alertTile = (
 );
 
 /// A notification's kind, drawn: which icon, which tile, which pill.
-typedef _NotifStyle = ({
-  IconData icon,
-  ({Color bg, Color fg, Color bgDark, Color fgDark}) tile,
-  String kind,
-});
+typedef _NotifStyle = ({IconData icon, _NotifTile tile, String kind});
 
 /// Every type the server can send, mapped to its pill, icon and tile.
 ///
-/// The list mirrors the renderer in `send-notifications`, so a type this build
+/// The list mirrors the renderer in send-notifications, so a type this build
 /// does not know (a newer server) still shows up — with a bell and the plain
 /// «الإشعارات» pill, rather than vanishing.
 _NotifStyle _notifStyle(String type, AppLocalizations l10n) => switch (type) {

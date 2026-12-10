@@ -1,7 +1,7 @@
 /// One notification the member really received (maps `my_notifications`).
 ///
 /// [title] and [body] are the words the member was **actually sent**: the
-/// `send-notifications` Edge Function renders them per type when it delivers
+/// send-notifications Edge Function renders them per type when it delivers
 /// the push and writes them back onto the row, and the read only lists rows
 /// that were sent. So this is not the app inventing copy — it is what arrived.
 ///

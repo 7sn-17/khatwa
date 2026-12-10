@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/notifications_provider.dart';
@@ -16,7 +17,7 @@ import 'package:material_ui/material_ui.dart';
 ///
 /// **Every row is real.** The list comes from `my_notifications`: the member's
 /// own notifications that the server actually sent, with the words it actually
-/// sent them (the `send-notifications` function renders them per type when it
+/// sent them (the send-notifications function renders them per type when it
 /// delivers the push). A pending or deliberately skipped row never appears, so
 /// nothing on this sheet claims something happened that did not.
 ///
