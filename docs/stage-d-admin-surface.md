@@ -93,8 +93,8 @@ these notifications are delivered, not merely queued — there is no blocker.
 | `group_reports(group, status)` | Supervision | ≤100 rows, two joins |
 | `update_group(...)` | save | one update, only the fields passed |
 | `request_member_limit(...)` | the request sheet | one insert (one pending per group) |
-| `admin_member_limit_requests(status)` | the app-admin panel | ≤100 rows, two joins, oldest first |
-| `review_member_limit_request(...)` | one decision | one update + one notification per group admin |
+| `admin_member_limit_requests(status, group, exclude)` | the app-admin panel, and once per opened card | ≤100 rows, two joins, oldest first; the per-card history is one group's rows through `member_limit_requests_group_idx` |
+| `review_member_limit_request(...)` | one decision | one update + one insert into `app_admin_actions` + one notification per group admin |
 | `my_app_admin()` | the profile screen's row | one boolean |
 
 No Realtime, no polling, no list refetch after a flip: the panel invalidates its
@@ -103,9 +103,16 @@ single queue read after a decision, which is what drops the answered card.
 **Indexes:** three were dropped with Support (`support_tickets_owner_idx`,
 `support_replies_ticket_idx`, `support_tickets_status_idx`) and none was added.
 The existing `member_limit_requests_queue_idx (status, created_at)` serves the
-app-admin queue, and the overview reads the caller's latest request through one
+app-admin queue, and the overview reads the group's latest request through one
 lateral join instead of the three separate subqueries it used before — a smaller
 bill, on a table that holds at most one pending request per group.
+
+> This slice was hardened afterwards: the flag is now trigger-protected, every
+> app-admin RPC opens with the `forbidden` guard, decisions are audited, the
+> group's own admins read the group's request (not only the caller's row), and
+> the panel gained the per-card history. The current bill, the two new tables
+> and the two member messages are in
+> [`stage-d-app-admin-hardening.md`](stage-d-app-admin-hardening.md).
 
 ## Verification (live, not assumed)
 
