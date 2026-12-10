@@ -362,6 +362,14 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
   year disk cache) — never a bare `Image.network`.
 - **Mushaf is 100% local** (604 pages, `QCF_P001`–`QCF_P604`); the server never
   sends mushaf data, and mushaf pages are never rendered with a system font.
+- **Group size is 10 by default and 50 at the ceiling.** A group admin
+  self-serves 2–10 members (`update_group`); anything above 10 is an app-admin
+  decision through a `member_limit_request` **with a written reason**
+  (`admin_member_limit_requests` / `review_member_limit_request`). Never raise a
+  group's cap from the client.
+- **Support is one-way.** A member (group admin) opens a ticket; the app admin
+  replies; the member reads and continues on WhatsApp/Telegram. Never add an
+  in-app member reply to a ticket, Realtime for tickets, or polling.
 - **Server `Asia/Damascus` time is the only time authority** (`AppConstants.timeZone`)
   — never the device clock. Exactly two jobs/day: 06:00 (wird) and 00:00
   (streaks/points).
