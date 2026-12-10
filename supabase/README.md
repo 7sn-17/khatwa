@@ -206,6 +206,25 @@ pre-existing `on_completion_deleted` trigger returns a counted bid to `active`,
 pulls the pointer back to `start_page - 1`, and recomputes streaks and day points.
 A second release inside `undo_wird` would only fight that trigger.
 
+## Stage B.2 — the member's own totals (`my_totals`)
+
+The Profile card showed the prototype's numbers to every member (486 pages
+read, 2460 points, 0 freezes). `my_freeze()` already gave the freezes; the
+points and the pages had no read at all — `my_points_balance()` answers the
+points only, and nothing exposed the pages.
+
+`my_totals()` returns both in one row, filtered on `auth.uid()`. The ledger is
+private (RLS on, no grant), so this is the only way a member reads their own
+numbers. The points include the negative `freeze_purchase` rows, so they are the
+same balance a freeze is bought from; the pages include pages that were owed and
+earned no points (PRD §6.1), so the figure never flatters a backlog.
+
+The **streak** on that card is per group (PRD §5), so it reads the shown group's
+personal streak from the day view rather than pretending to be global.
+
+Verification: `tests/stage_b2_my_totals.sql` — 5 checks, all true on the live
+project: my points minus the freeze I bought · my pages · nobody else's rows ·
+a signed-out caller reads nothing · `authenticated` may call it.
 Verification: `tests/stage_b2_bids.sql` — 19 checks, all true on the live project:
 a bid extends the member's own portion · the group sees it pending · it names its
 bidder and marks the caller · a pending bid is **not** in the ranking · confirming
@@ -597,6 +616,7 @@ require every row to have `ok = true`:
 | `tests/stage_b_group_feature_switches.sql` | the four per-group switches: on by default, admin-only, and refused on the server when off (bid, encouragement notification, freeze use) with an earlier bid never stranded |
 | `tests/stage_b_group_log.sql` | the group log: recorded by trigger, leave vs removal, ban/unban, members-only reads, kind filter, the Damascus day/clock, and a group delete still working |
 | `tests/stage_b2_bids.sql` | bidding and freezes: the two-step (a pending bid is not counted, finishing the wird does not claim it, confirming it does), the pointer and the ledger, members-only reads, the bidding switch, and the freeze limits |
+| `tests/stage_b2_my_totals.sql` | the member's own lifetime totals: points minus freeze purchases, pages read, nobody else's rows, a signed-out caller, and the grant |
 
 The scripts are self-cleaning: they create throwaway users/groups, exercise the
 paths, and remove everything they made.

@@ -339,6 +339,12 @@ releases (the 1.2.0+27 baseline, now 1.2.2+29). Stage B starts below.
   > `myFreeze` providers. `my_points_balance` is still the one not wired (it is
   > the lifetime balance the Profile/Statistics pass owns — so the member
   > sheet's own row and the Statistics screen wait for that pass).
+  >
+  > **`my_points_balance` turned out to be the wrong shape (2026-12-10).** The
+  > Profile card needs the lifetime pages as well as the points, so the read is
+  > `my_totals()` — both numbers in one row, own rows only (5 live checks). The
+  > Profile now shows real pages, points, freezes and the shown group's personal
+  > streak; its old constants (486 / 2460 / 0 / 24) are deleted.
   > **The server contract was verified before any UI was written**
   > (`supabase/tests/stage_b2_bids.sql`, 19 checks, all true live). It also
   > settled a design question worth recording: **bidding is a two-step**, and it
