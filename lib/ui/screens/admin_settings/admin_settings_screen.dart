@@ -10,7 +10,6 @@ import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/admin_provider.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
 import 'package:khatwa/ui/models/ui_mappers.dart';
-import 'package:khatwa/ui/placeholder/placeholder_data.dart';
 import 'package:khatwa/ui/widgets/hero_arc.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
@@ -91,8 +90,8 @@ class _JoinRequest {
   final String at;
 }
 
-/// Reports use the shared [GroupReport] model, built from `group_reports`
-/// (see placeholder_data.dart), so a report filed from a member
+/// Reports use the shared [GroupReport] model, built from `group_reports`,
+/// so a report filed from a member
 /// sheet in the Group screen appears here in the admin's Reports
 /// list. A report has reporter, reported, reason, details and time;
 /// the admin sees all of it and acts on it. A report does not

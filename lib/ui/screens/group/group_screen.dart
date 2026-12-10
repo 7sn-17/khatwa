@@ -15,7 +15,6 @@ import 'package:khatwa/logic/providers/mushaf_provider.dart';
 import 'package:khatwa/logic/providers/points_provider.dart';
 import 'package:khatwa/logic/providers/wird_provider.dart';
 import 'package:khatwa/ui/models/ui_mappers.dart';
-import 'package:khatwa/ui/placeholder/placeholder_data.dart';
 import 'package:khatwa/ui/screens/admin_settings/admin_settings_screen.dart';
 import 'package:khatwa/ui/screens/group_log/group_log_screen.dart';
 import 'package:khatwa/ui/screens/mushaf/mushaf_screen.dart';
@@ -69,10 +68,8 @@ String _wirdError(AppLocalizations l10n, WirdError error) => switch (error) {
 /// group tab (0 8 18 rgba(14,90,79,.25)). Everything else is
 /// flat — card borders, no elevation, no drop shadow.
 ///
-/// DEMO: wird, members, bidders and ranking come from
-/// [PlaceholderData]. Replace with a mapping from the real Riverpod
-/// providers before release.
-// TODO(provider): wire group data from Riverpod providers.
+/// Every value on this screen comes from a real provider (the day view, the
+/// group log, the bids, the ranking) — there is no demo store behind it.
 class GroupScreen extends ConsumerStatefulWidget {
   const GroupScreen({super.key, required this.group});
 
@@ -256,7 +253,6 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
   @override
   void initState() {
     super.initState();
-    DemoSession.screenMounted();
     _tabController.addListener(() {
       if (mounted) setState(() {});
     });
@@ -266,7 +262,6 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
   void dispose() {
     _fxTimer?.cancel();
     _tabController.dispose();
-    DemoSession.screenDisposed();
     super.dispose();
   }
 

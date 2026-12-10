@@ -721,33 +721,3 @@ class GroupSettingsStore {
       ..add(PlaceholderData.groupA.id);
   }
 }
-
-/// DEMO ONLY session scope for the stores above.
-///
-/// The stores are static so the screens share one demo state
-/// within an app session — but statics also survive across
-/// `testWidgets` in one file, so a finish / join in one test
-/// would leak into the next test's fresh pump. Each demo screen
-/// therefore mounts on init and dismounts on dispose; when the
-/// last demo screen goes away (app closed, or a test's teardown)
-/// every store resets to its seed. While the app is alive the
-/// shell keeps all four tabs mounted, so the count never reaches
-/// zero mid-session and nothing is lost on navigation.
-class DemoSession {
-  DemoSession._();
-
-  static int _liveScreens = 0;
-
-  static void screenMounted() {
-    _liveScreens++;
-  }
-
-  static void screenDisposed() {
-    if (_liveScreens > 0) _liveScreens--;
-    if (_liveScreens == 0) {
-      DemoGroupsStore.reset();
-      DemoWirdStore.reset();
-      GroupSettingsStore.reset();
-    }
-  }
-}
