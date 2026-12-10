@@ -5390,9 +5390,7 @@ class _SupportDetailSheetState extends ConsumerState<_SupportDetailSheet> {
               else if (detail == null)
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 28),
-                  child: Center(
-                    child: KhatwaSpinner(color: KhatwaColors.emerald),
-                  ),
+                  child: Center(child: KhatwaSpinner(color: pri)),
                 )
               else ...<Widget>[
                 Text(
