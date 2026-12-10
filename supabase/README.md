@@ -94,6 +94,22 @@ reading. A day with no assignment reads `none / 0 / 0 / false`, never a gap.
 open. No polling, no per-series call. Verified live:
 `supabase/tests/stage_b1_my_stats.sql`, 12 checks.
 
+### A group's look has real columns
+
+`groups` gains `icon_name`, `cover` and `picture_url`, and `update_group` accepts
+all three — each null meaning "leave unchanged". Before this, `uiGroup()` derived
+the tile from the group id's hash, so the look a member picked in Create Group
+died on the next server read. `uiGroup()` now prefers the stored values and keeps
+the hash only as a fallback, so a group created before this migration keeps a
+stable look. The columns are constrained: a 40-character icon name, a `cover`
+index inside the app's palette, and an `https://` picture URL of at most 500
+characters. `update_group`'s argument list changed, so the old signature is
+dropped first — two same-named overloads would make PostgREST ambiguous (a bug
+that already bit this project once). The grants are re-issued explicitly
+(`revoke … from public, anon`, `grant … to authenticated`) because a recreated
+function starts closed under Stage B's default privilege. Verified live:
+`supabase/tests/stage_b1_group_identity.sql`, 11 checks.
+
 ### The group streak has one home (`groups.group_streak`)
 
 `streaks` used to carry **both** streaks on one row per member, so the
@@ -884,6 +900,7 @@ in a production database.
 | `tests/stage_b2_my_totals.sql` | the member's own lifetime totals: points minus freeze purchases, pages read, nobody else's rows, a signed-out caller, and the grant |
 | `tests/stage_b1_group_day_view.sql` | the day view's finish time: null until a member finishes, then the server's Damascus `HH24:MI` from `completed_at`, the role column, and every member listed |
 | `tests/stage_b1_my_stats.sql` | `my_stats`: the clamped, contiguous, oldest-first day span; a no-assignment day as `none/0/0/false`; a real completion carrying its real pages and points; a frozen day; another user's rows invisible; a signed-out caller with no rows; and the grant |
+| `tests/stage_b1_group_identity.sql` | a group's look: null before it is set, an admin's `update_group` writing icon/cover, a later call leaving them alone (null means unchanged), a non-admin refused, the constraints, and `anon` unable to execute `update_group` |
 
 The scripts are self-cleaning: they create throwaway users/groups, exercise the
 paths, and remove everything they made.

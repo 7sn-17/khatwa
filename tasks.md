@@ -333,9 +333,16 @@ a real device before starting the next.
   > type and join policy, shows its success popup only after the group exists,
   > and hands the real group (id and invite code) to the caller.
 - [ ] Create Group — the material half:
-  - [ ] add real `groups` columns for the icon / colour / picture (a migration),
-    a write path for them, and wire the screen so the chosen look survives a
-    restart (today it is the one thing kept for the session only);
+  - [x] real `groups` columns for the icon / colour / picture, a write path, and
+    the data-layer plumbing (2026-12-11: `icon_name`, `cover`, `picture_url`;
+    `update_group` takes all three, null meaning unchanged; `uiGroup()` prefers
+    them with the id-hash only as a fallback. Verified live:
+    `supabase/tests/stage_b1_group_identity.sql`, 11 checks. **The screen still
+    has to send them** — that is the next bullet.)
+  - [ ] wire the screen: send the chosen look through `updateGroup` so it
+    survives a restart, and reconcile the two cover palettes — the create screen's
+    `_groupCovers` has 8 entries while the mapper's `_groupGradients` has 5, so
+    covers 5–7 currently clamp to the last gradient and the picker would lie;
   - [ ] make the picture picker real (it is a no-op: no real caller passes it)
     or remove it honestly;
   - [ ] show the generated 6-digit invite code in the success popup (it exists in
