@@ -100,6 +100,13 @@ these notifications are delivered, not merely queued — there is no blocker.
 No Realtime, no polling, no list refetch after a flip: the panel invalidates its
 single queue read after a decision, which is what drops the answered card.
 
+**Indexes:** three were dropped with Support (`support_tickets_owner_idx`,
+`support_replies_ticket_idx`, `support_tickets_status_idx`) and none was added.
+The existing `member_limit_requests_queue_idx (status, created_at)` serves the
+app-admin queue, and the overview reads the caller's latest request through one
+lateral join instead of the three separate subqueries it used before — a smaller
+bill, on a table that holds at most one pending request per group.
+
 ## Verification (live, not assumed)
 
 - `adminLimit`/`reject` end-to-end on the live project — **21 checks, 0 failing**:
