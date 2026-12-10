@@ -52,10 +52,16 @@ document that describes it.** Code and docs must agree before a change is done.
 There is **no Flutter SDK, no Android SDK and no working analyzer** in this
 checkout: `flutter analyze` / `flutter test` / `flutter build` cannot run here,
 and a bare `dart analyze` cannot resolve the Flutter packages either. **Never
-treat a change as finished until GitHub Actions is green** — run `dart format
-lib test` (the one local check that works), push, and watch
+treat a change as finished until GitHub Actions is green** — run
+`./tool/preflight.sh` (format **and** parse, plus the analyzer's 80-character
+rule; it exits non-zero and prints the reason), push, and watch
 `.github/workflows/ci.yml` (format → pub get → build_runner → analyze → test).
 Iterate by pushing; do not try to run the SDK on the phone.
+
+Never pipe a check into `tail`/`head` and read only the last line: that is how a
+file with a syntax error (a bad `sed` range clipping a class's closing braces)
+reached CI twice. Check the **exit code**, or use `tool/preflight.sh`, which
+does.
 
 ## Environment reality (important)
 This checkout lives on **Termux (Android arm64)** and has **no Flutter SDK and no
