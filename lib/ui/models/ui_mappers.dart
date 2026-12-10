@@ -151,6 +151,10 @@ UiGroup uiGroup({
     inviteCode: group.inviteCode,
     currentPage: group.currentGroupPage,
     khatmahPercent: (group.currentGroupPage / _mushafPages).clamp(0.0, 1.0),
+    encourageOn: group.encourageOn,
+    biddingOn: group.biddingOn,
+    freezeOn: group.freezeOn,
+    rankingOn: group.rankingOn,
   );
 }
 

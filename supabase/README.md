@@ -138,6 +138,38 @@ cannot be joined through the public door (`not_public`) · joining twice leaves
 one membership · after joining, the same row says member · `p_limit` is
 honoured.
 
+## Stage B — the group's feature switches are real (PRD §6.4)
+
+`groups` now carries four switches — `encourage_on`, `bidding_on`, `freeze_on`,
+`ranking_on` — all defaulting to `true`. The owner asked for them because a group
+may simply not want a feature, and because a disabled feature is also the
+cheapest way to keep the free tier free: no notification, no leaderboard, no
+write.
+
+- **The server enforces it, not the app.** Guard triggers refuse the write the
+  feature would have produced: an **active** bid (`bidding_off`), an
+  encouragement notification (`encourage_off`), a freeze **used** on that group
+  (`freeze_off`). A bid placed before the switch was turned off can still be
+  completed or cancelled, so switching bidding off never strands anyone.
+- **Buying a freeze stays personal.** It is the member's own resource (one a
+  month, one stored); the switch only refuses *using* it on that group.
+- **`set_group_settings(group, encourage, bidding, freeze, ranking)`** is the
+  admin's write — admin only, `not_admin` otherwise. A null argument leaves a
+  switch as it is. The app reads the four columns off the group row it already
+  fetches, so a disabled feature is hidden without another call, and the admin
+  settings screen sends one small call per flip (never a list refetch).
+- **The menu entry is admin-only:** "Group Settings" appears in the group
+  screen's three-dots menu only for the group's admin, against the group row's
+  `admin_id` (it used to read the prototype's store, so a real group could never
+  reach its own settings).
+
+Verification: `tests/stage_b_group_feature_switches.sql` — run against the live
+project on 2026-12-10, every check `ok = true`: a new group has all four on · a
+member cannot flip them (`not_admin`) · the admin can · a bid while bidding is
+off (`bidding_off`) · an encouragement while it is off (`encourage_off`) · using
+a freeze while it is off (`freeze_off`) · a bid placed earlier is never stranded
+· switched back on, the same writes pass again.
+
 ## Phase 6b — the daily backlog
 
 A member's wird ends where the group's portion for that day ends:
@@ -450,6 +482,7 @@ require every row to have `ok = true`:
 | `tests/phase_1_8_trust_surface.sql` | the grants, the default privileges, the dropped policies, and a real member/non-member RLS check run as `authenticated` |
 | `tests/stage_b_group_streak.sql` | the group streak: a new group, a building streak, a frozen day, a break, only-days-after-the-break, the new-member trap and the schema split (`groups.group_streak` only) |
 | `tests/stage_b_public_groups.sql` | public-group discovery: only active public groups, a ban staying gone, the real member count, `is_member` / `is_full` from the server, the invite code never returned, and joining (`not_public`, idempotent, `p_limit`) |
+| `tests/stage_b_group_feature_switches.sql` | the four per-group switches: on by default, admin-only, and refused on the server when off (bid, encouragement notification, freeze use) with an earlier bid never stranded |
 
 The scripts are self-cleaning: they create throwaway users/groups, exercise the
 paths, and remove everything they made.

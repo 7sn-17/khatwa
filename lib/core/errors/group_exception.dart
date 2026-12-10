@@ -47,6 +47,16 @@ enum GroupError {
   /// The member has already finished today, so there is nothing to encourage.
   alreadyFinished,
 
+  /// This group has bidding switched off, so no bid can be placed (PRD §6.4).
+  biddingOff,
+
+  /// This group has the freeze switched off, so one cannot be used here.
+  freezeOff,
+
+  /// This group has encouragement switched off (the button is hidden, so this
+  /// is a backstop).
+  encourageOff,
+
   /// Anything else.
   unknown,
 }

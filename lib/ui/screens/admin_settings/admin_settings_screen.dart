@@ -3,8 +3,10 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
+import 'package:khatwa/logic/providers/group_provider.dart';
 import 'package:khatwa/ui/placeholder/placeholder_data.dart';
 import 'package:khatwa/ui/screens/group_log/group_log_screen.dart';
 import 'package:khatwa/ui/widgets/hero_arc.dart';
@@ -143,7 +145,7 @@ final Map<String, _GsDraft> _savedDrafts = <String, _GsDraft>{};
 /// hidden, admin-only sections hidden, controls inert, no savebar;
 /// the fourth tab reads "المغادرة" and shows the leave-group
 /// section instead of reports / transfer / delete.
-class AdminSettingsScreen extends StatefulWidget {
+class AdminSettingsScreen extends ConsumerStatefulWidget {
   const AdminSettingsScreen({
     super.key,
     required this.group,
@@ -154,10 +156,11 @@ class AdminSettingsScreen extends StatefulWidget {
   final bool isAdmin;
 
   @override
-  State<AdminSettingsScreen> createState() => _AdminSettingsScreenState();
+  ConsumerState<AdminSettingsScreen> createState() =>
+      _AdminSettingsScreenState();
 }
 
-class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
+class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
   /// Localizations for this screen's methods (build methods
   /// declare their own local `l10n`, which shadows this getter).
   AppLocalizations get l10n => AppLocalizations.of(context);
@@ -251,10 +254,10 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
     remindTime: '6 صباحًا',
     remindAfternoon: true,
     remindNight: true,
-    biddingOn: true,
-    encourageOn: true,
-    freezeOn: true,
-    rankVisible: true,
+    biddingOn: widget.group.biddingOn,
+    encourageOn: widget.group.encourageOn,
+    freezeOn: widget.group.freezeOn,
+    rankVisible: widget.group.rankingOn,
     inviteOn: true,
     privacy: widget.group.privacy,
     maxMembers: 50,
@@ -286,20 +289,41 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
     _savedDrafts[widget.group.id] = _currentDraft();
   }
 
-  /// Push the four kill-switches to the shared [GroupSettingsStore]
-  /// so the Group screen follows them at once (its `_settings`
-  /// getter reads the store on every build) — not only after [_save].
-  /// Called on every toggle change and from [_save].
-  void _syncKillSwitches() {
-    GroupSettingsStore.update(
-      widget.group.id,
-      GroupSettings(
-        freezeOn: _freezeOn,
-        biddingOn: _biddingOn,
-        encourageOn: _encourageOn,
-        rankVisible: _rankVisible,
-      ),
-    );
+  /// Push the four switches to the **server** (PRD §6.4), which is the
+  /// authority: while one is off that feature's own writes are refused, so
+  /// turning it off really stops it and costs nothing. The group row carries
+  /// them, so the Group screen follows without being reopened.
+  ///
+  /// Called on every toggle change and from [_save]. A refusal (the caller is
+  /// not the admin, the group ended) re-seeds the switches from the server's
+  /// answer so the screen can never show a state the database does not have.
+  Future<void> _syncKillSwitches() async {
+    final l10n = AppLocalizations.of(context);
+    try {
+      final group = await ref
+          .read(myGroupsProvider.notifier)
+          .setFeature(
+            groupId: widget.group.id,
+            encourage: _encourageOn,
+            bidding: _biddingOn,
+            freeze: _freezeOn,
+            ranking: _rankVisible,
+          );
+      if (!mounted) return;
+      setState(() {
+        _encourageOn = group.encourageOn;
+        _biddingOn = group.biddingOn;
+        _freezeOn = group.freezeOn;
+        _rankVisible = group.rankingOn;
+      });
+    } on Object {
+      if (!mounted) return;
+      KhatwaToast.show(
+        context,
+        title: l10n.errorGeneric,
+        type: ToastType.error,
+      );
+    }
   }
 
   /// Write one event to the group log (HTML `addGroupLog`).
@@ -494,7 +518,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
     // screen follows them (they were already synced on toggle, but
     // a reopened draft restored from [_savedDrafts] in initState
     // bypasses the toggle handlers).
-    _syncKillSwitches();
+    unawaited(_syncKillSwitches());
     final privacyLabel = _privacy == GroupPrivacy.public
         ? l10n.privacyPublic
         : l10n.privacyPrivate;
@@ -2010,7 +2034,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                   value: _biddingOn,
                   onChanged: (value) => setState(() {
                     _biddingOn = value;
-                    _syncKillSwitches();
+                    unawaited(_syncKillSwitches());
                   }),
                 ),
                 _GsToggleRow(
@@ -2020,7 +2044,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                   value: _encourageOn,
                   onChanged: (value) => setState(() {
                     _encourageOn = value;
-                    _syncKillSwitches();
+                    unawaited(_syncKillSwitches());
                   }),
                 ),
                 _GsToggleRow(
@@ -2030,7 +2054,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                   value: _freezeOn,
                   onChanged: (value) => setState(() {
                     _freezeOn = value;
-                    _syncKillSwitches();
+                    unawaited(_syncKillSwitches());
                   }),
                 ),
                 _GsToggleRow(
@@ -2040,7 +2064,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                   value: _rankVisible,
                   onChanged: (value) => setState(() {
                     _rankVisible = value;
-                    _syncKillSwitches();
+                    unawaited(_syncKillSwitches());
                   }),
                   last: true,
                 ),

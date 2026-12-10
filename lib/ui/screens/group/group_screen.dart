@@ -230,20 +230,22 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
 
   /// Real admin gate: the group row's `admin_id`, against the signed-in user.
   ///
-  /// The demo store this used to read only ever made the prototype's own group
-  /// ("g1") admin, so a real group could never reach its own settings. While the
-  /// row is still loading the gate stays closed rather than guessing.
+  /// The demo store this used to read only ever made the prototype's own
+  /// group ("g1") admin, so a real group could never reach its own settings.
+  /// While the row is still loading the gate stays closed rather than
+  /// guessing.
   bool get _isAdmin => _adminId != null && _adminId == _myId;
 
-  /// Group settings kill-switches (Admin Settings → "قواعد المجموعة") — still
-  /// the prototype's store; the `groups` table has no such columns and the
-  /// design says bidding is always visible, so this goes with Stage B.2.
-  GroupSettings get _settings =>
-      GroupSettingsStore.settingsFor(widget.group.id);
-  bool get _freezeOn => _settings.freezeOn;
-  bool get _biddingOn => _settings.biddingOn;
-  bool get _encourageOn => _settings.encourageOn;
-  bool get _rankVisible => _settings.rankVisible;
+  /// Real per-group feature switches (PRD §6.4), mirrored from the group row.
+  ///
+  /// They default to on: a group keeps every feature until its admin turns one
+  /// off, and a row that has not loaded yet must not flash the features away.
+  /// When one is off the server refuses that feature's writes too — switching
+  /// it off really stops it, it is not only hidden.
+  bool _encourageOn = true;
+  bool _biddingOn = true;
+  bool _freezeOn = true;
+  bool _rankingOn = true;
 
   /// The real invite code from the group row (the [UiGroup] handed to this
   /// screen already carries it; the row is the authority once it has loaded).
@@ -1811,6 +1813,10 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
     if (realGroup != null) {
       _adminId = realGroup.adminId;
       _serverInviteCode = realGroup.inviteCode;
+      _encourageOn = realGroup.encourageOn;
+      _biddingOn = realGroup.biddingOn;
+      _freezeOn = realGroup.freezeOn;
+      _rankingOn = realGroup.rankingOn;
     }
     _myId = ref.watch(accountUserProvider)?.id;
     // Admin kill-switch: ranking hidden → the tab button goes

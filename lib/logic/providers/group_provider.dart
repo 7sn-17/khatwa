@@ -91,6 +91,36 @@ class MyGroups extends _$MyGroups {
     return group;
   }
 
+  /// Switches a group feature on or off (PRD §6.4, admin only).
+  ///
+  /// The server is the authority: it refuses the feature's own writes while the
+  /// switch is off, so turning something off really stops it rather than only
+  /// hiding it. The group row carries the switches, so the group screen follows
+  /// on the next build.
+  Future<Group> setFeature({
+    required String groupId,
+    bool? encourage,
+    bool? bidding,
+    bool? freeze,
+    bool? ranking,
+  }) async {
+    final group = await ref
+        .read(groupRepositoryProvider)
+        .setGroupSettings(
+          groupId,
+          encourage: encourage,
+          bidding: bidding,
+          freeze: freeze,
+          ranking: ranking,
+        );
+    // Only the group row is invalidated: the group screen reads its switches
+    // from it and follows at once. The caller's group *lists* are not re-read,
+    // because four toggles in a row would otherwise mean four list refetches —
+    // the opposite of what a switch that exists to cut load should do.
+    ref.invalidate(groupProvider(groupId));
+    return group;
+  }
+
   /// Leaves a group; an admin may pass a [successor]. Leaving as the last
   /// member deletes the group server-side, so it just drops off the list.
   Future<void> leave(String groupId, {String? successor}) async {

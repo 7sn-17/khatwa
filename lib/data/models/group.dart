@@ -36,6 +36,13 @@ abstract class Group with _$Group {
     // `recompute_streaks` on the group row. Null only when the column was not
     // returned, so the card can show nothing rather than a made-up 0.
     int? groupStreak,
+    // Per-group feature switches (PRD §6.4). Off means the group refuses the
+    // feature on the server *and* the app hides it. They default to on, so a
+    // decode of an older row never changes what a group gets.
+    @Default(true) bool encourageOn,
+    @Default(true) bool biddingOn,
+    @Default(true) bool freezeOn,
+    @Default(true) bool rankingOn,
   }) = _Group;
 
   const Group._();

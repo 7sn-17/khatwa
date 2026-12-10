@@ -95,6 +95,10 @@ class UiGroup {
     this.inviteCode = '482913',
     this.currentPage = 1,
     this.khatmahPercent = 0,
+    this.encourageOn = true,
+    this.biddingOn = true,
+    this.freezeOn = true,
+    this.rankingOn = true,
   });
 
   final String id;
@@ -119,6 +123,13 @@ class UiGroup {
   final String inviteCode;
   final int currentPage;
   final double khatmahPercent;
+
+  /// The group's real feature switches (PRD §6.4). Off means the group refuses
+  /// that feature on the server and this app hides it.
+  final bool encourageOn;
+  final bool biddingOn;
+  final bool freezeOn;
+  final bool rankingOn;
 
   /// Demo state updates need a changed copy (e.g. doneCount +1
   /// when the user finishes the wird in that group).

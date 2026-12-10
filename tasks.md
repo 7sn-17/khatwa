@@ -218,11 +218,14 @@ releases (the 1.2.0+27 baseline, now 1.2.2+29). Stage B starts below.
   > * **B.2, so it stays honestly empty rather than demo:** today's points and
   >   the group ranking (`group_leaderboard` is that task's repository work),
   >   bids and freezes. The Ranking tab must not show invented rows.
-  > * **A demo store to delete, not port:** `GroupSettingsStore` (the freeze /
-  >   bidding / encourage / ranking kill-switches) has **no columns** behind it —
-  >   `groups` has none. The design handoff says bidding is always visible with no
-  >   toggle, so these switches go and the features are treated as on. Do not
-  >   invent a schema for a toggle the design never asked for.
+  > * **The switches are real now (owner's decision, 2026-12-10).** The prototype's
+  >   `GroupSettingsStore` is replaced by four `groups` columns — encourage,
+  >   bidding, freeze, ranking — all on by default and enforced by guard triggers
+  >   on the server, so a disabled feature is refused, not merely hidden, and
+  >   costs no notification or leaderboard. The Group screen reads them off the
+  >   group row and hides the disabled feature; the admin settings screen sends
+  >   one small call per flip. See `supabase/README.md` → *the group's feature
+  >   switches are real*.
   > * Points/streak in the member sheet: the day view's personal streak is real;
   >   member points are B.2.
   >
@@ -241,6 +244,11 @@ releases (the 1.2.0+27 baseline, now 1.2.2+29). Stage B starts below.
   > the one thing that does not survive a restart), and showing the generated
   > 6-digit code in the success popup.
 - [ ] Wire Admin Group Settings (admin only): general settings (name, picture, pages per day — applies from the next day), privacy, members management, supervision (delete group with confirmation; members notified; read pages preserved in personal records).
+  > **Started 2026-12-10:** the four feature switches are already real and wired —
+  > they write through `set_group_settings` on every flip (one small call, no list
+  > refetch) and the server refuses a disabled feature's own writes. What is left
+  > here is everything else on that screen: name / picture / pages / privacy
+  > through their real RPCs, members management, and supervision.
 - [ ] Wire Group Log bottom sheet: real events (join, leave, removal, name/pages/privacy change, code regeneration, admin transfer, freeze used, streak broken, bidding) with date/time and actor; search, type filter, grouping by day, "load more".
 - [ ] Wire Profile / Settings: real profile from Google login (editable name, picture, persistent after logout/login), day/night switch, Statistics (pages read, streak, bar chart, 28-day heatmap, badges), account deletion (admin transferred first if admin).
 - [ ] Wire Login: Google sign-in works on device in under 10 seconds; test with a test account.

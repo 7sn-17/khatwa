@@ -16,7 +16,8 @@ class GroupRepository {
   // Explicit columns only — no `SELECT *` (PRD §3.2).
   static const _groupColumns =
       'id, name, type, invite_code, join_policy, pages_per_day, '
-      'current_group_page, admin_id, status, group_streak';
+      'current_group_page, admin_id, status, group_streak, '
+      'encourage_on, bidding_on, freeze_on, ranking_on';
 
   /// The signed-in user's active groups.
   Future<List<Group>> fetchMyGroups() async {
@@ -192,6 +193,25 @@ class GroupRepository {
     ];
   }
 
+  /// Flips the group's feature switches (PRD §6.4) — admin only. Passing null
+  /// for one leaves it as it is.
+  Future<Group> setGroupSettings(
+    String groupId, {
+    bool? encourage,
+    bool? bidding,
+    bool? freeze,
+    bool? ranking,
+  }) async {
+    final data = await _rpc('set_group_settings', {
+      'p_group': groupId,
+      'p_encourage': encourage,
+      'p_bidding': bidding,
+      'p_freeze': freeze,
+      'p_ranking': ranking,
+    });
+    return _asGroup(data);
+  }
+
   Future<Object?> _rpc(String function, Map<String, Object?> params) async {
     try {
       return await SupabaseService.client.rpc(function, params: params);
@@ -225,6 +245,9 @@ class GroupRepository {
     if (message.contains('nudge_limit')) return GroupError.nudgeLimit;
     if (message.contains('already_finished')) return GroupError.alreadyFinished;
     if (message.contains('not_a_member')) return GroupError.notMember;
+    if (message.contains('bidding_off')) return GroupError.biddingOff;
+    if (message.contains('freeze_off')) return GroupError.freezeOff;
+    if (message.contains('encourage_off')) return GroupError.encourageOff;
     return GroupError.unknown;
   }
 
