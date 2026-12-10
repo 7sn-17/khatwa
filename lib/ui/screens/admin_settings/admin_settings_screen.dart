@@ -239,12 +239,6 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
   /// Member mode (HTML `member-mode`): the same screen, read-only.
   bool get _readOnly => !widget.isAdmin;
 
-  /// The draft as it was last saved (or the group's values on first
-  /// open): the baseline [_save] diffs against, so a later save only
-  /// logs what actually changed since the last save.
-  _GsDraft get _savedBaseline =>
-      _savedDrafts[widget.group.id] ?? _draftFromGroup();
-
   _GsDraft _draftFromGroup() => (
     name: widget.group.name,
     iconName: widget.group.iconName,
