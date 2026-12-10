@@ -31,9 +31,13 @@
 >   day/night switch cross-fades (the design tokens are now a real
 >   `ThemeExtension`, so they animate and are correct in dark mode).
 > - UI polish pass 2 (2026-12-10, committed to `main`; ships with the next
->   version bump or OTA patch): the travelling-wave nav is deleted — a static
->   bar with a straight top edge, no hairline above it, and one disc drawn in
->   place behind the active tab's own icon; the toast is opaque (a
+>   version bump or OTA patch): the bottom bar keeps its original wave shape and
+>   spring-driven floating circle (restored at the owner's request), but the
+>   travelling icon no longer shows the previous tab — the circle takes the
+>   pressed tab's icon the instant the tap lands — and the 1 px hairline along
+>   the wave's top edge is gone, with the Android navigation-bar divider made
+>   transparent and its contrast scrim switched off, so the bar and the phone's
+>   gesture strip read as one surface with no seam. The toast is opaque (a
 >   `BoxDecoration` paints the gradient *instead* of the colour, so the old
 >   translucent gradient was its whole background); blur is back but reduced
 >   (σ4–5) and optional via Appearance → "تقليل التأثيرات"; confirm and update

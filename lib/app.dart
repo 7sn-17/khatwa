@@ -98,7 +98,13 @@ class KhatwaApp extends ConsumerWidget {
                         ? Brightness.light
                         : Brightness.dark,
                     systemNavigationBarColor: barSurface,
-                    systemNavigationBarDividerColor: barSurface,
+                    // No line between the app's bottom bar and the phone's
+                    // navigation/gesture strip: Android's divider is made
+                    // fully transparent and its automatic contrast scrim is
+                    // switched off, so the system strip is exactly the bar's
+                    // own colour and the two read as one surface.
+                    systemNavigationBarDividerColor: Colors.transparent,
+                    systemNavigationBarContrastEnforced: false,
                     systemNavigationBarIconBrightness: dark
                         ? Brightness.light
                         : Brightness.dark,
