@@ -1,0 +1,80 @@
+/// One pending join request (`group_join_requests`).
+class JoinRequestEntry {
+  /// Creates a join request row.
+  const JoinRequestEntry({
+    required this.id,
+    required this.userId,
+    required this.displayName,
+    required this.memberOf,
+    required this.atGroupLimit,
+    this.avatarUrl,
+    this.requestedAt,
+  });
+
+  /// Decodes one `group_join_requests` row.
+  factory JoinRequestEntry.fromJson(Map<String, Object?> json) =>
+      JoinRequestEntry(
+        id: json['id']! as String,
+        userId: json['user_id']! as String,
+        displayName: (json['display_name'] as String?) ?? '',
+        avatarUrl: json['avatar_url'] as String?,
+        requestedAt: json['requested_at'] == null
+            ? null
+            : DateTime.parse(json['requested_at']! as String),
+        memberOf: (json['member_of'] as num?)?.toInt() ?? 0,
+        atGroupLimit: (json['at_group_limit'] as bool?) ?? false,
+      );
+
+  final String id;
+  final String userId;
+  final String displayName;
+  final String? avatarUrl;
+  final DateTime? requestedAt;
+
+  /// How many groups this person is already a member of.
+  final int memberOf;
+
+  /// Whether they already sit at the five-group limit (accepting would refuse).
+  final bool atGroupLimit;
+}
+
+/// One member report (`group_reports`).
+class ReportEntry {
+  /// Creates a report row.
+  const ReportEntry({
+    required this.id,
+    required this.reporterId,
+    required this.reporterName,
+    required this.reportedId,
+    required this.reportedName,
+    required this.reason,
+    required this.status,
+    this.details,
+    this.createdAt,
+  });
+
+  /// Decodes one `group_reports` row.
+  factory ReportEntry.fromJson(Map<String, Object?> json) => ReportEntry(
+    id: json['id']! as String,
+    reporterId: json['reporter_id']! as String,
+    reporterName: (json['reporter_name'] as String?) ?? '',
+    reportedId: json['reported_id']! as String,
+    reportedName: (json['reported_name'] as String?) ?? '',
+    reason: (json['reason'] as String?) ?? '',
+    details: json['details'] as String?,
+    status: (json['status'] as String?) ?? 'open',
+    createdAt: json['created_at'] == null
+        ? null
+        : DateTime.parse(json['created_at']! as String),
+  );
+
+  final String id;
+  final String reporterId;
+  final String reporterName;
+  final String reportedId;
+  final String reportedName;
+  final String reason;
+  final String? details;
+  final String status;
+  final DateTime? createdAt;
+}

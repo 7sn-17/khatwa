@@ -590,3 +590,13 @@ String _notifTime(AppNotification n, AppLocalizations l10n) {
   if (n.minutesAgo < 60) return l10n.notifMinutesAgo(n.minutesAgo);
   return l10n.notifHoursAgo(n.minutesAgo ~/ 60);
 }
+
+/// The wire value the server expects for a design privacy choice.
+///
+/// It lives here so the admin screen can pass a primitive and stay free of
+/// data-layer types, exactly like every other screen.
+String uiPolicyWire(GroupPrivacy privacy) => switch (privacy) {
+  GroupPrivacy.public => 'open',
+  GroupPrivacy.privateByApproval => 'approval',
+  GroupPrivacy.privateByCode => 'code',
+};

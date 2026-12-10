@@ -13,6 +13,7 @@ import 'package:khatwa/logic/providers/avatar_cache.dart';
 import 'package:khatwa/logic/providers/effects_controller.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
 import 'package:khatwa/logic/providers/image_providers.dart';
+import 'package:khatwa/logic/providers/name_cache.dart';
 import 'package:khatwa/logic/providers/points_provider.dart';
 import 'package:khatwa/logic/providers/profile_controller.dart';
 import 'package:khatwa/logic/providers/selected_group_provider.dart';
@@ -106,7 +107,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       AsyncData(:final value) => value,
       _ => null,
     };
-    final name = profileData?.displayName ?? account?.name ?? '';
+    // The first frame never shows the old Google name: the last saved name is
+    // kept locally (the avatar's pattern), and the profile read wins the moment
+    // it lands.
+    final cachedName = ref.watch(nameCacheProvider);
+    final name = profileData?.displayName ?? cachedName ?? account?.name ?? '';
     final email = account?.email ?? '';
     // The uploaded photo first, then the last one we showed (so a cold start
     // draws the right picture before the profile loads), then Google's.

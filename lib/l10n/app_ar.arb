@@ -850,6 +850,50 @@
   },
   "adminTghyrWqtArsalAlwrd": "تغيّر وقت إرسال الورد",
   "adminSar": "صار {remindTime}",
+  "adminSavingSettings": "جارٍ الحفظ…",
+  "adminErrorNotAdmin": "هذا الإجراء لمشرف المجموعة فقط.",
+  "adminErrorNameInvalid": "اسم المجموعة غير صالح: من حرفين إلى ٤٠ حرفًا.",
+  "adminErrorPages": "عدد الصفحات غير صالح.",
+  "adminErrorLimitNeedsRequest": "الحد الذي تضبطه بنفسك ١٠ أعضاء — اطلب زيادة من الإدارة.",
+  "adminErrorLimitRange": "عدد الأعضاء المطلوب غير صالح.",
+  "adminErrorReasonRequired": "اكتب سبب الطلب أولًا.",
+  "adminErrorRequestPending": "لديك طلب قيد المراجعة بالفعل.",
+  "adminErrorGroupFull": "المجموعة وصلت حدّها.",
+  "adminErrorBanned": "هذا العضو محظور.",
+  "adminRequestMoreMembers": "طلب زيادة الأعضاء",
+  "adminLimitRequestTitle": "طلب زيادة الأعضاء",
+  "adminLimitRequestQuestion": "كم عدد الأعضاء الذي تريد؟",
+  "adminLimitRequestCurrent": "الحد الحالي: {limit} عضواً",
+  "@adminLimitRequestCurrent": {
+    "placeholders": {
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
+  "adminLimitRequestReason": "لماذا تحتاج زيادة الأعضاء؟",
+  "adminLimitRequestReasonHint": "اكتب سببًا قصيرًا يساعد الإدارة على القرار.",
+  "adminLimitRequestSend": "إرسال الطلب",
+  "adminLimitRequestSending": "جارٍ إرسال الطلب…",
+  "adminLimitRequestSent": "وصل طلبك للإدارة",
+  "adminLimitRequestSentSub": "سنراجع طلبك ونردّ عليك.",
+  "adminLimitRequestPending": "طلبك قيد المراجعة: {limit} عضواً",
+  "@adminLimitRequestPending": {
+    "placeholders": {
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
+  "adminLimitRequestApproved": "تمت الموافقة — الحد الآن {limit} عضواً",
+  "@adminLimitRequestApproved": {
+    "placeholders": {
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
+  "adminLimitRequestRejected": "لم تتم الموافقة على طلبك هذه المرة.",
   "@adminSar": {
     "placeholders": {
       "remindTime": {
@@ -1263,7 +1307,6 @@
   "adminTitleAlandmamBalkwd": "الانضمام بالكود",
   "adminSubAyqafhYmnaAyAndmam": "إيقافه يمنع أي انضمام جديد بالكود الحالي",
   "adminBadAlfjr": "بعد الفجر",
-  "remindTime6am": "6 صباحًا",
   "adminSbaha": "7 صباحًا",
   "adminSbaha2": "8 صباحًا",
   "dailyWirdLabel": "الورد اليومي",
@@ -1287,7 +1330,6 @@
       }
     }
   },
-  "adminWqtArsalAlwrd": "وقت إرسال الورد",
   "adminSubTdhkyrLmnLmYnh": "تذكير لمن لم يُنهِ ورده بعد الظهر",
   "adminSubAkhrTnbyhQblNhaya": "آخر تنبيه قبل نهاية اليوم وانكسار السلسلة",
   "adminTitleQwaadAlmjmwaa": "قواعد المجموعة",

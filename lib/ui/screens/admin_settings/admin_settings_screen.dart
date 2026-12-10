@@ -4,9 +4,12 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:khatwa/core/errors/group_exception.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
+import 'package:khatwa/logic/providers/admin_provider.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
+import 'package:khatwa/ui/models/ui_mappers.dart';
 import 'package:khatwa/ui/placeholder/placeholder_data.dart';
 import 'package:khatwa/ui/widgets/hero_arc.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
@@ -107,36 +110,12 @@ class _JoinRequest {
 /// on again (double-action guard).
 enum _FxTone { ok, gold, danger }
 
-/// One saved settings draft, per group, in demo state (DEMO ONLY).
-/// `_save` writes the current draft here so reopening Settings in
-/// the same session shows the saved values, and so a later save
-/// only logs what actually changed since the last save. The real
-/// provider replaces this before release; it writes **no** log entries of its
-/// own, because the group log is recorded by database triggers from the real
-/// change — an entry this screen invented would be an event that never
-/// happened.
-typedef _GsDraft = ({
-  String name,
-  String iconName,
-  (Color, Color) cover,
-  bool hasPhoto,
-  int pages,
-  int fromPage,
-  String remindTime,
-  bool remindAfternoon,
-  bool remindNight,
-  bool biddingOn,
-  bool encourageOn,
-  bool freezeOn,
-  bool rankVisible,
-  bool inviteOn,
-  GroupPrivacy privacy,
-  int maxMembers,
-  String inviteCode,
-});
+/// What a group admin may set themselves: the server refuses anything above
+/// [kSelfServeMemberCap], which is what the request path is for.
+const int kMinMembers = 2;
 
-/// Saved drafts, keyed by group id. DEMO ONLY — see [_GsDraft].
-final Map<String, _GsDraft> _savedDrafts = <String, _GsDraft>{};
+/// The ceiling a group admin may set without the app admin.
+const int kSelfServeMemberCap = 10;
 
 /// Admin Group Settings.
 ///
@@ -180,7 +159,6 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
   bool _hasPhoto = false;
   late int _pages = widget.group.pagesPerDay;
   late int _fromPage = widget.group.currentPage;
-  String _remindTime = ''; // Default (6 AM) is seeded in didChangeDependencies.
   bool _remindAfternoon = true;
   bool _remindNight = true;
   bool _biddingOn = true;
@@ -189,7 +167,21 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
   bool _rankVisible = true;
   bool _inviteOn = true;
   late GroupPrivacy _privacy = widget.group.privacy;
-  int _maxMembers = 50;
+  int _maxMembers = kMinMembers;
+
+  /// Whether the server says the caller really administers this group.
+  late bool _isAdmin = widget.isAdmin;
+
+  /// The overview has been applied to the draft (once).
+  bool _seeded = false;
+
+  /// The save bar is with the server: it is dead until the answer arrives.
+  bool _saving = false;
+
+  /// The caller's latest member-limit request for this group, as the server
+  /// reported it: the status and the number asked for. Null when none exists.
+  String? _limitStatus;
+  int? _limitRequested;
   late String _inviteCode = widget.group.inviteCode;
 
   // --- members & requests (local state, HTML seed values) ---
@@ -236,40 +228,16 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
 
   int get _memberCount => widget.group.memberCount + _acceptedCount;
 
-  /// Member mode (HTML `member-mode`): the same screen, read-only.
-  bool get _readOnly => !widget.isAdmin;
-
-  _GsDraft _currentDraft() => (
-    name: _nameController.text.trim(),
-    iconName: _iconName,
-    cover: _cover,
-    hasPhoto: _hasPhoto,
-    pages: _pages,
-    fromPage: _fromPage,
-    remindTime: _remindTime,
-    remindAfternoon: _remindAfternoon,
-    remindNight: _remindNight,
-    biddingOn: _biddingOn,
-    encourageOn: _encourageOn,
-    freezeOn: _freezeOn,
-    rankVisible: _rankVisible,
-    inviteOn: _inviteOn,
-    privacy: _privacy,
-    maxMembers: _maxMembers,
-    inviteCode: _inviteCode,
-  );
-
-  /// Persist the current draft in demo state (see [_GsDraft]).
-  void _persistDraft() {
-    _savedDrafts[widget.group.id] = _currentDraft();
-  }
+  /// Member mode (HTML `member-mode`): the same screen, read-only. It is the
+  /// server's answer (`group_admin_overview.is_admin`), not a demo flag.
+  bool get _readOnly => !_isAdmin;
 
   /// Push the four switches to the **server** (PRD §6.4), which is the
   /// authority: while one is off that feature's own writes are refused, so
   /// turning it off really stops it and costs nothing. The group row carries
   /// them, so the Group screen follows without being reopened.
   ///
-  /// Called on every toggle change and from [_save]. A refusal (the caller is
+  /// Called on every toggle change. A refusal (the caller is
   /// not the admin, the group ended) re-seeds the switches from the server's
   /// answer so the screen can never show a state the database does not have.
   Future<void> _syncKillSwitches() async {
@@ -304,38 +272,7 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
   @override
   void initState() {
     super.initState();
-    // Reopen with the last saved draft (demo persistence).
-    final saved = _savedDrafts[widget.group.id];
-    if (saved != null) {
-      _nameController.text = saved.name;
-      _iconName = saved.iconName;
-      _cover = saved.cover;
-      _hasPhoto = saved.hasPhoto;
-      _pages = saved.pages;
-      _fromPage = saved.fromPage;
-      _remindTime = saved.remindTime;
-      _remindAfternoon = saved.remindAfternoon;
-      _remindNight = saved.remindNight;
-      _biddingOn = saved.biddingOn;
-      _encourageOn = saved.encourageOn;
-      _freezeOn = saved.freezeOn;
-      _rankVisible = saved.rankVisible;
-      _inviteOn = saved.inviteOn;
-      _privacy = saved.privacy;
-      _maxMembers = saved.maxMembers;
-      _inviteCode = saved.inviteCode;
-    }
     _nameController.addListener(_onDraftChanged);
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    // Default remind time (6 AM) when no saved draft exists; the
-    // stored value must match one of the `remindTimes` chip labels.
-    if (_remindTime.isEmpty) {
-      _remindTime = AppLocalizations.of(context).remindTime6am;
-    }
   }
 
   void _onDraftChanged() {
@@ -378,7 +315,55 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
     setState(() => _tab = index);
   }
 
-  void _save() {
+  /// Asks the app admin for more than [kSelfServeMemberCap] members.
+  ///
+  /// The sheet owns the write (number + required reason), and the screen takes
+  /// its answer as the new state so nothing is refetched.
+  Future<void> _openLimitRequest() async {
+    final l10n = AppLocalizations.of(context);
+    final suggested = (_limitRequested ?? kSelfServeMemberCap + 1)
+        .clamp(kSelfServeMemberCap + 1, 50)
+        .toInt();
+    final requested = await showKhatwaModalBottomSheet<int>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      ),
+      builder: (_) => _LimitRequestSheet(
+        groupId: widget.group.id,
+        initialLimit: suggested,
+        currentLimit: _maxMembers,
+      ),
+    );
+    if (requested == null || !mounted) return;
+    setState(() {
+      _limitStatus = 'pending';
+      _limitRequested = requested;
+    });
+    _showFx(
+      icon: LucideIcons.send,
+      title: l10n.adminLimitRequestSent,
+      sub: l10n.adminLimitRequestSentSub,
+      tone: _FxTone.ok,
+    );
+  }
+
+  /// The design's privacy choice as the value the server expects.
+  static GroupPrivacy _privacyFrom(String policy) => switch (policy) {
+    'open' => GroupPrivacy.public,
+    'approval' => GroupPrivacy.privateByApproval,
+    _ => GroupPrivacy.privateByCode,
+  };
+
+  /// One request for the whole form (PRD §6.4).
+  ///
+  /// The four feature switches are written the moment they are toggled
+  /// (`_syncKillSwitches`), so this sends what the tab edits: the name, the
+  /// daily pages, the privacy, the member cap and the two reminders. The server
+  /// is the judge: a refusal says one clean sentence and the form keeps its
+  /// values.
+  Future<void> _save() async {
     final l10n = AppLocalizations.of(context);
     final name = _nameController.text.trim();
     if (name.isEmpty) {
@@ -390,23 +375,48 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
         title: l10n.adminTitleAsmAlmjmwaaFargh,
         detail: l10n.adminDetailAktbAsmAlmjmwaaQbl,
         type: ToastType.error,
-        // HTML: the empty-name toast carries the users icon.
         icon: LucideIcons.users,
       );
       return;
     }
-    // The change list used to be written to a demo log here. The group log is
-    // recorded by database triggers from the real change now, so this screen
-    // keeps no list of its own — an entry it invented would describe a change
-    // that may never have reached the server.
-    // DEMO: persist the draft in memory (see [_GsDraft]) — the
-    // provider persists it for real before release.
-    _persistDraft();
-    // The kill-switches also go to the shared store so the Group
-    // screen follows them (they were already synced on toggle, but
-    // a reopened draft restored from [_savedDrafts] in initState
-    // bypasses the toggle handlers).
-    unawaited(_syncKillSwitches());
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      await ref
+          .read(groupRepositoryProvider)
+          .updateGroup(
+            groupId: widget.group.id,
+            name: name,
+            pagesPerDay: _pages,
+            policy: uiPolicyWire(_privacy),
+            maxMembers: _maxMembers,
+            remindAfternoon: _remindAfternoon,
+            remindEvening: _remindNight,
+          );
+    } on GroupException catch (error) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      KhatwaToast.show(
+        context,
+        title: _groupErrorMessage(l10n, error.error),
+        type: ToastType.error,
+      );
+      return;
+    } on Object {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      KhatwaToast.show(
+        context,
+        title: l10n.errorGeneric,
+        type: ToastType.error,
+      );
+      return;
+    }
+    if (!mounted) return;
+    ref
+      ..invalidate(adminOverviewProvider(widget.group.id))
+      ..invalidate(groupProvider(widget.group.id));
+    setState(() => _saving = false);
     final privacyLabel = _privacy == GroupPrivacy.public
         ? l10n.privacyPublic
         : l10n.privacyPrivate;
@@ -420,6 +430,21 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
       },
     );
   }
+
+  /// One clean sentence for a refused save (PRD §6).
+  String _groupErrorMessage(AppLocalizations l10n, GroupError error) =>
+      switch (error) {
+        GroupError.notAdmin => l10n.adminErrorNotAdmin,
+        GroupError.invalidName => l10n.adminErrorNameInvalid,
+        GroupError.invalidPages => l10n.adminErrorPages,
+        GroupError.limitRequiresRequest => l10n.adminErrorLimitNeedsRequest,
+        GroupError.invalidLimit => l10n.adminErrorLimitRange,
+        GroupError.reasonRequired => l10n.adminErrorReasonRequired,
+        GroupError.requestPending => l10n.adminErrorRequestPending,
+        GroupError.groupFull => l10n.adminErrorGroupFull,
+        GroupError.banned => l10n.adminErrorBanned,
+        _ => l10n.errorGeneric,
+      };
 
   void _copyCode() {
     final code = _inviteCode;
@@ -446,11 +471,32 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
       primary: true,
     );
     if (confirmed != true || !mounted) return;
-    final code = 'KHATWA-${1000 + math.Random().nextInt(9000)}';
+    // The server mints the code and writes it; the phone never invents one.
+    final String code;
+    try {
+      code = await ref
+          .read(groupRepositoryProvider)
+          .regenerateInviteCode(widget.group.id);
+    } on GroupException catch (error) {
+      if (!mounted) return;
+      KhatwaToast.show(
+        context,
+        title: _groupErrorMessage(l10n, error.error),
+        type: ToastType.error,
+      );
+      return;
+    } on Object {
+      if (!mounted) return;
+      KhatwaToast.show(
+        context,
+        title: l10n.errorGeneric,
+        type: ToastType.error,
+      );
+      return;
+    }
+    if (!mounted) return;
     setState(() => _inviteCode = code);
-    // DEMO: the new code lives in the draft until saved (see
-    // [_GsDraft]); the log write stays, pointed at the provider.
-    _persistDraft();
+    ref.invalidate(adminOverviewProvider(widget.group.id));
     KhatwaToast.show(
       context,
       title: l10n.adminTitleTmTjdydKwdAldawa,
@@ -1000,6 +1046,33 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    // The one read this screen opens with: settings, real counts, and the
+    // caller's own limit request. The draft is seeded from it once, so what the
+    // form shows is the server's state — never a demo store.
+    final overview = ref.watch(adminOverviewProvider(widget.group.id)).value;
+    if (overview != null && !_seeded) {
+      _seeded = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        setState(() {
+          _nameController.text = overview.name;
+          _pages = overview.pagesPerDay;
+          _fromPage = overview.currentGroupPage;
+          _maxMembers = overview.maxMembers;
+          _remindAfternoon = overview.remindAfternoon;
+          _remindNight = overview.remindEvening;
+          _encourageOn = overview.encourageOn;
+          _biddingOn = overview.biddingOn;
+          _freezeOn = overview.freezeOn;
+          _rankVisible = overview.rankingOn;
+          _privacy = _privacyFrom(overview.joinPolicy);
+          _inviteCode = overview.inviteCode;
+          _isAdmin = overview.isAdmin;
+          _limitStatus = overview.limitRequestStatus;
+          _limitRequested = overview.limitRequested;
+        });
+      });
+    }
     // Member mode is the same screen, read-only (HTML `member-mode`)
     // — never a blocked screen.
     // The view fades in on entry (HTML `.view.active` fade .25s).
@@ -1090,9 +1163,11 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
                         ),
                         padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
                         child: _GsPrimaryButton(
-                          label: l10n.adminLabelHfzAlaadadat,
+                          label: _saving
+                              ? l10n.adminSavingSettings
+                              : l10n.adminLabelHfzAlaadadat,
                           icon: LucideIcons.check,
-                          onPressed: _save,
+                          onPressed: _saving ? null : () => unawaited(_save()),
                         ),
                       ),
                     ),
@@ -1641,12 +1716,29 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
                   value: _maxMembers,
                   unit: l10n.adminUnitAdwaKhdAqsa,
                   onMinus: () => setState(() {
-                    if (_maxMembers > 5) _maxMembers -= 5;
+                    if (_maxMembers > kMinMembers) _maxMembers--;
                   }),
                   onPlus: () => setState(() {
-                    if (_maxMembers < 200) _maxMembers += 5;
+                    if (_maxMembers < kSelfServeMemberCap) _maxMembers++;
                   }),
                 ),
+                const SizedBox(height: 10),
+                // Above ten is the app admin's decision, so the screen asks for
+                // it in writing instead of letting the stepper pretend.
+                if (_limitStatus == null || _limitStatus == 'rejected')
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: _GsSoftButton(
+                      label: l10n.adminRequestMoreMembers,
+                      icon: LucideIcons.send,
+                      onPressed: _openLimitRequest,
+                    ),
+                  )
+                else
+                  _LimitRequestNote(
+                    status: _limitStatus!,
+                    limit: _limitRequested ?? kSelfServeMemberCap + 1,
+                  ),
               ],
             ),
           ),
@@ -1749,12 +1841,6 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
   Widget _buildWirdTab(AppLocalizations l10n) {
     final int toPage = math.min(604, _fromPage + _pages - 1);
     final khatmahDays = (604 / _pages).ceil();
-    List<String> remindTimes(AppLocalizations l10n) => <String>[
-      l10n.adminBadAlfjr,
-      l10n.remindTime6am,
-      l10n.adminSbaha,
-      l10n.adminSbaha2,
-    ];
     return Column(
       children: <Widget>[
         _GsSection(
@@ -1833,20 +1919,6 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
                   }),
                 ),
                 const SizedBox(height: 14),
-                _GsFieldLabel(l10n.adminWqtArsalAlwrd),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: <Widget>[
-                    for (final String time in remindTimes(l10n))
-                      _GsChip(
-                        label: time,
-                        selected: _remindTime == time,
-                        onTap: () => setState(() => _remindTime = time),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 8),
                 _GsToggleRow(
                   icon: LucideIcons.bell,
                   title: l10n.adminTdhkyrAlasr,
@@ -2868,57 +2940,6 @@ class _GsQuickButton extends StatelessWidget {
                 fontFeatures: const <ui.FontFeature>[
                   ui.FontFeature.tabularFigures(),
                 ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Reminder-time chip (HTML `.chip`): soft bg, 1.5px line border,
-/// radius 12, 14px w700, min-height 46; selected = emerald.
-class _GsChip extends StatelessWidget {
-  const _GsChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final pri = isDark ? KhatwaColors.emeraldDark : KhatwaColors.emerald;
-    final soft = isDark ? KhatwaColors.darkSoft : KhatwaColors.lightSoft;
-    final line = isDark ? KhatwaColors.darkLine : KhatwaColors.lightLine;
-    final selectedFg = isDark ? const Color(0xFF07332B) : Colors.white;
-    return KhatwaPressScale(
-      child: Material(
-        color: selected ? pri : soft,
-        borderRadius: BorderRadius.circular(12),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Container(
-            height: 46,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            decoration: BoxDecoration(
-              border: Border.all(color: selected ? pri : line, width: 1.5),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            alignment: Alignment.center,
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                color: selected ? selectedFg : pri,
-                fontFamily: AppTheme.fontFamily,
               ),
             ),
           ),
@@ -4675,5 +4696,287 @@ class _RingPainter extends CustomPainter {
     return oldDelegate.progress != progress ||
         oldDelegate.trackColor != trackColor ||
         oldDelegate.progressColor != progressColor;
+  }
+}
+
+/// The state of the caller's own member-limit request, said plainly.
+///
+/// It reads the server's status (the overview carries it), so a pending request
+/// is visible instead of looking as if it was never sent.
+class _LimitRequestNote extends StatelessWidget {
+  const _LimitRequestNote({required this.status, required this.limit});
+
+  final String status;
+  final int limit;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final soft = isDark ? KhatwaColors.darkSoft : KhatwaColors.lightSoft;
+    final (IconData icon, String text, Color fg) = status == 'approved'
+        ? (
+            LucideIcons.circleCheck,
+            l10n.adminLimitRequestApproved(limit),
+            isDark ? KhatwaColors.emeraldDark : KhatwaColors.emerald,
+          )
+        : (
+            LucideIcons.clock,
+            l10n.adminLimitRequestPending(limit),
+            isDark ? KhatwaColors.goldTextDark : KhatwaColors.goldText,
+          );
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: soft,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: <Widget>[
+          Icon(icon, size: 17, color: fg),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(
+                fontSize: 12.5,
+                height: 1.7,
+                fontWeight: FontWeight.w700,
+                color: fg,
+                fontFamily: AppTheme.fontFamily,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The member-limit request sheet: how many members, and — required — why.
+///
+/// The number starts at 11 because 10 is what the group admin may set alone;
+/// the reason is required by the server too, so an empty one cannot be sent.
+/// The submit button counts while it waits, and a refusal stays here in one
+/// clean sentence with the typed reason kept.
+class _LimitRequestSheet extends ConsumerStatefulWidget {
+  const _LimitRequestSheet({
+    required this.groupId,
+    required this.initialLimit,
+    required this.currentLimit,
+  });
+
+  final String groupId;
+  final int initialLimit;
+  final int currentLimit;
+
+  @override
+  ConsumerState<_LimitRequestSheet> createState() => _LimitRequestSheetState();
+}
+
+class _LimitRequestSheetState extends ConsumerState<_LimitRequestSheet> {
+  late int _limit = widget.initialLimit;
+  final TextEditingController _reason = TextEditingController();
+  bool _busy = false;
+  String? _error;
+
+  AppLocalizations get l10n => AppLocalizations.of(context);
+
+  /// Both fields must be filled: the number is always ≥ 11, so the reason is
+  /// the real gate — and the server refuses a missing one as well.
+  bool get _canSubmit => _reason.text.trim().length >= 5 && !_busy;
+
+  @override
+  void initState() {
+    super.initState();
+    _reason.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _reason.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!_canSubmit) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await ref
+          .read(groupRepositoryProvider)
+          .requestMemberLimit(
+            groupId: widget.groupId,
+            limit: _limit,
+            reason: _reason.text.trim(),
+          );
+    } on GroupException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = switch (error.error) {
+          GroupError.reasonRequired => l10n.adminErrorReasonRequired,
+          GroupError.requestPending => l10n.adminErrorRequestPending,
+          GroupError.invalidLimit => l10n.adminErrorLimitRange,
+          GroupError.notAdmin => l10n.adminErrorNotAdmin,
+          _ => l10n.errorGeneric,
+        };
+      });
+      return;
+    } on Object {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = l10n.errorGeneric;
+      });
+      return;
+    }
+    if (!mounted) return;
+    Navigator.of(context).pop(_limit);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final line = isDark ? KhatwaColors.darkLine : KhatwaColors.lightLine;
+    final bg = isDark
+        ? KhatwaColors.darkBackground
+        : KhatwaColors.lightBackground;
+    final ink = isDark ? KhatwaColors.darkInk : KhatwaColors.lightInk;
+    final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
+    final pri = isDark ? KhatwaColors.emeraldDark : KhatwaColors.emerald;
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.only(
+          left: 20,
+          right: 20,
+          top: 8,
+          bottom: 20 + MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Text(
+              l10n.adminLimitRequestTitle,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 19,
+                fontWeight: FontWeight.w700,
+                color: ink,
+                fontFamily: AppTheme.fontFamily,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              l10n.adminLimitRequestQuestion,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 13,
+                height: 1.8,
+                color: muted,
+                fontFamily: AppTheme.fontFamily,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              l10n.adminLimitRequestCurrent(widget.currentLimit),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 12,
+                height: 1.7,
+                color: muted,
+                fontFamily: AppTheme.fontFamily,
+              ),
+            ),
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(
+                color: bg,
+                border: Border.all(color: line),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: _GsStepper(
+                value: _limit,
+                unit: l10n.adminUnitAdwaKhdAqsa,
+                onMinus: () => setState(() {
+                  if (_limit > kSelfServeMemberCap + 1) _limit--;
+                }),
+                onPlus: () => setState(() {
+                  if (_limit < 50) _limit++;
+                }),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              l10n.adminLimitRequestReason,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: ink,
+                fontFamily: AppTheme.fontFamily,
+              ),
+            ),
+            const SizedBox(height: 7),
+            TextField(
+              controller: _reason,
+              maxLines: 3,
+              maxLength: 500,
+              enabled: !_busy,
+              textInputAction: TextInputAction.newline,
+              style: TextStyle(
+                fontSize: 14,
+                color: ink,
+                fontFamily: AppTheme.fontFamily,
+              ),
+              decoration: InputDecoration(
+                hintText: l10n.adminLimitRequestReasonHint,
+                counterText: '',
+                filled: true,
+                fillColor: bg,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 13,
+                  vertical: 12,
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: BorderSide(color: line),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: BorderSide(color: pri, width: 1.6),
+                ),
+              ),
+            ),
+            if (_error != null) ...<Widget>[
+              const SizedBox(height: 8),
+              Text(
+                _error!,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  height: 1.7,
+                  fontWeight: FontWeight.w700,
+                  color: isDark ? const Color(0xFFFCA5A5) : KhatwaColors.danger,
+                  fontFamily: AppTheme.fontFamily,
+                ),
+              ),
+            ],
+            const SizedBox(height: 14),
+            _GsPrimaryButton(
+              label: _busy
+                  ? l10n.adminLimitRequestSending
+                  : l10n.adminLimitRequestSend,
+              icon: LucideIcons.send,
+              onPressed: _canSubmit ? () => unawaited(_submit()) : null,
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

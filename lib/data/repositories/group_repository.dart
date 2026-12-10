@@ -1,11 +1,15 @@
 import 'package:khatwa/core/errors/group_exception.dart';
 import 'package:khatwa/data/models/group.dart';
+import 'package:khatwa/data/models/admin_member.dart';
+import 'package:khatwa/data/models/admin_overview.dart';
+import 'package:khatwa/data/models/admin_requests.dart';
 import 'package:khatwa/data/models/group_event.dart';
 import 'package:khatwa/data/models/group_member_day.dart';
 import 'package:khatwa/data/models/group_today_counts.dart';
 import 'package:khatwa/data/models/join_result.dart';
 import 'package:khatwa/data/models/khatmah.dart';
 import 'package:khatwa/data/models/leaderboard_row.dart';
+import 'package:khatwa/data/models/member_limit_request.dart';
 import 'package:khatwa/data/models/public_group.dart';
 import 'package:khatwa/data/supabase/supabase_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -293,6 +297,138 @@ class GroupRepository {
     return _asGroup(data);
   }
 
+  // --- Admin settings (Stage D) ---------------------------------------------
+
+  /// The screen's one read: settings, real counts and the caller's own
+  /// member-limit request (one row).
+  Future<AdminOverview> fetchAdminOverview(String groupId) async {
+    final data = await _rpc('group_admin_overview', {'p_group': groupId});
+    final row = data is List ? data.first : data;
+    return AdminOverview.fromJson(row! as Map<String, Object?>);
+  }
+
+  /// The roster the Members tab renders: role, ban state and streak.
+  Future<List<AdminMember>> fetchAdminMembers(String groupId) async {
+    final data = await _rpc('group_members_list', {'p_group': groupId});
+    if (data is! List<dynamic>) return const <AdminMember>[];
+    return <AdminMember>[
+      for (final row in data) AdminMember.fromJson(row as Map<String, Object?>),
+    ];
+  }
+
+  /// One save for the whole admin draft.
+  ///
+  /// Only the arguments passed are written, so the same call serves the save
+  /// bar and a single switch, and the server logs the change once.
+  Future<Group> updateGroup({
+    required String groupId,
+    String? name,
+    int? pagesPerDay,
+    JoinPolicy? policy,
+    int? maxMembers,
+    bool? remindAfternoon,
+    bool? remindEvening,
+    bool? encourage,
+    bool? bidding,
+    bool? freeze,
+    bool? ranking,
+  }) async {
+    final data = await _rpc('update_group', <String, Object?>{
+      'p_group': groupId,
+      'p_name': name,
+      'p_pages': pagesPerDay,
+      'p_join_policy': policy?.name,
+      'p_max_members': maxMembers,
+      'p_remind_afternoon': remindAfternoon,
+      'p_remind_evening': remindEvening,
+      'p_encourage': encourage,
+      'p_bidding': bidding,
+      'p_freeze': freeze,
+      'p_ranking': ranking,
+    });
+    return _asGroup(data);
+  }
+
+  /// Asks the app admin for more than the ten members the admin may set.
+  ///
+  /// The reason is required server-side; the request is a real row the app
+  /// admin reads (and answers) with `admin_member_limit_requests`.
+  Future<MemberLimitRequest> requestMemberLimit({
+    required String groupId,
+    required int limit,
+    required String reason,
+  }) async {
+    final data = await _rpc('request_member_limit', <String, Object?>{
+      'p_group': groupId,
+      'p_limit': limit,
+      'p_reason': reason,
+    });
+    final row = data is List ? data.first : data;
+    return MemberLimitRequest.fromJson(row! as Map<String, Object?>);
+  }
+
+  /// Pending join requests (admin only).
+  Future<List<JoinRequestEntry>> fetchJoinRequests(String groupId) async {
+    final data = await _rpc('group_join_requests', {'p_group': groupId});
+    if (data is! List<dynamic>) return const <JoinRequestEntry>[];
+    return <JoinRequestEntry>[
+      for (final row in data)
+        JoinRequestEntry.fromJson(row as Map<String, Object?>),
+    ];
+  }
+
+  /// Accepts a join request; the server refuses when the group is full.
+  Future<void> approveJoinRequest(String requestId) async {
+    await _rpc('approve_join_request', {'p_request': requestId});
+  }
+
+  /// Declines a join request.
+  Future<void> rejectJoinRequest(String requestId) async {
+    await _rpc('reject_join_request', {'p_request': requestId});
+  }
+
+  /// The group's reports (admin only).
+  Future<List<ReportEntry>> fetchReports(
+    String groupId, {
+    String status = 'open',
+  }) async {
+    final data = await _rpc('group_reports', {
+      'p_group': groupId,
+      'p_status': status,
+    });
+    if (data is! List<dynamic>) return const <ReportEntry>[];
+    return <ReportEntry>[
+      for (final row in data) ReportEntry.fromJson(row as Map<String, Object?>),
+    ];
+  }
+
+  /// Settles a report: `dismissed`, `reviewed`, `actioned` or `escalated`.
+  ///
+  /// Escalating also notifies the app admins (the server does that), and the
+  /// caller may open a support ticket for the same report.
+  Future<void> reviewReport(String reportId, String status) async {
+    await _rpc('review_report', {'p_report': reportId, 'p_status': status});
+  }
+
+  /// Removes a member from the group.
+  Future<void> kickMember(String groupId, String userId) async {
+    await _rpc('kick_member', {'p_group': groupId, 'p_user': userId});
+  }
+
+  /// Bans a member from the group (they cannot rejoin with the same code).
+  Future<void> banMember(String groupId, String userId, String reason) async {
+    await _rpc('ban_member', {
+      'p_group': groupId,
+      'p_user': userId,
+      'p_reason': reason,
+    });
+  }
+
+  /// Lifts a ban.
+  Future<void> unbanMember(String groupId, String userId) async {
+    await _rpc('unban_member', {'p_group': groupId, 'p_user': userId});
+  }
+
   Future<Object?> _rpc(String function, Map<String, Object?> params) async {
     try {
       return await SupabaseService.client.rpc(function, params: params);
@@ -329,6 +465,16 @@ class GroupRepository {
     if (message.contains('bidding_off')) return GroupError.biddingOff;
     if (message.contains('freeze_off')) return GroupError.freezeOff;
     if (message.contains('encourage_off')) return GroupError.encourageOff;
+    if (message.contains('limit_requires_request')) {
+      return GroupError.limitRequiresRequest;
+    }
+    if (message.contains('reason_required')) {
+      return GroupError.reasonRequired;
+    }
+    if (message.contains('request_pending')) {
+      return GroupError.requestPending;
+    }
+    if (message.contains('invalid_limit')) return GroupError.invalidLimit;
     return GroupError.unknown;
   }
 

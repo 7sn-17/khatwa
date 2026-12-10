@@ -28,6 +28,19 @@ enum GroupError {
   /// The number of pages per day is out of range.
   invalidPages,
 
+  /// The admin asked for more than the 10 members they may set themselves.
+  /// Above that the server requires a member-limit request instead.
+  limitRequiresRequest,
+
+  /// A member-limit request arrived without a written reason.
+  reasonRequired,
+
+  /// A member-limit request for this group is already awaiting the app admin.
+  requestPending,
+
+  /// The requested member limit is outside the range a request may ask for.
+  invalidLimit,
+
   /// The account (or IP) is blocked by the app admin.
   accountBlocked,
 

@@ -2,6 +2,7 @@ import 'package:khatwa/data/models/profile.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
 import 'package:khatwa/logic/providers/avatar_cache.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
+import 'package:khatwa/logic/providers/name_cache.dart';
 import 'package:khatwa/logic/providers/notification_provider.dart';
 import 'package:khatwa/logic/providers/profile_provider.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -34,6 +35,9 @@ class ProfileController extends _$ProfileController {
     await ref
         .read(avatarCacheProvider.notifier)
         .set(profile.avatarUrl ?? account.avatarUrl);
+    // Same for the name: the next cold start draws the saved name on its first
+    // frame instead of showing Google's and swapping a moment later.
+    await ref.read(nameCacheProvider.notifier).set(profile.displayName);
     return profile;
   }
 
@@ -46,6 +50,7 @@ class ProfileController extends _$ProfileController {
     final updated = await ref
         .read(profileRepositoryProvider)
         .updateDisplayName(account.id, name);
+    await ref.read(nameCacheProvider.notifier).set(updated.displayName);
     state = AsyncData(updated);
   }
 
