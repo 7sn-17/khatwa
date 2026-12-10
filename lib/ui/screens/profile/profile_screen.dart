@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:khatwa/core/constants/app_constants.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/features/updates/application/installed_app.dart';
+import 'package:khatwa/features/updates/application/patch_controller.dart';
 import 'package:khatwa/features/updates/application/update_controller.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
@@ -281,8 +282,16 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   /// while it runs, and `UpdateGate` presents the result — the release card,
   /// the "you're up to date" card, or one honest failure sentence — so
   /// Settings and the automatic check share ONE update window.
-  Future<void> _checkForUpdates() =>
-      ref.read(updateControllerProvider.notifier).check(force: true);
+  ///
+  /// It also asks the OTA channel. A newer full release wins (the patch flow
+  /// steps aside by itself), otherwise a patch is downloaded and installed
+  /// immediately, with its progress strip as the feedback.
+  Future<void> _checkForUpdates() async {
+    await ref.read(updateControllerProvider.notifier).check(force: true);
+    if (!mounted) return;
+    if (ref.read(updateControllerProvider).hasUpdate) return;
+    unawaited(ref.read(patchControllerProvider.notifier).checkNow());
+  }
 
   /// Opens the name-edit dialog in Khatwa's own design language (a
   /// centred rounded card, not the plain Material [AlertDialog]) and

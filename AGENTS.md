@@ -24,7 +24,12 @@ the docs that describe it agree:
   `docs/RELEASING.md`, and this file;
 - a UI, design, or interaction change → the step write-up in `docs/`, and the
   design-system notes here / in `PRD.md` when tokens or shared widgets change;
-- a release → bump `pubspec.yaml` and write `release_notes/ar.txt`.
+- **a release or an OTA patch → a "What's New" section is mandatory.** Every
+  shipped APK writes Arabic notes in `release_notes/ar.txt`, and every OTA patch
+  writes `release_notes/patch_ar.txt`; those notes are what the user reads as
+  «ما الجديد» (the update dialog for a release, the post-patch card for a
+  patch). A release also bumps `version: X.Y.Z+N` in `pubspec.yaml`. Never
+  publish a build or a patch with no notes.
 
 This list is not exhaustive: **if a change touches a documented area, update the
 document that describes it.** Code and docs must agree before a change is done.
@@ -81,7 +86,13 @@ after changing models or `@riverpod` providers. CI =
 ## Releases & in-app updates
 - Bump `version: X.Y.Z+N` in `pubspec.yaml` before every release (`N` must
   increase; the updater compares semantic version, then `N`).
-- Write Arabic notes in `release_notes/ar.txt`.
+- **"What's New" is required on both channels.** A release writes Arabic notes
+  in `release_notes/ar.txt` — they become the GitHub release body, the `notes`
+  field of `update.json`, and the in-app update dialog. An OTA patch writes
+  `release_notes/patch_ar.txt` — it is the `notes` input of `patch.yml`, and
+  `whats_new_dialog.dart` shows it once after the patch applies. Notes are
+  user-facing: say what changed in the app's own voice, with no internal detail
+  (no tiers, hosts, URLs or HTTP codes).
 - `.github/workflows/ci.yml` has three jobs: `verify` (format → pub get →
   build_runner → analyze → test), `detect` (skip a `main` push whose
   `versionCode` is already released — it is a hotfix; also step aside when a

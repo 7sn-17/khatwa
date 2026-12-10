@@ -17,10 +17,20 @@ version: 0.4.3+10
   in-app updater falls back to it when the marketing version is unchanged.
 - A commit without a version bump does **not** create a newer update.
 
-## 2. Write the release notes
+## 2. Write the release notes ("What's New")
 
 Edit `release_notes/ar.txt` (Arabic). It becomes both the GitHub release body and
-the `notes` field of `update.json`, which the in-app dialog shows.
+the `notes` field of `update.json`, which the in-app dialog shows as «ما الجديد».
+
+**A "What's New" section is mandatory — on both channels.** No APK release and no
+OTA patch may ship without one:
+
+- a release → `release_notes/ar.txt` (the update dialog);
+- a patch → `release_notes/patch_ar.txt` (the `notes` input of `patch.yml`; the
+  design `whats_new_dialog.dart` shows it once after the patch applies).
+
+Write it for the user: what changed and why it matters, in the app's own voice,
+with no internal detail (no tiers, mirrors, hosts, URLs or HTTP codes).
 
 ## 3. Ship
 
