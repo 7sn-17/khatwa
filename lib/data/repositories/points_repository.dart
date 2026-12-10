@@ -1,4 +1,5 @@
 import 'package:khatwa/core/errors/points_exception.dart';
+import 'package:khatwa/data/models/day_stat.dart';
 import 'package:khatwa/data/models/group_bid.dart';
 import 'package:khatwa/data/models/my_freeze.dart';
 import 'package:khatwa/data/models/my_totals.dart';
@@ -71,6 +72,24 @@ class PointsRepository {
     final data = await SupabaseService.client.rpc<Object?>('my_totals');
     final row = data is List ? data.first : data;
     return MyTotals.fromJson(row! as Map<String, Object?>);
+  }
+
+  /// The caller's own last [days] Damascus days, oldest first, across every
+  /// group (one small read).
+  ///
+  /// The server clamps [days] to 1..366, so the screen never has to. Like
+  /// [fetchMyTotals] this exists because the ledger is private: it is the only
+  /// way a member can see their own history, and it is what the statistics
+  /// screen's heatmap and pages chart read.
+  Future<List<DayStat>> fetchMyStats({int days = 180}) async {
+    final data = await SupabaseService.client.rpc<Object?>(
+      'my_stats',
+      params: <String, Object?>{'p_days': days},
+    );
+    if (data is! List<dynamic>) return const <DayStat>[];
+    return <DayStat>[
+      for (final row in data) DayStat.fromJson(row as Map<String, Object?>),
+    ];
   }
 
   /// The caller's freeze counter: balance, price, stored freezes, buyable.

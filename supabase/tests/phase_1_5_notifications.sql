@@ -454,7 +454,7 @@ begin
                 'my_unread_notifications', 'request_member_limit',
                 'my_member_limit_request', 'admin_member_limit_requests',
                 'review_member_limit_request', 'warn_member',
-                'send_group_announcement'
+                'send_group_announcement', 'my_stats'
               )
           ),
           'only the client API is exposed');

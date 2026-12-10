@@ -1,3 +1,4 @@
+import 'package:khatwa/data/models/day_stat.dart';
 import 'package:khatwa/data/models/group_bid.dart';
 import 'package:khatwa/data/models/my_freeze.dart';
 import 'package:khatwa/data/models/my_totals.dart';
@@ -31,6 +32,15 @@ Future<List<GroupBid>> groupBids(Ref ref, String groupId) =>
 @riverpod
 Future<MyTotals> myTotals(Ref ref) =>
     ref.watch(pointsRepositoryProvider).fetchMyTotals();
+
+/// The caller's own last [days] Damascus days, oldest first, across every
+/// group (one small read).
+///
+/// The day count is the family key; the server clamps it to 1..366. One read
+/// behind the statistics screen's consistency heatmap and pages chart.
+@riverpod
+Future<List<DayStat>> myStats(Ref ref, int days) =>
+    ref.watch(pointsRepositoryProvider).fetchMyStats(days: days);
 
 /// The caller's freeze counter (PRD §7): the real balance, the real price, and
 /// whether buying is actually allowed right now.
