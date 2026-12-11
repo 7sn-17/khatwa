@@ -1,5 +1,6 @@
 import 'package:khatwa/core/media/image_urls.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
+import 'package:khatwa/ui/models/ui_models.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';

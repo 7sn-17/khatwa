@@ -34,6 +34,12 @@ void Function() showKhatwaBusy(BuildContext context, String message) {
       child: Center(
         child: Container(
           margin: const EdgeInsets.symmetric(horizontal: 48),
+          // A bounded card: the message is Arabic and can be long, so the text
+          // is given a real width to wrap inside and is capped at two lines
+          // with an ellipsis. Without this the min-size Row fed the message an
+          // unbounded width and Flutter painted its overflow stripes under the
+          // text (the «جارٍ المغادرة…» report).
+          constraints: const BoxConstraints(maxWidth: 300),
           padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 20),
           decoration: BoxDecoration(
             color: isDark ? KhatwaColors.darkCard : Colors.white,
@@ -52,6 +58,8 @@ void Function() showKhatwaBusy(BuildContext context, String message) {
               Flexible(
                 child: Text(
                   message,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
