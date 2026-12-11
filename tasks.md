@@ -1404,8 +1404,12 @@ PRD Appendix B: share a page as an image, share an ayah as image/text, copy an a
 
 ## Device-test batch 2 — the wird card, settings and the false errors
 
-Shipped as an **OTA patch** against the 1.2.3 host (Dart-only: no versionCode
-change, no plugin, no manifest). Write-up and the device checks:
+Shipped as **1.2.4+32** — a new APK/host, not an OTA patch. The patch was the
+first choice (the whole batch is Dart-only) but `patch.yml` refused it with
+`PATCH_NATIVE_CHANGE: Native plugin/build hook changed: sqflite`: `pubspec.lock`
+is not committed, so the patch job resolved a different `sqflite` than the host
+build hours earlier. A native change cannot be hot-fixed, so the batch ships as
+a host (see `docs/OTA.md`). Write-up and the device checks:
 `docs/wird-card-and-settings.md`.
 
 | Item | Done | Remaining |

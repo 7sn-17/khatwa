@@ -367,6 +367,17 @@ every release.
    1.2.3+31 is the receipt: it carries the bump **and** reports *OTA health: OK*,
    which is the health check confirming that host and a rebuild of it agree.
 
+> **Drift can also come from the resolver, not from a plugin the app added.**
+> `pubspec.lock` is not committed, so every job's `pub get` takes the newest
+> compatible versions. A transitive plugin whose own constraints are loose can
+> therefore differ between a host build and a patch build hours later — the
+> 2026-12-11 patch against 1.2.3+31 was refused with
+> `PATCH_NATIVE_CHANGE: Native plugin/build hook changed: sqflite` for exactly
+> that reason, with no app change involved. That refusal is **not** fixable from
+> the patch side: ship a new host and patch from it onwards. The lasting fix is
+> to freeze the resolution — commit the `pubspec.lock` CI generates, or pin the
+> drifting plugin exactly, the way `flutter_patcher` itself is pinned.
+
 ### The release health check
 
 Every release, immediately after it saves its baseline, runs one `patch` against
