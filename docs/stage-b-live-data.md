@@ -109,8 +109,10 @@ suites): `stage_b1_group_day_view` 11, `stage_b1_my_stats` 12,
 `stage_b4_khatmah_heads_up` 6.
 
 The database was left clean: 2 real accounts, 1 app admin, 0 groups, 0 test
-accounts, 0 audit rows. Every suite deletes what it creates — including the
-app-admin suite, whose cleanup now scopes the insert-only trail by its own groups.
+accounts, 0 audit rows. Every suite deletes what it creates, and two suites
+learned to: the append-only decision trail is written by both the security suite
+and the admin-settings suite, so each now removes its own decisions, scoped by
+its own group, and neither can touch a real one.
 
 ## Also in this pass
 

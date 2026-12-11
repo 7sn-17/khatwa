@@ -275,6 +275,14 @@ begin
   values ('the roster hides a banned member from a plain member', n = 2,
           'rows=' || n);
 
+  -- The decision trail is insert-only by design, so the two decisions this test
+  -- makes (approve and reject) must be removed by it — scoped to its own group's
+  -- requests, so a real decision is never touched.
+  delete from public.app_admin_actions
+   where target in (
+     select r.id from public.member_limit_requests r where r.group_id = g
+   );
+  delete from public.member_limit_requests where group_id = g;
   delete from public.notifications_log where group_id = g;
   delete from public.groups where id = g;
   delete from auth.users where id in (ua, ub, uc, ud, ue);
