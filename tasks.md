@@ -1402,6 +1402,38 @@ PRD Appendix B: share a page as an image, share an ayah as image/text, copy an a
 
 ---
 
+## Device-test batch 2 — the wird card, settings and the false errors
+
+Shipped as an **OTA patch** against the 1.2.3 host (Dart-only: no versionCode
+change, no plugin, no manifest). Write-up and the device checks:
+`docs/wird-card-and-settings.md`.
+
+| Item | Done | Remaining |
+| --- | --- | --- |
+| «حدث خطأ» on create/bid (real causes found and fixed) | 100% | — |
+| Wird card: five states, one shared widget, server points | 100% | — |
+| Bidders card collapses when empty | 100% | — |
+| Group pictures drawn everywhere | 100% | — |
+| Today header shows the real name/photo; renames propagate | 100% | — |
+| Notification switches inline in Settings | 100% | — |
+| Group-admin reminders removed; start-page floors at 1 | 100% | — |
+| Launch-screen minimum time; SegTabs contrast; admin SafeArea | 100% | — |
+| Device pass on this patch | 0% | **a device** |
+
+Two things deliberately **not** done, and why:
+
+* **The two wird cards are still two cards.** The *behaviour* is one widget
+  (`WirdActionBlock`), used verbatim by both screens — so the five states cannot
+  drift. Folding the surrounding chrome into one card as well means relocating
+  ~15 file-private widgets across two 5,000-line screens; that is its own
+  change, and it was not worth the risk inside a hotfix.
+* **The start-page stepper is display-only.** `update_group` has no start-page
+  argument, so the value has never been saved; the floor fix is honest about
+  the bound but the control still does not write. It needs a product decision
+  (wire it to `groups.current_group_page`, or drop the control).
+
+---
+
 ## Key files
 
 | File | What it is |

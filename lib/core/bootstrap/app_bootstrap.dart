@@ -72,16 +72,15 @@ class _AppBootstrapState extends State<AppBootstrap> {
     // The startup work and the launch screen's own time run together, so a
     // fast start still shows the sequence and a slow one is never delayed
     // beyond it (PRD: the launch screen plays, then the app takes over).
-    final started = _startup();
-    await Future.wait(<Future<void>>[
-      started,
+    final (failures, _) = await (
+      _startup(),
       Future<void>.delayed(_minimumLaunch),
-    ]);
+    ).wait;
 
     if (!mounted) return;
     setState(() {
       _running = false;
-      _failures = await started;
+      _failures = failures;
     });
   }
 

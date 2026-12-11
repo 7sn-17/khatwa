@@ -321,6 +321,11 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
   It rides the overlay on purpose: the button is replaced by its «شجّعته» state
   the moment the server accepts, so anything drawn inside it would vanish
   mid-flight).
+- **The wird card's states live in one place.** `lib/ui/widgets/wird_actions.dart`
+  owns `WirdCardState` (fresh / bidBeforeFinish / doneNoBid / bidPending /
+  allDone) and `WirdActionBlock`; اليوم and a group's الورد tab both render it, so
+  the two screens cannot drift apart. The points it shows are the server's own
+  day total (`TodayWirdView.pointsEarned`) — never a sum computed on the phone.
 - **Day/night:** `lib/logic/providers/theme_mode_controller.dart` persists the
   choice (`system` by default) and `app.dart` feeds it to `themeMode`. The
   switch cross-fades the whole app through
