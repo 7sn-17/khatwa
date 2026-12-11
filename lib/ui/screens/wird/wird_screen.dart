@@ -4021,7 +4021,12 @@ class _GroupRowState extends State<_GroupRow> {
           padding: const EdgeInsets.symmetric(vertical: 5),
           child: Row(
             children: <Widget>[
-              GroupTile(group: group),
+              GroupTile(
+                color: group.color,
+                colorEnd: group.colorEnd,
+                iconName: group.iconName,
+                pictureUrl: group.pictureUrl,
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(

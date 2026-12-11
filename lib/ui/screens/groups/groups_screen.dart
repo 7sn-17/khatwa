@@ -682,7 +682,17 @@ class _PublicGroupCardState extends State<_PublicGroupCard> {
               padding: const EdgeInsets.all(16),
               child: Row(
                 children: <Widget>[
-                  GroupTile(group: group, size: 56, radius: 17, iconSize: 27),
+                  // No picture here yet: the discovery read
+                  // (`public_groups_list`) does not carry `picture_url`, so a
+                  // public group keeps its gradient tile until it does.
+                  GroupTile(
+                    color: group.color,
+                    colorEnd: group.colorEnd,
+                    iconName: group.iconName,
+                    size: 56,
+                    radius: 17,
+                    iconSize: 27,
+                  ),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(

@@ -1,6 +1,5 @@
 import 'package:khatwa/core/media/image_urls.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
-import 'package:khatwa/ui/models/ui_models.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -198,15 +197,25 @@ class KhatwaOutlineButton extends StatelessWidget {
 class GroupTile extends StatelessWidget {
   /// Creates a group tile.
   const GroupTile({
-    required this.group,
+    required this.color,
+    required this.colorEnd,
+    required this.iconName,
     super.key,
+    this.pictureUrl,
     this.size = 34,
     this.radius = 11,
     this.iconSize = 23,
   });
 
-  /// The group this tile stands for (its look rides on the presentation model).
-  final UiGroup group;
+  /// The tile's gradient stops, from the group's own colour family.
+  final Color color;
+  final Color colorEnd;
+
+  /// The stored icon name (`groupIconFor` turns it into a glyph).
+  final String iconName;
+
+  /// The uploaded picture, when the read behind this tile carries one.
+  final String? pictureUrl;
 
   /// Square side, in logical pixels — each call site keeps its own geometry.
   final double size;
@@ -222,7 +231,7 @@ class GroupTile extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     // The same ImageKit cover transform the rest of the app uses, so the photo
     // is fetched once, cached on disk for a year and drawn at this size.
-    final photo = ImageUrls.cover(group.pictureUrl);
+    final photo = ImageUrls.cover(pictureUrl);
     return Container(
       width: size,
       height: size,
@@ -233,7 +242,7 @@ class GroupTile extends StatelessWidget {
             ? LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: <Color>[group.color, group.colorEnd],
+                colors: <Color>[color, colorEnd],
               )
             : null,
         // The photo sits on the card's own soft tone while it loads, never on
@@ -244,11 +253,7 @@ class GroupTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(radius),
       ),
       child: photo == null
-          ? Icon(
-              groupIconFor(group.iconName),
-              size: iconSize,
-              color: Colors.white,
-            )
+          ? Icon(groupIconFor(iconName), size: iconSize, color: Colors.white)
           : KhatwaImage(
               url: photo,
               fit: BoxFit.cover,
@@ -260,7 +265,7 @@ class GroupTile extends StatelessWidget {
   }
 }
 
-/// The Lucide glyph for a group's stored icon name (`UiGroup.iconName`).
+/// The Lucide glyph for a group's stored icon name (`groups.icon_name`).
 ///
 /// An unknown name falls back to the members glyph rather than to nothing, so
 /// a card always has a picture.
