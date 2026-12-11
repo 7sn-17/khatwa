@@ -147,7 +147,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
   /// wired while doing nothing.
   Future<void> _openBatterySettings() async {
     setState(() => _error = null);
-    final intent = AndroidIntent(
+    const intent = AndroidIntent(
       action: 'android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS',
     );
     try {
@@ -659,7 +659,6 @@ class _TimePickerDialogState extends State<_TimePickerDialog> {
             controller: _controller,
             itemExtent: 40.h,
             diameterRatio: 1.7,
-            perspective: 0.003,
             onSelectedItemChanged: (index) => setState(() => _index = index),
             childDelegate: ListWheelChildBuilderDelegate(
               childCount: _times.length,

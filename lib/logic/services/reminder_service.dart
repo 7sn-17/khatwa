@@ -18,7 +18,7 @@ import 'package:timezone/timezone.dart' as tz;
 /// `BuildContext`, the same reason `AppConstants.shareTextAr` lives off the
 /// l10n pipeline.
 class ReminderService {
-  /// Creates the service over the device's reminder [store].
+  /// Creates the service over the device's own reminder store.
   ///
   /// [plugin] is injectable for tests; the real one is used otherwise.
   ReminderService(this._store, {FlutterLocalNotificationsPlugin? plugin})
