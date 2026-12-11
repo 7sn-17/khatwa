@@ -13,6 +13,8 @@ import 'package:khatwa/data/models/pending_join_request.dart';
 import 'package:khatwa/data/models/public_group.dart';
 import 'package:khatwa/data/repositories/group_realtime_repository.dart';
 import 'package:khatwa/data/repositories/group_repository.dart';
+import 'package:khatwa/logic/providers/auth_provider.dart';
+import 'package:khatwa/logic/providers/invalidation.dart';
 import 'package:khatwa/logic/providers/push_provider.dart';
 import 'package:khatwa/logic/services/group_day_store.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -64,8 +66,13 @@ Stream<GroupAssignmentChange> groupAssignmentChanges(Ref ref, String groupId) {
 @Riverpod(keepAlive: true)
 class MyGroups extends _$MyGroups {
   @override
-  Future<List<Group>> build() =>
-      ref.watch(groupRepositoryProvider).fetchMyGroups();
+  Future<List<Group>> build() {
+    // Re-read when the signed-in account changes. This provider is keepAlive,
+    // so without this it survived a sign-out and could hand the next account
+    // the previous one's groups.
+    ref.watch(accountUserProvider);
+    return ref.watch(groupRepositoryProvider).fetchMyGroups();
+  }
 
   /// Creates a group and returns it. [type] is private (default) or public;
   /// [joinPolicy] overrides the server default when the owner picked one
@@ -164,11 +171,13 @@ class MyGroups extends _$MyGroups {
           freeze: freeze,
           ranking: ranking,
         );
-    // Only the group row is invalidated: the group screen reads its switches
-    // from it and follows at once. The caller's group *lists* are not re-read,
-    // because four toggles in a row would otherwise mean four list refetches —
-    // the opposite of what a switch that exists to cut load should do.
-    ref.invalidate(groupProvider(groupId));
+    // The switches live on the group row, which the group screen, today's
+    // screen and the groups list all read — and that row is *cached* in
+    // `myGroupsProvider` (kept alive for the whole session), so leaving it out
+    // is what made a fresh switch invisible until a restart. Four toggles in a
+    // row are four refetches of small, already-cached reads: the price of a
+    // switch that never lies. A list with no live instance costs nothing.
+    KhatwaInvalidation.afterGroup(ref, groupId);
     return group;
   }
 
@@ -179,9 +188,10 @@ class MyGroups extends _$MyGroups {
     final group = await ref
         .read(groupRepositoryProvider)
         .restartKhatmah(groupId);
-    ref
-      ..invalidate(groupProvider(groupId))
-      ..invalidate(khatmahsProvider(groupId));
+    // A new round restarts the pointer: the group row, the archive, today's
+    // wird and every points surface move with it.
+    KhatwaInvalidation.afterGroup(ref, groupId);
+    KhatwaInvalidation.afterPoints(ref, groupId: groupId);
     return group;
   }
 
@@ -215,7 +225,7 @@ class MyGroups extends _$MyGroups {
     final code = await ref
         .read(groupRepositoryProvider)
         .regenerateInviteCode(groupId);
-    ref.invalidate(groupProvider(groupId));
+    KhatwaInvalidation.afterGroup(ref, groupId);
     return code;
   }
 
@@ -224,8 +234,8 @@ class MyGroups extends _$MyGroups {
     await ref
         .read(groupRepositoryProvider)
         .updatePagesPerDay(groupId, pagesPerDay);
-    ref.invalidate(groupProvider(groupId));
-    await _refreshList();
+    KhatwaInvalidation.afterGroup(ref, groupId);
+    await _refreshList(groupId: groupId);
   }
 
   /// Hands admin to another member.
@@ -233,21 +243,16 @@ class MyGroups extends _$MyGroups {
     await ref
         .read(groupRepositoryProvider)
         .transferOwnership(groupId, memberId);
-    ref
-      ..invalidate(groupProvider(groupId))
-      ..invalidate(groupDayProvider(groupId));
+    KhatwaInvalidation.afterGroup(ref, groupId);
   }
 
-  Future<void> _refreshList() async {
-    // The caller's memberships changed, so both lists that describe them are
-    // stale: the discovery page's per-card "member" state, and today's counts
-    // (a group just joined or created has real members and a real 0 finished —
-    // never a 0 that nothing measured). Each is one small call, not a call per
-    // card.
-    ref
-      ..invalidateSelf()
-      ..invalidate(groupsTodayProvider)
-      ..invalidate(publicGroupsProvider);
+  Future<void> _refreshList({String? groupId}) async {
+    // The caller's memberships changed, so every list that describes them is
+    // stale: this list, the discovery page's per-card "member" state, and
+    // today's counts (a group just joined or created has real members and a
+    // real 0 finished — never a 0 that nothing measured). One helper, one small
+    // call each, never a call per card (see KhatwaInvalidation).
+    KhatwaInvalidation.afterMembership(ref, groupId: groupId);
     try {
       await future;
     } on Object {

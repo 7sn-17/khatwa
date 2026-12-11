@@ -8,6 +8,7 @@ import 'package:khatwa/data/models/daily_assignment.dart';
 import 'package:khatwa/data/models/week_day_summary.dart';
 import 'package:khatwa/data/repositories/wird_repository.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
+import 'package:khatwa/logic/providers/invalidation.dart';
 import 'package:khatwa/logic/providers/reminder_provider.dart';
 import 'package:khatwa/logic/services/group_day_store.dart';
 import 'package:khatwa/logic/services/pending_completions_store.dart';
@@ -129,13 +130,10 @@ class TodayWird extends _$TodayWird {
       state = AsyncData(WirdView(assignment: updated));
       await ref.read(groupDayStoreProvider).writeAssignment(groupId, updated);
       await _markDay(assignment.userId, DayStatus.finished);
-      // Who finished changed, so the group's day view must refresh (PRD §8.3),
-      // and today's dot in the week strip and the groups card's counter just
-      // changed with it.
-      ref
-        ..invalidate(groupDayProvider(groupId))
-        ..invalidate(weekSummaryProvider(groupId))
-        ..invalidate(groupsTodayProvider);
+      // Who finished changed, and the member's own points, streak and standing
+      // moved with it: one helper knows every surface (KhatwaInvalidation).
+      // `includeWird: false` — the server's own row is already in state.
+      KhatwaInvalidation.afterPoints(ref, groupId: groupId, includeWird: false);
       _remindersOnFinish(groupId);
     } on WirdException {
       // The server refused it (wrong day, not yours): surface it, never queue.
@@ -175,10 +173,8 @@ class TodayWird extends _$TodayWird {
     state = AsyncData(WirdView(assignment: updated));
     await ref.read(groupDayStoreProvider).writeAssignment(groupId, updated);
     await _markDay(assignment.userId, DayStatus.pending);
-    ref
-      ..invalidate(groupDayProvider(groupId))
-      ..invalidate(weekSummaryProvider(groupId))
-      ..invalidate(groupsTodayProvider);
+    // An undo moves the same surfaces back (see KhatwaInvalidation).
+    KhatwaInvalidation.afterPoints(ref, groupId: groupId, includeWird: false);
     _remindersOnUndo(groupId);
   }
 

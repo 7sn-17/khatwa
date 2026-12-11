@@ -69,9 +69,13 @@ class ReminderPrefsStore {
   static const String _knownGroupsKey = 'reminder_known_groups_v1';
   static const String _batteryNoteKey = 'reminder_battery_note_dismissed';
 
-  /// Whether reminders are switched on at all (off until the member turns them
-  /// on).
-  bool isMasterEnabled() => _preferences.getBool(_masterKey) ?? false;
+  /// Whether reminders are switched on at all.
+  ///
+  /// **On by default**: a daily wird reminder is the app's whole point, and a
+  /// member who never opens this sub-screen was getting nothing. The app asks
+  /// for the notification permission (with its own explainer first) so the
+  /// switch is never on while nothing can actually arrive.
+  bool isMasterEnabled() => _preferences.getBool(_masterKey) ?? true;
 
   /// Switches the master reminder switch.
   Future<void> setMasterEnabled(bool enabled) =>

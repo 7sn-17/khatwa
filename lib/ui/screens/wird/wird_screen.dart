@@ -8,12 +8,14 @@ import 'package:khatwa/core/errors/points_exception.dart';
 import 'package:khatwa/core/errors/wird_exception.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
+import 'package:khatwa/core/time/damascus_time.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_names.dart';
 import 'package:khatwa/features/mushaf/presentation/open_mushaf_reader.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
 import 'package:khatwa/logic/providers/avatar_cache.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
+import 'package:khatwa/logic/providers/invalidation.dart';
 import 'package:khatwa/logic/providers/name_cache.dart';
 import 'package:khatwa/logic/providers/notifications_provider.dart';
 import 'package:khatwa/logic/providers/points_provider.dart';
@@ -268,11 +270,10 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
     if (mine == null || mine.counts) return;
     try {
       await ref.read(pointsRepositoryProvider).completeBid(mine.id);
-      ref
-        ..invalidate(groupBidsProvider(groupId))
-        // The bid's points are in the ledger now, so today's total is re-read
-        // and the merged box shows the server's own number.
-        ..invalidate(weekSummaryProvider(groupId));
+      // The bid's points are in the ledger now: today's total, the boards and
+      // the member's own totals all move (this is the «0 points» report —
+      // nothing re-read them until the app restarted).
+      KhatwaInvalidation.afterPoints(ref, groupId: groupId);
     } on Object {
       // Left for the button.
     }
@@ -306,8 +307,9 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
       );
       return;
     }
-    // Undoing releases the bid too (server-side), so the badges are re-read.
-    ref.invalidate(groupBidsProvider(groupId));
+    // Undoing releases the bid too (server-side), and it gives the points and
+    // the streak back: every surface that moved with the finish moves back.
+    KhatwaInvalidation.afterPoints(ref, groupId: groupId);
     if (!mounted) return;
     setState(() {
       _finished = false;
@@ -357,11 +359,8 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
       );
       return;
     }
-    ref
-      ..invalidate(groupBidsProvider(groupId))
-      // The bid's points are in the ledger now: today's total is re-read so the
-      // merged box shows the server's own new number at once.
-      ..invalidate(weekSummaryProvider(groupId));
+    // The bid's points are in the ledger now (see KhatwaInvalidation).
+    KhatwaInvalidation.afterPoints(ref, groupId: groupId);
     if (!mounted) return;
     setState(() => _finishingBid = false);
     _showFinishFx(
@@ -599,10 +598,9 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
           }
           closeBusy();
           if (!mounted) return;
-          ref
-            ..invalidate(myFreezeProvider)
-            ..invalidate(todayWirdProvider(groupId))
-            ..invalidate(groupBidsProvider(groupId));
+          // A freeze protects the streak: the day view, the totals and the
+          // freeze balance all changed.
+          KhatwaInvalidation.afterPoints(ref, groupId: groupId);
           KhatwaSuccessFx.show(
             context,
             icon: LucideIcons.snowflake,
@@ -1407,7 +1405,8 @@ class _FreezeSheetState extends ConsumerState<_FreezeSheet>
       return;
     }
     if (!mounted) return;
-    ref.invalidate(myFreezeProvider);
+    // Buying spends points: the balance and the lifetime totals moved.
+    KhatwaInvalidation.afterPoints(ref);
     setState(() => _busy = false);
     KhatwaToast.show(
       context,
@@ -2195,7 +2194,7 @@ class _BidSheetState extends ConsumerState<_BidSheet> {
     }
     if (!mounted) return;
     final pages = _bid;
-    ref.invalidate(groupBidsProvider(widget.today.group.id));
+    KhatwaInvalidation.afterPoints(ref, groupId: widget.today.group.id);
     Navigator.of(context).pop();
     widget.onPlaced(pages);
   }
@@ -2227,7 +2226,7 @@ class _BidSheetState extends ConsumerState<_BidSheet> {
       return;
     }
     if (!mounted) return;
-    ref.invalidate(groupBidsProvider(widget.today.group.id));
+    KhatwaInvalidation.afterPoints(ref, groupId: widget.today.group.id);
     KhatwaToast.show(context, title: l10n.bidCancelled);
     Navigator.of(context).pop();
   }
@@ -3350,11 +3349,11 @@ class _CountdownLineState extends State<_CountdownLine> {
   }
 
   void _tick() {
-    // HTML counts down to midnight in Asia/Damascus (UTC+3
-    // year-round): Damascus time = UTC now + 3h.
-    final damascus = DateTime.now().toUtc().add(const Duration(hours: 3));
-    final midnight = DateTime(damascus.year, damascus.month, damascus.day + 1);
-    setState(() => _left = midnight.difference(damascus));
+    // The one time authority does the arithmetic (see DamascusTime): the
+    // countdown targets the coming **Damascus** midnight, so it reads correctly
+    // whatever the phone's own timezone is.
+    final left = DamascusTime.untilMidnight(DateTime.now());
+    setState(() => _left = left);
   }
 
   @override

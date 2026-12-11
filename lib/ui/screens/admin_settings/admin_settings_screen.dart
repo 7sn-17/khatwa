@@ -11,6 +11,7 @@ import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/admin_provider.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
+import 'package:khatwa/logic/providers/invalidation.dart';
 import 'package:khatwa/logic/providers/image_providers.dart';
 import 'package:khatwa/ui/models/ui_mappers.dart';
 import 'package:khatwa/ui/models/ui_models.dart';
@@ -418,9 +419,10 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
       return;
     }
     if (!mounted) return;
-    ref
-      ..invalidate(adminOverviewProvider(widget.group.id))
-      ..invalidate(groupProvider(widget.group.id));
+    // The name, picture, colour and page count live on the group row, which is
+    // what Today, the Groups tab and the group pill read — so a saved setting
+    // has to reach the whole app at once, never on the next launch.
+    KhatwaInvalidation.afterGroup(ref, widget.group.id);
     setState(() => _saving = false);
     final privacyLabel = _privacy == GroupPrivacy.public
         ? l10n.privacyPublic
@@ -598,10 +600,8 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
       return;
     }
     if (!mounted) return;
-    ref
-      ..invalidate(adminOverviewProvider(widget.group.id))
-      ..invalidate(adminMembersProvider(widget.group.id))
-      ..invalidate(groupProvider(widget.group.id));
+    // A role change moves the group row (admin_id) as well as the roster.
+    KhatwaInvalidation.afterGroup(ref, widget.group.id);
     setState(() => _busyIds.remove(member.id));
     KhatwaToast.show(
       context,
@@ -829,9 +829,9 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
       return;
     }
     if (!mounted) return;
-    ref
-      ..invalidate(adminMembersProvider(widget.group.id))
-      ..invalidate(adminOverviewProvider(widget.group.id));
+    // A member left: the roster, the group's cached member count and every
+    // list that shows it are stale (see KhatwaInvalidation).
+    KhatwaInvalidation.afterGroup(ref, widget.group.id);
     setState(() => _busyIds.remove(member.id));
     _showFx(
       icon: LucideIcons.trash2,
@@ -869,10 +869,8 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
       return;
     }
     if (!mounted) return;
-    ref
-      ..invalidate(adminJoinRequestsProvider(widget.group.id))
-      ..invalidate(adminMembersProvider(widget.group.id))
-      ..invalidate(adminOverviewProvider(widget.group.id));
+    // A member joined: the roster grew and so did the group's count.
+    KhatwaInvalidation.afterGroup(ref, widget.group.id);
     setState(() => _busyIds.remove(request.id));
     KhatwaToast.show(
       context,
@@ -913,9 +911,7 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
       return;
     }
     if (!mounted) return;
-    ref
-      ..invalidate(adminJoinRequestsProvider(widget.group.id))
-      ..invalidate(adminOverviewProvider(widget.group.id));
+    KhatwaInvalidation.afterGroup(ref, widget.group.id);
     setState(() => _busyIds.remove(request.id));
     KhatwaToast.show(
       context,

@@ -247,6 +247,16 @@ class ReminderService {
         slot: slot,
         when: _tomorrowAt(time),
         exact: exact,
+        // A **one-shot** for tomorrow, deliberately not a repeating alarm:
+        // with `matchDateTimeComponents: DateTimeComponents.time` the plugin
+        // ignores the date and arms the next *time-of-day* match — which, when
+        // the member finishes at 20:00 and the evening slot is 22:00, is
+        // **tonight**. That is exactly how a finished member kept getting the
+        // «لم تُتمّ وِردك بعد» warning. Tomorrow's single reminder still
+        // without opening the app; the daily repeat itself is restored by the
+        // next launch (syncAll), by which time "the next 22:00" is genuinely
+        // tomorrow.
+        repeat: false,
       );
     }
   }
@@ -256,6 +266,12 @@ class ReminderService {
     // A wird finished today already silenced today's afternoon and evening
     // reminders; arm them for tomorrow so a cold start the same day cannot
     // bring them back and nag a member who is done.
+    //
+    // Tomorrow's arm is a one-shot on purpose: a *repeating* alarm matches the
+    // next time-of-day, so arming it "for tomorrow" before tonight's slot has
+    // passed would fire it tonight. The daily repeat is restored by the next
+    // next launch, by which time the next 22:00 really is tomorrow (see
+    // _rearmForTomorrow).
     final completedToday = _store.completedOn(groupId) == _todayKey();
     for (final slot in ReminderSlot.values) {
       final time = _effectiveTime(groupId, slot);
@@ -265,6 +281,7 @@ class ReminderService {
         slot: slot,
         when: silenced ? _tomorrowAt(time) : _nextAt(time),
         exact: exact,
+        repeat: !silenced,
       );
     }
   }
@@ -280,6 +297,7 @@ class ReminderService {
     required ReminderSlot slot,
     required tz.TZDateTime when,
     required bool exact,
+    bool repeat = true,
   }) => _plugin.zonedSchedule(
     id: notificationId(groupId, slot),
     title: _title(slot),
@@ -290,8 +308,11 @@ class ReminderService {
         ? AndroidScheduleMode.exactAllowWhileIdle
         : AndroidScheduleMode.inexactAllowWhileIdle,
     // Repeat daily at the same wall-clock time, so the reminder still arrives
-    // on a day the member does not open the app.
-    matchDateTimeComponents: DateTimeComponents.time,
+    // on a day the member does not open the app. Omitted for the one-shot
+    // "tomorrow only" arm a finished wird leaves behind — with it, the plugin
+    // would match the *next* time-of-day instead, i.e. tonight (see
+    // _rearmForTomorrow).
+    matchDateTimeComponents: repeat ? DateTimeComponents.time : null,
   );
 
   Future<void> _createChannel() async {

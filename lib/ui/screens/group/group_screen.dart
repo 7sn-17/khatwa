@@ -14,6 +14,7 @@ import 'package:khatwa/features/mushaf/presentation/open_mushaf_reader.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
+import 'package:khatwa/logic/providers/invalidation.dart';
 import 'package:khatwa/logic/providers/khatmah_celebration_provider.dart';
 import 'package:khatwa/logic/providers/points_provider.dart';
 import 'package:khatwa/logic/providers/wird_provider.dart';
@@ -403,11 +404,9 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
     if (mine == null || mine.counts) return;
     try {
       await ref.read(pointsRepositoryProvider).completeBid(mine.id);
-      ref
-        ..invalidate(groupBidsProvider(widget.group.id))
-        // The bid's points are in the ledger now, so today's total is re-read
-        // and the merged box shows the server's own number.
-        ..invalidate(weekSummaryProvider(widget.group.id));
+      // The bid's points are in the ledger now: today's total, the boards and
+      // the member's own totals all move (see KhatwaInvalidation).
+      KhatwaInvalidation.afterPoints(ref, groupId: widget.group.id);
     } on Object {
       // Left for the button.
     }
@@ -532,11 +531,8 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
       );
       return;
     }
-    ref
-      ..invalidate(groupBidsProvider(widget.group.id))
-      // The bid's points are in the ledger now: today's total is re-read so the
-      // merged box shows the server's own new number at once.
-      ..invalidate(weekSummaryProvider(widget.group.id));
+    // The bid's points are in the ledger now (see KhatwaInvalidation).
+    KhatwaInvalidation.afterPoints(ref, groupId: widget.group.id);
     if (!mounted) return;
     setState(() => _finishingBid = false);
     _showFx(
@@ -716,10 +712,9 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
           }
           closeBusy();
           if (!mounted) return;
-          ref
-            ..invalidate(myFreezeProvider)
-            ..invalidate(todayWirdProvider(widget.group.id))
-            ..invalidate(groupBidsProvider(widget.group.id));
+          // A freeze protects the streak: the day view, the totals and the
+          // freeze balance all changed.
+          KhatwaInvalidation.afterPoints(ref, groupId: widget.group.id);
           _showFx(
             _FxData(
               icon: LucideIcons.snowflake,
