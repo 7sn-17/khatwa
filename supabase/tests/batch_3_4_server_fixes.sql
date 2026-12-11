@@ -61,6 +61,11 @@ begin
     json_build_object('sub', ua, 'role', 'authenticated')::text, true);
   select (public.create_group('مجموعة الفحص', 3, 'private')).id into g;
 
+  -- Phase 5b made approval the default for a private group; this test needs the
+  -- instant code path, where a join makes the member at once and hands them
+  -- today's wird. Pin it, exactly like the other suites.
+  update public.groups set join_policy = 'code' where id = g;
+
   perform set_config('request.jwt.claims',
     json_build_object('sub', ub, 'role', 'authenticated')::text, true);
   perform public.join_group_by_code(
