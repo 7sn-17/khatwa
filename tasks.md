@@ -895,8 +895,8 @@ PRD Appendix B: share a page as an image, share an ayah as image/text, copy an a
 | `docs/free-plan-exit-plan.md` | Free-plan limits and exit plan |
 | `lib/ui/models/` | The design's presentation models and the pure mappers that build them from real entities |
 | `lib/features/updates/` | APK updater + OTA patches |
-| `supabase/migrations/` | 23 migrations, all applied to live Supabase |
-| `supabase/tests/` | 11 SQL test suites |
+| `supabase/migrations/` | 44 migrations, all applied to live Supabase |
+| `supabase/tests/` | 24 SQL test suites, each self-cleaning |
 | `.github/workflows/ci.yml` | Verify → detect → release |
 | `.github/workflows/patch.yml` | OTA hotfixes |
 | `design_reference/khatwa-design-handoff.md` | The design spec for the Flutter screens |
