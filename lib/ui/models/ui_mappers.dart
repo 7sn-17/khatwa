@@ -10,7 +10,6 @@ library;
 import 'package:khatwa/core/models/day_status.dart';
 import 'package:khatwa/core/models/group_role.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
-import 'package:khatwa/data/models/admin_limit_request.dart';
 import 'package:khatwa/data/models/admin_member.dart';
 import 'package:khatwa/data/models/admin_requests.dart';
 import 'package:khatwa/data/models/app_notification.dart';
@@ -700,25 +699,6 @@ GroupReport uiReport(ReportEntry r, AppLocalizations l10n) => GroupReport(
   color: _gradient(r.reportedId).$1,
   reason: r.reason,
   details: r.details ?? '',
-  at: uiRelativeTime(r.minutesAgo, r.dayOffset, l10n),
-);
-
-/// One member-limit request (`admin_member_limit_requests`) as the app
-/// admin's screen renders it.
-UiAdminLimitRequest uiAdminLimitRequest(
-  AdminLimitRequest r,
-  AppLocalizations l10n,
-) => UiAdminLimitRequest(
-  id: r.id,
-  groupId: r.groupId,
-  groupName: r.groupName,
-  requester: r.adminName,
-  currentLimit: r.currentLimit,
-  requestedLimit: r.requestedLimit,
-  reason: r.reason,
-  status: r.status,
-  grantedLimit: r.approvedLimit,
-  note: r.message,
   at: uiRelativeTime(r.minutesAgo, r.dayOffset, l10n),
 );
 

@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/data/models/admin_dashboard.dart';
@@ -46,8 +47,8 @@ Future<void> presentWaitingAnnouncements(
     await showAnnouncementPopup(context, announcement: announcement);
     try {
       await ref
-          .read(notificationRepositoryProvider)
-          .markAnnouncementSeen(announcement.id);
+          .read(notificationsRepositoryProvider)
+          .markRead(ids: <int>[announcement.id]);
     } on Object {
       // Marking failed: it shows once more next time. Losing it would be worse
       // than repeating it.

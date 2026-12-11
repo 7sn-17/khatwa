@@ -1,3 +1,4 @@
+import 'package:khatwa/data/models/admin_dashboard.dart';
 import 'package:khatwa/data/models/app_notification.dart';
 import 'package:khatwa/data/supabase/supabase_service.dart';
 
@@ -23,6 +24,22 @@ class NotificationsRepository {
     return <AppNotification>[
       for (final row in data)
         AppNotification.fromJson(row as Map<String, Object?>),
+    ];
+  }
+
+  /// The in-app announcements waiting for the signed-in member, oldest first
+  /// (`my_popup_notifications`).
+  ///
+  /// Read once per app entry, never on navigation, and only rows that are still
+  /// unseen — so each announcement pops exactly once.
+  Future<List<PopupAnnouncement>> fetchPopupAnnouncements() async {
+    final data = await SupabaseService.client.rpc<Object?>(
+      'my_popup_notifications',
+    );
+    if (data is! List<dynamic>) return const <PopupAnnouncement>[];
+    return <PopupAnnouncement>[
+      for (final row in data)
+        PopupAnnouncement.fromJson(row as Map<String, Object?>),
     ];
   }
 

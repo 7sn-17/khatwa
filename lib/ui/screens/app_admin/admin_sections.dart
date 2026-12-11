@@ -1292,26 +1292,26 @@ class _AdminRequestsSectionState extends ConsumerState<AdminRequestsSection> {
 
   List<AdminLimitRequest> _visible(List<AdminLimitRequest> rows) {
     final needle = _search.trim();
-    final filtered = <AdminLimitRequest>[
-      for (final row in rows)
-        if (_filter == AdminRequestFilter.all ||
-            (_filter == AdminRequestFilter.pending &&
-                row.status == 'pending') ||
-            (_filter == AdminRequestFilter.decided && row.status != 'pending'))
-          if (needle.isEmpty ||
-              row.groupName.contains(needle) ||
-              row.adminName.contains(needle))
-            row,
-    ];
-    // Pending first; newest first inside each state.
-    filtered.sort((a, b) {
-      final aPending = a.status == 'pending';
-      final bPending = b.status == 'pending';
-      if (aPending != bPending) return aPending ? -1 : 1;
-      return (a.dayOffset * 1440 + a.minutesAgo).compareTo(
-        b.dayOffset * 1440 + b.minutesAgo,
-      );
-    });
+    final filtered =
+        <AdminLimitRequest>[
+          for (final row in rows)
+            if (_filter == AdminRequestFilter.all ||
+                (_filter == AdminRequestFilter.pending &&
+                    row.status == 'pending') ||
+                (_filter == AdminRequestFilter.decided &&
+                    row.status != 'pending'))
+              if (needle.isEmpty ||
+                  row.groupName.contains(needle) ||
+                  row.adminName.contains(needle))
+                row,
+        ]..sort((a, b) {
+          final aPending = a.status == 'pending';
+          final bPending = b.status == 'pending';
+          if (aPending != bPending) return aPending ? -1 : 1;
+          return (a.dayOffset * 1440 + a.minutesAgo).compareTo(
+            b.dayOffset * 1440 + b.minutesAgo,
+          );
+        });
     return filtered;
   }
 
@@ -1986,6 +1986,8 @@ class _AdminBroadcastSectionState extends ConsumerState<AdminBroadcastSection> {
     final l10n = AppLocalizations.of(context);
     final t = KhatwaTokens.of(context);
     final inApp = _channel == AdminChannel.inApp;
+    // Hoisted: both glyphs are non-constant, so the literal cannot be `const`.
+    final channelIcons = <IconData>[LucideIcons.bell, LucideIcons.smartphone];
     return ListView(
       padding: const EdgeInsets.fromLTRB(
         KhatwaSpace.page,
@@ -1999,7 +2001,7 @@ class _AdminBroadcastSectionState extends ConsumerState<AdminBroadcastSection> {
             l10n.adminDashChannelInApp,
             l10n.adminDashChannelPush,
           ],
-          icons: <IconData>[LucideIcons.bell, LucideIcons.smartphone],
+          icons: channelIcons,
           index: inApp ? 0 : 1,
           onChanged: (index) => setState(
             () =>
@@ -2191,10 +2193,10 @@ class _PushPreview extends StatelessWidget {
               color: t.pri,
               borderRadius: BorderRadius.circular(9),
             ),
-            child: Icon(
+            child: const Icon(
               LucideIcons.feather,
               size: 17,
-              color: const Color(0xFFF3FBF8),
+              color: Color(0xFFF3FBF8),
             ),
           ),
           const SizedBox(width: 10),

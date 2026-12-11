@@ -436,43 +436,6 @@ class GroupReport {
 ///
 /// The numbers and the words are the server's; [at] is the server's own
 /// «how long ago», so the card never measures time with the phone's clock.
-class UiAdminLimitRequest {
-  /// Creates one queue card.
-  const UiAdminLimitRequest({
-    required this.id,
-    required this.groupId,
-    required this.groupName,
-    required this.requester,
-    required this.currentLimit,
-    required this.requestedLimit,
-    required this.reason,
-    required this.status,
-    required this.grantedLimit,
-    required this.note,
-    required this.at,
-  });
-
-  final String id;
-
-  /// The group the request belongs to — what the history read is keyed on.
-  final String groupId;
-  final String groupName;
-  final String requester;
-  final int currentLimit;
-  final int requestedLimit;
-  final String reason;
-
-  /// `pending`, `approved` or `rejected` — the server's own word.
-  final String status;
-
-  /// The number granted, on an approval (else null).
-  final int? grantedLimit;
-
-  /// The decision note / refusal reason, once decided (else null).
-  final String? note;
-
-  final String at;
-}
 
 /// One notification as the sheet renders it.
 ///
