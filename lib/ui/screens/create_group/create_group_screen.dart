@@ -289,7 +289,7 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
   /// A private-by-code group shows the **real** invite code the server minted
   /// (the design's whole point: the code is how friends get in); an
   /// approval-only group just says requests will arrive, and a public one
-  /// points at sharing. [name] is what the owner typed.
+  /// points at sharing. `name` is what the owner typed.
   String _createdDetail(AppLocalizations l10n) {
     final name = _nameController.text.trim();
     return switch (_privacy) {
