@@ -718,9 +718,19 @@ a real device before starting the next.
 
 ### Exit Criteria for Stage B
 
-- The demo layer is deleted and nothing imports it.
-- Every screen shows real data; no placeholder values remain anywhere.
-- Verification is green on GitHub Actions, tested on 3+ Android screen sizes.
+- [x] The demo layer is deleted and nothing imports it.
+- [x] Every screen shows real data; no placeholder values remain anywhere
+  (verified by a repo-wide grep for both deleted paths and every symbol they
+  defined, and by the live suite set: **360 checks, 0 failing**, 22 suites).
+- [x] Verification is green on GitHub Actions.
+- [ ] On-device checks that a screen cannot prove (honest gaps, not claims):
+  the full day cycle (06:00 wird → finish → midnight streaks), Realtime
+  arriving in under 3 seconds, Login in under 10 seconds with the three
+  refusal sentences, and 3+ Android screen sizes. These need a real device.
+
+**Not yet done in B.4** (so this stage is *not* fully closed): the khatmah
+archive list UI, the 10-pages-left heads-up, the completion celebration, and the
+certificate drawing. See `docs/stage-b-live-data.md` → *Still open*.
 
 ---
 
