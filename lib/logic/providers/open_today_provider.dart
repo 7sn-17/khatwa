@@ -3,7 +3,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'open_today_provider.g.dart';
 
 /// A request, from outside the app, to open its Today screen — showing
-/// [groupId]'s wird when the tap named a group.
+/// `groupId`'s wird when the tap named a group.
 typedef TodayRequest = ({String? groupId});
 
 /// What the app was asked to open from outside itself, or null for nothing.
