@@ -154,7 +154,7 @@ class _LaunchScreenState extends State<LaunchScreen>
   /// lasts [duration] seconds.
   double _step(double start, double duration, Curve curve) {
     final raw = (_controller.value * _total - start) / duration;
-    return curve.transform(raw.clamp(0.0, 1.0).toDouble());
+    return curve.transform(raw.clamp(0.0, 1.0));
   }
 
   @override
@@ -410,34 +410,36 @@ class _NamePainter extends CustomPainter {
     canvas.saveLayer(layer, arrivalPaint);
 
     // The letters, shown through a very soft edge that moves right to left.
-    canvas.saveLayer(layer, Paint());
-    canvas.drawPath(
-      name.body,
-      Paint()..color = Color.lerp(_warmWhite, Colors.white, name.warmth)!,
-    );
+    canvas
+      ..saveLayer(layer, Paint())
+      ..drawPath(
+        name.body,
+        Paint()..color = Color.lerp(_warmWhite, Colors.white, name.warmth)!,
+      );
     final edge = _PaintedName.softness * name.scale;
     final span = size.width + edge;
     final left = size.width - name.reveal * span;
-    canvas.drawRect(
-      layer,
-      Paint()
-        ..blendMode = BlendMode.dstIn
-        ..shader = const LinearGradient(
-          colors: <Color>[
-            Color(0x00FFFFFF),
-            Color(0x55FFFFFF),
-            Color(0xFFFFFFFF),
-          ],
-          stops: <double>[0, 0.5, 1],
-        ).createShader(Rect.fromLTWH(left, 0, edge, size.height)),
-    );
-    canvas.restore();
+    canvas
+      ..drawRect(
+        layer,
+        Paint()
+          ..blendMode = BlendMode.dstIn
+          ..shader = const LinearGradient(
+            colors: <Color>[
+              Color(0x00FFFFFF),
+              Color(0x55FFFFFF),
+              Color(0xFFFFFFFF),
+            ],
+            stops: <double>[0, 0.5, 1],
+          ).createShader(Rect.fromLTWH(left, 0, edge, size.height)),
+      )
+      ..restore();
 
     // Each dot arrives as the reveal reaches its letter.
     for (final dot in name.dots) {
       final raw = ((name.seconds - dot.delay) / 0.5).clamp(0.0, 1.0);
       if (raw <= 0) continue;
-      final p = Curves.easeOut.transform(raw.toDouble());
+      final p = Curves.easeOut.transform(raw);
       canvas
         ..save()
         ..translate(dot.center.dx, dot.center.dy)

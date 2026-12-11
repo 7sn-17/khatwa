@@ -16,7 +16,7 @@ void main() {
     final hex = '#${hero.toRadixString(16).padLeft(6, '0').toUpperCase()}';
 
     final source = File('tool/generate_brand_assets.mjs').readAsStringSync();
-    final match = RegExp(r"const HERO = '(#[0-9A-Fa-f]{6})';")
+    final match = RegExp("const HERO = '(#[0-9A-Fa-f]{6})';")
         .firstMatch(source);
 
     expect(
