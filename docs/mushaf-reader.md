@@ -40,10 +40,14 @@ reading pages from the Mushaf tab.
   **left-to-right** on purpose: in the Arabic locale an RTL layout would flip a
   horizontal pager a second time, and the three reading directions would stop
   matching their own descriptions. Direction is `axis` + `reverse` only.
-- Pinch to zoom, pan while zoomed, double-tap toggles fit ↔ 2.4×. Panning is
-  enabled **only while zoomed**, so at fit scale a swipe always turns the page
-  and there are no accidental turns while zooming. A page turn always returns to
-  the whole page.
+- Pinch to zoom, pan while zoomed, double-tap toggles fit ↔ 2.4×. The zoomable
+  page owns every gesture (a scale recogniser always claims a single-finger
+  drag, so a pager underneath would never scroll at all), which is *why* the
+  turn is decided by the screen when a gesture ends: a gesture that ends **at
+  fit scale** and travelled far enough along the paging axis turns the page with
+  a short animated slide, and a gesture that ends **zoomed** is a pan and can
+  never turn it. No gesture conflict, no accidental turns while zooming, and a
+  page turn always returns to the whole page.
 - Chrome is a temporary overlay: close, «سورة …» + «صفحة N من 604», a slim
   scrubber, and «إنهاء الورد» when the last wird page is reached. It hides after
   four seconds, comes back on a tap, and never blocks the middle of the page.

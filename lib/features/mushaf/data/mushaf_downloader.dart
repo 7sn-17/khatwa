@@ -57,11 +57,17 @@ class MushafDownloader {
   final Map<int, int> _scores = <int, int>{};
   final Map<int, MushafDownloadFailure> _failures =
       <int, MushafDownloadFailure>{};
-  final Map<int, Duration> _penalties = <int, Duration>{};
 
   Set<int>? _remaining;
   Timer? _timer;
   Duration _penalty = initialPenalty;
+
+  /// The whole sweep stops until this moment after a failure.
+  ///
+  /// It has to be the sweep, not the file: when the connection is gone every
+  /// page fails, so a per-page wait would leave the other 600 pages free to be
+  /// attempted, and the app would walk the whole mushaf against a dead link.
+  Duration _blockedUntil = Duration.zero;
   bool _started = false;
   bool _disposed = false;
   MushafPageStats? _stats;
@@ -154,12 +160,11 @@ class MushafDownloader {
   /// The page to fetch next: the lowest score among what is left, skipping the
   /// pages that are being fetched and the ones still serving their penalty.
   int? _next(Duration now) {
+    if (now < _blockedUntil) return null;
     int? best;
     var bestScore = 1 << 30;
     for (final page in _queue) {
       if (_inFlight.contains(page)) continue;
-      final until = _penalties[page];
-      if (until != null && until > now) continue;
       final score = _scores[page] ?? prioritySweep * 1000000 + page;
       if (score < bestScore) {
         bestScore = score;
@@ -177,13 +182,12 @@ class MushafDownloader {
         _inFlight.remove(page);
         if (result.isSaved) {
           _failures.remove(page);
-          _penalties.remove(page);
           _queue.remove(page);
           _penalty = initialPenalty;
           _bump();
         } else {
           _failures[page] = result.failure ?? MushafDownloadFailure.offline;
-          _penalties[page] = _clock.elapsed + _penalty;
+          _blockedUntil = _clock.elapsed + _penalty;
           if (_penalty < maxPenalty) _penalty = _penalty * 2;
         }
         _pump();
@@ -191,23 +195,16 @@ class MushafDownloader {
     );
   }
 
-  /// Wakes the sweep when the earliest penalty runs out, if nothing else is in
-  /// flight. A candidate that is ready right now needs no timer.
+  /// Wakes the sweep when its block runs out. A candidate that is ready right
+  /// now was already launched by the last pump, so nothing else needs arming.
   void _arm(Duration now) {
     _timer?.cancel();
     _timer = null;
     if (_inFlight.isNotEmpty) return;
-    Duration? earliest;
-    for (final page in _queue) {
-      if (_inFlight.contains(page)) continue;
-      final until = _penalties[page];
-      if (until == null) return;
-      final wait = until - now;
-      if (wait <= Duration.zero) return;
-      if (earliest == null || wait < earliest) earliest = wait;
+    if (now < _blockedUntil) {
+      final wait = _blockedUntil - now;
+      _timer = Timer(wait + const Duration(milliseconds: 20), _pump);
     }
-    if (earliest == null) return;
-    _timer = Timer(earliest + const Duration(milliseconds: 20), _pump);
   }
 
   void _bump() {

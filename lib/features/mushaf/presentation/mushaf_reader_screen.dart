@@ -71,6 +71,20 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
   bool _chromeVisible = true;
   bool _zoomed = false;
 
+  /// How far a gesture must travel along the pager axis to turn the page.
+  static const double _swipeThreshold = 56;
+
+  /// How far the current gesture has travelled along that axis.
+  ///
+  /// The pager itself never receives the gesture: the zoomable page above it
+  /// does, because a scale recogniser always claims a single-finger drag. So
+  /// the turn is decided here, when the gesture ends, and performed as an
+  /// animation - which is also why a zoomed gesture only ever pans.
+  double _swipe = 0;
+
+  ReadingDirection get _direction =>
+      ref.read(readingDirectionControllerProvider);
+
   @override
   void initState() {
     super.initState();
@@ -168,6 +182,29 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
     _scheduleHide();
   }
 
+  void _onGestureStart(ScaleStartDetails details) => _swipe = 0;
+
+  void _onGestureUpdate(ScaleUpdateDetails details) {
+    _swipe += _direction.isVertical
+        ? details.focalPointDelta.dy
+        : details.focalPointDelta.dx;
+  }
+
+  /// A gesture that ends at fit scale and travelled far enough turns the page.
+  /// One that ends zoomed is a pan, and never turns it.
+  void _onGestureEnd(ScaleEndDetails details) {
+    final travelled = _direction.reversed ? _swipe : -_swipe;
+    _swipe = 0;
+    if (_zoomed || travelled.abs() < _swipeThreshold) return;
+    final turn = travelled > 0 ? _pages.nextPage : _pages.previousPage;
+    unawaited(
+      turn(
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOutCubic,
+      ),
+    );
+  }
+
   void _scheduleHide() {
     _hideTimer?.cancel();
     _hideTimer = Timer(_chromeLinger, () {
@@ -232,17 +269,19 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
                         ? Axis.vertical
                         : Axis.horizontal,
                     reverse: direction.reversed,
-                    physics: _zoomed
-                        ? const NeverScrollableScrollPhysics()
-                        : const PageScrollPhysics(),
+                    // The zoomable page owns every gesture; the pager only ever
+                    // moves when this screen asks it to (see _onGestureEnd).
+                    physics: const NeverScrollableScrollPhysics(),
                     itemCount: kMushafPageCount,
                     onPageChanged: _onPageChanged,
                     itemBuilder: (context, index) => _MushafPageImage(
                       page: index + 1,
                       transform: _transform,
-                      zoomed: _zoomed,
                       decodeWidth: _decodeWidth,
                       onDoubleTap: _toggleZoom,
+                      onGestureStart: _onGestureStart,
+                      onGestureUpdate: _onGestureUpdate,
+                      onGestureEnd: _onGestureEnd,
                     ),
                   ),
                 ),
@@ -283,16 +322,20 @@ class _MushafPageImage extends ConsumerWidget {
   const _MushafPageImage({
     required this.page,
     required this.transform,
-    required this.zoomed,
     required this.decodeWidth,
     required this.onDoubleTap,
+    required this.onGestureStart,
+    required this.onGestureUpdate,
+    required this.onGestureEnd,
   });
 
   final int page;
   final TransformationController transform;
-  final bool zoomed;
   final int decodeWidth;
   final VoidCallback onDoubleTap;
+  final GestureScaleStartCallback onGestureStart;
+  final GestureScaleUpdateCallback onGestureUpdate;
+  final GestureScaleEndCallback onGestureEnd;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -329,9 +372,13 @@ class _MushafPageImage extends ConsumerWidget {
           transformationController: transform,
           minScale: 1,
           maxScale: 4,
-          // Panning is a zoomed-in gesture only: at fit scale the drag belongs
-          // to the pager, so a swipe turns the page and only a pinch zooms in.
-          panEnabled: zoomed,
+          // Panning only has an effect once zoomed: at fit scale the page
+          // already fits, so the clamp leaves it exactly where it is - while
+          // the interaction still reports its travel to the screen above.
+          panEnabled: true,
+          onInteractionStart: onGestureStart,
+          onInteractionUpdate: onGestureUpdate,
+          onInteractionEnd: onGestureEnd,
           child: image,
         ),
       ),
