@@ -641,9 +641,15 @@ begin
     ('the group''s own admin still reads them', i = 0, 'rows=' || i);
 
   -- ---- cleanup -------------------------------------------------------------
+  -- Every decision this test made targets one of its own requests (they all
+  -- live in `g`/`g2`), so scoping by those groups cleans the append-only trail
+  -- without touching a real decision. `admin_id = pa` is kept as a belt.
   delete from public.app_admin_actions
-   where target in (req, req2)
-      or admin_id = pa;
+   where admin_id = pa
+      or target in (
+        select r.id from public.member_limit_requests r
+        where r.group_id in (g, g2)
+      );
   delete from public.notifications_log where group_id in (g, g2);
   delete from public.warnings where group_id = g;
   delete from public.announcements where group_id = g;
