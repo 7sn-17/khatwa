@@ -29,7 +29,7 @@ declare
   raised text; jr jsonb;
   ptr_before int; ptr_after int;
   mc int; watermark date;
-  assignments int; wird_rows int; pending_afternoon int;
+  assignments int; wird_rows int; pending_paused int;
   flag_was boolean; note_was text;
   assignment uuid; ptr0 int; ptr1 int;
 begin
@@ -186,7 +186,16 @@ begin
   -- ===== 6. the 90% pause is applied after queueing (PRD §3.2.9) ==========
   select enabled, note into flag_was, note_was
     from public.feature_flags where key = 'notifications_paused';
-  update public.notifications_log set status = 'sent' where type = 'afternoon';
+  -- The server sends no reminders any more (Stage C — they are the device's own
+  -- schedule), so the kind the pause still governs is the friend-finished
+  -- notice. The probe is written directly and scoped to this suite's own group.
+  insert into public.notifications_log (
+    user_id, group_id, type, dedupe_key, day, data
+  )
+  values (
+    ua, g3, 'friend_finished', 'p17-pause-probe:' || today, today, '{}'::jsonb
+  )
+  on conflict (dedupe_key) do nothing;
   update public.job_state set last_day = today where job = 'distribute';
   update public.feature_flags set enabled = true
     where key = 'notifications_paused';
@@ -194,11 +203,11 @@ begin
   perform public.dispatch_notifications(
     (today + time '16:30') at time zone 'Asia/Damascus'
   );
-  select count(*) into pending_afternoon from public.notifications_log
-    where type = 'afternoon' and day = today and status = 'pending';
+  select count(*) into pending_paused from public.notifications_log
+    where dedupe_key = 'p17-pause-probe:' || today and status = 'pending';
   insert into t_check (name, ok, detail)
-  values ('while paused, the afternoon reminder never slips out',
-          pending_afternoon = 0, 'pending afternoon=' || pending_afternoon);
+  values ('while paused, a friend-finished notice never slips out',
+          pending_paused = 0, 'pending friend_finished=' || pending_paused);
 
   update public.feature_flags set enabled = flag_was, note = note_was
     where key = 'notifications_paused';

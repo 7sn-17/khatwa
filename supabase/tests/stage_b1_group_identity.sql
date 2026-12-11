@@ -12,8 +12,9 @@
 --     an over-long icon and an over-long picture are all refused;
 --   * a valid https picture is stored and read back;
 --   * an app user can call `update_group` and `anon` cannot;
---   * only the new fourteen-argument overload exists — the old eleven-argument
---     one was dropped, so PostgREST has one unambiguous RPC.
+--   * only one overload exists — the older signatures were dropped as the RPC
+--     changed (Stage B added the three identity parameters, Stage C removed the
+--     two reminder switches), so PostgREST has nothing ambiguous to resolve.
 --
 -- Run with the SQL editor / MCP as a single script; it cleans up after itself.
 
@@ -160,10 +161,10 @@ begin
   select
     has_function_privilege('authenticated',
       'public.update_group(uuid,text,integer,text,integer,boolean,boolean,'
-      || 'boolean,boolean,boolean,boolean,text,integer,text)', 'EXECUTE')
+      || 'boolean,boolean,text,integer,text)', 'EXECUTE')
     and not has_function_privilege('anon',
       'public.update_group(uuid,text,integer,text,integer,boolean,boolean,'
-      || 'boolean,boolean,boolean,boolean,text,integer,text)', 'EXECUTE')
+      || 'boolean,boolean,text,integer,text)', 'EXECUTE')
   into ok_flag;
   insert into t_check (name, ok, detail) values
     ('a signed-in user can call update_group, anon cannot',
@@ -177,7 +178,7 @@ begin
   join pg_namespace nn on nn.oid = p.pronamespace
   where nn.nspname = 'public' and p.proname = 'update_group';
   insert into t_check (name, ok, detail) values
-    ('the old eleven-argument overload is gone',
+    ('exactly one update_group overload remains',
      n = 1, 'overloads=' || n);
 
   delete from public.groups where id = g;

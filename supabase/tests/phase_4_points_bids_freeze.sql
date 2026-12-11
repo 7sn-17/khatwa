@@ -9,8 +9,8 @@
 -- It proves the load-bearing rules of PRD §9–§11: the exact points formula,
 -- bidding is future pages only (never a day off), a failed bid disappears
 -- without punishment, freeze costs 70 and is once per month, a freeze day makes
--- the group streak stand still, the nudge limit is two a day, and the ranking
--- uses the period's points rather than any lifetime total.
+-- the group streak stand still, the nudge limit is one a day per sender, and
+-- the ranking uses the period's points rather than any lifetime total.
 
 create temp table t_check (
   n serial primary key,
@@ -108,11 +108,12 @@ begin
           (select count(*)::text from public.daily_assignments
             where group_id = g and assignment_date = today));
 
-  -- ===== 1. Nudge: twice a day, then refused (§12.4) ====================
+  -- ===== 1. Nudge: once a day per sender, then refused (§12.4) =========
+  -- Stage C tightened this from two a day: an encouragement is only worth
+  -- reading when it is not the same person tapping twice.
   perform set_config('request.jwt.claims',
                      json_build_object('sub', ua)::text, true);
   execute 'set local role authenticated';
-  res := public.nudge_member(g, ud);
   res := public.nudge_member(g, ud);
   begin
     perform public.nudge_member(g, ud);
@@ -122,12 +123,12 @@ begin
   end;
   execute 'reset role';
   insert into t_check (name, ok, detail)
-  values ('1.1 the third nudge the same day is refused',
-          raised = 'nudge_limit', coalesce(raised, 'allowed'));
+  values ('1.1 a second nudge from the same sender is refused',
+          raised = 'already_nudged_today', coalesce(raised, 'allowed'));
   select count(*) into x from public.notifications_log
     where group_id = g and user_id = ud and type = 'nudge';
   insert into t_check (name, ok, detail)
-  values ('1.2 exactly two nudge rows were queued', x = 2, 'rows=' || x);
+  values ('1.2 exactly one nudge row was queued', x = 1, 'rows=' || x);
 
   -- ===== 2. Bidding is future pages only (§10.2) =======================
   perform set_config('request.jwt.claims',

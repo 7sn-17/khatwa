@@ -206,7 +206,17 @@ begin
           coalesce(v_pokes_after, 0));
 
   -- ============ 4. prune =================================================
-  perform public.enqueue_reminder_notifications(today, 'afternoon');
+  -- Stage C moved reminders to the device, so the server no longer queues one.
+  -- `prune_notifications` still governs any such row, so the probe is written
+  -- directly: one for the member who already finished, one for the member who
+  -- has not.
+  insert into public.notifications_log (
+    user_id, group_id, type, dedupe_key, day, data
+  )
+  values
+    (ua, v_group, 'afternoon', 'p15-prune-a:' || today, today, '{}'::jsonb),
+    (ub, v_group, 'afternoon', 'p15-prune-b:' || today, today, '{}'::jsonb)
+  on conflict (dedupe_key) do nothing;
   perform public.prune_notifications();
 
   select count(*) into v_count from public.notifications_log
@@ -287,20 +297,20 @@ begin
   values ('a catch-up run marks the wird as delayed', v_count = 2,
           'late rows=' || v_count);
 
-  delete from public.notifications_log
-  where type in ('afternoon') and day = today and group_id = v_group;
-  select public.dispatch_notifications(
-           (today + time '16:05') at time zone 'Asia/Damascus'
-         ) into v_count;
-  select count(*) into v_pending from public.notifications_log
-  where type = 'afternoon' and day = today;
+  -- The 16:00 and 22:00 reminders are the device's own schedule now: the
+  -- dispatcher queues nothing of the kind, at any hour (Stage C).
+  perform public.dispatch_notifications(
+    (today + time '16:05') at time zone 'Asia/Damascus'
+  );
+  -- This suite's own prune probes are also reminder rows, so they are
+  -- excluded: what is being asked is whether the DISPATCHER queued one.
+  select count(*) into v_count from public.notifications_log
+  where type in ('afternoon', 'warning') and day = today
+    and group_id = v_group
+    and dedupe_key not like 'p15-prune-%';
   insert into t_check (name, ok, detail)
-  values ('the 16:00 reminder only reaches the member who has not finished',
-          v_count = 1 and v_pending = 1 and exists (
-            select 1 from public.notifications_log
-            where type = 'afternoon' and user_id = ub and day = today
-          ),
-          'queued=' || v_count);
+  values ('the dispatcher queues no reminders at all', v_count = 0,
+          'reminder rows=' || v_count);
 
   -- ============ 6. usage monitoring (PRD §3.2.9) =========================
   perform public.record_daily_usage(today);
@@ -454,7 +464,9 @@ begin
                 'my_unread_notifications', 'request_member_limit',
                 'my_member_limit_request', 'admin_member_limit_requests',
                 'review_member_limit_request', 'warn_member',
-                'send_group_announcement', 'my_stats'
+                'send_group_announcement', 'my_stats',
+                -- Stage C
+                'my_notification_prefs', 'set_notification_pref'
               )
           ),
           'only the client API is exposed');

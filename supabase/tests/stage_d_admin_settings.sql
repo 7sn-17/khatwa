@@ -39,7 +39,7 @@ declare
   g uuid := gen_random_uuid();
   d1 date := current_date - 1;
   d2 date := current_date;
-  n int; nm text; mx int; ra boolean; re boolean; pg int; pol text;
+  n int; nm text; mx int; pg int; pol text;
   isadm boolean; st text; rq int; cnt int; msg text; rid uuid;
   bidding boolean; ranking boolean;
 begin
@@ -66,26 +66,23 @@ begin
   perform set_config(
     'request.jwt.claims',
     json_build_object('sub',ua,'role','authenticated')::text, true);
-  select gr.max_members, gr.remind_afternoon, gr.remind_evening
-    into mx, ra, re
+  select gr.max_members into mx
   from public.groups gr where gr.id = g;
   insert into t_check (name, ok, detail) values
-    ('a new group starts at ten members, both reminders on',
-     mx = 10 and ra and re,
-     'max=' || mx || ' afternoon=' || ra || ' evening=' || re);
+    ('a new group starts at ten members',
+     mx = 10, 'max=' || mx);
 
   perform public.update_group(g, p_name := 'SB renamed', p_pages := 7,
     p_join_policy := 'approval', p_max_members := 2,
-    p_remind_afternoon := false, p_remind_evening := false,
     p_encourage := true, p_bidding := false, p_freeze := true,
     p_ranking := false);
-  select gr.name, gr.pages_per_day, gr.max_members, gr.remind_afternoon,
-         gr.remind_evening, gr.bidding_on, gr.ranking_on, gr.join_policy
-    into nm, pg, mx, ra, re, bidding, ranking, pol
+  select gr.name, gr.pages_per_day, gr.max_members,
+         gr.bidding_on, gr.ranking_on, gr.join_policy
+    into nm, pg, mx, bidding, ranking, pol
   from public.groups gr where gr.id = g;
   insert into t_check (name, ok, detail) values
     ('one save writes every field the screen owns',
-     nm = 'SB renamed' and pg = 7 and mx = 2 and not ra and not re
+     nm = 'SB renamed' and pg = 7 and mx = 2
        and not bidding and not ranking and pol = 'approval',
      'name=' || nm || ' pages=' || pg || ' max=' || mx || ' pin=' || pol);
 
@@ -128,26 +125,32 @@ begin
   perform set_config(
     'request.jwt.claims',
     json_build_object('sub',ua,'role','authenticated')::text, true);
-  perform public.update_group(g, p_remind_afternoon := true,
-    p_remind_evening := true);
-  perform public.enqueue_reminder_notifications(d1, 'afternoon');
-  select count(*) into n from public.notifications_log
-  where group_id = g and day = d1 and type = 'afternoon';
+  -- Stage C removed the per-group reminder switches: reminders are the
+  -- device's own schedule now, and the server sends only the 06:00 wird. So the
+  -- admin write no longer takes them, the columns are gone, and there is no
+  -- reminder enqueue left to call.
+  begin
+    perform public.update_group(g, p_remind_afternoon := true);
+    msg := 'accepted';
+  exception when others then msg := sqlerrm; end;
   insert into t_check (name, ok, detail)
-  values ('an enabled reminder reaches the group', n = 2, 'rows=' || n);
+  values ('the admin write no longer takes a reminder switch',
+          msg <> 'accepted' and msg like '%p_remind_afternoon%',
+          'raised=' || msg);
 
-  perform public.update_group(g, p_remind_afternoon := false,
-    p_remind_evening := false);
-  perform public.enqueue_reminder_notifications(d2, 'afternoon');
-  select count(*) into n from public.notifications_log
-  where group_id = g and day = d2 and type = 'afternoon';
+  select count(*) into n from information_schema.columns
+   where table_schema = 'public' and table_name = 'groups'
+     and column_name like 'remind%';
   insert into t_check (name, ok, detail)
-  values ('a disabled afternoon reminder writes nothing', n = 0, 'rows=' || n);
-  perform public.enqueue_reminder_notifications(d2, 'warning');
-  select count(*) into n from public.notifications_log
-  where group_id = g and day = d2 and type = 'warning';
+  values ('the reminder columns are gone from the group row', n = 0,
+          'columns=' || n);
+
+  select count(*) into n
+  from pg_proc p join pg_namespace ns on ns.oid = p.pronamespace
+  where ns.nspname = 'public' and p.proname = 'enqueue_reminder_notifications';
   insert into t_check (name, ok, detail)
-  values ('a disabled evening warning writes nothing', n = 0, 'rows=' || n);
+  values ('the server has no reminder enqueue left', n = 0,
+          'functions=' || n);
 
   begin
     perform public.request_member_limit(g, 15, '');
