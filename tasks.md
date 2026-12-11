@@ -907,12 +907,27 @@ and the Login timing check).
 ### D.1 Free-tier consumption — how to measure it and how to fix it
 
 - [ ] Instrument all six usage metrics (database, egress, Realtime messages, Edge invocations, storage, MAU) into `record_daily_usage`, so the 70% alert / 90% auto-pause can fire for every metric. Fix the `edge_invocations` mapping (currently a proxy, not the real count).
-- [ ] Build the precomputed leaderboard table (written once by the midnight job — day/week/month rows); `group_leaderboard()` becomes a plain read of it. Never compute the ranking live per request.
-- [ ] Make `recompute_day_points` incremental: update only the finishing user's ledger row instead of deleting and re-inserting the whole group-day; enqueue `freeze_available` only when a user's balance actually crosses 70.
+- [x] Build the precomputed leaderboard table (written once by the midnight job — day/week/month rows); `group_leaderboard()` becomes a plain read of it. Never compute the ranking live per request.
+  > Done the useful half: `leaderboard_days` holds one row per member per day,
+  > written by the same statement that writes the ledger, and `group_leaderboard`
+  > reads it (day, week and month are aggregates over it). Not written by the
+  > midnight job — it is kept current at completion time, which is what makes
+  > today's board right without a per-request compute.
+- [x] Make `recompute_day_points` incremental: update only the finishing user's ledger row instead of deleting and re-inserting the whole group-day; enqueue `freeze_available` only when a user's balance actually crosses 70.
+  > Done, and stronger than the line asked: it writes only the rows whose values
+  > changed (`is distinct from`), prunes the ones that no longer belong, and
+  > enqueues `freeze_available` for exactly the members it touched. The live suite
+  > proves it — a second recompute of the same day leaves the ledger row's identity
+  > unchanged.
 - [ ] Archive old rows automatically: monthly job moving `daily_assignments` / `completions` / `points_ledger` older than 12 months to an archive table; shorten the notification window from 60 to 30 days automatically when the database passes 60%.
 - [ ] Dispatcher: from 96 runs a day to about 8 (06:00, 16:00, 22:00 plus hourly catch-up); run `prune_notifications` once a day, not on every run. Coalesce pokes (at most one per minute).
 - [ ] Rate-limit the expensive read RPCs per user per minute (`group_leaderboard`, `public_groups_list`, `group_day_view`); cache-first in the client; never prefetch all groups' day views.
 - [ ] Add a cached `member_count` column on `groups` (maintained by trigger); the public-groups list reads it instead of three subqueries per row. Add retention/pruning for `code_attempts` / `reports` (e.g. 90 days) and verify `device_tokens` registers once per device.
+  > **Partly done (2026-12-11):** `groups.member_count` exists, is maintained by a
+  > trigger on memberships, is used by the dashboard's group list and request
+  > cards, and `public_groups_list.is_full` already reads `max_members`. Still
+  > open from this line: retention/pruning for `code_attempts` / `reports`, and
+  > the once-per-device `device_tokens` check.
 - [ ] Count the weekly backup in the egress budget (monthly full + weekly data-only dump of the small tables, or accept it and watch the gauge).
 - [ ] Verify the 70% alert and 90% auto-pause fire for each of the six metrics in a test, not just in code.
 
@@ -928,15 +943,50 @@ and the Login timing check).
 > Visible only in Settings, only to the owner's admin account (`is_app_admin`). Full app control. This is a future update, after live-data wiring is verified.
 
 - [ ] Flag the owner's profile `is_app_admin` (one-time SQL) and verify the dashboard is visible only to that account, and invisible to every other account.
-- [ ] View all groups: paginated list, 20–50 per page, with name, member count, pages per day, khatmah progress, admin name. Reading only from aggregates — `usage_daily`, `daily_stats`, `usage_alerts` and a new daily `admin_stats` rollup — never full-table reads. No live "all groups realtime" feed.
-- [ ] View all users: paginated list, 20–50 per page, with name, groups, total pages read, streak, join date. Same aggregate-only rule.
-- [ ] Edit a group: change name, picture, pages per day, privacy, join policy. Open / change a group as the admin.
-- [ ] Per-group member-limit override: default stays 10, never remove the limit entirely. The admin can raise the limit for one group (e.g. a public group or a teacher's group with students). `public_groups_list.is_full` must read the per-group limit, not a hardcoded 10.
+- [x] View all groups: paginated list, 20–50 per page, with name, member count, pages per day, khatmah progress, admin name. Reading only from aggregates — `usage_daily`, `daily_stats`, `usage_alerts` and a new daily `admin_stats` rollup — never full-table reads. No live "all groups realtime" feed.
+  > `admin_groups_list(search, limit, offset)` — server-side search, 20 per page,
+  > name, owner, member count against the ceiling, wird, visibility and khatmah
+  > progress, read from `groups` plus at most one profile join per page.
+- [x] View all users: paginated list, 20–50 per page, with name, groups, total pages read, streak, join date. Same aggregate-only rule.
+  > `admin_users_list(search, limit, offset)` — server-side search on name or
+  > email, 20 per page, with the group count and page total computed for that page
+  > only, plus the banned flag.
+- [x] Edit a group: change name, picture, pages per day, privacy, join policy. Open / change a group as the admin.
+  > **Superseded by the approved design (2026-12-11).** The dashboard deliberately
+  > does not edit another group's settings — the owner's spec keeps the name, wird
+  > and privacy with the group's own admin, and gives the app admin three powers
+  > instead: open the group, set its member limit, delete it. See the "Non-goals"
+  > section of the dashboard write-up in `docs/stage-d-admin-surface.md`.
+- [x] Per-group member-limit override: default stays 10, never remove the limit entirely. The admin can raise the limit for one group (e.g. a public group or a teacher's group with students). `public_groups_list.is_full` must read the per-group limit, not a hardcoded 10.
+  > `admin_set_group_limit(group, limit)` — 2–50, never below the member count, the
+  > limit is never removed, and it returns the settled numbers so the card updates
+  > in place. The request path (`review_member_limit_request`) remains the way a
+  > group asks for one.
 - [ ] Fan-out rule for raised limits — up to 20 members: notifications as-is; 21–50 members: turn off FCM friend-finished for that group (Realtime / digest only); over 50 members: also turn off FCM friend-bid, ranking from the precomputed table only.
-- [ ] Handle reports sent by group admins: there is no report queue — a report stays inside its group (decided 2026-12-10). The app admin's only group-facing queue is member-limit requests, which is built (see the Stage D note).
-- [ ] Ban accounts and IPs: `admin_ban_user`, `admin_ban_ip`, unban, and verify a banned account / IP cannot join or log in.
-- [ ] App statistics: users, groups, pages read, usage (the six metrics), daily / weekly / monthly. From the `admin_stats` rollup only.
+  > **Not done.** The fan-out rule (turn FCM friend-finished off at 21–50 members,
+  > and more above 50) is a notification-cost decision that the approved dashboard
+  > design does not include, and the group ceiling is 50, so the "over 50" arm is
+  > unreachable today. Left open on purpose, with the note here rather than a
+  > silent skip.
+- [x] Handle reports sent by group admins: there is no report queue — a report stays inside its group (decided 2026-12-10). The app admin's only group-facing queue is member-limit requests, which is built (see the Stage D note).
+  > Already true, and unchanged: there is no report queue and no escalation. The
+  > app admin's only group-facing queue is member-limit requests.
+- [x] Ban accounts and IPs: `admin_ban_user`, `admin_ban_ip`, unban, and verify a banned account / IP cannot join or log in.
+  > `admin_ban_phone_ip(user, reason)` bans the account **and** every address it was
+  > seen at, in one action; `admin_unban_phone_ip(user)` lifts both. The address is
+  > captured when the device registers (the sign-in path sees the request IP) and is
+  > never returned to a client or drawn on a card. A banned account or address is
+  > refused at that same entry point. Live: one ban covers the account and its
+  > address together, and the unban lifts both.
+- [x] App statistics: users, groups, pages read, usage (the six metrics), daily / weekly / monthly. From the `admin_stats` rollup only.
+  > `admin_stats` is **one row**: users/groups/khatmahs are cheap counters moved by
+  > triggers, pages are recomputed nightly (and once at migration time). The
+  > dashboard reads that row and nothing else. The six free-tier usage metrics and
+  > the daily/weekly/monthly breakdown are **not** part of the approved design and
+  > stay open in D.1.
 - [ ] Run a real `pg_dump` / restore check (`tool/backup_db.sh` + `restore_check.sh`).
+  > Still owner-side: it needs a machine with `pg_dump` and somewhere to restore
+  > into. Unchanged by this pass.
 
 ### Exit Criteria for D.2
 
@@ -997,6 +1047,59 @@ and the Login timing check).
 | Device pass | 0% | **a device** |
 
 ---
+### D.4 The app-admin dashboard and its cost guards (2026-12-11)
+
+The owner's design specification, implemented as written: five sections behind a
+revealed menu, four headline numbers, groups with a member-limit override, users
+with one phone+IP ban, the member-limit queue with previews, and one broadcast to
+everyone on one channel.
+
+- [x] Cost guards (2026-12-11).
+  > `groups.member_count` (trigger-maintained); `admin_stats` (one row, cheap
+  > counters + a nightly recompute at 00:15 Damascus); `recompute_day_points`
+  > rewritten to touch only what changed; `leaderboard_days` as the precomputed
+  > rollup `group_leaderboard` reads; `register_device` captures the caller's
+  > address for the ban and refuses a blocked account or address. Migration
+  > `20261211160000_stage_d2_admin_dashboard.sql`.
+- [x] The dashboard's server surface (2026-12-11).
+  > `admin_stats_get`, `admin_groups_list`, `admin_group_members`,
+  > `admin_users_list`, `admin_set_group_limit`, `admin_delete_group`,
+  > `admin_ban_phone_ip`, `admin_unban_phone_ip`, `admin_broadcast`,
+  > `my_popup_notifications`. Every one opens with the `forbidden` guard, every
+  > table stays revoked from `anon`/`authenticated`, and every decision appends to
+  > `app_admin_actions` (its vocabulary widened for the new actions).
+- [x] The app (2026-12-11).
+  > `lib/ui/screens/app_admin/` rebuilt as the dashboard (the old one-card panel is
+  > deleted, not left beside it); the entry row still server-gated; the role, group
+  > and user models; the repository and providers; `AnnouncementGate` + the popup
+  > for in-app announcements, read once per app entry; 114 new Arabic strings.
+- [x] Live verification (2026-12-11).
+  > `supabase/tests/stage_d2_admin_dashboard.sql` — **29 checks, 0 failing**, run
+  > against the project, cleaning up after itself (it also proved the recompute is
+  > incremental, which the old delete-and-reinsert could not have passed).
+- [ ] Redeploy `send-notifications` (owner step).
+  > The source now carries the `app_broadcast_push` and `group_deleted` render
+  > cases, but the deployed function is the old one until it is pushed. In-app
+  > broadcasts are unaffected (they never reach FCM); a **push** broadcast needs
+  > this before it goes out.
+- [ ] Device pass: the eight checks listed in `docs/stage-d-admin-surface.md`
+  (menu motion, search pause, in-place limit update, ban both ways, request
+  previews, broadcast on both channels, the popup shown exactly once).
+
+#### Status
+
+| Item | Done | Remaining |
+| --- | --- | --- |
+| Cost guards (stats, member count, incremental recompute, rollup) | 100% | — |
+| Dashboard RPCs + guards + audit | 100% | — |
+| Dashboard UI (shell, five sections, cards, sheets) | 100% | — |
+| In-app announcements (popup once per entry) | 100% | — |
+| Live verification (29 checks) | 100% | — |
+| Device pass | 0% | **a device** |
+| Fan-out rule at 21+ members | 0% | a cost decision, still open in D.1 |
+
+---
+
 ## Stage E: Mushaf — solve the big size, on-demand download
 
 > **Problem:** the full Quran is 604 pages, one QCF font per page, about 150 MB as TTF (about 208 MB in a production build). A direct APK from GitHub re-downloads all of it on every update. This stage is the approved solution.

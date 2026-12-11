@@ -1,3 +1,4 @@
+import 'package:khatwa/data/models/admin_dashboard.dart';
 import 'package:khatwa/data/models/app_notification.dart';
 import 'package:khatwa/data/repositories/notifications_repository.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -17,6 +18,14 @@ NotificationsRepository notificationsRepository(Ref ref) =>
 @riverpod
 Future<List<AppNotification>> myNotifications(Ref ref) =>
     ref.watch(notificationsRepositoryProvider).fetchInbox();
+
+/// The in-app announcements waiting for this member, oldest first.
+///
+/// One small read per app entry, by the announcement gate — never on a screen
+/// change and never on a timer.
+@riverpod
+Future<List<PopupAnnouncement>> popupAnnouncements(Ref ref) =>
+    ref.watch(notificationRepositoryProvider).fetchPopupAnnouncements();
 
 /// The bell badge: how many notifications the member has not read yet.
 ///

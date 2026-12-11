@@ -1,17 +1,19 @@
 import 'package:khatwa/core/errors/group_exception.dart';
+import 'package:khatwa/data/models/admin_dashboard.dart';
 import 'package:khatwa/data/models/admin_limit_request.dart';
 import 'package:khatwa/data/supabase/supabase_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// The platform app admin's surface (`profiles.is_app_admin`).
 ///
-/// Deliberately narrow: a **member-limit request is the only thing that reaches
-/// the app admin from a group**. Reports stay inside their group and there is
-/// no support inbox, so this repository reads one small queue and writes one
-/// decision per answer — no Realtime, no polling, nothing else.
+/// One repository for the dashboard, deliberately thin: every method is one RPC
+/// and nothing else. The server refuses each of them for a caller who is not
+/// the app admin, so this class never decides permission — it only carries the
+/// answer.
 ///
-/// The flag itself is a server fact ([isAppAdmin] → `my_app_admin`), never
-/// local state: the entry point is drawn only when the server says so.
+/// Cost shape (spec §12): sections read on demand, lists page, and every write
+/// is a single call that returns the new state so the screen can update in
+/// place without a reload.
 class AppAdminRepository {
   /// Whether the signed-in user is the platform app admin.
   Future<bool> isAppAdmin() async {
@@ -19,11 +21,116 @@ class AppAdminRepository {
     return data == true;
   }
 
+  /// The four headline numbers: one row, no scan.
+  Future<AdminStats?> fetchStats() async {
+    final data = await _rpc('admin_stats_get', const <String, Object?>{});
+    if (data is! List<dynamic> || data.isEmpty) return null;
+    return AdminStats.fromJson(data.first as Map<String, Object?>);
+  }
+
+  /// One page of groups, filtered by [search] on the server.
+  Future<List<AdminGroupRow>> fetchGroups({
+    String? search,
+    int limit = 20,
+    int offset = 0,
+  }) async {
+    final data = await _rpc('admin_groups_list', <String, Object?>{
+      'p_search': (search == null || search.trim().isEmpty) ? null : search,
+      'p_limit': limit,
+      'p_offset': offset,
+    });
+    if (data is! List<dynamic>) return const <AdminGroupRow>[];
+    return <AdminGroupRow>[
+      for (final row in data)
+        AdminGroupRow.fromJson(row as Map<String, Object?>),
+    ];
+  }
+
+  /// One group's roster, read only when the admin opens the group.
+  Future<List<AdminGroupMemberRow>> fetchGroupMembers(String groupId) async {
+    final data = await _rpc('admin_group_members', <String, Object?>{
+      'p_group': groupId,
+    });
+    if (data is! List<dynamic>) return const <AdminGroupMemberRow>[];
+    return <AdminGroupMemberRow>[
+      for (final row in data)
+        AdminGroupMemberRow.fromJson(row as Map<String, Object?>),
+    ];
+  }
+
+  /// Sets a group's member ceiling directly, returning the settled numbers.
+  Future<({int memberCount, int maxMembers})> setGroupLimit({
+    required String groupId,
+    required int limit,
+  }) async {
+    final data = await _rpc('admin_set_group_limit', <String, Object?>{
+      'p_group': groupId,
+      'p_limit': limit,
+    });
+    if (data is! List<dynamic> || data.isEmpty) {
+      throw const GroupException(GroupError.unknown);
+    }
+    final row = data.first as Map<String, Object?>;
+    return (
+      memberCount: (row['member_count'] as num?)?.toInt() ?? 0,
+      maxMembers: (row['max_members'] as num?)?.toInt() ?? limit,
+    );
+  }
+
+  /// Deletes a group. Its members are told, and their read pages stay theirs.
+  Future<void> deleteGroup(String groupId) async {
+    await _rpc('admin_delete_group', <String, Object?>{'p_group': groupId});
+  }
+
+  /// One page of users, filtered by [search] (name or email) on the server.
+  Future<List<AdminUserRow>> fetchUsers({
+    String? search,
+    int limit = 20,
+    int offset = 0,
+  }) async {
+    final data = await _rpc('admin_users_list', <String, Object?>{
+      'p_search': (search == null || search.trim().isEmpty) ? null : search,
+      'p_limit': limit,
+      'p_offset': offset,
+    });
+    if (data is! List<dynamic>) return const <AdminUserRow>[];
+    return <AdminUserRow>[
+      for (final row in data)
+        AdminUserRow.fromJson(row as Map<String, Object?>),
+    ];
+  }
+
+  /// Bans the person and every address they were seen at, as one action.
+  Future<void> banPhoneAndIp(String userId, {String? reason}) async {
+    await _rpc('admin_ban_phone_ip', <String, Object?>{
+      'p_user': userId,
+      'p_reason': reason,
+    });
+  }
+
+  /// Lifts the account ban and the addresses banned with it.
+  Future<void> unbanPhoneAndIp(String userId) async {
+    await _rpc('admin_unban_phone_ip', <String, Object?>{'p_user': userId});
+  }
+
+  /// Sends one message to every existing user, on the chosen channel only.
+  Future<void> broadcast({
+    required AdminChannel channel,
+    required String title,
+    required String body,
+  }) async {
+    await _rpc('admin_broadcast', <String, Object?>{
+      'p_channel': channel.wire,
+      'p_title': title,
+      'p_body': body,
+    });
+  }
+
   /// The member-limit queue, oldest first (one small call).
   ///
   /// [status] filters by outcome; [groupId] narrows to one group; [excludeId]
-  /// drops one request (the panel asks for a group's history without the card
-  /// that is already open, so nothing is filtered on the client).
+  /// drops one request (a group's history without the card that is already
+  /// open, so nothing is filtered on the client).
   Future<List<AdminLimitRequest>> fetchLimitRequests({
     String? status = 'pending',
     String? groupId,
@@ -71,7 +178,17 @@ class AppAdminRepository {
   static const List<(String, GroupError)> _codes = <(String, GroupError)>[
     // The guard every app-admin RPC raises (SQLSTATE 42501).
     ('forbidden', GroupError.notAppAdmin),
+    ('limit_below_members', GroupError.limitBelowMembers),
     ('invalid_limit', GroupError.invalidLimit),
+    ('group_not_found', GroupError.groupNotFound),
+    ('user_not_found', GroupError.userNotFound),
+    ('cannot_ban_self', GroupError.cannotBanSelf),
+    ('cannot_ban_app_admin', GroupError.cannotBanAppAdmin),
+    ('invalid_channel', GroupError.invalidChannel),
+    ('title_required', GroupError.titleRequired),
+    ('title_too_long', GroupError.textTooLong),
+    ('body_required', GroupError.bodyRequired),
+    ('body_too_long', GroupError.bodyTooLong),
     ('message_too_long', GroupError.messageTooLong),
     ('reason_required', GroupError.reasonRequired),
     ('request_not_found', GroupError.requestNotFound),

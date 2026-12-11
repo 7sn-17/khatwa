@@ -67,6 +67,30 @@ enum GroupError {
   /// The action requires the platform app admin (`profiles.is_app_admin`).
   notAppAdmin,
 
+  /// The requested cap is below the group's current member count.
+  limitBelowMembers,
+
+  /// The group the dashboard asked about no longer exists.
+  groupNotFound,
+
+  /// The user the dashboard asked about no longer exists.
+  userNotFound,
+
+  /// The app admin tried to ban their own account.
+  cannotBanSelf,
+
+  /// An app admin cannot be banned from the dashboard.
+  cannotBanAppAdmin,
+
+  /// The broadcast channel was neither in-app nor push.
+  invalidChannel,
+
+  /// A broadcast needs a title.
+  titleRequired,
+
+  /// A broadcast title is longer than the server allows.
+  textTooLong,
+
   /// A member-limit decision carried a note longer than the 280-character
   /// ceiling the server enforces.
   messageTooLong,

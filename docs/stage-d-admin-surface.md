@@ -36,26 +36,37 @@ nightly job is back to its single bounded statement
 **The only thing that now reaches the app admin from a group is a member-limit
 request.** Nothing else — no tickets, no reports, no announcements.
 
-## What the app admin panel does
+## What the app admin's panel does
 
-`lib/ui/screens/app_admin/app_admin_screen.dart`, plus
-`data/models/admin_limit_request.dart`, `data/repositories/app_admin_repository.dart`
-and `logic/providers/app_admin_provider.dart`.
+`lib/ui/screens/app_admin/` — `admin_dashboard_screen.dart` (the shell and the
+revealed menu), `admin_sections.dart` (the five sections, the cards and the
+sheets) and `admin_widgets.dart` (the shared field, toggle, stepper, badges and
+quiet states) — plus `data/models/admin_dashboard.dart`,
+`data/repositories/app_admin_repository.dart` and
+`logic/providers/app_admin_provider.dart`.
 
-The entry point is a row on the profile screen drawn only when
+The entry point is one row on the profile screen, drawn only when
 `myAppAdminProvider` (the `my_app_admin` RPC) returns `true` — a **server** fact,
-never local state. When the read fails, no row is drawn.
+never local state. When the read fails, no row is drawn, and a non-admin is
+refused by every RPC inside the dashboard whatever the screen shows.
 
-For each pending request the card shows the group, who asked, the group's current
-cap, the number requested, the written reason, and the server's «how long ago».
-The app admin then:
+```
+☰  الإحصائيات                    (the panel slides aside to reveal:)
+     ├ الإحصائيات        four headline numbers, الختمات المكتملة first
+     ├ المجموعات         search + list/grid, one card per group
+     ├ المستخدمون        search + list/grid, one ban action per card
+     ├ طلبات زيادة الأعضاء  filter: الكل / قيد الانتظار / تم البتّ
+     └ إرسال إشعار       one channel, one audience, one preview
+```
 
-- types the **final** number to grant (a stepper, 2–50 — it may differ from what
-  was asked) and optionally one note («رسالة لمشرفي المجموعة»), then approves;
-  the button is dead and reads «جارٍ الإرسال…» until the server answers, and a
-  refusal is one clean sentence in place;
-- or rejects, which opens a sheet whose **reason field is required** (the server
-  enforces it too, `reason_required`) and whose submit waits the same way.
+For each **pending** request the sheet shows the group, its member count against
+the current cap, who asked, why, and the server's «how long ago». The app admin
+either types the **final** number to grant (a stepper whose floor is above the
+current cap, so it can never land under the member count) with a preview of the
+announcement the group's admins will read, or writes the **mandatory** rejection
+reason (`reason_required` is enforced by the server too) with its own preview.
+Both paths freeze the outcome on the request and queue the announcement to
+`group_admin_ids` — never to the members, who simply see the limit.
 
 `review_member_limit_request(request, status, final_limit, message)` is the only
 write. Approving sets `groups.max_members` to the chosen number in the same
@@ -93,12 +104,24 @@ these notifications are delivered, not merely queued — there is no blocker.
 | `group_reports(group, status)` | Supervision | ≤100 rows, two joins |
 | `update_group(...)` | save | one update, only the fields passed |
 | `request_member_limit(...)` | the request sheet | one insert (one pending per group) |
-| `admin_member_limit_requests(status, group, exclude)` | the app-admin panel, and once per opened card | ≤100 rows, two joins, oldest first; the per-card history is one group's rows through `member_limit_requests_group_idx` |
+| `admin_member_limit_requests(status, group, exclude)` | the pending badge (once per dashboard open) and the requests section | ≤100 rows, two joins, oldest first, carrying the group's **cached** member count so a card never counts |
+| `admin_stats_get()` | the statistics section | **one row** of `admin_stats`; no scan of the reading history |
+| `admin_groups_list(search, limit, offset)` | the groups section, once per search/page | ≤50 rows, one join, reading `groups.member_count` instead of a count per row |
+| `admin_users_list(search, limit, offset)` | the users section, once per search/page | ≤50 rows, with the group counts and page totals for that page only |
+| `admin_group_members(group)` | only when a group is opened | one group's roster, ≤50 rows |
+| `admin_set_group_limit(group, limit)` | a limit override | one update + one audit row, returning the settled numbers so the card updates **in place** |
+| `admin_delete_group(group)` | a delete | one audit row + one notification per member + one detach of that group's ledger rows |
+| `admin_ban_phone_ip` / `admin_unban_phone_ip` | one ban, one lift | the account row, its addresses, its memberships, the audit row |
+| `admin_broadcast(channel, title, body)` | one send | **one** `insert … select` for the whole audience |
+| `my_popup_notifications()` | once per **app entry** | ≤5 unread rows, indexed; never on navigation |
 | `review_member_limit_request(...)` | one decision | one update + one insert into `app_admin_actions` + one notification per group admin |
 | `my_app_admin()` | the profile screen's row | one boolean |
 
-No Realtime, no polling, no list refetch after a flip: the panel invalidates its
-single queue read after a decision, which is what drops the answered card.
+No Realtime, no polling, and no timer anywhere. The dashboard reads the pending
+count when it opens, a section reads its own data the first time it is shown and
+keeps it for the session, and the list/grid toggle plus the request filters cost
+**nothing** — they filter what is already loaded. A decision invalidates its own
+reads, which is what drops the answered card.
 
 **Indexes:** three were dropped with Support (`support_tickets_owner_idx`,
 `support_replies_ticket_idx`, `support_tickets_status_idx`) and none was added.
@@ -137,6 +160,19 @@ bill, on a table that holds at most one pending request per group.
   `is_full` (and `unban_member`) still compared against a literal `10`.
 - `tests/stage_d_admin_settings.sql` was extended with the rejection path and
   re-run green (21 checks).
+- The dashboard and its cost guards — `tests/stage_d2_admin_dashboard.sql`,
+  **29 checks, 0 failing**: `admin_stats` is one row and its counters move with a
+  profile and a group; `groups.member_count` follows a join; the recompute writes
+  one ledger row per finisher and, run twice, does **not** re-create the unchanged
+  row (the identity is the same — the proof that it is incremental); the
+  leaderboard answers from the rollup with the same numbers; a signed-in
+  non-admin is refused the statistics, the broadcast and the delete; the admin
+  reads one stats row, searches the group list, reads a roster, is refused a cap
+  below the member count and sets a legal one (with a trail row); the phone+IP
+  ban covers the account and its address together and lifts both; a broadcast
+  writes one row per user; an in-app announcement pops once and is gone once it
+  is marked read; and deleting a group notifies its members while keeping the
+  pages they read.
 
 ## Group roles: an owner, admins, and members (2026-12-11)
 
@@ -181,3 +217,69 @@ Device checks (two signed-in accounts, one group):
    caller becomes «مشرف» — on both devices, after a pull-to-refresh.
 6. The owner leaves: the oldest member becomes the owner, and the group is never
    left without one.
+## The app-admin dashboard (2026-12-11)
+
+The owner's approved design turned the one-card panel into a five-section
+dashboard with a *revealed* menu. How it behaves, in the app's own terms:
+
+- **Entry.** One row in Settings below the profile block — «لوحة تحكم المشرف» —
+  drawn only when the server says the caller is the app admin. A normal user sees
+  no row and no empty space.
+- **Shell.** One screen, five sections, switched from a menu that sits **behind**
+  the content: the panel slides aside (340 ms, ease-out), scales to 0.94, gains
+  24 dp corners and a soft shadow, and the menu items fade in with a ~30 ms
+  stagger. The three-lines button morphs into a close. Dragging the panel follows
+  the finger and settles to the nearest state; tapping the shifted panel closes
+  it. With reduced-motion on it simply appears and disappears, and no animation
+  ever delays the action behind it.
+- **Sections.** A crossfade with a slight rise (200 ms). Each section keeps its
+  scroll, search, filter and list/grid choice for the session, and one that has
+  never been opened is never built — so it never loads anything.
+- **Lists.** Search waits for a 350 ms pause before it asks the server (never one
+  query per keystroke), the list/grid toggle reloads nothing and animates into its
+  new arrangement, and further pages append as the admin scrolls. Loading is a
+  small spinner inside the content area; empty and failed states are one quiet
+  line, the failure with «إعادة المحاولة». No skeletons, no invented numbers.
+- **Confirmations** are the app's centred popup (`showKhatwaConfirm`), danger ones
+  included; toasts are the app's top toast. Colour is never the only signal:
+  «محظور», «عامة»/«خاصة», «تمت الموافقة»/«تم الرفض» and the fill bar all carry
+  their word or their numbers.
+
+**Announcements.** A member-limit decision and an in-app broadcast arrive as the
+*same* in-app announcement: a centred popup, once, on the member's next entry —
+`my_popup_notifications` for the read and `mark_notifications_read` for the
+dismissal, so "shown once" is simply "read". `AnnouncementGate` sits inside
+`UpdateGate` in `app.dart` and waits for any other window to clear, so two never
+stack. A push broadcast is the other channel: it is queued for the dispatcher and
+lands as a normal phone notification.
+
+**One deliberate deviation from the letter of the design.** «فتح المجموعة» opens a
+read-only group view — identity, its wird and khatmah progress, and the roster
+with its roles — rather than the member-facing group screen. The app admin is not
+a member of the group, and making the member screen work for them would mean
+letting them read every group's reports and daily history. The dashboard opens
+exactly what moderation needs and nothing more.
+
+## Device checks for the dashboard
+
+Two signed-in accounts (the app admin's, and a normal one) and one group:
+
+1. The row is absent for the normal account — not greyed out, absent — and present
+   for the app admin.
+2. The menu reveals behind the panel; dragging and tapping both settle it; the icon
+   morphs; light and dark both read correctly.
+3. Statistics: the four numbers show with «الختمات المكتملة» first, and the pending
+   row appears only when a request is waiting and opens the requests section.
+4. Search waits for a typing pause, the list/grid toggle reloads nothing and keeps
+   the scroll position, and the list appends as it is scrolled.
+5. A group's limit can be raised with the stepper (never below its member count)
+   and the card's «الأعضاء N من M» updates with no reload; deleting a group asks by
+   name and tells its members, and the pages they read stay in their totals.
+6. «حظر الهاتف وIP» asks by name, the card swaps to «إلغاء الحظر», and the banned
+   account can no longer register a device — the app says so in one sentence.
+7. A request: the preview matches what the group's admins receive; approving moves
+   the cap at once; rejecting is refused with an empty reason; a decided request
+   cannot be decided again.
+8. Broadcast: the preview follows the chosen channel; in-app pops once on the next
+   entry and never again; push arrives as a system notification.
+

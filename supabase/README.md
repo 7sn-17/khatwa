@@ -275,6 +275,58 @@ pre-existing `on_completion_deleted` trigger returns a counted bid to `active`,
 pulls the pointer back to `start_page - 1`, and recomputes streaks and day points.
 A second release inside `undo_wird` would only fight that trigger.
 
+## Stage D.2 — the app-admin dashboard, and the cost guards it needed
+
+Migration `*_stage_d2_admin_dashboard.sql`, applied and proven live
+(`supabase/tests/stage_d2_admin_dashboard.sql`, 29 checks).
+
+| Guard | What it is |
+| --- | --- |
+| `groups.member_count` | A cached count, maintained by an `AFTER` trigger on memberships, so a group list — the dashboard's and any future one — never runs a count per row. |
+| `admin_stats` | **One row** of headline numbers. Users, groups and completed khatmahs are cheap counters moved by triggers on `profiles`, `groups` and `khatmahs`; pages are recomputed by `refresh_admin_stats()`, which the nightly `khatwa_admin_stats` job runs at 00:15 Damascus. The dashboard reads that row and no history. |
+| `recompute_day_points` | Rewritten to write **only what changed** (`on conflict … do update … where … is distinct from`) and to prune what no longer belongs, instead of deleting and re-inserting a whole group-day. |
+| `leaderboard_days` | One row per member per day — the precomputed ranking. Written by the same statement as the ledger, so today's board is right without a per-request compute; `group_leaderboard` reads it for day, week and month. |
+| `user_ip_addresses` | One row per member per address they were seen at, written when the device registers. Never returned, never displayed. |
+
+The dashboard's RPCs, each opening with the `forbidden` guard and each audited in
+`app_admin_actions` where it is a decision:
+
+- `admin_stats_get()` — the one stats row.
+- `admin_groups_list(search, limit, offset)` — one page, server-side search,
+  reading `member_count`.
+- `admin_group_members(group)` — one group's roster, read only when it is opened.
+- `admin_users_list(search, limit, offset)` — one page; the email is administration
+  data and is read here and nowhere else.
+- `admin_set_group_limit(group, limit)` — 2–50, never below the member count, never
+  removed; returns the settled numbers (`limit_below_members`, `invalid_limit`).
+- `admin_delete_group(group)` — notifies the members, **detaches** the group's
+  `points_ledger` rows first (so the cascade cannot take someone's reading with
+  it), then deletes and audits.
+- `admin_ban_phone_ip(user, reason)` / `admin_unban_phone_ip(user)` — the account
+  and the addresses it was seen at, together; refuses the caller's own account and
+  another app admin (`cannot_ban_self`, `cannot_ban_app_admin`), and never bans an
+  address an app admin sits behind.
+- `admin_broadcast(channel, title, body)` — one `insert … select` for the whole
+  audience, on one channel: `app_announcement` (in-app, `status = 'sent'`) or
+  `app_broadcast_push` (`status = 'pending'`, `push_enabled`). Users who register
+  after the send are not included.
+- `my_popup_notifications()` — the unread in-app announcements for the caller
+  (`member_limit_approved`, `member_limit_request_rejected`, `app_announcement`),
+  oldest first, at most five. `mark_notifications_read` is what makes one "seen".
+
+Two supporting changes: a `BEFORE INSERT` trigger writes the decision copy
+(«تمت زيادة عدد أعضاء مجموعتك» / «تم رفض طلب زيادة الأعضاء») onto the row as it is
+created, so the popup and the inbox have the server's own words immediately; and
+`admin_member_limit_requests` now carries the group's cached `member_count` so a
+request card can say «الأعضاء N من الحد M» without counting.
+
+> **ملاحظة تشغيل (owner step).** `send-notifications` gained the render
+> case for `app_broadcast_push` (the admin's own title and body, verbatim) and for
+> `group_deleted`. The function is **not** redeployed by CI — until it is, an
+> in-app broadcast works fully (it never goes near FCM) while a **push** broadcast
+> would arrive with the sender's generic fallback instead of the written text.
+> Redeploy it before the first push broadcast is sent.
+
 ## Stage D — group roles: an owner, admins, and members
 
 Migration `*_stage_d_group_roles.sql` makes `group_members.role` the truth. It

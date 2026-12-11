@@ -389,6 +389,18 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
   ever-growing table (the group log is the worked example — trigger-recorded,
   one paged RPC, deleted nightly in bounded batches, and deliberately **not** in
   the Realtime publication so an insert broadcasts nothing).
+- **The app-admin dashboard reads one row, never a scan.** `admin_stats` is a
+  single row whose counters are moved by triggers (`profiles`, `groups`,
+  `khatmahs`) and reconciled nightly by `refresh_admin_stats()`; the dashboard's
+  statistics section reads it and nothing else. `groups.member_count` is the cached
+  count every list uses — never a count per row. `recompute_day_points` writes only
+  the rows that changed, and `leaderboard_days` is the precomputed ranking
+  `group_leaderboard` reads. Every dashboard RPC opens with the `forbidden` guard
+  and the tables behind it stay revoked from `anon`/`authenticated`, so the hidden
+  entry row is convenience and never the guard. A ban is **phone + IP together**
+  (`admin_ban_phone_ip`), the address is captured at device registration and never
+  displayed, and the only in-app queue the app admin has is member-limit requests —
+  a report never leaves its group.
 - **Notifications have one switch table and one place that reads it.**
   `notification_prefs` holds a row per member per switch they changed; **a missing
   row means ON** (the product default), and `notification_pref_kind(type)` is the

@@ -1,3 +1,4 @@
+import 'package:khatwa/data/models/admin_dashboard.dart';
 import 'package:khatwa/data/models/notification_pref.dart';
 import 'package:khatwa/data/supabase/supabase_service.dart';
 
@@ -36,6 +37,32 @@ class NotificationRepository {
       params: <String, Object?>{'p_kind': kind, 'p_enabled': enabled},
     );
     return data is bool ? data : enabled;
+  }
+
+  /// The in-app announcements waiting for the signed-in member, oldest first
+  /// (`my_popup_notifications`).
+  ///
+  /// Read once per app entry, never on navigation, and only rows that are
+  /// still unseen — so the popup shows each announcement exactly once.
+  Future<List<PopupAnnouncement>> fetchPopupAnnouncements() async {
+    final data = await SupabaseService.client.rpc<Object?>(
+      'my_popup_notifications',
+    );
+    if (data is! List<dynamic>) return const <PopupAnnouncement>[];
+    return <PopupAnnouncement>[
+      for (final row in data)
+        PopupAnnouncement.fromJson(row as Map<String, Object?>),
+    ];
+  }
+
+  /// Marks one announcement seen, so it never reappears for this member.
+  Future<void> markAnnouncementSeen(int id) async {
+    await SupabaseService.client.rpc<Object?>(
+      'mark_notifications_read',
+      params: <String, Object?>{
+        'p_ids': <int>[id],
+      },
+    );
   }
 
   /// Stores [token] as this device's registration for the caller.

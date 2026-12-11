@@ -13,6 +13,7 @@ class AdminLimitRequest {
     required this.groupName,
     required this.adminName,
     required this.currentLimit,
+    required this.memberCount,
     required this.requestedLimit,
     required this.reason,
     required this.status,
@@ -30,6 +31,7 @@ class AdminLimitRequest {
         groupName: (json['group_name'] as String?) ?? '',
         adminName: (json['admin_name'] as String?) ?? '',
         currentLimit: (json['current_limit'] as num?)?.toInt() ?? 0,
+        memberCount: (json['member_count'] as num?)?.toInt() ?? 0,
         requestedLimit: (json['requested_limit'] as num?)?.toInt() ?? 0,
         reason: (json['reason'] as String?) ?? '',
         status: (json['status'] as String?) ?? 'pending',
@@ -46,6 +48,10 @@ class AdminLimitRequest {
 
   /// The group's cap at the moment the request was written.
   final int currentLimit;
+
+  /// The group's member count at the moment the queue was read (the cached
+  /// column), so the card can say «الأعضاء N من الحد M».
+  final int memberCount;
 
   /// The number the group admin asked for.
   final int requestedLimit;

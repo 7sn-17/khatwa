@@ -1032,8 +1032,8 @@
   },
 
   "appAdminSection": "الإدارة",
-  "appAdminTitle": "إدارة التطبيق",
-  "appAdminSub": "طلبات زيادة الأعضاء بانتظار قرارك.",
+  "appAdminTitle": "لوحة تحكم المشرف",
+  "appAdminSub": "إدارة التطبيق في مكان واحد.",
   "appAdminLimitsHint": "لكل طلب: المجموعة، الطالب، العدد المطلوب، والسبب.",
   "appAdminLimitsEmpty": "لا طلبات بانتظارك",
   "appAdminLimitsEmptyDetail": "ستظهر هنا طلبات المجموعات التي تحتاج قرارك.",
@@ -2422,5 +2422,266 @@
       }
     }
   },
-  "adminConfirmDemote": "نعم، أنزله"
+  "adminConfirmDemote": "نعم، أنزله",
+  "adminDashTitle": "لوحة تحكم المشرف",
+  "adminDashStats": "الإحصائيات",
+  "adminDashGroups": "المجموعات",
+  "adminDashUsers": "المستخدمون",
+  "adminDashRequests": "طلبات زيادة الأعضاء",
+  "adminDashBroadcast": "إرسال إشعار",
+  "adminDashMenu": "القائمة",
+  "adminDashClose": "إغلاق",
+  "adminDashRefresh": "تحديث",
+  "adminDashPages": "الصفحات المقروءة",
+  "adminDashKhatmahs": "الختمات المكتملة",
+  "adminDashPendingRow": "طلبات بانتظار القرار: {count}",
+  "@adminDashPendingRow": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminDashSearchGroups": "ابحث باسم المجموعة",
+  "adminDashSearchUsers": "ابحث بالاسم أو البريد",
+  "adminDashSearchRequests": "ابحث باسم المجموعة أو المشرف",
+  "adminDashClearSearch": "مسح البحث",
+  "adminDashList": "قائمة",
+  "adminDashGrid": "شبكة",
+  "adminDashNoResults": "لا توجد نتائج مطابقة",
+  "adminDashNoGroups": "لا مجموعات بعد",
+  "adminDashNoUsers": "لا مستخدمون بعد",
+  "adminDashNoRequests": "لا طلبات هنا",
+  "adminDashRetry": "إعادة المحاولة",
+  "adminDashLoadFailed": "تعذّر التحميل. حاول مرة أخرى.",
+  "adminDashSupervisor": "المشرف",
+  "adminDashMembersOf": "الأعضاء {count} من {limit}",
+  "@adminDashMembersOf": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      },
+      "limit": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminDashWird": "الورد: {pages} صفحات",
+  "@adminDashWird": {
+    "placeholders": {
+      "pages": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminDashPublic": "عامة",
+  "adminDashPrivate": "خاصة",
+  "adminDashKhatmahRound": "الختمة {number} · {page} من 604",
+  "@adminDashKhatmahRound": {
+    "placeholders": {
+      "number": {
+        "type": "Object"
+      },
+      "page": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminDashOpenGroup": "فتح المجموعة",
+  "adminDashEditLimit": "تعديل حد الأعضاء",
+  "adminDashDeleteGroup": "حذف المجموعة",
+  "adminDashDeleteTitle": "حذف «{name}»؟",
+  "@adminDashDeleteTitle": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminDashDeleteBody": "سيُحذف هذه المجموعة نهائيًا، وسيُبلَّغ أعضاؤها. تبقى الصفحات التي قرأوها في سجلّاتهم الشخصية.",
+  "adminDashDeleteConfirm": "نعم، احذف",
+  "adminDashDeleted": "حُذفت المجموعة",
+  "adminDashLimitTitle": "حد الأعضاء",
+  "adminDashLimitBody": "الحد الحالي {limit}، وعدد الأعضاء {members}. لا يمكن أن يقل الحد عن عدد الأعضاء.",
+  "@adminDashLimitBody": {
+    "placeholders": {
+      "limit": {
+        "type": "Object"
+      },
+      "members": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminDashLimitSave": "حفظ الحد",
+  "adminDashLimitSaved": "تم تحديث الحد",
+  "adminDashLimitBelow": "الحد لا يمكن أن يقل عن عدد الأعضاء الحالي.",
+  "adminDashLimitRange": "الحد بين ٢ و ٥٠ عضواً.",
+  "adminDashMembersTitle": "أعضاء «{name}»",
+  "@adminDashMembersTitle": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminDashBannedBadge": "محظور",
+  "adminDashRoleOwner": "المالك",
+  "adminDashRoleAdmin": "مشرف",
+  "adminDashRoleMember": "عضو",
+  "adminDashBan": "حظر الهاتف وIP",
+  "adminDashUnban": "إلغاء الحظر",
+  "adminDashBanTitle": "حظر {name}؟",
+  "@adminDashBanTitle": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminDashBanBody": "سيُحظر حسابه وهاتفه وعنوان IP الخاص به معًا، فلن يستطيع استخدام التطبيق.",
+  "adminDashBanConfirm": "نعم، احظر",
+  "adminDashBannedToast": "تم حظر المستخدم",
+  "adminDashUnbanTitle": "إلغاء حظر {name}؟",
+  "@adminDashUnbanTitle": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminDashUnbanBody": "سيُرفع الحظر عن حسابه وعنوان IP معًا.",
+  "adminDashUnbanConfirm": "نعم، ألغِ الحظر",
+  "adminDashUnbannedToast": "رُفع الحظر",
+  "adminDashAppAdminBadge": "مشرف التطبيق",
+  "adminDashYou": "أنت",
+  "adminDashGroupsCount": "{count} مجموعات",
+  "@adminDashGroupsCount": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminDashPagesCount": "{count} صفحة",
+  "@adminDashPagesCount": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminDashJoined": "انضم في {date}",
+  "@adminDashJoined": {
+    "placeholders": {
+      "date": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminDashFilterAll": "الكل",
+  "adminDashFilterPending": "قيد الانتظار",
+  "adminDashFilterDecided": "تم البتّ",
+  "adminDashReqRequested": "طلب رفع الحد إلى {limit}",
+  "@adminDashReqRequested": {
+    "placeholders": {
+      "limit": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminDashReqApprove": "موافقة وزيادة العدد",
+  "adminDashReqReject": "رفض الطلب",
+  "adminDashReqNewLimit": "الحد الجديد",
+  "adminDashReqPreview": "هكذا سيصل الإعلان إلى مشرفي المجموعة",
+  "adminDashApproveTitle": "زيادة حد «{name}»؟",
+  "@adminDashApproveTitle": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminDashApproveBody": "سيصبح الحد {limit} عضواً، وسيُبلَّغ مشرفو المجموعة.",
+  "@adminDashApproveBody": {
+    "placeholders": {
+      "limit": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminDashApproveConfirm": "نعم، وافق",
+  "adminDashRejectReasonLabel": "سبب الرفض",
+  "adminDashRejectHint": "مطلوب — سيصل نصّه إلى مشرفي المجموعة.",
+  "adminDashRejectSend": "إرسال الرفض",
+  "adminDashDecidedStale": "تغيّر هذا الطلب. حُدِّثت البطاقة.",
+  "adminDashReasonLabel": "السبب",
+  "adminDashAgoMinutes": "قبل {minutes} دقيقة",
+  "@adminDashAgoMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminDashAgoYesterday": "أمس",
+  "adminDashAgoDays": "قبل {days} أيام",
+  "@adminDashAgoDays": {
+    "placeholders": {
+      "days": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminDashChannelInApp": "إعلان داخل التطبيق",
+  "adminDashChannelPush": "إشعار على الهاتف",
+  "adminDashBroadcastTitleLabel": "العنوان",
+  "adminDashBroadcastBodyLabel": "النص",
+  "adminDashPreview": "معاينة",
+  "adminDashBroadcastInAppNote": "سيظهر مرة واحدة لكل مستخدم عند دخوله التطبيق.",
+  "adminDashBroadcastPushNote": "سيصل كإشعار على الهاتف، ويفتح التطبيق عند الضغط عليه.",
+  "adminDashSend": "إرسال",
+  "adminDashSendTitle": "إرسال إلى جميع المستخدمين؟",
+  "adminDashSendInApp": "سيصل هذا الإعلان إلى جميع المستخدمين داخل التطبيق. متابعة؟",
+  "adminDashSendPush": "سيصل هذا الإشعار إلى جميع المستخدمين على هواتفهم. متابعة؟",
+  "adminDashSendConfirm": "نعم، أرسل",
+  "adminDashSent": "تم الإرسال",
+  "adminDashTitleRequired": "اكتب عنوانًا.",
+  "adminDashBodyRequired": "اكتب نصًا.",
+  "adminDashAnnouncementOk": "حسناً",
+  "adminDashLimitBelowMembers": "الحد أقل من عدد الأعضاء الحالي.",
+  "adminDashGroupGone": "المجموعة لم تعد موجودة.",
+  "adminDashUserGone": "المستخدم لم يعد موجودًا.",
+  "adminDashCannotBanSelf": "لا يمكنك حظر حسابك.",
+  "adminDashCannotBanAppAdmin": "لا يمكن حظر مشرف التطبيق.",
+  "adminDashTextTooLong": "النص أطول من الحد المسموح.",
+  "adminDashTitleTooLong": "العنوان أطول من الحد المسموح.",
+  "adminDashInvalidChannel": "اختر قناة الإرسال.",
+  "adminDashMembersLabel": "الأعضاء",
+  "adminDashIncrease": "زيادة",
+  "adminDashDecrease": "إنقاص",
+  "adminDashApproveToastTitle": "تمت زيادة عدد أعضاء مجموعتك",
+  "adminDashApproveToastBody": "أصبح حدّ أعضاء مجموعة «{group}» {limit} عضواً.",
+  "@adminDashApproveToastBody": {
+    "placeholders": {
+      "group": {
+        "type": "Object"
+      },
+      "limit": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminDashRejectToastTitle": "تم رفض طلب زيادة الأعضاء",
+  "adminDashRejectToastBody": "لم تتم زيادة حدّ أعضاء مجموعة «{group}». السبب: {reason}",
+  "@adminDashRejectToastBody": {
+    "placeholders": {
+      "group": {
+        "type": "Object"
+      },
+      "reason": {
+        "type": "Object"
+      }
+    }
+  }
 }

@@ -256,6 +256,20 @@ function render(row: PendingRow): { title: string; body: string } {
         // The announcement, verbatim.
         body: typeof d.message === "string" ? d.message : "",
       };
+    case "app_broadcast_push":
+      // The app admin's own words, verbatim on both parts: a broadcast the
+      // owner wrote is never re-templated by the sender.
+      return {
+        title: typeof d.title === "string" && d.title.length > 0
+          ? d.title
+          : "خطوة",
+        body: typeof d.body === "string" ? d.body : "",
+      };
+    case "group_deleted":
+      return {
+        title: fill("لم تعد مجموعة «{group}» موجودة", d),
+        body: "حُذفت المجموعة التي كنت فيها. الصفحات التي قرأتها محفوظة في سجلّك.",
+      };
     default:
       return { title: "خطوة", body: "" };
   }
