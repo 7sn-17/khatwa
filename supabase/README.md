@@ -25,6 +25,13 @@ Crashlytics only; never Firestore, never Firebase Auth.
   ImageKit; the private key stays in `app_secrets`. Deployed to Supabase.
 - `tests/` — SQL verification scripts (`phase_1_*`) runnable with the Supabase
   MCP `execute_sql` tool or `psql`.
+  > **Edge Functions are deployed through the MCP tool** (`deploy_edge_function`),
+  > which versions them: `send-notifications` is at **v12** (it renders the
+  > weekly summary and the personal milestones, and delivers a
+  > `push_enabled = false` row into the inbox without calling FCM). The version
+  > and `verify_jwt` setting are shown by `list_edge_functions`; a deployed
+  > change must be made **with** the deploy, never by editing the repo file
+  > alone, or the repo and the live function disagree.
 
 ## Applying changes
 
