@@ -72,7 +72,9 @@ Android SDK** — only Dart 3.14, Java 17, git, gh, node, firebase CLI. So:
   with Flutter 3.50.1) creates it and `tool/patch_android_release.py` patches it
   (minSdk 24, the OAuth deep link, the Arabic label, the `INTERNET` /
   `POST_NOTIFICATIONS` permissions, the FCM installation-id meta-data plus the
-  default notification icon/colour, and the Google Services Gradle plugin) before
+  default notification icon/colour, the **local-reminder** permissions and the
+  `flutter_local_notifications` boot/scheduled receivers, core-library desugaring,
+  and the Google Services Gradle plugin) before
   resolving deps. Bootstrap also runs `node tool/generate_brand_assets.mjs`
   (Node built-ins only) to draw the launcher icon, adaptive foreground,
   notification icon and launch background from `assets/icon/app_icon.png`; the
@@ -208,7 +210,12 @@ Strict downward dependency: **ui → logic → data**. Do not skip layers.
   `FULL_MUSHAF_BUILD=true`. Each page loads its exact `QCF_P{page}` font; a
   system font is never used for mushaf text, and an unbundled page shows a
   placeholder instead.
-- Strings live in `lib/l10n/*.arb` (Arabic-first). Generated
+- Strings live in `lib/l10n/*.arb` (Arabic-first). **Tone:** buttons, labels and
+  settings copy are clear Modern Standard Arabic (negation is «لا يمكنك…», never
+  «ما يمكنك…»), while a warm, human message — a notification, a congratulation, a
+  nudge — may be Levantine, because that is how the app talks to a friend. Do not
+  "correct" Levantine warmth into stiff MSA, and do not let a label drift into
+  dialect. Generated
   `app_localizations*.dart` is gitignored; produced by `flutter pub get`.
 - **Imports:** use absolute `package:khatwa/...` imports (never relative), and
   `package:material_ui/material_ui.dart` (not the deprecated
@@ -350,6 +357,32 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
   ever-growing table (the group log is the worked example — trigger-recorded,
   one paged RPC, deleted nightly in bounded batches, and deliberately **not** in
   the Realtime publication so an insert broadcasts nothing).
+- **Notifications have one switch table and one place that reads it.**
+  `notification_prefs` holds a row per member per switch they changed; **a missing
+  row means ON** (the product default), and `notification_pref_kind(type)` is the
+  single mapping from a notification kind to the switch that owns it — `null`
+  meaning no switch owns it, so it is always delivered. `notification_allowed` is
+  the one question the enqueue path asks, and it is asked **before the row is
+  written** (in `enqueue_notification` for the single-row enqueues, and as a
+  predicate on the bulk recipient selects), so a kind the member turned off writes
+  nothing at all. Add a kind → add it to that mapping, and never add a switch for a
+  warning, an announcement, a join/leave/kick/ban or an app-admin decision: those
+  are not the member's to silence. Both helpers are deliberately executable by no
+  client role.
+- **The device owns the reminders; the server owns the wird.** The member picks
+  three Damascus times per group and they are scheduled locally (`ReminderService`,
+  `flutter_local_notifications` + `timezone`); the server sends **no** afternoon or
+  evening reminder, and `groups.remind_afternoon` / `remind_evening` are gone. The
+  06:00 wird assignment stays, because it is the day being handed out, not a
+  reminder. Reminder text sits off the l10n pipeline on purpose — a notification
+  fires with no `BuildContext` — like `AppConstants.shareTextAr`.
+- **A big group's news is delivered, not shouted.** `friend_finished` is queued
+  once per other member, so only the day's **first three finishers** in a group are
+  pushed; the rest are written with `push_enabled = false` and
+  `send-notifications` renders them into the inbox **without calling FCM**. The
+  weekly summary is in-app only for the same reason, and it is **one row per member
+  per week**, never one per group. An achievement is personal, told once per member
+  per milestone, and never sent to the group.
 - **Honest update errors:** when a check fails, show **one** clean sentence
   derived from the final cause (no connection / timeout / server unavailable).
   In production, never blame the user's internet when a server answered with an
@@ -417,6 +450,13 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
   on exactly one miss; **breaks** on 2+ misses or the same person missing two
   days running.
 - Bidding is future reading, **not days off**; the user still reads daily.
+- «شجّعه» is **once per sender per recipient per Damascus day**, and a recipient
+  takes at most **five** in a group per day; a recipient who turned «التشجيعات»
+  off is refused outright. The three refusals keep their own names
+  (`already_nudged_today`, `recipient_daily_limit`, `recipient_muted`) so the app
+  answers each with one clean sentence — never a generic one. The button's settled
+  state is the server's (`nudges_today`), and `can_nudge` says whether the member
+  is taking encouragement at all.
 - Daily points = `pages_read × 10` + speed (1st 40 / 2nd 30 / 3rd 20 / else 10)
   + 20 if done before 12:00. Ranking uses period points, never lifetime total.
 - Completions carry an `idempotency_key`; offline syncs use real client time but

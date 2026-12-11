@@ -786,9 +786,48 @@ and the Login timing check).
 
 ## Stage C: Notifications
 
-- [ ] Implement **local notifications** for the fixed reminders: 6:00 AM wird, afternoon reminder (only if not finished), 10:00 PM last warning. Scheduled once on the phone; they must not depend on the server. Reschedule correctly after reboot and after the app updates.
-- [ ] Keep server-side notifications for things only the server can know: friend finished, friend bid, winner, join/leave/kick, khatmah approaching/complete, streak broken/frozen, freeze available, achievements (7/30/100 days), weekly summary.
-- [ ] Cap friend-finished push: FCM only for the **first 3 finishers per group per day**; the rest appear in-app only or in a daily digest. Implement in `enqueue_friend_finished` + `send-notifications`.
+- [x] Implement **local notifications** for the fixed reminders (2026-12-11).
+  > **The device owns all three now.** The member picks الصباح / بعد الظهر / المساء
+  > per group (06:00 / 16:00 / 22:00 Damascus by default) on «تذكيرات الورد», and
+  > `ReminderService` schedules them locally: Damascus wall-clock instants (the
+  > app's only time authority), exact alarms where the OS allows them and inexact
+  > otherwise (with the screen saying which), a stable FNV-1a id per
+  > `(group, slot)` so an alarm is never orphaned, and an idempotent reschedule on
+  > every launch plus the boot receiver after a reboot. Finishing the wird silences
+  > today's afternoon and evening and remembers it for the day, so the launch
+  > reschedule cannot re-arm what it silenced; the morning reminder the member
+  > asked for still fires; undoing re-arms only slots still ahead. An out-of-band
+  > stored time is clamped to its band (the 06:00 floor) and the screen is told.
+  > The server's own 16:00/22:00 reminders, `enqueue_reminder_notifications` and
+  > `groups.remind_afternoon`/`remind_evening` were **removed** for this: two
+  > reminders is not a setting to keep in two places. The 06:00 wird is not a
+  > reminder — it is the day being handed out — and is unchanged.
+  > The Android side lands in `tool/patch_android_release.py` (boot permission,
+  > exact-alarm permission, wake lock, vibrate, the plugin's two receivers, core
+  > library desugaring), because CI's analyze cannot see the generated `android/`.
+  > **Device-only checks remain**, listed in `docs/stage-c-notifications.md`.
+- [x] Keep server-side notifications for things only the server can know
+  (2026-12-11).
+  > Everything in that list is real, and the two that did not exist were added:
+  > `achievement` (personal streaks of 7, 30 and 100 days) and
+  > `weekly_summary`. Both ride the existing 00:00 Damascus job — no new schedule —
+  > and both are governed by the member's «السلسلة» switch. The weekly summary is
+  > **one row per member per week, never one per group**, and it is delivered
+  > **in-app only** (no FCM): that lets the text be a whole week long, and it costs
+  > no push quota at all. The milestones are personal and told once per member per
+  > milestone, ever, at the highest milestone reached and not yet told. Nothing
+  > goes to the group: a group-wide achievement push is news about one person sent
+  > to ten.
+- [x] Cap friend-finished push (2026-12-11): FCM only for the **first 3
+  finishers per group per day**; the rest appear in-app only.
+  > `notifications_log` gained `push_enabled` (default true, so every other kind is
+  > untouched). `enqueue_friend_finished` counts the finishers ahead of this one and
+  > writes the tail with `push_enabled = false`; `send-notifications` (v12)
+  > **renders those rows and marks them sent without calling FCM**, so they still
+  > reach the inbox and the bell — only the interruption is gone. That path runs
+  > before the Firebase secret is read, so an in-app notice lands even when the push
+  > channel does not. **No digest was built**: it is deferred below, by the product
+  > owner's decision.
 - [x] Wire the Notifications bottom sheet to the real notifications list (clean rows with icon, title, detail, time; tapping opens the relevant screen; unread badge on the bell, fully visible, not clipped).
   > **Done 2026-12-10.** The list is `my_notifications` — the member's own
   > `notifications_log` rows that were **really sent**, with the Arabic title and
@@ -802,14 +841,60 @@ and the Login timing check).
   > approved design's own behaviour (`renderNotifs`) — rather than opening a
   > screen. The row keeps its `group_id`, so deep-linking stays a small
   > follow-up that needs no new read.
-- [ ] Enforce the encouragement limit (max 2 per day per sender → recipient) and the notification dedupe keys (each notification sent once, never repeated if already finished; nothing after midnight).
-- [ ] Verify on device: notifications arrive at 06:00, 16:00 and 22:00; a friend finishing triggers the capped push; Realtime updates still arrive in under 3 seconds.
+- [x] Enforce the encouragement limits and the notification dedupe keys
+  (2026-12-11).
+  > The limit is now **one per sender per recipient per Damascus day** and **five
+  > received per recipient per group per day**, with a third refusal for a recipient
+  > who turned «التشجيعات» off — each with its own name (`already_nudged_today`,
+  > `recipient_daily_limit`, `recipient_muted`) and the product owner's own
+  > sentence in the app. `group_day_view` carries the recipient's switch as
+  > `can_nudge`, read in the same pass as `nudges_today`, so the button can show
+  > that a member is not taking encouragement before it is tapped. Every dedupe key
+  > was audited against the rule "at most once per (recipient, kind, subject, day)":
+  > `friend_bid` was the one that broke it — it carried the bid's page count, so
+  > raising a bid announced the same friend's bid twice — and its key is now the
+  > bidder's day, group and user.
+- [ ] Verify on device (cannot be ticked from CI — the exact list, thirteen items,
+  is in `docs/stage-c-notifications.md`): a reminder set a few minutes ahead
+  arrives ±1 minute with the screen off; it survives a reboot and an OTA patch;
+  three groups × three reminders all fire; the three encouragement sentences; each
+  switch really stopping its kind while warnings and announcements still arrive;
+  the friend-finished push stopping after the third; a timezone change landing at
+  the Damascus time; the weekly summary appearing in the sheet and never as a push;
+  and **Realtime under 3 seconds** (Part 9).
+  > **Realtime is NOT verified**: there is no device in this checkout. If it
+  > exceeds 3 seconds on a phone it is a real issue to log, not something to paper
+  > over.
 
 ### Exit Criteria for Stage C
 
 - All fixed reminders arrive as local notifications with the phone offline.
-- Friend-finished push stops after the third finisher of the day in a group.
-- The notifications sheet shows real notifications and opens the right screen per notification.
+  **Code-complete and device-pending** (see the list above).
+- Friend-finished push stops after the third finisher of the day in a group —
+  **done and SQL-verified**; the device check is the push not arriving for the
+  fourth.
+- The notifications sheet shows real notifications, with the server's own unread
+  count and real mark-read — **done and verified** (16 checks).
+  > **Corrected against the plan:** the third criterion used to say "opens the
+  > right screen per notification". The approved design marks a row read on tap
+  > instead (`renderNotifs`), which is what the sheet does. Deep-linking would need
+  > a destination per kind; it stays a small follow-up, and the row already keeps
+  > its `group_id` so it needs no new read.
+- Six real switches on «الإشعارات», enforced where the server queues a
+  notification — **done and verified** (25 new checks across four suites).
+- The encouragement limits (1/sender, 5/recipient per group per day) and the mute
+  — **done and verified**.
+
+### Stage C status
+
+| Step | Done | Remaining |
+| --- | --- | --- |
+| C.1 preferences + enforcement | 100% | — |
+| C.2 reminders go local | ~95% | the on-device checks (timing, reboot, OTA patch, timezone) |
+| C.3 the two new kinds | 100% | — |
+| C.4 the friend-finished cap | 100% | — |
+| C.5 the screens | 100% | the three encouragement sentences on a phone |
+| C.6 Realtime < 3s | 0% | **a device** — logged, not ticked |
 
 ---
 
@@ -924,6 +1009,13 @@ and the Login timing check).
 ---
 
 ## Future ideas (NOT committed — do not build unless the owner asks)
+
+- **A daily digest for the friend-finished tail** (deferred from Stage C by the
+  product owner). Today the fourth finisher onwards is delivered in-app only, one
+  row each; a digest would collect them into one row per member per day. It needs
+  a decision on when it is built (the 00:00 job is the obvious host, so no new
+  schedule), and the row would ride the existing in-app path
+  (`push_enabled = false`). Deliberately **not** built now.
 
 A per-member **notification mute** (the member sheet's designed «حظر»: «لن تصلك
 إشعاراته بعد الآن»). It needs a small `member_blocks` table, a mute filter in the
