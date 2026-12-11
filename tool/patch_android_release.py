@@ -461,6 +461,7 @@ if __name__ == "__main__":
 # Flutter's own default is still 36 — which fails `:app:checkReleaseAarMetadata`
 # at build time. Raised here, right before the build resolves dependencies;
 # minSdk and targetSdk are untouched.
+from pathlib import Path
 _gradle = Path(__file__).resolve().parents[1] / "android" / "app" / "build.gradle.kts"
 if _gradle.exists():
     _text = _gradle.read_text()
