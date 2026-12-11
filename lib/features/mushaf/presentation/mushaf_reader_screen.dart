@@ -6,6 +6,7 @@ import 'package:khatwa/features/mushaf/application/mushaf_providers.dart';
 import 'package:khatwa/features/mushaf/data/mushaf_downloader.dart';
 import 'package:khatwa/features/mushaf/data/mushaf_metadata.dart';
 import 'package:khatwa/features/mushaf/data/mushaf_page_store.dart';
+import 'package:khatwa/features/mushaf/data/reading_direction.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_names.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_night.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
@@ -375,7 +376,6 @@ class _MushafPageImage extends ConsumerWidget {
           // Panning only has an effect once zoomed: at fit scale the page
           // already fits, so the clamp leaves it exactly where it is - while
           // the interaction still reports its travel to the screen above.
-          panEnabled: true,
           onInteractionStart: onGestureStart,
           onInteractionUpdate: onGestureUpdate,
           onInteractionEnd: onGestureEnd,
