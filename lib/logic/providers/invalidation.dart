@@ -18,7 +18,6 @@ import 'package:khatwa/logic/providers/wird_provider.dart';
 /// `Ref` cannot accept a screen's `WidgetRef` at all. Everything below calls
 /// it exactly the way both refs do.
 ///
-/// ignore: avoid_dynamic_calls
 typedef Invalidate = dynamic;
 
 /// Every `invalidate` the app needs after a write, in one place.
