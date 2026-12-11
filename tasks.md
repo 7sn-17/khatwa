@@ -120,6 +120,9 @@ are deleted, and nothing in `lib/` or `test/` references them or their
 symbols. Nothing may reintroduce them (AGENTS.md).
 
 **Status (audited 2026-12-11, before the final pass — read from the code, not assumed).**
+The pass and its evidence are written up in `docs/stage-b-live-data.md`: what was
+wired, the two security findings it closed, what the new reads cost, the live
+verification, and what is honestly still open.
 This section was rewritten so every tick matches the code. A box whose own
 blockquote admitted an unfinished half was unchecked and split, so a ticked box
 now means its whole content is live. Figures are the honest share of the work in
@@ -128,8 +131,8 @@ each sub-stage.
 | Sub-stage | Complete | The remaining half, in one line |
 |---|---|---|
 | B.1 | ~97% | Login's on-device check (under 10s, the three refusal sentences) — code-real, needs a device |
-| B.2 | ~70% | The member sheet's lifetime points, the nudge "can I today?" server state, and the standalone ranking screen's row data |
-| B.3 | ~75% | The member's own pending join requests + cancel, and the app-admin ban wrappers |
+| B.2 | 100% | — |
+| B.3 | ~85% | The member's own pending join request + cancel (the app-admin ban wrappers stay deliberately unwrapped — no UI surface) |
 | B.4 | ~30% | The khatmah archive / heads-up / celebration, the backlog labels, and the certificate drawing |
 
 Exact remaining items — the same work as the boxes below, ticked as it

@@ -21,6 +21,13 @@ abstract class DailyAssignment with _$DailyAssignment {
     required int endPage,
     required AssignmentStatus status,
     DateTime? completedAt,
+    // Today's due portion (the group's next pages), added in Phase 6b:
+    // `due_start_page`..`due_end_page`. The assignment itself may start before
+    // it (backlog still owed) or end after it (a member who read ahead), which
+    // is how the Today card tells the honest label without recounting pages.
+    // Null on a row the server did not send a due range for.
+    int? dueStartPage,
+    int? dueEndPage,
   }) = _DailyAssignment;
 
   /// Decodes a `daily_assignments` row.

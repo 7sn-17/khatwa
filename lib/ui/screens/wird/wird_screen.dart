@@ -150,6 +150,8 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
       bidAwarded: base.bidAwarded,
       pointsEarned: base.pointsEarned,
       freezeUsed: base.freezeUsed,
+      dueStartPage: base.dueStartPage,
+      dueEndPage: base.dueEndPage,
     );
   }
 
@@ -2464,6 +2466,9 @@ class _WirdCard extends StatelessWidget {
               '${pendingBid > 0 ? l10n.bidNotFinishedYet : l10n.bidDoneWord})'
         : '';
     final sub = '$totalPages ${l10n.pages}$bidSuffix';
+    // The honest label above the range: the server's due range decides whether
+    // today is the ordinary portion, a backlog, or pages read ahead.
+    final portion = today.portion;
     return Stack(
       // The gradient card below clips the decorative arc to its
       // rounded rect (like HTML overflow:hidden); the outer Stack
@@ -2564,12 +2569,17 @@ class _WirdCard extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 6),
-                  Text(
-                    l10n.wirdToday,
-                    style: _white15.copyWith(
-                      color: Colors.white.withValues(alpha: 0.8),
+                  if (portion != null)
+                    Text(
+                      switch (portion) {
+                        WirdPortion.today => l10n.wirdToday,
+                        WirdPortion.backlog => l10n.wirdBacklog,
+                        WirdPortion.ahead => l10n.wirdAhead,
+                      },
+                      style: _white15.copyWith(
+                        color: Colors.white.withValues(alpha: 0.8),
+                      ),
                     ),
-                  ),
                   const SizedBox(height: 6),
                   Text(
                     '${today.fromPage} ← ${today.endPage}',

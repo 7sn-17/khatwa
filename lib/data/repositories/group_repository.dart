@@ -10,6 +10,7 @@ import 'package:khatwa/data/models/join_result.dart';
 import 'package:khatwa/data/models/khatmah.dart';
 import 'package:khatwa/data/models/leaderboard_row.dart';
 import 'package:khatwa/data/models/member_limit_request.dart';
+import 'package:khatwa/data/models/pending_join_request.dart';
 import 'package:khatwa/data/models/public_group.dart';
 import 'package:khatwa/data/supabase/supabase_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -129,6 +130,29 @@ class GroupRepository {
       );
     }
     throw GroupException(_mapJoinError('${map['error'] ?? ''}'));
+  }
+
+  /// The caller's own live join requests (`my_join_requests`).
+  ///
+  /// A private group with the `approval` policy opens one of these when its
+  /// code is used, and the caller is not in the group until the moderator
+  /// answers. One small read returns a handful of rows — the caller's own —
+  /// so a screen can show the waiting state without one read per card.
+  Future<List<PendingJoinRequest>> fetchMyJoinRequests() async {
+    final data = await _rpc('my_join_requests', const <String, Object?>{});
+    if (data is! List<dynamic>) return const <PendingJoinRequest>[];
+    return <PendingJoinRequest>[
+      for (final row in data)
+        PendingJoinRequest.fromJson(row as Map<String, Object?>),
+    ];
+  }
+
+  /// Withdraws the caller's own live join request.
+  ///
+  /// The server accepts only the requester (or the group's admin) and only
+  /// while the request is still `pending`; anything else is refused.
+  Future<void> cancelJoinRequest(String requestId) async {
+    await _rpc('cancel_join_request', {'p_request': requestId});
   }
 
   /// Regenerates the invite code and returns the new one.

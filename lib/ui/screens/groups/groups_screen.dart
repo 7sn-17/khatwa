@@ -56,6 +56,9 @@ import 'package:material_ui/material_ui.dart';
 /// * a group the caller already belongs to shows «عضو» and the card
 ///   opens the real group screen (the prototype had no such state:
 ///   its list was static seed data);
+/// * a group the caller has a live join request on shows the waiting
+///   wording and opens the request's sheet, so it can be withdrawn —
+///   the one extra small read of the caller's own requests;
 /// * a full group shows a muted «انضم» — the server would refuse it;
 /// * anything else joins on tap, as in the prototype.
 ///
@@ -227,6 +230,31 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
     );
   }
 
+  /// Opens the waiting state for a card the caller has a live request on.
+  ///
+  /// The design has no list for the caller's own requests, so the card's pill
+  /// opens this small sheet: the server's waiting state, and one «إلغاء الطلب»
+  /// that withdraws the request with the server and refreshes.
+  void _openPendingSheet(UiPublicGroup group) {
+    final scheme = Theme.of(context).colorScheme;
+    final isDark = scheme.brightness == Brightness.dark;
+    unawaited(
+      showKhatwaModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        barrierColor: isDark ? const Color(0x8C05140F) : null,
+        backgroundColor: isDark
+            ? Theme.of(context).scaffoldBackgroundColor
+            : Theme.of(context).cardColor,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+        ),
+        builder: (_) =>
+            _PendingRequestSheet(groupId: group.id, groupName: group.name),
+      ),
+    );
+  }
+
   void _openCreateGroup() {
     Navigator.of(context).push(
       KhatwaSubRoute<void>(
@@ -255,6 +283,7 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
   Widget _body({
     required AppLocalizations l10n,
     required List<UiPublicGroup> visible,
+    required Set<String> pendingIds,
     required bool ready,
     required bool failed,
     required Color muted,
@@ -314,6 +343,7 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
             delay: Duration(milliseconds: 50 * i),
             child: _PublicGroupCard(
               group: visible[i],
+              pending: pendingIds.contains(visible[i].id),
               joining: _joining.contains(visible[i].id),
               onTap: () => unawaited(
                 visible[i].isMember
@@ -321,6 +351,8 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
                         visible[i].id,
                         memberCount: visible[i].memberCount,
                       )
+                    : pendingIds.contains(visible[i].id)
+                    ? _openPendingSheet(visible[i])
                     : _join(visible[i]),
               ),
             ),
@@ -338,6 +370,13 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
 
     // One paged discovery call; the cards are filtered from it locally.
     final groups = ref.watch(publicGroupsProvider);
+    // The caller's own live join requests: one small read for the whole tab,
+    // never one per card. A card that carries one shows the waiting state; the
+    // state is the server's, not a local flag set when the join was attempted.
+    final pendingIds = <String>{
+      for (final request in ref.watch(myJoinRequestsProvider).value ?? const [])
+        request.groupId,
+    };
     final visible = <UiPublicGroup>[];
     final rows = groups.value;
     if (rows != null) {
@@ -423,6 +462,7 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
           child: _body(
             l10n: l10n,
             visible: visible,
+            pendingIds: pendingIds,
             ready: groups.hasValue,
             failed: groups.hasError && !groups.hasValue,
             muted: muted,
@@ -568,7 +608,8 @@ class _HeaderIconButtonState extends State<_HeaderIconButton> {
 /// name, "N عضواً · M صفحات يومياً" meta, and the state pill.
 /// The whole card is one button, as in the HTML: tapping anywhere
 /// on it joins the group immediately (or opens it, when the caller
-/// is already a member).
+/// is already a member; or opens the request, when they have a live
+/// pending one).
 /// Press feedback (HTML `.pub-card:active`): the card shrinks to
 /// 0.99 and its background fades to soft, 130/150ms, plus the
 /// native InkWell ripple.
@@ -577,6 +618,7 @@ class _PublicGroupCard extends StatefulWidget {
     required this.group,
     required this.onTap,
     this.joining = false,
+    this.pending = false,
   });
 
   final UiPublicGroup group;
@@ -585,6 +627,10 @@ class _PublicGroupCard extends StatefulWidget {
   /// The join for this card is with the server: the pill counts instead of
   /// offering the action again.
   final bool joining;
+
+  /// The caller already has a live request on this group: the pill says it is
+  /// waiting and the card opens the request's sheet instead of joining.
+  final bool pending;
 
   @override
   State<_PublicGroupCard> createState() => _PublicGroupCardState();
@@ -685,6 +731,7 @@ class _PublicGroupCardState extends State<_PublicGroupCard> {
                     member: group.isMember,
                     full: group.isFull,
                     joining: widget.joining,
+                    pending: widget.pending,
                   ),
                 ],
               ),
@@ -697,9 +744,11 @@ class _PublicGroupCardState extends State<_PublicGroupCard> {
 }
 
 /// The card's pill: «انضم» for a group the caller can join, «عضو» for one they
-/// already belong to (its card opens the group), and «ممتلئة» for a group that
-/// is already at its ten members. Same shape and place as the prototype's
-/// pill — only the state changes, because the prototype's list was static.
+/// already belong to (its card opens the group), «ممتلئة» for a group that is
+/// already at its members cap, and the waiting wording for a group the caller
+/// has a live join request on (its card opens the request). Same shape and
+/// place as the prototype's pill — only the state changes, because the
+/// prototype's list was static.
 ///
 /// While the join is with the server the pill counts, so the card cannot be
 /// pressed twice and the user sees that the press registered.
@@ -708,11 +757,13 @@ class _JoinPill extends StatelessWidget {
     required this.member,
     required this.full,
     required this.joining,
+    required this.pending,
   });
 
   final bool member;
   final bool full;
   final bool joining;
+  final bool pending;
 
   @override
   Widget build(BuildContext context) {
@@ -722,6 +773,8 @@ class _JoinPill extends StatelessWidget {
     final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
     final (label, background, foreground) = member
         ? (l10n.groupRoleMember, soft, _pri(isDark))
+        : pending
+        ? (l10n.joinPendingPill, soft, _pri(isDark))
         : full
         ? (l10n.groupFull, soft, muted)
         : (l10n.join, _pri(isDark), _onPri(isDark));
@@ -757,12 +810,195 @@ class _JoinPill extends StatelessWidget {
 /// The sheet owns the join, so the wait happens where the code was typed: the
 /// button disables itself and counts until the server answers, a refusal is one
 /// clean sentence inside the sheet (which stays open with the code still
-/// there), and only a real join closes it and celebrates.
+/// there), and only a real join closes it and celebrates. When the server
+/// answers with a pending request instead, the sheet switches to the waiting
+/// state, which offers to withdraw the request at once.
 class _JoinByCodeSheet extends ConsumerStatefulWidget {
   const _JoinByCodeSheet();
 
   @override
   ConsumerState<_JoinByCodeSheet> createState() => _JoinByCodeSheetState();
+}
+
+/// The waiting state for one live join request: grab handle, title, the group
+/// it is for, the server's waiting wording, and the one «إلغاء الطلب» action.
+///
+/// Shared by the card's request sheet and the join-by-code sheet, so both
+/// withdraw through the same call and the state comes from the caller's own
+/// request list — a real server row, never a local flag.
+class _PendingRequestSheet extends StatelessWidget {
+  const _PendingRequestSheet({required this.groupId, required this.groupName});
+
+  final String groupId;
+  final String groupName;
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(20, 12, 20, 22 + media.viewInsets.bottom),
+        child: _PendingRequestPanel(
+          groupId: groupId,
+          groupName: groupName,
+          onCancelled: () => Navigator.of(context).maybePop(),
+        ),
+      ),
+    );
+  }
+}
+
+class _PendingRequestPanel extends ConsumerStatefulWidget {
+  const _PendingRequestPanel({
+    required this.groupId,
+    required this.groupName,
+    required this.onCancelled,
+  });
+
+  final String groupId;
+  final String groupName;
+
+  /// Runs after the server has confirmed the withdrawal.
+  final VoidCallback onCancelled;
+
+  @override
+  ConsumerState<_PendingRequestPanel> createState() =>
+      _PendingRequestPanelState();
+}
+
+class _PendingRequestPanelState extends ConsumerState<_PendingRequestPanel> {
+  /// The withdrawal is with the server: the button goes dead and counts until
+  /// it answers, so the request can never be sent twice.
+  bool _busy = false;
+
+  Future<void> _cancel(String requestId) async {
+    if (_busy) return;
+    final l10n = AppLocalizations.of(context);
+    setState(() => _busy = true);
+    try {
+      await ref.read(myGroupsProvider.notifier).cancelJoinRequest(requestId);
+    } on GroupException catch (error) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      KhatwaToast.show(
+        context,
+        title: _joinError(l10n, error.error),
+        type: ToastType.error,
+        icon: LucideIcons.users,
+      );
+      return;
+    } on Object {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      KhatwaToast.show(
+        context,
+        title: l10n.errorGeneric,
+        type: ToastType.error,
+      );
+      return;
+    }
+    if (!mounted) return;
+    KhatwaToast.show(
+      context,
+      title: l10n.joinRequestCancelled,
+      type: ToastType.success,
+      icon: LucideIcons.clock,
+    );
+    widget.onCancelled();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final isDark = Theme.of(context).colorScheme.brightness == Brightness.dark;
+    final line = isDark ? KhatwaColors.darkLine : KhatwaColors.lightLine;
+    final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
+    // The request id comes from the caller's own list; the panel owns no flag
+    // of its own, so a request already settled by the server shows no action.
+    final rows = ref.watch(myJoinRequestsProvider).value ?? const [];
+    String? found;
+    for (final request in rows) {
+      if (request.groupId == widget.groupId) {
+        found = request.id;
+        break;
+      }
+    }
+    final requestId = found;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Center(
+          child: Container(
+            width: 44,
+            height: 5,
+            decoration: BoxDecoration(
+              color: line,
+              borderRadius: BorderRadius.circular(99),
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        Text(
+          l10n.joinPendingSheetTitle,
+          style: const TextStyle(
+            fontSize: 19,
+            fontWeight: FontWeight.w700,
+            fontFamily: AppTheme.fontFamily,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          widget.groupName,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: muted,
+            fontSize: 13,
+            height: 1.85,
+            fontFamily: AppTheme.fontFamily,
+          ),
+        ),
+        const SizedBox(height: 14),
+        Row(
+          children: <Widget>[
+            Icon(LucideIcons.clock, size: 20, color: _pri(isDark)),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                l10n.joinPendingWaiting,
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  height: 1.7,
+                  fontFamily: AppTheme.fontFamily,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        SizedBox(
+          height: 50,
+          child: OutlinedButton(
+            key: const ValueKey<String>('cancelJoinRequest'),
+            onPressed: requestId == null || _busy
+                ? null
+                : () => unawaited(_cancel(requestId)),
+            child: _busy
+                ? Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: <Widget>[
+                      KhatwaSpinner(size: 16, color: _pri(isDark)),
+                      const SizedBox(width: 8),
+                      Text(l10n.cancellingJoinRequest),
+                    ],
+                  )
+                : Text(l10n.cancelJoinRequest),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class _JoinByCodeSheetState extends ConsumerState<_JoinByCodeSheet> {
@@ -772,6 +1008,11 @@ class _JoinByCodeSheetState extends ConsumerState<_JoinByCodeSheet> {
   final TextEditingController _codeController = TextEditingController();
   bool _busy = false;
   String? _error;
+
+  /// The server answered with a pending request for this group: the sheet shows
+  /// the waiting state (and its withdraw action) instead of the code field.
+  String? _pendingGroupId;
+  String _pendingName = '';
 
   @override
   void dispose() {
@@ -818,14 +1059,18 @@ class _JoinByCodeSheetState extends ConsumerState<_JoinByCodeSheet> {
       final result = await ref.read(myGroupsProvider.notifier).join(code);
       if (!mounted) return;
       if (result.pending) {
-        // Known seam: the code opened a request, not a membership.
-        KhatwaToast.show(
-          context,
-          title: l10n.groupJoinTitle,
-          detail: l10n.privacyByApprovalTitle,
-          icon: LucideIcons.clock,
-        );
-      } else if (result.groupId != null) {
+        // The code opened a request, not a membership. Stay on the sheet's
+        // waiting state so the request can be withdrawn at once — the sheet no
+        // longer closes on a request, because there is nowhere else to cancel
+        // it: the group is private and does not appear in the discovery list.
+        setState(() {
+          _busy = false;
+          _pendingGroupId = result.groupId;
+          _pendingName = result.name ?? code;
+        });
+        return;
+      }
+      if (result.groupId != null) {
         await ref.read(selectedGroupIdProvider.notifier).select(result.groupId);
         if (!mounted) return;
         KhatwaSuccessFx.show(
@@ -853,6 +1098,14 @@ class _JoinByCodeSheetState extends ConsumerState<_JoinByCodeSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final pendingGroupId = _pendingGroupId;
+    if (pendingGroupId != null) {
+      // The request is open: show the waiting state and its withdraw action.
+      return _PendingRequestSheet(
+        groupId: pendingGroupId,
+        groupName: _pendingName,
+      );
+    }
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     final isDark = scheme.brightness == Brightness.dark;

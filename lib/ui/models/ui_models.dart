@@ -79,6 +79,11 @@ enum WeekDayState { done, frozen, missed, none, today }
 /// still open (dashed outline). An unfinished bid never counts.
 enum BidStatus { finished, pending }
 
+/// Which part of the schedule today's assignment covers, as the Today card
+/// labels it: the ordinary portion, a backlog the member still owes, or pages
+/// they read ahead of the group.
+enum WirdPortion { today, backlog, ahead }
+
 class UiGroup {
   const UiGroup({
     required this.id,
@@ -268,6 +273,8 @@ class TodayWirdView {
     this.bidAwarded = 0,
     this.pointsEarned = 100,
     this.freezeUsed = false,
+    this.dueStartPage,
+    this.dueEndPage,
   });
 
   final UiGroup group;
@@ -294,7 +301,34 @@ class TodayWirdView {
   final int pointsEarned;
   final bool freezeUsed;
 
+  /// The day's own portion from the server's assignment row: where the group's
+  /// next pages begin and end (`due_start_page`/`due_end_page`, whose start is
+  /// the group's current page plus one). The assignment's own [fromPage] and
+  /// [toPage] may reach before it (backlog owed) or past it (read ahead). Null
+  /// when there is no assignment.
+  final int? dueStartPage;
+  final int? dueEndPage;
+
   int get pageCount => toPage - fromPage + 1;
+
+  /// The honest portion the card labels, from the server's own range only: an
+  /// assignment that starts before today's due portion — or at or before the
+  /// group's live page — carries backlog, one that ends after the due portion
+  /// read ahead, and the ordinary portion is neither. Null when there is no
+  /// assignment to judge.
+  WirdPortion? get portion {
+    final dueStart = dueStartPage;
+    final dueEnd = dueEndPage;
+    if (dueStart == null || dueEnd == null) return null;
+    // The due start and the group's page are the server's two records of the
+    // same boundary (the due start is it plus one); either one is enough to
+    // tell that the member is catching up, so both are checked.
+    if (fromPage < dueStart || fromPage <= group.currentPage) {
+      return WirdPortion.backlog;
+    }
+    if (toPage > dueEnd) return WirdPortion.ahead;
+    return WirdPortion.today;
+  }
 
   /// Last page of the wird including the bid, as the prototype
   /// shows it ("293 ← 297").

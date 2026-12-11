@@ -9,6 +9,7 @@ import 'package:khatwa/data/models/group_today_counts.dart';
 import 'package:khatwa/data/models/join_result.dart';
 import 'package:khatwa/data/models/khatmah.dart';
 import 'package:khatwa/data/models/leaderboard_row.dart';
+import 'package:khatwa/data/models/pending_join_request.dart';
 import 'package:khatwa/data/models/public_group.dart';
 import 'package:khatwa/data/repositories/group_realtime_repository.dart';
 import 'package:khatwa/data/repositories/group_repository.dart';
@@ -90,14 +91,28 @@ class MyGroups extends _$MyGroups {
   }
 
   /// Joins a group by code. Returns a **pending** result when the group needs
-  /// moderator approval (nothing to refresh yet); a real join refreshes the
-  /// list.
+  /// moderator approval: a real request row now exists, so the caller's own
+  /// request list is re-read (nothing else changes yet). A real join refreshes
+  /// the membership list.
   Future<JoinByCodeResult> join(String code) async {
     final result = await ref
         .read(groupRepositoryProvider)
         .joinByCode(code.trim());
-    if (!result.pending) await _refreshList();
+    if (result.pending) {
+      ref.invalidate(myJoinRequestsProvider);
+    } else {
+      await _refreshList();
+    }
     return result;
+  }
+
+  /// Withdraws the caller's own pending join request.
+  ///
+  /// Called from the waiting state, then the caller's request list is re-read
+  /// so what a screen shows is the server's answer, never a local flag.
+  Future<void> cancelJoinRequest(String requestId) async {
+    await ref.read(groupRepositoryProvider).cancelJoinRequest(requestId);
+    ref.invalidate(myJoinRequestsProvider);
   }
 
   /// Joins a **public** group from the discovery list — no code, no approval,
@@ -228,6 +243,16 @@ class MyGroups extends _$MyGroups {
 @riverpod
 Future<List<PublicGroup>> publicGroups(Ref ref) =>
     ref.watch(groupRepositoryProvider).fetchPublicGroups();
+
+/// The caller's own live join requests (a handful of rows).
+///
+/// One small read for the whole Groups tab: the requests a private group's
+/// `approval` policy opened and the moderator has not answered yet. The waiting
+/// state a screen shows is this server row — never a local "requested" flag —
+/// and it is re-read after a request is made or withdrawn.
+@riverpod
+Future<List<PendingJoinRequest>> myJoinRequests(Ref ref) =>
+    ref.watch(groupRepositoryProvider).fetchMyJoinRequests();
 
 /// A group's finished khatmah rounds, newest first (PRD §9).
 ///

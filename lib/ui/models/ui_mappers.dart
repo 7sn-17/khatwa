@@ -332,6 +332,8 @@ TodayWirdView uiTodayWird({
     bidPages: myBid?.pages ?? 0,
     bidAwarded: (myBid != null && myBid.counts) ? myBid.pages : 0,
     pointsEarned: rows.isEmpty ? 0 : rows.last.points,
+    dueStartPage: wird?.assignment?.dueStartPage,
+    dueEndPage: wird?.assignment?.dueEndPage,
   );
 }
 
