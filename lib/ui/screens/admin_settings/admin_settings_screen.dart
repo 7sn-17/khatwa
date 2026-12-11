@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:khatwa/core/errors/group_exception.dart';
+import 'package:khatwa/core/models/group_role.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/admin_provider.dart';
@@ -217,6 +218,19 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
   /// Member mode (HTML `member-mode`): the same screen, read-only. It is the
   /// server's answer (`group_admin_overview.is_admin`), not a demo flag.
   bool get _readOnly => !_isAdmin;
+
+  /// The caller's own role, from the roster the server sent: the overview
+  /// only says whether they administer the group, not which side of it they
+  /// are on, and the leadership actions are the owner's alone.
+  GroupRole get _myRole {
+    for (final member in _members) {
+      if (member.isCurrentUser) return member.role;
+    }
+    return GroupRole.member;
+  }
+
+  /// Whether the caller owns the group.
+  bool get _isOwner => _myRole.isOwner;
 
   /// Push the four switches to the **server** (PRD §6.4), which is the
   /// authority: while one is off that feature's own writes are refused, so
@@ -553,25 +567,21 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
     );
   }
 
-  /// Hands the group's admin role to [member].
-  ///
-  /// There is one admin, so "make admin" is a real transfer: the server moves
-  /// the role and the caller becomes a member, which is why the screen re-reads
-  /// itself afterwards. A refusal keeps everything as it was.
-  Future<void> _togglePromote(UiMember member) async {
+  /// One leadership write, with the shared plumbing: the control goes busy,
+  /// a refusal says its one sentence and leaves everything as it was, and a
+  /// success re-reads the screen (the roster order and the badges change).
+  Future<void> _runLeadership(
+    UiMember member,
+    Future<void> Function() write, {
+    required String title,
+    required String detail,
+    required IconData icon,
+  }) async {
     final l10n = AppLocalizations.of(context);
-    final confirmed = await _showConfirm(
-      title: l10n.transferAdmin,
-      message: l10n.adminSubTslymAdaraAlmjmwaaLadw,
-      confirmLabel: l10n.transferAdmin,
-      primary: true,
-    );
-    if (confirmed != true || !mounted) return;
+    if (_busyIds.contains(member.id)) return;
     setState(() => _busyIds.add(member.id));
     try {
-      await ref
-          .read(groupRepositoryProvider)
-          .transferAdmin(widget.group.id, member.id);
+      await write();
     } on GroupException catch (error) {
       if (!mounted) return;
       setState(() => _busyIds.remove(member.id));
@@ -599,12 +609,78 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
     setState(() => _busyIds.remove(member.id));
     KhatwaToast.show(
       context,
+      title: title,
+      detail: detail,
+      type: ToastType.gold,
+      icon: icon,
+    );
+  }
+
+  /// The owner appoints [member] as an admin.
+  ///
+  /// Only the owner may: the server refuses everyone else, so a refusal here
+  /// is the backstop behind a control an admin never sees.
+  Future<void> _promoteMember(UiMember member) async {
+    final l10n = AppLocalizations.of(context);
+    final confirmed = await _showConfirm(
+      title: l10n.adminTitlePromote(member.name),
+      message: l10n.adminMessagePromote(member.name),
+      confirmLabel: l10n.adminConfirmPromote,
+      primary: true,
+    );
+    if (confirmed != true || !mounted) return;
+    await _runLeadership(
+      member,
+      () => ref
+          .read(groupRepositoryProvider)
+          .promoteAdmin(widget.group.id, member.id),
       title: l10n.adminTitleTmtAltrqyaAlaMshrf,
       detail: l10n.adminDetailSarMshrfaYsaadkFy(
         member.name,
         _nameController.text.trim(),
       ),
-      type: ToastType.gold,
+      icon: LucideIcons.crown,
+    );
+  }
+
+  /// The owner takes the role back, and [member] is a plain member again.
+  Future<void> _demoteMember(UiMember member) async {
+    final l10n = AppLocalizations.of(context);
+    final confirmed = await _showConfirm(
+      title: l10n.adminTitleDemote(member.name),
+      message: l10n.adminMessageDemote(member.name),
+      confirmLabel: l10n.adminConfirmDemote,
+    );
+    if (confirmed != true || !mounted) return;
+    await _runLeadership(
+      member,
+      () => ref
+          .read(groupRepositoryProvider)
+          .demoteAdmin(widget.group.id, member.id),
+      title: l10n.adminTitleTmAltnzylMnAlashraf,
+      detail: l10n.adminDetailAadAdwaAadyaFy(member.name),
+      icon: LucideIcons.shieldOff,
+    );
+  }
+
+  /// Hands the group over to [member]: the caller becomes an admin and
+  /// [member] the owner. There is no undo, which is why the confirm says so.
+  Future<void> _transferOwnership(UiMember member) async {
+    final l10n = AppLocalizations.of(context);
+    final confirmed = await _showConfirm(
+      title: l10n.transferAdmin,
+      message: l10n.adminSubTslymAdaraAlmjmwaaLadw,
+      confirmLabel: l10n.transferAdmin,
+      primary: true,
+    );
+    if (confirmed != true || !mounted) return;
+    await _runLeadership(
+      member,
+      () => ref
+          .read(groupRepositoryProvider)
+          .transferOwnership(widget.group.id, member.id),
+      title: l10n.adminTitleTmNqlAlashraf,
+      detail: l10n.adminSubSarMshrf(member.name, _nameController.text.trim()),
       icon: LucideIcons.crown,
     );
   }
@@ -976,10 +1052,11 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
   }
 
   /// Supervision → transfer admin: pick the member, then hand the role over
-  /// through the **same** real flow the Members tab uses ([_togglePromote]).
+  /// through the **same** real flow the Members tab uses
+  /// ([_transferOwnership]).
   ///
   /// The sheet is only the picker; the confirmation and the server write live
-  /// in [_togglePromote], so there is one transfer path in the app, never two.
+  /// in [_transferOwnership], so there is one hand-over path in the app.
   Future<void> _openTransferSheet() async {
     final others = _members.where((m) => !m.isCurrentUser).toList();
     final pickedId = await showKhatwaModalBottomSheet<String>(
@@ -1076,7 +1153,7 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
       }
     }
     if (member == null) return;
-    await _togglePromote(member);
+    await _transferOwnership(member);
   }
 
   /// Supervision → delete group: the real `end_group` behind the confirm.
@@ -2339,13 +2416,15 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
           title: l10n.adminTitleAlaadaWalashraf,
           hint: _readOnly
               ? l10n.adminAadaAlmjmwaaWslslaKl
-              : l10n.adminRqAdwaAlaMshrf,
+              : _isOwner
+              ? l10n.adminRqAdwaAlaMshrf
+              : l10n.adminHintAdminsRemoveOnly,
           child: Column(
             children: <Widget>[
               for (int i = 0; i < _members.length; i++)
                 _MemberRow(
                   member: _members[i],
-                  isAdmin: _members[i].isAdmin,
+                  role: _members[i].role,
                   last: i == _members.length - 1,
                   // Member mode: no warn / promote / remove buttons at all
                   // (HTML disables every `.gs-sec button`). The group's
@@ -2353,14 +2432,33 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
                   // the server refuses both, so the button is not offered.
                   onWarn:
                       _readOnly ||
-                          _members[i].isAdmin ||
+                          _members[i].role.isAdmin ||
                           _members[i].isCurrentUser
                       ? null
                       : () => _warnMember(_members[i]),
-                  onPromote: _readOnly || _members[i].isCurrentUser
+                  // The leadership controls: the owner promotes a plain
+                  // member, demotes an admin, and may also remove an admin.
+                  // An admin only removes plain members. The server refuses
+                  // the rest, so a hidden control is never the guard.
+                  onPromote:
+                      _readOnly ||
+                          !_isOwner ||
+                          _members[i].isCurrentUser ||
+                          _members[i].role != GroupRole.member
                       ? null
-                      : () => _togglePromote(_members[i]),
-                  onRemove: _readOnly || _members[i].isCurrentUser
+                      : () => _promoteMember(_members[i]),
+                  onDemote:
+                      _readOnly ||
+                          !_isOwner ||
+                          _members[i].isCurrentUser ||
+                          _members[i].role != GroupRole.admin
+                      ? null
+                      : () => _demoteMember(_members[i]),
+                  onRemove:
+                      _readOnly ||
+                          _members[i].isCurrentUser ||
+                          _members[i].isOwner ||
+                          (!_isOwner && _members[i].role.isAdmin)
                       ? null
                       : () => _removeMember(_members[i]),
                 ),
@@ -2434,12 +2532,15 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
           danger: true,
           child: Column(
             children: <Widget>[
-              _GsMenuItem(
-                icon: LucideIcons.crown,
-                title: l10n.transferAdmin,
-                sub: l10n.adminSubTslymAdaraAlmjmwaaLadw,
-                onTap: _openTransferSheet,
-              ),
+              // Handing the group over is the owner's alone: the server
+              // refuses an admin, so an admin is never offered it.
+              if (_isOwner)
+                _GsMenuItem(
+                  icon: LucideIcons.crown,
+                  title: l10n.transferAdmin,
+                  sub: l10n.adminSubTslymAdaraAlmjmwaaLadw,
+                  onTap: _openTransferSheet,
+                ),
               _GsMenuItem(
                 icon: LucideIcons.trash2,
                 title: l10n.adminTitleHdhfAlmjmwaaBalkaml,
@@ -3807,18 +3908,23 @@ class _ReportActionButton extends StatelessWidget {
 class _MemberRow extends StatelessWidget {
   const _MemberRow({
     required this.member,
-    required this.isAdmin,
+    required this.role,
     required this.last,
     required this.onWarn,
     required this.onPromote,
+    required this.onDemote,
     required this.onRemove,
   });
 
   final UiMember member;
-  final bool isAdmin;
+
+  /// This member's role: the «المالك» / «مشرف» pill, and which leadership
+  /// control makes sense on this row (the server refuses the rest).
+  final GroupRole role;
   final bool last;
   final VoidCallback? onWarn;
   final VoidCallback? onPromote;
+  final VoidCallback? onDemote;
   final VoidCallback? onRemove;
 
   @override
@@ -3871,7 +3977,7 @@ class _MemberRow extends StatelessWidget {
                         ),
                       ),
                     ),
-                    if (isAdmin) ...<Widget>[
+                    if (role.isAdmin) ...<Widget>[
                       const SizedBox(width: 5),
                       Container(
                         padding: const EdgeInsets.symmetric(
@@ -3883,7 +3989,7 @@ class _MemberRow extends StatelessWidget {
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: Text(
-                          l10n.supervisorRole,
+                          role.isOwner ? l10n.ownerRole : l10n.supervisorRole,
                           style: TextStyle(
                             fontSize: 10.5,
                             fontWeight: FontWeight.w800,
@@ -3923,9 +4029,20 @@ class _MemberRow extends StatelessWidget {
           if (onPromote != null) ...<Widget>[
             _GsIconButton(
               icon: LucideIcons.crown,
-              background: isAdmin ? adminTile : soft,
-              foreground: isAdmin ? goldText : pri,
+              background: soft,
+              foreground: pri,
+              semanticLabel: l10n.adminTitlePromote(member.name),
               onPressed: onPromote,
+            ),
+            const SizedBox(width: 7),
+          ],
+          if (onDemote != null) ...<Widget>[
+            _GsIconButton(
+              icon: LucideIcons.shieldOff,
+              background: adminTile,
+              foreground: goldText,
+              semanticLabel: l10n.adminTitleDemote(member.name),
+              onPressed: onDemote,
             ),
             const SizedBox(width: 7),
           ],

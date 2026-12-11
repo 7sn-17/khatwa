@@ -275,6 +275,55 @@ pre-existing `on_completion_deleted` trigger returns a counted bid to `active`,
 pulls the pointer back to `start_page - 1`, and recomputes streaks and day points.
 A second release inside `undo_wird` would only fight that trigger.
 
+## Stage D — group roles: an owner, admins, and members
+
+Migration `*_stage_d_group_roles.sql` makes `group_members.role` the truth. It
+used to be `'admin' | 'member'`, with `groups.admin_id` naming the one admin —
+which is why «تعيين مشرف» was really a transfer and a second supervisor was
+impossible. Now:
+
+| role | what it is |
+| --- | --- |
+| `owner` | exactly one per group; the only role that may promote, demote, hand the group over, or delete it |
+| `admin` | a supervisor the owner appoints: the owner's day-to-day powers (settings, joins, reports, warnings, announcements) plus removing plain members |
+| `member` | everyone else |
+
+`supabase/tests/stage_d_group_roles.sql` holds the live proof — 26 checks, all
+true against this project. What the server enforces:
+
+- **Exactly one owner.** A partial unique index (`group_members_one_owner_idx`)
+  caps it at one, and a trigger hands a group that loses its owner to its
+  oldest member — the rule `leave_group` has always used for a departure.
+- **The pointer and the role are one fact.** `groups.admin_id` stays, because
+  several reads already treat it as "the group's person" (the public card, the
+  join-request notification), and two triggers keep it equal to the
+  `role = 'owner'` row: write either, the other follows. `transfer_ownership`
+  only moves the pointer; the trigger settles both roles, demoting before
+  promoting so the index never sees two owners.
+- `is_group_admin(gid)` is now `role in ('owner','admin')`, and the new
+  `is_group_owner(gid)` is `role = 'owner'`. Everything already gated on the
+  first therefore works for an owner with no further change.
+- **Removals.** `kick_member` and `ban_member` share `assert_member_removable`:
+  an admin may remove a plain member, only the owner may remove an admin, and
+  the owner is never removable (`cannot_remove_owner`) — the owner hands the
+  group over, or leaves (`leave_group` passes ownership on).
+- **The leadership is the owner's alone.** `promote_admin(member)`,
+  `demote_admin(admin)`, `transfer_ownership(member)` and `delete_group` all
+  require the owner (`not_owner`). `transfer_admin` remains as an alias for
+  `transfer_ownership`, so a build that predates the owner role keeps working —
+  and it now requires the owner like the rest. `end_group` (closing the khatmah
+  round) stays an admin power: it is the normal end of a round.
+- `warn_member` refuses an admin as well as the owner (`cannot_warn_owner`), and
+  `create_group` counts *owned* groups against the three-group ceiling — the
+  count used to look for the literal `'admin'`, which would have let an owner
+  hold unlimited groups.
+- The rosters (`group_day_view`, `group_members_list`) lead with the owner and
+  return the real `role`; the group log records a promotion or a hand-over as
+  `admin_transfer` with the member it happened to as the subject.
+
+Roles are still not writable by a client: RLS on `groups` and `group_members`
+is SELECT-only (`*_phase_1_8_trust_surface.sql`), so every write above is a
+server path and these guards are the only guards there are.
 ## Stage D — admin settings, the member cap, and the app admin
 
 ### The member cap is 10, and above it is an app-admin decision

@@ -489,7 +489,7 @@
   "timeLeft": "المتبقي حتى نهاية اليوم",
   "today": "اليوم",
   "todaysBidders": "مزايدو اليوم",
-  "transferAdmin": "نقل الإشراف",
+  "transferAdmin": "نقل الملكية",
   "tryAgain": "حاول مجدداً",
   "undo": "تراجع",
   "useFreeze": "استخدام التجميد",
@@ -977,7 +977,7 @@
   "errorBodyRequired": "اكتب النص أولًا.",
   "errorBodyTooLong": "النص أطول من الحد المسموح.",
   "adminErrorWarnSelf": "لا يمكنك تحذير نفسك.",
-  "adminErrorWarnOwner": "لا يمكن تحذير مشرف المجموعة.",
+  "adminErrorWarnOwner": "لا يمكن تحذير مالك المجموعة أو مشرفيها.",
   "adminErrorWarnTarget": "هذا العضو لم يعد في المجموعة.",
   "adminErrorAnnounceLimit": "أُرسل إعلانان اليوم — يمكنك المحاولة غدًا.",
   "adminWarnAction": "تحذير",
@@ -1362,10 +1362,10 @@
       }
     }
   },
-  "adminNqlAshrafAlmjmwaa": "نقل إشراف المجموعة",
-  "adminAkhtrAladwAldhySysbh": "اختر العضو الذي سيصبح مشرف المجموعة بدلاً منك. ستبقى عضواً فيها، ولن تعود لك صلاحيات المشرف.",
+  "adminNqlAshrafAlmjmwaa": "نقل ملكية المجموعة",
+  "adminAkhtrAladwAldhySysbh": "اختر العضو الذي سيصبح مالك المجموعة بدلاً منك، وسيصبح هو المسؤول عن «{groupName}»",
   "adminTextLaAadaAkhrwnFy": "لا أعضاء آخرون في المجموعة بعد.",
-  "adminTitleNqlAlashrafAla": "نقل الإشراف إلى {picked}؟",
+  "adminTitleNqlAlashrafAla": "نقل الملكية إلى {picked}؟",
   "@adminTitleNqlAlashrafAla": {
     "placeholders": {
       "picked": {
@@ -1373,7 +1373,7 @@
       }
     }
   },
-  "adminMessageSysbhMshrfBdlaMnk": "سيصبح {picked} مشرف «{groupName}» بدلاً منك، وستبقى أنت عضواً فيها بلا صلاحيات مشرف.",
+  "adminMessageSysbhMshrfBdlaMnk": "سيصبح {picked} مالك «{groupName}» بدلاً منك، وتبقى أنت مشرفًا فيها. لا يمكن التراجع عن هذا.",
   "@adminMessageSysbhMshrfBdlaMnk": {
     "placeholders": {
       "picked": {
@@ -1384,8 +1384,8 @@
       }
     }
   },
-  "adminConfirmLabelNamAnqlAlashraf": "نعم، انقل الإشراف",
-  "adminAntqlAshrafAlmjmwaaAla": "انتقل إشراف المجموعة إلى {picked}",
+  "adminConfirmLabelNamAnqlAlashraf": "نعم، انقل الملكية",
+  "adminAntqlAshrafAlmjmwaaAla": "انتقلت ملكية المجموعة إلى {picked}",
   "@adminAntqlAshrafAlmjmwaaAla": {
     "placeholders": {
       "picked": {
@@ -1393,9 +1393,9 @@
       }
     }
   },
-  "adminWbqytAntAdwaFyha": "وبقيتَ أنت عضواً فيها",
-  "adminTitleTmNqlAlashraf": "تم نقل الإشراف",
-  "adminSubSarMshrf": "{picked} صار مشرف «{groupName}»",
+  "adminWbqytAntAdwaFyha": "وبقيتَ أنت مشرفًا فيها",
+  "adminTitleTmNqlAlashraf": "تم نقل الملكية",
+  "adminSubSarMshrf": "{picked} صار مالك «{groupName}»",
   "@adminSubSarMshrf": {
     "placeholders": {
       "picked": {
@@ -1524,7 +1524,7 @@
   "adminTextLaBlaghatBantzarkAlan": "لا بلاغات بانتظارك الآن.",
   "adminTitleAlashrafWalmjmwaa": "الإشراف والمجموعة",
   "adminHintAjraatLaYmknAltraja": "إجراءات لا يمكن التراجع عنها بسهولة، فكّر قبل تنفيذها.",
-  "adminSubTslymAdaraAlmjmwaaLadw": "تسليم إدارة المجموعة لعضو آخر",
+  "adminSubTslymAdaraAlmjmwaaLadw": "تسليم ملكية المجموعة لعضو آخر",
   "adminTitleHdhfAlmjmwaaBalkaml": "حذف المجموعة بالكامل",
   "adminSubHdhfAlmjmwaaWwrdhaNhayya": "حذف المجموعة ووردها نهائياً، وسيصل إشعار لكل الأعضاء",
   "adminAlmghadra": "المغادرة",
@@ -2256,5 +2256,48 @@
   "onboardingPagesCount": "٥ صفحات",
   "onboardingYou": "أنت",
   "onboardingStreakDays": "يومًا أنهيت فيها وردك",
-  "onboardingWeekDays": "سحنثرخج"
+  "onboardingWeekDays": "سحنثرخج",
+  "ownerRole": "المالك",
+  "adminHintAdminsRemoveOnly": "يمكنك إزالة الأعضاء، أما الترقية والتنزيل فلمالك المجموعة.",
+  "adminErrorNotOwner": "هذا الإجراء لمالك المجموعة فقط.",
+  "adminErrorCannotRemoveAdmin": "لا يمكنك إزالة مشرف آخر. مالك المجموعة وحده يستطيع ذلك.",
+  "adminErrorCannotRemoveOwner": "لا يمكنك إزالة مالك المجموعة.",
+  "adminErrorAlreadyAdmin": "هذا العضو مشرف بالفعل.",
+  "adminErrorNotAdminTarget": "هذا العضو ليس مشرفًا.",
+  "adminErrorCannotDemoteOwner": "لا يمكن تنزيل مالك المجموعة.",
+  "adminErrorTransferToSelf": "أنت مالك المجموعة بالفعل.",
+  "adminTitlePromote": "ترقية {name} إلى مشرف؟",
+  "@adminTitlePromote": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminMessagePromote": "يصبح {name} مشرفًا يساعدك في إدارة المجموعة.",
+  "@adminMessagePromote": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminConfirmPromote": "نعم، رقّه",
+  "adminTitleDemote": "تنزيل {name} من الإشراف؟",
+  "@adminTitleDemote": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminMessageDemote": "يعود {name} عضوًا عاديًا في المجموعة.",
+  "@adminMessageDemote": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminConfirmDemote": "نعم، أنزله"
 }

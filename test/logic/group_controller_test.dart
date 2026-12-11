@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:khatwa/core/errors/group_exception.dart';
 import 'package:khatwa/core/models/day_status.dart';
 import 'package:khatwa/core/models/group_assignment_change.dart';
+import 'package:khatwa/core/models/group_role.dart';
 import 'package:khatwa/core/models/push_message.dart';
 import 'package:khatwa/core/storage/shared_preferences_provider.dart';
 import 'package:khatwa/data/models/group.dart';
@@ -128,7 +129,7 @@ void main() {
         GroupMemberDay(
           userId: 'u1',
           displayName: 'U1',
-          isAdmin: true,
+          role: GroupRole.admin,
           personalStreak: 4,
           groupStreak: 3,
           status: DayStatus.finished,
@@ -154,7 +155,7 @@ void main() {
       GroupMemberDay(
         userId: 'u1',
         displayName: 'U1',
-        isAdmin: false,
+        role: GroupRole.member,
         personalStreak: 1,
         groupStreak: 2,
         status: DayStatus.pending,

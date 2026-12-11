@@ -168,11 +168,26 @@ class GroupRepository {
     await _rpc('leave_group', {'p_group': groupId, 'p_successor': successor});
   }
 
-  /// Hands admin to another member.
-  Future<void> transferAdmin(String groupId, String newAdminId) async {
-    await _rpc('transfer_admin', {
+  /// The owner appoints a plain member as an admin (PRD §6.5).
+  ///
+  /// Only the owner may: an admin has no say over who leads. The server is the
+  /// guard, so a refusal arrives as a [GroupException] like every other write.
+  Future<void> promoteAdmin(String groupId, String memberId) async {
+    await _rpc('promote_admin', {'p_group': groupId, 'p_member': memberId});
+  }
+
+  /// The owner takes the role back, and the member is a plain member again.
+  Future<void> demoteAdmin(String groupId, String memberId) async {
+    await _rpc('demote_admin', {'p_group': groupId, 'p_admin': memberId});
+  }
+
+  /// Hands the group over: the caller becomes an admin and [memberId] the
+  /// owner (PRD §6.5). The server moves both roles in one write, so the group
+  /// is never left without an owner.
+  Future<void> transferOwnership(String groupId, String memberId) async {
+    await _rpc('transfer_ownership', {
       'p_group': groupId,
-      'p_new_admin': newAdminId,
+      'p_member': memberId,
     });
   }
 
@@ -535,6 +550,29 @@ class GroupRepository {
     if (message.contains('invalid_code')) return GroupError.invalidCode;
     if (message.contains('invalid_name')) return GroupError.invalidName;
     if (message.contains('invalid_pages')) return GroupError.invalidPages;
+    // Before `not_admin`: `target_not_admin` contains it.
+    if (message.contains('target_not_admin')) {
+      return GroupError.targetNotAdmin;
+    }
+    if (message.contains('target_already_admin')) {
+      return GroupError.targetAlreadyAdmin;
+    }
+    if (message.contains('cannot_promote_self')) {
+      return GroupError.targetAlreadyAdmin;
+    }
+    if (message.contains('cannot_demote_owner')) {
+      return GroupError.cannotDemoteOwner;
+    }
+    if (message.contains('cannot_remove_admin')) {
+      return GroupError.cannotRemoveAdmin;
+    }
+    if (message.contains('cannot_remove_owner')) {
+      return GroupError.cannotRemoveOwner;
+    }
+    if (message.contains('cannot_transfer_to_self')) {
+      return GroupError.transferToSelf;
+    }
+    if (message.contains('not_owner')) return GroupError.notOwner;
     if (message.contains('not_admin')) return GroupError.notAdmin;
     if (message.contains('not_member')) return GroupError.notMember;
     if (message.contains('banned')) return GroupError.banned;

@@ -137,3 +137,47 @@ bill, on a table that holds at most one pending request per group.
   `is_full` (and `unban_member`) still compared against a literal `10`.
 - `tests/stage_d_admin_settings.sql` was extended with the rejection path and
   re-run green (21 checks).
+
+## Group roles: an owner, admins, and members (2026-12-11)
+
+The admin surface used to assume one privileged member: `groups.admin_id` named
+them and `group_members.role = 'admin'` mirrored it, so «تعيين مشرف» was a
+*transfer*. Roles are now `owner | admin | member` (`group_members.role`),
+exactly one owner per group, and `groups.admin_id` is kept equal to the owner
+row by triggers. The server rules — promote/demote/hand over/delete are the
+owner's alone, an admin removes plain members and never another admin or the
+owner, and the owner is never removed — are in `supabase/README.md`
+(«Stage D — group roles»), with the live proof in
+`supabase/tests/stage_d_group_roles.sql` (26 checks).
+
+In the app:
+
+- the **Members** tab (group screen) shows a gold «المالك» pill for the owner
+  and «مشرف» for an admin, on the member rows, the ranking rows, and the member
+  sheet — which now states the member's real role instead of always «عضو»;
+- the **Admin Settings → Members** tab offers the owner a crown (promote a plain
+  member, or demote an admin, with a confirm each) and lets them remove an admin;
+  an admin sees the crown nowhere and only gets «إزالة» on plain members;
+- **Supervision → transfer** is shown to the owner only, and its copy says
+  «ملكية» rather than «إشراف»: the caller becomes an admin and the picked member
+  becomes the owner;
+- the caller's own gate comes from the roster's `role`, never from
+  `groups.admin_id` — that field names the owner, and a group can have several
+  admins now.
+
+Refusals keep their own sentences (`not_owner`, `cannot_remove_admin`,
+`cannot_remove_owner`, `target_already_admin`, `target_not_admin`,
+`cannot_demote_owner`, `cannot_transfer_to_self`), so a backstop reads honestly
+instead of falling into «حدث خطأ».
+
+Device checks (two signed-in accounts, one group):
+
+1. The owner promotes a member: the pill changes to «مشرف» on every screen.
+2. The owner demotes them: back to a plain member, no pill.
+3. An admin opens Admin Settings → Members: no crown anywhere, «إزالة» on plain
+   members only, no transfer item in Supervision.
+4. The owner tries to remove an admin: it works (the confirm says who leaves).
+5. The owner hands the group over: the picked member becomes «المالك» and the
+   caller becomes «مشرف» — on both devices, after a pull-to-refresh.
+6. The owner leaves: the oldest member becomes the owner, and the group is never
+   left without one.

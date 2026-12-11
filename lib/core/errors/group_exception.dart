@@ -16,8 +16,31 @@ enum GroupError {
   /// The user already administers the maximum of 3 groups.
   tooManyAdminGroups,
 
-  /// The action requires the group admin.
+  /// The action requires the group admin (the owner or one of their admins).
   notAdmin,
+
+  /// The action belongs to the group owner alone: promoting an admin,
+  /// demoting one, or handing the group over.
+  notOwner,
+
+  /// An admin tried to remove another admin. Only the owner may.
+  cannotRemoveAdmin,
+
+  /// Nobody removes the owner: the owner hands the group over, or leaves.
+  cannotRemoveOwner,
+
+  /// The member being promoted is already an admin (or is the owner).
+  targetAlreadyAdmin,
+
+  /// The member being demoted is not an admin.
+  targetNotAdmin,
+
+  /// The owner cannot demote themselves out of ownership; handing the group
+  /// over is how that is done.
+  cannotDemoteOwner,
+
+  /// The owner tried to hand the group to themselves.
+  transferToSelf,
 
   /// The user is not a member of the group.
   notMember,

@@ -8,6 +8,7 @@
 library;
 
 import 'package:khatwa/core/models/day_status.dart';
+import 'package:khatwa/core/models/group_role.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/data/models/admin_limit_request.dart';
 import 'package:khatwa/data/models/admin_member.dart';
@@ -211,7 +212,7 @@ UiMember uiMember(GroupMemberDay day, {required String? currentUserId}) {
     color: color,
     speed: 1,
     isCurrentUser: currentUserId != null && day.userId == currentUserId,
-    isAdmin: day.isAdmin,
+    role: day.role,
     finishedAt: day.finishedAt,
     nudgesToday: day.nudgesToday,
     canNudge: day.canNudge,
@@ -474,7 +475,7 @@ UiMember _withBid(UiMember member, GroupBid? bid) {
     color: member.color,
     speed: member.speed,
     isCurrentUser: member.isCurrentUser,
-    isAdmin: member.isAdmin,
+    role: member.role,
     nudgesToday: member.nudgesToday,
     canNudge: member.canNudge,
   );
@@ -686,7 +687,7 @@ UiMember uiAdminMember(AdminMember m) {
     streak: m.personalStreak,
     color: color,
     isCurrentUser: m.isMe,
-    isAdmin: m.isAdmin,
+    role: GroupRole.parse(m.role),
   );
 }
 

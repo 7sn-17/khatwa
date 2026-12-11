@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:khatwa/core/models/day_status.dart';
+import 'package:khatwa/core/models/group_role.dart';
 import 'package:khatwa/data/models/daily_assignment.dart';
 import 'package:khatwa/data/models/group_member_day.dart';
 import 'package:khatwa/logic/services/group_day_store.dart';
@@ -21,7 +22,7 @@ void main() {
     GroupMemberDay(
       userId: 'u1',
       displayName: 'U1',
-      isAdmin: true,
+      role: GroupRole.admin,
       personalStreak: 4,
       groupStreak: 3,
       status: DayStatus.finished,
@@ -31,7 +32,7 @@ void main() {
     GroupMemberDay(
       userId: 'u2',
       displayName: 'U2',
-      isAdmin: false,
+      role: GroupRole.member,
       personalStreak: 0,
       groupStreak: 3,
       status: DayStatus.pending,

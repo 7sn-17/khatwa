@@ -1,4 +1,5 @@
 import 'package:khatwa/core/models/day_status.dart';
+import 'package:khatwa/core/models/group_role.dart';
 
 /// A group member as the group screen needs them today (PRD §8.3): identity,
 /// personal streak, whether they finished, plus the group streak and when it
@@ -10,7 +11,7 @@ class GroupMemberDay {
   const GroupMemberDay({
     required this.userId,
     required this.displayName,
-    required this.isAdmin,
+    required this.role,
     required this.personalStreak,
     required this.groupStreak,
     required this.status,
@@ -28,7 +29,7 @@ class GroupMemberDay {
     userId: json['user_id']! as String,
     displayName: (json['display_name'] as String?) ?? '',
     avatarUrl: json['avatar_url'] as String?,
-    isAdmin: json['role'] == 'admin',
+    role: GroupRole.parse(json['role']),
     personalStreak: (json['personal_streak'] as int?) ?? 0,
     groupStreak: (json['group_streak'] as int?) ?? 0,
     status: _status(json['status'] as String?),
@@ -51,8 +52,16 @@ class GroupMemberDay {
   /// The member's Google picture URL, if any.
   final String? avatarUrl;
 
-  /// Whether this member is the group admin.
-  final bool isAdmin;
+  /// This member's role: the server's `group_members.role`, so the «المالك»
+  /// and «مشرف» pills mark who leads the group instead of guessing from who
+  /// is looking.
+  final GroupRole role;
+
+  /// Whether this member owns the group.
+  bool get isOwner => role.isOwner;
+
+  /// Whether this member administers the group (the owner or an admin).
+  bool get isAdmin => role.isAdmin;
 
   /// The member's personal streak in days.
   final int personalStreak;
@@ -96,7 +105,7 @@ class GroupMemberDay {
     userId: userId,
     displayName: displayName,
     avatarUrl: avatarUrl,
-    isAdmin: isAdmin,
+    role: role,
     personalStreak: personalStreak,
     groupStreak: groupStreak,
     status: status ?? this.status,
@@ -114,7 +123,7 @@ class GroupMemberDay {
     'user_id': userId,
     'display_name': displayName,
     'avatar_url': avatarUrl,
-    'role': isAdmin ? 'admin' : 'member',
+    'role': role.value,
     'personal_streak': personalStreak,
     'group_streak': groupStreak,
     'status': _statusValue,

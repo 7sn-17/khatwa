@@ -213,8 +213,10 @@ class MyGroups extends _$MyGroups {
   }
 
   /// Hands admin to another member.
-  Future<void> transferAdmin(String groupId, String newAdminId) async {
-    await ref.read(groupRepositoryProvider).transferAdmin(groupId, newAdminId);
+  Future<void> transferOwnership(String groupId, String memberId) async {
+    await ref
+        .read(groupRepositoryProvider)
+        .transferOwnership(groupId, memberId);
     ref
       ..invalidate(groupProvider(groupId))
       ..invalidate(groupDayProvider(groupId));

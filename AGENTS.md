@@ -478,6 +478,17 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
   points (`pages_read` still records them).
 
 ## Logic that is load-bearing (do not "simplify" away)
+- **A group has one owner and any number of admins.** `group_members.role` is
+  `owner | admin | member`; `is_group_admin` means `role in ('owner','admin')`
+  and `is_group_owner` means `role = 'owner'`. Exactly one owner per group (a
+  partial unique index), and `groups.admin_id` is kept equal to that row by
+  triggers — never write one without the other, and never learn "is this member
+  an admin" from `groups.admin_id` (it names the *owner*). Promoting, demoting,
+  handing the group over, and deleting it are the **owner's alone**; an admin
+  removes plain members, never another admin or the owner; the owner is never
+  removed — they hand the group over, or leave (`leave_group` passes ownership
+  on). Hiding a control is never the guard: the server refuses the rest, and
+  `supabase/tests/stage_d_group_roles.sql` is the live proof.
 - Personal streak breaks on any missed day. Group streak **freezes** (not breaks)
   on exactly one miss; **breaks** on 2+ misses or the same person missing two
   days running.

@@ -40,5 +40,9 @@ class AdminMember {
   final bool isMe;
 
   /// Whether this member holds the group's admin role.
-  bool get isAdmin => role == 'admin';
+  /// Whether this member owns the group (exactly one per group).
+  bool get isOwner => role == 'owner';
+
+  /// Whether this member administers the group: the owner or an admin.
+  bool get isAdmin => role == 'owner' || role == 'admin';
 }

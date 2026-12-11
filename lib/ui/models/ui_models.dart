@@ -6,6 +6,7 @@
 /// real data without its design changing at all.
 library;
 
+import 'package:khatwa/core/models/group_role.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Who can get into a group, as the design's chips show it: a **public** group
@@ -177,7 +178,7 @@ class UiMember {
     this.color = const Color(0xFF0E5A4F),
     this.speed = 24.0,
     this.isCurrentUser = false,
-    this.isAdmin = false,
+    this.role = GroupRole.member,
     this.nudgesToday = 0,
     this.canNudge = true,
   });
@@ -213,9 +214,15 @@ class UiMember {
   /// This member is the signed-in user (HTML `me`).
   final bool isCurrentUser;
 
-  /// This member holds the group's admin role — the server's `role`, so the
-  /// «مشرف» pill marks the admin rather than guessing from who is looking.
-  final bool isAdmin;
+  /// This member's role — the server's `role`, so the «المالك» and «مشرف»
+  /// pills mark who leads the group rather than guessing from who is looking.
+  final GroupRole role;
+
+  /// Whether this member owns the group.
+  bool get isOwner => role.isOwner;
+
+  /// Whether this member administers the group (the owner or an admin).
+  bool get isAdmin => role.isAdmin;
 
   /// How many times the signed-in caller has nudged THIS member today, as the
   /// server counts it (Damascus day). 0 when never. It is the only thing that

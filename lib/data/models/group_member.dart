@@ -1,10 +1,8 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:khatwa/core/models/group_role.dart';
 
 part 'group_member.freezed.dart';
 part 'group_member.g.dart';
-
-/// A member's role within a group (PRD §14.3).
-enum GroupRole { admin, member }
 
 /// A membership row (maps `group_members`, PRD §14.3).
 @freezed

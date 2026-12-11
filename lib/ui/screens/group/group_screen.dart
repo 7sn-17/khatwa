@@ -7,6 +7,7 @@ import 'package:khatwa/core/constants/app_constants.dart';
 import 'package:khatwa/core/errors/group_exception.dart';
 import 'package:khatwa/core/errors/points_exception.dart';
 import 'package:khatwa/core/errors/wird_exception.dart';
+import 'package:khatwa/core/models/group_role.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
@@ -154,18 +155,33 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
   final Set<String> _nudgedOut = <String>{};
 
   /// The real group row and the signed-in user, refreshed once per build from
-  /// the providers (they are what the admin gate and the invite code read).
-  String? _adminId;
+  /// the providers (they are what the invite code and the switches read).
   String? _serverInviteCode;
   String? _myId;
 
-  /// Real admin gate: the group row's `admin_id`, against the signed-in user.
+  /// The caller's own role in the shown group, from the roster the server
+  /// sent.
   ///
-  /// The demo store this used to read only ever made the prototype's own
-  /// group ("g1") admin, so a real group could never reach its own settings.
-  /// While the row is still loading the gate stays closed rather than
-  /// guessing.
-  bool get _isAdmin => _adminId != null && _adminId == _myId;
+  /// It is the *role*, not `groups.admin_id`: a group has one owner and any
+  /// number of admins now, and `admin_id` only names the owner. While the
+  /// roster is still loading the gate stays closed rather than guessing.
+  GroupRole get _myRole {
+    for (final member in _membersCache) {
+      if (member.isCurrentUser) return member.role;
+    }
+    return GroupRole.member;
+  }
+
+  /// Whether the caller administers the group (the owner or an admin).
+  bool get _isAdmin => _myRole.isAdmin;
+
+  /// The Arabic label for a role (the «المالك» / «مشرف» / «عضو» pills and the
+  /// sheet headers).
+  String _roleLabel(AppLocalizations l10n, GroupRole role) => switch (role) {
+    GroupRole.owner => l10n.ownerRole,
+    GroupRole.admin => l10n.supervisorRole,
+    GroupRole.member => l10n.memberRole,
+  };
 
   /// Real per-group feature switches (PRD §6.4), mirrored from the group row.
   ///
@@ -205,7 +221,7 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
             color: member.color,
             speed: member.speed,
             isCurrentUser: true,
-            isAdmin: member.isAdmin,
+            role: member.role,
             nudgesToday: member.nudgesToday,
           )
         else
@@ -254,7 +270,7 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
       color: member.color,
       speed: member.speed,
       isCurrentUser: member.isCurrentUser,
-      isAdmin: member.isAdmin,
+      role: member.role,
       nudgesToday: member.nudgesToday,
     );
   }
@@ -1031,9 +1047,7 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
                       // message order — pass them in that order.
                       l10n.memberSheetSub(
                         widget.group.name,
-                        isMe && _isAdmin
-                            ? l10n.supervisorRole
-                            : l10n.memberRole,
+                        _roleLabel(l10n, member.role),
                         member.status == MemberStatus.finished
                             ? l10n.finishedToday
                             : l10n.notFinishedWirdToday,
@@ -1256,9 +1270,7 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
         builder: (_) => _ReadOnlyProfileSheet(
           entry: entry,
           groupName: widget.group.name,
-          roleLabel: entry.isCurrentUser && _isAdmin
-              ? l10n.supervisorRole
-              : l10n.memberRole,
+          roleLabel: _roleLabel(l10n, entry.role),
         ),
       ),
     );
@@ -1336,7 +1348,6 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
     // The group row is mirrored onto fields because the admin gate, the invite
     // code and the switches are also read by handlers that run outside a build.
     if (realGroup != null) {
-      _adminId = realGroup.adminId;
       _serverInviteCode = realGroup.inviteCode;
       _encourageOn = realGroup.encourageOn;
       _biddingOn = realGroup.biddingOn;
@@ -4850,7 +4861,7 @@ class _MemberRow extends StatelessWidget {
                                   ),
                                 ),
                               ),
-                              if (member.isAdmin) ...<Widget>[
+                              if (member.role.isAdmin) ...<Widget>[
                                 const SizedBox(width: 5),
                                 Container(
                                   padding: const EdgeInsets.symmetric(
@@ -4864,8 +4875,11 @@ class _MemberRow extends StatelessWidget {
                                     borderRadius: BorderRadius.circular(999),
                                   ),
                                   child: Text(
-                                    // HTML `rolechip`: "مشرف" (no "ال").
-                                    l10n.supervisorRole,
+                                    // HTML `rolechip`: «مشرف» (no «ال»),
+                                    // and «المالك» for the group's owner.
+                                    member.isOwner
+                                        ? l10n.ownerRole
+                                        : l10n.supervisorRole,
                                     style: TextStyle(
                                       fontSize: 10.5,
                                       fontWeight: FontWeight.w800,
@@ -5466,7 +5480,7 @@ class _GroupRankRow extends StatelessWidget {
                   // (the old 55px badge pushed the chips a whole
                   // empty line down). It must NOT go on its own
                   // line under the name.
-                  if (member.isAdmin) ...<Widget>[
+                  if (member.role.isAdmin) ...<Widget>[
                     const SizedBox(width: 5),
                     Container(
                       padding: const EdgeInsets.symmetric(
@@ -5485,7 +5499,7 @@ class _GroupRankRow extends StatelessWidget {
                         borderRadius: BorderRadius.circular(999),
                       ),
                       child: Text(
-                        l10n.supervisorRole,
+                        member.isOwner ? l10n.ownerRole : l10n.supervisorRole,
                         style: TextStyle(
                           fontSize: 10.5,
                           fontWeight: FontWeight.w800,

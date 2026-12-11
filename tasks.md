@@ -946,6 +946,57 @@ and the Login timing check).
 
 ---
 
+### D.3 Group roles — an owner, admins, and members
+
+- [x] Schema: `group_members.role` becomes `owner | admin | member`, with
+  exactly one owner per group and `groups.admin_id` kept equal to the owner
+  row (2026-12-11).
+  > A partial unique index caps the owner at one; two triggers keep the pointer
+  > and the `role = 'owner'` row the same fact in both directions, and hand a
+  > group that loses its owner to its oldest member. Migration
+  > `20261211150000_stage_d_group_roles.sql`; the backfill turned each group's
+  > current `admin_id` into its owner (the roster tables were empty).
+- [x] Permissions: `is_group_admin` is `role in ('owner','admin')` and the new
+  `is_group_owner` is `role = 'owner'` (2026-12-11).
+  > Everything already gated on `is_group_admin` (settings, joins, reports,
+  > warnings, announcements, end/restart khatmah, limit requests) therefore
+  > works for an owner unchanged.
+- [x] Actions: `promote_admin`, `demote_admin`, `transfer_ownership`, owner-only,
+  plus one shared removal rule (2026-12-11).
+  > An admin may remove a plain member; only the owner may remove an admin; the
+  > owner is never removable and hands the group over or leaves. `delete_group`
+  > is owner-only; `end_group` stays an admin power. `transfer_admin` survives
+  > as an alias of `transfer_ownership` so an older build still works — and now
+  > requires the owner like the rest.
+- [x] App: role pills, and controls that follow the caller's role (2026-12-11).
+  > «المالك» and «مشرف» pills next to names (members, ranking, member sheet, the
+  > admin roster), the caller's gate read from the roster's `role` instead of
+  > `admin_id`, and split handlers: the owner promotes/demotes/hands over, an
+  > admin gets «إزالة» for plain members only — the server refuses the rest, and
+  > every new refusal has its own sentence.
+- [x] Live verification (2026-12-11).
+  > `supabase/tests/stage_d_group_roles.sql` — **26 checks, 0 failing**, run
+  > against the project: the creator owns the new group, exactly one owner per
+  > group, the role domain, promote/demote, the removal rules both ways, the
+  > owner's kick, warnings, the roster order, the three-group ceiling counting
+  > owned groups, the hand-over, a refused second owner row, and the owner
+  > leaving handing the group on.
+- [ ] Verify on a device: two admins see each other's pills, the owner's
+  promote/demote/hand-over confirm and settle, an admin sees no leadership
+  control, and a refusal says its own sentence.
+
+#### Status
+
+| Item | Done | Remaining |
+| --- | --- | --- |
+| Role domain + one owner per group | 100% | — |
+| Predicates (`is_group_admin` / `is_group_owner`) | 100% | — |
+| Leadership RPCs + removal rules | 100% | — |
+| App badges + role-aware controls | 100% | — |
+| Live verification (26 checks) | 100% | — |
+| Device pass | 0% | **a device** |
+
+---
 ## Stage E: Mushaf — solve the big size, on-demand download
 
 > **Problem:** the full Quran is 604 pages, one QCF font per page, about 150 MB as TTF (about 208 MB in a production build). A direct APK from GitHub re-downloads all of it on every update. This stage is the approved solution.
