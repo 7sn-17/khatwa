@@ -134,6 +134,7 @@ class _RankingScreenState extends ConsumerState<RankingScreen> {
           onRefresh: _refresh,
           child: ListView(
             controller: widget.scrollController,
+            physics: const AlwaysScrollableScrollPhysics(),
             // HTML .view padding: 14px top, 122px bottom (room
             // for the floating nav bar).
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 122),
@@ -1533,7 +1534,7 @@ class _GlobalMyCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Text(
-                l10n.yourRank,
+                l10n.myRankPosition,
                 style: const TextStyle(
                   fontSize: 11.5,
                   color: Color(0xFFB9D8CE),
