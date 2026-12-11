@@ -188,6 +188,38 @@ function render(row: PendingRow): { title: string; body: string } {
         title: "تمّت الختمة",
         body: fill("أتمّت «{group}» ختمة القرآن. بارك الله فيكم جميعًا.", d),
       };
+    case "weekly_summary": {
+      const groups = Array.isArray(d.groups)
+        ? d.groups as { name?: unknown; pages?: unknown; days?: unknown }[]
+        : [];
+      // One line per group, then the week's total. Read in the inbox, never
+      // pushed, so the text can be a week long.
+      const lines = groups.map((item) =>
+        `«${item.name}»: ${item.pages} صفحة في ${item.days} أيام`
+      );
+      lines.push(`المجموع: ${d.total_pages} صفحة في ${d.total_days} أيام`);
+      return { title: "حصيلة أسبوعك", body: lines.join("\n") };
+    }
+    case "achievement": {
+      const milestone = Number(d.milestone);
+      const group = typeof d.group === "string" ? d.group : "";
+      if (milestone >= 100) {
+        return {
+          title: "سلسلتك 100 يوم",
+          body: `مية يوم بلا انقطاع في «${group}» — صرت من أهل الثبات.`,
+        };
+      }
+      if (milestone >= 30) {
+        return {
+          title: "سلسلتك 30 يومًا",
+          body: `شهر كامل بلا انقطاع في «${group}». ماشاء الله، كمّل.`,
+        };
+      }
+      return {
+        title: "سلسلتك 7 أيام",
+        body: `سبعة أيام بلا انقطاع في «${group}» — هاد إنجاز، لا توقّف هلق.`,
+      };
+    }
     case "usage_alert":
       return {
         title: fill("تنبيه استخدام الخطة المجانية", d),
