@@ -513,11 +513,23 @@ a real device before starting the next.
   > The button calls `nudge_member`; the 2-a-day limit per sender→recipient, the
   > non-member refusal and the queued notification are all server-side, and the
   > heart fires only on an accepted nudge, never a refused one.
-- [ ] Encouragement — the button-state half:
-  - [ ] the "can I nudge today?" state must come from the server (add one small
-    field to the roster read — no new call), so a used-up sender sees it before
-    the tap, not after;
-  - [ ] a finished member must show a different button, never encouragement.
+- [x] Encouragement — the button-state half (2026-12-11).
+  > `group_day_view` gained `nudges_today`: the caller's nudge count for that
+  > member today (0 when never), counted exactly as `nudge_member` does. It rides
+  > the roster read the screen already makes, so a used-up sender sees «شجّعته»
+  > before the tap instead of learning the 2-a-day limit from a refusal.
+  > **A security change came with it, and was handled deliberately:** those rows
+  > belong to the recipient, whose RLS a member may not read, so the function
+  > became `SECURITY DEFINER` and took over the boundary RLS used to give it —
+  > `is_group_member(p_group)` in its `where` clause, `search_path` still pinned
+  > to `''`, grants re-issued. A non-member (and a privileged caller with no JWT
+  > identity) now sees zero rows; the suite pins that. Verified live:
+  > `stage_b1_group_day_view` 11 checks, `stage_b2_bids` 19,
+  > `phase_1_8_trust_surface` 13, `stage_b_group_streak` 10 — all green.
+  > The group screen's member sheet and members tab had **never** called the
+  > server for a nudge (they only added to a session set); they now do, so the
+  > heart fires only on an accepted nudge, like Today. A finished member is never
+  > offered encouragement.
 - [x] Wire Ranking — the group ranking and its real controls.
   > `group_leaderboard` is wired through `fetchLeaderboard` +
   > `groupLeaderboardProvider` and mapped by `uiLeaderboard`: the server's place

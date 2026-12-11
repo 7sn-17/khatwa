@@ -173,6 +173,7 @@ class UiMember {
     this.speed = 24.0,
     this.isCurrentUser = false,
     this.isAdmin = false,
+    this.nudgesToday = 0,
   });
 
   final String id;
@@ -209,6 +210,12 @@ class UiMember {
   /// This member holds the group's admin role — the server's `role`, so the
   /// «مشرف» pill marks the admin rather than guessing from who is looking.
   final bool isAdmin;
+
+  /// How many times the signed-in caller has nudged THIS member today, as the
+  /// server counts it (Damascus day). 0 when never. It is the only thing that
+  /// decides whether «شجّعه» is still open (below 2) or settled as «شجّعته»
+  /// (at the 2-a-day limit) — a session memory must never decide that.
+  final int nudgesToday;
 }
 
 class UiBidder {

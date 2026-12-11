@@ -138,7 +138,13 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
   Timer? _fxTimer;
   bool _undoing = false;
   bool _rewound = false;
-  final Set<String> _encouraged = <String>{};
+
+  /// The members whose two-a-day nudge limit the server has just told us is
+  /// spent. This is NOT a session memory of who was nudged: the state itself
+  /// comes from the server (`UiMember.nudgesToday`), and this only mirrors the
+  /// server's own "0 left" answer so the button settles at once instead of
+  /// waiting for the next roster read to say the same thing.
+  final Set<String> _nudgedOut = <String>{};
 
   /// The real group row and the signed-in user, refreshed once per build from
   /// the providers (they are what the admin gate and the invite code read).
@@ -193,6 +199,7 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
             speed: member.speed,
             isCurrentUser: true,
             isAdmin: member.isAdmin,
+            nudgesToday: member.nudgesToday,
           )
         else
           member,
@@ -241,6 +248,7 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
       speed: member.speed,
       isCurrentUser: member.isCurrentUser,
       isAdmin: member.isAdmin,
+      nudgesToday: member.nudgesToday,
     );
   }
 
@@ -459,10 +467,54 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
     );
   }
 
-  void _encourage(UiMember member) {
-    // HTML: no toast here — the button itself becomes "شجّعته"
-    // (with a floating heart) and the list re-renders.
-    setState(() => _encouraged.add(member.id));
+  /// Encourages [member] (PRD §8.4): true when the server accepted it.
+  ///
+  /// The server owns every rule (no self-nudge, none for a finished member,
+  /// none for a non-member, at most twice a day), so a refusal is shown as one
+  /// clean sentence and the heart only flies once it has answered. Its answer
+  /// also carries how many nudges are still allowed — when none are, the button
+  /// settles on «شجّعته» at once, without waiting for the next roster read.
+  Future<bool> _encourage(UiMember member) async {
+    final l10n = AppLocalizations.of(context);
+    try {
+      final remaining = await ref
+          .read(groupDayProvider(widget.group.id).notifier)
+          .nudge(member.id);
+      if (!mounted) return true;
+      if (remaining <= 0) {
+        setState(() => _nudgedOut.add(member.id));
+      }
+      return true;
+    } on GroupException catch (error) {
+      if (!mounted) return false;
+      // Every refusal is one clean sentence, including the group's own rule:
+      // when the admin switched encouragement off, the member is told that —
+      // not something vague about the network.
+      final (title, detail) = switch (error.error) {
+        GroupError.nudgeLimit => (l10n.nudgeLimitReached, null),
+        GroupError.alreadyFinished => (l10n.nudgeAlreadyFinished, null),
+        GroupError.encourageOff => (
+          l10n.encourageOffInGroup,
+          l10n.encourageOffDetail(widget.group.name),
+        ),
+        _ => (l10n.errorGeneric, null),
+      };
+      KhatwaToast.show(
+        context,
+        title: title,
+        detail: detail,
+        type: ToastType.error,
+      );
+      return false;
+    } on Object {
+      if (!mounted) return false;
+      KhatwaToast.show(
+        context,
+        title: l10n.errorGeneric,
+        type: ToastType.error,
+      );
+      return false;
+    }
   }
 
   /// The real bid sheet, shared with the Today screen (same sheet, same
@@ -876,7 +928,9 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
   void _openMemberSheet(UiMember member) {
     final l10n = AppLocalizations.of(context);
     final isMe = member.isCurrentUser;
-    final encouraged = _encouraged.contains(member.id);
+    // The server says how many nudges this member is still owed today; the
+    // session echo only covers the one we just spent. Zero left → «شجّعته».
+    final settled = member.nudgesToday >= 2 || _nudgedOut.contains(member.id);
     unawaited(
       showKhatwaModalBottomSheet<void>(
         context: context,
@@ -1057,25 +1111,26 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
                           icon: LucideIcons.heart,
                         ),
                       )
-                    else if (encouraged)
-                      // HTML `openMember`: `.btn soft` disabled,
-                      // "شجّعته اليوم" — the arb `encouragedLabel`
-                      // says "شجّعته" (no "اليوم").
-                      _SoftButton(
-                        label: l10n.encouragedTodayLabel,
-                        icon: LucideIcons.check,
-                        onPressed: null,
-                      )
                     else if (member.status == MemberStatus.finished)
                       // A finisher gets NO "شجّعه" button: شجّعه is
                       // only for someone who has NOT finished today's
                       // wird. He gets a disabled "أنهى ورد اليوم"
                       // state instead (same soft button shape as the
-                      // "شجّعته اليوم" state above). User note
+                      // «شجّعته» state below). User note
                       // 2026-12-09 — this OVERRIDES the earlier brief
                       // that showed "شجّعه" for finished members too.
                       _SoftButton(
                         label: l10n.finishedToday,
+                        icon: LucideIcons.check,
+                        onPressed: null,
+                      )
+                    else if (settled)
+                      // The server says both daily nudges are spent for
+                      // this member: the soft, disabled «شجّعته اليوم»
+                      // state. It is the server's count, never a
+                      // session memory.
+                      _SoftButton(
+                        label: l10n.encouragedTodayLabel,
                         icon: LucideIcons.check,
                         onPressed: null,
                       )
@@ -1084,13 +1139,21 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
                         builder: (buttonContext) => KhatwaGoldButton(
                           label: l10n.encourage,
                           icon: LucideIcons.heart,
-                          onPressed: () {
-                            // Aimed before the sheet closes: afterwards there
-                            // would be no button left to fly out of.
-                            unawaited(KhatwaHeart.burst(buttonContext));
-                            Navigator.of(sheetContext).pop();
-                            _encourage(member);
-                          },
+                          // The heart only flies once the server accepts; on
+                          // a refusal the sheet stays open and the reason is
+                          // said in place.
+                          onPressed: () => unawaited(
+                            KhatwaHeart.burst(
+                              buttonContext,
+                              sent: () async {
+                                final accepted = await _encourage(member);
+                                if (accepted && sheetContext.mounted) {
+                                  Navigator.of(sheetContext).pop();
+                                }
+                                return accepted;
+                              },
+                            ),
+                          ),
                         ),
                       ),
                     // HTML `.mp-actions`: «إبلاغ» for every member
@@ -1509,7 +1572,7 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
                           members: _members,
                           doneCount: _doneCount,
                           encourageOn: _encourageOn,
-                          encouragedIds: _encouraged,
+                          nudgedOutIds: _nudgedOut,
                           onMemberTap: _openMemberSheet,
                           onEncourage: _encourage,
                         ),
@@ -4070,7 +4133,7 @@ class _MembersTab extends StatelessWidget {
     required this.members,
     required this.doneCount,
     required this.encourageOn,
-    required this.encouragedIds,
+    required this.nudgedOutIds,
     required this.onMemberTap,
     required this.onEncourage,
   });
@@ -4080,9 +4143,12 @@ class _MembersTab extends StatelessWidget {
 
   /// Admin kill-switch: encouraging off hides every شجّعه button.
   final bool encourageOn;
-  final Set<String> encouragedIds;
+
+  /// The members whose two-a-day limit the server said is spent this session;
+  /// the row also reads each member's own server count.
+  final Set<String> nudgedOutIds;
   final ValueChanged<UiMember> onMemberTap;
-  final ValueChanged<UiMember> onEncourage;
+  final Future<bool> Function(UiMember) onEncourage;
 
   @override
   Widget build(BuildContext context) {
@@ -4141,7 +4207,9 @@ class _MembersTab extends StatelessWidget {
                 _MemberRow(
                   member: members[i],
                   encourageOn: encourageOn,
-                  encouraged: encouragedIds.contains(members[i].id),
+                  encouraged:
+                      members[i].nudgesToday >= 2 ||
+                      nudgedOutIds.contains(members[i].id),
                   onTap: () => onMemberTap(members[i]),
                   onEncourage: () => onEncourage(members[i]),
                 ),
@@ -4170,9 +4238,12 @@ class _MemberRow extends StatelessWidget {
 
   /// Admin kill-switch: encouraging off hides the شجّعه button.
   final bool encourageOn;
+
+  /// The server says both daily nudges for this member are spent: the button
+  /// settles on «شجّعته» and cannot be pressed.
   final bool encouraged;
   final VoidCallback onTap;
-  final VoidCallback onEncourage;
+  final Future<bool> Function() onEncourage;
 
   @override
   Widget build(BuildContext context) {
@@ -4398,10 +4469,10 @@ class _MemberRow extends StatelessWidget {
               builder: (buttonContext) => _EncourageButton(
                 label: l10n.encourage,
                 icon: LucideIcons.heart,
-                onPressed: () {
-                  unawaited(KhatwaHeart.burst(buttonContext));
-                  onEncourage();
-                },
+                // The heart only flies when the server accepts the nudge.
+                onPressed: () => unawaited(
+                  KhatwaHeart.burst(buttonContext, sent: onEncourage),
+                ),
               ),
             ),
         ],

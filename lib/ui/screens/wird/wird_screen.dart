@@ -103,8 +103,10 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
   /// The id of the group built last; the writes need it.
   String? _currentId;
 
-  /// Members already encouraged this session (shown as "شجّعته").
-  final Set<String> _encouraged = <String>{};
+  /// The members whose two-a-day nudge limit the server has just told us is
+  /// spent. The state itself is the server's (`UiMember.nudgesToday`); this
+  /// only mirrors its own "0 left" answer so «شجّعته» appears at once.
+  final Set<String> _nudgedOut = <String>{};
 
   /// Optimistic finish: the done box appears the instant it is pressed, then
   /// the provider's real (or queued-offline) state takes over.
@@ -336,7 +338,7 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
     setState(() {
       _finished = false;
       _finishingBid = false;
-      _encouraged.clear();
+      _nudgedOut.clear();
       _showFx = false;
     });
     unawaited(ref.read(selectedGroupIdProvider.notifier).select(group.id));
@@ -433,7 +435,7 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
         builder: (context) => _NotFinishedSheet(
           group: today.group,
           members: today.notFinished,
-          encouraged: _encouraged,
+          nudgedOut: _nudgedOut,
           onEncourage: _encourage,
         ),
       ),
@@ -454,8 +456,15 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
       }
     }
     try {
-      await ref.read(groupDayProvider(groupId).notifier).nudge(member.id);
+      final remaining = await ref
+          .read(groupDayProvider(groupId).notifier)
+          .nudge(member.id);
       if (!mounted) return true;
+      // The server's own answer says how many nudges are left; when none are,
+      // settle the button on «شجّعته» now rather than on the next roster read.
+      if (remaining <= 0) {
+        setState(() => _nudgedOut.add(member.id));
+      }
       KhatwaToast.show(
         context,
         title: l10n.encouragementSent,
@@ -498,8 +507,8 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
   /// Who has not finished yet: one row per pending member, exactly
   /// like the HTML `#pendingSheet` — avatar with a waiting clock
   /// badge, name + streak line, and a gold "شجّعه" button that
-  /// turns into a green "شجّعته" once sent. The current user gets
-  /// an "أنت" pill instead of a button.
+  /// settles on a green "شجّعته" once the server's two-a-day limit
+  /// is spent. The current user gets an "أنت" pill instead of a button.
   // (Sheet widget below, after _WirdScreenState.)
 
   void _openFreezeSheet() {
@@ -902,16 +911,17 @@ class _NotFinishedSheet extends StatefulWidget {
   const _NotFinishedSheet({
     required this.group,
     required this.members,
-    required this.encouraged,
+    required this.nudgedOut,
     required this.onEncourage,
   });
 
   final UiGroup group;
   final List<UiMember> members;
 
-  /// Members already encouraged this session, shared with the screen so the
-  /// "شجّعته" state survives closing and reopening the sheet.
-  final Set<String> encouraged;
+  /// The members whose two-a-day nudge limit the server has just said is spent,
+  /// shared with the screen so the «شجّعته» state survives closing and
+  /// reopening the sheet. The member's own server count is read too.
+  final Set<String> nudgedOut;
 
   /// Sends the nudge to the server; true when it was accepted.
   final Future<bool> Function(UiMember member) onEncourage;
@@ -921,18 +931,13 @@ class _NotFinishedSheet extends StatefulWidget {
 }
 
 class _NotFinishedSheetState extends State<_NotFinishedSheet> {
-  late final Set<String> _encouraged = <String>{...widget.encouraged};
-
-  /// Returns whether the nudge was accepted, so the heart only flies on a
-  /// real send (the caller passes this as its `sent`).
+  /// Returns whether the nudge was accepted, so the heart only flies on a real
+  /// send (the caller passes this as its `sent`). The screen records the
+  /// server's "no nudges left" answer in [nudgedOut]; rebuilding draws it.
   Future<bool> _encourage(UiMember member) async {
     final sent = await widget.onEncourage(member);
-    if (!sent) return false;
-    if (mounted) {
-      setState(() => _encouraged.add(member.id));
-      widget.encouraged.add(member.id);
-    }
-    return true;
+    if (sent && mounted) setState(() {});
+    return sent;
   }
 
   @override
@@ -1129,7 +1134,8 @@ class _NotFinishedSheetState extends State<_NotFinishedSheet> {
                     const SizedBox(width: 12),
                     if (members[i].isCurrentUser)
                       const SizedBox.shrink()
-                    else if (_encouraged.contains(members[i].id))
+                    else if (members[i].nudgesToday >= 2 ||
+                        widget.nudgedOut.contains(members[i].id))
                       Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 15,
@@ -1174,8 +1180,8 @@ class _NotFinishedSheetState extends State<_NotFinishedSheet> {
                           key: const ValueKey<String>('encourage'),
                           onPressed: () {
                             // The server sends the notification; the heart only
-                            // flies once it has accepted, and then the button
-                            // becomes "شجّعته" for the session.
+                            // flies once it has accepted, and the button then
+                            // settles on «شجّعته» when no nudges are left.
                             unawaited(
                               KhatwaHeart.burst(
                                 buttonContext,

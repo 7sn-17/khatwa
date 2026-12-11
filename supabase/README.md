@@ -78,6 +78,19 @@ device's (AGENTS.md: the server's Damascus time is the only time authority). It
 rides the row the screen already reads: no extra call and no extra row. Pinned by
 `supabase/tests/stage_b1_group_day_view.sql` (7 checks).
 
+### The roster read is a gate, not a window
+
+`group_day_view` now also answers "how many times have I nudged this member
+today" (`nudges_today`). Those rows belong to the *recipient*, whose RLS a member
+may not read, so the function became `SECURITY DEFINER` and took over the
+boundary RLS used to give it: its `where` clause carries
+`public.is_group_member(p_group)`, so a caller sees a roster only for a group they
+are in — and a privileged caller with no JWT identity sees nothing, which the
+suite now pins. `search_path` stays pinned to `''`, and the grants are re-issued
+explicitly. The column rides the read the screen already makes (no extra call),
+which is what lets «شجّعه» show «شجّعته» at the 2-a-day limit before the tap
+rather than after a refusal.
+
 ### `my_stats` — the member's own run of days
 
 The Statistics screen charts the member's own history: a week, four weeks or six
@@ -898,7 +911,7 @@ in a production database.
 | `tests/stage_d_app_admin_security.sql` | the app-admin surface: the flag is untouchable from a client, all six app-admin RPCs answer `forbidden`, the group's own admins read their group's request while a member is refused, the decision trail survives a client delete, the two group messages reach exactly the right audience, and the announcement cap holds |
 | `tests/stage_c_notifications.sql` | the in-app inbox: only sent rows, the skipped/pending exclusions, newest first, the limit, the server clock and Damascus day, the unread count, mark-one/mark-all/idempotence, members-only, the signed-out caller, and the grants |
 | `tests/stage_b2_my_totals.sql` | the member's own lifetime totals: points minus freeze purchases, pages read, nobody else's rows, a signed-out caller, and the grant |
-| `tests/stage_b1_group_day_view.sql` | the day view's finish time: null until a member finishes, then the server's Damascus `HH24:MI` from `completed_at`, the role column, and every member listed |
+| `tests/stage_b1_group_day_view.sql` | the day view's finish time: null until a member finishes, then the server's Damascus `HH24:MI` from `completed_at`, the role column, and every member listed; plus `nudges_today` (0, then 1 after a real nudge, per sender→recipient) and a non-member reading zero rows |
 | `tests/stage_b1_my_stats.sql` | `my_stats`: the clamped, contiguous, oldest-first day span; a no-assignment day as `none/0/0/false`; a real completion carrying its real pages and points; a frozen day; another user's rows invisible; a signed-out caller with no rows; and the grant |
 | `tests/stage_b1_group_identity.sql` | a group's look: null before it is set, an admin's `update_group` writing icon/cover, a later call leaving them alone (null means unchanged), a non-admin refused, the constraints, and `anon` unable to execute `update_group` |
 

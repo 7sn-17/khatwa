@@ -213,6 +213,7 @@ UiMember uiMember(GroupMemberDay day, {required String? currentUserId}) {
     isCurrentUser: currentUserId != null && day.userId == currentUserId,
     isAdmin: day.isAdmin,
     finishedAt: day.finishedAt,
+    nudgesToday: day.nudgesToday,
   );
 }
 
@@ -458,6 +459,7 @@ UiMember _withBid(UiMember member, GroupBid? bid) {
     speed: member.speed,
     isCurrentUser: member.isCurrentUser,
     isAdmin: member.isAdmin,
+    nudgesToday: member.nudgesToday,
   );
 }
 

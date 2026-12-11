@@ -144,15 +144,25 @@ begin
 
   insert into public.streaks (user_id, group_id) values (uc, gs);
 
+  -- `group_day_view` is SECURITY DEFINER with a membership guard, so it is read
+  -- as a member of the group, exactly as the app reads it. A privileged caller
+  -- with no JWT identity sees nothing, which is the point of the guard.
+  perform set_config(
+    'request.jwt.claims',
+    json_build_object('sub', uc, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+
   select coalesce(max(v.group_streak), -1) into seen
   from public.group_day_view(gs) v;
+
+  select v.group_streak into n
+  from public.group_day_view(gs) v where v.user_id = uc;
+
+  execute 'reset role';
 
   insert into t_check (name, ok, detail)
   values ('a member joining later reads the real streak', seen = 2,
           'group_day_view=' || seen);
-
-  select v.group_streak into n
-  from public.group_day_view(gs) v where v.user_id = uc;
 
   insert into t_check (name, ok, detail)
   values ('the new member is not shown a stale 0', n = 2,
