@@ -680,7 +680,8 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
           .read(groupRepositoryProvider)
           .transferOwnership(widget.group.id, member.id),
       title: l10n.adminTitleTmNqlAlashraf,
-      detail: l10n.adminSubSarMshrf(member.name, _nameController.text.trim()),
+      // gen-l10n orders placeholders alphabetically: (groupName, picked).
+      detail: l10n.adminSubSarMshrf(_nameController.text.trim(), member.name),
       icon: LucideIcons.crown,
     );
   }
