@@ -933,7 +933,7 @@ class _NotFinishedSheet extends StatefulWidget {
 class _NotFinishedSheetState extends State<_NotFinishedSheet> {
   /// Returns whether the nudge was accepted, so the heart only flies on a real
   /// send (the caller passes this as its `sent`). The screen records the
-  /// server's "no nudges left" answer in [nudgedOut]; rebuilding draws it.
+  /// server's "no nudges left" answer in `nudgedOut`; rebuilding draws it.
   Future<bool> _encourage(UiMember member) async {
     final sent = await widget.onEncourage(member);
     if (sent && mounted) setState(() {});
