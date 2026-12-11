@@ -9,6 +9,13 @@ Crashlytics only; never Firestore, never Firebase Auth.
 - `migrations/` — the authoritative schema, applied to the remote project.
   Files are named `<remote-version>_<name>.sql`; keep them in sync with what is
   deployed.
+  > **Environment reality (checked 2026-12-11).** Migrations are applied as SQL
+  > through the MCP `execute_sql` tool, which does **not** write the project's
+  > `supabase_migrations.schema_migrations` history table. That table therefore
+  > stops at `20261210141340` while the schema itself is current — every object
+  > the newer files create is present (columns, functions, grants, policies). The
+  > repo's files are the source of truth and a fresh install runs them all in
+  > order; the history table is a CLI artifact, not the record of truth here.
 - `functions/delete-account/` — the Edge Function that deletes a user's account
   (transfers admin first). Deployed to Supabase.
 - `functions/send-notifications/` — the only thing that talks to Firebase: it
