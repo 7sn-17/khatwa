@@ -432,11 +432,6 @@ class GroupReport {
   final String at;
 }
 
-/// One member-limit request as the app admin's screen renders it.
-///
-/// The numbers and the words are the server's; [at] is the server's own
-/// «how long ago», so the card never measures time with the phone's clock.
-
 /// One notification as the sheet renders it.
 ///
 /// [title] and [body] are the server's own words (what the member was sent);
