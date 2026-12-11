@@ -454,3 +454,16 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
+# --- compileSdk 37 ----------------------------------------------------------
+# The AndroidX libraries the current resolution brings in (androidx.core 1.19,
+# and flutter_local_notifications through it) require compileSdk 37, while
+# Flutter's own default is still 36 — which fails `:app:checkReleaseAarMetadata`
+# at build time. Raised here, right before the build resolves dependencies;
+# minSdk and targetSdk are untouched.
+_gradle = Path(__file__).resolve().parents[1] / "android" / "app" / "build.gradle.kts"
+if _gradle.exists():
+    _text = _gradle.read_text()
+    _text = _text.replace("compileSdk = flutter.compileSdkVersion", "compileSdk = 37")
+    _text = _text.replace("compileSdkVersion flutter.compileSdkVersion", "compileSdkVersion 37")
+    _gradle.write_text(_text)
