@@ -20,6 +20,7 @@ class GroupMemberDay {
     this.groupFrozeOn,
     this.finishedAt,
     this.nudgesToday = 0,
+    this.canNudge = true,
   });
 
   /// Decodes one `group_day_view` row.
@@ -38,6 +39,7 @@ class GroupMemberDay {
         : DateTime.parse(json['group_froze_on']! as String),
     finishedAt: json['finished_at'] as String?,
     nudgesToday: (json['nudges_today'] as int?) ?? 0,
+    canNudge: (json['can_nudge'] as bool?) ?? true,
   );
 
   /// The member's user id.
@@ -82,6 +84,12 @@ class GroupMemberDay {
   /// would refuse — or hide one it would still accept.
   final int nudgesToday;
 
+  /// Whether the recipient is taking encouragement at all (their own
+  /// «التشجيعات» switch, read by the server in the same pass). False means the
+  /// button is shown as settled-looking but still answers with the sentence
+  /// that says why, because that sentence is what the member reads.
+  final bool canNudge;
+
   /// A copy with a changed day status, used when a Realtime event patches the
   /// cached view without a new request (PRD §15.3).
   GroupMemberDay copyWith({DayStatus? status}) => GroupMemberDay(
@@ -97,6 +105,7 @@ class GroupMemberDay {
     groupFrozeOn: groupFrozeOn,
     finishedAt: finishedAt,
     nudgesToday: nudgesToday,
+    canNudge: canNudge,
   );
 
   /// Encodes the member for the local cache (PRD §15.4). The keys match
@@ -114,6 +123,7 @@ class GroupMemberDay {
     'group_froze_on': groupFrozeOn?.toIso8601String(),
     'finished_at': finishedAt,
     'nudges_today': nudgesToday,
+    'can_nudge': canNudge,
   };
 
   String? get _statusValue => switch (status) {

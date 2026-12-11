@@ -1076,3 +1076,59 @@ EdgeInsetsDirectional viewPadding() =>
 /// The sub-screen's padding (`.view.sub`: 34px bottom, no floating bar).
 EdgeInsetsDirectional subPadding() =>
     EdgeInsetsDirectional.only(top: 6.h, start: 16.w, end: 16.w, bottom: 34.h);
+
+/// The design's sub-screen header: a round back button, the screen's title and
+/// an optional quiet line under it (`.view.sub` head).
+///
+/// Shared so every pushed settings screen opens the same way instead of each
+/// drawing its own circle and chevron.
+class SubHeader extends StatelessWidget {
+  /// Creates a sub-screen header.
+  const SubHeader({required this.title, this.subtitle, super.key});
+
+  /// The screen's title.
+  final String title;
+
+  /// One quiet line under the title, when the screen needs one.
+  final String? subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = KhatwaTokens.of(context);
+    final line = subtitle;
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: 2.h),
+      child: Row(
+        children: <Widget>[
+          SizedBox(
+            width: 44.w,
+            height: 44.w,
+            child: Material(
+              color: t.card,
+              shape: CircleBorder(side: BorderSide(color: t.line)),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () => Navigator.of(context).maybePop(),
+                child: Icon(Lu.chevronRight, size: 22.w, color: t.ink),
+              ),
+            ),
+          ),
+          SizedBox(width: 12.w),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Text(title, style: KhatwaText.screenTitle(t.ink)),
+                if (line != null) ...<Widget>[
+                  SizedBox(height: 2.h),
+                  Text(line, style: KhatwaText.screenSub(t.muted)),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

@@ -209,7 +209,10 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
           child: ListView(
             padding: subPadding(),
             children: <Widget>[
-              _Subhead(title: l10n.remindersTitle),
+              SubHeader(
+                title: l10n.remindersTitle,
+                subtitle: l10n.remindersSubtitle,
+              ),
               if (groups == null && groupsAsync.hasError)
                 _LoadFailed(
                   message: l10n.remindersGroupsFailed,
@@ -318,6 +321,11 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
         ),
       if (_permissionGranted == false)
         _QuietNote(icon: Lu.bell, text: l10n.remindersPermissionWarning),
+      // Nothing here fires while the master switch on the previous screen is
+      // off, so the screen says so rather than offering controls that quietly
+      // do nothing.
+      if (!ref.watch(reminderMasterProvider))
+        _QuietNote(icon: Lu.bell, text: l10n.remindersMasterOffNote),
     ];
   }
 }
@@ -356,56 +364,6 @@ String _hhmm(int minutes) {
   return '$h:$m';
 }
 
-/// Sub-screen header: the app's standard circular back arrow and title.
-class _Subhead extends StatelessWidget {
-  const _Subhead({required this.title});
-
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final t = KhatwaTokens.of(context);
-    return Padding(
-      padding: EdgeInsets.symmetric(vertical: 2.h),
-      child: Row(
-        children: <Widget>[
-          SizedBox(
-            width: 44.w,
-            height: 44.w,
-            child: Material(
-              color: t.card,
-              shape: CircleBorder(side: BorderSide(color: t.line)),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: () => Navigator.of(context).maybePop(),
-                child: Icon(Lu.chevronRight, size: 22.w, color: t.ink),
-              ),
-            ),
-          ),
-          SizedBox(width: 12.w),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                Text(title, style: KhatwaText.screenTitle(t.ink)),
-                SizedBox(height: 2.h),
-                Text(
-                  l10n.remindersSubtitle,
-                  style: KhatwaText.screenSub(t.muted),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// A quiet icon-and-text line (the Damascus note, the clamped note, the
-/// permission note).
 class _QuietNote extends StatelessWidget {
   const _QuietNote({required this.icon, required this.text});
 

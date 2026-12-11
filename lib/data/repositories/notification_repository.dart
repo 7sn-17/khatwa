@@ -1,3 +1,4 @@
+import 'package:khatwa/data/models/notification_pref.dart';
 import 'package:khatwa/data/supabase/supabase_service.dart';
 
 /// Registers this device for notifications through the Phase 1.5 RPCs
@@ -7,6 +8,36 @@ import 'package:khatwa/data/supabase/supabase_service.dart';
 /// signed-in user and the Edge Function sends to it. Only the DATA layer talks
 /// to Supabase.
 class NotificationRepository {
+  /// The member's five notification switches, each with its effective value.
+  ///
+  /// The server answers with all five whatever the member has stored, so a
+  /// switch they never touched comes back on. A payload that is not a list is
+  /// treated as a failure rather than as "no switches", because five toggles
+  /// that lie are worse than one honest sentence.
+  Future<List<NotificationPref>> fetchPrefs() async {
+    final data = await SupabaseService.client.rpc<Object?>(
+      'my_notification_prefs',
+    );
+    if (data is! List) {
+      throw const FormatException('unexpected_prefs_payload');
+    }
+    return <NotificationPref>[
+      for (final row in data)
+        NotificationPref.fromJson(
+          (row as Map<Object?, Object?>).cast<String, Object?>(),
+        ),
+    ];
+  }
+
+  /// Turns one switch on or off. Returns the value the server stored.
+  Future<bool> setPref(String kind, bool enabled) async {
+    final data = await SupabaseService.client.rpc<Object?>(
+      'set_notification_pref',
+      params: <String, Object?>{'p_kind': kind, 'p_enabled': enabled},
+    );
+    return data is bool ? data : enabled;
+  }
+
   /// Stores [token] as this device's registration for the caller.
   Future<void> registerDevice(String token) async {
     await SupabaseService.client.rpc<Object?>(

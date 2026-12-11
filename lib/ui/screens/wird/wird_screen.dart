@@ -480,7 +480,9 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
       // when the admin switched encouragement off, the member is told that —
       // not something vague about the network.
       final (title, detail) = switch (error.error) {
-        GroupError.nudgeLimit => (l10n.nudgeLimitReached, null),
+        GroupError.recipientMuted => (l10n.nudgeRecipientMuted, null),
+        GroupError.alreadyNudgedToday => (l10n.nudgeAlreadyToday, null),
+        GroupError.recipientDailyLimit => (l10n.nudgeRecipientDailyLimit, null),
         GroupError.alreadyFinished => (l10n.nudgeAlreadyFinished, null),
         GroupError.encourageOff => (
           l10n.encourageOffInGroup,
@@ -1136,7 +1138,7 @@ class _NotFinishedSheetState extends State<_NotFinishedSheet> {
                     const SizedBox(width: 12),
                     if (members[i].isCurrentUser)
                       const SizedBox.shrink()
-                    else if (members[i].nudgesToday >= 2 ||
+                    else if (members[i].nudgesToday >= 1 ||
                         widget.nudgedOut.contains(members[i].id))
                       Container(
                         padding: const EdgeInsets.symmetric(

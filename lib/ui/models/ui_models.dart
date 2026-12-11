@@ -179,6 +179,7 @@ class UiMember {
     this.isCurrentUser = false,
     this.isAdmin = false,
     this.nudgesToday = 0,
+    this.canNudge = true,
   });
 
   final String id;
@@ -221,6 +222,12 @@ class UiMember {
   /// decides whether «شجّعه» is still open (below 2) or settled as «شجّعته»
   /// (at the 2-a-day limit) — a session memory must never decide that.
   final int nudgesToday;
+
+  /// Whether the recipient is taking encouragement at all (their own
+  /// «التشجيعات» switch, straight from the roster). The button shows it as
+  /// settled before it is tapped, and the tap still answers with the sentence
+  /// that says why.
+  final bool canNudge;
 }
 
 class UiBidder {

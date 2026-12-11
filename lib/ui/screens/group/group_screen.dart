@@ -513,10 +513,11 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
   /// Encourages [member] (PRD §8.4): true when the server accepted it.
   ///
   /// The server owns every rule (no self-nudge, none for a finished member,
-  /// none for a non-member, at most twice a day), so a refusal is shown as one
-  /// clean sentence and the heart only flies once it has answered. Its answer
-  /// also carries how many nudges are still allowed — when none are, the button
-  /// settles on «شجّعته» at once, without waiting for the next roster read.
+  /// none for a non-member, once a day per sender, five a day per recipient,
+  /// and never a member who turned «التشجيعات» off), so a refusal is shown as
+  /// one clean sentence and the heart only flies once it has answered. With one
+  /// a day there is nothing left after an accepted nudge, so the button settles
+  /// on «شجّعته» at once without waiting for the next roster read.
   Future<bool> _encourage(UiMember member) async {
     final l10n = AppLocalizations.of(context);
     try {
@@ -534,7 +535,9 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
       // when the admin switched encouragement off, the member is told that —
       // not something vague about the network.
       final (title, detail) = switch (error.error) {
-        GroupError.nudgeLimit => (l10n.nudgeLimitReached, null),
+        GroupError.recipientMuted => (l10n.nudgeRecipientMuted, null),
+        GroupError.alreadyNudgedToday => (l10n.nudgeAlreadyToday, null),
+        GroupError.recipientDailyLimit => (l10n.nudgeRecipientDailyLimit, null),
         GroupError.alreadyFinished => (l10n.nudgeAlreadyFinished, null),
         GroupError.encourageOff => (
           l10n.encourageOffInGroup,
@@ -973,7 +976,7 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
     final isMe = member.isCurrentUser;
     // The server says how many nudges this member is still owed today; the
     // session echo only covers the one we just spent. Zero left → «شجّعته».
-    final settled = member.nudgesToday >= 2 || _nudgedOut.contains(member.id);
+    final settled = member.nudgesToday >= 1 || _nudgedOut.contains(member.id);
     unawaited(
       showKhatwaModalBottomSheet<void>(
         context: context,
@@ -1976,6 +1979,7 @@ class _EncourageButton extends StatelessWidget {
     required this.icon,
     required this.onPressed,
     this.sent = false,
+    this.muted = false,
   });
 
   final String label;
@@ -1983,14 +1987,22 @@ class _EncourageButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final bool sent;
 
+  /// The recipient is not taking encouragement: drawn quiet, still tappable so
+  /// the server's own sentence can explain why.
+  final bool muted;
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final background = sent
+    // Settled and quiet share the neutral surface: neither is an invitation.
+    final neutral = sent || muted;
+    final background = neutral
         ? (isDark ? KhatwaColors.darkSoft : KhatwaColors.lightSoft)
         : (isDark ? KhatwaColors.goldSoftDark : KhatwaColors.goldSoft);
     final foreground = sent
         ? (isDark ? KhatwaColors.successBright : KhatwaColors.success)
+        : muted
+        ? (isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted)
         : (isDark ? KhatwaColors.goldTextDark : KhatwaColors.goldText);
     return KhatwaPressScale(
       child: Material(
@@ -4689,8 +4701,9 @@ class _MembersTab extends StatelessWidget {
                   member: members[i],
                   encourageOn: encourageOn,
                   encouraged:
-                      members[i].nudgesToday >= 2 ||
+                      members[i].nudgesToday >= 1 ||
                       nudgedOutIds.contains(members[i].id),
+                  canNudge: members[i].canNudge,
                   onTap: () => onMemberTap(members[i]),
                   onEncourage: () => onEncourage(members[i]),
                 ),
@@ -4711,6 +4724,7 @@ class _MemberRow extends StatelessWidget {
     required this.member,
     required this.encourageOn,
     required this.encouraged,
+    required this.canNudge,
     required this.onTap,
     required this.onEncourage,
   });
@@ -4723,6 +4737,11 @@ class _MemberRow extends StatelessWidget {
   /// The server says both daily nudges for this member are spent: the button
   /// settles on «شجّعته» and cannot be pressed.
   final bool encouraged;
+
+  /// The recipient's own «التشجيعات» switch. False draws the button quiet (the
+  /// member is not taking encouragement) while leaving it tappable, because the
+  /// sentence the server answers with is what the member reads.
+  final bool canNudge;
   final VoidCallback onTap;
   final Future<bool> Function() onEncourage;
 
@@ -4950,6 +4969,7 @@ class _MemberRow extends StatelessWidget {
               builder: (buttonContext) => _EncourageButton(
                 label: l10n.encourage,
                 icon: LucideIcons.heart,
+                muted: !canNudge,
                 // The heart only flies when the server accepts the nudge.
                 onPressed: () => unawaited(
                   KhatwaHeart.burst(buttonContext, sent: onEncourage),

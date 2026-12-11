@@ -543,7 +543,13 @@ class GroupRepository {
       return GroupError.tooManyAttempts;
     }
     if (message.contains('cannot_nudge_self')) return GroupError.nudgeSelf;
-    if (message.contains('nudge_limit')) return GroupError.nudgeLimit;
+    if (message.contains('recipient_muted')) return GroupError.recipientMuted;
+    if (message.contains('already_nudged_today')) {
+      return GroupError.alreadyNudgedToday;
+    }
+    if (message.contains('recipient_daily_limit')) {
+      return GroupError.recipientDailyLimit;
+    }
     if (message.contains('already_finished')) return GroupError.alreadyFinished;
     if (message.contains('not_a_member')) return GroupError.notMember;
     if (message.contains('bidding_off')) return GroupError.biddingOff;

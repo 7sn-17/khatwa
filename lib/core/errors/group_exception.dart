@@ -85,8 +85,15 @@ enum GroupError {
   /// your own row, so this is a bug guard rather than a real state.
   nudgeSelf,
 
-  /// The sender already encouraged this member twice today (PRD §8.4).
-  nudgeLimit,
+  /// The member being encouraged turned «التشجيعات» off (Stage C).
+  recipientMuted,
+
+  /// The caller already encouraged this member today (Stage C: once a day).
+  alreadyNudgedToday,
+
+  /// This member has already been encouraged five times today, by everyone
+  /// together (Stage C).
+  recipientDailyLimit,
 
   /// The member has already finished today, so there is nothing to encourage.
   alreadyFinished,

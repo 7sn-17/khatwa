@@ -214,6 +214,7 @@ UiMember uiMember(GroupMemberDay day, {required String? currentUserId}) {
     isAdmin: day.isAdmin,
     finishedAt: day.finishedAt,
     nudgesToday: day.nudgesToday,
+    canNudge: day.canNudge,
   );
 }
 
@@ -475,6 +476,7 @@ UiMember _withBid(UiMember member, GroupBid? bid) {
     isCurrentUser: member.isCurrentUser,
     isAdmin: member.isAdmin,
     nudgesToday: member.nudgesToday,
+    canNudge: member.canNudge,
   );
 }
 
