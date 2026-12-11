@@ -192,9 +192,11 @@ Strict downward dependency: **ui → logic → data**. Do not skip layers.
   call logic providers instead. This lets the whole UI be replaced (Phase 7)
   without touching the backend. `lib/ui/models/` holds the design's presentation
   models (`UiGroup`, `UiMember`, `TodayWirdView`, …) plus the pure mappers that
-  build them from logic/data entities: that is how a screen moves from demo data
-  to real data without its design changing (`placeholder_data.dart` is on its
-  way out, screen by screen — see `tasks.md` Stage B).
+  build them from logic/data entities: that is how a screen shows real data
+  without its design changing. **The demo layer is gone and must not come back:**
+  `lib/ui/placeholder/placeholder_data.dart` and `lib/logic/demo/demo_state.dart`
+  were deleted in the Stage B live-data pass, and no screen may import a
+  placeholder again — bind every value to a real provider (see `tasks.md` Stage B).
 - `lib/logic/` — Riverpod providers/controllers and services. Talks to `data/`.
 - `lib/data/` — `models/`, `repositories/`, and the only `SupabaseClient`
   (`supabase/supabase_service.dart`). Only this layer touches Supabase/Firebase.

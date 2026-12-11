@@ -162,7 +162,9 @@ shares a `now()`, so the successor used to be decided by random UUID order).
 
 ## Not done in this step
 
-- **The screens still read sample data** (`lib/logic/demo/demo_state.dart`);
+- **The screens still read sample data** (`lib/logic/demo/demo_state.dart`) *(that
+  file was deleted in the Stage B live-data pass; every screen now reads a real
+  provider)*;
   the public-groups list, the admin panel and the report screens are wired in
   the phase-end pass, by agreement.
 - **IP-ban enforcement** in an Edge Function (the table and the helper exist).

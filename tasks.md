@@ -112,7 +112,12 @@ releases (the 1.2.0+27 baseline, now 1.2.2+29). Stage B starts below.
 
 ## Stage B: Live-data wiring — from demo data to real data
 
-**Goal:** delete the demo/placeholder layer screen by screen. Every value on every screen must come from a real Riverpod provider / Supabase RPC. The design does not change; only the data source does. The demo data the new screens import today is `lib/ui/placeholder/placeholder_data.dart`; the older `lib/logic/demo/demo_state.dart` is no longer imported by anything and must go too.
+**Goal:** delete the demo/placeholder layer screen by screen. Every value on
+every screen must come from a real Riverpod provider / Supabase RPC. The design
+does not change; only the data source does. **The layer is gone (2026-12-11):**
+`lib/ui/placeholder/placeholder_data.dart` and `lib/logic/demo/demo_state.dart`
+are deleted, and nothing in `lib/` or `test/` references them or their
+symbols. Nothing may reintroduce them (AGENTS.md).
 
 **Status (audited 2026-12-11, before the final pass — read from the code, not assumed).**
 This section was rewritten so every tick matches the code. A box whose own
@@ -125,7 +130,7 @@ each sub-stage.
 | B.1 | ~97% | Login's on-device check (under 10s, the three refusal sentences) — code-real, needs a device |
 | B.2 | ~70% | The member sheet's lifetime points, the nudge "can I today?" server state, and the standalone ranking screen's row data |
 | B.3 | ~75% | The member's own pending join requests + cancel, and the app-admin ban wrappers |
-| B.4 | ~25% | The khatmah archive / heads-up / celebration, the backlog labels, the certificate drawing, and deleting the demo layer |
+| B.4 | ~30% | The khatmah archive / heads-up / celebration, the backlog labels, and the certificate drawing |
 
 Exact remaining items — the same work as the boxes below, ticked as it
 closes. This is the whole of what the final pass must finish:
@@ -167,8 +172,7 @@ closes. This is the whole of what the final pass must finish:
 - [ ] B.4: the khatmah archive UI, the 10-pages-left heads-up, the completion
   celebration, the backlog labels (`due_start_page` / `due_end_page` are not
   mapped in Dart), and the certificate drawing.
-- [ ] The demo layer: `lib/logic/demo/demo_state.dart` (zero importers) and
-  `lib/ui/placeholder/placeholder_data.dart` deleted, with zero references left.
+- [x] The demo layer: both files deleted, with zero references left.
 
 **Order inside this stage matters:** core first (B.1), then bidding/points (B.2), then public groups/reports/bans (B.3), then khatmah/backlog (B.4). The demo
 layer is deleted only after every screen above is bound. Verify each sub-stage on
@@ -635,7 +639,15 @@ a real device before starting the next.
   - [ ] drawn natively in Flutter at 2x/3x, using the app's fonts and tokens;
   - [ ] shares as a real image via `share_plus` and saves to the gallery / files;
   - [ ] not server-generated (free plan); the Arabic text written carefully.
-- [ ] Remove the demo layer entirely: `lib/ui/placeholder/placeholder_data.dart` and `lib/logic/demo/demo_state.dart`. No code may import them.
+- [x] Remove the demo layer entirely: both files are deleted and no code imports
+  them (2026-12-11).
+  > `placeholder_data.dart` had four importers when this stage began
+  > (`app_router`, `statistics`, `mushaf` and `khatwa_widgets` through its
+  > `ui_models` re-export); each was rewired to real providers or a direct
+  > `ui_models` import before the file went, so nothing was deleted out from under
+  > a screen. `demo_state.dart` had none. A repo-wide grep for both paths and for
+  > every symbol they defined returns nothing. AGENTS.md now states that the demo
+  > layer is gone and must not be reintroduced.
 - [ ] Admin settings: every tab real (name, pages, privacy, members, supervision).
   > **Partly done 2026-12-10.** The screen opens with `group_admin_overview` and
   > saves with one `update_group`; the cap is 2–10 with the reason-required
@@ -853,8 +865,7 @@ PRD Appendix B: share a page as an image, share an ayah as image/text, copy an a
 | `AGENTS.md` | Architecture and hard constraints (read it first) |
 | `docs/OTA.md`, `docs/RELEASING.md`, `docs/SETUP.md` | Update flow, release flow, setup |
 | `docs/free-plan-exit-plan.md` | Free-plan limits and exit plan |
-| `lib/ui/placeholder/placeholder_data.dart` | The demo data the new screens import — delete screen by screen |
-| `lib/logic/demo/demo_state.dart` | Older demo module, no longer imported — delete |
+| `lib/ui/models/` | The design's presentation models and the pure mappers that build them from real entities |
 | `lib/features/updates/` | APK updater + OTA patches |
 | `supabase/migrations/` | 23 migrations, all applied to live Supabase |
 | `supabase/tests/` | 11 SQL test suites |

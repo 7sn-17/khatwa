@@ -119,7 +119,8 @@ Two real bugs were caught by the suite and fixed:
 
 ## Not done in this step
 
-- **The screens still read sample data** (`lib/logic/demo/demo_state.dart`).
+- **The screens still read sample data** (`lib/logic/demo/demo_state.dart`). *(That file was deleted in the Stage B
+  live-data pass; every screen now reads a real provider.)*
   Wiring اليوم / الترتيب / صفحة المجموعة to these RPCs happens at the end of the
   backend phase, per the agreed order.
 - ~~Notification texts~~ — done: `send-notifications` has a `case` for each of the
