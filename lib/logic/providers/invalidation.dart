@@ -8,15 +8,18 @@ import 'package:khatwa/logic/providers/points_provider.dart';
 import 'package:khatwa/logic/providers/profile_controller.dart';
 import 'package:khatwa/logic/providers/profile_provider.dart';
 import 'package:khatwa/logic/providers/wird_provider.dart';
-import 'package:riverpod/riverpod.dart';
 
-/// The `invalidate` of a `Ref` **or** a `WidgetRef`.
+/// The `invalidate` of a `Ref` **or** a `WidgetRef`, taken as the tear-off
+/// `ref.invalidate` — the one call shape the two share.
 ///
-/// Both have exactly this signature, so a caller passes the tear-off —
-/// `KhatwaInvalidation.afterPoints(ref.invalidate, groupId: g)` — and the same
-/// helper serves a provider and a screen. (They are different types in
-/// Riverpod: a helper typed on `Ref` cannot be handed a `WidgetRef`.)
-typedef Invalidate = void Function(ProviderOrFamily provider);
+/// Deliberately `dynamic`: the parameter type both `invalidate` methods take
+/// (`ProviderOrFamily`) is not exported by the public riverpod libraries, so
+/// there is no name to write a shared signature with, and a helper typed on
+/// `Ref` cannot accept a screen's `WidgetRef` at all. Everything below calls
+/// it exactly the way both refs do.
+///
+/// ignore: avoid_dynamic_calls
+typedef Invalidate = dynamic;
 
 /// Every `invalidate` the app needs after a write, in one place.
 ///
@@ -54,28 +57,34 @@ abstract final class KhatwaInvalidation {
   /// shell's «أنهوا» counters. Pass `includeWird: false` from inside
   /// `TodayWird` itself, which has just put the server's own row into its state
   /// and does not need a refetch of what it is holding.
+  /// The one dynamic call in this file (see [Invalidate]).
+  // ignore: avoid_dynamic_calls
+  static void _inv(Invalidate invalidate, Object provider) =>
+      // ignore: avoid_dynamic_calls
+      invalidate(provider);
+
   static void afterPoints(
     Invalidate invalidate, {
     String? groupId,
     bool includeWird = true,
   }) {
-    invalidate(myTotalsProvider);
-    invalidate(myStatsProvider);
-    invalidate(myFreezeProvider);
-    invalidate(completedKhatmahsProvider);
+    _inv(invalidate, myTotalsProvider);
+    _inv(invalidate, myStatsProvider);
+    _inv(invalidate, myFreezeProvider);
+    _inv(invalidate, completedKhatmahsProvider);
     // Both app-wide boards, and the member's own line on them — placement is by
     // period points, so a single wird moves them.
-    invalidate(globalLeaderboardProvider);
-    invalidate(myGlobalRankProvider);
+    _inv(invalidate, globalLeaderboardProvider);
+    _inv(invalidate, myGlobalRankProvider);
     // The profile row carries `total_points_lifetime` itself.
-    invalidate(profileControllerProvider);
+    _inv(invalidate, profileControllerProvider);
     if (groupId == null) return;
-    invalidate(groupBidsProvider(groupId));
-    invalidate(groupLeaderboardProvider);
-    invalidate(groupDayProvider(groupId));
-    invalidate(weekSummaryProvider(groupId));
-    invalidate(groupsTodayProvider);
-    invalidate(groupProvider(groupId));
+    _inv(invalidate, groupBidsProvider(groupId));
+    _inv(invalidate, groupLeaderboardProvider);
+    _inv(invalidate, groupDayProvider(groupId));
+    _inv(invalidate, weekSummaryProvider(groupId));
+    _inv(invalidate, groupsTodayProvider);
+    _inv(invalidate, groupProvider(groupId));
     if (includeWird) invalidate(todayWirdProvider(groupId));
   }
 
@@ -87,24 +96,24 @@ abstract final class KhatwaInvalidation {
   /// their own copy of the name and picture, read from the server. One edit has
   /// to reach all of them at once — never a restart.
   static void afterIdentity(Invalidate invalidate, String userId) {
-    invalidate(profileProvider(userId));
-    invalidate(groupDayProvider);
-    invalidate(groupLeaderboardProvider);
-    invalidate(groupLogProvider);
-    invalidate(groupBidsProvider);
-    invalidate(groupsTodayProvider);
-    invalidate(globalLeaderboardProvider);
-    invalidate(myGlobalRankProvider);
-    invalidate(khatmahsProvider);
-    invalidate(myNotificationsProvider);
+    _inv(invalidate, profileProvider(userId));
+    _inv(invalidate, groupDayProvider);
+    _inv(invalidate, groupLeaderboardProvider);
+    _inv(invalidate, groupLogProvider);
+    _inv(invalidate, groupBidsProvider);
+    _inv(invalidate, groupsTodayProvider);
+    _inv(invalidate, globalLeaderboardProvider);
+    _inv(invalidate, myGlobalRankProvider);
+    _inv(invalidate, khatmahsProvider);
+    _inv(invalidate, myNotificationsProvider);
     // The group admins' own surfaces: the roster, the join-request rows (they
     // carry the requester's name and photo) and the reports (reporter and
     // reported).
-    invalidate(adminMembersProvider);
-    invalidate(adminJoinRequestsProvider);
-    invalidate(adminReportsProvider);
+    _inv(invalidate, adminMembersProvider);
+    _inv(invalidate, adminJoinRequestsProvider);
+    _inv(invalidate, adminReportsProvider);
     // The app-admin user list, which names members too.
-    invalidate(appAdminUsersProvider);
+    _inv(invalidate, appAdminUsersProvider);
   }
 
   /// After a group's own row changed: its name, picture, colour, page count,
@@ -114,28 +123,28 @@ abstract final class KhatwaInvalidation {
   /// tab, the group pill and `currentGroupProvider` read, so leaving it out is
   /// what made a renamed group show its old name until a restart.
   static void afterGroup(Invalidate invalidate, String groupId) {
-    invalidate(myGroupsProvider);
-    invalidate(groupProvider(groupId));
-    invalidate(publicGroupsProvider);
-    invalidate(groupsTodayProvider);
-    invalidate(groupDayProvider(groupId));
-    invalidate(groupLeaderboardProvider);
-    invalidate(todayWirdProvider(groupId));
-    invalidate(weekSummaryProvider(groupId));
-    invalidate(khatmahsProvider(groupId));
-    invalidate(groupLogProvider(groupId));
-    invalidate(adminOverviewProvider(groupId));
-    invalidate(adminMembersProvider(groupId));
-    invalidate(appAdminGroupsProvider);
-    invalidate(appAdminGroupMembersProvider(groupId));
+    _inv(invalidate, myGroupsProvider);
+    _inv(invalidate, groupProvider(groupId));
+    _inv(invalidate, publicGroupsProvider);
+    _inv(invalidate, groupsTodayProvider);
+    _inv(invalidate, groupDayProvider(groupId));
+    _inv(invalidate, groupLeaderboardProvider);
+    _inv(invalidate, todayWirdProvider(groupId));
+    _inv(invalidate, weekSummaryProvider(groupId));
+    _inv(invalidate, khatmahsProvider(groupId));
+    _inv(invalidate, groupLogProvider(groupId));
+    _inv(invalidate, adminOverviewProvider(groupId));
+    _inv(invalidate, adminMembersProvider(groupId));
+    _inv(invalidate, appAdminGroupsProvider);
+    _inv(invalidate, appAdminGroupMembersProvider(groupId));
   }
 
   /// After the caller joined, created, left or deleted a group.
   static void afterMembership(Invalidate invalidate, {String? groupId}) {
-    invalidate(myGroupsProvider);
-    invalidate(myJoinRequestsProvider);
-    invalidate(publicGroupsProvider);
-    invalidate(groupsTodayProvider);
+    _inv(invalidate, myGroupsProvider);
+    _inv(invalidate, myJoinRequestsProvider);
+    _inv(invalidate, publicGroupsProvider);
+    _inv(invalidate, groupsTodayProvider);
     if (groupId != null) afterGroup(invalidate, groupId);
   }
 
@@ -145,37 +154,37 @@ abstract final class KhatwaInvalidation {
   /// The dashboard reads one `admin_stats` row plus the paged lists, so both
   /// have to be re-read — the counters move on the server, never on the phone.
   static void afterAdminDecision(Invalidate invalidate, {String? groupId}) {
-    invalidate(appAdminStatsProvider);
-    invalidate(appAdminPendingCountProvider);
-    invalidate(appAdminGroupsProvider);
-    invalidate(appAdminUsersProvider);
-    invalidate(appAdminRequestsProvider);
+    _inv(invalidate, appAdminStatsProvider);
+    _inv(invalidate, appAdminPendingCountProvider);
+    _inv(invalidate, appAdminGroupsProvider);
+    _inv(invalidate, appAdminUsersProvider);
+    _inv(invalidate, appAdminRequestsProvider);
     if (groupId == null) return;
-    invalidate(appAdminGroupMembersProvider(groupId));
-    invalidate(groupProvider(groupId));
-    invalidate(myGroupsProvider);
+    _inv(invalidate, appAdminGroupMembersProvider(groupId));
+    _inv(invalidate, groupProvider(groupId));
+    _inv(invalidate, myGroupsProvider);
   }
 
   /// After the member's notification preferences changed.
   static void afterNotificationPrefs(Invalidate invalidate) =>
-      invalidate(notificationPrefsProvider);
+      _inv(invalidate, notificationPrefsProvider);
 
   /// Signs out: drops the whole server-backed cache, so the next account can
   /// never be shown the previous one's data.
   static void afterSignOut(Invalidate invalidate) {
-    invalidate(myGroupsProvider);
-    invalidate(groupsTodayProvider);
-    invalidate(myTotalsProvider);
-    invalidate(myStatsProvider);
-    invalidate(myFreezeProvider);
-    invalidate(myNotificationsProvider);
-    invalidate(unreadNotificationsProvider);
-    invalidate(popupAnnouncementsProvider);
-    invalidate(globalLeaderboardProvider);
-    invalidate(myGlobalRankProvider);
-    invalidate(completedKhatmahsProvider);
-    invalidate(appAdminStatsProvider);
-    invalidate(appAdminUsersProvider);
-    invalidate(appAdminGroupsProvider);
+    _inv(invalidate, myGroupsProvider);
+    _inv(invalidate, groupsTodayProvider);
+    _inv(invalidate, myTotalsProvider);
+    _inv(invalidate, myStatsProvider);
+    _inv(invalidate, myFreezeProvider);
+    _inv(invalidate, myNotificationsProvider);
+    _inv(invalidate, unreadNotificationsProvider);
+    _inv(invalidate, popupAnnouncementsProvider);
+    _inv(invalidate, globalLeaderboardProvider);
+    _inv(invalidate, myGlobalRankProvider);
+    _inv(invalidate, completedKhatmahsProvider);
+    _inv(invalidate, appAdminStatsProvider);
+    _inv(invalidate, appAdminUsersProvider);
+    _inv(invalidate, appAdminGroupsProvider);
   }
 }

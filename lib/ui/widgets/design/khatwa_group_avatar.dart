@@ -44,7 +44,7 @@ class KhatwaGroupAvatar extends StatelessWidget {
   final double radius;
 
   /// Glyph size; defaults to two thirds of [size].
-  final double iconSize;
+  final double? iconSize;
 
   /// An optional outline drawn over the whole square (the group header's tile
   /// wears a light one).
