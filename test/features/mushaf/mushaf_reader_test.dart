@@ -35,13 +35,24 @@ void main() {
   http.Client silentClient() =>
       MockClient((_) => Completer<http.Response>().future);
 
-  Widget reader() => ProviderScope(
-    overrides: [
-      sharedPreferencesProvider.overrideWithValue(preferences),
-      mushafPagesDirectoryProvider.overrideWithValue(directory),
-      mushafHttpClientProvider.overrideWithValue(silentClient()),
-    ],
-    child: const MaterialApp(
+  /// The three device-local dependencies the reader reads, overridden the way
+  /// the other tests do it: one container, disposed with the test.
+  ProviderContainer container() {
+    final container = ProviderContainer(
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(preferences),
+        mushafPagesDirectoryProvider.overrideWithValue(directory),
+        mushafHttpClientProvider.overrideWithValue(silentClient()),
+      ],
+    );
+    addTearDown(container.dispose);
+    return container;
+  }
+
+  Widget reader({ThemeData? theme}) => UncontrolledProviderScope(
+    container: container(),
+    child: MaterialApp(
+      theme: theme,
       // The Arabic locale on purpose: the pager must obey the reading
       // direction, never the locale.
       locale: const Locale('ar'),
@@ -115,21 +126,7 @@ void main() {
   testWidgets('the reader adds nothing on the page and follows the app mode', (
     tester,
   ) async {
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          sharedPreferencesProvider.overrideWithValue(preferences),
-          mushafPagesDirectoryProvider.overrideWithValue(directory),
-          mushafHttpClientProvider.overrideWithValue(silentClient()),
-        ],
-        child: MaterialApp(
-          theme: ThemeData.dark(),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: const MushafReaderScreen(initialPage: 1),
-        ),
-      ),
-    );
+    await tester.pumpWidget(reader(theme: ThemeData.dark()));
     await tester.pump();
 
     // The overlay names the page; the page itself carries no app text.

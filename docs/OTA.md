@@ -406,7 +406,10 @@ answer here.
    file differ, byte for byte.
 5. The asset **set** is unchanged — a patch can add or change assets, never
    remove them. (Taking the dev mushaf fonts from 10 pages down to 5 removes
-   five assets, so that change needs a new host.)
+   five assets, so that change needs a new host. **This is exactly why Stage E
+   shipped as `1.3.0+33` and not as a patch**: it deleted the last of the QCF
+   fonts outright, so the asset set shrank. A stage that only *removes* build
+   inputs still needs a host unless it keeps the asset list identical.)
 6. A baseline exists for that `versionCode` on the `patches` release.
 
 If the installed build cannot be fixed, the documented remedy is a new host:

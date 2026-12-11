@@ -26,7 +26,7 @@ document how to obtain it.
 Prereqs: Flutter `3.50.1` (stable), Android SDK, Java 17.
 
 ```bash
-./tool/bootstrap.sh   # android/, brand assets, mushaf fonts, .env, pub get
+./tool/bootstrap.sh   # android/, brand assets, .env, pub get
 dart run build_runner build --delete-conflicting-outputs   # codegen
 flutter run
 ```

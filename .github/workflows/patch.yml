@@ -69,7 +69,6 @@ jobs:
           test -n "${ENV_FILE:-}" || { echo "::error::ENV_FILE secret is missing."; exit 1; }
           printf '%s\n' "$ENV_FILE" | tr -d '\r' > .env
 
-
       - name: Resolve dependencies
         run: flutter pub get --enforce-lockfile
 

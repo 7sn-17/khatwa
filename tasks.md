@@ -1236,6 +1236,12 @@ everyone on one channel.
   an offline uncached page, and cache survival across a restart and an APK
   update. The checklist is in `docs/mushaf-reader.md` (§Device checks).
 
+**Channel:** shipped as **`1.3.0+33`**, a new APK — not a patch. The stage is
+Dart-only, so `patch.yml` was the first choice, but it *removes* the last QCF
+assets, and a patch can never remove an asset from the installed host
+(`docs/OTA.md` → *Keeping OTA healthy*, rule 5). The release job's own health
+check reports whether `1.3.0+33` can take patches from here on.
+
 ---
 
 ## Stage F: OTA, release and launch
