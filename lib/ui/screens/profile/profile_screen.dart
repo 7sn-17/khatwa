@@ -1007,19 +1007,13 @@ class _SpinState extends State<_Spin> with SingleTickerProviderStateMixin {
 
 /// Small muted section label — the HTML `.set-label`.
 class _SectionLabel extends StatelessWidget {
-  const _SectionLabel({required this.label, this.hint});
+  const _SectionLabel({required this.label});
 
   final String label;
-
-  /// One quiet line under the label, when the section needs one (the
-  /// notification switches explain themselves here, where they used to do it
-  /// on their own screen).
-  final String? hint;
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final hintText = hint;
     return Padding(
       padding: const EdgeInsets.fromLTRB(4, 18, 4, 7),
       child: Column(
@@ -1035,19 +1029,6 @@ class _SectionLabel extends StatelessWidget {
               fontFamily: AppTheme.fontFamily,
             ),
           ),
-          if (hintText != null) ...<Widget>[
-            const SizedBox(height: 2),
-            Text(
-              hintText,
-              style: TextStyle(
-                fontSize: 13,
-                color: isDark
-                    ? KhatwaColors.darkMuted
-                    : KhatwaColors.lightMuted,
-                fontFamily: AppTheme.fontFamily,
-              ),
-            ),
-          ],
         ],
       ),
     );

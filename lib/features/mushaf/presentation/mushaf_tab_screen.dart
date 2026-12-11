@@ -2037,7 +2037,7 @@ class _BookmarkRow extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             child: Row(
               children: <Widget>[
-                Icon(Lu.bookMarked, size: 18, color: KhatwaColors.gold),
+                const Icon(Lu.bookMarked, size: 18, color: KhatwaColors.gold),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -2124,13 +2124,6 @@ Color _emeraldFor(BuildContext context) =>
 int _juzOfPage(int page) => mushafJuzOfPage(page);
 
 int _surahForPage(int page) => mushafSurahOfPage(page);
-
-/// Surah title ("سورة" + name) for a mushaf page: the surah-name
-/// prefix + the surah that page belongs to.
-String _surahNameForPage(AppLocalizations l10n, int page) {
-  final name = mushafSurahNames(l10n)[mushafSurahOfPage(page) - 1];
-  return '${l10n.surahNamePrefix} $name';
-}
 
 /// Madani surahs (standard revelation-type list used by the
 /// mushaf apps; the rest are Makki). Verify against the real

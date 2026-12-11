@@ -1,4 +1,3 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khatwa/logic/providers/admin_provider.dart';
 import 'package:khatwa/logic/providers/app_admin_provider.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
@@ -49,6 +48,16 @@ typedef Invalidate = dynamic;
 /// the controllers call these helpers). Dart resolves that at compile time and
 /// there is no load-time cycle: nothing here is initialised at the top level.
 abstract final class KhatwaInvalidation {
+  /// Calls the caller's `invalidate` tear-off, which is dynamic for the reason
+  /// set out above the typedef. One adapter keeps the rest of the file ordinary
+  /// typed code, and both refs accept exactly the one provider argument below.
+  static void _inv(Invalidate invalidate, Object provider) {
+    // `Ref` and `WidgetRef` share no exported parameter type for `invalidate`,
+    // so this one call has to be dynamic by necessity.
+    // ignore: avoid_dynamic_calls
+    invalidate(provider);
+  }
+
   /// After anything that changes the member's own points, pages or streak.
   ///
   /// [groupId] adds the per-group surfaces: the bidders row, the group's
@@ -56,12 +65,6 @@ abstract final class KhatwaInvalidation {
   /// shell's «أنهوا» counters. Pass `includeWird: false` from inside
   /// `TodayWird` itself, which has just put the server's own row into its state
   /// and does not need a refetch of what it is holding.
-  /// The one dynamic call in this file (see [Invalidate]).
-  // ignore: avoid_dynamic_calls
-  static void _inv(Invalidate invalidate, Object provider) =>
-      // ignore: avoid_dynamic_calls
-      invalidate(provider);
-
   static void afterPoints(
     Invalidate invalidate, {
     String? groupId,
@@ -84,7 +87,7 @@ abstract final class KhatwaInvalidation {
     _inv(invalidate, weekSummaryProvider(groupId));
     _inv(invalidate, groupsTodayProvider);
     _inv(invalidate, groupProvider(groupId));
-    if (includeWird) invalidate(todayWirdProvider(groupId));
+    if (includeWird) _inv(invalidate, todayWirdProvider(groupId));
   }
 
   /// After the member's own name or photo changed.

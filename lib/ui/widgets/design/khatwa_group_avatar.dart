@@ -123,11 +123,7 @@ class KhatwaGroupAvatar extends StatelessWidget {
         ],
       ),
     );
-    final clipped = ClipRRect(
-      clipBehavior: Clip.antiAlias,
-      borderRadius: radiusValue,
-      child: tile,
-    );
+    final clipped = ClipRRect(borderRadius: radiusValue, child: tile);
     final withBorder = border == null
         ? clipped
         : DecoratedBox(
