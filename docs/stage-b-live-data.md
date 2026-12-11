@@ -95,8 +95,9 @@ new columns ride a row that was already travelling.
 
 ## Verification
 
-Live, against the project, all green together (**366 checks, 0 failing**, 23
-suites): `stage_b1_group_day_view` 11, `stage_b1_my_stats` 12,
+Live, against the project, all green together (**366 checks, 0 failing**). The
+repo holds 25 suites; the 23 below are the ones a plain `execute_sql` run covers
+(the other two need a scratch/restore database of their own): `stage_b1_group_day_view` 11, `stage_b1_my_stats` 12,
 `stage_b1_group_identity` 11, `stage_b2_bids` 19, `stage_b2_my_totals` 5,
 `stage_b_group_streak` 10, `stage_b_public_groups` 15,
 `stage_b_group_feature_switches` 8, `stage_b_group_log` 13,
