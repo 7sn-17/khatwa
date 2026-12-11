@@ -41,11 +41,11 @@ const String _kOnboardingSeenKey = 'onboarding_seen';
 /// it) plus the first-launch onboarding screens, the login screen and the
 /// immersive mushaf reader.
 ///
-/// A provider rather than a top-level `final`, because [redirect] has to ask
+/// A provider rather than a top-level `final`, because `redirect` has to ask
 /// two questions — is anyone signed in, and have the first-run screens been
 /// seen — and those live behind `ref`. The router itself is built **once**
 /// (`keepAlive`) and never rebuilt on an auth event: a new [GoRouter] would
-/// throw away the member's place in the app. [refreshListenable] wakes the
+/// throw away the member's place in the app. `refreshListenable` wakes the
 /// redirect instead.
 @Riverpod(keepAlive: true)
 GoRouter appRouter(Ref ref) {
@@ -104,7 +104,7 @@ String? _redirect(Ref ref, GoRouterState state) {
   return '/login';
 }
 
-/// Asks the router to re-run [redirect] whenever the sign-in state changes.
+/// Asks the router to re-run `redirect` whenever the sign-in state changes.
 ///
 /// That is what makes a sign-out leave the app's screens at once, and a
 /// successful sign-in let the member straight in — without any screen deciding
@@ -117,7 +117,7 @@ class _AuthRefresh extends ChangeNotifier {
 
 /// The onboarding route: three animated screens.
 ///
-/// *Whether* they are shown is [redirect]'s decision, not this route's; all
+/// *Whether* they are shown is `redirect`'s decision, not this route's; all
 /// this owns is the flag that records they were seen. «تخطّي» and the last
 /// screen's «ابدأ رحلتك» both call [OnboardingScreen.onDone], which is
 /// `_finish` — it writes the flag first, so a launch that dies right after
@@ -146,7 +146,7 @@ class _OnboardingRouteState extends ConsumerState<_OnboardingRoute> {
 /// Google sign-in flow.
 ///
 /// Nothing here navigates: a successful sign-in changes the session, the router
-/// refreshes and its [redirect] moves the member home. All this route owns is
+/// refreshes and its `redirect` moves the member home. All this route owns is
 /// the button's own state — waiting, or one clean sentence.
 class _LoginRoute extends ConsumerStatefulWidget {
   const _LoginRoute();

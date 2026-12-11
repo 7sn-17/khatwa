@@ -327,7 +327,7 @@ class _LoginScreenState extends State<LoginScreen>
                     ? t / 0.2
                     : t < 0.45
                     ? 1 - (t - 0.2) / 0.25 * 0.5
-                    : math.max(0, 0.5 - (t - 0.45) / 0.3 * 0.5);
+                    : math.max<double>(0, 0.5 - (t - 0.45) / 0.3 * 0.5);
                 return Padding(
                   padding: EdgeInsets.symmetric(horizontal: 5.w),
                   child: Transform.scale(
@@ -683,7 +683,10 @@ class _AmbientPainter extends CustomPainter {
       );
     final starPaint = Paint()..color = KhatwaColors.goldTextDark;
     for (final s in _stars) {
-      final tw = math.max(0, math.sin((progress * 6 + s.phase) * 2 * math.pi));
+      final tw = math.max<double>(
+        0,
+        math.sin((progress * 6 + s.phase) * 2 * math.pi),
+      );
       starPaint.color = KhatwaColors.goldTextDark.withValues(alpha: tw * 0.85);
       canvas.drawCircle(
         Offset(s.x * size.width, s.y * size.height),
