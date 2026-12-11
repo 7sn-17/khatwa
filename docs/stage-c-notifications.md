@@ -114,3 +114,9 @@ Gradle refuses, the fix is either raising `compileSdk` in
 receivers and core-library desugaring were added) or pinning an older plugin.
 Recorded in `docs/SETUP.md` too, so the first release does not have to rediscover
 it.
+
+**That release must come before any further patch.** Adding a plugin with Android
+code is a native change, so a patch against the previous host is refused with
+`PATCH_NATIVE_CHANGE` — expected, and covered by the fourth rule in
+`docs/OTA.md` → *Keeping OTA healthy*. Ship the release, confirm the health check
+says **OTA health: OK**, and patching works again from that host onwards.

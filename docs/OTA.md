@@ -355,6 +355,14 @@ every release.
 3. **Never pass a strategy to `patch`.** The release builds the host with
    `build --strategy so`; `patch` has no `--strategy` option and always follows
    the baseline.
+4. **A new native plugin needs a release before patches work again.** Adding a
+   plugin that ships Android code — as Stage C did with
+   `flutter_local_notifications` (plus its manifest permissions, receivers and
+   core-library desugaring in `tool/patch_android_release.py`) — changes the
+   native side, so a patch against the **previous** host is refused with
+   `PATCH_NATIVE_CHANGE`. That is expected, not a fault: ship the next release
+   (which rebuilds the baseline and runs the health check), and patching works
+   again from that host onwards. Do not try to hot-fix a native change.
 
 ### The release health check
 
