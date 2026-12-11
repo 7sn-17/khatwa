@@ -99,6 +99,11 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
   }
 
+  /// Lets the overlay's auto-hide timer fire before the test ends, so nothing
+  /// is left pending once the assertions are done.
+  Future<void> settleOverlay(WidgetTester tester) =>
+      tester.pump(const Duration(seconds: 5));
+
   for (final direction in ReadingDirection.values) {
     testWidgets('${direction.storageKey}: the specified swipe turns the page', (
       tester,
@@ -131,6 +136,8 @@ void main() {
       await tester.drag(find.byType(PageView), -forward);
       await settleTurn(tester);
       expect(currentPage(tester), 1);
+
+      await settleOverlay(tester);
     });
   }
 
@@ -147,6 +154,8 @@ void main() {
     await tester.drag(find.byType(PageView), const Offset(320, 0));
     await settleTurn(tester);
     expect(currentPage(tester), 2);
+
+    await settleOverlay(tester);
   });
 
   testWidgets('the reader adds nothing on the page and follows the app mode', (
@@ -160,5 +169,7 @@ void main() {
     expect(find.byType(PageView), findsOneWidget);
     // Night mode is a render filter, not a second image.
     expect(find.byType(ColorFiltered), findsWidgets);
+
+    await settleOverlay(tester);
   });
 }
