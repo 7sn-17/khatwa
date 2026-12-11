@@ -12,12 +12,14 @@
 --     real switch — true by default, false once they turn «التشجيعات» off;
 --   * `enqueue_wird_notifications` tells only members who still owe the day:
 --     a member who already finished gets no wird row;
---   * a late dispatcher catch-up (the run that was missed at 06:00) leaves no
---     pending wird row for a member who finished, while the member who has not
---     still has theirs — the prune-after-enqueue plus the enqueue's own status
---     filter;
---   * the second prune still marks a pending row skipped if the member
---     finishes between two runs.
+--   * the prune the dispatcher runs marks a pending wird row skipped once its
+--     member finishes, and the dispatcher's own source shows the second prune
+--     sitting **after** the enqueues — the two halves of the late-catch-up fix.
+--
+-- The dispatcher itself is deliberately **not** run here: it distributes the
+-- day and enqueues for every real group, which must never happen outside the
+-- 06:00 job. Its structure is asserted from `pg_proc` instead, the same way
+-- `stage_c_notification_enforcement.sql` asserts its predicates.
 
 create temp table t_check (
   n serial primary key,
@@ -37,6 +39,8 @@ declare
   b public.bids;
   cnt int;
   cn boolean;
+  ok_struct boolean;
+  ok_filter boolean;
   msg text;
   late timestamptz := ((current_date + time '09:00') at time zone 'Asia/Damascus');
 begin
@@ -175,41 +179,49 @@ begin
           cnt = 1, 'rows=' || cnt);
 
   -- -----------------------------------------------------------------------
-  -- 4. A late dispatcher catch-up never hands a finisher "your wird is ready"
+  -- 4. The two halves of the late-catch-up fix
   -- -----------------------------------------------------------------------
-  delete from public.notifications_log where group_id = g;
-  delete from public.job_state where job = 'wird_notifications';
-  perform public.dispatch_notifications(late);
-
-  select count(*) into cnt from public.notifications_log
-  where group_id = g and type = 'wird' and user_id = ua;
-  insert into t_check (name, ok, detail)
-  values ('a 09:00 catch-up queues nothing for the member who finished',
-          cnt = 0, 'rows=' || cnt);
-
-  select count(*) into cnt from public.notifications_log
-  where group_id = g and type = 'wird' and user_id = ub;
-  insert into t_check (name, ok, detail)
-  values ('the same catch-up still queues the member who has not',
-          cnt = 1, 'rows=' || cnt);
-
-  -- The second prune: a row that already existed when it was queued, whose
-  -- member then finishes, is marked skipped rather than delivered.
+  -- Behaviour: a pending wird row whose member finishes is marked skipped by
+  -- the prune the dispatcher runs.
   delete from public.notifications_log where group_id = g;
   insert into public.notifications_log
     (user_id, group_id, type, dedupe_key, day, data)
   values (ub, g, 'wird', 'b34-stale-wird', today,
           jsonb_build_object('start_page', 1, 'end_page', 3));
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', ub, 'role', 'authenticated')::text, true);
   perform public.complete_wird(a_b, 'b34-finished-key-bbbbbbbb');
-  delete from public.job_state where job = 'wird_notifications';
-  delete from public.job_state where job = 'distribute';
-  perform public.dispatch_notifications(late);
+  perform public.prune_notifications(late);
 
   select n.status into msg from public.notifications_log n
   where n.dedupe_key = 'b34-stale-wird';
   insert into t_check (name, ok, detail)
-  values ('a stale wird row for a now-finished member is marked skipped',
+  values ('the prune marks a stale wird row skipped once the member finishes',
           msg = 'skipped', 'status=' || coalesce(msg, 'null'));
+
+  -- Structure: the dispatcher prunes a *second* time, after the enqueues, and
+  -- the wordt enqueue only looks at assignments that are still pending. (The
+  -- dispatcher itself is deliberately not run here: it distributes the day and
+  -- enqueues for every real group, which must not happen outside the 06:00
+  -- job.)
+  select (select count(*) from regexp_matches(d.prosrc, 'prune_notifications', 'g')) >= 2
+     and regexp_instr(d.prosrc, 'prune_notifications', 1, 2)
+         > strpos(d.prosrc, 'enqueue_wird_notifications')
+    into ok_struct
+  from pg_proc d
+  join pg_namespace ns on ns.oid = d.pronamespace
+  where ns.nspname = 'public' and d.proname = 'dispatch_notifications';
+  insert into t_check (name, ok, detail)
+  values ('the dispatcher prunes after it enqueues, not only before',
+          coalesce(ok_struct, false), 'source check');
+
+  select d.prosrc like '%a.status = ''pending''%' into ok_filter
+  from pg_proc d
+  join pg_namespace ns on ns.oid = d.pronamespace
+  where ns.nspname = 'public' and d.proname = 'enqueue_wird_notifications';
+  insert into t_check (name, ok, detail)
+  values ('the wordt enqueue only reaches assignments still pending',
+          coalesce(ok_filter, false), 'source check');
 
   -- -----------------------------------------------------------------------
   -- Clean up
@@ -219,8 +231,6 @@ begin
   delete from public.group_members where group_id = g;
   delete from public.groups where id = g;
   delete from auth.users where id in (ua, ub);
-  delete from public.job_state
-   where job in ('wird_notifications', 'distribute', 'notifications');
   perform public.refresh_admin_stats();
 end;
 $test$;
