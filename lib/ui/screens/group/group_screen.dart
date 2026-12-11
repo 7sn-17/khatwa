@@ -1270,7 +1270,7 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
         builder: (_) => _ReadOnlyProfileSheet(
           entry: entry,
           groupName: widget.group.name,
-          roleLabel: _roleLabel(l10n, entry.role),
+          roleLabel: _roleLabel(l10n, entry.member.role),
         ),
       ),
     );

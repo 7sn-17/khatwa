@@ -1486,7 +1486,7 @@
     }
   },
   "adminNqlAshrafAlmjmwaa": "نقل ملكية المجموعة",
-  "adminAkhtrAladwAldhySysbh": "اختر العضو الذي سيصبح مالك المجموعة بدلاً منك، وسيصبح هو المسؤول عن «{groupName}»",
+  "adminAkhtrAladwAldhySysbh": "اختر العضو الذي سيصبح مالك المجموعة بدلاً منك…",
   "adminTextLaAadaAkhrwnFy": "لا أعضاء آخرون في المجموعة بعد.",
   "adminTitleNqlAlashrafAla": "نقل الملكية إلى {picked}؟",
   "@adminTitleNqlAlashrafAla": {
