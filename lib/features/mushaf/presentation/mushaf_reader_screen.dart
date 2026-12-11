@@ -96,7 +96,12 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
     // it is what keeps a long reading session flat in memory.
     PaintingBinding.instance.imageCache.maximumSizeBytes = 64 << 20;
     _warm(_page);
-    unawaited(_remember(_page));
+    // The position is written once the first frame is done: Riverpod refuses a
+    // provider write inside a widget life cycle, and an open is not a reason to
+    // break the app in debug.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_remember(_page));
+    });
     _scheduleHide();
   }
 
