@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khatwa/core/models/push_message.dart';
 import 'package:khatwa/core/router/app_router.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
-import 'package:khatwa/logic/providers/open_group_wird_provider.dart';
+import 'package:khatwa/logic/providers/open_today_provider.dart';
 import 'package:khatwa/logic/providers/push_provider.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -53,15 +53,15 @@ class _PushNotificationsState extends ConsumerState<PushNotifications> {
   }
 
   void _open(PushMessage message) {
-    final groupId = message.groupId;
-    if (groupId == null) return;
-    // A tapped notification asks for that group's wird. The wird is a tab
-    // *inside* the shell and the shown group is state there, so the request is
-    // handed to [openGroupWirdProvider] for the shell to consume — a path like
+    // A tap always takes the member into the app: that group's wird when the
+    // notification names a group, and the Today screen when it does not (a
+    // personal milestone, the weekly summary). The wird is a tab *inside* the
+    // shell and the shown group is state there, so the request is handed to
+    // [openTodayProvider] for the shell to consume — a path like
     // `/groups/<id>/wird` would have nothing to render. The router is only
     // asked to put the member at the shell; signed out, its redirect sends them
     // to sign-in instead, and the request is simply not applied.
-    ref.read(openGroupWirdProvider.notifier).request(groupId);
+    ref.read(openTodayProvider.notifier).request(groupId: message.groupId);
     ref.read(appRouterProvider).go('/');
   }
 

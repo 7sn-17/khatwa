@@ -1098,13 +1098,16 @@ integrated natively and wired to the app's own logic. Full write-up:
   rather than silently changed, then fixed on the owner's request.
   > A tap used to go to `/groups/<id>/wird`, a path with no route. The group's
   > wird is a **tab inside the shell** and the shown group is **state** there, so
-  > the tap now writes `openGroupWirdProvider` and asks the router for the shell;
-  > the shell takes the request — immediately while it is up, and in `initState`
-  > on a cold start — selects the group (`SelectedGroupId.select`, the state the
-  > Today tab reads) and switches to Today. A group the member is not in is
-  > dropped rather than stored. Detail: `docs/onboarding-and-login.md`.
-- [ ] Verify on a device: a tapped notification opens that group's wird, both
-  from the background and on a cold start.
+  > the tap now writes `openTodayProvider` and asks the router for the shell; the
+  > shell takes the request — immediately while it is up, and in `initState` on a
+  > cold start — switches to Today and, when the tap named a group, selects it
+  > (`SelectedGroupId.select`, the state the Today tab reads). A group the member
+  > is not in is dropped rather than stored, and a notification that names no
+  > group (a milestone, the weekly summary) opens Today without changing the
+  > shown group. Detail: `docs/onboarding-and-login.md`.
+- [ ] Verify on a device: a tapped notification opens the right screen — that
+  group's wird when it names one, Today when it does not — both from the
+  background and on a cold start.
 
 ---
 

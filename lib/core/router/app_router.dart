@@ -7,7 +7,7 @@ import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
-import 'package:khatwa/logic/providers/open_group_wird_provider.dart';
+import 'package:khatwa/logic/providers/open_today_provider.dart';
 import 'package:khatwa/logic/providers/selected_group_provider.dart';
 import 'package:khatwa/ui/screens/groups/groups_screen.dart';
 import 'package:khatwa/ui/screens/login/login_screen.dart';
@@ -258,32 +258,33 @@ class _AppShellState extends ConsumerState<AppShell> {
     super.initState();
     // A tap can be handled before the shell exists (a cold start), so a request
     // that is already waiting is taken here as well as from the listener in
-    // [build]. Post-frame, because showing it moves a tab and writes a
+    // [build]. Post-frame, because showing it moves a tab and may write a
     // provider.
-    final waiting = ref.read(openGroupWirdProvider);
+    final waiting = ref.read(openTodayProvider);
     if (waiting != null) {
-      WidgetsBinding.instance.addPostFrameCallback(
-        (_) => _openGroupWird(waiting),
-      );
+      WidgetsBinding.instance.addPostFrameCallback((_) => _showToday(waiting));
     }
   }
 
-  /// Shows [groupId]'s wird: the group is chosen — that selection is
-  /// exactly the state the Today tab reads — and the shell switches to it.
+  /// Shows what the app was asked for: the Today tab, choosing [request]'s
+  /// group when the request named one (a tap that named none just opens Today).
   ///
   /// A group the member is not in (a stale notification) must not become their
   /// chosen group: `currentGroupProvider` would ignore it and fall back anyway,
   /// but the stored choice should not be a lie. While the group list has not
   /// loaded yet the request is applied, and resolution falls back if it has to.
-  void _openGroupWird(String groupId) {
+  void _showToday(TodayRequest request) {
     if (!mounted) return;
-    final groups = ref.read(myGroupsProvider).value;
-    final known = groups == null || groups.any((g) => g.id == groupId);
-    if (known) {
-      unawaited(ref.read(selectedGroupIdProvider.notifier).select(groupId));
+    final groupId = request.groupId;
+    if (groupId != null) {
+      final groups = ref.read(myGroupsProvider).value;
+      final known = groups == null || groups.any((g) => g.id == groupId);
+      if (known) {
+        unawaited(ref.read(selectedGroupIdProvider.notifier).select(groupId));
+      }
     }
     if (_index != 0) setState(() => _index = 0);
-    ref.read(openGroupWirdProvider.notifier).consumed();
+    ref.read(openTodayProvider.notifier).consumed();
   }
 
   @override
@@ -376,10 +377,10 @@ class _AppShellState extends ConsumerState<AppShell> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    // A tapped notification asks for a group's wird: taken here whenever the
-    // shell is already up (the cold-start case is handled in [initState]).
-    ref.listen(openGroupWirdProvider, (_, next) {
-      if (next != null) _openGroupWird(next);
+    // A tapped notification asks for Today: taken here whenever the shell is
+    // already up (the cold-start case is handled in [initState]).
+    ref.listen(openTodayProvider, (_, next) {
+      if (next != null) _showToday(next);
     });
     // The Today tab's red dot: true while any of the caller's groups still
     // has a member who has not finished today. This is the same

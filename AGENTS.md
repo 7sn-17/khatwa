@@ -301,11 +301,12 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
   member's place. See `docs/onboarding-and-login.md`.
   > **A placed deep link is a value, not a route.** A group's wird is a tab
   > *inside* the shell and the shown group is state there, so a tapped
-  > notification writes `openGroupWirdProvider` and asks the router for the
-  > shell; the shell consumes it (in `build` while it is up, in `initState` on a
-  > cold start) by selecting the group and switching to Today. Never add a route
-  > that renders a second `AppShell` for one of these — and never put the effect
-  > in a redirect, which can be re-run into.
+  > notification writes `openTodayProvider` and asks the router for the shell;
+  > the shell consumes it (in `build` while it is up, in `initState` on a cold
+  > start) by switching to Today and, when the tap named a group, selecting it —
+  > a tap that named none still opens Today. Never add a route that renders a
+  > second `AppShell` for one of these, and never put the effect in a redirect,
+  > which can be re-run into.
 - **Shared widgets:** `lib/ui/widgets/design/` (`khatwa_ui.dart`:
   `RowsCard`/`SettingRow`/`SetLabel`/`IconTile`/`ValuePill`/`NewBadge`;
   `day_night_switch.dart`; `encourage_heart.dart` — `KhatwaHeart.burst`, the
