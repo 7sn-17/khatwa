@@ -86,8 +86,7 @@ void main() {
         // Half the page, then the connection drops mid-stream. A *dropped*
         // stream is what leaves a resumable `.part` file behind (a stream that
         // simply ends early is a truncated answer, and is started over).
-        final controller = StreamController<List<int>>();
-        controller.add(half);
+        final controller = StreamController<List<int>>()..add(half);
         scheduleMicrotask(
           () => controller.addError(const SocketException('dropped')),
         );

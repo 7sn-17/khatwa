@@ -36,12 +36,12 @@ void main() {
       MockClient((_) => Completer<http.Response>().future);
 
   Widget reader() => ProviderScope(
-    overrides: <Override>[
+    overrides: [
       sharedPreferencesProvider.overrideWithValue(preferences),
       mushafPagesDirectoryProvider.overrideWithValue(directory),
       mushafHttpClientProvider.overrideWithValue(silentClient()),
     ],
-    child: MaterialApp(
+    child: const MaterialApp(
       // The Arabic locale on purpose: the pager must obey the reading
       // direction, never the locale.
       locale: const Locale('ar'),
@@ -117,7 +117,7 @@ void main() {
   ) async {
     await tester.pumpWidget(
       ProviderScope(
-        overrides: <Override>[
+        overrides: [
           sharedPreferencesProvider.overrideWithValue(preferences),
           mushafPagesDirectoryProvider.overrideWithValue(directory),
           mushafHttpClientProvider.overrideWithValue(silentClient()),

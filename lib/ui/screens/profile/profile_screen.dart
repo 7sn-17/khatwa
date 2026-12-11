@@ -4,10 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:khatwa/core/constants/app_constants.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
-import 'package:khatwa/features/updates/application/installed_app.dart';
-import 'package:khatwa/features/updates/application/patch_controller.dart';
 import 'package:khatwa/features/mushaf/application/mushaf_providers.dart';
 import 'package:khatwa/features/mushaf/data/reading_direction.dart';
+import 'package:khatwa/features/updates/application/installed_app.dart';
+import 'package:khatwa/features/updates/application/patch_controller.dart';
 import 'package:khatwa/features/updates/application/update_controller.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/app_admin_provider.dart';
@@ -1952,6 +1952,7 @@ class _MushafStorageRow extends ConsumerWidget {
     ref.watch(mushafRevisionProvider);
     final l10n = AppLocalizations.of(context);
     final stats = ref.watch(mushafDownloaderProvider).stats;
+    // A read-only row: it reports, it does not open anything.
     return _SettingsRow(
       icon: LucideIcons.cloudDownload,
       tile: _TileTone.plain,
@@ -1959,6 +1960,7 @@ class _MushafStorageRow extends ConsumerWidget {
       subtitle: l10n.mushafStorageSub(stats.readableSize),
       value: l10n.mushafStorageValue(stats.cachedPages),
       showChevron: false,
+      onTap: null,
     );
   }
 }
