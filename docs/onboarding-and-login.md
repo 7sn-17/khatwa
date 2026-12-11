@@ -161,6 +161,13 @@ one is the exported value scaled, unchanged.
   removed) and no const-able child was left un-`const` behind them (3 were
   restored); no unsuffixed pixel value remains on a layout property; and no
   reference to the removed `CachedNetworkImage` remains.
+- **A lint question can be settled locally** without Flutter: a scratch
+  Dart-only project whose `analysis_options.yaml` includes
+  `package:very_good_analysis/analysis_options.yaml` runs the *real* ruleset
+  through `dart analyze` (`dart pub get` works here). That is how
+  `use_setters_to_change_properties` was answered — three candidate shapes,
+  one clear winner — before pushing rather than after. It cannot see Flutter or
+  riverpod_lint rules, only the shape of plain Dart.
 
 ### What CI caught (and why it is written down)
 

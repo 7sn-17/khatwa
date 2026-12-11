@@ -19,7 +19,14 @@ class OpenGroupWird extends _$OpenGroupWird {
   String? build() => null;
 
   /// Asks the shell to show [groupId]'s wird.
-  void request(String groupId) => state = groupId;
+  ///
+  /// The newest request is the one the member just tapped, so it replaces an
+  /// older one; asking again for the group that is already waiting is a no-op —
+  /// it is about to be shown, and the shell must not be woken twice for it.
+  void request(String groupId) {
+    if (state == groupId) return;
+    state = groupId;
+  }
 
   /// The shell has shown it, so it must not be applied a second time.
   void consumed() => state = null;
