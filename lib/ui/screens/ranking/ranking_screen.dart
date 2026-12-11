@@ -1198,9 +1198,9 @@ class _RankingSkeleton extends StatelessWidget {
           child: KhatwaSkeleton(width: width, height: 252, radius: 24),
         ),
         for (int i = 0; i < 6; i++)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            child: const Row(
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(
               children: <Widget>[
                 KhatwaSkeleton.circle(size: 32),
                 SizedBox(width: 12),

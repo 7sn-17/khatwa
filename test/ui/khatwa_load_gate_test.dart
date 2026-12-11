@@ -92,9 +92,10 @@ void main() {
     var calls = 0;
     final provider = FutureProvider<int>((ref) {
       calls++;
-      // The first read answers at once; the refresh never answers, so the
-      // provider stays `isLoading` with the old value still in state.
-      return calls == 1 ? Future<int>.value(7) : Completer<int>().future;
+      // The first read answers at once (synchronously); the refresh never
+      // answers, so the provider stays `isLoading` with the old value in state.
+      if (calls == 1) return 7;
+      return Completer<int>().future;
     });
     final container = ProviderContainer();
     addTearDown(container.dispose);
