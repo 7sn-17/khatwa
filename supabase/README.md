@@ -920,6 +920,7 @@ in a production database.
 | `tests/stage_b2_my_totals.sql` | the member's own lifetime totals: points minus freeze purchases, pages read, nobody else's rows, a signed-out caller, and the grant |
 | `tests/stage_b1_group_day_view.sql` | the day view's finish time: null until a member finishes, then the server's Damascus `HH24:MI` from `completed_at`, the role column, and every member listed; plus `nudges_today` (0, then 1 after a real nudge, per sender→recipient) and a non-member reading zero rows |
 | `tests/stage_b1_my_stats.sql` | `my_stats`: the clamped, contiguous, oldest-first day span; a no-assignment day as `none/0/0/false`; a real completion carrying its real pages and points; a frozen day; another user's rows invisible; a signed-out caller with no rows; and the grant |
+| `tests/stage_b4_khatmah_heads_up.sql` | the ten-pages-left heads-up: nothing at eleven pages, one per member at ten (nothing archived), one per member per round, the payload carries the real pages left and the group's name, one page left is still a heads-up, and page 604 closes and archives the round |
 | `tests/stage_b1_group_identity.sql` | a group's look: null before it is set, an admin's `update_group` writing icon/cover, a later call leaving them alone (null means unchanged), a non-admin refused, the constraints, and `anon` unable to execute `update_group` |
 
 The scripts are self-cleaning: they create throwaway users/groups, exercise the

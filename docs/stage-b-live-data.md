@@ -95,7 +95,7 @@ new columns ride a row that was already travelling.
 
 ## Verification
 
-Live, against the project, all green together (**360 checks, 0 failing**, 22
+Live, against the project, all green together (**366 checks, 0 failing**, 23
 suites): `stage_b1_group_day_view` 11, `stage_b1_my_stats` 12,
 `stage_b1_group_identity` 11, `stage_b2_bids` 19, `stage_b2_my_totals` 5,
 `stage_b_group_streak` 10, `stage_b_public_groups` 15,
@@ -105,7 +105,8 @@ suites): `stage_b1_group_day_view` 11, `stage_b1_my_stats` 12,
 `phase_1_5_notifications` 36, `phase_1_8_trust_surface` 13,
 `phase_4_points_bids_freeze` 20, `phase_5_public_groups_reports_bans` 24,
 `phase_5b_join_approval` 17, `phase_5b_join_request_limits` 11,
-`phase_6_khatmah` 10, `phase_6b_backlog` 10, `phase_1_7_robustness` 20.
+`phase_6_khatmah` 10, `phase_6b_backlog` 10, `phase_1_7_robustness` 20,
+`stage_b4_khatmah_heads_up` 6.
 
 The database was left clean: 2 real accounts, 1 app admin, 0 groups, 0 test
 accounts, 0 audit rows. Every suite deletes what it creates — including the
@@ -126,10 +127,16 @@ app-admin suite, whose cleanup now scopes the insert-only trail by its own group
   `my_today_assignment` is `setof daily_assignments`, so Phase 6b's two columns
   already travelled; only the app had to read them.
 
-## Still open (honest)
+- **B.4 finished (2026-12-11)** — the khatmah archive list UI with the admin
+  restart (the card read only when opened, so a group-screen open still costs
+  nothing extra, and every number on it now describes the group rather than the
+  signed-in member); the certificate (payload decoded, drawn natively, exported as
+  a real PNG at a texture-safe ratio, shared and saved); the completion
+  celebration (the design's confetti overlay, shown once per round from the
+  server's own "round complete" state); and a live proof of the ten-pages-left
+  heads-up (`stage_b4_khatmah_heads_up.sql`, 6 checks).
 
-- **B.4** — the khatmah archive list UI, the 10-pages-left heads-up, the
-  completion celebration, and the certificate drawing.
+## Still open (honest)
 - **A group picture cannot be cleared** — `update_group`'s null means "leave
   unchanged", so `picture_url` has no clear sentinel; the pickers are hidden while
   a picture is set rather than offering a button that does nothing.

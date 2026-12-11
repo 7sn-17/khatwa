@@ -133,7 +133,7 @@ each sub-stage.
 | B.1 | ~97% | Login's on-device check (under 10s, the three refusal sentences) — code-real, needs a device |
 | B.2 | 100% | — |
 | B.3 | 100% | — |
-| B.4 | ~90% | The 10-pages-left heads-up (to verify live) |
+| B.4 | 100% | — |
 
 Exact remaining items — the same work as the boxes below, ticked as it
 closes. This is the whole of what the final pass must finish:
@@ -175,7 +175,7 @@ closes. This is the whole of what the final pass must finish:
   security suite; wrapping them belongs to a future admin tool.
 - [x] B.4: the daily backlog labels («متأخرات» / «وِرد اليوم» / «متقدّم»).
 - [x] B.4: the khatmah archive UI and the certificate drawing.
-- [ ] B.4: the 10-pages-left heads-up (to verify live).
+- [x] B.4: the 10-pages-left heads-up (verified live).
 - [x] The demo layer: both files deleted, with zero references left.
 
 **Order inside this stage matters:** core first (B.1), then bidding/points (B.2), then public groups/reports/bans (B.3), then khatmah/backlog (B.4). The demo
@@ -645,7 +645,17 @@ a real device before starting the next.
     round is complete — exactly when the server accepts it — with a confirm and
     the wait-for-the-server pattern). Every number on the card now comes from the
     group's own pointer, not the member's wird end.
-  - [ ] the 10-pages-left heads-up (real signal — verified live below);
+  - [x] the 10-pages-left heads-up (2026-12-11): real server signal, verified
+    live — \`settle_khatmah\` queues ONE \`khatmah_approaching\` per current member
+    when the group's pointer is within ten pages of the end, and the sender
+    renders it («بقي القليل على الختمة» / «بقيت {remaining} صفحات في «{group}»
+    حتى تكتمل الختمة.»). The boundary and the payload are pinned by the new
+    \`supabase/tests/stage_b4_khatmah_heads_up.sql\` (6 checks, green live): eleven
+    pages left sends nothing, ten sends one per member with nothing archived, a
+    repeated run cannot repeat it, the payload carries the real pages left and
+    the group's name (the very fields the sentence fills), one page left is still
+    a heads-up, and page 604 closes the round, archives it, and swaps in the
+    finish notice. The card shows the same fact in-app as «N صفحة متبقية».
   - [x] the completion celebration (2026-12-11): the design's own confetti
     overlay, extracted from the create screen into a shared
     `KhatwaCelebration` (that screen is unchanged), shown on the group screen
@@ -763,9 +773,14 @@ a real device before starting the next.
   arriving in under 3 seconds, Login in under 10 seconds with the three
   refusal sentences, and 3+ Android screen sizes. These need a real device.
 
-**Not yet done in B.4** (so this stage is *not* fully closed): the khatmah
-archive list UI, the 10-pages-left heads-up, the completion celebration, and the
-certificate drawing. See `docs/stage-b-live-data.md` → *Still open*.
+**B.4 is done** (2026-12-11): the khatmah archive list UI and the admin restart,
+the certificate drawing, the completion celebration, and the 10-pages-left
+heads-up — each verified (the heads-up and the archive by live SQL, the
+certificate and the celebration by the analyzer and the repo's own rules). What
+remains for Stage B as a whole is only what a screen cannot prove: the four
+on-device checks above, and the two recorded gaps in
+`docs/stage-b-live-data.md` → *Still open* (a group picture cannot be cleared,
+and the Login timing check).
 
 ---
 
