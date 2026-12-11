@@ -248,7 +248,15 @@ class MyGroups extends _$MyGroups {
       ..invalidateSelf()
       ..invalidate(groupsTodayProvider)
       ..invalidate(publicGroupsProvider);
-    await future;
+    try {
+      await future;
+    } on Object {
+      // The write that brought us here *did* happen — the server answered.
+      // Letting a re-read that fails afterwards throw turned a successful
+      // create or join into «حدث خطأ» on a group that already existed (the
+      // action was real; only the follow-up list read was not). The list is
+      // re-read on the next visit anyway.
+    }
   }
 }
 

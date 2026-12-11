@@ -10,36 +10,38 @@ import 'package:khatwa/ui/screens/notifications/reminders_screen.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
 import 'package:khatwa/ui/widgets/design/lu_icons.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
-import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// «الإشعارات» — what the member wants to be told (Stage C, Part 2).
 ///
-/// Six switches, one per thing the app can tell them: the reminders the device
-/// sends, then the five kinds the server owns. Every switch is real — the
-/// server refuses to queue a kind the member turned off
-/// (`notification_pref_kind`), so a toggle cannot be a lie — and the two
+/// The switches live **inline in Settings**, under the «الإشعارات» heading:
+/// they used to sit one tap away behind a chevron, which made a two-second
+/// decision look like a screen of its own. There are six — the reminders the
+/// device sends, then the five kinds the server owns.
+///
+/// Every switch is real — the server refuses to queue a kind the member turned
+/// off (`notification_pref_kind`), so a toggle cannot be a lie — and the two
 /// administrative kinds are deliberately NOT here: a warning or a group
 /// announcement is not the member's to silence, which is why the card says so
 /// under the rows.
 ///
 /// The first row is different in kind: reminders are the device's own schedule,
-/// so its switch is local (`reminderMasterProvider`) and its chevron opens
-/// «تذكيرات الورد», where the per-group times live.
+/// so its switch is local (`reminderMasterProvider`) and its chevron is the one
+/// sub-screen left — «تذكيرات الورد» — where the per-group times live, because
+/// that is a real piece of UI (six time pickers), not a toggle.
 ///
 /// A switch moves at once and rolls back if the server refuses, and the control
 /// is dead while its write is in flight, so a second tap cannot resend it.
-class NotificationSettingsScreen extends ConsumerStatefulWidget {
-  /// Creates the notifications settings screen.
-  const NotificationSettingsScreen({super.key});
+class NotificationPrefsCard extends ConsumerStatefulWidget {
+  /// Creates the card.
+  const NotificationPrefsCard({super.key});
 
   @override
-  ConsumerState<NotificationSettingsScreen> createState() =>
-      _NotificationSettingsScreenState();
+  ConsumerState<NotificationPrefsCard> createState() =>
+      _NotificationPrefsCardState();
 }
 
-class _NotificationSettingsScreenState
-    extends ConsumerState<NotificationSettingsScreen> {
+class _NotificationPrefsCardState extends ConsumerState<NotificationPrefsCard> {
   /// The kind whose write is in flight, or `reminders` for the master switch.
   String? _busy;
 
@@ -84,8 +86,8 @@ class _NotificationSettingsScreenState
     final failed = l10n.notificationsPrefsFailed;
     final values = prefs.value;
 
-    // The screen's own order and its own copy; only the kind names come from
-    // the server.
+    // The card's own order and its own copy; only the kind names come from the
+    // server.
     final rows = <({String kind, String label, String sub, IconData icon})>[
       (
         kind: 'encouragement',
@@ -119,83 +121,71 @@ class _NotificationSettingsScreenState
       ),
     ];
 
-    return KhatwaBackScope(
-      child: Scaffold(
-        backgroundColor: t.bg,
-        body: SafeArea(
-          child: ListView(
-            padding: subPadding(),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        if (values == null)
+          _LoadingOrFailed(
+            failed: prefs.hasError ? failed : null,
+            onRetry: () => ref.invalidate(notificationPrefsProvider),
+          )
+        else
+          RowsCard(
             children: <Widget>[
-              SubHeader(
-                title: l10n.notifications,
-                subtitle: l10n.notificationsSubtitle,
-              ),
-              SizedBox(height: 14.h),
-              if (values == null)
-                _LoadingOrFailed(
-                  failed: prefs.hasError ? failed : null,
-                  onRetry: () => ref.invalidate(notificationPrefsProvider),
-                )
-              else
-                RowsCard(
+              SettingRow(
+                icon: Lu.bell,
+                title: l10n.notificationsReminders,
+                subtitle: l10n.notificationsRemindersSub,
+                // The design's first row carries both controls: the switch, and
+                // the way into the per-group times.
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
-                    SettingRow(
-                      icon: Lu.bell,
-                      title: l10n.notificationsReminders,
-                      subtitle: l10n.notificationsRemindersSub,
-                      // The design's first row carries both controls: the
-                      // switch, and the way into the per-group times.
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                          Switch(
-                            value: master,
-                            onChanged: _busy == 'reminders'
-                                ? null
-                                : (value) => unawaited(_setMaster(value)),
-                          ),
-                          SizedBox(width: 6.w),
-                          Icon(Lu.chevronLeft, size: 16.w, color: t.muted),
-                        ],
-                      ),
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const RemindersScreen(),
-                        ),
-                      ),
+                    Switch(
+                      value: master,
+                      onChanged: _busy == 'reminders'
+                          ? null
+                          : (value) => unawaited(_setMaster(value)),
                     ),
-                    for (final row in rows)
-                      SettingRow(
-                        icon: row.icon,
-                        title: row.label,
-                        subtitle: row.sub,
-                        trailing: Switch(
-                          // A kind with no stored value is on: the product
-                          // default, and what the server does too.
-                          value: values[row.kind] ?? true,
-                          onChanged: _busy == null
-                              ? (value) => unawaited(_setKind(row.kind, value))
-                              : null,
-                        ),
-                      ),
+                    SizedBox(width: 6.w),
+                    Icon(Lu.chevronLeft, size: 16.w, color: t.muted),
                   ],
                 ),
-              if (error != null)
-                Padding(
-                  padding: EdgeInsetsDirectional.only(top: 10.h, start: 4.w),
-                  child: Text(error, style: KhatwaText.meta(t.danger)),
-                ),
-              Padding(
-                padding: EdgeInsetsDirectional.only(top: 10.h, start: 4.w),
-                child: Text(
-                  l10n.notificationsAlwaysOnNote,
-                  style: KhatwaText.meta(t.muted),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const RemindersScreen(),
+                  ),
                 ),
               ),
+              for (final row in rows)
+                SettingRow(
+                  icon: row.icon,
+                  title: row.label,
+                  subtitle: row.sub,
+                  trailing: Switch(
+                    // A kind with no stored value is on: the product default,
+                    // and what the server does too.
+                    value: values[row.kind] ?? true,
+                    onChanged: _busy == null
+                        ? (value) => unawaited(_setKind(row.kind, value))
+                        : null,
+                  ),
+                ),
             ],
           ),
+        if (error != null)
+          Padding(
+            padding: EdgeInsetsDirectional.only(top: 10.h, start: 4.w),
+            child: Text(error, style: KhatwaText.meta(t.danger)),
+          ),
+        Padding(
+          padding: EdgeInsetsDirectional.only(top: 10.h, start: 4.w),
+          child: Text(
+            l10n.notificationsAlwaysOnNote,
+            style: KhatwaText.meta(t.muted),
+          ),
         ),
-      ),
+      ],
     );
   }
 }

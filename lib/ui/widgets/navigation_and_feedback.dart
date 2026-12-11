@@ -8,6 +8,7 @@ import 'package:hugeicons/hugeicons.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/effects_controller.dart';
+import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -758,9 +759,9 @@ class KhatwaTopBar extends StatelessWidget {
   const KhatwaTopBar({
     required this.onAvatarTap,
     required this.onBellTap,
+    required this.userName,
     super.key,
     this.avatarUrl,
-    this.userName = 'حسن المحمد',
     this.greeting,
     this.unreadCount = 0,
   });
@@ -786,28 +787,21 @@ class KhatwaTopBar extends StatelessWidget {
           InkWell(
             onTap: onAvatarTap,
             customBorder: const CircleBorder(),
-            child: CircleAvatar(
-              radius: 21,
+            // The member's own photo, through the app's disk cache, over the
+            // emerald disc and the initial: the disc is always painted first,
+            // so a photo that is still loading (or missing) never leaves a
+            // hole in the header — and never shows a black square.
+            child: KhatwaAvatar(
+              name: userName,
+              imageUrl: avatarUrl,
+              size: 42,
               // HTML dark mode: the avatar is the lighter emerald
               // with a dark-green letter (#07332B on #45B08F);
               // light mode is solid emerald with a white letter.
               backgroundColor: isDark
                   ? KhatwaColors.emeraldDark
                   : KhatwaColors.emerald,
-              backgroundImage: avatarUrl == null
-                  ? null
-                  : NetworkImage(avatarUrl!),
-              child: avatarUrl == null
-                  ? Text(
-                      userName.characters.first,
-                      style: TextStyle(
-                        color: isDark ? const Color(0xFF07332B) : Colors.white,
-                        fontSize: 17,
-                        fontWeight: FontWeight.w700,
-                        fontFamily: AppTheme.fontFamily,
-                      ),
-                    )
-                  : null,
+              foregroundColor: isDark ? const Color(0xFF07332B) : Colors.white,
             ),
           ),
           const SizedBox(width: 12),

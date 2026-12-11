@@ -93,16 +93,21 @@ class PointsRepository {
   ///
   /// The server clamps the pages to what the khatmah still holds and refuses a
   /// bid on a finished wird, so the sheet never has to guess those.
-  Future<GroupBid> placeBid({
+  ///
+  /// Nothing is decoded from the answer on purpose: `place_bid` answers with
+  /// the `bids` table's own row, while every screen reads a bid through
+  /// `group_bids` — the shape that carries the bidder's name and `is_me`.
+  /// Decoding the write's row as a [GroupBid] is exactly what used to throw
+  /// *after* a bid that had already been stored, so the app reported a failure
+  /// for a bid that was really placed.
+  Future<void> placeBid({
     required String assignmentId,
     required int extraPages,
   }) async {
-    final data = await _rpc('place_bid', <String, Object?>{
+    await _rpc('place_bid', <String, Object?>{
       'p_assignment': assignmentId,
       'p_extra_pages': extraPages,
     });
-    final row = data is List ? data.first : data;
-    return GroupBid.fromJson(row! as Map<String, Object?>);
   }
 
   /// Confirms the bid pages the member has read: the server makes them count,

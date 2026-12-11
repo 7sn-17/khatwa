@@ -20,7 +20,7 @@ import 'package:khatwa/logic/providers/profile_controller.dart';
 import 'package:khatwa/logic/providers/selected_group_provider.dart';
 import 'package:khatwa/ui/screens/about/about_screen.dart';
 import 'package:khatwa/ui/screens/app_admin/admin_dashboard_screen.dart';
-import 'package:khatwa/ui/screens/notifications/settings_screen.dart';
+import 'package:khatwa/ui/screens/notifications/notification_prefs_card.dart';
 import 'package:khatwa/ui/screens/statistics/statistics_screen.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
@@ -221,24 +221,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               ],
               _SectionLabel(label: l10n.appearance),
               _AppearanceCard(themeNotifier: widget.themeNotifier),
-              _SectionLabel(label: l10n.notifications),
-              _RowsCard(
-                cardColor: card,
-                lineColor: line,
-                children: <Widget>[
-                  _SettingsRow(
-                    icon: LucideIcons.bell,
-                    tile: _TileTone.plain,
-                    title: l10n.notifications,
-                    subtitle: l10n.notificationsSubtitle,
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const NotificationSettingsScreen(),
-                      ),
-                    ),
-                  ),
-                ],
+              // The switches themselves live here, inline, under their own
+              // heading: a chevron to a sub-screen made a two-second decision
+              // look like a screen of its own. The one row that stays a
+              // sub-screen is «تذكيرات الورد» — the per-group time pickers.
+              _SectionLabel(
+                label: l10n.notifications,
+                hint: l10n.notificationsSubtitle,
               ),
+              const NotificationPrefsCard(),
               _SectionLabel(label: l10n.activitySection),
               _RowsCard(
                 cardColor: card,
@@ -1001,23 +992,48 @@ class _SpinState extends State<_Spin> with SingleTickerProviderStateMixin {
 
 /// Small muted section label — the HTML `.set-label`.
 class _SectionLabel extends StatelessWidget {
-  const _SectionLabel({required this.label});
+  const _SectionLabel({required this.label, this.hint});
 
   final String label;
+
+  /// One quiet line under the label, when the section needs one (the
+  /// notification switches explain themselves here, where they used to do it
+  /// on their own screen).
+  final String? hint;
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final hintText = hint;
     return Padding(
       padding: const EdgeInsets.fromLTRB(4, 18, 4, 7),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w700,
-          color: isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted,
-          fontFamily: AppTheme.fontFamily,
-        ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted,
+              fontFamily: AppTheme.fontFamily,
+            ),
+          ),
+          if (hintText != null) ...<Widget>[
+            const SizedBox(height: 2),
+            Text(
+              hintText,
+              style: TextStyle(
+                fontSize: 13,
+                color: isDark
+                    ? KhatwaColors.darkMuted
+                    : KhatwaColors.lightMuted,
+                fontFamily: AppTheme.fontFamily,
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }

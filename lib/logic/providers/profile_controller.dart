@@ -1,9 +1,12 @@
 import 'package:khatwa/data/models/profile.dart';
+import 'package:khatwa/logic/providers/admin_provider.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
 import 'package:khatwa/logic/providers/avatar_cache.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
 import 'package:khatwa/logic/providers/name_cache.dart';
 import 'package:khatwa/logic/providers/notification_provider.dart';
+import 'package:khatwa/logic/providers/notifications_provider.dart';
+import 'package:khatwa/logic/providers/points_provider.dart';
 import 'package:khatwa/logic/providers/profile_provider.dart';
 import 'package:khatwa/logic/providers/reminder_provider.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -43,6 +46,11 @@ class ProfileController extends _$ProfileController {
   }
 
   /// Saves a new display name (trimmed) and updates the local state.
+  ///
+  /// The name also lives on every row the server renders for this member — the
+  /// day view, both rankings, the log, the bidders — so those reads are
+  /// invalidated here. Without this a rename showed up on the profile card and
+  /// nowhere else until the app was restarted.
   Future<void> rename(String rawName) async {
     final name = rawName.trim();
     final account = ref.read(accountUserProvider);
@@ -53,6 +61,7 @@ class ProfileController extends _$ProfileController {
         .updateDisplayName(account.id, name);
     await ref.read(nameCacheProvider.notifier).set(updated.displayName);
     state = AsyncData(updated);
+    _invalidateNameReads(account.id);
   }
 
   /// Saves a new avatar URL (or clears it) and updates the local state.
@@ -73,10 +82,33 @@ class ProfileController extends _$ProfileController {
       await ref
           .read(avatarCacheProvider.notifier)
           .set(updated.avatarUrl ?? account.avatarUrl);
+      _invalidateNameReads(account.id);
     } on Object {
       state = previous;
       rethrow;
     }
+  }
+
+  /// Re-reads every provider that renders this member's name or picture.
+  ///
+  /// The profile card is not the only place the member is drawn: the Today
+  /// header, the group's members list, both rankings, the log and the bidders
+  /// all carry their own copy of the name and avatar, read from the server.
+  /// One edit must reach all of them at once — never a restart — so all of
+  /// those families are invalidated together. Each is a handful of small,
+  /// already-cached reads, and a rename or a photo is rare, so the burst is
+  /// cheap; a family with no live instance costs nothing.
+  void _invalidateNameReads(String userId) {
+    ref
+      ..invalidate(profileProvider(userId))
+      ..invalidate(groupDayProvider)
+      ..invalidate(groupLeaderboardProvider)
+      ..invalidate(groupLogProvider)
+      ..invalidate(groupBidsProvider)
+      ..invalidate(globalLeaderboardProvider)
+      ..invalidate(myGlobalRankProvider)
+      ..invalidate(adminMembersProvider)
+      ..invalidate(myNotificationsProvider);
   }
 
   /// Signs the user out.

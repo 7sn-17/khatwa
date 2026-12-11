@@ -1,5 +1,7 @@
+import 'package:khatwa/core/media/image_urls.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/ui/models/ui_models.dart';
+import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -186,43 +188,76 @@ class KhatwaOutlineButton extends StatelessWidget {
   }
 }
 
-/// A group picture, or its icon/letter fallback.
+/// A group's identity tile: the picture its admin uploaded when there is one,
+/// its gradient + icon otherwise.
 ///
-/// The picture replaces the icon/letter — it is never a
-/// cover/background image.
-class GroupAvatar extends StatelessWidget {
-  const GroupAvatar({
+/// Every place a group is listed draws this ONE widget — the Today card, the
+/// group chooser sheet, the discovery list — so an uploaded picture appears in
+/// all of them at once, and a group that has none keeps exactly the tile it
+/// had before.
+class GroupTile extends StatelessWidget {
+  /// Creates a group tile.
+  const GroupTile({
+    required this.group,
     super.key,
-    required this.name,
-    required this.color,
-    this.pictureUrl,
-    this.iconName = 'users',
-    this.radius = 24,
+    this.size = 34,
+    this.radius = 11,
+    this.iconSize = 23,
   });
 
-  final String name;
-  final Color color;
-  final String? pictureUrl;
-  final String iconName;
+  /// The group this tile stands for (its look rides on the presentation model).
+  final UiGroup group;
+
+  /// Square side, in logical pixels — each call site keeps its own geometry.
+  final double size;
+
+  /// Corner radius.
   final double radius;
+
+  /// Glyph size for the gradient fallback.
+  final double iconSize;
 
   @override
   Widget build(BuildContext context) {
-    if (pictureUrl != null && pictureUrl!.isNotEmpty) {
-      return CircleAvatar(
-        radius: radius,
-        backgroundImage: NetworkImage(pictureUrl!),
-        backgroundColor: color,
-      );
-    }
-    return CircleAvatar(
-      radius: radius,
-      backgroundColor: color.withValues(alpha: 0.14),
-      child: Icon(_iconFor(iconName), color: color, size: radius),
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    // The same ImageKit cover transform the rest of the app uses, so the photo
+    // is fetched once, cached on disk for a year and drawn at this size.
+    final photo = ImageUrls.cover(group.pictureUrl);
+    return Container(
+      width: size,
+      height: size,
+      clipBehavior: Clip.antiAlias,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        gradient: photo == null
+            ? LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: <Color>[group.color, group.colorEnd],
+              )
+            : null,
+        // The photo sits on the card's own soft tone while it loads, never on
+        // nothing: a tile can never flash a dark square.
+        color: photo == null
+            ? null
+            : (isDark ? KhatwaColors.darkSoft : KhatwaColors.lightSoft),
+        borderRadius: BorderRadius.circular(radius),
+      ),
+      child: photo == null
+          ? Icon(
+              groupIconFor(group.iconName),
+              size: iconSize,
+              color: Colors.white,
+            )
+          : KhatwaImage(
+              url: photo,
+              fit: BoxFit.cover,
+              memCacheWidth: (size * 3).round(),
+              placeholder: const SizedBox.shrink(),
+              errorWidget: const SizedBox.shrink(),
+            ),
     );
   }
-
-  static IconData _iconFor(String name) => groupIconFor(name);
 }
 
 /// The Lucide glyph for a group's stored icon name (`UiGroup.iconName`).

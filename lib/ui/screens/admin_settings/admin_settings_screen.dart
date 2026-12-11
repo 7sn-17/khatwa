@@ -152,9 +152,7 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
   /// offers a remove that would silently do nothing.
   late String? _pictureUrl = widget.group.pictureUrl;
   late int _pages = widget.group.pagesPerDay;
-  late int _fromPage = widget.group.currentPage;
-  bool _remindAfternoon = true;
-  bool _remindNight = true;
+  late int _fromPage = math.max(1, widget.group.currentPage);
   bool _biddingOn = true;
   bool _encourageOn = true;
   bool _freezeOn = true;
@@ -362,9 +360,9 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
   ///
   /// The four feature switches are written the moment they are toggled
   /// (`_syncKillSwitches`), so this sends what the tabs edit: the name, the
-  /// daily pages, the privacy, the member cap, the two reminders and the
-  /// group's look (icon, cover, picture). The server is the judge: a refusal
-  /// says one clean sentence and the form keeps its values.
+  /// daily pages, the privacy, the member cap and the group's look (icon,
+  /// cover, picture). The server is the judge: a refusal says one clean
+  /// sentence and the form keeps its values.
   Future<void> _save() async {
     final l10n = AppLocalizations.of(context);
     final name = _nameController.text.trim();
@@ -396,8 +394,6 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
             pagesPerDay: _pages,
             policy: uiPolicyWire(_privacy),
             maxMembers: _maxMembers,
-            remindAfternoon: _remindAfternoon,
-            remindEvening: _remindNight,
             iconName: _iconName,
             cover: coverIndex >= 0 ? coverIndex : null,
             pictureUrl: _pictureUrl,
@@ -1370,10 +1366,8 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
         setState(() {
           _nameController.text = overview.name;
           _pages = overview.pagesPerDay;
-          _fromPage = overview.currentGroupPage;
+          _fromPage = math.max(1, overview.currentGroupPage);
           _maxMembers = overview.maxMembers;
-          _remindAfternoon = overview.remindAfternoon;
-          _remindNight = overview.remindEvening;
           _encourageOn = overview.encourageOn;
           _biddingOn = overview.biddingOn;
           _freezeOn = overview.freezeOn;
@@ -2059,12 +2053,12 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
                 _GsStepper(
                   value: _maxMembers,
                   unit: l10n.adminUnitAdwaKhdAqsa,
-                  onMinus: () => setState(() {
-                    if (_maxMembers > kMinMembers) _maxMembers--;
-                  }),
-                  onPlus: () => setState(() {
-                    if (_maxMembers < kSelfServeMemberCap) _maxMembers++;
-                  }),
+                  onMinus: _maxMembers > kMinMembers
+                      ? () => setState(() => _maxMembers--)
+                      : null,
+                  onPlus: _maxMembers < kSelfServeMemberCap
+                      ? () => setState(() => _maxMembers++)
+                      : null,
                 ),
                 const SizedBox(height: 10),
                 // The server's answer, said plainly: pending, the granted
@@ -2240,12 +2234,8 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
                 _GsStepper(
                   value: _pages,
                   unit: l10n.pagesPerDaySuffix,
-                  onMinus: () => setState(() {
-                    if (_pages > 1) _pages--;
-                  }),
-                  onPlus: () => setState(() {
-                    if (_pages < 20) _pages++;
-                  }),
+                  onMinus: _pages > 1 ? () => setState(() => _pages--) : null,
+                  onPlus: _pages < 20 ? () => setState(() => _pages++) : null,
                 ),
                 const SizedBox(height: 10),
                 Row(
@@ -2295,29 +2285,14 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
                 _GsStepper(
                   value: _fromPage,
                   unit: l10n.adminUnitAlaMn604(toPage),
-                  onMinus: () => setState(() {
-                    if (_fromPage > 1) _fromPage--;
-                  }),
-                  onPlus: () => setState(() {
-                    if (_fromPage < 604) _fromPage++;
-                  }),
-                ),
-                const SizedBox(height: 14),
-                _GsToggleRow(
-                  icon: LucideIcons.bell,
-                  title: l10n.adminTdhkyrAlasr,
-                  sub: l10n.adminSubTdhkyrLmnLmYnh,
-                  value: _remindAfternoon,
-                  onChanged: (value) =>
-                      setState(() => _remindAfternoon = value),
-                ),
-                _GsToggleRow(
-                  icon: LucideIcons.moon,
-                  title: l10n.adminThdhyr10Msa,
-                  sub: l10n.adminSubAkhrTnbyhQblNhaya,
-                  value: _remindNight,
-                  onChanged: (value) => setState(() => _remindNight = value),
-                  last: true,
+                  // The Qur'an starts at page 1: the floor is 1, and at 1 the
+                  // minus button is disabled rather than quietly doing nothing.
+                  onMinus: _fromPage > 1
+                      ? () => setState(() => _fromPage--)
+                      : null,
+                  onPlus: _fromPage < 604
+                      ? () => setState(() => _fromPage++)
+                      : null,
                 ),
               ],
             ),
@@ -3198,14 +3173,19 @@ class _GsStepper extends StatelessWidget {
   const _GsStepper({
     required this.value,
     required this.unit,
-    required this.onMinus,
-    required this.onPlus,
+    this.onMinus,
+    this.onPlus,
   });
 
   final int value;
   final String unit;
-  final VoidCallback onMinus;
-  final VoidCallback onPlus;
+
+  /// What the minus button does, or null at the stepper's floor (the button is
+  /// then drawn disabled instead of silently swallowing taps).
+  final VoidCallback? onMinus;
+
+  /// What the plus button does, or null at the stepper's ceiling.
+  final VoidCallback? onPlus;
 
   @override
   Widget build(BuildContext context) {
@@ -3257,16 +3237,21 @@ class _GsStepper extends StatelessWidget {
 }
 
 class _StepperButton extends StatelessWidget {
-  const _StepperButton({required this.icon, required this.onTap});
+  const _StepperButton({required this.icon, this.onTap});
 
   final IconData icon;
-  final VoidCallback onTap;
+
+  /// Null at the stepper's floor / ceiling: the disc stays, the glyph goes
+  /// quiet and the tap does nothing.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final soft = isDark ? KhatwaColors.darkSoft : KhatwaColors.lightSoft;
     final ink = isDark ? KhatwaColors.darkInk : KhatwaColors.lightInk;
+    final disabled = onTap == null;
+    final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
     return SizedBox(
       width: 46,
       height: 46,
@@ -3276,7 +3261,11 @@ class _StepperButton extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          child: Icon(icon, size: 22, color: ink),
+          child: Icon(
+            icon,
+            size: 22,
+            color: disabled ? muted.withValues(alpha: 0.45) : ink,
+          ),
         ),
       ),
     );

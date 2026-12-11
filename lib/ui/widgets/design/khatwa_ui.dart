@@ -107,53 +107,6 @@ class HeroCard extends StatelessWidget {
   }
 }
 
-/// A group tile: gradient (or photo) with the group's icon.
-class CoverTile extends StatelessWidget {
-  /// Creates a cover tile.
-  const CoverTile({
-    required this.color,
-    this.icon,
-    this.size = 46,
-    this.radius = 14,
-    this.imageUrl,
-    super.key,
-  });
-
-  /// Gradient index.
-  final int color;
-
-  /// Optional Lucide glyph (when there is no photo).
-  final IconData? icon;
-
-  /// Square size.
-  final double size;
-
-  /// Corner radius.
-  final double radius;
-
-  /// Optional photo.
-  final String? imageUrl;
-
-  @override
-  Widget build(BuildContext context) {
-    final hasPhoto = imageUrl != null && imageUrl!.isNotEmpty;
-    return Container(
-      width: size.w,
-      height: size.w,
-      decoration: BoxDecoration(
-        gradient: hasPhoto ? null : Covers.gradient(color),
-        image: hasPhoto
-            ? DecorationImage(image: NetworkImage(imageUrl!), fit: BoxFit.cover)
-            : null,
-        borderRadius: BorderRadius.circular(radius.r),
-      ),
-      child: hasPhoto
-          ? null
-          : Icon(icon ?? Lu.users, size: size.w * 0.5, color: Colors.white),
-    );
-  }
-}
-
 /// A member avatar: a solid colour disc with the first letter.
 class MemberAvatar extends StatelessWidget {
   /// Creates an avatar.
@@ -812,7 +765,20 @@ class SegTabs extends StatelessWidget {
     final t = KhatwaTokens.of(context);
     final count = labels.length;
     final active = count == 0 ? 0 : index.clamp(0, count - 1);
-    final onColor = selectedColor ?? t.pri;
+    // A filled thumb must never hide its own label. A caller that passes a
+    // [thumbColor] without a [selectedColor] used to fall back to `t.pri` —
+    // the very emerald the ranking chips fill their thumb with, so the
+    // selected label was emerald on emerald and unreadable in both themes.
+    // The fallback is now derived from the thumb itself: white on the deep
+    // emerald, the deep brand green on the light one.
+    final onColor =
+        selectedColor ??
+        (thumbColor == null
+            ? t.pri
+            : ThemeData.estimateBrightnessForColor(thumbColor!) ==
+                  Brightness.light
+            ? t.hero
+            : Colors.white);
     final offColor = unselectedColor ?? t.muted;
     final thumb = thumbColor ?? t.card;
     final shadow =

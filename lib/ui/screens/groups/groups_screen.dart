@@ -682,23 +682,7 @@ class _PublicGroupCardState extends State<_PublicGroupCard> {
               padding: const EdgeInsets.all(16),
               child: Row(
                 children: <Widget>[
-                  Container(
-                    width: 56,
-                    height: 56,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(17),
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: <Color>[group.color, group.colorEnd],
-                      ),
-                    ),
-                    child: Icon(
-                      groupIconFor(group.iconName),
-                      size: 27,
-                      color: Colors.white,
-                    ),
-                  ),
+                  GroupTile(group: group, size: 56, radius: 17, iconSize: 27),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(

@@ -32,6 +32,7 @@ import 'package:khatwa/ui/widgets/design/points_message.dart';
 import 'package:khatwa/ui/widgets/hero_arc.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
+import 'package:khatwa/ui/widgets/wird_actions.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -381,6 +382,34 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
     // rather than pretend the server confirmed it.
     if (ref.read(todayWirdProvider(groupId)).value?.pendingSync ?? false) {
       KhatwaToast.show(context, title: l10n.wirdPendingSync);
+      return;
+    }
+    // A bid placed before the wird was finished is finished by the same press
+    // (the button reads «أنهيت وردي ومزايدتي»), so the member lands in the
+    // all-done state without having to remember a second tap.
+    await _finishBidIfPending();
+  }
+
+  /// Confirms the member's own pending bid, if there is one, now that the wird
+  /// has been finished.
+  ///
+  /// Best effort on purpose: the wird is credited either way, and the bid's own
+  /// «أنهيت مزايدتي» button stays on screen if this does not stick — a failed
+  /// second step must never turn a successful finish into an error.
+  Future<void> _finishBidIfPending() async {
+    final mine = uiMyBid(
+      ref.read(groupBidsProvider(widget.group.id)).value ?? const [],
+    );
+    if (mine == null || mine.counts) return;
+    try {
+      await ref.read(pointsRepositoryProvider).completeBid(mine.id);
+      ref
+        ..invalidate(groupBidsProvider(widget.group.id))
+        // The bid's points are in the ledger now, so today's total is re-read
+        // and the merged box shows the server's own number.
+        ..invalidate(weekSummaryProvider(widget.group.id));
+    } on Object {
+      // Left for the button.
     }
   }
 
@@ -503,7 +532,11 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
       );
       return;
     }
-    ref.invalidate(groupBidsProvider(widget.group.id));
+    ref
+      ..invalidate(groupBidsProvider(widget.group.id))
+      // The bid's points are in the ledger now: today's total is re-read so the
+      // merged box shows the server's own new number at once.
+      ..invalidate(weekSummaryProvider(widget.group.id));
     if (!mounted) return;
     setState(() => _finishingBid = false);
     _showFx(
@@ -2741,39 +2774,6 @@ class _FxRingPainter extends CustomPainter {
   }
 }
 
-/// Rewind-in: the finish button springs back after an undo
-/// (HTML `rewindIn`, .52s) — same animation as the Today
-/// screen's `_RewindIn`, but with an [enabled] gate so it only
-/// plays when the card was actually rewound; otherwise the
-/// child is returned unchanged. (Local copy: the Today
-/// version is private to its file.)
-class _RewindIn extends StatelessWidget {
-  const _RewindIn({required this.enabled, required this.child});
-
-  final bool enabled;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    if (!enabled) return child;
-    return TweenAnimationBuilder<double>(
-      tween: Tween<double>(begin: 0, end: 1),
-      duration: const Duration(milliseconds: 520),
-      curve: const Cubic(0.34, 1.45, 0.64, 1),
-      builder: (context, t, child) {
-        return Opacity(
-          opacity: t.clamp(0, 1),
-          child: Transform.translate(
-            offset: Offset(0, 14 * (1 - t)),
-            child: Transform.scale(scale: 0.94 + 0.08 * t, child: child),
-          ),
-        );
-      },
-      child: child,
-    );
-  }
-}
-
 /// One confetti piece — the HTML `showFx` burst, exactly:
 /// 8×13px, radius 2, one of 5 colours, falling 340px in 1.5s
 /// with cubic-bezier(.2,.7,.4,1) easing, rotating 0→560deg
@@ -3235,271 +3235,24 @@ class _HeroWirdCard extends StatelessWidget {
                         ],
                       ),
                     ),
-                    if (finished) ...<Widget>[
-                      const SizedBox(height: 14),
-                      AnimatedOpacity(
-                        opacity: undoing ? 0 : 1,
-                        duration: const Duration(milliseconds: 380),
-                        child: AnimatedScale(
-                          scale: undoing ? 0.96 : 1,
-                          duration: const Duration(milliseconds: 380),
-                          child: Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.14),
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            child: Row(
-                              children: <Widget>[
-                                const Icon(
-                                  LucideIcons.badgeCheck,
-                                  size: 22,
-                                  color: Color(0xFFE7C26E),
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: <Widget>[
-                                      Text(
-                                        l10n.wirdFinishedTitle,
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 15,
-                                          fontWeight: FontWeight.w700,
-                                          fontFamily: AppTheme.fontFamily,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        l10n.pointsEarnedToday(
-                                          today.pointsEarned + bidAwarded * 10,
-                                        ),
-                                        style: const TextStyle(
-                                          color: Color(0xFFCFE8DD),
-                                          fontSize: 12.5,
-                                          fontFamily: AppTheme.fontFamily,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                KhatwaPressScale(
-                                  child: InkWell(
-                                    key: const ValueKey<String>('undo'),
-                                    onTap: onUndo,
-                                    borderRadius: BorderRadius.circular(99),
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 18,
-                                        vertical: 10,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: Colors.white.withValues(
-                                          alpha: 0.14,
-                                        ),
-                                        borderRadius: BorderRadius.circular(99),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: <Widget>[
-                                          const Icon(
-                                            LucideIcons.undo,
-                                            size: 16,
-                                            color: Colors.white,
-                                          ),
-                                          const SizedBox(width: 6),
-                                          Text(
-                                            l10n.undo,
-                                            style: const TextStyle(
-                                              color: Colors.white,
-                                              fontSize: 13.5,
-                                              fontWeight: FontWeight.w700,
-                                              fontFamily: AppTheme.fontFamily,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                      if (biddingOn && pendingBid > 0) ...<Widget>[
-                        const SizedBox(height: 10),
-                        // HTML `.pending-bid-strip`: white-14% box
-                        // with a 1.5px dashed gold border, a gold-2
-                        // clock, and a solid gold pill button.
-                        CustomPaint(
-                          painter: _DashedBorderPainter(
-                            color: const Color(0xBFE7C26E),
-                            radius: 14,
-                          ),
-                          child: Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.14),
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            child: Row(
-                              children: <Widget>[
-                                const Icon(
-                                  LucideIcons.clock,
-                                  size: 18,
-                                  color: Color(0xFFE7C26E),
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Text(
-                                    l10n.pendingBidStrip(pendingBid),
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w700,
-                                      fontFamily: AppTheme.fontFamily,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                KhatwaPressScale(
-                                  child: Material(
-                                    color: KhatwaColors.gold,
-                                    borderRadius: BorderRadius.circular(999),
-                                    clipBehavior: Clip.antiAlias,
-                                    child: InkWell(
-                                      key: const ValueKey<String>('finishBid'),
-                                      onTap: finishingBid ? null : onFinishBid,
-                                      borderRadius: BorderRadius.circular(999),
-                                      child: Container(
-                                        constraints: const BoxConstraints(
-                                          minHeight: 42,
-                                        ),
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 16,
-                                          vertical: 9,
-                                        ),
-                                        alignment: Alignment.center,
-                                        child: Text(
-                                          finishingBid
-                                              ? l10n.bidPlacingBusy
-                                              : l10n.finishBidNow,
-                                          style: const TextStyle(
-                                            color: Color(0xFF3D2C05),
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w800,
-                                            fontFamily: AppTheme.fontFamily,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ] else ...<Widget>[
-                        const SizedBox(height: 10),
-                        Row(
-                          children: <Widget>[
-                            Expanded(
-                              child: _HeroSoftButton(
-                                label: l10n.readNow,
-                                icon: LucideIcons.bookOpen,
-                                onPressed: onReadNow,
-                              ),
-                            ),
-                            if (biddingOn) ...<Widget>[
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: _HeroSoftButton(
-                                  label: l10n.bid,
-                                  icon: LucideIcons.circlePlus,
-                                  onPressed: onBid,
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ],
-                    ] else ...<Widget>[
-                      const SizedBox(height: 14),
-                      _RewindIn(
-                        enabled: rewound,
-                        child: KhatwaPressScale(
-                          child: InkWell(
-                            key: const ValueKey<String>('finishWird'),
-                            onTap: onFinish,
-                            borderRadius: BorderRadius.circular(14),
-                            child: Container(
-                              height: 52,
-                              decoration: BoxDecoration(
-                                gradient: const LinearGradient(
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                  colors: <Color>[
-                                    Color(0xFFD9B45C),
-                                    KhatwaColors.gold,
-                                  ],
-                                ),
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                              alignment: Alignment.center,
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: <Widget>[
-                                  const Icon(
-                                    LucideIcons.circleCheck,
-                                    size: 20,
-                                    color: Color(0xFF3D2C05),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    myBid > 0
-                                        ? l10n.finishWirdAndBid
-                                        : l10n.finishWird,
-                                    style: const TextStyle(
-                                      color: Color(0xFF3D2C05),
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w700,
-                                      fontFamily: AppTheme.fontFamily,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      Row(
-                        children: <Widget>[
-                          Expanded(
-                            child: _HeroSoftButton(
-                              label: l10n.readNow,
-                              icon: LucideIcons.bookOpen,
-                              onPressed: onReadNow,
-                            ),
-                          ),
-                          if (biddingOn) ...<Widget>[
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: _HeroSoftButton(
-                                label: myBid > 0
-                                    ? l10n.bidded(myBid)
-                                    : l10n.bid,
-                                icon: LucideIcons.circlePlus,
-                                onPressed: onBid,
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ],
+                    // The five states live in ONE widget, shared with the
+                    // Today tab, so the two screens can never drift apart.
+                    const SizedBox(height: 14),
+                    WirdActionBlock(
+                      // Keyed on the undo: after «تراجع» the block is rebuilt,
+                      // so the finish button plays its rewind-in again.
+                      key: ValueKey<bool>(rewound),
+                      view: today,
+                      finished: finished,
+                      undoing: undoing,
+                      finishingBid: finishingBid,
+                      biddingOn: biddingOn,
+                      onFinish: onFinish,
+                      onUndo: onUndo,
+                      onBid: onBid,
+                      onFinishBid: onFinishBid,
+                      onReadNow: onReadNow,
+                    ),
                   ],
                 ),
               ),
@@ -3519,57 +3272,6 @@ class _HeroWirdCard extends StatelessWidget {
             ),
           ),
       ],
-    );
-  }
-}
-
-/// Soft white-on-hero button (HTML `.hero-soft`).
-class _HeroSoftButton extends StatelessWidget {
-  const _HeroSoftButton({
-    required this.label,
-    required this.icon,
-    required this.onPressed,
-  });
-
-  final String label;
-  final IconData icon;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return KhatwaPressScale(
-      child: InkWell(
-        onTap: onPressed,
-        borderRadius: BorderRadius.circular(14),
-        child: Container(
-          height: 50,
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.14),
-            borderRadius: BorderRadius.circular(14),
-          ),
-          alignment: Alignment.center,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: <Widget>[
-              Icon(icon, size: 20, color: Colors.white),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    fontFamily: AppTheme.fontFamily,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }
@@ -3596,6 +3298,10 @@ class _BiddersCard extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final cardColor = isDark ? KhatwaColors.darkCard : Colors.white;
     final line = isDark ? KhatwaColors.darkLine : KhatwaColors.lightLine;
+    // No bidders today: the card vanishes completely — zero height, no card,
+    // no placeholder box. An empty «مزايدو اليوم» read as a broken panel under
+    // an otherwise finished wird.
+    if (bidders.isEmpty) return const SizedBox.shrink();
     final visible = showAll ? bidders : bidders.take(3).toList();
     // HTML `openGroup`: the sub-section headers are rendered
     // whenever their list is non-empty — the pending header stays

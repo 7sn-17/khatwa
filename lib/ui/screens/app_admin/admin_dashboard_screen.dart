@@ -201,44 +201,48 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
                               : null,
                         ),
                         clipBehavior: Clip.antiAlias,
-                        child: Column(
-                          children: <Widget>[
-                            _Header(
-                              title: _title(l10n),
-                              progress: progress,
-                              pending: pending,
-                              onMenu: _toggleMenu,
-                              onClose: () => Navigator.of(context).maybePop(),
-                            ),
-                            Expanded(
-                              child: Stack(
-                                children: <Widget>[
-                                  for (final section in AdminSection.values)
-                                    if (_visited.contains(section))
-                                      Positioned.fill(
-                                        child: IgnorePointer(
-                                          ignoring: section != _section,
-                                          child: AnimatedOpacity(
-                                            opacity: section == _section
-                                                ? 1
-                                                : 0,
-                                            duration: sectionMs,
-                                            curve: Curves.easeOutCubic,
-                                            child: AnimatedSlide(
-                                              offset: section == _section
-                                                  ? Offset.zero
-                                                  : const Offset(0, 0.012),
+                        // The header must never sit under the status bar: the
+                        // panel is the whole screen.
+                        child: SafeArea(
+                          child: Column(
+                            children: <Widget>[
+                              _Header(
+                                title: _title(l10n),
+                                progress: progress,
+                                pending: pending,
+                                onMenu: _toggleMenu,
+                                onClose: () => Navigator.of(context).maybePop(),
+                              ),
+                              Expanded(
+                                child: Stack(
+                                  children: <Widget>[
+                                    for (final section in AdminSection.values)
+                                      if (_visited.contains(section))
+                                        Positioned.fill(
+                                          child: IgnorePointer(
+                                            ignoring: section != _section,
+                                            child: AnimatedOpacity(
+                                              opacity: section == _section
+                                                  ? 1
+                                                  : 0,
                                               duration: sectionMs,
                                               curve: Curves.easeOutCubic,
-                                              child: _body(section),
+                                              child: AnimatedSlide(
+                                                offset: section == _section
+                                                    ? Offset.zero
+                                                    : const Offset(0, 0.012),
+                                                duration: sectionMs,
+                                                curve: Curves.easeOutCubic,
+                                                child: _body(section),
+                                              ),
                                             ),
                                           ),
                                         ),
-                                      ),
-                                ],
+                                  ],
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ),

@@ -538,6 +538,8 @@
     }
   },
   "selected": "المختارة",
+  "wirdDoneShort": "أنهيت وردك",
+  "wirdDoneWithBid": "تقبّل الله، أنهيت وردك ومزايدتك",
   "wirdFinishedTitle": "تقبّل الله، أنهيت وردك",
   "pointsEarnedToday": "أخذت {points} نقطة اليوم",
   "@pointsEarnedToday": {
@@ -555,7 +557,7 @@
       }
     }
   },
-  "finishBidNow": "أنهيت المزايدة",
+  "finishBidNow": "أنهيت مزايدتي",
   "finishWirdAndBid": "أنهيت وردي ومزايدتي",
   "bidded": "زايدت +{count}",
   "@bidded": {
@@ -1050,8 +1052,6 @@
       }
     }
   },
-  "adminTdhkyrAlasr": "تذكير العصر",
-  "adminThdhyr10Msa": "تحذير 10 مساءً",
   "adminTshjyaAlaada": "تشجيع الأعضاء",
   "adminTjmydAlslsla": "تجميد السلسلة",
   "adminAzharTrtybAlmjmwaa": "إظهار ترتيب المجموعة",
@@ -1499,8 +1499,6 @@
       }
     }
   },
-  "adminSubTdhkyrLmnLmYnh": "تذكير لمن لم يُنهِ ورده بعد الظهر",
-  "adminSubAkhrTnbyhQblNhaya": "آخر تنبيه قبل نهاية اليوم وانكسار السلسلة",
   "adminTitleQwaadAlmjmwaa": "قواعد المجموعة",
   "adminHintMaHwMfalDakhl": "ما هو مفعّل داخل المجموعة لكل الأعضاء.",
   "adminSubSfhatAdafyaMnWrd": "صفحات إضافية من ورد الغد، تُحسب بعد إنهائها",

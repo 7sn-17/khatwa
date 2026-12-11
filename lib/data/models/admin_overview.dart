@@ -17,8 +17,6 @@ class AdminOverview {
     required this.type,
     required this.inviteCode,
     required this.maxMembers,
-    required this.remindAfternoon,
-    required this.remindEvening,
     required this.encourageOn,
     required this.biddingOn,
     required this.freezeOn,
@@ -43,8 +41,6 @@ class AdminOverview {
     type: (json['type'] as String?) ?? 'private',
     inviteCode: (json['invite_code'] as String?) ?? '',
     maxMembers: (json['max_members'] as num?)?.toInt() ?? 10,
-    remindAfternoon: (json['remind_afternoon'] as bool?) ?? true,
-    remindEvening: (json['remind_evening'] as bool?) ?? true,
     encourageOn: (json['encourage_on'] as bool?) ?? true,
     biddingOn: (json['bidding_on'] as bool?) ?? true,
     freezeOn: (json['freeze_on'] as bool?) ?? true,
@@ -71,8 +67,6 @@ class AdminOverview {
   /// 50 after an app-admin approval).
   final int maxMembers;
 
-  final bool remindAfternoon;
-  final bool remindEvening;
   final bool encourageOn;
   final bool biddingOn;
   final bool freezeOn;

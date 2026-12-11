@@ -10,10 +10,13 @@ import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
+import 'package:khatwa/logic/providers/avatar_cache.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
 import 'package:khatwa/logic/providers/mushaf_provider.dart';
+import 'package:khatwa/logic/providers/name_cache.dart';
 import 'package:khatwa/logic/providers/notifications_provider.dart';
 import 'package:khatwa/logic/providers/points_provider.dart';
+import 'package:khatwa/logic/providers/profile_controller.dart';
 import 'package:khatwa/logic/providers/selected_group_provider.dart';
 import 'package:khatwa/logic/providers/wird_provider.dart';
 import 'package:khatwa/ui/models/ui_mappers.dart';
@@ -31,6 +34,7 @@ import 'package:khatwa/ui/widgets/hero_arc.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:khatwa/ui/widgets/no_group_empty_state.dart';
+import 'package:khatwa/ui/widgets/wird_actions.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -242,6 +246,35 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
         ref.read(todayWirdProvider(groupId)).value?.pendingSync ?? false;
     if (queued) {
       KhatwaToast.show(context, title: l10n.wirdPendingSync);
+      return;
+    }
+    // The wird's write is on the server already. A bid placed before it was
+    // finished is finished by the same press (the button reads «أنهيت وردي
+    // ومزايدتي»), so the member lands in the all-done state without having to
+    // remember a second tap.
+    await _finishBidIfPending(groupId);
+  }
+
+  /// Confirms the member's own pending bid, if there is one, now that the wird
+  /// has been finished.
+  ///
+  /// Best effort on purpose: the wird is credited either way, and the bid's own
+  /// «أنهيت مزايدتي» button stays on screen if this does not stick — a failed
+  /// second step must never turn a successful finish into an error.
+  Future<void> _finishBidIfPending(String groupId) async {
+    final mine = uiMyBid(
+      ref.read(groupBidsProvider(groupId)).value ?? const [],
+    );
+    if (mine == null || mine.counts) return;
+    try {
+      await ref.read(pointsRepositoryProvider).completeBid(mine.id);
+      ref
+        ..invalidate(groupBidsProvider(groupId))
+        // The bid's points are in the ledger now, so today's total is re-read
+        // and the merged box shows the server's own number.
+        ..invalidate(weekSummaryProvider(groupId));
+    } on Object {
+      // Left for the button.
     }
   }
 
@@ -324,7 +357,11 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
       );
       return;
     }
-    ref.invalidate(groupBidsProvider(groupId));
+    ref
+      ..invalidate(groupBidsProvider(groupId))
+      // The bid's points are in the ledger now: today's total is re-read so the
+      // merged box shows the server's own new number at once.
+      ..invalidate(weekSummaryProvider(groupId));
     if (!mounted) return;
     setState(() => _finishingBid = false);
     _showFinishFx(
@@ -715,6 +752,22 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
     final display = built;
     _today = display;
 
+    // The member's own identity, resolved exactly as the profile card
+    // resolves it — the loaded profile first, then the name and photo kept for
+    // a cold start, then Google's — so the header and the card can never
+    // disagree, and the header is never a made-up name.
+    final myAccount = ref.watch(accountUserProvider);
+    final myProfile = ref.watch(profileControllerProvider).value;
+    final myName =
+        myProfile?.displayName ??
+        ref.watch(nameCacheProvider) ??
+        myAccount?.name ??
+        '';
+    final myAvatar =
+        myProfile?.avatarUrl ??
+        ref.watch(avatarCacheProvider) ??
+        myAccount?.avatarUrl;
+
     return Stack(
       children: <Widget>[
         ListView(
@@ -738,6 +791,8 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
               child: KhatwaTopBar(
                 unreadCount: ref.watch(unreadNotificationsProvider).value ?? 0,
                 greeting: l10n.greeting,
+                userName: myName,
+                avatarUrl: myAvatar,
                 onAvatarTap: widget.onOpenProfile,
                 onBellTap: widget.onOpenNotifications,
               ),
@@ -2603,66 +2658,37 @@ class _WirdCard extends StatelessWidget {
                   // HTML: the gold button sits 9px below the
                   // sub-line; the done box sits 14px below it.
                   SizedBox(height: finished ? 14 : 9),
-                  if (finished)
-                    _UndoOut(
-                      undoing: undoing,
-                      child: _DoneBox(
-                        points: today.pointsEarned + today.bidAwarded * 10,
-                        pendingBid: pendingBid,
-                        biddingOn: today.group.biddingOn,
-                        finishingBid: finishingBid,
+                  // The five states live in ONE widget, shared with a group's
+                  // الورد tab, so the two screens can never drift apart.
+                  if (!finished && finishKey > 0)
+                    _RewindIn(
+                      key: ValueKey<int>(finishKey),
+                      child: WirdActionBlock(
+                        view: today,
+                        finished: finished,
                         undoing: undoing,
+                        finishingBid: finishingBid,
+                        biddingOn: today.group.biddingOn,
+                        onFinish: onFinish,
                         onUndo: onUndo,
+                        onBid: onBid,
                         onFinishBid: onFinishBid,
                         onReadNow: onReadNow,
-                        onBid: onBid,
                       ),
                     )
-                  else ...<Widget>[
-                    if (finishKey > 0)
-                      _RewindIn(
-                        key: ValueKey<int>(finishKey),
-                        child: _GoldFinishButton(
-                          label: today.bidPages > 0
-                              ? l10n.finishWirdAndBid
-                              : l10n.finishWird,
-                          onPressed: onFinish,
-                        ),
-                      )
-                    else
-                      _GoldFinishButton(
-                        label: today.bidPages > 0
-                            ? l10n.finishWirdAndBid
-                            : l10n.finishWird,
-                        onPressed: onFinish,
-                      ),
-                    const SizedBox(height: 7),
-                    Row(
-                      children: <Widget>[
-                        Expanded(
-                          child: _HeroSoftButton(
-                            label: l10n.readNow,
-                            icon: LucideIcons.bookOpen,
-                            onPressed: onReadNow,
-                          ),
-                        ),
-                        // The group's own switch: off means the server
-                        // refuses bids, so the button is hidden.
-                        if (today.group.biddingOn) ...<Widget>[
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: _HeroSoftButton(
-                              label: today.bidPages > 0
-                                  ? l10n.bidded(today.bidPages)
-                                  : l10n.bid,
-                              icon: LucideIcons.circlePlus,
-                              onPressed: onBid,
-                            ),
-                          ),
-                        ],
-                      ],
+                  else
+                    WirdActionBlock(
+                      view: today,
+                      finished: finished,
+                      undoing: undoing,
+                      finishingBid: finishingBid,
+                      biddingOn: today.group.biddingOn,
+                      onFinish: onFinish,
+                      onUndo: onUndo,
+                      onBid: onBid,
+                      onFinishBid: onFinishBid,
+                      onReadNow: onReadNow,
                     ),
-                  ],
                   const SizedBox(height: 7),
                   Row(
                     children: <Widget>[
@@ -2694,85 +2720,6 @@ class _WirdCard extends StatelessWidget {
             ),
           ),
       ],
-    );
-  }
-}
-
-/// Gold finish button: 46px, radius 14, solid gold, dark text.
-class _GoldFinishButton extends StatelessWidget {
-  const _GoldFinishButton({required this.label, required this.onPressed});
-
-  final String label;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return KhatwaPressScale(
-      child: SizedBox(
-        height: 46,
-        width: double.infinity,
-        child: ElevatedButton.icon(
-          onPressed: onPressed,
-          icon: const Icon(LucideIcons.circleCheck, size: 22),
-          label: Text(label),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: KhatwaColors.gold,
-            foregroundColor: const Color(0xFF1B1405),
-            elevation: 0,
-            padding: const EdgeInsets.all(9),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-            ),
-            textStyle: const TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Soft white-14% button inside the wird card: 42px, radius 14.
-class _HeroSoftButton extends StatelessWidget {
-  const _HeroSoftButton({
-    required this.label,
-    required this.icon,
-    required this.onPressed,
-  });
-
-  final String label;
-  final IconData icon;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return KhatwaPressScale(
-      child: SizedBox(
-        height: 42,
-        child: TextButton.icon(
-          onPressed: onPressed,
-          icon: Icon(icon, size: 24, color: Colors.white),
-          label: Text(
-            label,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              fontFamily: AppTheme.fontFamily,
-            ),
-          ),
-          style: TextButton.styleFrom(
-            backgroundColor: Colors.white.withValues(alpha: 0.14),
-            padding: const EdgeInsets.all(7),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }
@@ -2976,296 +2923,6 @@ class _FreezeButtonState extends State<_FreezeButton>
           0,
         ]),
         child: button,
-      ),
-    );
-  }
-}
-
-/// A dashed rounded-rectangle outline — Flutter has no dashed
-/// [Border], so the HTML `.pending-bid` dashed gold border is
-/// painted: 6px dashes with 4px gaps around the rect.
-class _DashedBorderPainter extends CustomPainter {
-  _DashedBorderPainter({
-    required this.color,
-    required this.strokeWidth,
-    required this.radius,
-  });
-
-  final Color color;
-  final double strokeWidth;
-  final double radius;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth;
-    final path = Path()
-      ..addRRect(
-        RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(radius)),
-      );
-    const double dash = 6;
-    const double gap = 4;
-    final dashed = Path();
-    for (final metric in path.computeMetrics()) {
-      double distance = 0;
-      while (distance < metric.length) {
-        dashed.addPath(
-          metric.extractPath(
-            distance,
-            distance + dash > metric.length ? metric.length : distance + dash,
-          ),
-          Offset.zero,
-        );
-        distance += dash + gap;
-      }
-    }
-    canvas.drawPath(dashed, paint);
-  }
-
-  @override
-  bool shouldRepaint(_DashedBorderPainter oldDelegate) =>
-      oldDelegate.color != color ||
-      oldDelegate.strokeWidth != strokeWidth ||
-      oldDelegate.radius != radius;
-}
-
-/// Done state: white-14% box with the check badge, title, points
-/// and an undo pill; a pending bid shows its strip instead of
-/// the read/bid row.
-class _DoneBox extends StatelessWidget {
-  const _DoneBox({
-    required this.points,
-    required this.pendingBid,
-    required this.biddingOn,
-    required this.undoing,
-    required this.onUndo,
-    required this.onFinishBid,
-    required this.finishingBid,
-    required this.onReadNow,
-    required this.onBid,
-  });
-
-  final int points;
-  final int pendingBid;
-
-  /// The shown group's own bidding switch: off hides the pending-bid strip
-  /// and the bid button, because the server refuses bid writes then.
-  final bool biddingOn;
-
-  /// The bid pages are being confirmed with the server: the button goes dead
-  /// and says so, so it can never be sent twice.
-  final bool finishingBid;
-
-  /// The undo icon is spinning its -360° while undoing.
-  final bool undoing;
-  final VoidCallback onUndo;
-  final VoidCallback onFinishBid;
-  final VoidCallback onReadNow;
-  final VoidCallback onBid;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.14),
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: Row(
-            children: <Widget>[
-              const Icon(LucideIcons.badgeCheck, size: 22, color: Colors.white),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      l10n.wirdFinishedTitle,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        fontFamily: AppTheme.fontFamily,
-                      ),
-                    ),
-                    Text(
-                      l10n.pointsEarnedToday(points),
-                      style: const TextStyle(
-                        // HTML .done-sub: #cfe8dd, 12.5px.
-                        color: Color(0xFFCFE8DD),
-                        fontSize: 12.5,
-                        fontFamily: AppTheme.fontFamily,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 10),
-              TextButton.icon(
-                key: const ValueKey<String>('undo'),
-                onPressed: onUndo,
-                icon: TweenAnimationBuilder<double>(
-                  tween: Tween<double>(begin: 0, end: undoing ? -1 : 0),
-                  duration: const Duration(milliseconds: 450),
-                  curve: const Cubic(0.34, 1.4, 0.64, 1),
-                  builder: (context, turns, child) =>
-                      Transform.rotate(angle: turns * 6.28318, child: child),
-                  child: const Icon(
-                    LucideIcons.undo2,
-                    size: 16,
-                    color: Colors.white,
-                  ),
-                ),
-                label: Text(
-                  l10n.undo,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 12.5,
-                    fontFamily: AppTheme.fontFamily,
-                  ),
-                ),
-                style: TextButton.styleFrom(
-                  backgroundColor: Colors.white.withValues(alpha: 0.14),
-                  minimumSize: const Size(0, 42),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 13,
-                    vertical: 9,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(99),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        // The group's own switch gates the strip and the button further down.
-        if (biddingOn && pendingBid > 0) ...<Widget>[
-          // HTML `.pending-bid`: white-14% box with a 1.5px
-          // dashed gold border, clock icon in gold-2, 13px bold
-          // text, and a gold pill button to finish the bid now.
-          const SizedBox(height: 10),
-          CustomPaint(
-            painter: _DashedBorderPainter(
-              color: const Color(0xBFE7C26E),
-              strokeWidth: 1.5,
-              radius: 14,
-            ),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Row(
-                children: <Widget>[
-                  const Icon(
-                    LucideIcons.clock,
-                    size: 22,
-                    color: Color(0xFFE7C26E),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      l10n.pendingBidStrip(pendingBid),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        fontFamily: AppTheme.fontFamily,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  SizedBox(
-                    height: 42,
-                    child: ElevatedButton(
-                      onPressed: finishingBid ? null : onFinishBid,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: KhatwaColors.gold,
-                        foregroundColor: const Color(0xFF3D2C05),
-                        elevation: 0,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 9,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        textStyle: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          fontFamily: AppTheme.fontFamily,
-                        ),
-                      ),
-                      child: Text(
-                        finishingBid ? l10n.bidPlacingBusy : l10n.finishBidNow,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ] else ...<Widget>[
-          const SizedBox(height: 7),
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: _HeroSoftButton(
-                  label: l10n.readNow,
-                  icon: LucideIcons.bookOpen,
-                  onPressed: onReadNow,
-                ),
-              ),
-              if (biddingOn) ...<Widget>[
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _HeroSoftButton(
-                    label: l10n.bid,
-                    icon: LucideIcons.circlePlus,
-                    onPressed: onBid,
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ],
-      ],
-    );
-  }
-}
-
-/// Undo-out: the done box rewinds out (HTML `doneOut`, .38s) —
-/// fades while shrinking to .92 and sliding 12px down.
-class _UndoOut extends StatelessWidget {
-  const _UndoOut({required this.undoing, required this.child});
-
-  final bool undoing;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedOpacity(
-      opacity: undoing ? 0 : 1,
-      duration: const Duration(milliseconds: 380),
-      curve: Curves.easeIn,
-      child: AnimatedScale(
-        scale: undoing ? 0.92 : 1,
-        duration: const Duration(milliseconds: 380),
-        curve: Curves.easeIn,
-        child: AnimatedSlide(
-          offset: undoing ? const Offset(0, 0.1) : Offset.zero,
-          duration: const Duration(milliseconds: 380),
-          curve: Curves.easeIn,
-          child: child,
-        ),
       ),
     );
   }
@@ -4343,25 +4000,6 @@ class _GroupRow extends StatefulWidget {
 class _GroupRowState extends State<_GroupRow> {
   bool _pressed = false;
 
-  IconData _iconFor(String name) {
-    switch (name) {
-      case 'sunrise':
-        return LucideIcons.sunrise;
-      case 'moon':
-        return LucideIcons.moon;
-      case 'heart':
-        return LucideIcons.heart;
-      case 'house':
-        return LucideIcons.house;
-      case 'users-round':
-        return LucideIcons.usersRound;
-      case 'book':
-        return LucideIcons.bookOpen;
-      default:
-        return LucideIcons.users;
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -4383,23 +4021,7 @@ class _GroupRowState extends State<_GroupRow> {
           padding: const EdgeInsets.symmetric(vertical: 5),
           child: Row(
             children: <Widget>[
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: <Color>[group.color, group.colorEnd],
-                  ),
-                  borderRadius: BorderRadius.circular(11),
-                ),
-                child: Icon(
-                  _iconFor(group.iconName),
-                  size: 23,
-                  color: Colors.white,
-                ),
-              ),
+              GroupTile(group: group),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(

@@ -42,6 +42,16 @@ class _AppBootstrapState extends State<AppBootstrap> {
   static const _prefsTimeout = Duration(seconds: 10);
   static const _serviceTimeout = Duration(seconds: 30);
 
+  /// The shortest time the branded launch screen stays on screen.
+  ///
+  /// Startup (`.env`, storage, Supabase, Firebase) usually finishes in a
+  /// fraction of a second, and [LaunchScreen]'s sequence is 2.5s long, so
+  /// handing over as soon as the work finished made it flash past. The
+  /// sequence is part of the product, so it gets its time: the startup work
+  /// and this floor run together, and the app (or the error screen) swaps in
+  /// only once **both** are done.
+  static const _minimumLaunch = Duration(milliseconds: 2600);
+
   List<StartupFailure> _failures = const [];
   bool _running = true;
   bool _proceeded = false;
@@ -59,6 +69,28 @@ class _AppBootstrapState extends State<AppBootstrap> {
       _proceeded = false;
     });
 
+    // The startup work and the launch screen's own time run together, so a
+    // fast start still shows the sequence and a slow one is never delayed
+    // beyond it (PRD: the launch screen plays, then the app takes over).
+    final started = _startup();
+    await Future.wait(<Future<void>>[
+      started,
+      Future<void>.delayed(_minimumLaunch),
+    ]);
+
+    if (!mounted) return;
+    setState(() {
+      _running = false;
+      _failures = await started;
+    });
+  }
+
+  /// The real startup sequence, reporting what failed.
+  ///
+  /// Every step runs with a timeout and its own error handling: a critical
+  /// failure (`.env`, local storage, Supabase) is reported, a non-critical one
+  /// (Firebase, FCM — Phase 1.5) can be skipped so the app still opens.
+  Future<List<StartupFailure>> _startup() async {
     final failures = <StartupFailure>[];
 
     // 1. `.env` (critical): every service below reads its config from it.
@@ -103,11 +135,7 @@ class _AppBootstrapState extends State<AppBootstrap> {
       }
     }
 
-    if (!mounted) return;
-    setState(() {
-      _running = false;
-      _failures = failures;
-    });
+    return failures;
   }
 
   @override
