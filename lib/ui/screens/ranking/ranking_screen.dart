@@ -306,7 +306,7 @@ class _RankingScreenState extends ConsumerState<RankingScreen> {
                   ),
                 )
               else ...<Widget>[
-                _Podium(entries: podium, onTap: _openFromEntry),
+                _Podium(entries: podium),
                 _RowsCard(entries: rest, onTap: _openFromEntry),
                 if (myIndex >= 0)
                   _MyRankCard(
@@ -682,10 +682,9 @@ class _FilterChip extends StatelessWidget {
 /// avatar and the tall gold block; second a white block, third a
 /// cream block.
 class _Podium extends StatelessWidget {
-  const _Podium({required this.entries, this.onTap});
+  const _Podium({required this.entries});
 
   final List<UiRankingEntry> entries;
-  final ValueChanged<UiRankingEntry>? onTap;
 
   UiRankingEntry? _byRank(int rank) {
     for (final entry in entries) {
@@ -958,9 +957,10 @@ class _RowsCard extends StatelessWidget {
         children: <Widget>[
           for (int i = 0; i < entries.length; i++) ...<Widget>[
             if (i > 0) Divider(height: 1, thickness: 1, color: line),
-            _RankRow(
-              entry: entries[i],
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
               onTap: onTap == null ? null : () => onTap!(entries[i]),
+              child: _RankRow(entry: entries[i]),
             ),
           ],
         ],
@@ -970,10 +970,9 @@ class _RowsCard extends StatelessWidget {
 }
 
 class _RankRow extends StatelessWidget {
-  const _RankRow({required this.entry, this.onTap});
+  const _RankRow({required this.entry});
 
   final UiRankingEntry entry;
-  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {

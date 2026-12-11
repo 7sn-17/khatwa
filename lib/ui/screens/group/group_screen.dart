@@ -5025,7 +5025,7 @@ class _BidBadge extends StatelessWidget {
 /// points, streak) and the group name. It has NO button and
 /// nothing tappable — no encourage / finish / report / block — and
 /// is dismissed by dragging down or tapping outside.
-class _ReadOnlyProfileSheet extends StatelessWidget {
+class _ReadOnlyProfileSheet extends ConsumerWidget {
   const _ReadOnlyProfileSheet({
     required this.entry,
     required this.groupName,
@@ -5042,9 +5042,12 @@ class _ReadOnlyProfileSheet extends StatelessWidget {
   final String roleLabel;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final member = entry.member;
+    // The achievement beside the numbers: khatmahs the member finished as
+    // part of a group. Null while it is loading, so nothing is invented.
+    final khatmahs = ref.watch(completedKhatmahsProvider(member.id)).value;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
     final line = isDark ? KhatwaColors.darkLine : KhatwaColors.lightLine;
@@ -5110,7 +5113,19 @@ class _ReadOnlyProfileSheet extends StatelessWidget {
                   StatBlock(value: '${member.streak}', label: l10n.streak),
                 ],
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 8),
+              Text(
+                khatmahs == null
+                    ? l10n.completedKhatmahsLabel
+                    : l10n.completedKhatmahsCount(khatmahs),
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: muted,
+                  fontFamily: AppTheme.fontFamily,
+                ),
+              ),
+              const SizedBox(height: 10),
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 15,
