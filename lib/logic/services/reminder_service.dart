@@ -121,15 +121,28 @@ class ReminderService {
   ///
   /// Idempotent and safe on every launch; it resets the clamped flag so the
   /// sub-screen reads the state of the run it just caused.
-  Future<void> syncAll() async {
+  /// [groupIds] is the member's current groups, when the caller has them (the
+  /// launch reschedule and the master switch do). They are remembered, so a
+  /// launch that cannot read them still reschedules without a network call; with
+  /// no list, the store's own known ids are used.
+  ///
+  /// Cancelling first is what makes it idempotent **and** what stops a group
+  /// the member has left from keeping its alarms: everything is cancelled, then
+  /// only the groups that still exist are scheduled.
+  Future<void> syncAll({List<String>? groupIds}) async {
     await init();
     _lastClamped = false;
     try {
       await _plugin.cancelAll();
       if (!_store.isMasterEnabled()) return;
+      final ids = groupIds ?? _store.knownGroupIds();
+      if (groupIds != null) {
+        for (final groupId in ids) {
+          await _store.rememberGroup(groupId);
+        }
+      }
       final exact = await exactAlarmsAllowed();
-      // The known ids come from the store, so this needs no network.
-      for (final groupId in _store.knownGroupIds()) {
+      for (final groupId in ids) {
         await _scheduleGroup(groupId, exact: exact);
       }
     } on Object {

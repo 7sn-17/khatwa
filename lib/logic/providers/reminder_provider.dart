@@ -1,5 +1,6 @@
 import 'package:khatwa/core/storage/shared_preferences_provider.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
+import 'package:khatwa/logic/providers/group_provider.dart';
 import 'package:khatwa/logic/services/reminder_prefs_store.dart';
 import 'package:khatwa/logic/services/reminder_service.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -24,14 +25,30 @@ class ReminderMaster extends _$ReminderMaster {
   bool build() => ref.watch(reminderPrefsStoreProvider).isMasterEnabled();
 
   /// Turns reminders on or off and reschedules accordingly.
+  ///
+  /// Turning it ON schedules the member's **current** groups, not only the ones
+  /// this device has seen: a group joined without ever opening the reminder
+  /// screen has no known id yet, and a switch that says «مفعّلة» while nothing
+  /// is scheduled would be the kind of lie this screen exists to avoid.
   Future<void> set(bool enabled) async {
     state = enabled;
     await ref.read(reminderPrefsStoreProvider).setMasterEnabled(enabled);
     final service = ref.read(reminderServiceProvider);
-    if (enabled) {
-      await service.syncAll();
-    } else {
+    if (!enabled) {
       await service.cancelAll();
+      return;
+    }
+    await service.syncAll(groupIds: await _currentGroupIds());
+  }
+
+  /// The member's current group ids, or null when they cannot be read right now
+  /// (offline), so the store's own known ids are used instead.
+  Future<List<String>?> _currentGroupIds() async {
+    try {
+      final groups = await ref.read(myGroupsProvider.future);
+      return <String>[for (final group in groups) group.id];
+    } on Object {
+      return null;
     }
   }
 }
@@ -43,7 +60,8 @@ class ReminderMaster extends _$ReminderMaster {
 /// does nothing while signed out, so it never needs a timer or a network call.
 /// The groups to reschedule come from the device's own store.
 ///
-/// Deliberately *not* kept alive: it depends on [accountUserProvider], which
+/// Deliberately *not* kept alive: it depends on [accountUserProvider] and
+/// [myGroupsProvider] (which is kept alive), and
 /// is auto-disposed, and Riverpod forbids a keepAlive provider depending on a
 /// non-keepAlive one. The root widget watches it for the app's whole life, so
 /// it still runs once per launch.
@@ -51,5 +69,15 @@ class ReminderMaster extends _$ReminderMaster {
 Future<void> reminderBootstrap(Ref ref) async {
   final account = ref.watch(accountUserProvider);
   if (account == null) return;
-  await ref.watch(reminderServiceProvider).syncAll();
+  final service = ref.watch(reminderServiceProvider);
+  try {
+    final groups = await ref.watch(myGroupsProvider.future);
+    await service.syncAll(
+      groupIds: <String>[for (final group in groups) group.id],
+    );
+  } on Object {
+    // Offline (or the read failed): reschedule what this device already knows
+    // about rather than doing nothing.
+    await service.syncAll();
+  }
 }
