@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:khatwa/core/storage/shared_preferences_provider.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
@@ -10,6 +11,7 @@ import 'package:khatwa/ui/screens/groups/groups_screen.dart';
 import 'package:khatwa/ui/screens/login/login_screen.dart';
 import 'package:khatwa/ui/screens/mushaf/mushaf_screen.dart';
 import 'package:khatwa/ui/screens/notifications/notifications_screen.dart';
+import 'package:khatwa/ui/screens/onboarding/onboarding_screen.dart';
 import 'package:khatwa/ui/screens/profile/profile_screen.dart';
 import 'package:khatwa/ui/screens/ranking/ranking_screen.dart';
 import 'package:khatwa/ui/screens/wird/wird_screen.dart';
@@ -30,11 +32,18 @@ final ThemeModeNotifier khatwaThemeNotifier = ThemeModeNotifier();
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 
 /// Route table. The app is one shell (the design's view stack lives inside
-/// it) plus the login screen and the immersive mushaf reader.
+/// it) plus the first-launch onboarding screens, the login screen and the
+/// immersive mushaf reader.
 final GoRouter appRouter = GoRouter(
   navigatorKey: rootNavigatorKey,
-  initialLocation: '/login',
+  // The first launch opens the onboarding screens; the route itself sends a
+  // member who has already seen them straight on to sign-in.
+  initialLocation: '/onboarding',
   routes: <RouteBase>[
+    GoRoute(
+      path: '/onboarding',
+      builder: (context, state) => const _OnboardingRoute(),
+    ),
     GoRoute(path: '/login', builder: (context, state) => const _LoginRoute()),
     GoRoute(path: '/', builder: (context, state) => const AppShell()),
     GoRoute(
@@ -45,6 +54,55 @@ final GoRouter appRouter = GoRouter(
     ),
   ],
 );
+
+/// SharedPreferences key: the onboarding screens have been shown once.
+const String _kOnboardingSeenKey = 'onboarding_seen';
+
+/// The onboarding route: three animated screens, shown **once**, on the very
+/// first launch of the app.
+///
+/// The flag is read before anything is built, so a member who has already seen
+/// them never sees them flash by: the route renders nothing and hands the
+/// router on to sign-in. «تخطّي» and the last screen's «ابدأ رحلتك» both call
+/// [OnboardingScreen.onDone], which is [_finish] — it writes the flag first, so
+/// a launch that dies right after still counts as seen.
+class _OnboardingRoute extends ConsumerStatefulWidget {
+  const _OnboardingRoute();
+
+  @override
+  ConsumerState<_OnboardingRoute> createState() => _OnboardingRouteState();
+}
+
+class _OnboardingRouteState extends ConsumerState<_OnboardingRoute> {
+  late final bool _seen =
+      ref.read(sharedPreferencesProvider).getBool(_kOnboardingSeenKey) ?? false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_seen) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) context.go('/login');
+      });
+    }
+  }
+
+  /// Marks the screens as seen, then continues to sign-in.
+  Future<void> _finish() async {
+    await ref
+        .read(sharedPreferencesProvider)
+        .setBool(_kOnboardingSeenKey, true);
+    if (mounted) context.go('/login');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Nothing at all while the router moves on: a flash of slide one is the
+    // one thing this route exists to prevent.
+    if (_seen) return const SizedBox.shrink();
+    return OnboardingScreen(onDone: _finish);
+  }
+}
 
 /// The login route: the design [LoginScreen] wired to the repo's real
 /// Google sign-in flow (the old screen's behaviour, unchanged).

@@ -1008,6 +1008,73 @@ and the Login timing check).
 
 ---
 
+## Onboarding & Login (design pass)
+
+Not a stage: a design pass the product owner asked for on top of the working app.
+Two exports (`khatwa_onboarding_flutter.zip`, `khatwa_login_flutter.zip`) were
+integrated natively and wired to the app's own logic. Full write-up:
+`docs/onboarding-and-login.md`.
+
+- [x] Place the two screens natively in `lib/ui/screens/` (2026-12-11).
+  > `onboarding/onboarding_screen.dart` (three animated slides) and a
+  > replacement `login/login_screen.dart`. Native Flutter only — no HTML/CSS/JS
+  > copied from the prototype and no WebView. The design is untouched: colours,
+  > sizes, spacing, radii, gradients, shadows and timings are the export's, and
+  > the palette was audited token-by-token against the prototype's custom
+  > properties (all exact matches).
+- [x] Wire the Onboarding screens to a first-launch flag (2026-12-11).
+  > `/onboarding` is the router's `initialLocation`; `_OnboardingRoute` owns the
+  > `onboarding_seen` SharedPreferences flag, reads it before building (so a
+  > member who has seen the screens never sees one flash) and writes it in
+  > `onDone` before routing to `/login`. «تخطّي» and «ابدأ رحلتك» both land
+  > there.
+- [x] Wire Login to the real Google OAuth (2026-12-11).
+  > The flow was already in `app_router.dart` `_LoginRoute` and is unchanged: the
+  > exported screen's interface (`onGoogleSignIn`, `isLoading`, `errorMessage`)
+  > is identical to the one it replaced, so busy/success/error and the
+  > cancelled-picker case keep working with no new wiring. Loading, success and
+  > error are all behind the button itself.
+- [x] The one approved UI change: swap the numbers «41» and «45» on the first
+  slide (2026-12-11).
+  > The two elements traded places and each keeps its own count-up range; the
+  > arrow stays between them. Nothing else on either screen was touched.
+- [x] No old onboarding/login placeholder left behind (2026-12-11).
+  > There was no onboarding placeholder to delete; the old login screen was
+  > replaced in place. Eleven dead login l10n keys were deleted with it (the
+  > eight the replaced screen owned, plus three already-unused leftovers), and
+  > nothing else in `lib/`, `test/`, `docs/` or `tool/` referenced any of them.
+- [x] Scale both screens with the app's own `flutter_screenutil` units
+  (2026-12-11).
+  > `.w` / `.h` / `.sp` against the shared 392.73 × 800.73 design frame, where
+  > the factor is 1.0 — pixel-identical to the design there, and now scaling
+  > like every other screen elsewhere. Round shapes keep `.w` on both axes;
+  > motion, alphas, shadow blur and unitless line-heights stay raw on purpose.
+- [x] Two strings corrected and one adopted, in both arb files (2026-12-11).
+  > `loginWelcomeTitle` → «مرحبًا بك في خطوة» (the export's wording; the old
+  > «أهلاً بعودتك» was wrong for a first-time member). `onboardingWeekDays` →
+  > «سحنثرخج» (the export shipped the weekday initials rotated by one), and the
+  > 17 keys the two screens need were added to `app_ar.arb` and `app_en.arb`.
+- [ ] Verify on a device (cannot be ticked from CI — the list is in
+  `docs/onboarding-and-login.md`): a fresh install opens the screens and a
+  reload does not; skip/next/start all reach login; Google sign-in lands home in
+  under 10 seconds; a cancelled picker shows nothing and a failure shows one
+  sentence; both screens in light and dark; a narrow, a wide and a short screen;
+  the avatar fallbacks with no network; and an OTA patch carrying both screens.
+
+### Status
+
+| Item | Done | Remaining |
+| --- | --- | --- |
+| Screens placed + design preserved | 100% | — |
+| Onboarding first-launch flag + routing | 100% | the device check |
+| Login OAuth wiring | 100% | the device check (B.1's timing check) |
+| 41/45 swap | 100% | — |
+| Dead keys removed, strings corrected | 100% | — |
+| `flutter_screenutil` conversion | 100% | — |
+| Device pass | 0% | **a device** |
+
+---
+
 ## Future ideas (NOT committed — do not build unless the owner asks)
 
 - **A daily digest for the friend-finished tail** (deferred from Stage C by the
@@ -1037,8 +1104,9 @@ PRD Appendix B: share a page as an image, share an ayah as image/text, copy an a
 | `docs/free-plan-exit-plan.md` | Free-plan limits and exit plan |
 | `lib/ui/models/` | The design's presentation models and the pure mappers that build them from real entities |
 | `lib/features/updates/` | APK updater + OTA patches |
-| `supabase/migrations/` | 44 migrations, all applied to live Supabase |
-| `supabase/tests/` | 25 SQL test suites, each self-cleaning |
+| `supabase/migrations/` | 53 migrations, all applied to live Supabase |
+| `supabase/tests/` | 29 SQL test suites, each self-cleaning |
 | `.github/workflows/ci.yml` | Verify → detect → release |
 | `.github/workflows/patch.yml` | OTA hotfixes |
+| `docs/onboarding-and-login.md` | The onboarding + login design pass |
 | `design_reference/khatwa-design-handoff.md` | The design spec for the Flutter screens |
