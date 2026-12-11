@@ -1,13 +1,10 @@
 import 'package:khatwa/data/models/profile.dart';
-import 'package:khatwa/logic/providers/admin_provider.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
 import 'package:khatwa/logic/providers/avatar_cache.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
 import 'package:khatwa/logic/providers/invalidation.dart';
 import 'package:khatwa/logic/providers/name_cache.dart';
 import 'package:khatwa/logic/providers/notification_provider.dart';
-import 'package:khatwa/logic/providers/notifications_provider.dart';
-import 'package:khatwa/logic/providers/points_provider.dart';
 import 'package:khatwa/logic/providers/profile_provider.dart';
 import 'package:khatwa/logic/providers/reminder_provider.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -100,7 +97,7 @@ class ProfileController extends _$ProfileController {
   /// already-cached reads, and a rename or a photo is rare, so the burst is
   /// cheap; a family with no live instance costs nothing.
   void _invalidateNameReads(String userId) =>
-      KhatwaInvalidation.afterIdentity(ref, userId);
+      KhatwaInvalidation.afterIdentity(ref.invalidate, userId);
 
   /// Signs the user out.
   ///
@@ -123,7 +120,7 @@ class ProfileController extends _$ProfileController {
     await ref.read(authRepositoryProvider).signOut();
     // Everything the server had already told this account is dropped with it,
     // so the next sign-in starts from its own reads (KhatwaInvalidation).
-    KhatwaInvalidation.afterSignOut(ref);
+    KhatwaInvalidation.afterSignOut(ref.invalidate);
   }
 
   /// Deletes the account server-side and clears the session (PRD §5.3).
@@ -135,7 +132,7 @@ class ProfileController extends _$ProfileController {
     await ref.read(deviceTokenStoreProvider).clear();
     await ref.read(groupDayStoreProvider).clear();
     await _clearReminders();
-    KhatwaInvalidation.afterSignOut(ref);
+    KhatwaInvalidation.afterSignOut(ref.invalidate);
   }
 
   /// Clears this device's own reminders: the scheduled notifications and the

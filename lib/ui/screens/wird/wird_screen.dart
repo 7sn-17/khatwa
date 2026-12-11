@@ -273,7 +273,7 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
       // The bid's points are in the ledger now: today's total, the boards and
       // the member's own totals all move (this is the «0 points» report —
       // nothing re-read them until the app restarted).
-      KhatwaInvalidation.afterPoints(ref, groupId: groupId);
+      KhatwaInvalidation.afterPoints(ref.invalidate, groupId: groupId);
     } on Object {
       // Left for the button.
     }
@@ -309,7 +309,7 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
     }
     // Undoing releases the bid too (server-side), and it gives the points and
     // the streak back: every surface that moved with the finish moves back.
-    KhatwaInvalidation.afterPoints(ref, groupId: groupId);
+    KhatwaInvalidation.afterPoints(ref.invalidate, groupId: groupId);
     if (!mounted) return;
     setState(() {
       _finished = false;
@@ -360,7 +360,7 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
       return;
     }
     // The bid's points are in the ledger now (see KhatwaInvalidation).
-    KhatwaInvalidation.afterPoints(ref, groupId: groupId);
+    KhatwaInvalidation.afterPoints(ref.invalidate, groupId: groupId);
     if (!mounted) return;
     setState(() => _finishingBid = false);
     _showFinishFx(
@@ -600,7 +600,7 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
           if (!mounted) return;
           // A freeze protects the streak: the day view, the totals and the
           // freeze balance all changed.
-          KhatwaInvalidation.afterPoints(ref, groupId: groupId);
+          KhatwaInvalidation.afterPoints(ref.invalidate, groupId: groupId);
           KhatwaSuccessFx.show(
             context,
             icon: LucideIcons.snowflake,
@@ -1406,7 +1406,7 @@ class _FreezeSheetState extends ConsumerState<_FreezeSheet>
     }
     if (!mounted) return;
     // Buying spends points: the balance and the lifetime totals moved.
-    KhatwaInvalidation.afterPoints(ref);
+    KhatwaInvalidation.afterPoints(ref.invalidate);
     setState(() => _busy = false);
     KhatwaToast.show(
       context,
@@ -2194,7 +2194,10 @@ class _BidSheetState extends ConsumerState<_BidSheet> {
     }
     if (!mounted) return;
     final pages = _bid;
-    KhatwaInvalidation.afterPoints(ref, groupId: widget.today.group.id);
+    KhatwaInvalidation.afterPoints(
+      ref.invalidate,
+      groupId: widget.today.group.id,
+    );
     Navigator.of(context).pop();
     widget.onPlaced(pages);
   }
@@ -2226,7 +2229,10 @@ class _BidSheetState extends ConsumerState<_BidSheet> {
       return;
     }
     if (!mounted) return;
-    KhatwaInvalidation.afterPoints(ref, groupId: widget.today.group.id);
+    KhatwaInvalidation.afterPoints(
+      ref.invalidate,
+      groupId: widget.today.group.id,
+    );
     KhatwaToast.show(context, title: l10n.bidCancelled);
     Navigator.of(context).pop();
   }

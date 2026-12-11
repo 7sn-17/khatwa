@@ -133,7 +133,11 @@ class TodayWird extends _$TodayWird {
       // Who finished changed, and the member's own points, streak and standing
       // moved with it: one helper knows every surface (KhatwaInvalidation).
       // `includeWird: false` — the server's own row is already in state.
-      KhatwaInvalidation.afterPoints(ref, groupId: groupId, includeWird: false);
+      KhatwaInvalidation.afterPoints(
+        ref.invalidate,
+        groupId: groupId,
+        includeWird: false,
+      );
       _remindersOnFinish(groupId);
     } on WirdException {
       // The server refused it (wrong day, not yours): surface it, never queue.
@@ -174,7 +178,11 @@ class TodayWird extends _$TodayWird {
     await ref.read(groupDayStoreProvider).writeAssignment(groupId, updated);
     await _markDay(assignment.userId, DayStatus.pending);
     // An undo moves the same surfaces back (see KhatwaInvalidation).
-    KhatwaInvalidation.afterPoints(ref, groupId: groupId, includeWird: false);
+    KhatwaInvalidation.afterPoints(
+      ref.invalidate,
+      groupId: groupId,
+      includeWird: false,
+    );
     _remindersOnUndo(groupId);
   }
 

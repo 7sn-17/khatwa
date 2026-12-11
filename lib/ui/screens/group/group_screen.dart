@@ -406,7 +406,7 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
       await ref.read(pointsRepositoryProvider).completeBid(mine.id);
       // The bid's points are in the ledger now: today's total, the boards and
       // the member's own totals all move (see KhatwaInvalidation).
-      KhatwaInvalidation.afterPoints(ref, groupId: widget.group.id);
+      KhatwaInvalidation.afterPoints(ref.invalidate, groupId: widget.group.id);
     } on Object {
       // Left for the button.
     }
@@ -532,7 +532,7 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
       return;
     }
     // The bid's points are in the ledger now (see KhatwaInvalidation).
-    KhatwaInvalidation.afterPoints(ref, groupId: widget.group.id);
+    KhatwaInvalidation.afterPoints(ref.invalidate, groupId: widget.group.id);
     if (!mounted) return;
     setState(() => _finishingBid = false);
     _showFx(
@@ -714,7 +714,10 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
           if (!mounted) return;
           // A freeze protects the streak: the day view, the totals and the
           // freeze balance all changed.
-          KhatwaInvalidation.afterPoints(ref, groupId: widget.group.id);
+          KhatwaInvalidation.afterPoints(
+            ref.invalidate,
+            groupId: widget.group.id,
+          );
           _showFx(
             _FxData(
               icon: LucideIcons.snowflake,

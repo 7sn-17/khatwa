@@ -388,7 +388,7 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
     // The name, picture, colour and page count live on the group row, which is
     // what Today, the Groups tab and the group pill read — so a saved setting
     // has to reach the whole app at once, never on the next launch.
-    KhatwaInvalidation.afterGroup(ref, widget.group.id);
+    KhatwaInvalidation.afterGroup(ref.invalidate, widget.group.id);
     setState(() => _saving = false);
     final privacyLabel = _privacy == GroupPrivacy.public
         ? l10n.privacyPublic
@@ -567,7 +567,7 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
     }
     if (!mounted) return;
     // A role change moves the group row (admin_id) as well as the roster.
-    KhatwaInvalidation.afterGroup(ref, widget.group.id);
+    KhatwaInvalidation.afterGroup(ref.invalidate, widget.group.id);
     setState(() => _busyIds.remove(member.id));
     KhatwaToast.show(
       context,
@@ -797,7 +797,7 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
     if (!mounted) return;
     // A member left: the roster, the group's cached member count and every
     // list that shows it are stale (see KhatwaInvalidation).
-    KhatwaInvalidation.afterGroup(ref, widget.group.id);
+    KhatwaInvalidation.afterGroup(ref.invalidate, widget.group.id);
     setState(() => _busyIds.remove(member.id));
     _showFx(
       icon: LucideIcons.trash2,
@@ -836,7 +836,7 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
     }
     if (!mounted) return;
     // A member joined: the roster grew and so did the group's count.
-    KhatwaInvalidation.afterGroup(ref, widget.group.id);
+    KhatwaInvalidation.afterGroup(ref.invalidate, widget.group.id);
     setState(() => _busyIds.remove(request.id));
     KhatwaToast.show(
       context,
@@ -877,7 +877,7 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
       return;
     }
     if (!mounted) return;
-    KhatwaInvalidation.afterGroup(ref, widget.group.id);
+    KhatwaInvalidation.afterGroup(ref.invalidate, widget.group.id);
     setState(() => _busyIds.remove(request.id));
     KhatwaToast.show(
       context,
