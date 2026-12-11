@@ -56,15 +56,14 @@ class ReminderMaster extends _$ReminderMaster {
 /// Reschedules this device's reminders once per launch, as soon as a signed-in
 /// account is known (Stage C, 4.6).
 ///
-/// Watched from the app root: it rebuilds when the sign-in state changes and
-/// does nothing while signed out, so it never needs a timer or a network call.
-/// The groups to reschedule come from the device's own store.
+/// Watched from the app root: it rebuilds when the sign-in state changes,
+/// does nothing while signed out, and reschedules from the group list the app
+/// already reads — so it needs no timer and no read of its own.
 ///
-/// Deliberately *not* kept alive: it depends on [accountUserProvider] and
-/// [myGroupsProvider] (which is kept alive), and
-/// is auto-disposed, and Riverpod forbids a keepAlive provider depending on a
-/// non-keepAlive one. The root widget watches it for the app's whole life, so
-/// it still runs once per launch.
+/// Deliberately *not* kept alive: [accountUserProvider] is auto-disposed, and
+/// Riverpod forbids a keepAlive provider depending on a non-keepAlive one. The
+/// root widget watches it for the app's whole life, so it still runs once per
+/// launch.
 @riverpod
 Future<void> reminderBootstrap(Ref ref) async {
   final account = ref.watch(accountUserProvider);
