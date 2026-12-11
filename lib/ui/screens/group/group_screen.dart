@@ -4328,6 +4328,7 @@ class _KhatmahArchiveListState extends ConsumerState<_KhatmahArchiveList> {
             // says plainly that there is no certificate.
             onTap: () {
               final certificate = row.certificate;
+              final members = certificate?.members;
               unawaited(
                 CertificateSheet.show(
                   context,
@@ -4340,12 +4341,13 @@ class _KhatmahArchiveListState extends ConsumerState<_KhatmahArchiveList> {
                     startedDay: certificate?.startedDay,
                     finishedDay: certificate?.finishedDay ?? row.finishedDay,
                     members: <CertificateMember>[
-                      for (final member in certificate?.members ?? const [])
-                        CertificateMember(
-                          name: member.name,
-                          pagesRead: member.pagesRead,
-                          completed: member.completed,
-                        ),
+                      if (members != null)
+                        for (final member in members)
+                          CertificateMember(
+                            name: member.name,
+                            pagesRead: member.pagesRead,
+                            completed: member.completed,
+                          ),
                     ],
                   ),
                 ),

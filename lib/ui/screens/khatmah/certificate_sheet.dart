@@ -352,8 +352,8 @@ class _CertificateArtwork extends StatelessWidget {
   Widget build(BuildContext context) {
     final strings = _l10n(context);
     final tokens = KhatwaTokens.of(context);
-    final cream = KhatwaColors.darkInk;
-    final muted = KhatwaColors.darkMuted;
+    const cream = KhatwaColors.darkInk;
+    const muted = KhatwaColors.darkMuted;
     final gold = tokens.gold2;
     final gregorian = _gregorian(context);
     final hijri = _hijri(context);
