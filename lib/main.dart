@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khatwa/core/bootstrap/app_bootstrap.dart';
 import 'package:khatwa/core/bootstrap/startup_crash_screen.dart';
 import 'package:khatwa/core/storage/shared_preferences_provider.dart';
+import 'package:khatwa/features/mushaf/application/mushaf_storage.dart';
 import 'package:khatwa/features/updates/application/patch_bootstrap.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -44,6 +46,18 @@ void main() {
                   throw StateError('Preferences read before startup finished.');
                 }
                 return preferences;
+              }),
+              // The page folder, for the same reason: the reader asks for a
+              // cached page synchronously, so a page already on the phone is
+              // on screen in the very first frame.
+              mushafPagesDirectoryProvider.overrideWith((_) {
+                final directory = holder.mushafPages;
+                if (directory == null) {
+                  throw StateError(
+                    'Mushaf storage read before startup finished.',
+                  );
+                }
+                return directory;
               }),
             ],
             child: AppBootstrap(holder: holder),

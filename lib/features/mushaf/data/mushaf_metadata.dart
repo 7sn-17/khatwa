@@ -1,0 +1,243 @@
+import 'package:khatwa/core/constants/app_constants.dart';
+
+/// One surah's navigation metadata.
+///
+/// Number, first page and ayah count only: the **name** is an i18n string and
+/// lives with every other display string in `lib/l10n/*.arb` (`mushaf*` keys),
+/// so the table stays language-neutral. `startPage` is the first page of the
+/// printed Madani mushaf that carries the surah's first ayah — the same
+/// pagination the page images use.
+class MushafSurah {
+  /// Creates a surah entry.
+  const MushafSurah({
+    required this.number,
+    required this.startPage,
+    required this.ayahCount,
+  });
+
+  /// The surah number, 1..114.
+  final int number;
+
+  /// The page its first ayah is printed on, 1..604.
+  final int startPage;
+
+  /// How many ayahs it has.
+  final int ayahCount;
+}
+
+/// One juz's navigation metadata.
+class MushafJuz {
+  /// Creates a juz entry.
+  const MushafJuz({required this.number, required this.startPage});
+
+  /// The juz number, 1..30.
+  final int number;
+
+  /// The page its first ayah is printed on, 1..604.
+  final int startPage;
+}
+
+/// The number of pages of the Madani mushaf, i.e. the number of page images.
+///
+/// Deliberately the same value the rest of the app clamps with; see
+/// [AppConstants.totalMushafPages].
+const int kMushafPageCount = AppConstants.totalMushafPages;
+
+/// The 114 surahs, in mushaf order.
+///
+/// Embedded in code on purpose: the metadata is a few hundred bytes of
+/// constants, it never changes, and it must be readable offline on the first
+/// launch — so it is never fetched from a server.
+const List<MushafSurah> kMushafSurahs = <MushafSurah>[
+  MushafSurah(number: 1, startPage: 1, ayahCount: 7),
+  MushafSurah(number: 2, startPage: 2, ayahCount: 286),
+  MushafSurah(number: 3, startPage: 50, ayahCount: 200),
+  MushafSurah(number: 4, startPage: 77, ayahCount: 176),
+  MushafSurah(number: 5, startPage: 106, ayahCount: 120),
+  MushafSurah(number: 6, startPage: 128, ayahCount: 165),
+  MushafSurah(number: 7, startPage: 151, ayahCount: 206),
+  MushafSurah(number: 8, startPage: 177, ayahCount: 75),
+  MushafSurah(number: 9, startPage: 187, ayahCount: 129),
+  MushafSurah(number: 10, startPage: 208, ayahCount: 109),
+  MushafSurah(number: 11, startPage: 221, ayahCount: 123),
+  MushafSurah(number: 12, startPage: 235, ayahCount: 111),
+  MushafSurah(number: 13, startPage: 249, ayahCount: 43),
+  MushafSurah(number: 14, startPage: 255, ayahCount: 52),
+  MushafSurah(number: 15, startPage: 262, ayahCount: 99),
+  MushafSurah(number: 16, startPage: 267, ayahCount: 128),
+  MushafSurah(number: 17, startPage: 282, ayahCount: 111),
+  MushafSurah(number: 18, startPage: 293, ayahCount: 110),
+  MushafSurah(number: 19, startPage: 305, ayahCount: 98),
+  MushafSurah(number: 20, startPage: 312, ayahCount: 135),
+  MushafSurah(number: 21, startPage: 322, ayahCount: 112),
+  MushafSurah(number: 22, startPage: 332, ayahCount: 78),
+  MushafSurah(number: 23, startPage: 342, ayahCount: 118),
+  MushafSurah(number: 24, startPage: 350, ayahCount: 64),
+  MushafSurah(number: 25, startPage: 359, ayahCount: 77),
+  MushafSurah(number: 26, startPage: 367, ayahCount: 227),
+  MushafSurah(number: 27, startPage: 377, ayahCount: 93),
+  MushafSurah(number: 28, startPage: 385, ayahCount: 88),
+  MushafSurah(number: 29, startPage: 396, ayahCount: 69),
+  MushafSurah(number: 30, startPage: 404, ayahCount: 60),
+  MushafSurah(number: 31, startPage: 411, ayahCount: 34),
+  MushafSurah(number: 32, startPage: 415, ayahCount: 30),
+  MushafSurah(number: 33, startPage: 418, ayahCount: 73),
+  MushafSurah(number: 34, startPage: 428, ayahCount: 54),
+  MushafSurah(number: 35, startPage: 434, ayahCount: 45),
+  MushafSurah(number: 36, startPage: 440, ayahCount: 83),
+  MushafSurah(number: 37, startPage: 446, ayahCount: 182),
+  MushafSurah(number: 38, startPage: 453, ayahCount: 88),
+  MushafSurah(number: 39, startPage: 458, ayahCount: 75),
+  MushafSurah(number: 40, startPage: 467, ayahCount: 85),
+  MushafSurah(number: 41, startPage: 477, ayahCount: 54),
+  MushafSurah(number: 42, startPage: 483, ayahCount: 53),
+  MushafSurah(number: 43, startPage: 489, ayahCount: 89),
+  MushafSurah(number: 44, startPage: 496, ayahCount: 59),
+  MushafSurah(number: 45, startPage: 499, ayahCount: 37),
+  MushafSurah(number: 46, startPage: 502, ayahCount: 35),
+  MushafSurah(number: 47, startPage: 507, ayahCount: 38),
+  MushafSurah(number: 48, startPage: 511, ayahCount: 29),
+  MushafSurah(number: 49, startPage: 515, ayahCount: 18),
+  MushafSurah(number: 50, startPage: 518, ayahCount: 45),
+  MushafSurah(number: 51, startPage: 520, ayahCount: 60),
+  MushafSurah(number: 52, startPage: 523, ayahCount: 49),
+  MushafSurah(number: 53, startPage: 526, ayahCount: 62),
+  MushafSurah(number: 54, startPage: 528, ayahCount: 55),
+  MushafSurah(number: 55, startPage: 531, ayahCount: 78),
+  MushafSurah(number: 56, startPage: 534, ayahCount: 96),
+  MushafSurah(number: 57, startPage: 537, ayahCount: 29),
+  MushafSurah(number: 58, startPage: 542, ayahCount: 22),
+  MushafSurah(number: 59, startPage: 545, ayahCount: 24),
+  MushafSurah(number: 60, startPage: 549, ayahCount: 13),
+  MushafSurah(number: 61, startPage: 551, ayahCount: 14),
+  MushafSurah(number: 62, startPage: 553, ayahCount: 11),
+  MushafSurah(number: 63, startPage: 554, ayahCount: 11),
+  MushafSurah(number: 64, startPage: 556, ayahCount: 18),
+  MushafSurah(number: 65, startPage: 558, ayahCount: 12),
+  MushafSurah(number: 66, startPage: 560, ayahCount: 12),
+  MushafSurah(number: 67, startPage: 562, ayahCount: 30),
+  MushafSurah(number: 68, startPage: 564, ayahCount: 52),
+  MushafSurah(number: 69, startPage: 566, ayahCount: 52),
+  MushafSurah(number: 70, startPage: 568, ayahCount: 44),
+  MushafSurah(number: 71, startPage: 570, ayahCount: 28),
+  MushafSurah(number: 72, startPage: 572, ayahCount: 28),
+  MushafSurah(number: 73, startPage: 574, ayahCount: 20),
+  MushafSurah(number: 74, startPage: 575, ayahCount: 56),
+  MushafSurah(number: 75, startPage: 577, ayahCount: 40),
+  MushafSurah(number: 76, startPage: 578, ayahCount: 31),
+  MushafSurah(number: 77, startPage: 580, ayahCount: 50),
+  MushafSurah(number: 78, startPage: 582, ayahCount: 40),
+  MushafSurah(number: 79, startPage: 583, ayahCount: 46),
+  MushafSurah(number: 80, startPage: 585, ayahCount: 42),
+  MushafSurah(number: 81, startPage: 586, ayahCount: 29),
+  MushafSurah(number: 82, startPage: 587, ayahCount: 19),
+  MushafSurah(number: 83, startPage: 587, ayahCount: 36),
+  MushafSurah(number: 84, startPage: 589, ayahCount: 25),
+  MushafSurah(number: 85, startPage: 590, ayahCount: 22),
+  MushafSurah(number: 86, startPage: 591, ayahCount: 17),
+  MushafSurah(number: 87, startPage: 591, ayahCount: 19),
+  MushafSurah(number: 88, startPage: 592, ayahCount: 26),
+  MushafSurah(number: 89, startPage: 593, ayahCount: 30),
+  MushafSurah(number: 90, startPage: 594, ayahCount: 20),
+  MushafSurah(number: 91, startPage: 595, ayahCount: 15),
+  MushafSurah(number: 92, startPage: 595, ayahCount: 21),
+  MushafSurah(number: 93, startPage: 596, ayahCount: 11),
+  MushafSurah(number: 94, startPage: 596, ayahCount: 8),
+  MushafSurah(number: 95, startPage: 597, ayahCount: 8),
+  MushafSurah(number: 96, startPage: 597, ayahCount: 19),
+  MushafSurah(number: 97, startPage: 598, ayahCount: 5),
+  MushafSurah(number: 98, startPage: 598, ayahCount: 8),
+  MushafSurah(number: 99, startPage: 599, ayahCount: 8),
+  MushafSurah(number: 100, startPage: 599, ayahCount: 11),
+  MushafSurah(number: 101, startPage: 600, ayahCount: 11),
+  MushafSurah(number: 102, startPage: 600, ayahCount: 8),
+  MushafSurah(number: 103, startPage: 601, ayahCount: 3),
+  MushafSurah(number: 104, startPage: 601, ayahCount: 9),
+  MushafSurah(number: 105, startPage: 601, ayahCount: 5),
+  MushafSurah(number: 106, startPage: 602, ayahCount: 4),
+  MushafSurah(number: 107, startPage: 602, ayahCount: 7),
+  MushafSurah(number: 108, startPage: 602, ayahCount: 3),
+  MushafSurah(number: 109, startPage: 603, ayahCount: 6),
+  MushafSurah(number: 110, startPage: 603, ayahCount: 3),
+  MushafSurah(number: 111, startPage: 603, ayahCount: 5),
+  MushafSurah(number: 112, startPage: 604, ayahCount: 4),
+  MushafSurah(number: 113, startPage: 604, ayahCount: 5),
+  MushafSurah(number: 114, startPage: 604, ayahCount: 6),
+];
+
+/// The 30 ajza', in mushaf order.
+const List<MushafJuz> kMushafAjza = <MushafJuz>[
+  MushafJuz(number: 1, startPage: 1),
+  MushafJuz(number: 2, startPage: 22),
+  MushafJuz(number: 3, startPage: 42),
+  MushafJuz(number: 4, startPage: 62),
+  MushafJuz(number: 5, startPage: 82),
+  MushafJuz(number: 6, startPage: 102),
+  MushafJuz(number: 7, startPage: 121),
+  MushafJuz(number: 8, startPage: 142),
+  MushafJuz(number: 9, startPage: 162),
+  MushafJuz(number: 10, startPage: 182),
+  MushafJuz(number: 11, startPage: 201),
+  MushafJuz(number: 12, startPage: 222),
+  MushafJuz(number: 13, startPage: 242),
+  MushafJuz(number: 14, startPage: 262),
+  MushafJuz(number: 15, startPage: 282),
+  MushafJuz(number: 16, startPage: 302),
+  MushafJuz(number: 17, startPage: 322),
+  MushafJuz(number: 18, startPage: 342),
+  MushafJuz(number: 19, startPage: 362),
+  MushafJuz(number: 20, startPage: 382),
+  MushafJuz(number: 21, startPage: 402),
+  MushafJuz(number: 22, startPage: 422),
+  MushafJuz(number: 23, startPage: 442),
+  MushafJuz(number: 24, startPage: 462),
+  MushafJuz(number: 25, startPage: 482),
+  MushafJuz(number: 26, startPage: 502),
+  MushafJuz(number: 27, startPage: 522),
+  MushafJuz(number: 28, startPage: 542),
+  MushafJuz(number: 29, startPage: 562),
+  MushafJuz(number: 30, startPage: 582),
+];
+
+/// [page] clamped to a real page number.
+int clampMushafPage(int page) => page.clamp(1, kMushafPageCount);
+
+/// The surah whose first ayah is printed at or before [page] (1..114).
+int mushafSurahOfPage(int page) => _lastStartingAt(
+  page,
+  kMushafSurahs.length,
+  (index) => kMushafSurahs[index].startPage,
+);
+
+/// The juz [page] falls in (1..30).
+int mushafJuzOfPage(int page) => _lastStartingAt(
+  page,
+  kMushafAjza.length,
+  (index) => kMushafAjza[index].startPage,
+);
+
+/// The metadata of [surah] (1..114).
+MushafSurah mushafSurahOf(int surah) =>
+    kMushafSurahs[clampSurahNumber(surah) - 1];
+
+/// [surah] clamped to a real surah number.
+int clampSurahNumber(int surah) => surah.clamp(1, kMushafSurahs.length);
+
+/// The 1-based number of the entry [count] whose `startPage` is the last one
+/// at or before [page]. Binary search: the tables are strictly ordered.
+int _lastStartingAt(int page, int count, int Function(int index) startPage) {
+  final target = clampMushafPage(page);
+  var low = 0;
+  var high = count - 1;
+  var result = 1;
+  while (low <= high) {
+    final middle = (low + high) ~/ 2;
+    if (startPage(middle) <= target) {
+      result = middle + 1;
+      low = middle + 1;
+    } else {
+      high = middle - 1;
+    }
+  }
+  return result;
+}

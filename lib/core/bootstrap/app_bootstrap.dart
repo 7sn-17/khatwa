@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:khatwa/app.dart';
@@ -6,6 +7,7 @@ import 'package:khatwa/core/bootstrap/startup_error_screen.dart';
 import 'package:khatwa/core/bootstrap/startup_failure.dart';
 import 'package:khatwa/core/config/app_config.dart';
 import 'package:khatwa/data/supabase/supabase_service.dart';
+import 'package:khatwa/features/mushaf/application/mushaf_storage.dart';
 import 'package:khatwa/logic/services/firebase_bootstrap.dart';
 import 'package:khatwa/ui/screens/splash/launch_screen.dart';
 import 'package:material_ui/material_ui.dart';
@@ -14,10 +16,16 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// Cross-cutting startup state that the root `ProviderScope` reads.
 ///
 /// The `sharedPreferencesProvider` override is installed before startup runs,
-/// so it reads [preferences] lazily once this holder has been filled in.
+/// so it reads [preferences] lazily once this holder has been filled in. Same
+/// for the mushaf's page folder ([mushafPages]): resolving it during startup is
+/// what lets the reader ask for a page file synchronously and put a cached page
+/// on screen in the first frame.
 class BootstrapHolder {
   /// The loaded preferences, or null until startup finishes.
   SharedPreferences? preferences;
+
+  /// The folder the mushaf page images live in, or null until startup finishes.
+  Directory? mushafPages;
 }
 
 /// Runs the app's startup sequence and never leaves the user on the native
@@ -113,7 +121,12 @@ class _AppBootstrapState extends State<AppBootstrap> {
         );
       }
 
-      // 3. Supabase (critical): the only source of truth.
+      // 3. Mushaf storage (never critical, never throws): the folder the 604
+      // page images live in. Resolved at startup so the reader can consult it
+      // synchronously and show a cached page on the very first frame.
+      widget.holder.mushafPages = await resolveMushafPagesDirectory();
+
+      // 4. Supabase (critical): the only source of truth.
       try {
         await SupabaseService.initialize().timeout(_serviceTimeout);
       } on Object catch (error) {
@@ -122,7 +135,7 @@ class _AppBootstrapState extends State<AppBootstrap> {
         );
       }
 
-      // 4. Firebase / FCM (non-critical until Phase 1.5): never block the app
+      // 5. Firebase / FCM (non-critical until Phase 1.5): never block the app
       // on it. Failing here is exactly what used to hang the splash. The
       // notification permission is requested inside, fire-and-forget.
       try {
