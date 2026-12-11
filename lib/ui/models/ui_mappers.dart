@@ -21,7 +21,7 @@ import 'package:khatwa/data/models/leaderboard_row.dart';
 import 'package:khatwa/data/models/my_freeze.dart';
 import 'package:khatwa/data/models/public_group.dart';
 import 'package:khatwa/data/models/week_day_summary.dart';
-import 'package:khatwa/data/repositories/mushaf_repository.dart';
+import 'package:khatwa/features/mushaf/data/mushaf_metadata.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/wird_provider.dart';
 import 'package:khatwa/ui/models/ui_models.dart';
@@ -143,11 +143,10 @@ WeekDayState _weekState(DayStatus status) => switch (status) {
   DayStatus.none => WeekDayState.none,
 };
 
-/// The Arabic surah name that starts [page], from the local mushaf.
-String _surahName(MushafRepository mushaf, int page) {
-  final ranges = mushaf.pageRanges(page);
-  if (ranges.isEmpty) return '';
-  return mushaf.surahName(ranges.first.surah);
+/// The surah name that starts [page], from the app's own strings.
+String _surahName(List<String> surahNames, int page) {
+  if (surahNames.isEmpty) return '';
+  return surahNames[mushafSurahOfPage(page) - 1];
 }
 
 /// Maps a real group to the design's group tile.
@@ -234,7 +233,7 @@ TodayWirdView uiTodayWird({
   required WirdView? wird,
   required List<GroupMemberDay> members,
   required List<WeekDaySummary> week,
-  required MushafRepository mushaf,
+  required List<String> surahNames,
   required String? currentUserId,
   int memberCount = 0,
   int doneCount = 0,
@@ -311,7 +310,7 @@ TodayWirdView uiTodayWird({
     group: ui,
     fromPage: fromPage,
     toPage: toPage,
-    surahName: _surahName(mushaf, fromPage),
+    surahName: _surahName(surahNames, fromPage),
     personalStreak: personalStreak,
     groupStreak: groupStreak,
     finished: finished,
@@ -344,13 +343,13 @@ TodayWirdView uiTodayWird({
 /// Every number is zero and the week strip is empty except for today, so a
 /// preview never shows a demo value; once the real providers answer,
 /// [uiTodayWird] replaces it.
-TodayWirdView uiPreviewToday(UiGroup group, MushafRepository mushaf) {
+TodayWirdView uiPreviewToday(UiGroup group, List<String> surahNames) {
   final page = group.currentPage;
   return TodayWirdView(
     group: group,
     fromPage: page,
     toPage: page,
-    surahName: _surahName(mushaf, page),
+    surahName: _surahName(surahNames, page),
     personalStreak: 0,
     // The preview path has no data behind it; it is only shown for the empty
     // state and tests, so the neutral 0 is explicit here rather than a real

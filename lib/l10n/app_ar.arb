@@ -116,6 +116,36 @@
   "mushafAyahCount": "آياتها\n{count}",
   "mushafSurahOrder": "ترتيبها\n{number}",
   "mushafSurahName": "سورة {name}",
+  "mushafPages": "الصفحات",
+  "mushafAjza": "الأجزاء",
+  "mushafOffline": "لا يوجد اتصال بالإنترنت. ستظهر الصفحة تلقائياً عند عودة الاتصال.",
+  "finishWirdFromReader": "إنهاء الورد",
+  "readingSection": "القراءة",
+  "scrollDirection": "اتجاه التمرير",
+  "scrollDirectionSub": "كيف تنتقل إلى الصفحة التالية.",
+  "scrollDown": "تمرير إلى الأسفل",
+  "scrollDownHint": "اسحب لأعلى لتنتقل إلى الصفحة التالية.",
+  "scrollRight": "تمرير إلى اليمين",
+  "scrollRightHint": "اسحب لليمين لقلب الصفحة، كما في المصحف الورقي.",
+  "scrollLeft": "تمرير إلى اليسار",
+  "scrollLeftHint": "اسحب لليسار لتنتقل إلى الصفحة التالية.",
+  "mushafStorageTitle": "المصحف على هذا الجهاز",
+  "mushafStorageValue": "{pages} من 604 صفحة",
+  "@mushafStorageValue": {
+    "placeholders": {
+      "pages": {
+        "type": "int"
+      }
+    }
+  },
+  "mushafStorageSub": "{size} محفوظة للقراءة دون اتصال.",
+  "@mushafStorageSub": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
   "featureBidding": "المزايدة",
   "featureKeepItUp": "واصل",
   "featureRanking": "الترتيب",

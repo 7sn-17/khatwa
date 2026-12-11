@@ -8,11 +8,12 @@ import 'package:khatwa/core/errors/points_exception.dart';
 import 'package:khatwa/core/errors/wird_exception.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
+import 'package:khatwa/features/mushaf/presentation/mushaf_names.dart';
+import 'package:khatwa/features/mushaf/presentation/open_mushaf_reader.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
 import 'package:khatwa/logic/providers/avatar_cache.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
-import 'package:khatwa/logic/providers/mushaf_provider.dart';
 import 'package:khatwa/logic/providers/name_cache.dart';
 import 'package:khatwa/logic/providers/notifications_provider.dart';
 import 'package:khatwa/logic/providers/points_provider.dart';
@@ -27,7 +28,6 @@ import 'package:khatwa/ui/models/ui_models.dart';
 import 'package:khatwa/ui/screens/create_group/create_group_screen.dart';
 import 'package:khatwa/ui/screens/group/group_screen.dart';
 import 'package:khatwa/ui/screens/groups/groups_screen.dart';
-import 'package:khatwa/ui/screens/mushaf/mushaf_screen.dart';
 import 'package:khatwa/ui/widgets/design/encourage_heart.dart';
 import 'package:khatwa/ui/widgets/design/points_message.dart';
 import 'package:khatwa/ui/widgets/hero_arc.dart';
@@ -721,7 +721,7 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
         wird: wird.value,
         members: members,
         week: week,
-        mushaf: ref.watch(mushafRepositoryProvider),
+        surahNames: mushafSurahNames(l10n),
         currentUserId: account?.id,
         memberCount: counts?.memberCount ?? 0,
         doneCount: counts?.doneCount ?? 0,
@@ -730,10 +730,7 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
       );
       _currentId = current.id;
     } else if (widget.initialGroups != null && _groups.isNotEmpty) {
-      built = uiPreviewToday(
-        _groups.first,
-        ref.watch(mushafRepositoryProvider),
-      );
+      built = uiPreviewToday(_groups.first, mushafSurahNames(l10n));
       _currentId = null;
     } else {
       _currentId = null;
@@ -874,9 +871,19 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
                 onFinish: _finishWird,
                 onUndo: _undoFinish,
                 onReadNow: () {
-                  Navigator.of(context).push(
-                    KhatwaSubRoute<void>(
-                      builder: (_) => MushafReaderPage(page: display.fromPage),
+                  unawaited(
+                    openMushafReader(
+                      context,
+                      initialPage: display.fromPage,
+                      wirdPages: <int>[
+                        for (
+                          var page = display.fromPage;
+                          page <= display.endPage;
+                          page++
+                        )
+                          page,
+                      ],
+                      onFinishWird: _finishWird,
                     ),
                   );
                 },

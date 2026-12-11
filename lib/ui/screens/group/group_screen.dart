@@ -9,11 +9,12 @@ import 'package:khatwa/core/errors/points_exception.dart';
 import 'package:khatwa/core/errors/wird_exception.dart';
 import 'package:khatwa/core/models/group_role.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
+import 'package:khatwa/features/mushaf/presentation/mushaf_names.dart';
+import 'package:khatwa/features/mushaf/presentation/open_mushaf_reader.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
 import 'package:khatwa/logic/providers/khatmah_celebration_provider.dart';
-import 'package:khatwa/logic/providers/mushaf_provider.dart';
 import 'package:khatwa/logic/providers/points_provider.dart';
 import 'package:khatwa/logic/providers/wird_provider.dart';
 import 'package:khatwa/logic/services/khatmah_celebration_store.dart';
@@ -22,7 +23,6 @@ import 'package:khatwa/ui/models/ui_models.dart';
 import 'package:khatwa/ui/screens/admin_settings/admin_settings_screen.dart';
 import 'package:khatwa/ui/screens/group_log/group_log_screen.dart';
 import 'package:khatwa/ui/screens/khatmah/certificate_sheet.dart';
-import 'package:khatwa/ui/screens/mushaf/mushaf_screen.dart';
 import 'package:khatwa/ui/screens/statistics/statistics_screen.dart';
 import 'package:khatwa/ui/screens/wird/wird_screen.dart'
     show showKhatwaBidSheet, showKhatwaFreezeSheet;
@@ -551,10 +551,14 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
 
   void _readNow() {
     final today = _today;
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) =>
-            MushafReaderPage(page: today.fromPage, title: today.surahName),
+    unawaited(
+      openMushafReader(
+        context,
+        initialPage: today.fromPage,
+        wirdPages: <int>[
+          for (var page = today.fromPage; page <= today.toPage; page++) page,
+        ],
+        onFinishWird: _finishWird,
       ),
     );
   }
@@ -1373,7 +1377,7 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
     final week =
         ref.watch(weekSummaryProvider(widget.group.id)).value ?? const [];
     final countsToday = ref.watch(groupsTodayProvider).value ?? const [];
-    final mushaf = ref.watch(mushafRepositoryProvider);
+    final surahNames = mushafSurahNames(l10n);
     _myId = ref.watch(accountUserProvider)?.id;
     // The device's own memory of which khatmah rounds it has celebrated.
     final celebrationStore = ref.watch(khatmahCelebrationStoreProvider);
@@ -1443,13 +1447,13 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
       for (final member in rawMembers) _withScore(member),
     ];
     _today = realGroup == null
-        ? uiPreviewToday(widget.group, mushaf)
+        ? uiPreviewToday(widget.group, surahNames)
         : uiTodayWird(
             group: realGroup,
             wird: wird,
             members: dayRows,
             week: week,
-            mushaf: mushaf,
+            surahNames: surahNames,
             currentUserId: _myId,
             memberCount: membersNow,
             doneCount: doneNow,

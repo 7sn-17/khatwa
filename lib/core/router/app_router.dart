@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:khatwa/core/storage/shared_preferences_provider.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
+import 'package:khatwa/features/mushaf/presentation/mushaf_reader_screen.dart';
+import 'package:khatwa/features/mushaf/presentation/mushaf_tab_screen.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
@@ -11,7 +13,6 @@ import 'package:khatwa/logic/providers/open_today_provider.dart';
 import 'package:khatwa/logic/providers/selected_group_provider.dart';
 import 'package:khatwa/ui/screens/groups/groups_screen.dart';
 import 'package:khatwa/ui/screens/login/login_screen.dart';
-import 'package:khatwa/ui/screens/mushaf/mushaf_screen.dart';
 import 'package:khatwa/ui/screens/notifications/notifications_screen.dart';
 import 'package:khatwa/ui/screens/onboarding/onboarding_screen.dart';
 import 'package:khatwa/ui/screens/profile/profile_screen.dart';
@@ -69,9 +70,10 @@ GoRouter appRouter(Ref ref) {
       GoRoute(path: '/login', builder: (context, state) => const _LoginRoute()),
       GoRoute(path: '/', builder: (context, state) => const AppShell()),
       GoRoute(
+        // The one reader, reachable by URL as well as by every in-app tap.
         path: '/read/:page',
-        builder: (context, state) => MushafReaderPage(
-          page: int.tryParse(state.pathParameters['page'] ?? '') ?? 1,
+        builder: (context, state) => MushafReaderScreen(
+          initialPage: int.tryParse(state.pathParameters['page'] ?? '') ?? 1,
         ),
       ),
     ],

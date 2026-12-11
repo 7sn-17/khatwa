@@ -211,6 +211,36 @@
     }
   },
   "mushafSurahName": "Surah {name}",
+  "mushafPages": "Pages",
+  "mushafAjza": "Juz",
+  "mushafOffline": "No internet connection. The page will appear by itself when the connection is back.",
+  "finishWirdFromReader": "Finish the wird",
+  "readingSection": "Reading",
+  "scrollDirection": "Scrolling direction",
+  "scrollDirectionSub": "How you move on to the next page.",
+  "scrollDown": "Scroll down",
+  "scrollDownHint": "Swipe up to move on to the next page.",
+  "scrollRight": "Swipe right",
+  "scrollRightHint": "Swipe right to turn the page, as in a printed mushaf.",
+  "scrollLeft": "Swipe left",
+  "scrollLeftHint": "Swipe left to move on to the next page.",
+  "mushafStorageTitle": "Mushaf on this device",
+  "mushafStorageValue": "{pages} of 604 pages",
+  "@mushafStorageValue": {
+    "placeholders": {
+      "pages": {
+        "type": "int"
+      }
+    }
+  },
+  "mushafStorageSub": "{size} saved for reading offline.",
+  "@mushafStorageSub": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
   "@mushafSurahName": {
     "placeholders": {
       "name": {
