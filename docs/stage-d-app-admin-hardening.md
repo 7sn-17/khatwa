@@ -58,6 +58,13 @@ later pass added the other half of a moderation decision: a written warning to
   (`notification_pref_kind` → `null`), so it is always delivered — a warning is
   not the member's to silence, exactly like a group warning. `send-notifications`
   renders «تحذير من إدارة خطوة» + the admin's own words, verbatim.
+- **Live, verified**: the migration is applied and
+  `supabase/tests/batch_3_4_app_admin_warning.sql` is **9 checks, all true** —
+  a non-admin refused, self and another app admin refused, an empty body
+  refused, the stored record sanitised with `group_id` null, the `warning_sent`
+  trail row, exactly one `app_warning` for that member carrying the words
+  verbatim, and the kind mapping `null`. The panel itself is exercised on the
+  device (see the patch checklist).
 
 ## 2. The audit, item by item
 

@@ -92,7 +92,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
       final agreed = await _explainPermission();
       if (!mounted) return;
       await store.setPermissionExplainerSeen(true);
-      granted = agreed ? await service.requestPermission() : false;
+      granted = agreed && await service.requestPermission();
     }
     final exact = await service.exactAlarmsAllowed();
     if (!mounted) return;

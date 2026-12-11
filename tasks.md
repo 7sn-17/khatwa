@@ -1497,7 +1497,9 @@ server corrections. What it covers, and how each was verified:
   minimal top bar with the bookmark on the RTL left, and real bookmarks with a
   list in the Mushaf tab.
 - [x] Live proof: `supabase/tests/batch_3_4_server_fixes.sql` (14 checks) and
-  `supabase/tests/batch_3_4_app_admin_warning.sql` (8 checks).
+  `supabase/tests/batch_3_4_app_admin_warning.sql` (9 checks) — all true against
+  the live project; both applied migrations and the `send-notifications` v14
+  redeploy are live.
 - [x] Released as an **OTA patch** on `1.3.0+33` (Dart/assets only), notes in
   `release_notes/patch_ar.txt`.
 - [ ] Device pass for this batch (see the checklist in the patch notes).
@@ -1512,7 +1514,7 @@ server corrections. What it covers, and how each was verified:
 | Onboarding skip + RTL range | 100% | — |
 | Reminders pre-permission explainer | 100% | — |
 | Real avatars in every member list | 100% | — |
-| Live verification (22 checks over 2 suites) | 100% | — |
+| Live verification (23 checks over 2 suites) | 100% | — |
 | OTA patch on 1.3.0+33 | 100% | — |
 | Device pass | 0% | **a device** |
 
