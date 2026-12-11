@@ -11,6 +11,12 @@
 //   * one async poke per real completion — so "a friend finished" arrives at
 //     once (PRD §12.2.5).
 //
+// Two kinds of delivery live here. A pushed row goes over FCM HTTP v1. An
+// in-app-only row (`push_enabled = false`, set for the friend-finished tail) is
+// rendered and marked sent without touching FCM at all, so it reaches the member's
+// inbox even when the secret is missing or they have no registered device — that
+// is what makes the tail of a big group's news arrive without an interruption.
+//
 // Secrets: FIREBASE_SERVICE_ACCOUNT — the Firebase service-account JSON for
 // project `khatwa-quran`. Without it the queue is left untouched and the
 // function reports `not_configured`, so nothing is lost while it is being set
@@ -37,6 +43,7 @@ type PendingRow = {
   day: string;
   data: Record<string, unknown>;
   attempts: number;
+  push_enabled?: boolean;
 };
 
 type ServiceAccount = {
@@ -395,11 +402,89 @@ Deno.serve(async (req: Request) => {
   }
   if (!claimed) return json({ ok: false, reason: "throttled" }, 429);
 
+  const { data: rows, error: readError } = await admin
+    .from("notifications_log")
+    .select("id, user_id, group_id, type, day, data, attempts, push_enabled")
+    .eq("status", "pending")
+    .order("id")
+    .limit(SEND_LIMIT);
+  if (readError) return json({ error: readError.message }, 500);
+  if (!rows || rows.length === 0) {
+    return json({
+      ok: true,
+      sent: 0,
+      inApp: 0,
+      failed: 0,
+      skipped: 0,
+      reason: "empty",
+    });
+  }
+
+  const pending = rows as PendingRow[];
+  const today = new Date(Date.now() + 3 * 60 * 60 * 1000)
+    .toISOString()
+    .slice(0, 10);
+
+  const dropped = new Set<string>();
+  let sent = 0;
+  let inApp = 0;
+  let failed = 0;
+  let skipped = 0;
+
+  const patchRow = (row: PendingRow, fields: Record<string, unknown>) =>
+    admin.from("notifications_log").update({
+      attempts: row.attempts + 1,
+      ...fields,
+    }).eq("id", row.id);
+
+  // ------------------------------------------------------------------------
+  // 1. In-app only. These rows never touch FCM, so they are delivered even
+  // when the Firebase secret is missing or the member has no registered
+  // device: the row is rendered and marked sent, and the inbox shows it. This
+  // is what lets a big group's friend-finished tail arrive without a push, and
+  // it is why it runs before the secret is even read.
+  // ------------------------------------------------------------------------
+  const inAppOnly = pending.filter((row) => row.push_enabled === false);
+
+  await inBatches(inAppOnly, CONCURRENCY, async (row) => {
+    // Nothing goes out after midnight, in-app or otherwise.
+    if (row.day < today) {
+      skipped++;
+      await patchRow(row, { status: "skipped", error: "stale_day" });
+      return;
+    }
+    const text = render(row);
+    inApp++;
+    await patchRow(row, {
+      status: "sent",
+      title: text.title,
+      body: text.body,
+      error: null,
+      sent_at: new Date().toISOString(),
+    });
+  });
+
+  // ------------------------------------------------------------------------
+  // 2. Everything else goes over FCM.
+  // ------------------------------------------------------------------------
+  const toPush = pending.filter((row) => row.push_enabled !== false);
+
   const raw = Deno.env.get("FIREBASE_SERVICE_ACCOUNT");
   if (!raw) {
-    // Fail soft: leave every pending row alone so the next run (after the
-    // secret is added) still sends it.
-    return json({ ok: false, reason: "not_configured" }, 200);
+    // Fail soft: leave every pushable pending row alone so the next run (after
+    // the secret is added) still sends it. The in-app rows above are already
+    // delivered, and are not held up by it.
+    return json({ ok: true, inApp, reason: "not_configured" }, 200);
+  }
+  if (toPush.length === 0) {
+    return json({
+      ok: true,
+      sent: 0,
+      inApp,
+      failed: 0,
+      skipped,
+      reason: "in_app_only",
+    });
   }
   let sa: ServiceAccount;
   try {
@@ -408,19 +493,7 @@ Deno.serve(async (req: Request) => {
     return json({ ok: false, reason: "bad_service_account" }, 500);
   }
 
-  const { data: rows, error: readError } = await admin
-    .from("notifications_log")
-    .select("id, user_id, group_id, type, day, data, attempts")
-    .eq("status", "pending")
-    .order("id")
-    .limit(SEND_LIMIT);
-  if (readError) return json({ error: readError.message }, 500);
-  if (!rows || rows.length === 0) {
-    return json({ ok: true, sent: 0, failed: 0, skipped: 0, reason: "empty" });
-  }
-
-  const pending = rows as PendingRow[];
-  const userIds = [...new Set(pending.map((row) => row.user_id))];
+  const userIds = [...new Set(toPush.map((row) => row.user_id))];
   const { data: tokenRows } = await admin
     .from("device_tokens")
     .select("token, user_id")
@@ -433,9 +506,6 @@ Deno.serve(async (req: Request) => {
     tokensByUser.set(row.user_id, list);
   }
 
-  const today = new Date(Date.now() + 3 * 60 * 60 * 1000)
-    .toISOString()
-    .slice(0, 10);
   let bearer: string;
   try {
     bearer = await accessToken(sa);
@@ -443,18 +513,8 @@ Deno.serve(async (req: Request) => {
     return json({ ok: false, reason: "auth_failed", error: `${error}` }, 500);
   }
 
-  const dropped = new Set<string>();
-  let sent = 0;
-  let failed = 0;
-  let skipped = 0;
-
-  await inBatches(pending, CONCURRENCY, async (row) => {
-    const attempts = row.attempts + 1;
-    const patch = (fields: Record<string, unknown>) =>
-      admin.from("notifications_log").update({
-        attempts,
-        ...fields,
-      }).eq("id", row.id);
+  await inBatches(toPush, CONCURRENCY, async (row) => {
+    const patch = (fields: Record<string, unknown>) => patchRow(row, fields);
 
     // Nothing goes out after midnight: a row from an earlier day is dropped.
     if (row.day < today) {
@@ -514,5 +574,12 @@ Deno.serve(async (req: Request) => {
     await admin.from("device_tokens").delete().in("token", [...dropped]);
   }
 
-  return json({ ok: true, sent, failed, skipped, dropped: dropped.size });
+  return json({
+    ok: true,
+    sent,
+    inApp,
+    failed,
+    skipped,
+    dropped: dropped.size,
+  });
 });
