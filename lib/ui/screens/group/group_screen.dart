@@ -106,10 +106,8 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
     vsync: this,
   );
 
-  // DEMO state, mirroring the HTML prototype's per-group state.
-  // DEMO state for the features that are still Stage B.2: a bid and a freeze
-  // have no provider yet, so they start at their honest empty values. Their
-  // controls still honour the group's switches and explain an off feature.
+  // The bids and the freeze come from their own real reads below; a disabled
+  // feature's controls are hidden and the server refuses its writes.
 
   /// The bid pages are being confirmed with the server («أنهيت المزايدة»): the
   /// button is dead until it answers, so it can never be sent twice.

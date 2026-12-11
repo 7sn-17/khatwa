@@ -2669,8 +2669,7 @@ class _WirdCard extends StatelessWidget {
           ),
         ),
         // Freeze button, absolute top-left (inline-end in RTL).
-        // TODO(stage-b2): bids and freezes are wired here. The real
-        // count comes from `my_freeze()`, so the chip renders only
+        // The count comes from `my_freeze()`, so the chip renders only
         // when there is something true to show (never an invented 0).
         if (today.freezeCount > 0 || today.freezeUsed)
           Positioned(

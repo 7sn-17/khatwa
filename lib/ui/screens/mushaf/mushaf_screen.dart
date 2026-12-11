@@ -1886,8 +1886,8 @@ class _MushafReaderPageState extends ConsumerState<MushafReaderPage> {
   /// theme; the reader has no access to the app ThemeModeNotifier
   /// from here, so the toggle switches the reader page itself
   /// between the HTML light/dark reader backgrounds #fdfbf3 /
-  /// #0b110d. TODO(provider): pass the app ThemeModeNotifier in through
-  /// MushafScreen (AppShell owns it) to toggle the whole app.
+  /// #0b110d. It is the reader's own choice on purpose: reading a page at
+  /// night must not repaint the rest of the app.
   ///
   /// The page still starts on the app's brightness (see
   /// didChangeDependencies): in dark mode the reader must not
@@ -1906,9 +1906,9 @@ class _MushafReaderPageState extends ConsumerState<MushafReaderPage> {
     // The reader opens ON this page: it becomes the current reading
     // position, so the mushaf hero follows it on return.
     unawaited(ref.read(mushafReadingPositionProvider.notifier).setPage(_page));
-    // TODO(provider): keep the screen awake while reading — add wakelock_plus
-    // to the real repo's pubspec and enable it here on open (disable
-    // on dispose). No new dependency is added in this UI package.
+    // TODO(feature): keep the screen awake while reading. It needs
+    // `wakelock_plus`, which this batch deliberately did not add; the reader
+    // works, it just lets the screen sleep on the system's own timeout.
     _scheduleHide();
   }
 

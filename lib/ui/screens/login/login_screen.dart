@@ -34,8 +34,9 @@ import 'package:material_ui/material_ui.dart';
 /// shown in a flat error box under the button (no toast — the
 /// button itself is the feedback).
 ///
-// TODO(provider): wire onGoogleSignIn to the repo's Google sign-in flow
-/// (google_sign_in); no auth is implemented in this screen.
+/// The sign-in itself belongs to the route (`app_router.dart`), which calls
+/// `authRepositoryProvider.signInWithGoogle()` and hands this widget the error
+/// to show; the screen stays pure presentation.
 class LoginScreen extends StatefulWidget {
   const LoginScreen({
     super.key,

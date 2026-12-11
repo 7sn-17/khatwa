@@ -135,8 +135,8 @@ class UiGroup {
   final bool freezeOn;
   final bool rankingOn;
 
-  /// Demo state updates need a changed copy (e.g. doneCount +1
-  /// when the user finishes the wird in that group).
+  /// A local state update needs a changed copy (e.g. doneCount +1 when the
+  /// user finishes the wird in that group, before the server read returns).
   UiGroup copyWith({int? memberCount, int? doneCount, int? streak}) {
     return UiGroup(
       id: id,
