@@ -1108,8 +1108,19 @@ everyone on one channel.
   failing (ceiling, both bid tiers, both friend-finished tiers, the four formula
   cases, the cross-group aggregate, the two cheap plans, the khatmah count and
   its guard, and the three sorts' ordering).
-- [ ] Owner step: redeploy `send-notifications` (the source carries the new
-  render cases; the deployed function is the previous build).
+- [x] `send-notifications` redeployed — **v13**, single `index.ts`,
+  `verify_jwt: false`, and byte-for-byte the committed source (21,952 bytes,
+  same FNV-1a), so a *push* broadcast now carries the app admin's own title and
+  body. In-app broadcasts and every decision announcement were unaffected either
+  way, because their copy is written server-side at insert time.
+- [x] Released as **1.2.3+31** — `Khatwa.apk` + `update.json` on the `v1.2.3`
+  release, all three catalog tiers in sync (GitHub Releases, the committed
+  `updates/update.json`, the `app_catalogs` row), and **OTA health: OK**. Two
+  build fixes were needed on the way, both in generated-project territory: the
+  `android/` project now gets `compileSdk = 37` from
+  `tool/patch_android_release.py` (a fresh `pub get` resolves
+  `flutter_local_notifications` / `androidx.core` 1.19, which require 37 while
+  Flutter's default is 36), and that new step had to import `pathlib`.
 - [ ] Device pass for this batch (see `docs/ranking-and-tiers.md`).
 
 #### Status
@@ -1121,6 +1132,8 @@ everyone on one channel.
 | Global board (3 sorts) + profile khatmahs | 100% | — |
 | Realtime gate at 30 members + manual refresh | 100% | — |
 | Live verification (33 checks) | 100% | — |
+| Function redeploy (`send-notifications` v13) | 100% | — |
+| Release 1.2.3+31 (APK + OTA host, OTA health OK) | 100% | — |
 | Device pass | 0% | **a device** |
 
 #### Status

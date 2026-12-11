@@ -71,7 +71,8 @@ Everything lives in the single workflow `.github/workflows/ci.yml`:
 4. writes `android/app/google-services.json` from the `GOOGLE_SERVICES_JSON`
    secret, validates it, and cross-checks it against `.env` (project id, Android
    app id, API key) so Firebase cannot be silently misconfigured,
-5. runs `tool/patch_android_release.py` to set `minSdk = 24`, register the
+5. runs `tool/patch_android_release.py` to set `minSdk = 24` and
+   `compileSdk = 37`, register the
    Google OAuth deep link and the Arabic app label, add the `INTERNET` /
    `POST_NOTIFICATIONS` permissions, the FCM installation-id meta-data and the
    default notification icon/colour, apply the Google Services Gradle plugin (it

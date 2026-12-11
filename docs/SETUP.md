@@ -67,8 +67,8 @@ weights).
 ## 2. Android config
 
 `tool/bootstrap.sh` generates `android/` and then runs
-`python3 tool/patch_android_release.py --skip-keystore`, which sets `minSdk 24`,
-adds the OAuth return deep link, the Arabic app label, the `INTERNET` and
+`python3 tool/patch_android_release.py --skip-keystore`, which sets `minSdk 24` and
+`compileSdk 37`, adds the OAuth return deep link, the Arabic app label, the `INTERNET` and
 `POST_NOTIFICATIONS` permissions and the FCM installation-id meta-data, and
 disables the Android release lint that crashes on `firebase_core`. Nothing to do
 by hand unless Python is missing — then add the intent-filter to
@@ -130,13 +130,16 @@ need: `RECEIVE_BOOT_COMPLETED`, `SCHEDULE_EXACT_ALARM`, `WAKE_LOCK`, `VIBRATE`,
 the `flutter_local_notifications` scheduled/boot receivers, and core-library
 desugaring (`desugar_jdk_libs` 2.1.4).
 
-> **Risk to check on the first release build.** `flutter_local_notifications` 23
-> asks for **AGP 9.1.1+ and `compileSdk` 37**. The `android/` folder is generated
-> and not committed, and CI's analyze job cannot see it, so this cannot be checked
-> in the repo. If Gradle refuses the build, either raise `compileSdk` in
-> `tool/patch_android_release.py` (the same place the permissions and receivers
-> live) or pin an older plugin major and adjust
-> `lib/logic/services/reminder_service.dart` to its API.
+> **`compileSdk` 37 is raised for you** (a real failure on 1.2.3, 2026-12-11).
+> `flutter_local_notifications` 23, through `androidx.core` 1.19, requires
+> **AGP 9.1.1+ and `compileSdk` 37**, while Flutter's own default is still 36.
+> Because `pubspec.lock` is not committed, a fresh `pub get` resolves those
+> versions, and the build then fails at `:app:checkReleaseAarMetadata` — not in
+> analyze, which never sees the generated `android/` folder.
+> `tool/patch_android_release.py` therefore sets `compileSdk = 37` in
+> `android/app/build.gradle.kts`, the same place the permissions and receivers
+> live. `minSdk` stays 24 and `targetSdk` is untouched. If a future plugin asks
+> for more, raise it on that same line rather than in a second place.
 
 ## 3. Google sign-in (manual — one-time)
 

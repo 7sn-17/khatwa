@@ -110,14 +110,13 @@ Two halves, and the split is the whole design:
 
 ## A release-build risk worth its own line
 
-`flutter_local_notifications` 23 asks for **AGP 9.1.1+ and `compileSdk` 37**. The
-generated `android/` folder is not in this repo, so that cannot be checked here —
-CI's analyze cannot see it either. The next release build is what settles it; if
-Gradle refuses, the fix is either raising `compileSdk` in
-`tool/patch_android_release.py` (which is where the manifest permissions,
-receivers and core-library desugaring were added) or pinning an older plugin.
-Recorded in `docs/SETUP.md` too, so the first release does not have to rediscover
-it.
+`flutter_local_notifications` 23 asks for **AGP 9.1.1+ and `compileSdk` 37**, and
+the generated `android/` folder is not in this repo — CI's analyze cannot see it
+either. **Settled on 1.2.3+31:** the release build did refuse, at
+`:app:checkReleaseAarMetadata`, exactly as this predicted, and the fix was the
+predicted one — `tool/patch_android_release.py` (where the manifest permissions,
+receivers and core-library desugaring already live) now sets `compileSdk = 37`.
+Recorded in `docs/SETUP.md` too.
 
 **That release must come before any further patch.** Adding a plugin with Android
 code is a native change, so a patch against the previous host is refused with

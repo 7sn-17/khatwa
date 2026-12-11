@@ -363,6 +363,9 @@ every release.
    `PATCH_NATIVE_CHANGE`. That is expected, not a fault: ship the next release
    (which rebuilds the baseline and runs the health check), and patching works
    again from that host onwards. Do not try to hot-fix a native change.
+   The `compileSdk` 37 bump (see `docs/SETUP.md`) is part of that native set, and
+   1.2.3+31 is the receipt: it carries the bump **and** reports *OTA health: OK*,
+   which is the health check confirming that host and a rebuild of it agree.
 
 ### The release health check
 

@@ -70,11 +70,11 @@ Android SDK** — only Dart 3.14, Java 17, git, gh, node, firebase CLI. So:
 - `dart format lib test` **does** work and is what CI checks.
 - `android/` is **generated, not committed**; `./tool/bootstrap.sh` (on a machine
   with Flutter 3.50.1) creates it and `tool/patch_android_release.py` patches it
-  (minSdk 24, the OAuth deep link, the Arabic label, the `INTERNET` /
-  `POST_NOTIFICATIONS` permissions, the FCM installation-id meta-data plus the
-  default notification icon/colour, the **local-reminder** permissions and the
-  `flutter_local_notifications` boot/scheduled receivers, core-library desugaring,
-  and the Google Services Gradle plugin) before
+  (minSdk 24 + compileSdk 37, the OAuth deep link, the Arabic label, the
+  `INTERNET` / `POST_NOTIFICATIONS` permissions, the FCM installation-id
+  meta-data plus the default notification icon/colour, the **local-reminder**
+  permissions and the `flutter_local_notifications` boot/scheduled receivers,
+  core-library desugaring, and the Google Services Gradle plugin) before
   resolving deps. Bootstrap also runs `node tool/generate_brand_assets.mjs`
   (Node built-ins only) to draw the launcher icon, adaptive foreground,
   notification icon, launch background and the conventional launch-ground
