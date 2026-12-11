@@ -1,7 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
+import 'package:khatwa/logic/providers/auth_provider.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
+import 'package:khatwa/logic/providers/points_provider.dart';
 import 'package:khatwa/logic/providers/selected_group_provider.dart';
 import 'package:khatwa/ui/models/ui_mappers.dart';
 import 'package:khatwa/ui/models/ui_models.dart';
@@ -75,9 +77,19 @@ class _RankingScreenState extends ConsumerState<RankingScreen> {
     final board = _generalScope || groupId == null
         ? null
         : ref.watch(groupLeaderboardProvider(groupId, _periods[_periodIndex]));
+    // The real roster behind the ranking: the same day view and bids the Group
+    // screen reads, so every row carries the member's real personal streak and
+    // today's bid badge. Without it the mapper would fall back to a 0 streak.
+    final rawMembers = groupId == null
+        ? const <UiMember>[]
+        : uiRoster(
+            ref.watch(groupDayProvider(groupId)).value ?? const [],
+            ref.watch(groupBidsProvider(groupId)).value ?? const [],
+            currentUserId: ref.watch(accountUserProvider)?.id,
+          );
     final entries = board == null
         ? const <UiRankingEntry>[]
-        : uiLeaderboard(board.value ?? const [], const <UiMember>[]).entries;
+        : uiLeaderboard(board.value ?? const [], rawMembers).entries;
     final boardLoading = board != null && board.isLoading && !board.hasValue;
     final boardFailed = board != null && board.hasError && !board.hasValue;
 

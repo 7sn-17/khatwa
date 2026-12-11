@@ -415,6 +415,19 @@ uiLeaderboard(Iterable<LeaderboardRow> rows, List<UiMember> members) {
   return (entries: entries, scores: scores);
 }
 
+/// The roster a leaderboard needs, built from the day view and today's bids.
+///
+/// The pushed Ranking screen reads the same two reads the Group screen does, so
+/// its rows carry the real personal streak and the real bid badge — without
+/// them `uiLeaderboard` falls back to a synthetic `0` streak and no badge.
+List<UiMember> uiRoster(
+  Iterable<GroupMemberDay> days,
+  Iterable<GroupBid> bids, {
+  required String? currentUserId,
+}) => uiMembersWithBids(<UiMember>[
+  for (final day in days) uiMember(day, currentUserId: currentUserId),
+], bids.toList());
+
 /// The day view's member rows with today's **real** bids on them (PRD §6.4).
 ///
 /// The group screen's bidders card and every bid badge read from this, so a

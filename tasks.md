@@ -164,9 +164,7 @@ closes. This is the whole of what the final pass must finish:
   > the real `currentGroupProvider` + `todayWirdProvider` and opens today's
   > assigned `startPage`, or keeps the existing «لا ورد بعد» note when there is no
   > group, no wird, or nothing cached offline.
-- [ ] B.2: the member sheet's lifetime points; the nudge can-I-today server state;
-  the standalone ranking screen maps its rows with an empty member list, so
-  streaks read `0` and bid badges never show.
+- [x] B.2: the member sheet's lifetime points (`—` when unknown), the nudge `can I today` server state, and the standalone ranking screen's row data.
 - [ ] B.3: `cancel_join_request` and `my_join_requests` have no wrapper or UI;
   `admin_ban_user` and `admin_ban_ip` have no wrapper.
 - [ ] B.4: the khatmah archive UI, the 10-pages-left heads-up, the completion
@@ -544,9 +542,10 @@ a real device before starting the next.
   > `LeaderboardRow.isMe`. It is **one** small call per open; D.1 moves it to the
   > precomputed table.
 - [ ] Ranking — the two honest gaps:
-  - [ ] the standalone Ranking screen maps its rows with an empty member list, so
-    every streak reads `0` and bid badges never show (`group_screen.dart` passes
-    the real roster; the pushed screen must too);
+  - [x] the standalone Ranking screen now passes the real roster — it watches the
+    same `groupDayProvider` + `groupBidsProvider` the Group screen uses (through a
+    new `uiRoster` mapper), so every row carries the member's real personal streak
+    and today's bid badge instead of the mapper's synthetic `0`.
   - [x] the general / cross-group ranking has no server source and **stays
     honestly empty** — a documented decision, not a demo row (the screen shows
     «soon», and no source is invented in this batch).
