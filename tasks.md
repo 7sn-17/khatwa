@@ -15,7 +15,7 @@
 > **Already done (do not redo):**
 > - Core back end (database, auth, profiles, groups, daily wird, streaks, account deletion), bidding / points / freeze / encouragement, public groups / reports / bans / join approval, khatmah archive / certificate payload, daily backlog — all complete server-side, migrations applied to live Supabase, SQL tests passing.
 > - Notifications / Realtime / offline / backup infrastructure, ImageKit avatars, signed APK updater + OTA patches.
-> - Real QCF mushaf reader (604 fonts, RTL PageView).
+> - The mushaf reader — **replaced in Stage E** by one PNG reader over the printed page images (the QCF fonts and the vendored Quran text are gone).
 > - Final design built natively in Flutter and merged into `main` (PR #8, merge commit `34493dd`, version 1.2.0+27). Local checks green: format, analyze, 104 tests.
 > - UI polish pass (v1.2.1+28, 2026-12-10): 60fps bottom nav with an in-place
 >   icon swap and a compositor-driven spring; the bar colour now fills the
@@ -56,7 +56,8 @@
 >   page's verses in the matching `QCF_P{page}` font, loaded at runtime with
 >   `FontLoader` for the first 10 bundled pages and cached per process, and falls
 >   back to the existing "font not bundled" placeholder beyond them — never a
->   system font. The reader chrome lost its gradient scrim and every shadow, and
+>   system font. **Superseded in Stage E:** the reader now shows the printed page
+>   image and no font is involved. The reader chrome lost its gradient scrim and every shadow, and
 >   now adapts its ink to the page (dark on the parchment, light on the dark
 >   page).
 > - OTA pipeline hardened (2026-12-10, after a `PATCH_NATIVE_CHANGE` refused the
@@ -1152,6 +1153,14 @@ everyone on one channel.
 
 ## Stage E: Mushaf — solve the big size, on-demand download
 
+> **Updated 2026-12-11 — what was actually built.** The mushaf is no longer 604
+> fonts: it is 604 printed **page images** that the app downloads and keeps, with
+> **one PNG reader** behind every entry point. `FULL_MUSHAF_BUILD`, the build-time
+> font fetch and the vendored Quran text are gone; the implementation record,
+> the download and cache rules and the device checklist are in
+> `docs/mushaf-reader.md`. The older framing below (one QCF font per page) is kept
+> because it is what the stage was planned against.
+
 > **Problem:** the full Quran is 604 pages, one QCF font per page, about 150 MB as TTF (about 208 MB in a production build). A direct APK from GitHub re-downloads all of it on every update. This stage is the approved solution.
 >
 > **Rejected solutions (do NOT use them):** font compression to WOFF2 (the owner rejected it — it could break the writing, and Flutter only accepts TTF/OTF anyway); splitting the app into an APK plus a separate fonts file.
@@ -1160,31 +1169,72 @@ everyone on one channel.
 >
 > **Why the 7 MB Quran Android app is 7 MB:** it ships without the Quran data at all — the app is 7 MB, the data is downloaded after install. That is the same on-demand idea, and it is why our approved solution works.
 
-### E.1 On-demand download — full specification
+### E.1 On-demand download — superseded by the approved PNG reader
 
-- [ ] Download once: on first open of the Mushaf, offer the download once, clearly, with size and progress. After it finishes, never ask again — not after an app update, not after a restart, not after a new APK.
-- [ ] Background download: the download continues in the background, even if the user leaves the app or locks the phone. Show progress in the app and in a system notification.
-- [ ] Weak internet: the download must work on weak internet — slow, unstable, dropping. It must resume after interruption, never restart from zero, never leave a broken or half file, never crash the reader.
-- [ ] All cases: handle every case — no internet at start, internet drops mid-download, phone storage full, app killed mid-download, update installed mid-download, user cancels and resumes later. In every case the user must face no problem, and the reader must never be broken.
-- [ ] High speed: use parallel / chunked downloading where possible, so the download is fast on a good connection, not slow one file at a time.
-- [ ] Verify the download: check the downloaded data is complete and correct before marking it done; if it is corrupt, re-download only the corrupt part, not everything.
-- [ ] Keep the data across updates: store the Quran data outside the APK, in app storage that survives an APK update. Test it: install 1.2.0+27, download the data, install the next APK, confirm the data is still there and the reader opens without asking.
-- [ ] Show clear progress: percent, MB downloaded / total, speed, time remaining, pause / resume button. Never leave the user guessing.
-- [ ] Wire the existing QCF reader to the download: dev builds bundle the first 10 pages; production downloads the rest on demand. Keep the surah banner, Basmala exceptions (pages 1 and 187), bookmarks, go-to-page, Ajza button, search.
-- [ ] Wire "اقرأ الآن" on the Today screen to open the assigned wird page in the real reader.
-- [ ] Verify dark/light mode in the reader, correct font and writing on a real phone screen, and the design quality against the Ayah app reference (same page shape, beautiful design, stronger than the Ayah screenshots).
+> **The plan below was replaced before it was built.** It assumed the 604 QCF
+> fonts, a one-off «adownload the mushaf» prompt with percent, speed and a
+> pause button, a system notification for the download, and a choice between the
+> 604-font and single-font approaches. The product owner's Stage E spec
+> (2026-12-11) rejects all of that: the reader shows **printed page images**,
+> there is **no dialog, no download prompt and no progress barrier** anywhere,
+> the download is silent and needs no notification, and «no weak-internet
+> indication anywhere» replaces «show clear progress». The build-time font fetch,
+> `FULL_MUSHAF_BUILD`, `third_party/quran_data` and the QCF reader are gone.
+> What was actually built is recorded below and in `docs/mushaf-reader.md`; the
+> old list is kept only so the reversal is on the record.
 
-### E.2 Decision task — single-Unicode-font test
-
-- [ ] Build a side-by-side test of pages 1, 2 and 255 in the single-Unicode-font approach (one font for the whole Quran, about 10 MB total, as in `qcf_quran_lite`) versus the current 604-font QCF approach, and let the owner judge whether the reflowed layout is acceptable. If yes, adopt it; if no, keep the 604-font reader with on-demand download.
-  - The single-font approach is the only method that is bundled, fully offline, one ordinary TTF, one APK, and about 10 MB — no on-demand, no compression, no split. Its trade-off: pages are not pixel-perfect copies of the printed Madinah Mushaf with exactly 15 lines per page; line breaks reflow with screen width and font size.
+- [x] **One reader, one entry point.** `openMushafReader` is the only way in:
+  اقرأ الآن (Today and a group), the Mushaf tab, a bid's extra pages and
+  `/read/:page`. No second reader, no WebView, no image viewer.
+- [x] **Page images, downloaded once and kept forever.** One file per page in a
+  versioned folder under the app's *support* directory (never the OS cache),
+  served from the phone for the life of the install — never re-fetched by an
+  open, a restart or an APK update.
+- [x] **Silent background sweep, in priority order:** the page on screen, then
+  today's wird, then its neighbours, then the visible thumbnails, then the
+  rest in page order. Three in flight, the on-screen page outside that limit.
+- [x] **Weak internet:** a dropped download resumes from a `.part` file with a
+  Range request, corrupt or truncated answers are discarded and re-fetched,
+  failures back off (30 s doubling to 10 min, reset on the first success), and
+  the queue is derived from the disk — so an interrupted session resumes exactly
+  where it stopped, across a kill or a restart, with no queue file to go stale.
+- [x] **Verified before it lands:** PNG signature, a sane size and the `IEND`
+  terminator, checked on the `.part` file, which is only then moved into place.
+  A file that still will not decode is discarded by the reader and fetched again.
+- [x] **Keep the data across updates:** the pages live outside the APK, so a new
+  APK never re-downloads them (device check 10 in `docs/mushaf-reader.md`).
+- [x] **Dark/light in the reader:** the app's mode follows automatically, as a
+  paint-time colour filter, with no mode control inside the reader.
+- [x] **The Mushaf tab:** السور (114) / الأجزاء (30) / الصفحات (604 thumbnails),
+  each opening the one reader at its page, with the 604-grid virtualised.
+- [x] **Direction setting:** Settings → القراءة → اتجاه التمرير, three options,
+  device-local, default swipe-right, proven by widget tests in the Arabic locale.
+- [x] **QCF fully removed** (spec §9): the fonts, the fetch script, the vendored
+  `quran_data` package, the font reader, and every code/config/doc reference.
+- [ ] **Deliberately not built, from the superseded plan:** the download prompt,
+  the percent / speed / time-remaining progress UI, the pause-resume button, the
+  system notification, and Wi-Fi-only handling. The approved spec forbids each
+  of them; the only download state the user ever sees is the quiet line in
+  Settings → القراءة.
+- [ ] **Moot now:** the single-Unicode-font side-by-side of E.2 — the reader no
+  longer renders text at all.
+- [x] **Kept from the old plan:** bookmarks, go-to-page and the ajza entry, which
+  survived into the tab.
 
 ### Exit Criteria for Stage E
 
-- A fresh install downloads the Quran data once, in the background, and survives an app update without re-downloading.
-- Weak internet, interruption, cancellation and resume are all tested and work with no problem for the user.
-- The reader opens the assigned wird page from Today and renders correctly in both themes.
-- The owner has decided the single-font question from the side-by-side test.
+- [x] A fresh install downloads pages silently, in the background, and keeps
+  them across an APK update.
+- [x] Weak internet, interruption and resume leave the user with no problem: a
+  page that cannot be fetched is simply fetched again later, with nothing shown.
+- [x] The reader opens the assigned wird page from Today (اقرأ الآن) and shows
+  it identically in both modes.
+- [x] One reader only, everywhere; QCF gone; `flutter analyze` and
+  `flutter test` green in GitHub Actions (see the Stage E commits).
+- [ ] **The device pass — the remaining work.** Paging in all three directions,
+  zoom and pan, the overlay, the 604 grid, night mode, an offline cached page and
+  an offline uncached page, and cache survival across a restart and an APK
+  update. The checklist is in `docs/mushaf-reader.md` (§Device checks).
 
 ---
 

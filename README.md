@@ -35,9 +35,11 @@ Phase 1 is complete (backend and app). This works today on a signed APK:
   husks, self-catching-up jobs and safe limits, and a locked client trust
   surface (RPC-only writes; `anon` gets nothing). The backend is verified by the
   committed SQL suites in `supabase/tests/`.
-- **Mushaf** (2) — the fully local QCF reader (cover + 604 pages, per-page fonts,
-  surah banner, light/dark). Dev builds bundle the first 10 pages so the APK
-  stays small; a production build bundles all 604 via `FULL_MUSHAF_BUILD=true`.
+- **Mushaf** — one reader for the whole mushaf, showing the printed page images
+  (604 of them, ~70 MB) that the app downloads once and keeps forever, so the
+  APK carries no mushaf payload at all. Browsing by surah, juz or any of the 604
+  thumbnails, a reading direction of your own, and night mode that inverts the
+  page without touching the cached file. See `docs/mushaf-reader.md`.
 - **Updates** — a signed in-app APK updater, plus **OTA patches**
   (`flutter_patcher`): signed Dart/asset hotfixes downloaded in the background,
   applied on the next launch, with automatic rollback and a "what's new" card.
@@ -66,10 +68,8 @@ lib/
   features/  self-contained features (in-app APK update + OTA patches)
   l10n/      .arb sources (generated Dart is gitignored)
 assets/icon/ source artwork for the launcher/notification icons
-assets/fonts/qcf/  604 QCF page fonts (fetched, gitignored)
 assets/fonts/ibm_plex_sans_arabic/  the UI font, committed
 assets/fonts/lucide/               the icon font + its ISC licence, committed
-third_party/       vendored Quran data for the fully local mushaf (Apache 2.0)
 tool/        bootstrap, brand/mushaf fetch, release patch, backups
 ```
 
@@ -99,12 +99,11 @@ dart run build_runner build --delete-conflicting-outputs
 flutter run
 ```
 
-The mushaf is 100% local: the text/page ranges are committed in
-`third_party/quran_data`, and `tool/fetch_mushaf_assets.sh` fetches the QCF TTF
-page fonts from a pinned reference commit (gitignored). Dev builds fetch only
-the first 10 pages (~4.6 MB); set `FULL_MUSHAF_BUILD=true` to fetch all 604
-(~208 MB) for a production build. Bootstrap and CI run it before `flutter pub
-get`; pages past the dev limit show a "not bundled in the dev build" placeholder.
+The mushaf is the app's own download: 604 printed page images, fetched from
+their published URLs the first time a page is needed and kept in a versioned
+folder under the app's support directory, so a page is downloaded once for the
+life of the install. Nothing of the Quran is bundled and there is no build-time
+fetch step any more — see `docs/mushaf-reader.md`.
 
 ## Checks (same as CI)
 

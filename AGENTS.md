@@ -85,12 +85,11 @@ Android SDK** — only Dart 3.14, Java 17, git, gh, node, firebase CLI. So:
   drawn on it — so the native → Flutter handoff is invisible; nothing may be
   drawn inside that native frame (the splash sequence starts from nothing, so an
   icon there would flash away), and `test/brand_ground_test.dart` fails CI if the
-  two colours ever drift. It then runs
-  `tool/fetch_mushaf_assets.sh`, which fetches the QCF page fonts from a pinned
-  reference commit before `pub get`: the first 10 pages (~4.6 MB) in dev, or all
-  604 (~208 MB) when `FULL_MUSHAF_BUILD=true`. The Quran text itself is vendored
-  in `third_party/quran_data`. Only the console steps stay manual (OAuth
-  clients, `google-services.json`, the FCM API) — see `docs/SETUP.md`.
+  two colours ever drift. Nothing else is fetched before `pub get` any more:
+  the mushaf is page images downloaded by the app itself (see the Mushaf bullet
+  below), so `FULL_MUSHAF_BUILD`, the QCF fonts and `third_party/quran_data`
+  are gone. Only the console steps stay manual (OAuth clients,
+  `google-services.json`, the FCM API) — see `docs/SETUP.md`.
 
 ## Repository & branches
 - The repo is **public** (owner's decision) and is used to distribute the app.
@@ -219,13 +218,14 @@ Strict downward dependency: **ui → logic → data**. Do not skip layers.
 - `lib/data/` — `models/`, `repositories/`, and the only `SupabaseClient`
   (`supabase/supabase_service.dart`). Only this layer touches Supabase/Firebase.
 - `lib/core/` — config, constants, theme, router.
-- **Mushaf:** fully local. The text/page ranges live in the vendored
-  `third_party/quran_data` (Apache 2.0), the reader in `lib/ui/screens/mushaf/`,
-  and the QCF TTF page fonts are fetched by `tool/fetch_mushaf_assets.sh`
-  (gitignored): the first 10 pages in dev, all 604 with
-  `FULL_MUSHAF_BUILD=true`. Each page loads its exact `QCF_P{page}` font; a
-  system font is never used for mushaf text, and an unbundled page shows a
-  placeholder instead.
+- **Mushaf:** the printed page images, and **one** reader for all of them.
+  Nothing of the Quran is bundled and no text layer exists: the app downloads
+  the 604 pages from their own published URLs into a versioned folder under the
+  app's support directory and keeps them forever. `lib/features/mushaf/` holds
+  the whole feature (see `docs/mushaf-reader.md`), and every entry point —
+  اقرأ الآن, the Mushaf tab, a bid, a deep link — goes through
+  `openMushafReader`, the single way in. Never add a second reader, a WebView,
+  or an image viewer for mushaf pages, and never draw app text on a page.
 - Strings live in `lib/l10n/*.arb` (Arabic-first). **Tone:** buttons, labels and
   settings copy are clear Modern Standard Arabic (negation is «لا يمكنك…», never
   «ما يمكنك…»), while a warm, human message — a notification, a congratulation, a
@@ -287,8 +287,8 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
   rather than writing a literal in a widget.
 - **Fonts:** IBM Plex Sans Arabic (400/500/600/700) is **bundled** in
   `assets/fonts/ibm_plex_sans_arabic/` — never fetched at runtime (the app is
-  offline-first). Amiri is for surah names / mushaf headings only; the mushaf
-  body keeps its QCF page fonts.
+  offline-first). Amiri is for surah names / headings only: a mushaf page is a
+  printed image, drawn with no font at all.
 - **Icons:** Lucide everywhere except the **bottom bar**, which draws Hugeicons
   stroke-rounded glyphs (`HugeIcons.strokeRoundedHome01/Quran01/UserGroup/
   Trophy` in `navigation_and_feedback.dart`). The single Lucide font is
@@ -453,8 +453,13 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
   from `imagekit-auth`; the ImageKit private key never goes in the app or this
   repo. Render every remote image through `KhatwaImage`/`KhatwaAvatar` (one
   year disk cache) — never a bare `Image.network`.
-- **Mushaf is 100% local** (604 pages, `QCF_P001`–`QCF_P604`); the server never
-  sends mushaf data, and mushaf pages are never rendered with a system font.
+- **The mushaf is the app's own download** (604 page images, one file per
+  page); the server never sends mushaf data and there is no Quran text in the
+  app. A page on the phone is served from the phone forever — never re-fetched
+  by an open, a restart or an APK update — and a page that is not there yet
+  downloads silently, with the page on screen always first in line. No Wi-Fi
+  rule, no prompt, no banner, no percentage, and one honest connection sentence
+  only when an uncached page is opened with nothing reachable.
 - **The push tiers are a function of the group's size, and they live in one
   place** (`push_tier` on the server, `kRealtimeMaxMembers` in the app — both 30
   for Realtime, 10 and 30 for pushes). «صديقك أنهى» is pushed to the day's first

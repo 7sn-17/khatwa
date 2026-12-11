@@ -39,16 +39,13 @@ Flutter package needed). Re-run that script after replacing the artwork.
 Generated `*.g.dart` / `*.freezed.dart` / l10n Dart are gitignored and produced
 by `build_runner` / `flutter pub get`.
 
-The mushaf needs the QCF TTF page fonts plus the Basmala image. They are not
-committed: `./tool/fetch_mushaf_assets.sh` fetches them from a **pinned** commit
-of the public reference repository into the gitignored `assets/fonts/qcf/` and
-`assets/images/mushaf/`, before `flutter pub get` (the pubspec declares those
-folders). **Dev default:** the first 10 pages only (~4.6 MB), so the APK stays
-small; pages past the limit show a "not bundled in the dev build" placeholder.
-**Production:** set `FULL_MUSHAF_BUILD=true` (CI reads the repository variable
-of the same name) and it fetches all 604 pages (~208 MB). The Quran text/page
-ranges are vendored in `third_party/quran_data` (Apache 2.0, see its `README.md`),
-so the reader is fully offline at runtime.
+The mushaf needs nothing at build time. Its 604 printed page images are
+downloaded by the app itself, from their own published URLs, the first time each
+page is needed, and kept in a versioned folder under the app's support
+directory: there is no fetch step, no gitignored asset folder, and no
+`FULL_MUSHAF_BUILD`. The APK carries no mushaf payload at all, and a page that
+has been read once is on the phone for the life of the install. See
+`docs/mushaf-reader.md`.
 
 The **UI fonts are committed**, not fetched: IBM Plex Sans Arabic
 (400/500/600/700) in `assets/fonts/ibm_plex_sans_arabic/` and the single Lucide

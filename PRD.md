@@ -9,7 +9,7 @@
 - **First platform:** Android only.
 - **First language:** Arabic only, with infrastructure for English in the future (i18n from the start, without actual translation now).
 - **Price:** Free, free, free, completely free, for the sake of God, as charity and reward. No ads, no subscription, no in-app purchases, no payment methods.
-- **Mushaf reference:** The `flutter-quran-app` project and the `quran-1.2.2` package with QCF fonts, pages 1 to 604, as analysed from the video and the projects. The mushaf itself is fully local in the app, and nothing of it is downloaded from the server.
+- **Mushaf reference:** the Maknoon Hafs printed page images, pages 1 to 604 (one PNG per page, ~70 MB in total), as decided in Stage E. The app downloads a page the first time it is needed and keeps it on the phone for the life of the install: nothing of the mushaf is bundled in the APK, and **nothing of it ever comes from our server**.
 - **Date:** 2026-12-07
 - **Product owner and app admin:** Hassan Al-Muhammad
 
@@ -74,7 +74,7 @@ This is a binding design constraint, not a preference.
 - There is cache everywhere possible, to reduce requests.
 
 ### 3.2 How This Is Achieved
-1. **The mushaf is 100% local:** QCF text, fonts, and data are local in the app. The server never sends any mushaf page.
+1. **The mushaf never touches our server:** every page is a printed image the app downloads straight from its public source and caches permanently on the device, so the server never sends mushaf data and the app carries no Quran payload (`docs/mushaf-reader.md`).
 2. **No Edge Function call for every press:** The "I finished my wird" button writes directly to a table in the database. A trigger inside the database updates the streak and points, without an extra call.
 3. **Only two scheduled jobs per day:**
    - A job at 6:00 AM Syria time: distributes the day's wird to all groups in one batch.
@@ -647,7 +647,14 @@ These four ideas are recorded only as future options. They do not change the Bac
 
 ---
 
-## Appendix A: Technical Foundation — Mushaf Rendering (QCF)
+## Appendix A: Technical Foundation — Mushaf Rendering (QCF) — superseded
+
+> **Superseded by Stage E.** The app no longer renders Quran text: the QCF
+> fonts, the per-page glyph stream and the vendored `third_party/quran_data`
+> package were removed, and the reader now shows the printed page images. The
+> appendix below is kept as the analysis that led to the first implementation —
+> and as the record of why a per-page font approach was rejected — but it no
+> longer describes current behaviour. See `docs/mushaf-reader.md`.
 
 This appendix is the practical technical foundation of the app. It is written so that any developer reading this PRD understands exactly how the mushaf is rendered, what to reuse, what to fix, and what to improve — without needing any other source. It is based on a full analysis of the three reference repositories and the 31:47 tutorial by their author, Mahmoud Atef.
 

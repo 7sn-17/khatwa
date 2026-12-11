@@ -66,8 +66,8 @@ Everything lives in the single workflow `.github/workflows/ci.yml`:
 3. generates `android/` with `flutter create`, then runs
    `node tool/generate_brand_assets.mjs` to write the launcher icon, adaptive
    foreground, notification icon and launch background from
-   `assets/icon/app_icon.png`, and `tool/fetch_mushaf_assets.sh` to fetch the
-   QCF TTF page fonts and the Basmala (both before `flutter pub get`),
+   `assets/icon/app_icon.png` (the mushaf needs no build-time assets: the app
+   downloads its own pages),
 4. writes `android/app/google-services.json` from the `GOOGLE_SERVICES_JSON`
    secret, validates it, and cross-checks it against `.env` (project id, Android
    app id, API key) so Firebase cannot be silently misconfigured,
@@ -102,11 +102,10 @@ Required repository secrets: `ENV_FILE`, `GOOGLE_SERVICES_JSON` (the full
 Optional: `SUPABASE_SERVICE_ROLE_KEY` — the Supabase last-resort catalog mirror
 is skipped (with a warning) without it.
 
-Mushaf fonts: the release bundles only the **first 10 pages** by default, so
-dev builds stay small (the rest show a "not bundled in the dev build"
-placeholder). For a production release set the repository **variable**
-`FULL_MUSHAF_BUILD=true` (Settings → Secrets and variables → Actions →
-Variables); the fetch step then bundles all 604 pages automatically.
+Mushaf: nothing to configure. The APK carries no mushaf payload — the app
+downloads its own 604 page images into the device's support directory on first
+use, and the repository variable `FULL_MUSHAF_BUILD` (and the fetch step it
+controlled) is gone. See `docs/mushaf-reader.md`.
 
 ## 5. How the in-app updater works
 
