@@ -2707,5 +2707,6 @@
         "type": "Object"
       }
     }
-  }
+  },
+  "yourRankLabel": "ترتيبك"
 }

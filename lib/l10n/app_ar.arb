@@ -2584,5 +2584,6 @@
         "type": "Object"
       }
     }
-  }
+  },
+  "yourRankLabel": "ترتيبك"
 }
