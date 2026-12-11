@@ -193,7 +193,6 @@
   "mushafCoverTitle": "The Noble Quran",
   "mushafCoverHint": "Read your wird from the mushaf",
   "mushafCoverOpen": "Start reading",
-  "mushafFontMissing": "This font is not bundled in the dev build. It will be included in the full release.",
   "mushafAyahCount": "Ayahs\n{count}",
   "@mushafAyahCount": {
     "placeholders": {

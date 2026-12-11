@@ -1,7 +1,0 @@
-name: quran_data
-description: "Offline Quran text, page ranges and surah metadata for the Khatwa mushaf reader. Vendored from qcf_quran (MIT)."
-version: 1.0.0
-publish_to: "none"
-
-environment:
-  sdk: ">=3.7.0 <4.0.0"

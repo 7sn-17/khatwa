@@ -29,8 +29,6 @@ fi
 echo "==> Ensuring .env exists"
 [ -f .env ] || cp .env.example .env
 
-echo "==> Fetching the QCF mushaf fonts and ornaments"
-./tool/fetch_mushaf_assets.sh
 
 echo "==> Resolving dependencies + generating localizations"
 flutter pub get

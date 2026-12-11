@@ -6,6 +6,8 @@ import 'package:khatwa/core/constants/app_constants.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/features/updates/application/installed_app.dart';
 import 'package:khatwa/features/updates/application/patch_controller.dart';
+import 'package:khatwa/features/mushaf/application/mushaf_providers.dart';
+import 'package:khatwa/features/mushaf/data/reading_direction.dart';
 import 'package:khatwa/features/updates/application/update_controller.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/app_admin_provider.dart';
@@ -221,6 +223,19 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               ],
               _SectionLabel(label: l10n.appearance),
               _AppearanceCard(themeNotifier: widget.themeNotifier),
+              // Reading is a display preference like appearance: how the one
+              // reader turns its pages, and how much of the mushaf is already
+              // on this device. It is a setting, never a prompt: nothing here
+              // ever asks the user anything.
+              _SectionLabel(label: l10n.readingSection),
+              _RowsCard(
+                cardColor: card,
+                lineColor: line,
+                children: const <Widget>[
+                  _ReadingDirectionRow(),
+                  _MushafStorageRow(),
+                ],
+              ),
               // The switches themselves live here, inline, under their own
               // heading: a chevron to a sub-screen made a two-second decision
               // look like a screen of its own. The one row that stays a
@@ -1794,3 +1809,170 @@ class _NameEditDialogState extends State<_NameEditDialog> {
     );
   }
 }
+
+/// Settings → القراءة → اتجاه التمرير.
+///
+/// Three options, each with its own icon and a one-line description, so what
+/// each one does is obvious before it is chosen. The choice is device-local,
+/// applies to the one reader everywhere, and takes effect the next time the
+/// reader opens — there is no direction control inside the reader itself.
+class _ReadingDirectionRow extends ConsumerWidget {
+  const _ReadingDirectionRow();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final direction = ref.watch(readingDirectionControllerProvider);
+    return _SettingsRow(
+      icon: direction.icon,
+      tile: _TileTone.blue,
+      title: l10n.scrollDirection,
+      subtitle: _directionHint(l10n, direction),
+      onTap: () => unawaited(_pick(context, ref, direction)),
+    );
+  }
+
+  Future<void> _pick(
+    BuildContext context,
+    WidgetRef ref,
+    ReadingDirection current,
+  ) async {
+    final chosen = await showKhatwaModalBottomSheet<ReadingDirection>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => _ReadingDirectionSheet(current: current),
+    );
+    if (chosen == null) return;
+    await ref.read(readingDirectionControllerProvider.notifier).set(chosen);
+  }
+}
+
+/// The three directions, with the current one marked.
+class _ReadingDirectionSheet extends StatelessWidget {
+  const _ReadingDirectionSheet({required this.current});
+
+  final ReadingDirection current;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final ink = isDark ? KhatwaColors.darkInk : KhatwaColors.lightInk;
+    final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
+    final emerald = isDark ? KhatwaColors.emeraldDark : KhatwaColors.emerald;
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(
+              l10n.scrollDirection,
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+                color: ink,
+                fontFamily: AppTheme.fontFamily,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              l10n.scrollDirectionSub,
+              style: TextStyle(
+                fontSize: 12.5,
+                color: muted,
+                fontFamily: AppTheme.fontFamily,
+              ),
+            ),
+            const SizedBox(height: 12),
+            for (final direction in ReadingDirection.values)
+              InkWell(
+                onTap: () => Navigator.of(context).pop(direction),
+                borderRadius: BorderRadius.circular(14),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 12,
+                  ),
+                  child: Row(
+                    children: <Widget>[
+                      Icon(direction.icon, size: 20, color: emerald),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Text(
+                              _directionLabel(l10n, direction),
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                                color: ink,
+                                fontFamily: AppTheme.fontFamily,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              _directionHint(l10n, direction),
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: muted,
+                                fontFamily: AppTheme.fontFamily,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (direction == current)
+                        Icon(LucideIcons.check, size: 18, color: emerald),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Settings → القراءة → what of the mushaf is already on this device.
+///
+/// Deliberately quiet and read-only. A setting is the one place download state
+/// may be shown; everywhere else it stays out of the way — no banner, no
+/// prompt, no barrier, and no talk about the connection.
+class _MushafStorageRow extends ConsumerWidget {
+  const _MushafStorageRow();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(mushafRevisionProvider);
+    final l10n = AppLocalizations.of(context);
+    final stats = ref.watch(mushafDownloaderProvider).stats;
+    return _SettingsRow(
+      icon: LucideIcons.cloudDownload,
+      tile: _TileTone.plain,
+      title: l10n.mushafStorageTitle,
+      subtitle: l10n.mushafStorageSub(stats.readableSize),
+      value: l10n.mushafStorageValue(stats.cachedPages),
+      showChevron: false,
+    );
+  }
+}
+
+String _directionLabel(AppLocalizations l10n, ReadingDirection direction) =>
+    switch (direction) {
+      ReadingDirection.down => l10n.scrollDown,
+      ReadingDirection.right => l10n.scrollRight,
+      ReadingDirection.left => l10n.scrollLeft,
+    };
+
+String _directionHint(AppLocalizations l10n, ReadingDirection direction) =>
+    switch (direction) {
+      ReadingDirection.down => l10n.scrollDownHint,
+      ReadingDirection.right => l10n.scrollRightHint,
+      ReadingDirection.left => l10n.scrollLeftHint,
+    };

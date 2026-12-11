@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -64,7 +63,7 @@ void main() {
     expect(store.asked.take(MushafDownloader.maxConcurrent), <int>[400, 1, 2]);
   });
 
-  test('today\'s wird pages come next, in their own order', () async {
+  test("today's wird pages come next, in their own order", () async {
     final store = _RecordingStore(directory);
     final downloader = MushafDownloader(store);
     addTearDown(downloader.dispose);

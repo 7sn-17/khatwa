@@ -17,7 +17,7 @@ part 'mushaf_storage.g.dart';
 Directory mushafPagesDirectory(Ref ref) =>
     throw UnimplementedError('Override in main()');
 
-/// Resolves the folder the page images live in, for [BootstrapHolder].
+/// Resolves the folder the page images live in, for the startup holder.
 ///
 /// The app's **support** directory, not the cache directory: the system may
 /// clear the cache at any time, and the pages must survive that. Never throws —

@@ -112,7 +112,6 @@
   "mushafCoverTitle": "القرآن الكريم",
   "mushafCoverHint": "اقرأ وردك من المصحف",
   "mushafCoverOpen": "ابدأ القراءة",
-  "mushafFontMissing": "هذا الخط غير مضمّن في نسخة التطوير. سيُضمَّن في الإصدار الكامل.",
   "mushafAyahCount": "آياتها\n{count}",
   "mushafSurahOrder": "ترتيبها\n{number}",
   "mushafSurahName": "سورة {name}",

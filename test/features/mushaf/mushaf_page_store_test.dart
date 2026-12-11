@@ -88,10 +88,9 @@ void main() {
         // simply ends early is a truncated answer, and is started over).
         final controller = StreamController<List<int>>();
         controller.add(half);
-        scheduleMicrotask(() {
-          controller.addError(const SocketException('dropped'));
-          unawaited(controller.close());
-        });
+        scheduleMicrotask(
+          () => controller.addError(const SocketException('dropped')),
+        );
         return http.StreamedResponse(controller.stream, 200);
       }
       return answer(Uint8List.sublistView(complete, 1000), status: 206);

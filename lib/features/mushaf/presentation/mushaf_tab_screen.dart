@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khatwa/core/constants/app_constants.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
@@ -141,9 +140,6 @@ class _MushafScreenState extends ConsumerState<MushafScreen>
       );
       return;
     }
-    final title =
-        '${l10n.surahNamePrefix} '
-        '${mushafSurahNames(l10n)[_surahForPage(startPage) - 1]}';
     unawaited(_openPage(startPage));
   }
 
@@ -172,8 +168,8 @@ class _MushafScreenState extends ConsumerState<MushafScreen>
         return false;
       }
       if (query.isEmpty) return true;
-      if (_normalize(mushafSurahNames(l10n)[surah - 1]).contains(query))
-        return true;
+      final name = _normalize(mushafSurahNames(l10n)[surah - 1]);
+      if (name.contains(query)) return true;
       final number = int.tryParse(query);
       if (number == null) return false;
       if (number == surah) return true;
@@ -1913,7 +1909,6 @@ class _JuzSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final tokens = KhatwaTokens.of(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[

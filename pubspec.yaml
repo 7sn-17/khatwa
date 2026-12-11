@@ -50,8 +50,6 @@ dependencies:
   material_ui: ^1.12.0
   package_info_plus: ^10.2.2
   path_provider: ^2.1.6
-  quran_data:
-    path: third_party/quran_data
   riverpod_annotation: ^4.0.8
   # share_plus ^10 conflicts with package_info_plus ^10.2.2 (win32);
   # ^13.3.1 resolves. The Share.share API used by the UI is unchanged.
@@ -79,10 +77,6 @@ flutter:
     - .env
     - assets/icon/app_icon.png
     - assets/images/google_g.svg
-    # The 604 QCF page fonts and the mushaf ornaments are fetched by
-    # tool/fetch_mushaf_assets.sh (they are gitignored, not committed).
-    - assets/fonts/qcf/
-    - assets/images/mushaf/
   # The one UI family of the approved design. Bundled (not fetched at runtime)
   # because the app is offline-first and must never wait on a font download.
   fonts:

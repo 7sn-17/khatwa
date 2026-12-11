@@ -16,7 +16,7 @@ enum ReadingDirection {
   /// Swipe left for the next page.
   left('left', LucideIcons.arrowLeft);
 
-  const ReadingDirection(this.storageKey, this.icon);
+  ReadingDirection(this.storageKey, this.icon);
 
   /// The value persisted in shared preferences.
   final String storageKey;

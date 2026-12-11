@@ -50,8 +50,10 @@ class MushafDownloader {
 
   static final Stopwatch _clock = Stopwatch()..start();
 
-  final Map<int, Future<MushafPageDownload>> _inFlight =
-      <int, Future<MushafPageDownload>>{};
+  /// The pages a download is running for. A set, not a map of futures: the
+  /// pages are all that is ever asked of it, and a Future-typed value would be
+  /// silently discarded on every check.
+  final Set<int> _inFlight = <int>{};
   final Map<int, int> _scores = <int, int>{};
   final Map<int, MushafDownloadFailure> _failures =
       <int, MushafDownloadFailure>{};
@@ -155,7 +157,7 @@ class MushafDownloader {
     int? best;
     var bestScore = 1 << 30;
     for (final page in _queue) {
-      if (_inFlight.containsKey(page)) continue;
+      if (_inFlight.contains(page)) continue;
       final until = _penalties[page];
       if (until != null && until > now) continue;
       final score = _scores[page] ?? prioritySweep * 1000000 + page;
@@ -169,10 +171,9 @@ class MushafDownloader {
 
   void _launch(int page) {
     _scores.remove(page);
-    final request = store.download(page);
-    _inFlight[page] = request;
+    _inFlight.add(page);
     unawaited(
-      request.then((result) {
+      store.download(page).then((result) {
         _inFlight.remove(page);
         if (result.isSaved) {
           _failures.remove(page);
@@ -198,7 +199,7 @@ class MushafDownloader {
     if (_inFlight.isNotEmpty) return;
     Duration? earliest;
     for (final page in _queue) {
-      if (_inFlight.containsKey(page)) continue;
+      if (_inFlight.contains(page)) continue;
       final until = _penalties[page];
       if (until == null) return;
       final wait = until - now;

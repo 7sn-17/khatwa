@@ -10,6 +10,7 @@ import 'package:khatwa/features/mushaf/data/mushaf_page_store.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_names.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_night.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
+import 'package:khatwa/logic/providers/mushaf_reader_provider.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -19,7 +20,7 @@ import 'package:material_ui/material_ui.dart';
 ///
 /// Every place that shows a page — اقرأ الآن, the Mushaf tab, a bid's extra
 /// pages, a notification that opens a page — comes through
-/// [openMushafReader], which builds this screen. There is no second reader, no
+/// `openMushafReader`, which builds this screen. There is no second reader, no
 /// WebView and no image viewer for mushaf pages: one behaviour, one set of
 /// gestures, one cache, one reading direction, everywhere.
 ///
@@ -99,8 +100,7 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
   /// then the rest of the wird, then its immediate neighbours. File and network
   /// work only — it never rebuilds anything.
   void _warm(int page) {
-    final downloader = ref.read(mushafDownloaderProvider);
-    downloader.request(page);
+    final downloader = ref.read(mushafDownloaderProvider)..request(page);
     if (widget.wirdPages.isNotEmpty) {
       downloader.hint(
         widget.wirdPages,
@@ -321,15 +321,20 @@ class _MushafPageImage extends ConsumerWidget {
             },
           );
     final content = RepaintBoundary(
-      child: InteractiveViewer(
-        transformationController: transform,
-        minScale: 1,
-        maxScale: 4,
-        // Panning is a zoomed-in gesture only: at fit scale the drag belongs to
-        // the pager, so a swipe turns the page and only a pinch zooms in.
-        panEnabled: zoomed,
+      // Double-tap is handled here rather than inside the viewer: the viewer's
+      // own double-tap callback is not part of its API, and a `GestureDetector`
+      // that only watches double taps never competes with a drag or a pinch.
+      child: GestureDetector(
         onDoubleTap: onDoubleTap,
-        child: image,
+        child: InteractiveViewer(
+          transformationController: transform,
+          minScale: 1,
+          maxScale: 4,
+          // Panning is a zoomed-in gesture only: at fit scale the drag belongs
+          // to the pager, so a swipe turns the page and only a pinch zooms in.
+          panEnabled: zoomed,
+          child: image,
+        ),
       ),
     );
     if (!isDark) return content;
@@ -457,10 +462,9 @@ class _ReaderBottomBarState extends State<_ReaderBottomBar> {
   Widget build(BuildContext context) {
     final tokens = KhatwaTokens.of(context);
     final l10n = AppLocalizations.of(context);
-    final value = (_seeking ?? widget.page.toDouble()).clamp(
-      1,
-      kMushafPageCount.toDouble(),
-    );
+    final value = (_seeking ?? widget.page.toDouble())
+        .clamp(1, kMushafPageCount.toDouble())
+        .toDouble();
     return _ChromeSurface(
       border: Border(top: BorderSide(color: tokens.line)),
       child: SafeArea(

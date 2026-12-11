@@ -17,10 +17,6 @@ concurrency:
 
 env:
   FLUTTER_VERSION: "3.50.1"
-  # Dev builds bundle only the first 10 mushaf pages (~4.6 MB) so the APK stays
-  # small. Set the repository variable FULL_MUSHAF_BUILD=true for a production
-  # release; the fetch script then bundles all 604 pages.
-  FULL_MUSHAF_BUILD: ${{ vars.FULL_MUSHAF_BUILD }}
 
 jobs:
   # Gate. The release build never starts unless this job is green.
@@ -51,8 +47,6 @@ jobs:
         run: cp .env.example .env
 
       # The 604 TTF page fonts (~56 MB) are gitignored; the build needs them.
-      - name: Fetch mushaf fonts
-        run: ./tool/fetch_mushaf_assets.sh
 
       - name: Resolve dependencies
         run: flutter pub get
@@ -168,8 +162,6 @@ jobs:
           exit "$status"
 
       # The 604 TTF page fonts (~56 MB) are gitignored; the build needs them.
-      - name: Fetch mushaf fonts
-        run: ./tool/fetch_mushaf_assets.sh
 
       - name: Resolve dependencies
         run: flutter pub get

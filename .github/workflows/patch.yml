@@ -39,9 +39,6 @@ concurrency:
 
 env:
   FLUTTER_VERSION: "3.50.1"
-  # Must match the release exactly: a differing font subset would show up as a
-  # huge, wrong asset diff.
-  FULL_MUSHAF_BUILD: ${{ vars.FULL_MUSHAF_BUILD }}
 
 jobs:
   patch:
@@ -72,8 +69,6 @@ jobs:
           test -n "${ENV_FILE:-}" || { echo "::error::ENV_FILE secret is missing."; exit 1; }
           printf '%s\n' "$ENV_FILE" | tr -d '\r' > .env
 
-      - name: Fetch mushaf fonts
-        run: ./tool/fetch_mushaf_assets.sh
 
       - name: Resolve dependencies
         run: flutter pub get

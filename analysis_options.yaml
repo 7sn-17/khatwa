@@ -15,8 +15,6 @@ analyzer:
     - "**/*.g.dart"
     - "**/*.freezed.dart"
     - lib/l10n/app_localizations*.dart
-    # Vendored third-party Quran data (see third_party/quran_data/README.md).
-    - third_party/**
 
 linter:
   rules:
