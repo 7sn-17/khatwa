@@ -2212,5 +2212,22 @@
       }
     }
   },
-  "whatsNewScrollHint": "مرّر لقراءة الكل"
+  "whatsNewScrollHint": "مرّر لقراءة الكل",
+  "remindersTitle": "تذكيرات الورد",
+  "remindersSubtitle": "أوقات تذكير الورد لكل مجموعة، بتوقيت دمشق.",
+  "remindersEmpty": "لا توجد مجموعات بعد — انضم لمجموعة لتفعيل التذكيرات",
+  "remindersGroupsFailed": "تعذّر تحميل مجموعاتك. حاول مرة أخرى.",
+  "remindersGroupToggle": "تذكيرات هذه المجموعة",
+  "reminderSlotMorning": "الصباح",
+  "reminderSlotAfternoon": "بعد الظهر",
+  "reminderSlotEvening": "المساء",
+  "remindersDamascusNote": "توقيت دمشق",
+  "remindersPickTimeTitle": "اختر وقت التذكير",
+  "remindersExactWarning": "قد تصل التذكيرات بعد بضع دقائق، لا في وقتها تماماً.",
+  "remindersExactAllow": "اسمح بالتذكير الدقيق",
+  "remindersBatteryTitle": "توفير الطاقة",
+  "remindersBatterySubtitle": "قد يؤخّر توفير الطاقة وصول تذكيراتك؛ اسمح للتطبيق بالعمل دون قيود.",
+  "remindersBatteryOpenFailed": "تعذّر فتح إعدادات توفير الطاقة من هنا.",
+  "remindersPermissionWarning": "لن تصلك التذكيرات حتى تسمح بالإشعارات.",
+  "remindersClampedNote": "أُعيد ضبط وقت محفوظ إلى النطاق المسموح."
 }

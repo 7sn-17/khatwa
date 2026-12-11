@@ -67,6 +67,7 @@ class ReminderPrefsStore {
   static const String _prefix = 'reminder_';
   static const String _masterKey = 'reminder_master_enabled';
   static const String _knownGroupsKey = 'reminder_known_groups_v1';
+  static const String _batteryNoteKey = 'reminder_battery_note_dismissed';
 
   /// Whether reminders are switched on at all (off until the member turns them
   /// on).
@@ -123,6 +124,18 @@ class ReminderPrefsStore {
     }
     await _preferences.setString(_completedKey(groupId), day);
   }
+
+  /// Whether the member dismissed the battery-optimisation note on the
+  /// reminders sub-screen (Stage C, 4.7).
+  ///
+  /// False until the note is dismissed, so it is shown on the sub-screen's
+  /// first open; once dismissed the choice sticks, and it is forgotten with
+  /// the rest of the reminders on sign-out.
+  bool batteryNoteDismissed() => _preferences.getBool(_batteryNoteKey) ?? false;
+
+  /// Records that the battery-optimisation note was dismissed.
+  Future<void> setBatteryNoteDismissed(bool dismissed) =>
+      _preferences.setBool(_batteryNoteKey, dismissed);
 
   /// Forgets every reminder this device holds — used when signing out.
   Future<void> clearAll() async {
