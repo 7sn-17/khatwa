@@ -1086,6 +1086,43 @@ everyone on one channel.
   (menu motion, search pause, in-place limit update, ban both ways, request
   previews, broadcast on both channels, the popup shown exactly once).
 
+### D.5 Cost tiers, the balanced formula, and the global board (2026-12-11)
+
+- [x] The ceiling is 300 (column, override, request, review), and the dashboard's
+  stepper reaches it.
+- [x] The push tiers, in one server function: friend-finished (top three in
+  1–30, none at 31+) and bids (all in 1–10, the day's first three above it, none
+  from the fourth). Protected kinds are never tiered.
+- [x] Realtime steps aside above 30 members; the ranking's manual refresh (pull)
+  is the replacement.
+- [x] The formula: 10 a page, +30 before noon, +50 for a completed bid, 0
+  backlog; `finish_rank` is a fact, not points.
+- [x] `global_points_days` + `global_totals` + `get_global_leaderboard` with the
+  three sorts (all-time points, all-time khatmahs, periodic points) and
+  `my_global_rank`; the ranking's general scope is now the real app-wide board,
+  with the sub-filter shown only for periodic activity.
+- [x] «الختمات المكتملة» on the profile (self and others) from `khatmah_members`.
+- [x] Ranking UI: rows open a read-only profile; the nudge is offered inside a
+  group and **not drawn** on the app-wide board.
+- [x] Live proof: `supabase/tests/stage_d3_tiers_ranking.sql` — 33 checks, 0
+  failing (ceiling, both bid tiers, both friend-finished tiers, the four formula
+  cases, the cross-group aggregate, the two cheap plans, the khatmah count and
+  its guard, and the three sorts' ordering).
+- [ ] Owner step: redeploy `send-notifications` (the source carries the new
+  render cases; the deployed function is the previous build).
+- [ ] Device pass for this batch (see `docs/ranking-and-tiers.md`).
+
+#### Status
+
+| Item | Done | Remaining |
+| --- | --- | --- |
+| Tiers (wird + bids), server-enforced | 100% | — |
+| Balanced formula + rollups | 100% | — |
+| Global board (3 sorts) + profile khatmahs | 100% | — |
+| Realtime gate at 30 members + manual refresh | 100% | — |
+| Live verification (33 checks) | 100% | — |
+| Device pass | 0% | **a device** |
+
 #### Status
 
 | Item | Done | Remaining |

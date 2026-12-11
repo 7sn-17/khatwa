@@ -1,0 +1,74 @@
+# Ranking, points, and the push tiers
+
+This step closes Stage D: what a group's size costs, what a page is worth, and
+how the app-wide board is put together.
+
+## The push tiers
+
+A big group's chatter is load, so the server budgets it by the group's size. The
+boundaries live in **one** function (`public.push_tier`) and in **one** app
+constant (`kRealtimeMaxMembers`); no rule re-hardcodes them.
+
+| Members | «صديقك أنهى» | A bid | Realtime |
+| --- | --- | --- | --- |
+| 1–10 | the day's first 3 finishers | **every bid** pushes the group | on |
+| 11–30 | the day's first 3 finishers | the day's first 3 bids | on |
+| 31–100 | nobody (in-app only) | the day's first 3 bids | **off** |
+| 101–300 | nobody (in-app only) | the day's first 3 bids | **off** |
+
+A row is never hidden by a tier: what is not pushed is still written, still
+rendered into the inbox, and still counted by the bell. And the kinds a member
+must not miss — a nudge, a warning, a group announcement, a join request or a
+report, a khatmah finishing, an app broadcast — are **never** tiered.
+
+Above 30 members the group carries no Realtime stream at all, so its day view
+and ranking are refreshed by a pull. Nothing polls.
+
+## What a page is worth
+
+`recompute_day_points` writes, for each member-day:
+
+- **10 points a page read** (an assignment's pages plus a bid's extra pages);
+- **+30** for finishing before 12:00 in Damascus;
+- **+50** for a bid completed that day;
+- **0** for backlog pages — the part of an assignment that was owed from a
+  missed day is off `billable`, so reading it earns nothing.
+
+Being first is recorded (`finish_rank`) and shown; it is not scored. A finished
+khatmah is an achievement counted in `khatmah_members`, never points.
+
+## The app-wide board
+
+Three separate sorts, all precomputed:
+
+1. **النقاط الكلية** — all-time points across every group (`global_totals`).
+2. **الختمات** — all-time finished khatmahs across every group
+   (`global_totals.khatmahs`, moved by the archive trigger).
+3. **النشاط الدوري** — points in a period; the day/week/month sub-filter appears
+   **only** for this sort (`global_points_days`).
+
+`get_global_leaderboard(sort_by, period, limit, offset)` answers all three, and
+`my_global_rank` answers the caller's own line so the «ترتيبك» card never claims
+a place it did not receive. The place is the true global place even for one page:
+the window function runs before `LIMIT`.
+
+Tapping a row opens a read-only profile: the numbers the board already showed,
+plus the member's khatmah count. The **«شجّعه» button is drawn only inside a group
+the caller belongs to**; on the app-wide board it is not drawn at all, because a
+member there may share no group with the caller and a button the server would
+refuse is a dead control.
+
+## Device checks
+
+1. Open الترتيب → the scope chip «الترتيب العام» shows the real board (names,
+   places, points), not a "coming soon" note.
+2. Switch to «الختمات»: the list re-orders by khatmah count and its values read
+   «N ختمة». Switch to «النشاط الدوري»: the day/week/month sub-filter appears;
+   switching back to the other two hides it.
+3. Tap a row on the app-wide board: the profile opens with no «شجّعه».
+4. Switch the scope to your group and tap a member who has not finished: the
+   profile shows «شجّعه», and sending it settles to «شجّعته».
+5. Pull the board down: it refreshes by hand (no live ticking).
+6. Your own profile shows «الختمات المكتملة» beside pages, points and freezes.
+7. In a group above 30 members, a member finishing does not update the roster by
+   itself; a pull does.

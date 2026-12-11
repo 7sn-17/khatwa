@@ -275,6 +275,23 @@ pre-existing `on_completion_deleted` trigger returns a counted bid to `active`,
 pulls the pointer back to `start_page - 1`, and recomputes streaks and day points.
 A second release inside `undo_wird` would only fight that trigger.
 
+## Stage D.3 — the push tiers, the balanced formula, and the global board
+
+Migration `*_stage_d3_tiers_ranking_global.sql`, applied and proven live
+(`supabase/tests/stage_d3_tiers_ranking.sql`, 33 checks).
+
+| Piece | What it is |
+| --- | --- |
+| `groups.max_members` | The ceiling is **300** (was 50). The check, `admin_set_group_limit`, `request_member_limit` and `review_member_limit_request` all moved together; self-service (`update_group`) stays 2–10. |
+| `push_tier(members)` | The one place the tiers live: 1 → 1–10, 2 → 11–30, 3 → 31–100, 4 → 101–300. |
+| `enqueue_friend_finished` | Tiers 1–2: the day's first three finishers push. Tiers 3–4: nobody is pushed, every row is still written in-app. |
+| `place_bid` | Tier 1: every bid pushes the whole group. Tiers 2–4: the day's first three bids push, the fourth on pushes nobody. The ordinal is counted before the notice is written, and the dedupe key still gives one notice per bidder per day. |
+| `recompute_day_points` | The owner's formula: `(billable + bid pages) × 10`, +30 before noon in Damascus, +50 for a completed bid, 0 for backlog pages. `finish_rank` is stored and shown, never scored. |
+| `global_points_days` | One precomputed row per member per day (points and pages across **every** group), written by the same statement as the ledger, so it can never disagree with it. |
+| `global_totals` | One row per member: all-time points, pages and **khatmahs**, reconciled nightly by `refresh_global_totals()` (00:25 Damascus) and moved at once for the khatmah count by a trigger on `khatmah_members`. |
+| `get_global_leaderboard(sort_by, period, limit, offset)` | Three sorts: `total_points`, `khatmahs`, `periodic_points` (with `day`/`week`/`month`). The first two are one indexed read; the third aggregates `global_points_days`. `place` is the true global place even for one page (the window runs before LIMIT). `my_global_rank` answers the same three for the caller's own line. |
+| `khatmah_members` | Who was in the group when a round was archived, filled by an `AFTER INSERT` trigger on `khatmahs` so every path that closes a round is covered. `user_completed_khatmahs(user)` counts it, allowed for the member, a group-mate, and the app admin. |
+
 ## Stage D.2 — the app-admin dashboard, and the cost guards it needed
 
 Migration `*_stage_d2_admin_dashboard.sql`, applied and proven live

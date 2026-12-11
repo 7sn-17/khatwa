@@ -441,7 +441,16 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
   year disk cache) — never a bare `Image.network`.
 - **Mushaf is 100% local** (604 pages, `QCF_P001`–`QCF_P604`); the server never
   sends mushaf data, and mushaf pages are never rendered with a system font.
-- **Group size is 10 by default and 50 at the ceiling.** A group admin
+- **The push tiers are a function of the group's size, and they live in one
+  place** (`push_tier` on the server, `kRealtimeMaxMembers` in the app — both 30
+  for Realtime, 10 and 30 for pushes). «صديقك أنهى» is pushed to the day's first
+  three finishers in a group of 1–30 and to nobody at 31+; a bid is pushed to
+  everyone in a group of 1–10, to the day's first three bids above that, and to
+  nobody from the fourth bid on; a group above 30 members carries no Realtime
+  stream at all (the ranking and the day view refresh by hand). Kinds a member
+  must not miss — a nudge, a warning, an announcement, a join/report, a khatmah
+  finishing, an app broadcast — are never tiered: they always push.
+- **Group size is 10 by default and 300 at the ceiling.** A group admin
   self-serves 2–10 members (`update_group`); anything above 10 is an app-admin
   decision through a `member_limit_request` **with a written reason**
   (`admin_member_limit_requests` / `review_member_limit_request`). The app admin
@@ -512,8 +521,12 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
   answers each with one clean sentence — never a generic one. The button's settled
   state is the server's (`nudges_today`), and `can_nudge` says whether the member
   is taking encouragement at all.
-- Daily points = `pages_read × 10` + speed (1st 40 / 2nd 30 / 3rd 20 / else 10)
-  + 20 if done before 12:00. Ranking uses period points, never lifetime total.
+- **Daily points = 10 a page read + 30 for finishing before 12:00 Damascus +
+  50 for a bid completed that day**, and **backlog pages earn 0**. Being first is
+  recorded in `finish_rank` and shown; it is never points. A khatmah count is an
+  achievement, not points. Ranking uses period points, never lifetime total —
+  and the app-wide board ranks three separate things (all-time points, all-time
+  khatmahs, a period's points) from precomputed tables only.
 - Completions carry an `idempotency_key`; offline syncs use real client time but
   server midnight still decides the day.
 - Admin leaves without a successor → **oldest member becomes admin**.
