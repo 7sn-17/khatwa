@@ -35,6 +35,7 @@ String _groupError(AppLocalizations l10n, GroupError error) => switch (error) {
   GroupError.notAdmin => l10n.errorNotAdmin,
   GroupError.notMember => l10n.errorNotMember,
   GroupError.groupFull => l10n.errorGroupFull,
+  GroupError.khatmahNotFinished => l10n.errorKhatmahNotFinished,
   _ => l10n.errorGeneric,
 };
 
@@ -1544,6 +1545,7 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
                         _WirdTab(
                           group: headerGroup,
                           today: today,
+                          isAdmin: _isAdmin,
                           finished: _finished,
                           undoing: _undoing,
                           rewound: _rewound,
@@ -2922,6 +2924,7 @@ class _WirdTab extends StatelessWidget {
   const _WirdTab({
     required this.group,
     required this.today,
+    required this.isAdmin,
     required this.finished,
     required this.undoing,
     required this.rewound,
@@ -2945,6 +2948,10 @@ class _WirdTab extends StatelessWidget {
 
   final UiGroup group;
   final TodayWirdView today;
+
+  /// Whether the signed-in user is this group's admin; gates the khatmah
+  /// restart inside the archive section.
+  final bool isAdmin;
   final bool finished;
   final bool undoing;
   final bool rewound;
@@ -3002,7 +3009,7 @@ class _WirdTab extends StatelessWidget {
             onToggleShowAll: onToggleShowAll,
             onBid: onBid,
           ),
-        _KhatmahCard(group: group, today: today),
+        _KhatmahCard(group: group, today: today, isAdmin: isAdmin),
       ],
     );
   }
@@ -3886,11 +3893,90 @@ class _BidderRow extends StatelessWidget {
 
 /// Khatmah card (HTML `.khatmah-card`): 92px ring, Juz chip,
 /// three stat boxes, 30 Juz segments, الفاتحة / الناس labels.
-class _KhatmahCard extends StatelessWidget {
-  const _KhatmahCard({required this.group, required this.today});
+///
+/// Every number here describes the GROUP's progress: the ring and the
+/// page/juz/left/days all read the group row's own pointer, so they can
+/// never disagree with each other. The archive and the admin's restart sit
+/// in a section that stays collapsed until it is asked for; the archive is
+/// read only while that section is open.
+class _KhatmahCard extends ConsumerStatefulWidget {
+  const _KhatmahCard({
+    required this.group,
+    required this.today,
+    required this.isAdmin,
+  });
 
   final UiGroup group;
   final TodayWirdView today;
+
+  /// Whether the signed-in user is this group's admin (the restart gate).
+  final bool isAdmin;
+
+  @override
+  ConsumerState<_KhatmahCard> createState() => _KhatmahCardState();
+}
+
+class _KhatmahCardState extends ConsumerState<_KhatmahCard> {
+  /// The archive section is collapsed until the member opens it.
+  bool _archiveOpen = false;
+
+  /// The last archive size the server answered with, so the collapsed bar
+  /// can carry the count once it is known.
+  int? _archiveCount;
+
+  /// The restart is in flight: the control is dead and shows progress.
+  bool _restarting = false;
+
+  /// Starts a new round from page 1 (admin only, PRD §9).
+  ///
+  /// Nothing is claimed before the server answers: the action confirms
+  /// first, then the control is disabled with progress while the server
+  /// works. On success the notifier re-reads the group row and the
+  /// archive; a refusal says one clean sentence and leaves the round as
+  /// it was.
+  Future<void> _restart() async {
+    final l10n = AppLocalizations.of(context);
+    final confirmed = await showKhatwaConfirm(
+      context,
+      icon: LucideIcons.refreshCw,
+      title: l10n.restartKhatmahTitle,
+      message: l10n.restartKhatmahConfirm,
+      confirmLabel: l10n.restartKhatmah,
+      cancelLabel: l10n.cancel,
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _restarting = true);
+    try {
+      await ref.read(myGroupsProvider.notifier).restartKhatmah(widget.group.id);
+    } on GroupException catch (error) {
+      if (!mounted) return;
+      setState(() => _restarting = false);
+      KhatwaToast.show(
+        context,
+        title: _groupError(l10n, error.error),
+        type: ToastType.error,
+      );
+      return;
+    } on Object {
+      if (!mounted) return;
+      setState(() => _restarting = false);
+      KhatwaToast.show(
+        context,
+        title: l10n.errorGeneric,
+        type: ToastType.error,
+      );
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _restarting = false);
+  }
+
+  void _onArchiveCount(int count) {
+    // The count is only shown when there is one: an empty archive says so in
+    // the list itself, not as a «0» on the bar.
+    if (!mounted || count <= 0 || count == _archiveCount) return;
+    setState(() => _archiveCount = count);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -3900,10 +3986,16 @@ class _KhatmahCard extends StatelessWidget {
     final line = isDark ? KhatwaColors.darkLine : KhatwaColors.lightLine;
     final soft = isDark ? KhatwaColors.darkSoft : KhatwaColors.lightSoft;
     final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
-    final percent = group.khatmahPercent;
-    final currentJuz = (today.toPage / 604 * 30).ceil().clamp(1, 30);
-    final left = (604 - today.toPage).clamp(0, 604);
-    final days = (left / group.pagesPerDay).ceil();
+    final percent = widget.group.khatmahPercent;
+    // The group's own pointer is the authority, so the ring and the numbers
+    // beside it describe the same progress. A 0 pointer only happens before
+    // the first wird is assigned; fall back to today's page only then.
+    final groupPage = widget.group.currentPage > 0
+        ? widget.group.currentPage
+        : widget.today.toPage;
+    final currentJuz = (groupPage / 604 * 30).ceil().clamp(1, 30);
+    final left = (604 - groupPage).clamp(0, 604);
+    final days = (left / widget.group.pagesPerDay).ceil();
     final filledSegs = (percent * 30).round();
     return Container(
       padding: const EdgeInsets.all(18),
@@ -3973,7 +4065,7 @@ class _KhatmahCard extends StatelessWidget {
                     // rounds («حلقة الختمة»), not a single pass, and the number
                     // comes from the group row.
                     Text(
-                      l10n.khatmahRound(group.khatmahNumber),
+                      l10n.khatmahRound(widget.group.khatmahNumber),
                       style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w600,
@@ -4017,7 +4109,7 @@ class _KhatmahCard extends StatelessWidget {
             ),
             child: Row(
               children: <Widget>[
-                _KhStat(value: '${today.toPage}', label: l10n.currentPageLabel),
+                _KhStat(value: '$groupPage', label: l10n.currentPageLabel),
                 _KhDivider(),
                 _KhStat(value: '$left', label: l10n.pagesLeftLabel),
                 _KhDivider(),
@@ -4070,7 +4162,304 @@ class _KhatmahCard extends StatelessWidget {
               ),
             ],
           ),
+          const SizedBox(height: 14),
+          Container(height: 1, color: line),
+          _KhatmahArchiveToggle(
+            open: _archiveOpen,
+            count: _archiveCount,
+            onTap: () => setState(() => _archiveOpen = !_archiveOpen),
+          ),
+          if (_archiveOpen) ...<Widget>[
+            _KhatmahArchiveList(
+              groupId: widget.group.id,
+              onCount: _onArchiveCount,
+            ),
+            // Only when the round is complete: the server refuses a restart
+            // before page 604, so the control appears exactly when it can work.
+            if (widget.isAdmin && widget.group.currentPage >= 604) ...<Widget>[
+              const SizedBox(height: 4),
+              _KhatmahRestartButton(restarting: _restarting, onTap: _restart),
+            ],
+          ],
         ],
+      ),
+    );
+  }
+}
+
+/// The collapsed bar that opens the «الحلقات السابقة» section.
+class _KhatmahArchiveToggle extends StatelessWidget {
+  const _KhatmahArchiveToggle({
+    required this.open,
+    required this.count,
+    required this.onTap,
+  });
+
+  final bool open;
+
+  /// The archive size once the server has answered, or null when it is not
+  /// known yet (the section has never been opened).
+  final int? count;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
+    final archiveCount = count;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Row(
+          children: <Widget>[
+            Text(
+              l10n.khatmahArchiveTitle,
+              style: const TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+                fontFamily: AppTheme.fontFamily,
+              ),
+            ),
+            if (archiveCount != null) ...<Widget>[
+              const SizedBox(width: 8),
+              Text(
+                l10n.khatmahArchiveCount(archiveCount),
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: muted,
+                  fontFamily: AppTheme.fontFamily,
+                ),
+              ),
+            ],
+            const Spacer(),
+            Icon(
+              open ? LucideIcons.chevronUp : LucideIcons.chevronDown,
+              size: 18,
+              color: muted,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A group's finished rounds, read only while the archive section is open.
+///
+/// The provider is watched here, and this widget is built only in the
+/// expanded state, so opening the group screen costs no archive call.
+class _KhatmahArchiveList extends ConsumerStatefulWidget {
+  const _KhatmahArchiveList({required this.groupId, required this.onCount});
+
+  final String groupId;
+
+  /// Reports the archive size so the collapsed bar can carry the count.
+  final ValueChanged<int> onCount;
+
+  @override
+  ConsumerState<_KhatmahArchiveList> createState() =>
+      _KhatmahArchiveListState();
+}
+
+class _KhatmahArchiveListState extends ConsumerState<_KhatmahArchiveList> {
+  int? _reported;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
+    final archive = ref.watch(khatmahsProvider(widget.groupId));
+    final rows = archive.value;
+    if (rows != null && rows.length != _reported) {
+      final count = rows.length;
+      _reported = count;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.onCount(count);
+      });
+    }
+    if (archive.isLoading && !archive.hasValue) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 18),
+        child: Center(
+          child: KhatwaSpinner(
+            color: isDark ? KhatwaColors.emeraldDark : KhatwaColors.emerald,
+          ),
+        ),
+      );
+    }
+    if (archive.hasError && !archive.hasValue) {
+      return _KhatmahArchiveError(
+        message: l10n.khatmahArchiveFailed,
+        onRetry: () => ref.invalidate(khatmahsProvider(widget.groupId)),
+      );
+    }
+    if (rows == null || rows.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        child: Text(
+          l10n.khatmahArchiveEmpty,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 12.5,
+            color: muted,
+            fontFamily: AppTheme.fontFamily,
+          ),
+        ),
+      );
+    }
+    return Column(
+      children: <Widget>[
+        for (final row in rows)
+          _archiveRow(
+            context,
+            number: row.number,
+            finishedDay: row.finishedDay,
+            memberCount: row.memberCount,
+            pages: row.pages,
+          ),
+      ],
+    );
+  }
+
+  Widget _archiveRow(
+    BuildContext context, {
+    required int number,
+    required DateTime? finishedDay,
+    required int memberCount,
+    required int pages,
+  }) {
+    final l10n = AppLocalizations.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
+    final soft = isDark ? KhatwaColors.darkSoft : KhatwaColors.lightSoft;
+    final dateText = finishedDay == null
+        ? null
+        : MaterialLocalizations.of(context).formatMediumDate(finishedDay);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: soft,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  l10n.khatmahRound(number),
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    fontFamily: AppTheme.fontFamily,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  '${l10n.membersCount(memberCount)} · '
+                  '${l10n.wirdPageCount(pages)}',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: muted,
+                    fontFamily: AppTheme.fontFamily,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (dateText != null)
+            Text(
+              dateText,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: muted,
+                fontFamily: AppTheme.fontFamily,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One clean sentence and a retry when the archive read fails.
+class _KhatmahArchiveError extends StatelessWidget {
+  const _KhatmahArchiveError({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Column(
+        children: <Widget>[
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 12.5,
+              height: 1.8,
+              color: KhatwaColors.danger,
+              fontFamily: AppTheme.fontFamily,
+            ),
+          ),
+          const SizedBox(height: 8),
+          TextButton(onPressed: onRetry, child: Text(l10n.retry)),
+        ],
+      ),
+    );
+  }
+}
+
+/// The admin-only action that starts a new round from page 1.
+class _KhatmahRestartButton extends StatelessWidget {
+  const _KhatmahRestartButton({required this.restarting, required this.onTap});
+
+  final bool restarting;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final pri = isDark ? KhatwaColors.emeraldDark : KhatwaColors.emerald;
+    final onPri = isDark ? const Color(0xFF07332B) : Colors.white;
+    return SizedBox(
+      width: double.infinity,
+      child: ElevatedButton(
+        onPressed: restarting ? null : onTap,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: pri,
+          foregroundColor: onPri,
+          disabledBackgroundColor: pri.withValues(alpha: 0.6),
+          disabledForegroundColor: onPri,
+          elevation: 0,
+          padding: const EdgeInsets.symmetric(vertical: 13),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+        ),
+        child: restarting
+            ? Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: <Widget>[
+                  KhatwaSpinner(size: 16, color: onPri),
+                  const SizedBox(width: 8),
+                  Text(l10n.restartKhatmahBusy),
+                ],
+              )
+            : Text(l10n.restartKhatmah, textAlign: TextAlign.center),
       ),
     );
   }

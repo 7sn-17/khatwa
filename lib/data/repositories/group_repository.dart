@@ -574,6 +574,9 @@ class GroupRepository {
     if (message.contains('announcement_limit')) {
       return GroupError.announcementLimit;
     }
+    if (message.contains('khatmah_not_finished')) {
+      return GroupError.khatmahNotFinished;
+    }
     return GroupError.unknown;
   }
 

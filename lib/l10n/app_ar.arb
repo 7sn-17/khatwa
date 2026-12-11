@@ -151,6 +151,7 @@
   "errorWirdNotAuthenticated": "يلزم تسجيل الدخول.",
   "errorInvalidCode": "الرمز غير صحيح.",
   "errorGroupFull": "المجموعة ممتلئة.",
+  "errorKhatmahNotFinished": "لا يمكنك بدء ختمة جديدة قبل إتمام الختمة الحالية.",
   "errorTooManyGroups": "وصلت الحد الأقصى لعدد المجموعات.",
   "errorTooManyAdminGroups": "يمكنك إنشاء 3 مجموعات كحد أقصى.",
   "errorNotAdmin": "هذا الإجراء للمشرف فقط.",
@@ -375,6 +376,21 @@
   "khatmah": "الختمة",
   "khatmahComplete": "مبارك! أكملت الختمة",
   "khatmahProgress": "تقدّم الختمة",
+  "khatmahArchiveTitle": "الحلقات السابقة",
+  "khatmahArchiveCount": "{count, plural, one{حلقة واحدة} two{حلقتان} few{{count} حلقات} many{{count} حلقة} other{{count} حلقة}}",
+  "@khatmahArchiveCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "khatmahArchiveEmpty": "لا حلقات سابقة بعد",
+  "khatmahArchiveFailed": "تعذّر تحميل الحلقات السابقة. حاول مرة أخرى.",
+  "restartKhatmahTitle": "بدء ختمة جديدة",
+  "restartKhatmah": "بدء ختمة جديدة من الصفحة ١",
+  "restartKhatmahConfirm": "تبدأ ختمة جديدة من الصفحة ١، ويعود جميع الأعضاء إلى البداية.",
+  "restartKhatmahBusy": "جارٍ البدء…",
   "kickMember": "إخراج العضو",
   "kickMemberConfirm": "هل أنت متأكد من إخراج هذا العضو من المجموعة؟",
   "language": "اللغة",

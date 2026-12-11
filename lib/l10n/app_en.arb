@@ -274,6 +274,7 @@
   "errorWirdNotAuthenticated": "Please sign in.",
   "errorInvalidCode": "Invalid code.",
   "errorGroupFull": "The group is full.",
+  "errorKhatmahNotFinished": "You cannot start a new khatmah before the current one is complete.",
   "errorTooManyGroups": "You've reached the maximum number of groups.",
   "errorTooManyAdminGroups": "You can create at most 3 groups.",
   "errorNotAdmin": "Only the admin can do this.",
@@ -498,6 +499,21 @@
   "khatmah": "الختمة",
   "khatmahComplete": "مبارك! أكملت الختمة",
   "khatmahProgress": "تقدّم الختمة",
+  "khatmahArchiveTitle": "الحلقات السابقة",
+  "khatmahArchiveCount": "{count, plural, one{حلقة واحدة} two{حلقتان} few{{count} حلقات} many{{count} حلقة} other{{count} حلقة}}",
+  "@khatmahArchiveCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "khatmahArchiveEmpty": "لا حلقات سابقة بعد",
+  "khatmahArchiveFailed": "تعذّر تحميل الحلقات السابقة. حاول مرة أخرى.",
+  "restartKhatmahTitle": "بدء ختمة جديدة",
+  "restartKhatmah": "بدء ختمة جديدة من الصفحة ١",
+  "restartKhatmahConfirm": "تبدأ ختمة جديدة من الصفحة ١، ويعود جميع الأعضاء إلى البداية.",
+  "restartKhatmahBusy": "جارٍ البدء…",
   "kickMember": "إخراج العضو",
   "kickMemberConfirm": "هل أنت متأكد من إخراج هذا العضو من المجموعة؟",
   "language": "اللغة",

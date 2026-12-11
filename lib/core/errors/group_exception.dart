@@ -101,6 +101,10 @@ enum GroupError {
   /// is a backstop).
   encourageOff,
 
+  /// A new khatmah can only start once the current round is complete: the
+  /// server refuses `restart_khatmah` before page 604.
+  khatmahNotFinished,
+
   /// Anything else.
   unknown,
 }
