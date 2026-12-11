@@ -875,11 +875,11 @@ class _QuickStats extends StatefulWidget {
     required this.pages,
     required this.points,
     required this.freezes,
-    this.khatmahs,
     required this.pagesLabel,
     required this.pointsLabel,
     required this.freezesLabel,
     required this.onTap,
+    this.khatmahs,
   });
 
   /// Null means **not measured yet**: the cell shows a dash, never a 0 that
