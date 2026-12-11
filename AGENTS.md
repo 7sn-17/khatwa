@@ -282,6 +282,18 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
   The `lucide_icons_flutter` package is also bundled and approved by the
   product owner (2026-12-10); use it for the design screens. Never use emoji
   as icons.
+  > **One confirmed exception:** the Onboarding slides keep two Material glyphs
+  > (`Icons.favorite`, `Icons.local_fire_department`) because the approved design
+  > draws those two as filled shapes and the product owner chose to keep them
+  > (2026-12-11). Do not "correct" them to Lucide — and do not generalise the
+  > exception to anything else.
+- **First run is a screen, not a flag flip:** `/onboarding` is the router's
+  `initialLocation` and `_OnboardingRoute` owns the `onboarding_seen`
+  SharedPreferences flag. It is read **before** the route builds, so a member who
+  has already seen the three slides never sees one flash; «تخطّي» and
+  «ابدأ رحلتك» both write the flag and only then go to `/login`. Login is the
+  owner's design with the same `onGoogleSignIn` / `isLoading` / `errorMessage`
+  interface the route has always wired. See `docs/onboarding-and-login.md`.
 - **Shared widgets:** `lib/ui/widgets/design/` (`khatwa_ui.dart`:
   `RowsCard`/`SettingRow`/`SetLabel`/`IconTile`/`ValuePill`/`NewBadge`;
   `day_night_switch.dart`; `encourage_heart.dart` — `KhatwaHeart.burst`, the
