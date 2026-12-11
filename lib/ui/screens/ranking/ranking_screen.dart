@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:khatwa/data/models/global_rank_row.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
+import 'package:khatwa/data/models/global_rank_row.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
@@ -278,7 +278,6 @@ class _RankingScreenState extends ConsumerState<RankingScreen> {
                       place: row.place,
                       points: row.points,
                       khatmahs: row.khatmahs,
-                      groupId: null,
                     ),
                   ),
                   if (myGlobal != null && !globalRows.any((r) => r.isMe))
@@ -337,24 +336,26 @@ class _RankingScreenState extends ConsumerState<RankingScreen> {
   /// Re-reads whatever board is on screen. The only refresh there is.
   Future<void> _refresh() async {
     if (_generalScope) {
-      ref.invalidate(
-        globalLeaderboardProvider(
-          _globalSorts[_globalSortIndex],
-          _periods[_periodIndex],
-        ),
-      );
-      ref.invalidate(
-        myGlobalRankProvider(
-          _globalSorts[_globalSortIndex],
-          _periods[_periodIndex],
-        ),
-      );
+      ref
+        ..invalidate(
+          globalLeaderboardProvider(
+            _globalSorts[_globalSortIndex],
+            _periods[_periodIndex],
+          ),
+        )
+        ..invalidate(
+          myGlobalRankProvider(
+            _globalSorts[_globalSortIndex],
+            _periods[_periodIndex],
+          ),
+        );
       return;
     }
     final groupId = _resolvedGroupId();
     if (groupId == null) return;
-    ref.invalidate(groupLeaderboardProvider(groupId, _periods[_periodIndex]));
-    ref.invalidate(groupDayProvider(groupId));
+    ref
+      ..invalidate(groupLeaderboardProvider(groupId, _periods[_periodIndex]))
+      ..invalidate(groupDayProvider(groupId));
   }
 
   /// Opens a row's read-only profile. [groupId] is what decides whether the
@@ -1533,7 +1534,7 @@ class _GlobalMyCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Text(
-                l10n.myRankPosition,
+                l10n.yourRankLabel,
                 style: const TextStyle(
                   fontSize: 11.5,
                   color: Color(0xFFB9D8CE),
