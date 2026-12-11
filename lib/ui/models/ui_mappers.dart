@@ -34,15 +34,23 @@ const int _weekLength = 7;
 /// The pages in the Madani mushaf, used for the khatmah percentage.
 const int _mushafPages = 604;
 
-/// Five group-tile gradients drawn only from the app's own colours, so a live
-/// group never looks like an accidental rainbow: the emerald, gold and blue
-/// families the approved design hand-picked, with their deeper stops.
-const List<(Color, Color)> _groupGradients = <(Color, Color)>[
-  (KhatwaColors.emerald, KhatwaColors.heroDeep),
-  (KhatwaColors.gold, KhatwaColors.goldText),
-  (KhatwaColors.info, KhatwaColors.freezeDeep),
-  (KhatwaColors.hero, KhatwaColors.emerald),
-  (KhatwaColors.freezeBlue, KhatwaColors.freezeDeep),
+/// The group cover palette — the design prototype's `COVERS`, in its order.
+///
+/// One list for the whole app: the Create Group and Admin Settings pickers
+/// render exactly these, and a stored `cover` is an index into it, so every
+/// index a picker offers renders as itself (a shorter list here would make the
+/// picker lie). It is also the source of the id-derived fallback, so a group
+/// created before the identity columns existed still looks stable across
+/// launches.
+const List<(Color, Color)> kGroupCovers = <(Color, Color)>[
+  (Color(0xFF12705F), Color(0xFF0A3A33)),
+  (Color(0xFFC08A2E), Color(0xFF8A5E14)),
+  (Color(0xFF2F6FA3), Color(0xFF1D4D78)),
+  (Color(0xFFB5651D), Color(0xFF7A4210)),
+  (Color(0xFF7C5CBF), Color(0xFF4C3480)),
+  (Color(0xFFC0455E), Color(0xFF7E2438)),
+  (Color(0xFF2E8B6E), Color(0xFF14532D)),
+  (Color(0xFF475569), Color(0xFF1E293B)),
 ];
 
 /// The icon names a group tile understands. Used as the fallback when a group
@@ -60,7 +68,7 @@ const List<String> _groupIcons = <String>[
 
 /// The gradient pair for [seed], stable across launches.
 (Color, Color) _gradient(String seed) =>
-    _groupGradients[seed.hashCode % _groupGradients.length];
+    kGroupCovers[seed.hashCode % kGroupCovers.length];
 
 /// The tile gradient for [group]: its stored `cover` when it has one, clamped
 /// into the palette so a value from a larger future palette can never index
@@ -69,7 +77,7 @@ const List<String> _groupIcons = <String>[
 (Color, Color) _groupGradient(Group group) {
   final cover = group.cover;
   if (cover == null) return _gradient(group.id);
-  return _groupGradients[cover.clamp(0, _groupGradients.length - 1).toInt()];
+  return kGroupCovers[cover.clamp(0, kGroupCovers.length - 1)];
 }
 
 /// The group's type and join policy joined back into the design's three chips.
@@ -151,7 +159,8 @@ String _surahName(MushafRepository mushaf, int page) {
 /// The icon and gradient come from the group's own columns when it has them
 /// (the mapper clamps a stored cover into the palette), and from the id
 /// otherwise — so a group created before identity existed looks unchanged.
-/// [pictureUrl] stays an optional caller-supplied override.
+/// The stored `picture_url` wins; [pictureUrl] is only a caller-supplied
+/// fallback for a picture the group row itself does not carry.
 UiGroup uiGroup({
   required Group group,
   required int memberCount,
@@ -171,7 +180,7 @@ UiGroup uiGroup({
     colorEnd: colorEnd,
     doneCount: doneCount,
     streak: group.groupStreak,
-    pictureUrl: pictureUrl,
+    pictureUrl: group.pictureUrl ?? pictureUrl,
     inviteCode: group.inviteCode,
     currentPage: group.currentGroupPage,
     khatmahPercent: (group.currentGroupPage / _mushafPages).clamp(0.0, 1.0),

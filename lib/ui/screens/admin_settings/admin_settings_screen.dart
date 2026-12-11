@@ -4,13 +4,16 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:khatwa/core/errors/group_exception.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/admin_provider.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
+import 'package:khatwa/logic/providers/image_providers.dart';
 import 'package:khatwa/ui/models/ui_mappers.dart';
 import 'package:khatwa/ui/models/ui_models.dart';
+import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
 import 'package:khatwa/ui/widgets/hero_arc.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
@@ -61,18 +64,6 @@ IconData _iconForName(String name) {
   }
   return LucideIcons.users;
 }
-
-/// The 8 group colours (HTML `COVERS`): gradient start → end.
-const List<(Color, Color)> _groupCovers = <(Color, Color)>[
-  (Color(0xFF12705F), Color(0xFF0A3A33)),
-  (Color(0xFFC08A2E), Color(0xFF8A5E14)),
-  (Color(0xFF2F6FA3), Color(0xFF1D4D78)),
-  (Color(0xFFB5651D), Color(0xFF7A4210)),
-  (Color(0xFF7C5CBF), Color(0xFF4C3480)),
-  (Color(0xFFC0455E), Color(0xFF7E2438)),
-  (Color(0xFF2E8B6E), Color(0xFF14532D)),
-  (Color(0xFF475569), Color(0xFF1E293B)),
-];
 
 /// A pending join request (HTML seed data for this group).
 class _JoinRequest {
@@ -152,7 +143,13 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
   // --- the editable draft (HTML `gsDraft`) ---
   late String _iconName = widget.group.iconName;
   late (Color, Color) _cover = _coverForGroup(widget.group);
-  bool _hasPhoto = false;
+
+  /// The group's stored picture (an ImageKit URL) or null for none. It is the
+  /// draft's look too: a set picture replaces the icon and colour, so the
+  /// pickers are hidden while it is set — and `update_group` cannot clear the
+  /// column (a null argument means "leave unchanged"), so the screen never
+  /// offers a remove that would silently do nothing.
+  late String? _pictureUrl = widget.group.pictureUrl;
   late int _pages = widget.group.pagesPerDay;
   late int _fromPage = widget.group.currentPage;
   bool _remindAfternoon = true;
@@ -164,6 +161,15 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
   bool _inviteOn = true;
   late GroupPrivacy _privacy = widget.group.privacy;
   int _maxMembers = kMinMembers;
+
+  /// A group picture is uploading: its row is dead with a spinner until the
+  /// ImageKit URL comes back, so a second tap cannot start a second upload.
+  bool _uploadingPicture = false;
+
+  /// The group is being ended / the caller is leaving: the control is dead and
+  /// shows a spinner until the server answers; the screen closes only after.
+  bool _endingGroup = false;
+  bool _leavingGroup = false;
 
   /// Whether the server says the caller really administers this group.
   late bool _isAdmin = widget.isAdmin;
@@ -193,13 +199,17 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
   final Set<String> _busyIds = <String>{};
 
   static (Color, Color) _coverForGroup(UiGroup group) {
-    for (final cover in _groupCovers) {
+    for (final cover in kGroupCovers) {
       if (cover.$1 == group.color && cover.$2 == group.colorEnd) {
         return cover;
       }
     }
     return (group.color, group.colorEnd);
   }
+
+  /// The draft has a picture: it replaces the icon and colour, exactly as the
+  /// mapper renders a stored `picture_url`.
+  bool get _hasPhoto => _pictureUrl != null;
 
   /// Whether a roster row holds the admin role (from the server's answer).
   int get _memberCount => widget.group.memberCount;
@@ -337,10 +347,10 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
   /// One request for the whole form (PRD §6.4).
   ///
   /// The four feature switches are written the moment they are toggled
-  /// (`_syncKillSwitches`), so this sends what the tab edits: the name, the
-  /// daily pages, the privacy, the member cap and the two reminders. The server
-  /// is the judge: a refusal says one clean sentence and the form keeps its
-  /// values.
+  /// (`_syncKillSwitches`), so this sends what the tabs edit: the name, the
+  /// daily pages, the privacy, the member cap, the two reminders and the
+  /// group's look (icon, cover, picture). The server is the judge: a refusal
+  /// says one clean sentence and the form keeps its values.
   Future<void> _save() async {
     final l10n = AppLocalizations.of(context);
     final name = _nameController.text.trim();
@@ -359,6 +369,10 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
     }
     if (_saving) return;
     setState(() => _saving = true);
+    // The draft's cover as the palette index the server stores; a cover that
+    // is not in the palette (a group whose gradient came from elsewhere) is
+    // left unchanged rather than sent as a bad index.
+    final coverIndex = kGroupCovers.indexOf(_cover);
     try {
       await ref
           .read(groupRepositoryProvider)
@@ -370,6 +384,9 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
             maxMembers: _maxMembers,
             remindAfternoon: _remindAfternoon,
             remindEvening: _remindNight,
+            iconName: _iconName,
+            cover: coverIndex >= 0 ? coverIndex : null,
+            pictureUrl: _pictureUrl,
           );
     } on GroupException catch (error) {
       if (!mounted) return;
@@ -423,6 +440,57 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
         GroupError.banned => l10n.adminErrorBanned,
         _ => l10n.errorGeneric,
       };
+
+  /// Picks a group picture from the gallery and uploads it, exactly like the
+  /// profile avatar: the device holds only a short-lived signature from
+  /// `imagekit-auth` and the returned ImageKit URL becomes the draft, written
+  /// on the next save; cancelling changes nothing.
+  ///
+  /// The picture row is dead with a spinner while the upload runs; a failure is
+  /// one clean sentence with no host, code or service name.
+  Future<void> _pickGroupPicture() async {
+    if (_uploadingPicture || _readOnly) return;
+    final l10n = AppLocalizations.of(context);
+    try {
+      final picked = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1024,
+        maxHeight: 1024,
+        imageQuality: 85,
+      );
+      if (picked == null || !mounted) return;
+      setState(() => _uploadingPicture = true);
+      final bytes = await picked.readAsBytes();
+      final upload = await ref
+          .read(imageKitServiceProvider)
+          .upload(
+            bytes: bytes,
+            fileName:
+                'group_${widget.group.id}_'
+                '${DateTime.now().millisecondsSinceEpoch}.jpg',
+          );
+      if (!mounted) return;
+      setState(() {
+        _pictureUrl = upload.url;
+        _uploadingPicture = false;
+      });
+      KhatwaToast.show(
+        context,
+        title: l10n.avatarUpdated,
+        type: ToastType.success,
+        icon: LucideIcons.camera,
+      );
+    } on Object {
+      if (!mounted) return;
+      setState(() => _uploadingPicture = false);
+      KhatwaToast.show(
+        context,
+        title: l10n.avatarUpdateFailed,
+        type: ToastType.error,
+        icon: LucideIcons.camera,
+      );
+    }
+  }
 
   void _copyCode() {
     final code = _inviteCode;
@@ -907,9 +975,14 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
     );
   }
 
+  /// Supervision → transfer admin: pick the member, then hand the role over
+  /// through the **same** real flow the Members tab uses ([_togglePromote]).
+  ///
+  /// The sheet is only the picker; the confirmation and the server write live
+  /// in [_togglePromote], so there is one transfer path in the app, never two.
   Future<void> _openTransferSheet() async {
     final others = _members.where((m) => !m.isCurrentUser).toList();
-    final picked = await showKhatwaModalBottomSheet<String>(
+    final pickedId = await showKhatwaModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
       backgroundColor: _bg,
@@ -983,7 +1056,7 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
                             isAdmin: others[i].isAdmin,
                             last: i == others.length - 1,
                             onTap: () =>
-                                Navigator.of(sheetContext).pop(others[i].name),
+                                Navigator.of(sheetContext).pop(others[i].id),
                           ),
                       ],
                     ),
@@ -994,28 +1067,24 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
         );
       },
     );
-    if (picked == null || !mounted) return;
-    final groupName = _nameController.text.trim();
-    final confirmed = await _showConfirm(
-      title: l10n.adminTitleNqlAlashrafAla(picked),
-      message: l10n.adminMessageSysbhMshrfBdlaMnk(picked, groupName),
-      confirmLabel: l10n.adminConfirmLabelNamAnqlAlashraf,
-      primary: true,
-    );
-    if (confirmed != true || !mounted) return;
-    // TODO(provider): transfer admin through the provider. The log write
-    // below stays, pointed at the provider.
-    _showFx(
-      icon: LucideIcons.crown,
-      title: l10n.adminTitleTmNqlAlashraf,
-      sub: l10n.adminSubSarMshrf(picked, groupName),
-      tone: _FxTone.gold,
-      onDone: () {
-        if (mounted) Navigator.of(context).maybePop();
-      },
-    );
+    if (pickedId == null || !mounted) return;
+    UiMember? member;
+    for (final candidate in _members) {
+      if (candidate.id == pickedId) {
+        member = candidate;
+        break;
+      }
+    }
+    if (member == null) return;
+    await _togglePromote(member);
   }
 
+  /// Supervision → delete group: the real `end_group` behind the confirm.
+  ///
+  /// The server notifies every member and keeps each person's read pages, so
+  /// nothing is claimed here before it answers: the control is dead with a
+  /// spinner, and the screen closes only after the answer. A refusal (the
+  /// caller is no longer the admin, the group is gone) says one clean sentence.
   Future<void> _deleteGroup() async {
     final groupName = _nameController.text.trim();
     final confirmed = await _showConfirm(
@@ -1024,8 +1093,32 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
       confirmLabel: l10n.adminConfirmLabelNamHdhfAlmjmwaa,
     );
     if (confirmed != true || !mounted) return;
-    // TODO(provider): delete the group through the provider. All members are
-    // notified; read pages stay in each member's personal record.
+    setState(() => _endingGroup = true);
+    try {
+      await ref.read(myGroupsProvider.notifier).end(widget.group.id);
+    } on GroupException catch (error) {
+      if (!mounted) return;
+      setState(() => _endingGroup = false);
+      KhatwaToast.show(
+        context,
+        title: _groupErrorMessage(l10n, error.error),
+        type: ToastType.error,
+        icon: LucideIcons.trash2,
+      );
+      return;
+    } on Object {
+      if (!mounted) return;
+      setState(() => _endingGroup = false);
+      KhatwaToast.show(
+        context,
+        title: l10n.errorGeneric,
+        type: ToastType.error,
+        icon: LucideIcons.trash2,
+      );
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _endingGroup = false);
     _showFx(
       icon: LucideIcons.trash2,
       title: l10n.adminTitleHdhftAlmjmwaa,
@@ -1038,8 +1131,10 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
   }
 
   /// Member mode: leave the group (HTML `#leaveSheet` → `#leaveConfirm`).
-  /// Danger confirm, then a success overlay; the group is left and
-  /// the screen pops (HTML returns to Today).
+  ///
+  /// The real `leave_group`: the confirm is followed by the server write, and
+  /// only its answer closes the screen. The control is dead with a spinner
+  /// while it runs; a refusal says one clean sentence and re-enables it.
   Future<void> _leaveGroup() async {
     final groupName = _nameController.text.trim();
     final confirmed = await _showConfirm(
@@ -1048,6 +1143,32 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
       confirmLabel: l10n.leaveConfirmLabel,
     );
     if (confirmed != true || !mounted) return;
+    setState(() => _leavingGroup = true);
+    try {
+      await ref.read(myGroupsProvider.notifier).leave(widget.group.id);
+    } on GroupException catch (error) {
+      if (!mounted) return;
+      setState(() => _leavingGroup = false);
+      KhatwaToast.show(
+        context,
+        title: _groupErrorMessage(l10n, error.error),
+        type: ToastType.error,
+        icon: LucideIcons.logOut,
+      );
+      return;
+    } on Object {
+      if (!mounted) return;
+      setState(() => _leavingGroup = false);
+      KhatwaToast.show(
+        context,
+        title: l10n.errorGeneric,
+        type: ToastType.error,
+        icon: LucideIcons.logOut,
+      );
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _leavingGroup = false);
     _showFx(
       icon: LucideIcons.logOut,
       title: l10n.leftGroupTitle,
@@ -1364,6 +1485,7 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
     final name = _nameController.text.trim().isEmpty
         ? widget.group.name
         : _nameController.text.trim();
+    final photoUrl = _pictureUrl;
     final privacyLabel = _privacy == GroupPrivacy.public
         ? l10n.privacyPublic
         : l10n.privacyPrivate;
@@ -1419,17 +1541,16 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
                     Row(
                       children: <Widget>[
                         // Group picture (or icon tile) — 60px, radius 19,
-                        // 2px translucent white border.
+                        // 2px translucent white border. The ring is a
+                        // foregroundDecoration so it stays visible on top of a
+                        // full-bleed picture, not only on the icon.
                         Container(
                           width: 60,
                           height: 60,
+                          clipBehavior: Clip.antiAlias,
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(19),
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.45),
-                              width: 2,
-                            ),
-                            gradient: _hasPhoto
+                            gradient: photoUrl != null
                                 ? null
                                 : LinearGradient(
                                     begin: Alignment.topLeft,
@@ -1437,8 +1558,15 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
                                     colors: <Color>[_cover.$1, _cover.$2],
                                   ),
                           ),
-                          child: _hasPhoto
-                              ? const SizedBox.shrink()
+                          foregroundDecoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(19),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.45),
+                              width: 2,
+                            ),
+                          ),
+                          child: photoUrl != null
+                              ? KhatwaImage(url: photoUrl, fit: BoxFit.cover)
                               : Icon(
                                   _iconForName(_iconName),
                                   size: 30,
@@ -1624,6 +1752,7 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
                   ),
                   child: LayoutBuilder(
                     builder: (context, constraints) {
+                      final photoUrl = _pictureUrl;
                       // HTML `.gs-photo-row` is flex-wrap: the buttons drop
                       // to a second row when preview (52) + gap (12) + info
                       // (min-width 130) + gap (12) + buttons do not fit.
@@ -1644,9 +1773,10 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
                       final Widget preview = Container(
                         width: 52,
                         height: 52,
+                        clipBehavior: Clip.antiAlias,
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(16),
-                          gradient: _hasPhoto
+                          gradient: photoUrl != null
                               ? null
                               : LinearGradient(
                                   begin: Alignment.topLeft,
@@ -1654,8 +1784,15 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
                                   colors: <Color>[_cover.$1, _cover.$2],
                                 ),
                         ),
-                        child: _hasPhoto
-                            ? const SizedBox.shrink()
+                        child: _uploadingPicture
+                            ? const Center(
+                                child: KhatwaSpinner(
+                                  color: Colors.white,
+                                  size: 18,
+                                ),
+                              )
+                            : photoUrl != null
+                            ? KhatwaImage(url: photoUrl, fit: BoxFit.cover)
                             : Icon(
                                 _iconForName(_iconName),
                                 size: 24,
@@ -1692,47 +1829,31 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
                           ],
                         ),
                       );
+                      // A set picture is replaced, never removed here:
+                      // `update_group` treats a null `picture_url` as "leave
+                      // unchanged", so a remove button could not clear it and
+                      // would lie. Changing the picture is a real write, which
+                      // is why only that is offered.
                       final Widget buttons = Row(
                         mainAxisSize: MainAxisSize.min,
                         children: <Widget>[
                           _GsSmallButton(
-                            label: _hasPhoto
+                            label: photoUrl != null
                                 ? l10n.adminTghyyrAlswra
                                 : l10n.adminRfaSwra,
                             icon: LucideIcons.camera,
                             soft: true,
-                            onPressed: () {
-                              // TODO(provider): wire to image_picker
-                              // (not a dependency of this preview
-                              // package). The picked picture replaces
-                              // the icon (set _hasPhoto) and is shown
-                              // in the hero + lists after saving.
-                              KhatwaToast.show(
-                                context,
-                                title: l10n.adminRfaSwra,
-                                detail: l10n.adminDetailAkhtyarAlswraMnAljhaz,
-                              );
-                            },
+                            onPressed: _uploadingPicture
+                                ? null
+                                : _pickGroupPicture,
                           ),
-                          if (_hasPhoto) ...<Widget>[
-                            const SizedBox(width: 9),
-                            _GsSmallButton(
-                              label: l10n.adminLabelAzala,
-                              icon: LucideIcons.trash2,
-                              soft: false,
-                              onPressed: () =>
-                                  setState(() => _hasPhoto = false),
-                            ),
-                          ],
                         ],
                       );
-                      final buttonsWidth =
-                          btnWidth(
-                            _hasPhoto
-                                ? l10n.adminTghyyrAlswra
-                                : l10n.adminRfaSwra,
-                          ) +
-                          (_hasPhoto ? 9 + btnWidth(l10n.adminLabelAzala) : 0);
+                      final buttonsWidth = btnWidth(
+                        photoUrl != null
+                            ? l10n.adminTghyyrAlswra
+                            : l10n.adminRfaSwra,
+                      );
                       final wraps =
                           52 + 12 + 130 + 12 + buttonsWidth >
                           constraints.maxWidth;
@@ -1764,55 +1885,57 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
                     },
                   ),
                 ),
-                const SizedBox(height: 18),
-                _GsIconLabel(
-                  icon: LucideIcons.star,
-                  label: l10n.groupIconLabel,
-                ),
-                const SizedBox(height: 10),
-                GridView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 6,
-                    crossAxisSpacing: 9,
-                    mainAxisSpacing: 9,
+                // The icon and colour are the look only when there is no
+                // picture (the picture replaces them, exactly as the mapper
+                // renders a stored `picture_url`) — and `update_group` cannot
+                // clear the picture, so offering a picker that the picture
+                // would keep hiding would be a lie.
+                if (!_hasPhoto) ...<Widget>[
+                  const SizedBox(height: 18),
+                  _GsIconLabel(
+                    icon: LucideIcons.star,
+                    label: l10n.groupIconLabel,
                   ),
-                  itemCount: _groupIcons.length,
-                  itemBuilder: (context, index) {
-                    final entry = _groupIcons[index];
-                    final selected = !_hasPhoto && entry.name == _iconName;
-                    return _GsIconOption(
-                      icon: entry.icon,
-                      selected: selected,
-                      onTap: () => setState(() {
-                        _iconName = entry.name;
-                        _hasPhoto = false;
-                      }),
-                    );
-                  },
-                ),
-                const SizedBox(height: 18),
-                _GsIconLabel(
-                  icon: LucideIcons.sparkles,
-                  label: l10n.groupColorLabel,
-                ),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
-                  children: <Widget>[
-                    for (final (Color, Color) cover in _groupCovers)
-                      _GsColorOption(
-                        cover: cover,
-                        selected: !_hasPhoto && cover == _cover,
-                        onTap: () => setState(() {
-                          _cover = cover;
-                          _hasPhoto = false;
-                        }),
-                      ),
-                  ],
-                ),
+                  const SizedBox(height: 10),
+                  GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 6,
+                          crossAxisSpacing: 9,
+                          mainAxisSpacing: 9,
+                        ),
+                    itemCount: _groupIcons.length,
+                    itemBuilder: (context, index) {
+                      final entry = _groupIcons[index];
+                      final selected = entry.name == _iconName;
+                      return _GsIconOption(
+                        icon: entry.icon,
+                        selected: selected,
+                        onTap: () => setState(() => _iconName = entry.name),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 18),
+                  _GsIconLabel(
+                    icon: LucideIcons.sparkles,
+                    label: l10n.groupColorLabel,
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: <Widget>[
+                      for (final (Color, Color) cover in kGroupCovers)
+                        _GsColorOption(
+                          cover: cover,
+                          selected: cover == _cover,
+                          onTap: () => setState(() => _cover = cover),
+                        ),
+                    ],
+                  ),
+                ],
               ],
             ],
           ),
@@ -2270,6 +2393,7 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
                   sub: l10n.adminSubYmknkAlawdaLahqaBkwd,
                   danger: true,
                   last: true,
+                  busy: _leavingGroup,
                   onTap: _leaveGroup,
                 ),
               ],
@@ -2322,6 +2446,7 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
                 sub: l10n.adminSubHdhfAlmjmwaaWwrdhaNhayya,
                 danger: true,
                 last: true,
+                busy: _endingGroup,
                 onTap: _deleteGroup,
               ),
             ],
@@ -3891,6 +4016,7 @@ class _GsIconButton extends StatelessWidget {
 
 /// Menu item row (HTML `.menuitem`): 42px icon tile, title 15 w600 +
 /// sub 12 muted, divider, min-height 60. Danger variant in red.
+/// While [busy] the row is dead and its tile shows a spinner.
 class _GsMenuItem extends StatelessWidget {
   const _GsMenuItem({
     required this.icon,
@@ -3899,14 +4025,20 @@ class _GsMenuItem extends StatelessWidget {
     required this.onTap,
     this.danger = false,
     this.last = false,
+    this.busy = false,
   });
 
   final IconData icon;
   final String title;
   final String sub;
-  final VoidCallback onTap;
+
+  /// Null (or [busy]) makes the row inert.
+  final VoidCallback? onTap;
   final bool danger;
   final bool last;
+
+  /// The row's action is with the server: dead, with a spinner in its tile.
+  final bool busy;
 
   @override
   Widget build(BuildContext context) {
@@ -3923,7 +4055,7 @@ class _GsMenuItem extends StatelessWidget {
     final color = danger ? dangerFg : ink;
     final iconColor = danger ? dangerFg : pri;
     return InkWell(
-      onTap: onTap,
+      onTap: busy ? null : onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 15),
         decoration: BoxDecoration(
@@ -3938,7 +4070,9 @@ class _GsMenuItem extends StatelessWidget {
                 color: soft,
                 borderRadius: BorderRadius.circular(13),
               ),
-              child: Icon(icon, size: 22, color: iconColor),
+              child: busy
+                  ? Center(child: KhatwaSpinner(color: iconColor, size: 18))
+                  : Icon(icon, size: 22, color: iconColor),
             ),
             const SizedBox(width: 13),
             Expanded(

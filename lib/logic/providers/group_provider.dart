@@ -53,11 +53,20 @@ class MyGroups extends _$MyGroups {
   /// Creates a group and returns it. [type] is private (default) or public;
   /// [joinPolicy] overrides the server default when the owner picked one
   /// (`approval` is the private default, `code` needs no moderator).
+  ///
+  /// [iconName], [cover] and [pictureUrl] are the look the owner picked on the
+  /// Create Group screen. `create_group` does not take them, so — exactly like
+  /// [joinPolicy] — they are written with one small `update_group` call right
+  /// after the create (each null leaves the server's value untouched). The
+  /// returned group is the row the server answered with, look included.
   Future<Group> create({
     required String name,
     required int pagesPerDay,
     GroupType type = GroupType.private,
     JoinPolicy? joinPolicy,
+    String? iconName,
+    int? cover,
+    String? pictureUrl,
   }) async {
     final repository = ref.read(groupRepositoryProvider);
     var group = await repository.createGroup(
@@ -67,6 +76,14 @@ class MyGroups extends _$MyGroups {
     );
     if (joinPolicy != null && joinPolicy != group.joinPolicy) {
       group = await repository.setJoinPolicy(group.id, joinPolicy);
+    }
+    if (iconName != null || cover != null || pictureUrl != null) {
+      group = await repository.updateGroup(
+        groupId: group.id,
+        iconName: iconName,
+        cover: cover,
+        pictureUrl: pictureUrl,
+      );
     }
     await _refreshList();
     return group;

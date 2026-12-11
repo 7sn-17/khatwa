@@ -2,32 +2,20 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:khatwa/core/constants/app_constants.dart';
 import 'package:khatwa/core/errors/group_exception.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
+import 'package:khatwa/logic/providers/image_providers.dart';
 import 'package:khatwa/ui/models/ui_mappers.dart';
 import 'package:khatwa/ui/models/ui_models.dart';
+import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
-
-/// The 8 group colours from the HTML prototype (`COVERS`):
-/// 145° gradients, first stop → second stop. The tile/gradient
-/// uses both stops; [UiGroup.color] is the first stop and
-/// [UiGroup.colorEnd] the second.
-const List<(Color, Color)> _groupCovers = <(Color, Color)>[
-  (Color(0xFF12705F), Color(0xFF0A3A33)),
-  (Color(0xFFC08A2E), Color(0xFF8A5E14)),
-  (Color(0xFF2F6FA3), Color(0xFF1D4D78)),
-  (Color(0xFFB5651D), Color(0xFF7A4210)),
-  (Color(0xFF7C5CBF), Color(0xFF4C3480)),
-  (Color(0xFFC0455E), Color(0xFF7E2438)),
-  (Color(0xFF2E8B6E), Color(0xFF14532D)),
-  (Color(0xFF475569), Color(0xFF1E293B)),
-];
 
 /// The 24 group icons from the HTML prototype (`GROUP_ICONS`),
 /// in the prototype's order. The string name is stored on the
@@ -151,26 +139,15 @@ const Color _darkOnPri = Color(0xFF07332B);
 ///   called and the screen pops.
 ///
 /// Strings: every string that already has a key in
-/// `lib/l10n/app_ar.arb` uses it. The remaining prototype strings
-/// have no key yet — the arb file is shared and was not edited —
-/// so their exact prototype wording is inlined here and marked
-/// `l10n:`; the full list of keys to add is in the final report.
+/// `lib/l10n/app_ar.arb`/`app_en.arb` uses it, including the new
+/// `groupCreatedInviteCodeSub`. The remaining prototype strings
+/// have no key yet, so their exact prototype wording is inlined
+/// here and marked `l10n:`; the full list of keys to add is in
+/// the final report.
 class CreateGroupScreen extends ConsumerStatefulWidget {
-  const CreateGroupScreen({
-    super.key,
-    required this.onCreated,
-    this.pickPicture,
-  });
+  const CreateGroupScreen({super.key, required this.onCreated});
 
   final ValueChanged<UiGroup> onCreated;
-
-  /// Opens the platform picture picker and returns the picked
-  /// picture URL/path, or null when nothing was picked. The real
-  /// app wires this to `image_picker`; the preview package has
-  /// no picker dependency, so it is optional — the whole
-  /// picture state machine (show picture, hide the icon/colour
-  /// selection, show the remove button) works through it.
-  final Future<String?> Function()? pickPicture;
 
   @override
   ConsumerState<CreateGroupScreen> createState() => _CreateGroupScreenState();
@@ -198,13 +175,21 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
   /// The server is creating the group: the button is disabled and counting.
   bool _creating = false;
 
+  /// A picture is uploading: the avatar and its buttons are dead until the
+  /// ImageKit URL comes back, so a second tap cannot start a second upload.
+  bool _uploadingPicture = false;
+
+  /// The real invite code the server minted for the created group, kept for
+  /// the success popup so it can show it. Empty until the create answers.
+  String _createdInviteCode = '';
+
   /// The server's refusal, shown under the button in one clean sentence.
   String? _error;
 
   _PrivacyOption _selectedPrivacy(AppLocalizations l10n) =>
       _privacyOptions(l10n).firstWhere((o) => o.choice == _privacy);
 
-  (Color, Color) get _cover => _groupCovers[_coverIndex];
+  (Color, Color) get _cover => kGroupCovers[_coverIndex];
 
   @override
   void dispose() {
@@ -231,15 +216,55 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
     });
   }
 
+  /// Picks a picture from the gallery and uploads it, exactly like the profile
+  /// avatar: the device holds only a short-lived signature from `imagekit-auth`
+  /// and the app keeps the returned ImageKit URL, which is stored on the group
+  /// when this form is created. Cancelling changes nothing.
+  ///
+  /// The avatar and both picture buttons are dead with a spinner while the
+  /// upload runs, so a second tap cannot start a second upload; a failure is
+  /// one clean sentence with no host, code or service name.
   Future<void> _pickPicture() async {
-    final pick = widget.pickPicture;
-    if (pick == null) return;
-    final url = await pick();
-    if (url == null || url.isEmpty || !mounted) return;
-    setState(() {
-      _pictureUrl = url;
-      _bumpAvatarPop();
-    });
+    if (_uploadingPicture || _creating || _showFx) return;
+    final l10n = AppLocalizations.of(context);
+    try {
+      final picked = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1024,
+        maxHeight: 1024,
+        imageQuality: 85,
+      );
+      if (picked == null || !mounted) return;
+      setState(() => _uploadingPicture = true);
+      final bytes = await picked.readAsBytes();
+      final upload = await ref
+          .read(imageKitServiceProvider)
+          .upload(
+            bytes: bytes,
+            fileName: 'group_${DateTime.now().millisecondsSinceEpoch}.jpg',
+          );
+      if (!mounted) return;
+      setState(() {
+        _pictureUrl = upload.url;
+        _uploadingPicture = false;
+        _bumpAvatarPop();
+      });
+      KhatwaToast.show(
+        context,
+        title: l10n.avatarUpdated,
+        type: ToastType.success,
+        icon: LucideIcons.camera,
+      );
+    } on Object {
+      if (!mounted) return;
+      setState(() => _uploadingPicture = false);
+      KhatwaToast.show(
+        context,
+        title: l10n.avatarUpdateFailed,
+        type: ToastType.error,
+        icon: LucideIcons.camera,
+      );
+    }
   }
 
   void _removePicture() {
@@ -258,6 +283,24 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
     _PrivacyChoice.invite => GroupPrivacy.privateByCode,
     _PrivacyChoice.approval => GroupPrivacy.privateByApproval,
   };
+
+  /// The success popup's one line, chosen by the privacy the owner picked.
+  ///
+  /// A private-by-code group shows the **real** invite code the server minted
+  /// (the design's whole point: the code is how friends get in); an
+  /// approval-only group just says requests will arrive, and a public one
+  /// points at sharing. [name] is what the owner typed.
+  String _createdDetail(AppLocalizations l10n) {
+    final name = _nameController.text.trim();
+    return switch (_privacy) {
+      _PrivacyChoice.invite => l10n.groupCreatedInviteCodeSub(
+        name,
+        _createdInviteCode,
+      ),
+      _PrivacyChoice.approval => l10n.groupCreatedInviteSub(name),
+      _PrivacyChoice.public => l10n.groupCreatedApprovalSub(name),
+    };
+  }
 
   /// Creates the group on the server, then celebrates.
   ///
@@ -289,28 +332,18 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
             pagesPerDay: _pages,
             type: type,
             joinPolicy: joinPolicy,
+            iconName: _iconName,
+            cover: _coverIndex,
+            pictureUrl: _pictureUrl,
           );
       if (!mounted) return;
-      // The group is real now: its id, its invite code and its pages come from
-      // the server. The icon, colour and picture are the ones chosen here —
-      // kept for this session because a group row does not store them yet (that
-      // is the rest of the Create Group task); the counts are the server's
-      // truth for a group created a second ago: one member, nobody finished.
-      final mapped = uiGroup(group: created, memberCount: 1, doneCount: 0);
-      final group = UiGroup(
-        id: mapped.id,
-        name: mapped.name,
-        memberCount: 1,
-        pagesPerDay: mapped.pagesPerDay,
-        privacy: _groupPrivacy,
-        iconName: _iconName,
-        color: _cover.$1,
-        colorEnd: _cover.$2,
-        inviteCode: mapped.inviteCode,
-        currentPage: mapped.currentPage,
-        pictureUrl: _pictureUrl,
-      );
+      // The group is real now: its id, its invite code, its look and its pages
+      // all come back from the server (the create wrote the icon, cover and
+      // picture with one update_group). The counts are the server's truth for a
+      // group created a second ago: one member, nobody finished.
+      final group = uiGroup(group: created, memberCount: 1, doneCount: 0);
       setState(() {
+        _createdInviteCode = group.inviteCode;
         _creating = false;
         _showFx = true;
       });
@@ -411,6 +444,7 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
                           : null,
                       onUploadTap: _pickPicture,
                       onRemoveTap: _removePicture,
+                      uploadingPicture: _uploadingPicture,
                       pri: pri,
                       soft: soft,
                       line: line,
@@ -519,13 +553,7 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
               ),
             ),
             if (_showFx)
-              _CreateFx(
-                title: l10n.groupCreated,
-
-                detail: _privacy == _PrivacyChoice.approval
-                    ? l10n.groupCreatedInviteSub(_nameController.text.trim())
-                    : l10n.groupCreatedApprovalSub(_nameController.text.trim()),
-              ),
+              _CreateFx(title: l10n.groupCreated, detail: _createdDetail(l10n)),
           ],
         ),
       ),
@@ -609,6 +637,7 @@ class _IdentityCard extends StatelessWidget {
     required this.selectedCoverIndex,
     required this.onUploadTap,
     required this.onRemoveTap,
+    required this.uploadingPicture,
     required this.pri,
     required this.soft,
     required this.line,
@@ -635,6 +664,10 @@ class _IdentityCard extends StatelessWidget {
   final int? selectedCoverIndex;
   final VoidCallback onUploadTap;
   final VoidCallback onRemoveTap;
+
+  /// A picture is uploading: the avatar and the two picture buttons are dead
+  /// and show a spinner until the ImageKit URL comes back.
+  final bool uploadingPicture;
   final Color pri;
   final Color soft;
   final Color line;
@@ -665,7 +698,8 @@ class _IdentityCard extends StatelessWidget {
                 cover: cover,
                 pictureUrl: pictureUrl,
                 popKey: avatarPopKey,
-                onTap: onAvatarTap,
+                onTap: uploadingPicture ? null : onAvatarTap,
+                uploading: uploadingPicture,
                 card: card,
               ),
               const SizedBox(width: 14),
@@ -878,10 +912,10 @@ class _IdentityCard extends StatelessWidget {
             spacing: 10,
             runSpacing: 10,
             children: <Widget>[
-              for (int i = 0; i < _groupCovers.length; i++)
+              for (int i = 0; i < kGroupCovers.length; i++)
                 _ColorOption(
                   index: i,
-                  gradient: _groupCovers[i],
+                  gradient: kGroupCovers[i],
                   selected: i == selectedCoverIndex,
                   card: card,
                   onTap: () => onCoverSelected(i),
@@ -901,7 +935,7 @@ class _IdentityCard extends StatelessWidget {
                   line: line,
                   card: card,
                   ink: ink,
-                  onTap: onUploadTap,
+                  onTap: uploadingPicture ? null : onUploadTap,
                 ),
               ),
               if (pictureUrl != null) ...<Widget>[
@@ -916,7 +950,7 @@ class _IdentityCard extends StatelessWidget {
                     line: line,
                     card: card,
                     ink: ink,
-                    onTap: onRemoveTap,
+                    onTap: uploadingPicture ? null : onRemoveTap,
                   ),
                 ),
               ],
@@ -958,6 +992,7 @@ class _NameCount extends StatelessWidget {
 /// colour or uploaded picture, white 38px icon, gold camera
 /// badge at the bottom inline-end corner. Tapping it opens the
 /// picture picker. Pops (HTML `avatarPop`) when it changes.
+/// While a picture uploads it is dead and shows a scrim + spinner.
 class _AvatarTile extends StatelessWidget {
   const _AvatarTile({
     super.key,
@@ -966,6 +1001,7 @@ class _AvatarTile extends StatelessWidget {
     required this.pictureUrl,
     required this.popKey,
     required this.onTap,
+    required this.uploading,
     required this.card,
   });
 
@@ -973,7 +1009,10 @@ class _AvatarTile extends StatelessWidget {
   final (Color, Color) cover;
   final String? pictureUrl;
   final int popKey;
-  final VoidCallback onTap;
+
+  /// Null while an upload is running, so the tile cannot be tapped again.
+  final VoidCallback? onTap;
+  final bool uploading;
   final Color card;
 
   @override
@@ -1017,19 +1056,33 @@ class _AvatarTile extends StatelessWidget {
                       children: <Widget>[
                         if (pictureUrl != null)
                           Positioned.fill(
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(24),
-                              child: Image.network(
-                                pictureUrl!,
-                                fit: BoxFit.cover,
-                                errorBuilder: (context, error, stackTrace) =>
-                                    const SizedBox.shrink(),
-                              ),
+                            child: KhatwaImage(
+                              url: pictureUrl!,
+                              fit: BoxFit.cover,
+                              radius: BorderRadius.circular(24),
+                              memCacheWidth: 234,
+                              placeholder: const SizedBox.shrink(),
+                              errorWidget: const SizedBox.shrink(),
                             ),
                           ),
                         if (pictureUrl == null)
                           Center(
                             child: Icon(icon, size: 38, color: Colors.white),
+                          ),
+                        if (uploading)
+                          Positioned.fill(
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: const Color(0x66000000),
+                                borderRadius: BorderRadius.circular(24),
+                              ),
+                              child: const Center(
+                                child: KhatwaSpinner(
+                                  color: Colors.white,
+                                  size: 20,
+                                ),
+                              ),
+                            ),
                           ),
                       ],
                     ),
@@ -1185,7 +1238,9 @@ class _PhotoButton extends StatelessWidget {
   final Color line;
   final Color card;
   final Color ink;
-  final VoidCallback onTap;
+
+  /// Null while a picture upload is running, so the button is dead.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {

@@ -122,7 +122,7 @@ each sub-stage.
 
 | Sub-stage | Complete | The remaining half, in one line |
 |---|---|---|
-| B.1 | ~90% | Create Group's look + invite code, and Admin Settings' supervision |
+| B.1 | ~97% | Login's on-device check (under 10s, the three refusal sentences) — code-real, needs a device |
 | B.2 | ~70% | The member sheet's lifetime points, the nudge "can I today?" server state, and the standalone ranking screen's row data |
 | B.3 | ~75% | The member's own pending join requests + cancel, and the app-admin ban wrappers |
 | B.4 | ~25% | The khatmah archive / heads-up / celebration, the backlog labels, the certificate drawing, and deleting the demo layer |
@@ -134,12 +134,13 @@ closes. This is the whole of what the final pass must finish:
 - [x] Router: the Today red dot read `PlaceholderData.groups…`.
 - [x] Group screen: the header/khatmah ring, the server finish time, another
   member's role, and the local «حظر».
-- [ ] Create Group: the icon/colour/picture are session-only (a `groups` row has
-  no such columns), the picture picker is a no-op, and the success popup never
-  shows the real 6-digit invite code.
-- [ ] Admin Settings: Supervision's delete-group and transfer, the group-picture
-  upload and the member-mode leave are `TODO(provider)` + an effect only; the
-  icon/colour drafts are never saved.
+- [x] Create Group: the look persists, the picture picker uploads for real, and
+  the popup shows the real invite code.
+- [x] Admin Settings: the look saves, delete-group and leave are real, and the
+  transfer has one implementation.
+- [ ] A group with a picture cannot be reverted to icon/colour: `update_group`'s
+  null means "leave unchanged", so `picture_url` cannot be cleared. Needs a
+  clear sentinel in `update_group` (small follow-up).
 - [x] Profile / Settings: sign-out, delete-account and the fake notifications
   toggle.
 - [x] Statistics: a real screen on real data.
@@ -332,21 +333,21 @@ a real device before starting the next.
   > waits on its own button («جارٍ الإنشاء…»), calls the server with the right
   > type and join policy, shows its success popup only after the group exists,
   > and hands the real group (id and invite code) to the caller.
-- [ ] Create Group — the material half:
-  - [x] real `groups` columns for the icon / colour / picture, a write path, and
-    the data-layer plumbing (2026-12-11: `icon_name`, `cover`, `picture_url`;
-    `update_group` takes all three, null meaning unchanged; `uiGroup()` prefers
-    them with the id-hash only as a fallback. Verified live:
-    `supabase/tests/stage_b1_group_identity.sql`, 11 checks. **The screen still
-    has to send them** — that is the next bullet.)
-  - [ ] wire the screen: send the chosen look through `updateGroup` so it
-    survives a restart, and reconcile the two cover palettes — the create screen's
-    `_groupCovers` has 8 entries while the mapper's `_groupGradients` has 5, so
-    covers 5–7 currently clamp to the last gradient and the picker would lie;
-  - [ ] make the picture picker real (it is a no-op: no real caller passes it)
-    or remove it honestly;
-  - [ ] show the generated 6-digit invite code in the success popup (it exists in
-    state but is never displayed).
+- [x] Create Group — the material half (2026-12-11).
+  > **The schema and data layer landed first:** `icon_name`, `cover` and
+  > `picture_url` on `groups`, `update_group` taking all three (null = leave
+  > unchanged), and `uiGroup()` preferring them with the id-hash only as a
+  > fallback. Verified live: `supabase/tests/stage_b1_group_identity.sql`, 11
+  > checks.
+  > **Then the screen:** `MyGroups.create` takes the look and writes it with one
+  > `updateGroup` right after the create (the same shape it already used for
+  > `joinPolicy`), so the choice survives a restart. The two cover palettes are
+  > now one (`kGroupCovers`, the prototype's 8) shared by the picker, the mapper
+  > and the admin screen, so every index the picker offers renders as itself. The
+  > picture picker is real: a gallery pick uploads through the signed ImageKit
+  > path behind a spinner and a dead control, exactly like the Profile avatar. The
+  > success popup shows the server's real 6-digit invite code for the
+  > private-by-code choice.
 - [x] Wire Admin Group Settings — general settings, the feature switches, the
   members, the join requests and the reports.
   > **Done 2026-12-10.** The screen opens with `group_admin_overview` (settings,
@@ -358,17 +359,25 @@ a real device before starting the next.
   > minted by the server; the group screen's report form calls `report_member` for
   > real. The four feature switches write through `set_group_settings` on every
   > flip (one small call, no list refetch).
-- [ ] Admin Settings — the supervision half and the group look, still
-  `TODO(provider)` + an effect only:
-  - [ ] delete group with confirmation (members notified, read pages preserved) —
-    `MyGroups.end` exists and is not called here;
-  - [ ] the Supervision tab's transfer must call the real `transferAdmin` or be
-    removed as a duplicate of the Members tab's working promote;
-  - [ ] the group-picture upload must upload through the signed ImageKit path or
-    be removed; `_hasPhoto` is local today;
-  - [ ] the member-mode leave must call `leave_group` (it only plays an effect);
-  - [ ] the icon/colour drafts must be persisted with the rest of the settings
-    (same migration as Create Group), or removed from the screen.
+- [x] Admin Settings — the supervision half and the group look (2026-12-11).
+  > - **Delete group** calls the real `MyGroups.end` behind the confirm: the row
+  >   goes dead with a spinner, the screen closes only after the server answers,
+  >   and a refusal says one clean sentence. Members-notified and
+  >   read-pages-preserved are the server's behaviour.
+  > - **Transfer** now has one implementation: the Supervision sheet is a picker
+  >   that hands the chosen member to the Members tab's real `transferAdmin`, so
+  >   there is never a second transfer path to drift.
+  > - **The picture upload** is real, through the same signed ImageKit path as
+  >   Create Group, with a spinner and a dead control while it runs.
+  > - **Member-mode leave** calls the real `MyGroups.leave` with the same
+  >   wait-for-the-server pattern.
+  > - **The icon/colour drafts are saved** with the rest of the settings, in the
+  >   one `updateGroup` the General tab already makes.
+  > - **Known limitation:** a group that has a picture cannot be reverted to
+  >   icon/colour from the screen. `update_group`'s null means "leave unchanged",
+  >   so there is no way to clear `picture_url`; rather than ship a remove button
+  >   that silently does nothing, the pickers are hidden while a picture is set.
+  >   The fix is a clear sentinel on `update_group` — tracked as an open item.
 - [x] Wire Group Log bottom sheet: real events (join, leave, removal, name/pages/privacy change, code regeneration, admin transfer, freeze used, streak broken, bidding) with date/time and actor; search, type filter, grouping by day, "load more".
   > **Done 2026-12-10.** The sheet reads `group_log` and nothing else: every event
   > is a trigger that really fired, with the actor's **and** the subject's name

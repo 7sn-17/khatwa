@@ -1654,6 +1654,17 @@
       }
     }
   },
+  "groupCreatedInviteCodeSub": "«{name}» جاهزة — رمز الدعوة {code}",
+  "@groupCreatedInviteCodeSub": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      },
+      "code": {
+        "type": "Object"
+      }
+    }
+  },
   "groupNameExample": "مثال: رفقة الفجر",
   "groupNameEmptyError": "اكتب اسم المجموعة أولاً.",
   "uploadPictureInstead": "رفع صورة بدل الأيقونة",
