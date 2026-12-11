@@ -8,6 +8,7 @@ import 'package:khatwa/core/errors/group_exception.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
+import 'package:khatwa/ui/models/group_look.dart';
 import 'package:khatwa/logic/providers/image_providers.dart';
 import 'package:khatwa/ui/models/ui_mappers.dart';
 import 'package:khatwa/ui/models/ui_models.dart';
@@ -18,43 +19,8 @@ import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The 24 group icons from the HTML prototype (`GROUP_ICONS`),
-/// in the prototype's order. The string name is stored on the
-/// [UiGroup] as [UiGroup.iconName].
-const List<({String name, IconData icon})> _groupIcons =
-    <({String name, IconData icon})>[
-      (name: 'sunrise', icon: LucideIcons.sunrise),
-      (name: 'moon', icon: LucideIcons.moon),
-      (name: 'star', icon: LucideIcons.star),
-      (name: 'flame', icon: LucideIcons.flame),
-      (name: 'book-open', icon: LucideIcons.bookOpen),
-      (name: 'users-round', icon: LucideIcons.usersRound),
-      (name: 'house', icon: LucideIcons.house),
-      (name: 'shield', icon: LucideIcons.shield),
-      (name: 'crown', icon: LucideIcons.crown),
-      (name: 'footprints', icon: LucideIcons.footprints),
-      (name: 'bookmark', icon: LucideIcons.bookmark),
-      (name: 'sun', icon: LucideIcons.sun),
-      (name: 'globe', icon: LucideIcons.globe),
-      (name: 'heart', icon: LucideIcons.heart),
-      (name: 'leaf', icon: LucideIcons.leaf),
-      (name: 'sprout', icon: LucideIcons.sprout),
-      (name: 'waves', icon: LucideIcons.waves),
-      (name: 'mountain', icon: LucideIcons.mountain),
-      (name: 'feather', icon: LucideIcons.feather),
-      (name: 'gem', icon: LucideIcons.gem),
-      (name: 'compass', icon: LucideIcons.compass),
-      (name: 'sparkles', icon: LucideIcons.sparkles),
-      (name: 'flower', icon: LucideIcons.flower),
-      (name: 'bird', icon: LucideIcons.bird),
-    ];
-
-IconData _iconForName(String name) {
-  for (final entry in _groupIcons) {
-    if (entry.name == name) return entry.icon;
-  }
-  return LucideIcons.users;
-}
+// The icon vocabulary and the cover palette live in
+// `lib/ui/models/group_look.dart` (see GroupLook).
 
 /// Privacy choices on the Create Group screen, matching the
 /// prototype's three always-visible options.
@@ -190,7 +156,7 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
   _PrivacyOption _selectedPrivacy(AppLocalizations l10n) =>
       _privacyOptions(l10n).firstWhere((o) => o.choice == _privacy);
 
-  (Color, Color) get _cover => kGroupCovers[_coverIndex];
+  (Color, Color) get _cover => GroupLook.covers[_coverIndex];
 
   @override
   void dispose() {
@@ -432,7 +398,7 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
                         }
                       },
                       nameLabel: l10n.groupName,
-                      icon: _iconForName(_iconName),
+                      icon: GroupLook.iconFor(_iconName),
                       cover: _cover,
                       pictureUrl: _pictureUrl,
                       avatarPopKey: _avatarPopKey,
@@ -829,7 +795,7 @@ class _IdentityCard extends StatelessWidget {
           GridView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            itemCount: _groupIcons.length,
+            itemCount: GroupLook.icons.length,
             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 6,
               mainAxisSpacing: 9,
@@ -841,7 +807,7 @@ class _IdentityCard extends StatelessWidget {
               mainAxisExtent: 48,
             ),
             itemBuilder: (context, index) {
-              final entry = _groupIcons[index];
+              final entry = GroupLook.icons[index];
               final selected = entry.name == selectedIconName;
               return KhatwaPressScale(
                 pressedScale: 0.9,
@@ -916,10 +882,10 @@ class _IdentityCard extends StatelessWidget {
             spacing: 10,
             runSpacing: 10,
             children: <Widget>[
-              for (int i = 0; i < kGroupCovers.length; i++)
+              for (int i = 0; i < GroupLook.covers.length; i++)
                 _ColorOption(
                   index: i,
-                  gradient: kGroupCovers[i],
+                  gradient: GroupLook.covers[i],
                   selected: i == selectedCoverIndex,
                   card: card,
                   onTap: () => onCoverSelected(i),

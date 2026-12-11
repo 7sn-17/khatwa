@@ -513,22 +513,16 @@ class _GroupAvatar extends StatelessWidget {
   final AdminGroupRow row;
 
   @override
-  Widget build(BuildContext context) {
-    final t = KhatwaTokens.of(context);
-    final picture = row.pictureUrl;
-    return Container(
-      width: 40,
-      height: 40,
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: t.soft,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: picture != null && picture.isNotEmpty
-          ? KhatwaImage(url: picture, fit: BoxFit.cover)
-          : Icon(LucideIcons.usersRound, size: 19, color: t.pri),
-    );
-  }
+  Widget build(BuildContext context) => KhatwaGroupAvatar(
+    // The admin list carries the group's own look, so its tile matches the one
+    // the members see instead of a generic glyph.
+    colors: GroupLook.colorsFor(row.cover, row.id),
+    icon: GroupLook.iconFor(row.iconName ?? ''),
+    pictureUrl: row.pictureUrl,
+    size: 40,
+    radius: 12,
+    iconSize: 19,
+  );
 }
 
 /// The group's admin view: the facts, and the three powers it has.

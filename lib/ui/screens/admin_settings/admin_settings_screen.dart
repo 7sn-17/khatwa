@@ -30,42 +30,8 @@ import 'package:material_ui/material_ui.dart';
 // NOTE ON STRINGS — all UI strings live in lib/l10n/app_ar.arb.
 // ===========================================================================
 
-/// The 24 group icons offered by the prototype (HTML `GROUP_ICONS`),
-/// in the prototype's order.
-const List<({String name, IconData icon})> _groupIcons =
-    <({String name, IconData icon})>[
-      (name: 'sunrise', icon: LucideIcons.sunrise),
-      (name: 'moon', icon: LucideIcons.moon),
-      (name: 'star', icon: LucideIcons.star),
-      (name: 'flame', icon: LucideIcons.flame),
-      (name: 'book-open', icon: LucideIcons.bookOpen),
-      (name: 'users-round', icon: LucideIcons.usersRound),
-      (name: 'house', icon: LucideIcons.house),
-      (name: 'shield', icon: LucideIcons.shield),
-      (name: 'crown', icon: LucideIcons.crown),
-      (name: 'footprints', icon: LucideIcons.footprints),
-      (name: 'bookmark', icon: LucideIcons.bookmark),
-      (name: 'sun', icon: LucideIcons.sun),
-      (name: 'globe', icon: LucideIcons.globe),
-      (name: 'heart', icon: LucideIcons.heart),
-      (name: 'leaf', icon: LucideIcons.leaf),
-      (name: 'sprout', icon: LucideIcons.sprout),
-      (name: 'waves', icon: LucideIcons.waves),
-      (name: 'mountain', icon: LucideIcons.mountain),
-      (name: 'feather', icon: LucideIcons.feather),
-      (name: 'gem', icon: LucideIcons.gem),
-      (name: 'compass', icon: LucideIcons.compass),
-      (name: 'sparkles', icon: LucideIcons.sparkles),
-      (name: 'flower', icon: LucideIcons.flower),
-      (name: 'bird', icon: LucideIcons.bird),
-    ];
-
-IconData _iconForName(String name) {
-  for (final entry in _groupIcons) {
-    if (entry.name == name) return entry.icon;
-  }
-  return LucideIcons.users;
-}
+// The icon vocabulary and the cover palette live in
+// `lib/ui/models/group_look.dart` (see GroupLook).
 
 /// A pending join request (HTML seed data for this group).
 class _JoinRequest {
@@ -199,7 +165,7 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
   final Set<String> _busyIds = <String>{};
 
   static (Color, Color) _coverForGroup(UiGroup group) {
-    for (final cover in kGroupCovers) {
+    for (final cover in GroupLook.covers) {
       if (cover.$1 == group.color && cover.$2 == group.colorEnd) {
         return cover;
       }
@@ -385,7 +351,7 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
     // The draft's cover as the palette index the server stores; a cover that
     // is not in the palette (a group whose gradient came from elsewhere) is
     // left unchanged rather than sent as a bad index.
-    final coverIndex = kGroupCovers.indexOf(_cover);
+    final coverIndex = GroupLook.covers.indexOf(_cover);
     try {
       await ref
           .read(groupRepositoryProvider)
@@ -1612,34 +1578,17 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
                         // 2px translucent white border. The ring is a
                         // foregroundDecoration so it stays visible on top of a
                         // full-bleed picture, not only on the icon.
-                        Container(
-                          width: 60,
-                          height: 60,
-                          clipBehavior: Clip.antiAlias,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(19),
-                            gradient: photoUrl != null
-                                ? null
-                                : LinearGradient(
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                    colors: <Color>[_cover.$1, _cover.$2],
-                                  ),
+                        KhatwaGroupAvatar(
+                          colors: _cover,
+                          icon: GroupLook.iconFor(_iconName),
+                          pictureUrl: photoUrl,
+                          size: 60,
+                          radius: 19,
+                          iconSize: 30,
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.45),
+                            width: 2,
                           ),
-                          foregroundDecoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(19),
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.45),
-                              width: 2,
-                            ),
-                          ),
-                          child: photoUrl != null
-                              ? KhatwaImage(url: photoUrl, fit: BoxFit.cover)
-                              : Icon(
-                                  _iconForName(_iconName),
-                                  size: 30,
-                                  color: Colors.white,
-                                ),
                         ),
                         const SizedBox(width: 13),
                         Expanded(
@@ -1838,34 +1787,14 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
                         return 30 + 17 + 7 + tp.width;
                       }
 
-                      final Widget preview = Container(
-                        width: 52,
-                        height: 52,
-                        clipBehavior: Clip.antiAlias,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(16),
-                          gradient: photoUrl != null
-                              ? null
-                              : LinearGradient(
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                  colors: <Color>[_cover.$1, _cover.$2],
-                                ),
-                        ),
-                        child: _uploadingPicture
-                            ? const Center(
-                                child: KhatwaSpinner(
-                                  color: Colors.white,
-                                  size: 18,
-                                ),
-                              )
-                            : photoUrl != null
-                            ? KhatwaImage(url: photoUrl, fit: BoxFit.cover)
-                            : Icon(
-                                _iconForName(_iconName),
-                                size: 24,
-                                color: Colors.white,
-                              ),
+                      KhatwaGroupAvatar(
+                        colors: _cover,
+                        icon: GroupLook.iconFor(_iconName),
+                        pictureUrl: photoUrl,
+                        size: 52,
+                        radius: 16,
+                        iconSize: 24,
+                        busy: _uploadingPicture,
                       );
                       final Widget info = Expanded(
                         child: Column(
@@ -1974,9 +1903,9 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
                           crossAxisSpacing: 9,
                           mainAxisSpacing: 9,
                         ),
-                    itemCount: _groupIcons.length,
+                    itemCount: GroupLook.icons.length,
                     itemBuilder: (context, index) {
-                      final entry = _groupIcons[index];
+                      final entry = GroupLook.icons[index];
                       final selected = entry.name == _iconName;
                       return _GsIconOption(
                         icon: entry.icon,
@@ -1995,7 +1924,7 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
                     spacing: 10,
                     runSpacing: 10,
                     children: <Widget>[
-                      for (final (Color, Color) cover in kGroupCovers)
+                      for (final (Color, Color) cover in GroupLook.covers)
                         _GsColorOption(
                           cover: cover,
                           selected: cover == _cover,

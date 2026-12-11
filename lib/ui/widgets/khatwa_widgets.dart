@@ -1,8 +1,7 @@
-import 'package:khatwa/core/media/image_urls.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
+import 'package:khatwa/ui/models/group_look.dart';
 import 'package:khatwa/ui/models/ui_models.dart';
-import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:khatwa/ui/widgets/design/khatwa_group_avatar.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Shared building blocks for every Khatwa screen.
@@ -212,7 +211,7 @@ class GroupTile extends StatelessWidget {
   final Color color;
   final Color colorEnd;
 
-  /// The stored icon name (`groupIconFor` turns it into a glyph).
+  /// The stored icon name (`GroupLook.iconFor` turns it into a glyph).
   final String iconName;
 
   /// The uploaded picture, when the read behind this tile carries one.
@@ -229,65 +228,22 @@ class GroupTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    // The same ImageKit cover transform the rest of the app uses, so the photo
-    // is fetched once, cached on disk for a year and drawn at this size.
-    final photo = ImageUrls.cover(pictureUrl);
-    return Container(
-      width: size,
-      height: size,
-      clipBehavior: Clip.antiAlias,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        gradient: photo == null
-            ? LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: <Color>[color, colorEnd],
-              )
-            : null,
-        // The photo sits on the card's own soft tone while it loads, never on
-        // nothing: a tile can never flash a dark square.
-        color: photo == null
-            ? null
-            : (isDark ? KhatwaColors.darkSoft : KhatwaColors.lightSoft),
-        borderRadius: BorderRadius.circular(radius),
-      ),
-      child: photo == null
-          ? Icon(groupIconFor(iconName), size: iconSize, color: Colors.white)
-          : KhatwaImage(
-              url: photo,
-              fit: BoxFit.cover,
-              memCacheWidth: (size * 3).round(),
-              placeholder: const SizedBox.shrink(),
-              errorWidget: const SizedBox.shrink(),
-            ),
+    // Nothing is drawn here: the shared group tile is the only group square in
+    // the app, so this class keeps its name and its call sites and delegates.
+    return KhatwaGroupAvatar(
+      colors: (color, colorEnd),
+      icon: GroupLook.iconFor(iconName),
+      pictureUrl: pictureUrl,
+      size: size,
+      radius: radius,
+      iconSize: iconSize,
     );
   }
 }
 
-/// The Lucide glyph for a group's stored icon name (`groups.icon_name`).
-///
-/// An unknown name falls back to the members glyph rather than to nothing, so
-/// a card always has a picture.
-IconData groupIconFor(String name) {
-  switch (name) {
-    case 'sunrise':
-      return LucideIcons.sunrise;
-    case 'moon':
-      return LucideIcons.moon;
-    case 'heart':
-      return LucideIcons.heart;
-    case 'book':
-      return LucideIcons.bookOpen;
-    case 'house':
-      return LucideIcons.house;
-    case 'users-round':
-      return LucideIcons.usersRound;
-    default:
-      return LucideIcons.users;
-  }
-}
+// The icon vocabulary and the palette live in `lib/ui/models/group_look.dart`,
+// shared with both pickers: they used to be three copies, and the tile's copy
+// understood 6 of the 24 icons the pickers offered.
 
 /// Small stat block used on the Today card (streak / points / etc.).
 class StatBlock extends StatelessWidget {

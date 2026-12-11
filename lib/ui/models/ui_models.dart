@@ -52,7 +52,7 @@ class UiPublicGroup {
   /// Pages the group reads each day.
   final int pagesPerDay;
 
-  /// The icon to draw in the tile (`groupIconFor` turns it into a glyph).
+  /// The icon to draw in the tile (`GroupLook.iconFor` turns it into a glyph).
   final String iconName;
 
   /// The gradient tile's top-left stop.

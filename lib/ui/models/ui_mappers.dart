@@ -9,6 +9,7 @@ library;
 
 import 'package:khatwa/core/models/day_status.dart';
 import 'package:khatwa/core/models/group_role.dart';
+import 'package:khatwa/ui/models/group_look.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/data/models/admin_member.dart';
 import 'package:khatwa/data/models/admin_requests.dart';
@@ -42,43 +43,17 @@ const int _mushafPages = 604;
 /// picker lie). It is also the source of the id-derived fallback, so a group
 /// created before the identity columns existed still looks stable across
 /// launches.
-const List<(Color, Color)> kGroupCovers = <(Color, Color)>[
-  (Color(0xFF12705F), Color(0xFF0A3A33)),
-  (Color(0xFFC08A2E), Color(0xFF8A5E14)),
-  (Color(0xFF2F6FA3), Color(0xFF1D4D78)),
-  (Color(0xFFB5651D), Color(0xFF7A4210)),
-  (Color(0xFF7C5CBF), Color(0xFF4C3480)),
-  (Color(0xFFC0455E), Color(0xFF7E2438)),
-  (Color(0xFF2E8B6E), Color(0xFF14532D)),
-  (Color(0xFF475569), Color(0xFF1E293B)),
-];
-
-/// The icon names a group tile understands. Used as the fallback when a group
-/// has no stored `icon_name`: one is picked from the group id (stable across
-/// launches), so a group created before the identity columns existed keeps the
-/// same look.
-const List<String> _groupIcons = <String>[
-  'users-round',
-  'sunrise',
-  'house',
-  'moon',
-  'heart',
-  'book',
-];
-
-/// The gradient pair for [seed], stable across launches.
+/// The gradient pair for [seed] — a member id — from the one look module.
+///
+/// Seeded through [GroupLook.stableHash] rather than `String.hashCode`: Dart
+/// seeds that per process, so the same member wore a different colour on every
+/// launch.
 (Color, Color) _gradient(String seed) =>
-    kGroupCovers[seed.hashCode % kGroupCovers.length];
+    GroupLook.covers[GroupLook.stableHash(seed) % GroupLook.covers.length];
 
-/// The tile gradient for [group]: its stored `cover` when it has one, clamped
-/// into the palette so a value from a larger future palette can never index
-/// past the end — and the id-derived gradient otherwise, so a group created
-/// before the identity columns existed keeps a stable look.
-(Color, Color) _groupGradient(Group group) {
-  final cover = group.cover;
-  if (cover == null) return _gradient(group.id);
-  return kGroupCovers[cover.clamp(0, kGroupCovers.length - 1)];
-}
+/// The tile gradient for [group], from the one look module.
+(Color, Color) _groupGradient(Group group) =>
+    GroupLook.colorsFor(group.cover, group.id);
 
 /// The group's type and join policy joined back into the design's three chips.
 GroupPrivacy _privacy(Group group) {
@@ -112,13 +87,15 @@ GroupPrivacy _privacy(Group group) {
 /// does it, so the same group looks the same in the discovery list and in the
 /// group screen it opens.
 UiPublicGroup uiPublicGroup(PublicGroup group) {
-  final (color, colorEnd) = _gradient(group.id);
+  // The discovery card wears the group's own look, so a public group shows the
+  // colour its owner picked instead of one derived from its id.
+  final (color, colorEnd) = GroupLook.colorsFor(group.cover, group.id);
   return UiPublicGroup(
     id: group.id,
     name: group.name,
     memberCount: group.memberCount,
     pagesPerDay: group.pagesPerDay,
-    iconName: _groupIcons[group.id.hashCode % _groupIcons.length],
+    iconName: GroupLook.iconNameFor(group.iconName, group.id),
     color: color,
     colorEnd: colorEnd,
     isMember: group.isMember,
@@ -173,8 +150,7 @@ UiGroup uiGroup({
     memberCount: memberCount,
     pagesPerDay: group.pagesPerDay,
     privacy: _privacy(group),
-    iconName:
-        group.iconName ?? _groupIcons[group.id.hashCode % _groupIcons.length],
+    iconName: GroupLook.iconNameFor(group.iconName, group.id),
     color: color,
     colorEnd: colorEnd,
     doneCount: doneCount,
