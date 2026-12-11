@@ -87,7 +87,7 @@ with the `forbidden` guard.
 |---|---|---|---|
 | `my_stats(180)` | the Statistics screen opens | ≤ 366 of the caller's own ledger/assignment rows | 1 |
 | `group_day_view` (+`finished_at`, +`nudges_today`) | a group/Today open (already read) | one row per member + one indexed nudge count per row | 1 (unchanged) |
-| `my_join_requests` (B.3, open) | the Groups tab opens | the caller's own pending requests | 1 |
+| `my_join_requests` | the Groups tab opens | the caller's own pending requests | 1 |
 
 No polling, no global Realtime, no new scheduled job, and nothing added to the
 Realtime publication. `group_day_view` costs the same call it did before; the two
@@ -111,13 +111,25 @@ The database was left clean: 2 real accounts, 1 app admin, 0 groups, 0 test
 accounts, 0 audit rows. Every suite deletes what it creates — including the
 app-admin suite, whose cleanup now scopes the insert-only trail by its own groups.
 
+## Also in this pass
+
+- **B.3 closed** — `my_join_requests` / `cancel_join_request` are wrapped and
+  exposed through `myJoinRequestsProvider`; the Groups tab shows a
+  «بانتظار الموافقة» pill from the server row and offers «إلغاء الطلب» from a
+  small waiting sheet (dead button + spinner until the answer). No new screen was
+  invented, because the design has none; `admin_ban_user` / `admin_ban_ip` stay
+  deliberately unwrapped since the app-admin panel shows only member-limit
+  requests, so a wrapper would be dead code.
+- **B.4 backlog labels** — the Today card labels the range «متأخرات» /
+  «وِرد اليوم» / «متقدّم» from the server's own `due_start_page` /
+  `due_end_page` and the group's live page. No migration was needed:
+  `my_today_assignment` is `setof daily_assignments`, so Phase 6b's two columns
+  already travelled; only the app had to read them.
+
 ## Still open (honest)
 
-- **B.3** — the member's own pending join request and its cancel
-  (`my_join_requests` / `cancel_join_request` have no Dart wrapper or UI yet).
 - **B.4** — the khatmah archive list UI, the 10-pages-left heads-up, the
-  completion celebration, the backlog labels (`due_start_page` / `due_end_page`
-  are not mapped in Dart), and the certificate drawing.
+  completion celebration, and the certificate drawing.
 - **A group picture cannot be cleared** — `update_group`'s null means "leave
   unchanged", so `picture_url` has no clear sentinel; the pickers are hidden while
   a picture is set rather than offering a button that does nothing.

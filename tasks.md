@@ -132,8 +132,8 @@ each sub-stage.
 |---|---|---|
 | B.1 | ~97% | Login's on-device check (under 10s, the three refusal sentences) — code-real, needs a device |
 | B.2 | 100% | — |
-| B.3 | ~85% | The member's own pending join request + cancel (the app-admin ban wrappers stay deliberately unwrapped — no UI surface) |
-| B.4 | ~30% | The khatmah archive / heads-up / celebration, the backlog labels, and the certificate drawing |
+| B.3 | 100% | — |
+| B.4 | ~45% | The khatmah archive / heads-up / celebration, and the certificate drawing |
 
 Exact remaining items — the same work as the boxes below, ticked as it
 closes. This is the whole of what the final pass must finish:
@@ -168,11 +168,14 @@ closes. This is the whole of what the final pass must finish:
   > assigned `startPage`, or keeps the existing «لا ورد بعد» note when there is no
   > group, no wird, or nothing cached offline.
 - [x] B.2: the member sheet's lifetime points (`—` when unknown), the nudge `can I today` server state, and the standalone ranking screen's row data.
-- [ ] B.3: `cancel_join_request` and `my_join_requests` have no wrapper or UI;
-  `admin_ban_user` and `admin_ban_ip` have no wrapper.
+- [x] B.3: the member's own pending request + cancel, wired on the Groups tab.
+- [x] B.3: `admin_ban_user` / `admin_ban_ip` stay **deliberately unwrapped** —
+  the app-admin panel shows only member-limit requests by decision, so a wrapper
+  would be dead code. The RPCs exist server-side and are covered by the
+  security suite; wrapping them belongs to a future admin tool.
+- [x] B.4: the daily backlog labels («متأخرات» / «وِرد اليوم» / «متقدّم»).
 - [ ] B.4: the khatmah archive UI, the 10-pages-left heads-up, the completion
-  celebration, the backlog labels (`due_start_page` / `due_end_page` are not
-  mapped in Dart), and the certificate drawing.
+  celebration, and the certificate drawing.
 - [x] The demo layer: both files deleted, with zero references left.
 
 **Order inside this stage matters:** core first (B.1), then bidding/points (B.2), then public groups/reports/bans (B.3), then khatmah/backlog (B.4). The demo
@@ -587,8 +590,10 @@ a real device before starting the next.
   > All wrapped in `GroupRepository` / `AppAdminRepository` with their providers
   > (a few are called straight off the repository provider by their screen, which
   > is the same layer).
-- [ ] B.3 wrappers still missing: `cancel_join_request`, `my_join_requests` (the
-  member's own pending requests), `admin_ban_user`, `admin_ban_ip`.
+- [x] B.3 wrappers: `cancel_join_request` and `my_join_requests` are in.
+  `admin_ban_user` / `admin_ban_ip` stay **deliberately unwrapped**: the
+  app-admin panel shows only member-limit requests (a decision, not an omission),
+  so a Dart wrapper would be dead code with no caller.
 - [x] Wire public-groups discovery: real cards with member counts, full flag,
   is-member flag, join button; public/private conversion works without members
   leaving.
@@ -605,9 +610,16 @@ a real device before starting the next.
   > state is shown by both join paths when the server answers
   > `{ok, pending}`, and the server carries the «how long ago» (`minutes_ago` /
   > `day_offset`) that the list shows.
-- [ ] Join approval — the requester's own view: a member must see their own
-  pending requests and be able to cancel one (`my_join_requests` +
-  `cancel_join_request` wrappers + UI).
+- [x] Join approval — the requester's own view (2026-12-11).
+  > `my_join_requests` and `cancel_join_request` are wrapped
+  > (`fetchMyJoinRequests` / `cancelJoinRequest`) and exposed through
+  > `myJoinRequestsProvider`. The design has no "my requests" screen, so nothing
+  > was invented: the Groups tab's card carries a «بانتظار الموافقة» pill for a
+  > group the caller is waiting on (from the server row, not a local flag), and
+  > tapping it opens a small waiting sheet whose «إلغاء الطلب» calls the server
+  > with the button dead and a spinner («جارٍ الإلغاء…») until it answers, then
+  > re-reads. The join-by-code waiting state offers the same. One small read on
+  > the tab, never one per card.
 - [x] Wire reporting: report form (reason dropdown with 9 reasons + "أخرى" last, details optional except for "أخرى", no name field), one report per person per day; the group admin reviews and acts (kick vs ban — a banned member cannot return with the same code or from the public list). **No escalation:** a report stays inside its group.
 - [x] Wire the Supervision tab: reports list, join requests, member management.
 
@@ -631,10 +643,14 @@ a real device before starting the next.
   - [ ] the 10-pages-left heads-up (real signal, real display);
   - [ ] the completion celebration (as designed, not invented);
   - [ ] end group wired to `end_group` (the admin delete-group action, above).
-- [ ] Wire the daily backlog labels (`due_start_page` / `due_end_page`): map the
-  two columns into `DailyAssignment` and show «متأخرات» / «وِرد اليوم» / «متقدّم»
-  from the server, with owed pages earning no points. No local computation that
-  can drift from the server.
+- [x] Wire the daily backlog labels (2026-12-11).
+  > `due_start_page` / `due_end_page` are mapped into `DailyAssignment` and
+  > carried to the Today card, which labels the range «متأخرات» / «وِرد اليوم» /
+  > «متقدّم» from the server's own due range and the group's live page — never a
+  > client-side page recount. No new call: `my_today_assignment` returns
+  > `setof daily_assignments` (its `select a.*` already carried the two columns
+  > Phase 6b added), so the only change is that the app reads them. Owed pages
+  > still earn no points, which the points ledger already decides.
 - [ ] Build the certificate drawing (its own deliverable, not a "wiring" task):
   - [ ] uses the existing certificate payload (group, khatmah number, Hijri +
     Gregorian date range, pages per day, every reader including members who left);
