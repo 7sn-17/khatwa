@@ -23,8 +23,9 @@ const List<String> kOnboardingAvatarUrls = <String>[
 const List<String> _kAvatarFallbackLetters = <String>['', 'م', 'س', 'ل', 'ي'];
 
 /// Three animated onboarding screens: the daily wird, friends who
-/// encourage you, and the streak. UI only — [onDone] is called by the
-/// last button (the caller marks onboarding as seen and opens login).
+/// encourage you, and the streak. UI only — [onDone] is called by the last
+/// button **and** by «تخطي», which skips the rest of the slides and goes
+/// straight to login (the caller marks onboarding as seen either way).
 /// Light/dark follows the phone's theme.
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key, required this.onDone});
@@ -100,11 +101,10 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   }
 
   void _skip() {
-    _pages.animateToPage(
-      _pageCount - 1,
-      duration: const Duration(milliseconds: 600),
-      curve: Curves.easeOutCubic,
-    );
+    // Skip goes straight to login: the slides are an introduction, and a member
+    // who does not want it should not be pushed through the remaining two. The
+    // caller marks onboarding as seen, so the router never returns here.
+    widget.onDone();
   }
 
   @override
@@ -491,15 +491,16 @@ class _WirdSlide extends StatelessWidget {
                   ),
                 ),
                 SizedBox(height: 14.h),
-                // 41 and 45 are deliberately in this order: the product
-                // owner asked the two numbers to trade places (each keeps
-                // its own count-up range; the arrow stays between them).
+                // The range reads right-to-left like the rest of the app: in
+                // RTL the first child sits rightmost, so `from` (41) leads, the
+                // arrow points left toward `to` (45), and the day reads
+                // «41 ← 45» — start, then end — never backwards.
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.baseline,
                   textBaseline: TextBaseline.alphabetic,
                   children: <Widget>[
                     Text(
-                      '$to',
+                      '$from',
                       style: TextStyle(
                         fontFamily: AppTheme.fontFamily,
                         fontSize: 50.sp,
@@ -519,7 +520,7 @@ class _WirdSlide extends StatelessWidget {
                     ),
                     SizedBox(width: 10.w),
                     Text(
-                      '$from',
+                      '$to',
                       style: TextStyle(
                         fontFamily: AppTheme.fontFamily,
                         fontSize: 50.sp,

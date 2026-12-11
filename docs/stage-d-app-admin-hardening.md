@@ -30,6 +30,35 @@ carry it (out of 38 profiles). The account is never created by us — if it had 
 existed, the step would have stopped and asked for a first sign-in. The path is
 documented in `docs/SETUP.md` §10, with the service-role key never in the repo.
 
+## 1b. The app admin's written warning, and «عرض الملف»
+
+The panel could ban a phone+IP but had no way to *tell* a user anything, so a
+later pass added the other half of a moderation decision: a written warning to
+**one** user, plus a read-only look at that user's row.
+
+- **«عرض الملف»** opens a sheet built from the row the list already has — photo,
+  name, email, groups, pages read, join date (Damascus), and the app-admin/banned
+  badges. Nothing is fetched: the profile is the card's own facts, so opening it
+  costs zero calls.
+- **«إرسال تحذير»** opens a one-field sheet. The sheet owns the write, so while
+  the server answers the field and button are dead and the button shows
+  `KhatwaSpinner` with «جارٍ الإرسال…»; a refusal re-enables both and says one
+  clean sentence **in place**, keeping the text the admin wrote.
+- The server side is `admin_warn_user(member, body)` (migration
+  `*_batch_3_4_app_admin_warning.sql`): the `forbidden` guard is its first
+  statement, it refuses the admin themselves (`cannot_warn_self`) and another app
+  admin (`cannot_warn_app_admin`), sanitises the body (1–300 chars, control
+  characters and whitespace runs collapsed), writes the insert-only `warnings`
+  row — with `group_id` now **nullable**, because an app-admin warning belongs to
+  no group — appends one `app_admin_actions` row (`warning_sent`), and queues one
+  `app_warning` notification. Neither an app-admin ban nor a warning is ever
+  offered against another app admin: the control is not drawn, and the server
+  refuses it anyway.
+- **Delivery**: `app_warning` is a kind no switch owns
+  (`notification_pref_kind` → `null`), so it is always delivered — a warning is
+  not the member's to silence, exactly like a group warning. `send-notifications`
+  renders «تحذير من إدارة خطوة» + the admin's own words, verbatim.
+
 ## 2. The audit, item by item
 
 | Check | Finding | Action |

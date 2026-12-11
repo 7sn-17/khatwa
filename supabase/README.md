@@ -311,6 +311,26 @@ that does not exist (the row field is `row.attempts`), so the retry branch could
 never see the attempt count. It is corrected in the repo; **redeploy it** — until
 then the live function's retry guard stays as it was.
 
+A second migration in the same batch, `*_batch_3_4_app_admin_warning.sql`, adds
+the app admin's **written warning** to one user — the panel could ban but not
+speak:
+
+- `warnings.group_id` becomes **nullable**: an app-admin warning belongs to no
+  group, and every group read filters on `group_id`, so a null only ever means
+  "the platform told this member something".
+- `admin_warn_user(p_member, p_body)` joins the app-admin surface: the `forbidden`
+  guard first, then `cannot_warn_self` / `cannot_warn_app_admin` / `user_not_found`
+  and the body rules (`body_required`, `body_too_long`, sanitised to 1–300
+  characters). It writes one insert-only `warnings` row, appends one
+  `app_admin_actions` row (`warning_sent`) and queues one `app_warning`
+  notification (`send-notifications` renders «تحذير من إدارة خطوة» + the admin's
+  words, verbatim). `notification_pref_kind`
+  maps `app_warning` to `null`, so no switch owns it and it is always delivered.
+- Both check constraints widened: `notifications_log_type_check` accepts
+  `app_warning`, `app_admin_actions_action_check` accepts `warning_sent`.
+- Verified live by `supabase/tests/batch_3_4_app_admin_warning.sql` (see the
+  suite table).
+
 ## Stage D.3 — the push tiers, the balanced formula, and the global board
 
 Migration `*_stage_d3_tiers_ranking_global.sql`, applied and proven live
@@ -1167,6 +1187,8 @@ in a production database.
 | `tests/stage_c_friend_finished_cap.sql` | the cap: all five finishers announced, exactly the first three pushed, the fourth and fifth in-app only, a finisher still reaching every other member, and an untouched kind still pushed |
 | `tests/stage_c_weekly_summary_achievements.sql` | one summary for the member in two groups with the week's real totals, the muted member and the unreadable week silent, a second run queueing nothing; and for the milestones, 7 announced, 30 announced once across two groups, 6 silent, muted silent, pushed, announced once ever |
 | `tests/stage_b1_group_identity.sql` | a group's look: null before it is set, an admin's `update_group` writing icon/cover, a later call leaving them alone (null means unchanged), a non-admin refused, the constraints, and `anon` unable to execute `update_group` |
+| `tests/batch_3_4_server_fixes.sql` | bidding after the wird: `place_bid` accepting a bid once the day's portion is finished (and still refusing someone else's assignment), `complete_bid` keeping `finish_wird_first`, `can_nudge` true by default then false once the member mutes encouragement, the wird enqueue skipping a finished member and keeping the other, a late 09:00 catch-up queueing nothing for a finisher, and a stale wird row marked skipped |
+| `tests/batch_3_4_app_admin_warning.sql` | the app admin's written warning: a non-admin refused (`forbidden`), the admin unable to warn themselves or another app admin, an empty body refused, the warning stored sanitised with **no group**, the `warning_sent` trail row, exactly one `app_warning` reaching that member with the verbatim text, and no switch owning the kind |
 
 The scripts are self-cleaning: they create throwaway users/groups, exercise the
 paths, and remove everything they made.

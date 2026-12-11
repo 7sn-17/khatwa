@@ -627,6 +627,61 @@ class AdminCardAction extends StatelessWidget {
   }
 }
 
+/// A 42px square icon button for a card’s quieter actions (`عرض الملف`,
+/// `إرسال تحذير`) — the same shape the group-admin roster uses, so the two
+/// admin surfaces read alike. An icon-only control always carries its
+/// [semanticLabel], because nothing else says what it does.
+class AdminIconAction extends StatelessWidget {
+  /// Creates the button.
+  const AdminIconAction({
+    required this.icon,
+    required this.semanticLabel,
+    required this.onPressed,
+    this.background,
+    this.foreground,
+    super.key,
+  });
+
+  /// The glyph.
+  final IconData icon;
+
+  /// What the icon does, for a screen reader.
+  final String semanticLabel;
+
+  /// The action; null disables it.
+  final VoidCallback? onPressed;
+
+  /// The tile colour (defaults to the soft surface) and its icon colour
+  /// (defaults to the primary emerald).
+  final Color? background;
+  final Color? foreground;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = KhatwaTokens.of(context);
+    return KhatwaPressScale(
+      pressedScale: 0.9,
+      child: SizedBox(
+        width: 42,
+        height: 42,
+        child: Material(
+          color: background ?? t.soft,
+          borderRadius: BorderRadius.circular(13),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onPressed,
+            child: Semantics(
+              label: semanticLabel,
+              button: true,
+              child: Icon(icon, size: 19, color: foreground ?? t.pri),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// The head of a dashboard sheet: a title and a round close button.
 class AdminSheetHeader extends StatelessWidget {
   /// Creates the header.

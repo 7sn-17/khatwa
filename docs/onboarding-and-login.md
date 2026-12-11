@@ -192,8 +192,10 @@ to be read back from CI, and every one of these was simpler than the guess.
 ## A device still has to prove
 
 1. A fresh install opens the onboarding screens; a reload does not.
-2. «تخطّي» jumps to the last slide; «التالي» walks the three; «ابدأ رحلتك» and
-   «تخطّي» both reach login.
+2. «تخطّي» goes **straight to login** from any slide (it no longer walks to the
+   last one); «التالي» walks the three; «ابدأ رحلتك» also reaches login. The
+   wird slide's range reads «41 ← 45» in RTL — start on the right, end on the
+   left, never reversed.
 3. Google sign-in lands on the app (Today) in under 10 seconds, and the button
    shows its spinner while it waits.
 4. A cancelled picker shows nothing; a real failure shows one sentence.

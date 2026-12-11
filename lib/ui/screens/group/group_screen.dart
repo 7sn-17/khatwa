@@ -29,6 +29,7 @@ import 'package:khatwa/ui/screens/wird/wird_screen.dart'
     show showKhatwaBidSheet, showKhatwaFreezeSheet;
 import 'package:khatwa/ui/widgets/design/encourage_heart.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_celebration.dart';
+import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
 import 'package:khatwa/ui/widgets/design/points_message.dart';
 import 'package:khatwa/ui/widgets/hero_arc.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
@@ -1049,18 +1050,11 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
                   children: <Widget>[
                     _GrabHandle(),
                     const SizedBox(height: 12),
-                    CircleAvatar(
-                      radius: 31,
+                    KhatwaAvatar(
+                      name: member.name,
                       backgroundColor: member.color,
-                      child: Text(
-                        member.name.characters.first,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 27,
-                          fontWeight: FontWeight.w700,
-                          fontFamily: AppTheme.fontFamily,
-                        ),
-                      ),
+                      imageUrl: member.avatarUrl,
+                      size: 62,
                     ),
                     const SizedBox(height: 8),
                     Text(
@@ -1821,18 +1815,11 @@ class _ReportFormSheetState extends State<_ReportFormSheet> {
                 const SizedBox(height: 14),
                 Row(
                   children: <Widget>[
-                    CircleAvatar(
-                      radius: 24,
+                    KhatwaAvatar(
+                      name: widget.member.name,
                       backgroundColor: widget.member.color,
-                      child: Text(
-                        widget.member.name.characters.first,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 21,
-                          fontWeight: FontWeight.w700,
-                          fontFamily: AppTheme.fontFamily,
-                        ),
-                      ),
+                      imageUrl: widget.member.avatarUrl,
+                      size: 48,
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -3549,18 +3536,11 @@ class _BidderRow extends StatelessWidget {
                 ),
         ),
         const SizedBox(width: 11),
-        CircleAvatar(
-          radius: 18,
+        KhatwaAvatar(
+          name: member.name,
           backgroundColor: member.color,
-          child: Text(
-            member.name.characters.first,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              fontFamily: AppTheme.fontFamily,
-            ),
-          ),
+          imageUrl: member.avatarUrl,
+          size: 36,
         ),
         const SizedBox(width: 11),
         Expanded(
@@ -4491,18 +4471,11 @@ class _MemberRow extends StatelessWidget {
                     Stack(
                       clipBehavior: Clip.none,
                       children: <Widget>[
-                        CircleAvatar(
-                          radius: 22,
+                        KhatwaAvatar(
+                          name: member.name,
                           backgroundColor: member.color,
-                          child: Text(
-                            member.name.characters.first,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 19,
-                              fontWeight: FontWeight.w700,
-                              fontFamily: AppTheme.fontFamily,
-                            ),
-                          ),
+                          imageUrl: member.avatarUrl,
+                          size: 44,
                         ),
                         Positioned(
                           bottom: -2,
@@ -4769,18 +4742,11 @@ class _ReadOnlyProfileSheet extends ConsumerWidget {
             children: <Widget>[
               _GrabHandle(),
               const SizedBox(height: 12),
-              CircleAvatar(
-                radius: 31,
+              KhatwaAvatar(
+                name: member.name,
                 backgroundColor: member.color,
-                child: Text(
-                  member.name.characters.first,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 27,
-                    fontWeight: FontWeight.w700,
-                    fontFamily: AppTheme.fontFamily,
-                  ),
-                ),
+                imageUrl: member.avatarUrl,
+                size: 62,
               ),
               const SizedBox(height: 8),
               Text(
@@ -5096,29 +5062,22 @@ class _GroupRankRow extends StatelessWidget {
         ? (isDark ? const Color(0xFF6B4E24) : const Color(0xFFE3B77E))
         : line;
     final Widget avatar = Container(
-      width: avatarSize,
-      height: avatarSize,
       decoration: BoxDecoration(
-        color: member.color,
         shape: BoxShape.circle,
-        border: Border.all(
-          color: entry.rank == 1 ? _gold2 : cardColor,
-          width: entry.rank == 1 ? 2.5 : 2,
-        ),
         boxShadow: entry.rank == 1
             ? null
             : <BoxShadow>[
                 BoxShadow(color: avatarRing, blurRadius: 0, spreadRadius: 1.5),
               ],
       ),
-      alignment: Alignment.center,
-      child: Text(
-        member.name.characters.first,
-        style: TextStyle(
-          color: Colors.white,
-          fontSize: entry.rank == 1 ? 23 : 19,
-          fontWeight: FontWeight.w700,
-          fontFamily: AppTheme.fontFamily,
+      child: KhatwaAvatar(
+        name: member.name,
+        backgroundColor: member.color,
+        imageUrl: member.avatarUrl,
+        size: avatarSize,
+        border: Border.all(
+          color: entry.rank == 1 ? _gold2 : cardColor,
+          width: entry.rank == 1 ? 2.5 : 2,
         ),
       ),
     );

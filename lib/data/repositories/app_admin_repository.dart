@@ -113,6 +113,14 @@ class AppAdminRepository {
     await _rpc('admin_unban_phone_ip', <String, Object?>{'p_user': userId});
   }
 
+  /// Sends one warning to one user: the admin's own words, and nothing else.
+  Future<void> warnUser(String userId, String body) async {
+    await _rpc('admin_warn_user', <String, Object?>{
+      'p_member': userId,
+      'p_body': body,
+    });
+  }
+
   /// Sends one message to every existing user, on the chosen channel only.
   Future<void> broadcast({
     required AdminChannel channel,
@@ -184,6 +192,8 @@ class AppAdminRepository {
     ('user_not_found', GroupError.userNotFound),
     ('cannot_ban_self', GroupError.cannotBanSelf),
     ('cannot_ban_app_admin', GroupError.cannotBanAppAdmin),
+    ('cannot_warn_self', GroupError.cannotWarnSelf),
+    ('cannot_warn_app_admin', GroupError.cannotWarnAppAdmin),
     ('invalid_channel', GroupError.invalidChannel),
     ('title_required', GroupError.titleRequired),
     ('title_too_long', GroupError.textTooLong),

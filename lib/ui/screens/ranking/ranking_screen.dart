@@ -10,6 +10,7 @@ import 'package:khatwa/logic/providers/points_provider.dart';
 import 'package:khatwa/logic/providers/selected_group_provider.dart';
 import 'package:khatwa/ui/models/ui_mappers.dart';
 import 'package:khatwa/ui/models/ui_models.dart';
+import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
@@ -275,6 +276,7 @@ class _RankingScreenState extends ConsumerState<RankingScreen> {
                     onTap: (row) => _openProfile(
                       userId: row.userId,
                       name: row.displayName,
+                      avatarUrl: row.avatarUrl,
                       place: row.place,
                       points: row.points,
                       khatmahs: row.khatmahs,
@@ -366,11 +368,13 @@ class _RankingScreenState extends ConsumerState<RankingScreen> {
     required int place,
     required int points,
     required int khatmahs,
+    String? avatarUrl,
     String? groupId,
   }) => _openRankProfile(
     context,
     userId: userId,
     name: name,
+    avatarUrl: avatarUrl,
     place: place,
     points: points,
     khatmahs: khatmahs,
@@ -382,6 +386,7 @@ class _RankingScreenState extends ConsumerState<RankingScreen> {
   void _openFromEntry(UiRankingEntry entry) => _openProfile(
     userId: entry.member.id,
     name: entry.member.name,
+    avatarUrl: entry.member.avatarUrl,
     place: entry.rank,
     points: entry.points,
     khatmahs: 0,
@@ -775,12 +780,7 @@ class _Pod extends StatelessWidget {
                     width: avatarSize,
                     height: avatarSize,
                     decoration: BoxDecoration(
-                      color: entry.member.color,
                       shape: BoxShape.circle,
-                      border: Border.all(
-                        color: isFirst ? KhatwaColors.gold : cardColor,
-                        width: 3,
-                      ),
                       boxShadow: <BoxShadow>[
                         // HTML `.pod .mava`: box-shadow: var(--shadow)
                         // — just 0 1px 2px, almost flat. No soft glow.
@@ -791,14 +791,14 @@ class _Pod extends StatelessWidget {
                         ),
                       ],
                     ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      entry.member.name.characters.first,
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: isFirst ? 30 : 24,
-                        fontWeight: FontWeight.w700,
-                        fontFamily: AppTheme.fontFamily,
+                    child: KhatwaAvatar(
+                      name: entry.member.name,
+                      backgroundColor: entry.member.color,
+                      imageUrl: entry.member.avatarUrl,
+                      size: avatarSize,
+                      border: Border.all(
+                        color: isFirst ? KhatwaColors.gold : cardColor,
+                        width: 3,
                       ),
                     ),
                   ),
@@ -1011,23 +1011,11 @@ class _RankRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 12),
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: entry.member.color,
-              shape: BoxShape.circle,
-            ),
-            alignment: Alignment.center,
-            child: Text(
-              entry.member.name.characters.first,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 19,
-                fontWeight: FontWeight.w700,
-                fontFamily: AppTheme.fontFamily,
-              ),
-            ),
+          KhatwaAvatar(
+            name: entry.member.name,
+            backgroundColor: entry.member.color,
+            imageUrl: entry.member.avatarUrl,
+            size: 44,
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -1111,26 +1099,14 @@ class _MyRankCard extends StatelessWidget {
       ),
       child: Row(
         children: <Widget>[
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: entry.member.color,
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: Colors.white.withValues(alpha: 0.6),
-                width: 2,
-              ),
-            ),
-            alignment: Alignment.center,
-            child: Text(
-              entry.member.name.characters.first,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 19,
-                fontWeight: FontWeight.w700,
-                fontFamily: AppTheme.fontFamily,
-              ),
+          KhatwaAvatar(
+            name: entry.member.name,
+            backgroundColor: entry.member.color,
+            imageUrl: entry.member.avatarUrl,
+            size: 44,
+            border: Border.all(
+              color: Colors.white.withValues(alpha: 0.6),
+              width: 2,
             ),
           ),
           const SizedBox(width: 12),
@@ -1179,6 +1155,7 @@ void _openRankProfile(
   required int place,
   required int points,
   required int khatmahs,
+  String? avatarUrl,
   String? groupId,
 }) {
   unawaited(
@@ -1190,6 +1167,7 @@ void _openRankProfile(
       builder: (_) => _RankProfileSheet(
         userId: userId,
         name: name,
+        avatarUrl: avatarUrl,
         place: place,
         points: points,
         firstKhatmahs: khatmahs,
@@ -1208,11 +1186,13 @@ class _RankProfileSheet extends ConsumerStatefulWidget {
     required this.place,
     required this.points,
     required this.firstKhatmahs,
+    this.avatarUrl,
     this.groupId,
   });
 
   final String userId;
   final String name;
+  final String? avatarUrl;
   final int place;
   final int points;
   final int firstKhatmahs;
@@ -1270,18 +1250,11 @@ class _RankProfileSheetState extends ConsumerState<_RankProfileSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             const SizedBox(height: 14),
-            CircleAvatar(
-              radius: 28,
+            KhatwaAvatar(
+              name: widget.name,
               backgroundColor: uiMemberColor(widget.userId),
-              child: Text(
-                widget.name.characters.first,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 25,
-                  fontWeight: FontWeight.w700,
-                  fontFamily: AppTheme.fontFamily,
-                ),
-              ),
+              imageUrl: widget.avatarUrl,
+              size: 56,
             ),
             const SizedBox(height: 8),
             Text(
@@ -1450,20 +1423,11 @@ class _GlobalRow extends StatelessWidget {
                 ),
               ),
             ),
-            CircleAvatar(
-              radius: 20,
+            KhatwaAvatar(
+              name: row.displayName,
               backgroundColor: uiMemberColor(row.userId),
-              child: Text(
-                row.displayName.isEmpty
-                    ? '؟'
-                    : row.displayName.characters.first,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  fontFamily: AppTheme.fontFamily,
-                ),
-              ),
+              imageUrl: row.avatarUrl,
+              size: 40,
             ),
             const SizedBox(width: 11),
             Expanded(

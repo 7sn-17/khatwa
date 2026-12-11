@@ -2,9 +2,11 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:intl/intl.dart';
 import 'package:khatwa/core/errors/group_exception.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
+import 'package:khatwa/core/time/damascus_time.dart';
 import 'package:khatwa/data/models/admin_dashboard.dart';
 import 'package:khatwa/data/models/admin_limit_request.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
@@ -13,7 +15,9 @@ import 'package:khatwa/logic/providers/auth_provider.dart';
 import 'package:khatwa/ui/models/group_look.dart';
 import 'package:khatwa/ui/screens/app_admin/admin_widgets.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_group_avatar.dart';
+import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
+import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -21,6 +25,10 @@ import 'package:material_ui/material_ui.dart';
 /// The member ceiling the server allows (groups_max_members_check), so the
 /// dashboard's stepper and the column agree by construction.
 const int kMaxGroupMembers = 300;
+
+/// The ink on the emerald primary button in dark mode (the light emerald is
+/// bright, so white would sit at ~2:1); light mode uses plain white.
+const Color _darkOnPri = Color(0xFF07332B);
 
 /// The dashboard's five sections.
 ///
@@ -39,6 +47,8 @@ String adminErrorText(AppLocalizations l10n, GroupError error) =>
       GroupError.userNotFound => l10n.adminDashUserGone,
       GroupError.cannotBanSelf => l10n.adminDashCannotBanSelf,
       GroupError.cannotBanAppAdmin => l10n.adminDashCannotBanAppAdmin,
+      GroupError.cannotWarnSelf => l10n.adminDashWarnSelf,
+      GroupError.cannotWarnAppAdmin => l10n.adminDashWarnAppAdmin,
       GroupError.reasonRequired => l10n.appAdminErrorReason,
       GroupError.requestNotPending => l10n.adminDashDecidedStale,
       GroupError.requestNotFound => l10n.appAdminErrorNotFound,
@@ -1034,6 +1044,37 @@ class _AdminUsersSectionState extends ConsumerState<AdminUsersSection> {
     );
   }
 
+  /// Opens the read-only profile sheet: the card's own facts, nothing invented
+  /// and nothing fetched again.
+  Future<void> _viewProfile(AdminUserRow user) => showAdminSheet<void>(
+    context,
+    title: AppLocalizations.of(context).adminDashProfileTitle(user.displayName),
+    child: _UserProfileSheet(user: user),
+  );
+
+  /// Warns this user with a text the app admin writes.
+  ///
+  /// The sheet owns the write so it can keep the text and say one clean
+  /// sentence when the server refuses; on success the card itself does not
+  /// change, so nothing is refetched.
+  Future<void> _warn(AdminUserRow user) async {
+    final l10n = AppLocalizations.of(context);
+    final sent = await showKhatwaModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      ),
+      builder: (_) => _WarnUserSheet(user: user),
+    );
+    if (sent != true || !mounted) return;
+    KhatwaToast.show(
+      context,
+      title: l10n.adminDashWarnSent,
+      type: ToastType.success,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -1102,6 +1143,10 @@ class _AdminUsersSectionState extends ConsumerState<AdminUsersSection> {
                       isMe: user.id == myId,
                       busy: _busyId == user.id,
                       onToggleBan: () => _toggleBan(user),
+                      onViewProfile: () => _viewProfile(user),
+                      onWarn: user.id == myId || user.isAppAdmin
+                          ? null
+                          : () => _warn(user),
                     );
                   },
                 );
@@ -1130,6 +1175,10 @@ class _AdminUsersSectionState extends ConsumerState<AdminUsersSection> {
                     busy: _busyId == user.id,
                     compact: true,
                     onToggleBan: () => _toggleBan(user),
+                    onViewProfile: () => _viewProfile(user),
+                    onWarn: user.id == myId || user.isAppAdmin
+                        ? null
+                        : () => _warn(user),
                   );
                 },
               );
@@ -1147,6 +1196,8 @@ class _UserCard extends StatelessWidget {
     required this.isMe,
     required this.busy,
     required this.onToggleBan,
+    this.onViewProfile,
+    this.onWarn,
     this.compact = false,
   });
 
@@ -1154,6 +1205,15 @@ class _UserCard extends StatelessWidget {
   final bool isMe;
   final bool busy;
   final VoidCallback onToggleBan;
+
+  /// Opens the read-only profile of this user. Null never happens (every row
+  /// can be viewed), but the parameter is optional so the card stays usable
+  /// without a handler in a preview or a test.
+  final VoidCallback? onViewProfile;
+
+  /// Warns this user. Null for the caller and for another app admin: the server
+  /// refuses both, so the control is not drawn either.
+  final VoidCallback? onWarn;
   final bool compact;
 
   @override
@@ -1175,20 +1235,12 @@ class _UserCard extends StatelessWidget {
         children: <Widget>[
           Row(
             children: <Widget>[
-              CircleAvatar(
-                radius: 19,
+              KhatwaAvatar(
+                name: user.displayName,
                 backgroundColor: t.soft,
-                child: Text(
-                  user.displayName.isEmpty
-                      ? '؟'
-                      : user.displayName.characters.first,
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: t.pri,
-                  ),
-                ),
+                foregroundColor: t.pri,
+                imageUrl: user.avatarUrl,
+                size: 38,
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -1222,6 +1274,25 @@ class _UserCard extends StatelessWidget {
                   ],
                 ),
               ),
+              if (onViewProfile != null)
+                AdminIconAction(
+                  icon: LucideIcons.user,
+                  semanticLabel: l10n.adminDashViewProfile,
+                  onPressed: onViewProfile,
+                ),
+              if (onWarn != null) ...<Widget>[
+                const SizedBox(width: 8),
+                // The warning writes a personal message to one member, so it
+                // wears the gold "attention" pair the supervisor pill uses —
+                // never the destructive red.
+                AdminIconAction(
+                  icon: LucideIcons.shield,
+                  semanticLabel: l10n.adminDashSendWarning,
+                  onPressed: onWarn,
+                  background: t.goldSoft,
+                  foreground: t.goldText,
+                ),
+              ],
             ],
           ),
           const SizedBox(height: 9),
@@ -2237,6 +2308,277 @@ class _PushPreview extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// «عرض الملف» — a read-only look at one user, built from the row the dashboard
+/// already has. Nothing is fetched and nothing is invented: the card's own
+/// facts are the profile.
+class _UserProfileSheet extends StatelessWidget {
+  const _UserProfileSheet({required this.user});
+
+  final AdminUserRow user;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final t = KhatwaTokens.of(context);
+    // The join date is a Damascus fact, like every other date in the app.
+    final joined = DateFormat.yMMMMd('ar')
+        .format(DamascusTime.wall(user.createdAt));
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Center(
+          child: KhatwaAvatar(
+            name: user.displayName,
+            backgroundColor: t.soft,
+            foregroundColor: t.pri,
+            imageUrl: user.avatarUrl,
+            size: 78,
+          ),
+        ),
+        const SizedBox(height: 12),
+        Text(
+          user.displayName,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontFamily: AppTheme.fontFamily,
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
+            color: t.ink,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          user.email != null && user.email!.isNotEmpty
+              ? user.email!
+              : l10n.adminDashProfileNoEmail,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontFamily: AppTheme.fontFamily,
+            fontSize: 12.5,
+            color: t.muted,
+          ),
+        ),
+        if (user.isAppAdmin || user.isBanned) ...<Widget>[
+          const SizedBox(height: 10),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 6,
+            runSpacing: 6,
+            children: <Widget>[
+              if (user.isAppAdmin)
+                AdminBadge(
+                  label: l10n.adminDashAppAdminBadge,
+                  tone: AdminBadgeTone.gold,
+                ),
+              if (user.isBanned)
+                AdminBadge(
+                  label: l10n.adminDashBannedBadge,
+                  tone: AdminBadgeTone.danger,
+                ),
+            ],
+          ),
+        ],
+        const SizedBox(height: 14),
+        AdminFactRow(
+          label: l10n.adminDashProfileGroups,
+          value: '${user.groupsCount}',
+        ),
+        AdminFactRow(
+          label: l10n.adminDashProfilePages,
+          value: '${user.pagesRead}',
+        ),
+        AdminFactRow(label: l10n.adminDashProfileJoined, value: joined),
+      ],
+    );
+  }
+}
+
+/// «إرسال تحذير» — one field, sent to this one user.
+///
+/// The sheet owns the write: while the server answers, the field and the button
+/// are dead and the button shows the spinner with its own wording. A refusal
+/// re-enables both and says one clean sentence in place, keeping the text the
+/// admin wrote.
+class _WarnUserSheet extends ConsumerStatefulWidget {
+  const _WarnUserSheet({required this.user});
+
+  final AdminUserRow user;
+
+  @override
+  ConsumerState<_WarnUserSheet> createState() => _WarnUserSheetState();
+}
+
+class _WarnUserSheetState extends ConsumerState<_WarnUserSheet> {
+  final TextEditingController _body = TextEditingController();
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _body.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _body.dispose();
+    super.dispose();
+  }
+
+  bool get _canSend => !_busy && _body.text.trim().isNotEmpty;
+
+  Future<void> _send() async {
+    if (!_canSend) return;
+    final l10n = AppLocalizations.of(context);
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await ref
+          .read(appAdminRepositoryProvider)
+          .warnUser(widget.user.id, _body.text.trim());
+    } on GroupException catch (error) {
+      if (!mounted) return;
+      // The text stays: a refusal never costs the admin what they wrote.
+      setState(() {
+        _busy = false;
+        _error = adminErrorText(l10n, error.error);
+      });
+      return;
+    } on Object {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = l10n.errorGeneric;
+      });
+      return;
+    }
+    if (!mounted) return;
+    Navigator.of(context).pop(true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final t = KhatwaTokens.of(context);
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.only(
+          left: 20,
+          right: 20,
+          top: 8,
+          bottom: 20 + MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Icon(LucideIcons.shield, size: 26, color: t.goldText),
+            const SizedBox(height: 10),
+            Text(
+              l10n.adminDashWarnTitle(widget.user.displayName),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: AppTheme.fontFamily,
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: t.ink,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              l10n.adminDashWarnHint,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: AppTheme.fontFamily,
+                fontSize: 12.5,
+                height: 1.8,
+                color: t.muted,
+              ),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: _body,
+              maxLines: 4,
+              maxLength: 300,
+              enabled: !_busy,
+              textInputAction: TextInputAction.newline,
+              style: TextStyle(
+                fontFamily: AppTheme.fontFamily,
+                fontSize: 14,
+                color: t.ink,
+              ),
+              decoration: InputDecoration(
+                labelText: l10n.adminDashWarnLabel,
+                counterText: '',
+                border: const OutlineInputBorder(),
+              ),
+            ),
+            if (_error != null) ...<Widget>[
+              const SizedBox(height: 8),
+              Text(
+                _error!,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontFamily: AppTheme.fontFamily,
+                  fontSize: 12.5,
+                  height: 1.7,
+                  fontWeight: FontWeight.w700,
+                  color: t.danger,
+                ),
+              ),
+            ],
+            const SizedBox(height: 14),
+            KhatwaPressScale(
+              child: Material(
+                color: t.pri,
+                borderRadius: BorderRadius.circular(KhatwaRadii.button.r),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: _canSend ? () => unawaited(_send()) : null,
+                  child: SizedBox(
+                    height: 58,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: <Widget>[
+                        if (_busy)
+                          KhatwaSpinner(
+                            size: 18,
+                            color: t.isDark ? _darkOnPri : Colors.white,
+                          )
+                        else
+                          Icon(
+                            LucideIcons.shield,
+                            size: 19,
+                            color: t.isDark ? _darkOnPri : Colors.white,
+                          ),
+                        const SizedBox(width: 7),
+                        Text(
+                          _busy
+                              ? l10n.adminDashWarnSending
+                              : l10n.adminDashWarnSend,
+                          style: TextStyle(
+                            fontFamily: AppTheme.fontFamily,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: t.isDark ? _darkOnPri : Colors.white,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

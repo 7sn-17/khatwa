@@ -2263,6 +2263,10 @@
   "remindersBatterySubtitle": "قد يؤخّر توفير الطاقة وصول تذكيراتك؛ اسمح للتطبيق بالعمل دون قيود.",
   "remindersBatteryOpenFailed": "تعذّر فتح إعدادات توفير الطاقة من هنا.",
   "remindersPermissionWarning": "لن تصلك التذكيرات حتى تسمح بالإشعارات.",
+  "remindersPermissionTitle": "اسمح بالتذكيرات؟",
+  "remindersPermissionBody": "يحتاج تطبيق خطوة إلى إذن الإشعارات ليذكّرك بوردك في الأوقات التي اخترتها. يمكنك تغيير هذا لاحقاً من إعدادات الجهاز.",
+  "remindersPermissionAllow": "اسمح",
+  "remindersPermissionLater": "ليس الآن",
   "remindersClampedNote": "أُعيد ضبط وقت محفوظ إلى النطاق المسموح.",
   "notificationsSubtitle": "اختر ما يصلك من إشعارات.",
   "notificationsReminders": "التذكيرات",
@@ -2475,6 +2479,35 @@
   "adminDashUnbanConfirm": "نعم، ألغِ الحظر",
   "adminDashUnbannedToast": "رُفع الحظر",
   "adminDashAppAdminBadge": "مشرف التطبيق",
+  "adminDashViewProfile": "عرض الملف",
+  "adminDashSendWarning": "إرسال تحذير",
+  "adminDashProfileTitle": "ملف {name}",
+  "@adminDashProfileTitle": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminDashProfileNoEmail": "لا يوجد بريد مسجّل",
+  "adminDashProfileGroups": "المجموعات",
+  "adminDashProfilePages": "الصفحات المقروءة",
+  "adminDashProfileJoined": "تاريخ الانضمام",
+  "adminDashWarnTitle": "إرسال تحذير إلى {name}",
+  "@adminDashWarnTitle": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminDashWarnLabel": "نص التحذير",
+  "adminDashWarnHint": "اكتب الرسالة التي سيقرأها المستخدم، وستصله كما هي.",
+  "adminDashWarnSend": "إرسال التحذير",
+  "adminDashWarnSending": "جارٍ الإرسال…",
+  "adminDashWarnSent": "أُرسل التحذير",
+  "adminDashWarnSelf": "لا يمكنك أن ترسل تحذيراً إلى نفسك.",
+  "adminDashWarnAppAdmin": "لا يمكنك إرسال تحذير إلى مشرف تطبيق آخر.",
   "adminDashYou": "أنت",
   "adminDashGroupsCount": "{count} مجموعات",
   "@adminDashGroupsCount": {

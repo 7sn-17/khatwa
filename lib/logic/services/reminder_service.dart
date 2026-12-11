@@ -90,6 +90,21 @@ class ReminderService {
     }
   }
 
+  /// Whether notifications are currently allowed, **without prompting**.
+  ///
+  /// The sub-screen asks the OS once, behind its own explanation; every later
+  /// open uses this quiet check, so the member is told the truth without the
+  /// system dialog being raised a second time. Never throws.
+  Future<bool> notificationsAllowed() async {
+    await init();
+    try {
+      final allowed = await _android?.areNotificationsEnabled();
+      return allowed ?? false;
+    } on Object {
+      return false;
+    }
+  }
+
   /// Whether the OS currently allows exact alarms, refreshing [exactAllowed].
   ///
   /// A device that does not expose the check (older Android, where exact alarms

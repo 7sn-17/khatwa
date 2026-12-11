@@ -68,6 +68,8 @@ class ReminderPrefsStore {
   static const String _masterKey = 'reminder_master_enabled';
   static const String _knownGroupsKey = 'reminder_known_groups_v1';
   static const String _batteryNoteKey = 'reminder_battery_note_dismissed';
+  static const String _permissionExplainerKey =
+      'reminder_permission_explainer_shown';
 
   /// Whether reminders are switched on at all.
   ///
@@ -140,6 +142,20 @@ class ReminderPrefsStore {
   /// Records that the battery-optimisation note was dismissed.
   Future<void> setBatteryNoteDismissed(bool dismissed) =>
       _preferences.setBool(_batteryNoteKey, dismissed);
+
+  /// Whether the reminders screen has already explained itself before the
+  /// system permission dialog.
+  ///
+  /// False until then, so the explanation is shown **once** per install and the
+  /// OS dialog never appears out of nowhere — which is what made people refuse
+  /// it. A member who declines is not asked again by the app; the screen then
+  /// reports the true state on every later open.
+  bool permissionExplainerSeen() =>
+      _preferences.getBool(_permissionExplainerKey) ?? false;
+
+  /// Records that the explanation was shown, whatever the member then chose.
+  Future<void> setPermissionExplainerSeen(bool seen) =>
+      _preferences.setBool(_permissionExplainerKey, seen);
 
   /// Forgets every reminder this device holds — used when signing out.
   Future<void> clearAll() async {

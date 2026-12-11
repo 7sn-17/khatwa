@@ -82,6 +82,9 @@ enum GroupError {
   /// An app admin cannot be banned from the dashboard.
   cannotBanAppAdmin,
 
+  /// The app admin tried to warn another app admin.
+  cannotWarnAppAdmin,
+
   /// The broadcast channel was neither in-app nor push.
   invalidChannel,
 

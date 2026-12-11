@@ -17,6 +17,7 @@ import 'package:khatwa/ui/models/group_look.dart';
 import 'package:khatwa/ui/models/ui_mappers.dart';
 import 'package:khatwa/ui/models/ui_models.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_group_avatar.dart';
+import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
 import 'package:khatwa/ui/widgets/hero_arc.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
@@ -3873,7 +3874,11 @@ class _MemberRow extends StatelessWidget {
       ),
       child: Row(
         children: <Widget>[
-          _MemberAvatar(color: member.color, name: member.name),
+          _MemberAvatar(
+            color: member.color,
+            name: member.name,
+            imageUrl: member.avatarUrl,
+          ),
           const SizedBox(width: 11),
           Expanded(
             child: Column(
@@ -3975,31 +3980,25 @@ class _MemberRow extends StatelessWidget {
   }
 }
 
-/// 44px round member avatar: first letter, white on the member colour.
+/// 44px round member avatar: the member's photo when the row carries one, and
+/// their first letter on the member colour otherwise.
 class _MemberAvatar extends StatelessWidget {
-  const _MemberAvatar({required this.color, required this.name});
+  const _MemberAvatar({required this.color, required this.name, this.imageUrl});
 
   final Color color;
   final String name;
 
+  /// The member's stored photo, when the row has it. Rows that carry no URL
+  /// (a join request, a report) keep the letter alone.
+  final String? imageUrl;
+
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 44,
-      height: 44,
-      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-      alignment: Alignment.center,
-      child: Text(
-        name.isNotEmpty ? name.characters.first : '',
-        style: const TextStyle(
-          fontSize: 18,
-          fontWeight: FontWeight.w700,
-          color: Colors.white,
-          fontFamily: AppTheme.fontFamily,
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => KhatwaAvatar(
+    name: name,
+    backgroundColor: color,
+    imageUrl: imageUrl,
+    size: 44,
+  );
 }
 
 /// 42px square icon button (HTML `.gs-icon-btn`): radius 13, icon 19,
@@ -4206,7 +4205,11 @@ class _TransferMemberRow extends StatelessWidget {
         ),
         child: Row(
           children: <Widget>[
-            _MemberAvatar(color: member.color, name: member.name),
+            _MemberAvatar(
+              color: member.color,
+              name: member.name,
+              imageUrl: member.avatarUrl,
+            ),
             const SizedBox(width: 13),
             Expanded(
               child: Column(

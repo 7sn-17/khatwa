@@ -1458,6 +1458,66 @@ PRD Appendix B: share a page as an image, share an ayah as image/text, copy an a
 
 ---
 
+## Batch 3 + 4 — state invalidation, bidding after the wird, reader/bookmarks, avatars
+
+A large Dart-only batch (shipped as an **OTA patch** on `1.3.0+33`), plus four
+server corrections. What it covers, and how each was verified:
+
+- [x] **State invalidation, in one place.** `lib/logic/providers/invalidation.dart`
+  owns every "after a write, these reads are stale" list; every mutation funnels
+  through it and invalidates immediately, so a rename, a new group, a finished
+  wird or a decision shows at once — no restart. A provider cannot invalidate
+  itself, so the helpers take `self: false` from inside `MyGroups`, which
+  refreshes its own row with `ref.invalidateSelf()`.
+- [x] **Bidding after the wird.** `place_bid` no longer refuses a finished day
+  (bidding is extra reading); `complete_bid` keeps `finish_wird_first`; the app's
+  fourth wird state (wird done, bid pending) is real.
+- [x] **`can_nudge` back on the roster.** The Stage D reorder had dropped it;
+  `group_day_view` answers it from the recipient's own «التشجيعات» switch.
+- [x] **The late dispatcher no longer lies.** `enqueue_wird_notifications` tells
+  only members who still owe the day (`a.status = 'pending'`), and
+  `dispatch_notifications` prunes again after it enqueues.
+- [x] **`send-notifications` retry fixed** (`attempts` → `row.attempts`).
+- [x] **App-admin «عرض الملف» and «إرسال تحذير»** on the user card, backed by
+  `admin_warn_user` + the `app_warning` kind (migration
+  `*_batch_3_4_app_admin_warning.sql`); a non-admin, the admin themselves and
+  another app admin are all refused server-side.
+- [x] **Onboarding:** «تخطّي» goes straight to login (it no longer walks to the
+  last slide), and the wird slide's range reads «41 ← 45» in RTL.
+- [x] **Reminders explain themselves:** one `KhatwaConfirm` first (stored, shown
+  once per install), then the OS permission dialog; later opens only *report*
+  the state via `areNotificationsEnabled()`, so the system prompt is never
+  raised twice.
+- [x] **Real member photos** (not initials) in the member list, the ranking
+  (group and app-wide), the unfinished-members sheet, the bidders row, the
+  group-admin roster and the app-admin user card — all through one `KhatwaAvatar`
+  (photo when present, letter otherwise). Names already propagated via the
+  invalidation pass.
+- [x] Reader: gesture axis from the setting + flick velocity, 190 ms turns, the
+  minimal top bar with the bookmark on the RTL left, and real bookmarks with a
+  list in the Mushaf tab.
+- [x] Live proof: `supabase/tests/batch_3_4_server_fixes.sql` (14 checks) and
+  `supabase/tests/batch_3_4_app_admin_warning.sql` (8 checks).
+- [x] Released as an **OTA patch** on `1.3.0+33` (Dart/assets only), notes in
+  `release_notes/patch_ar.txt`.
+- [ ] Device pass for this batch (see the checklist in the patch notes).
+
+#### Status
+
+| Item | Done | Remaining |
+| --- | --- | --- |
+| Invalidation everywhere (no restart needed) | 100% | — |
+| Bidding after the wird + `can_nudge` + dispatcher fixes | 100% | — |
+| App-admin view-profile / send-warning (+ server) | 100% | — |
+| Onboarding skip + RTL range | 100% | — |
+| Reminders pre-permission explainer | 100% | — |
+| Real avatars in every member list | 100% | — |
+| Live verification (22 checks over 2 suites) | 100% | — |
+| OTA patch on 1.3.0+33 | 100% | — |
+| Device pass | 0% | **a device** |
+
+---
+
 ## Device-test batch 2 — the wird card, settings and the false errors
 
 Shipped as **1.2.4+32** — a new APK/host, not an OTA patch. The patch was the

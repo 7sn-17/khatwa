@@ -31,6 +31,7 @@ import 'package:khatwa/ui/screens/create_group/create_group_screen.dart';
 import 'package:khatwa/ui/screens/group/group_screen.dart';
 import 'package:khatwa/ui/screens/groups/groups_screen.dart';
 import 'package:khatwa/ui/widgets/design/encourage_heart.dart';
+import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
 import 'package:khatwa/ui/widgets/design/points_message.dart';
 import 'package:khatwa/ui/widgets/hero_arc.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
@@ -1098,18 +1099,11 @@ class _NotFinishedSheetState extends State<_NotFinishedSheet> {
                       child: Stack(
                         clipBehavior: Clip.none,
                         children: <Widget>[
-                          CircleAvatar(
-                            radius: 22,
+                          KhatwaAvatar(
+                            name: members[i].name,
                             backgroundColor: members[i].color,
-                            child: Text(
-                              members[i].name.characters.first,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 19,
-                                fontWeight: FontWeight.w700,
-                                fontFamily: AppTheme.fontFamily,
-                              ),
-                            ),
+                            imageUrl: members[i].avatarUrl,
+                            size: 44,
                           ),
                           Positioned(
                             bottom: -2,
@@ -3594,8 +3588,9 @@ class _CountUpState extends State<_CountUp>
   }
 }
 
-/// Overlapping 26px member avatars (first letter, 12px bold,
-/// 2px card-coloured border, -8px overlap) for the third stat.
+/// Overlapping 26px member avatars (the member's photo, or their first letter
+/// on the member colour, 2px card-coloured border, -8px overlap) for the third
+/// stat.
 ///
 /// Exactly like the HTML `.pending-avas`: at most 3 avatars, then
 /// a "+N" chip for the rest — and never wider than the card: the
@@ -3655,24 +3650,12 @@ class _PendingAvatars extends StatelessWidget {
                   // In RTL the first avatar sits at the physical right.
                   right: i * 18.0,
                   top: 0,
-                  child: Container(
-                    width: 26,
-                    height: 26,
-                    decoration: BoxDecoration(
-                      color: shown[i].color,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: borderColor, width: 2),
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      shown[i].name.characters.first,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        fontFamily: AppTheme.fontFamily,
-                      ),
-                    ),
+                  child: KhatwaAvatar(
+                    name: shown[i].name,
+                    backgroundColor: shown[i].color,
+                    imageUrl: shown[i].avatarUrl,
+                    size: 26,
+                    border: Border.all(color: borderColor, width: 2),
                   ),
                 ),
               if (showMore)

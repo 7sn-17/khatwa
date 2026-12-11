@@ -279,8 +279,9 @@ This section is the most important change in this document, based on the product
 ## 10. Bidding — Extra Reading
 
 ### 10.1 The Idea
-- After the user sees today's wird, they can press "Bid" before finishing their wird, and choose extra pages: +1, +2, +5, +10, or a free number.
+- After the user sees today's wird, they can press "Bid" and choose extra pages: +1, +2, +5, +10, or a free number. The bid may be placed **before or after** finishing the day's wird: bidding is extra reading, and having read the day's pages does not close the door to committing to more of them.
 - The extra pages are **future pages**, i.e. the pages that come after the group's wird on the same day.
+- The bid cannot be *completed* before the wird is: finishing the extra pages while the day's own pages are still owed is refused (`complete_bid`), because the wird comes first.
 
 ### 10.2 Extra Pages Do Not Give Days Off — A Binding Rule
 - Example: the group's wird today is page 10, and the wird is one page per day. If the user bids +10, they read today from page 10 to 20, i.e. 11 pages.
@@ -389,6 +390,7 @@ These features are in advanced phases, not in the first version, but their rules
 ### 13.3 App Admin Ban
 - The app admin (Hassan) can ban a violating user's account completely from the app, and ban their IP.
 - When the violation repeats, the measures expand to protect and improve the app, as the app admin decides at that time.
+- The app admin can also send one **written warning** to a single user: one text field, sanitised server-side (1–300 characters), delivered to that user alone as an in-app notification and a push. A warning is not the user's to silence (no switch owns it), and the app admin cannot warn themselves or another app admin. Every warning is appended to the app-admin trail (`app_admin_actions`), and the sender's own words are what the user reads — nothing is templated around them beyond the title «تحذير من إدارة خطوة».
 
 ---
 
@@ -519,7 +521,7 @@ This is a logical schema, not final SQL code. Table and field names may change s
 
 ### 15.2 Triggers Inside the Database
 - On inserting `completions`: Check that the user is the owner of the assignment, that the assignment is for the same day, and that they have not completed it before (via `idempotency_key`), then update the assignment status to `completed`.
-- On inserting `bids`: Check that the bid is before finishing, and that the extra pages are the pages directly after their personal pointer.
+- On inserting `bids`: Check that the bid is the caller's own assignment for today, that the khatmah is not complete, and that the extra pages are the pages directly after that day's portion. Finishing the wird is **not** required to place a bid (Section 10.1); it is required only to complete one.
 - No trigger sends notifications directly. Notifications are sent from a scheduled Edge Function or from a Realtime event, to reduce consumption.
 
 ### 15.3 Realtime

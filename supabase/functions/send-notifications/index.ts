@@ -256,6 +256,13 @@ function render(row: PendingRow): { title: string; body: string } {
         // The announcement, verbatim.
         body: typeof d.message === "string" ? d.message : "",
       };
+    case "app_warning":
+      return {
+        title: "تحذير من إدارة خطوة",
+        // The app admin's own words, verbatim — one field, nothing filled in
+        // around it, exactly like the group admin's warning.
+        body: typeof d.message === "string" ? d.message : "",
+      };
     case "app_broadcast_push":
       // The app admin's own words, verbatim on both parts: a broadcast the
       // owner wrote is never re-templated by the sender.

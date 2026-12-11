@@ -57,7 +57,7 @@ Two halves, and the split is the whole design:
 | --- | --- | --- |
 | 4.1 | Damascus time, whatever the phone's zone is | the fire instant is built with `tz.getLocation(AppConstants.timeZone)`; no device-timezone dependency was added |
 | 4.2 | Exact where allowed, inexact otherwise | `exactAllowWhileIdle` / `inexactAllowWhileIdle`, with the state exposed so the screen says which |
-| 4.3 | POST_NOTIFICATIONS asked on the reminder screen's first open | never at app start |
+| 4.3 | POST_NOTIFICATIONS asked on the reminder screen's first open, behind the app's own explanation | never at app start, and never without a reason: the app shows one explainer dialog first («اسمح بالتذكيرات؟», stored so it appears once per install), then the OS dialog. Every later open only *reports* the state (`areNotificationsEnabled`), so the system prompt is never raised twice |
 | 4.4 | Survives a reboot | `RECEIVE_BOOT_COMPLETED` + the plugin's boot receiver, plus the launch reschedule as an idempotent backstop |
 | 4.5 | Stable ids | a hand-rolled FNV-1a of `(group, slot)`, because Dart's own `String.hashCode` is not stable across runs and a changing id would orphan alarms. Never a timestamp |
 | 4.6 | Reschedule on every launch | once per process, when a signed-in account is known; fail-soft, no timer, no network |
