@@ -1431,6 +1431,13 @@ Two things deliberately **not** done, and why:
   argument, so the value has never been saved; the floor fix is honest about
   the bound but the control still does not write. It needs a product decision
   (wire it to `groups.current_group_page`, or drop the control).
+* **The perceived-performance pass is not in this patch.** One of its three
+  items shipped — the «جارٍ المغادرة…» overflow is fixed. The other two are a
+  cross-cutting policy, not a hotfix: a 300 ms «no flash» gate plus a shared
+  `KhatwaSkeleton`, and a cache-first read for today / groups / profile / group
+  details (each needs a local store, a background refresh and a silent update,
+  and the offline sentence needs one network-failure kind in the repositories).
+  Scoped as its own change so it can be tested on a device instead of guessed.
 
 ---
 
