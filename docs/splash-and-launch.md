@@ -144,6 +144,23 @@ Done here (no Flutter or Android SDK in this checkout):
 - CI: format → pub get → build_runner → analyze → test (including the new
   ground guard).
 
+### What CI caught (and why it is written down)
+
+**`missing_whitespace_between_adjacent_strings`** — one family, 33 times, all in
+`khatwa_wordmark.dart`. The path data is split across adjacent literals to stay
+inside the 80-character rule, and the analyzer wants whitespace wherever two
+literals meet. Every piece now ends with a space — an SVG separator the parser
+ignores — so the fix is invisible in the render.
+
+The geometry was **proven** unchanged rather than assumed: the parser's token
+stream over the new data equals the export's exactly (499 body tokens, 9 dot
+tokens) using the same regex `KhatwaWordmark.parse` uses. The class doc and this
+note exist so the spaces are not "tidied" away.
+
+`tool/preflight.sh` cannot catch this one: it checks formatting and the
+80-character rule, not the analyzer's string rules — so it is a CI-only
+discovery, which is exactly why CI is the gate (see `AGENTS.md`).
+
 ## A device still has to prove
 
 Not tickable from CI:
