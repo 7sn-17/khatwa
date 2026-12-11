@@ -49,11 +49,14 @@ jobs:
       - name: Commit the lock if it changed
         run: |
           set -euo pipefail
-          if git diff --quiet -- pubspec.lock && [ -f pubspec.lock ]; then
+          # Staged first: a fresh `pubspec.lock` is *untracked*, and `git diff`
+          # cannot see an untracked file — it would report "nothing to commit"
+          # on the very run that had just created it.
+          git add pubspec.lock
+          if git diff --cached --quiet -- pubspec.lock; then
             echo "pubspec.lock is already current; nothing to commit."
             exit 0
           fi
-          git add pubspec.lock
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "chore(deps): record the resolved dependency versions [skip ci]"
