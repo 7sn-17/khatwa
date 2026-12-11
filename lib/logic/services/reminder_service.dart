@@ -123,8 +123,8 @@ class ReminderService {
   /// sub-screen reads the state of the run it just caused.
   /// [groupIds] is the member's current groups, when the caller has them (the
   /// launch reschedule and the master switch do). They are remembered, so a
-  /// launch that cannot read them still reschedules without a network call; with
-  /// no list, the store's own known ids are used.
+  /// launch that cannot read them still reschedules without a network call;
+  /// with no list, the store's own known ids are used.
   ///
   /// Cancelling first is what makes it idempotent **and** what stops a group
   /// the member has left from keeping its alarms: everything is cancelled, then
