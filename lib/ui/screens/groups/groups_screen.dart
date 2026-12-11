@@ -345,16 +345,18 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
               group: visible[i],
               pending: pendingIds.contains(visible[i].id),
               joining: _joining.contains(visible[i].id),
-              onTap: () => unawaited(
-                visible[i].isMember
-                    ? _openGroup(
-                        visible[i].id,
-                        memberCount: visible[i].memberCount,
-                      )
-                    : pendingIds.contains(visible[i].id)
-                    ? _openPendingSheet(visible[i])
-                    : _join(visible[i]),
-              ),
+              onTap: () {
+                final group = visible[i];
+                if (group.isMember) {
+                  unawaited(
+                    _openGroup(group.id, memberCount: group.memberCount),
+                  );
+                } else if (pendingIds.contains(group.id)) {
+                  _openPendingSheet(group);
+                } else {
+                  unawaited(_join(group));
+                }
+              },
             ),
           ),
       ],
@@ -373,9 +375,10 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
     // The caller's own live join requests: one small read for the whole tab,
     // never one per card. A card that carries one shows the waiting state; the
     // state is the server's, not a local flag set when the join was attempted.
+    final pendingRequests = ref.watch(myJoinRequestsProvider).value;
     final pendingIds = <String>{
-      for (final request in ref.watch(myJoinRequestsProvider).value ?? const [])
-        request.groupId,
+      if (pendingRequests != null)
+        for (final request in pendingRequests) request.groupId,
     };
     final visible = <UiPublicGroup>[];
     final rows = groups.value;
