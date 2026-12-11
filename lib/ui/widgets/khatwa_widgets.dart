@@ -2,6 +2,7 @@ import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/ui/models/group_look.dart';
 import 'package:khatwa/ui/models/ui_models.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_group_avatar.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Shared building blocks for every Khatwa screen.

@@ -87,15 +87,16 @@ GroupPrivacy _privacy(Group group) {
 /// does it, so the same group looks the same in the discovery list and in the
 /// group screen it opens.
 UiPublicGroup uiPublicGroup(PublicGroup group) {
-  // The discovery card wears the group's own look, so a public group shows the
-  // colour its owner picked instead of one derived from its id.
-  final (color, colorEnd) = GroupLook.colorsFor(group.cover, group.id);
+  // TODO(look): `public_groups_list` returns neither the cover nor the icon
+  // yet, so discovery still falls back to the id-derived pair. The moment the
+  // read carries them, this becomes `GroupLook.colorsFor(group.cover, id)`.
+  final (color, colorEnd) = GroupLook.colorsFor(null, group.id);
   return UiPublicGroup(
     id: group.id,
     name: group.name,
     memberCount: group.memberCount,
     pagesPerDay: group.pagesPerDay,
-    iconName: GroupLook.iconNameFor(group.iconName, group.id),
+    iconName: GroupLook.iconNameFor(null, group.id),
     color: color,
     colorEnd: colorEnd,
     isMember: group.isMember,
@@ -150,7 +151,7 @@ UiGroup uiGroup({
     memberCount: memberCount,
     pagesPerDay: group.pagesPerDay,
     privacy: _privacy(group),
-    iconName: GroupLook.iconNameFor(group.iconName, group.id),
+    iconName: GroupLook.iconNameFor(null, group.id),
     color: color,
     colorEnd: colorEnd,
     doneCount: doneCount,

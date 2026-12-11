@@ -35,6 +35,10 @@ dependencies:
   # See "Keeping OTA healthy" in docs/OTA.md.
   flutter_patcher: 1.1.3
   flutter_riverpod: ^3.5.0
+  # ProviderOrFamily -- the parameter that Ref.invalidate and
+  # WidgetRef.invalidate take, and therefore the type the invalidation helper is
+  # written against. flutter_riverpod does not re-export it.
+  riverpod: ^3.5.0
   flutter_screenutil: ^5.9.3
   flutter_svg: ^2.0.0
   font_awesome_flutter: ^11.0.0

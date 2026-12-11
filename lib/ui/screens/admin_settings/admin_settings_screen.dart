@@ -15,6 +15,8 @@ import 'package:khatwa/logic/providers/invalidation.dart';
 import 'package:khatwa/logic/providers/image_providers.dart';
 import 'package:khatwa/ui/models/ui_mappers.dart';
 import 'package:khatwa/ui/models/ui_models.dart';
+import 'package:khatwa/ui/models/group_look.dart';
+import 'package:khatwa/ui/widgets/design/khatwa_group_avatar.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
 import 'package:khatwa/ui/widgets/hero_arc.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
@@ -1787,7 +1789,7 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
                         return 30 + 17 + 7 + tp.width;
                       }
 
-                      KhatwaGroupAvatar(
+                      final Widget preview = KhatwaGroupAvatar(
                         colors: _cover,
                         icon: GroupLook.iconFor(_iconName),
                         pictureUrl: photoUrl,
