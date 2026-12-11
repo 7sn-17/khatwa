@@ -8,11 +8,32 @@ import 'package:http/testing.dart';
 import 'package:khatwa/core/storage/shared_preferences_provider.dart';
 import 'package:khatwa/features/mushaf/application/mushaf_providers.dart';
 import 'package:khatwa/features/mushaf/application/mushaf_storage.dart';
+import 'package:khatwa/features/mushaf/data/mushaf_downloader.dart';
+import 'package:khatwa/features/mushaf/data/mushaf_page_store.dart';
 import 'package:khatwa/features/mushaf/data/reading_direction.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_reader_screen.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+/// A downloader that never fetches anything.
+///
+/// These tests are about the reader tree and its gestures. A real sweep would
+/// leave timers behind - the store's 30s request timeout and the sweep's
+/// back-off - and `flutter_test` rightly refuses to pass a test with a timer
+/// still pending, since neither of them dies with the widget tree.
+class _QuietDownloader extends MushafDownloader {
+  _QuietDownloader(super.store);
+
+  @override
+  void start() {}
+
+  @override
+  void hint(Iterable<int> pages, {required int priority}) {}
+
+  @override
+  void request(int page) {}
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -43,6 +64,11 @@ void main() {
         sharedPreferencesProvider.overrideWithValue(preferences),
         mushafPagesDirectoryProvider.overrideWithValue(directory),
         mushafHttpClientProvider.overrideWithValue(silentClient()),
+        mushafDownloaderProvider.overrideWith(
+          (_) => _QuietDownloader(
+            MushafPageStore(directory, client: silentClient()),
+          ),
+        ),
       ],
     );
     addTearDown(container.dispose);
