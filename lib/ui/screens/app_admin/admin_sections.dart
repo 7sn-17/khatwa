@@ -17,6 +17,10 @@ import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// The member ceiling the server allows (groups_max_members_check), so the
+/// dashboard's stepper and the column agree by construction.
+const int kMaxGroupMembers = 300;
+
 /// The dashboard's five sections.
 ///
 /// Each one reads only its own provider, so opening the dashboard loads nothing
@@ -738,7 +742,7 @@ class _AdminLimitFormState extends ConsumerState<AdminLimitForm> {
         AdminStepper(
           value: _value,
           min: _min,
-          max: 50,
+          max: kMaxGroupMembers,
           onChanged: (value) => setState(() {
             _value = value;
             _error = null;
@@ -1787,7 +1791,7 @@ class _AdminRequestSheetState extends ConsumerState<AdminRequestSheet> {
           AdminStepper(
             value: _limit,
             min: _minLimit,
-            max: 50,
+            max: kMaxGroupMembers,
             onChanged: (value) => setState(() {
               _limit = value;
               _error = null;

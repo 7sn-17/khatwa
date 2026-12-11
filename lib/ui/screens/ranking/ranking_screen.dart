@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:khatwa/data/models/global_rank_row.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
@@ -51,9 +54,18 @@ class _RankingScreenState extends ConsumerState<RankingScreen> {
   // 0 = daily, 1 = weekly, 2 = monthly.
   int _periodIndex = 0;
 
-  /// The general ranking has no server source yet, so the screen opens on the
-  /// group it can actually show. The chip stays, and says why.
+  /// Whether the board is the app-wide one (every group) or a group's.
   bool _generalScope = false;
+
+  /// The app-wide board's sort, in the order its chips appear:
+  /// all-time points, all-time khatmahs, then periodic activity.
+  int _globalSortIndex = 0;
+
+  static const List<String> _globalSorts = <String>[
+    'total_points',
+    'khatmahs',
+    'periodic_points',
+  ];
 
   /// The group picked in the filter sheet; null follows the app's own choice.
   String? _pickedGroupId;
@@ -77,6 +89,18 @@ class _RankingScreenState extends ConsumerState<RankingScreen> {
     final board = _generalScope || groupId == null
         ? null
         : ref.watch(groupLeaderboardProvider(groupId, _periods[_periodIndex]));
+    // The app-wide board: three sorts, and a period that only the third one
+    // reads. All of it is precomputed server-side (§ tiers), so switching a
+    // chip is one small read, never a scan.
+    final globalSort = _globalSorts[_globalSortIndex];
+    final globalPeriod = _periods[_periodIndex];
+    final globalBoard = _generalScope
+        ? ref.watch(globalLeaderboardProvider(globalSort, globalPeriod))
+        : null;
+    final myGlobal = _generalScope
+        ? ref.watch(myGlobalRankProvider(globalSort, globalPeriod)).value
+        : null;
+    final globalRows = globalBoard?.value ?? const <GlobalRankRow>[];
     // The real roster behind the ranking: the same day view and bids the Group
     // screen reads, so every row carries the member's real personal streak and
     // today's bid badge. Without it the mapper would fall back to a 0 streak.
@@ -104,117 +128,263 @@ class _RankingScreenState extends ConsumerState<RankingScreen> {
 
     return Scaffold(
       body: SafeArea(
-        child: ListView(
-          controller: widget.scrollController,
-          // HTML .view padding: 14px top, 122px bottom (room
-          // for the floating nav bar).
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 122),
-          children: <Widget>[
-            // .subhead: title 24px, filter icon button at the
-            // far inline-end (top-left in RTL). Nothing else.
-            Padding(
-              padding: const EdgeInsets.only(top: 2, bottom: 8),
-              child: Row(
-                children: <Widget>[
-                  Expanded(
-                    child: Text(
-                      l10n.ranking,
-                      style: const TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.w700,
-                        fontFamily: AppTheme.fontFamily,
-                      ),
-                    ),
-                  ),
-                  SizedBox(
-                    width: 42,
-                    height: 42,
-                    child: Material(
-                      color: isDark ? KhatwaColors.darkCard : Colors.white,
-                      shape: CircleBorder(side: BorderSide(color: line)),
-                      clipBehavior: Clip.antiAlias,
-                      child: InkWell(
-                        key: const ValueKey<String>('rankFilter'),
-                        onTap: _openFilterSheet,
-                        customBorder: const CircleBorder(),
-                        child: const Icon(
-                          LucideIcons.slidersHorizontal,
-                          size: 22,
+        // Manual refresh is the only refresh: a group above 30 members carries
+        // no Realtime stream (its tier), so nothing here is pushed.
+        child: RefreshIndicator(
+          onRefresh: _refresh,
+          child: ListView(
+            controller: widget.scrollController,
+            // HTML .view padding: 14px top, 122px bottom (room
+            // for the floating nav bar).
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 122),
+            children: <Widget>[
+              // .subhead: title 24px, filter icon button at the
+              // far inline-end (top-left in RTL). Nothing else.
+              Padding(
+                padding: const EdgeInsets.only(top: 2, bottom: 8),
+                child: Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: Text(
+                        l10n.ranking,
+                        style: const TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w700,
+                          fontFamily: AppTheme.fontFamily,
                         ),
                       ),
                     ),
-                  ),
-                ],
+                    SizedBox(
+                      width: 42,
+                      height: 42,
+                      child: Material(
+                        color: isDark ? KhatwaColors.darkCard : Colors.white,
+                        shape: CircleBorder(side: BorderSide(color: line)),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          key: const ValueKey<String>('rankFilter'),
+                          onTap: _openFilterSheet,
+                          customBorder: const CircleBorder(),
+                          child: const Icon(
+                            LucideIcons.slidersHorizontal,
+                            size: 22,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            if (boardLoading)
-              Padding(
-                padding: const EdgeInsets.only(top: 36),
-                child: Center(
-                  child: KhatwaSpinner(
-                    color: isDark
+              if (boardLoading)
+                Padding(
+                  padding: const EdgeInsets.only(top: 36),
+                  child: Center(
+                    child: KhatwaSpinner(
+                      color: isDark
+                          ? KhatwaColors.emeraldDark
+                          : KhatwaColors.emerald,
+                    ),
+                  ),
+                )
+              else if (boardFailed)
+                Padding(
+                  padding: const EdgeInsets.only(top: 16),
+                  child: KhatwaEmptyState(
+                    icon: LucideIcons.trophy,
+                    title: l10n.errorGeneric,
+                    detail: l10n.rankReadFailed,
+                    actionLabel: l10n.retry,
+                    onAction: () {
+                      if (groupId != null) {
+                        ref.invalidate(
+                          groupLeaderboardProvider(
+                            groupId,
+                            _periods[_periodIndex],
+                          ),
+                        );
+                      }
+                    },
+                  ),
+                )
+              else if (_generalScope) ...<Widget>[
+                const SizedBox(height: 6),
+                // The primary control: what is being ranked.
+                SegTabs(
+                  labels: <String>[
+                    l10n.globalSortTotalPoints,
+                    l10n.globalSortKhatmahs,
+                    l10n.globalSortPeriodic,
+                  ],
+                  index: _globalSortIndex,
+                  onChanged: (i) => setState(() => _globalSortIndex = i),
+                  minHeight: 44,
+                  thumbColor: isDark
+                      ? KhatwaColors.emeraldDark
+                      : KhatwaColors.emerald,
+                ),
+                // The sub-filter appears only for periodic activity.
+                if (globalSort == 'periodic_points') ...<Widget>[
+                  const SizedBox(height: 8),
+                  SegTabs(
+                    labels: <String>[
+                      l10n.today,
+                      l10n.periodWeek,
+                      l10n.periodMonth,
+                    ],
+                    index: _periodIndex,
+                    onChanged: (i) => setState(() => _periodIndex = i),
+                    minHeight: 40,
+                    thumbColor: isDark
                         ? KhatwaColors.emeraldDark
                         : KhatwaColors.emerald,
                   ),
-                ),
-              )
-            else if (boardFailed)
-              Padding(
-                padding: const EdgeInsets.only(top: 16),
-                child: KhatwaEmptyState(
-                  icon: LucideIcons.trophy,
-                  title: l10n.errorGeneric,
-                  detail: l10n.rankReadFailed,
-                  actionLabel: l10n.retry,
-                  onAction: () {
-                    if (groupId != null) {
-                      ref.invalidate(
-                        groupLeaderboardProvider(
-                          groupId,
-                          _periods[_periodIndex],
-                        ),
-                      );
-                    }
-                  },
-                ),
-              )
-            else if (_generalScope)
-              Padding(
-                padding: const EdgeInsets.only(top: 16),
-                child: KhatwaEmptyState(
-                  icon: LucideIcons.trophy,
-                  title: l10n.generalRanking,
-                  detail: l10n.generalRankingSoon,
-                ),
-              )
-            else if (entries.isEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 16),
-                child: KhatwaEmptyState(
-                  icon: LucideIcons.trophy,
-                  title: l10n.ranking,
-                  detail: l10n.noGroupYetDetail,
-                ),
-              )
-            else ...<Widget>[
-              _Podium(entries: podium),
-              _RowsCard(entries: rest),
-              if (myIndex >= 0)
-                _MyRankCard(
-                  entry: entries[myIndex],
-                  rank: myIndex + 1,
-                  total: entries.length,
-                  scopeLabel: _generalScope
-                      ? l10n.inGeneralRanking
-                      : l10n.inGroupRanking,
-                  periodLabel: periodLabel,
-                ),
+                ],
+                const SizedBox(height: 12),
+                if (globalBoard!.isLoading && !globalBoard.hasValue)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 30),
+                    child: Center(
+                      child: KhatwaSpinner(
+                        color: isDark
+                            ? KhatwaColors.emeraldDark
+                            : KhatwaColors.emerald,
+                      ),
+                    ),
+                  )
+                else if (globalBoard.hasError && !globalBoard.hasValue)
+                  KhatwaEmptyState(
+                    icon: LucideIcons.trophy,
+                    title: l10n.errorGeneric,
+                    detail: l10n.rankReadFailed,
+                    actionLabel: l10n.retry,
+                    onAction: () => ref.invalidate(
+                      globalLeaderboardProvider(globalSort, globalPeriod),
+                    ),
+                  )
+                else if (globalRows.isEmpty)
+                  KhatwaEmptyState(
+                    icon: LucideIcons.trophy,
+                    title: l10n.generalRanking,
+                    detail: l10n.globalRankingEmpty,
+                  )
+                else ...<Widget>[
+                  _GlobalRows(
+                    rows: globalRows,
+                    byKhatmahs: globalSort == 'khatmahs',
+                    onTap: (row) => _openProfile(
+                      userId: row.userId,
+                      name: row.displayName,
+                      place: row.place,
+                      points: row.points,
+                      khatmahs: row.khatmahs,
+                      groupId: null,
+                    ),
+                  ),
+                  if (myGlobal != null && !globalRows.any((r) => r.isMe))
+                    _GlobalMyCard(
+                      place: myGlobal.place,
+                      participants: myGlobal.participants,
+                      value: globalSort == 'khatmahs'
+                          ? l10n.khatmahsCountShort(myGlobal.khatmahs)
+                          : '${myGlobal.points}',
+                      label: globalSort == 'khatmahs'
+                          ? l10n.globalSortKhatmahs
+                          : l10n.points,
+                      periodLabel: globalSort == 'periodic_points'
+                          ? periodLabel
+                          : l10n.allTime,
+                    ),
+                ],
+              ] else if (entries.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 16),
+                  child: KhatwaEmptyState(
+                    icon: LucideIcons.trophy,
+                    title: l10n.ranking,
+                    detail: l10n.noGroupYetDetail,
+                  ),
+                )
+              else ...<Widget>[
+                _Podium(entries: podium, onTap: _openFromEntry),
+                _RowsCard(entries: rest, onTap: _openFromEntry),
+                if (myIndex >= 0)
+                  _MyRankCard(
+                    entry: entries[myIndex],
+                    rank: myIndex + 1,
+                    total: entries.length,
+                    scopeLabel: _generalScope
+                        ? l10n.inGeneralRanking
+                        : l10n.inGroupRanking,
+                    periodLabel: periodLabel,
+                  ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
   }
+
+  String? _resolvedGroupId() {
+    final groups = ref.read(myGroupsProvider).value ?? const [];
+    final chosen = ref.read(currentGroupProvider).value;
+    return _pickedGroupId ??
+        chosen?.id ??
+        (groups.isEmpty ? null : groups.first.id);
+  }
+
+  /// Re-reads whatever board is on screen. The only refresh there is.
+  Future<void> _refresh() async {
+    if (_generalScope) {
+      ref.invalidate(
+        globalLeaderboardProvider(
+          _globalSorts[_globalSortIndex],
+          _periods[_periodIndex],
+        ),
+      );
+      ref.invalidate(
+        myGlobalRankProvider(
+          _globalSorts[_globalSortIndex],
+          _periods[_periodIndex],
+        ),
+      );
+      return;
+    }
+    final groupId = _resolvedGroupId();
+    if (groupId == null) return;
+    ref.invalidate(groupLeaderboardProvider(groupId, _periods[_periodIndex]));
+    ref.invalidate(groupDayProvider(groupId));
+  }
+
+  /// Opens a row's read-only profile. [groupId] is what decides whether the
+  /// nudge is even offered.
+  void _openProfile({
+    required String userId,
+    required String name,
+    required int place,
+    required int points,
+    required int khatmahs,
+    String? groupId,
+  }) => _openRankProfile(
+    context,
+    userId: userId,
+    name: name,
+    place: place,
+    points: points,
+    khatmahs: khatmahs,
+    groupId: groupId,
+  );
+
+  /// A group-board row: the member is in the caller's group, so the nudge is
+  /// offered.
+  void _openFromEntry(UiRankingEntry entry) => _openProfile(
+    userId: entry.member.id,
+    name: entry.member.name,
+    place: entry.rank,
+    points: entry.points,
+    khatmahs: 0,
+    groupId: _resolvedGroupId(),
+  );
 
   Future<void> _openFilterSheet() async {
     final l10n = AppLocalizations.of(context);
@@ -511,9 +681,10 @@ class _FilterChip extends StatelessWidget {
 /// avatar and the tall gold block; second a white block, third a
 /// cream block.
 class _Podium extends StatelessWidget {
-  const _Podium({required this.entries});
+  const _Podium({required this.entries, this.onTap});
 
   final List<UiRankingEntry> entries;
+  final ValueChanged<UiRankingEntry>? onTap;
 
   UiRankingEntry? _byRank(int rank) {
     for (final entry in entries) {
@@ -763,9 +934,10 @@ class _Pod extends StatelessWidget {
 /// bid badge, "أنهى ورد اليوم • سلسلة N". The current user's
 /// row is tinted emerald-soft.
 class _RowsCard extends StatelessWidget {
-  const _RowsCard({required this.entries});
+  const _RowsCard({required this.entries, this.onTap});
 
   final List<UiRankingEntry> entries;
+  final ValueChanged<UiRankingEntry>? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -785,7 +957,10 @@ class _RowsCard extends StatelessWidget {
         children: <Widget>[
           for (int i = 0; i < entries.length; i++) ...<Widget>[
             if (i > 0) Divider(height: 1, thickness: 1, color: line),
-            _RankRow(entry: entries[i]),
+            _RankRow(
+              entry: entries[i],
+              onTap: onTap == null ? null : () => onTap!(entries[i]),
+            ),
           ],
         ],
       ),
@@ -794,9 +969,10 @@ class _RowsCard extends StatelessWidget {
 }
 
 class _RankRow extends StatelessWidget {
-  const _RankRow({required this.entry});
+  const _RankRow({required this.entry, this.onTap});
 
   final UiRankingEntry entry;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -981,6 +1157,423 @@ class _MyRankCard extends StatelessWidget {
                 ),
               ],
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Opens one member's read-only profile from the ranking.
+///
+/// [groupId] decides the nudge: inside a group the caller belongs to the button
+/// is offered (the server still owns every rule), and on the app-wide board it
+/// is **not drawn at all** — a member there may share no group with the caller,
+/// and a button that cannot work is exactly the dead control the design
+/// forbids.
+void _openRankProfile(
+  BuildContext context, {
+  required String userId,
+  required String name,
+  required int place,
+  required int points,
+  required int khatmahs,
+  String? groupId,
+}) {
+  unawaited(
+    showKhatwaModalBottomSheet<void>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      ),
+      builder: (_) => _RankProfileSheet(
+        userId: userId,
+        name: name,
+        place: place,
+        points: points,
+        firstKhatmahs: khatmahs,
+        groupId: groupId,
+      ),
+    ),
+  );
+}
+
+/// One member's read-only profile: the numbers the board already showed, plus
+/// the achievement a scoreboard cannot express.
+class _RankProfileSheet extends ConsumerStatefulWidget {
+  const _RankProfileSheet({
+    required this.userId,
+    required this.name,
+    required this.place,
+    required this.points,
+    required this.firstKhatmahs,
+    this.groupId,
+  });
+
+  final String userId;
+  final String name;
+  final int place;
+  final int points;
+  final int firstKhatmahs;
+  final String? groupId;
+
+  @override
+  ConsumerState<_RankProfileSheet> createState() => _RankProfileSheetState();
+}
+
+class _RankProfileSheetState extends ConsumerState<_RankProfileSheet> {
+  bool _busy = false;
+  bool _sent = false;
+
+  Future<void> _nudge() async {
+    final groupId = widget.groupId;
+    if (groupId == null) return;
+    setState(() => _busy = true);
+    try {
+      await ref.read(groupDayProvider(groupId).notifier).nudge(widget.userId);
+    } on Object {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      KhatwaToast.show(
+        context,
+        title: AppLocalizations.of(context).errorGeneric,
+        type: ToastType.error,
+      );
+      return;
+    }
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _sent = true;
+    });
+    KhatwaToast.show(
+      context,
+      title: AppLocalizations.of(context).nudgeSentToast,
+      type: ToastType.success,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
+    final khatmahs =
+        ref.watch(completedKhatmahsProvider(widget.userId)).value ??
+        widget.firstKhatmahs;
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 22),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            const SizedBox(height: 14),
+            CircleAvatar(
+              radius: 28,
+              backgroundColor: uiMemberColor(widget.userId),
+              child: Text(
+                widget.name.characters.first,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 25,
+                  fontWeight: FontWeight.w700,
+                  fontFamily: AppTheme.fontFamily,
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              widget.name,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                fontFamily: AppTheme.fontFamily,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: <Widget>[
+                _SheetStat(value: '${widget.place}', label: l10n.ranking),
+                _SheetStat(value: '${widget.points}', label: l10n.points),
+                _SheetStat(
+                  value: '$khatmahs',
+                  label: l10n.completedKhatmahsLabel,
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              l10n.completedKhatmahsCount(khatmahs),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 12.5,
+                color: muted,
+                fontFamily: AppTheme.fontFamily,
+              ),
+            ),
+            // No group → no nudge button at all. Never a dead one.
+            if (widget.groupId != null) ...<Widget>[
+              const SizedBox(height: 16),
+              KhatwaButton(
+                label: _sent ? l10n.encouragedLabel : l10n.encourage,
+                icon: _sent ? LucideIcons.check : LucideIcons.heart,
+                expand: true,
+                onPressed: _busy || _sent ? null : _nudge,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SheetStat extends StatelessWidget {
+  const _SheetStat({required this.value, required this.label});
+
+  final String value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
+    return Expanded(
+      child: Column(
+        children: <Widget>[
+          Text(
+            value,
+            style: const TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w800,
+              fontFamily: AppTheme.fontFamily,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 10.5,
+              height: 1.3,
+              color: muted,
+              fontFamily: AppTheme.fontFamily,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The app-wide list: one row per member, with the metric the current sort
+/// ranks by.
+class _GlobalRows extends StatelessWidget {
+  const _GlobalRows({
+    required this.rows,
+    required this.byKhatmahs,
+    required this.onTap,
+  });
+
+  final List<GlobalRankRow> rows;
+  final bool byKhatmahs;
+  final ValueChanged<GlobalRankRow> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final line = isDark ? KhatwaColors.darkLine : KhatwaColors.lightLine;
+    final cardColor = isDark ? KhatwaColors.darkCard : Colors.white;
+    return Container(
+      decoration: BoxDecoration(
+        color: cardColor,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: line),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: <Widget>[
+          for (int i = 0; i < rows.length; i++) ...<Widget>[
+            if (i > 0) Divider(height: 1, thickness: 1, color: line),
+            _GlobalRow(
+              row: rows[i],
+              byKhatmahs: byKhatmahs,
+              onTap: () => onTap(rows[i]),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _GlobalRow extends StatelessWidget {
+  const _GlobalRow({
+    required this.row,
+    required this.byKhatmahs,
+    required this.onTap,
+  });
+
+  final GlobalRankRow row;
+  final bool byKhatmahs;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
+    final ink = isDark ? KhatwaColors.darkInk : KhatwaColors.lightInk;
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        color: row.isMe
+            ? (isDark ? KhatwaColors.darkSoft : KhatwaColors.lightSoft)
+            : Colors.transparent,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
+          children: <Widget>[
+            SizedBox(
+              width: 30,
+              child: Text(
+                '${row.place}',
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w800,
+                  color: muted,
+                  fontFamily: AppTheme.fontFamily,
+                ),
+              ),
+            ),
+            CircleAvatar(
+              radius: 20,
+              backgroundColor: uiMemberColor(row.userId),
+              child: Text(
+                row.displayName.isEmpty
+                    ? '؟'
+                    : row.displayName.characters.first,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  fontFamily: AppTheme.fontFamily,
+                ),
+              ),
+            ),
+            const SizedBox(width: 11),
+            Expanded(
+              child: Text(
+                row.isMe ? '${row.displayName} (${l10n.you})' : row.displayName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: ink,
+                  fontFamily: AppTheme.fontFamily,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              byKhatmahs
+                  ? l10n.khatmahsCountShort(row.khatmahs)
+                  : '${row.points}',
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w800,
+                color: isDark ? KhatwaColors.emeraldDark : KhatwaColors.emerald,
+                fontFamily: AppTheme.fontFamily,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The caller's own line, when they are not on the page they are looking at.
+class _GlobalMyCard extends StatelessWidget {
+  const _GlobalMyCard({
+    required this.place,
+    required this.participants,
+    required this.value,
+    required this.label,
+    required this.periodLabel,
+  });
+
+  final int place;
+  final int participants;
+  final String value;
+  final String label;
+  final String periodLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Container(
+      margin: const EdgeInsets.only(top: 14),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment(-0.34, -1),
+          end: Alignment(0.34, 1),
+          colors: <Color>[KhatwaColors.hero, KhatwaColors.heroDeep],
+        ),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Row(
+        children: <Widget>[
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                l10n.yourRank,
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  color: Color(0xFFB9D8CE),
+                  fontFamily: AppTheme.fontFamily,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                '$place / $participants',
+                style: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.white,
+                  fontFamily: AppTheme.fontFamily,
+                ),
+              ),
+            ],
+          ),
+          const Spacer(),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: <Widget>[
+              Text(
+                value,
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFFE7C26E),
+                  fontFamily: AppTheme.fontFamily,
+                ),
+              ),
+              Text(
+                '$label · $periodLabel',
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: Color(0xFFB9D8CE),
+                  fontFamily: AppTheme.fontFamily,
+                ),
+              ),
+            ],
           ),
         ],
       ),

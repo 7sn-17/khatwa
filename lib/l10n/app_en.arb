@@ -2683,5 +2683,29 @@
         "type": "Object"
       }
     }
+  },
+  "allTime": "الكل",
+  "completedKhatmahsLabel": "الختمات المكتملة",
+  "completedKhatmahsCount": "الختمات المكتملة: {count}",
+  "@completedKhatmahsCount": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "globalRankingEmpty": "لا ترتيب عام بعد — اقرأ وِردك لتظهر هنا.",
+  "nudgeSentToast": "وصلت التشجيع.",
+  "tierQuietRefreshHint": "هذه المجموعة كبيرة: اسحب للأسفل لتحديث الترتيب.",
+  "globalSortTotalPoints": "النقاط الكلية",
+  "globalSortKhatmahs": "الختمات",
+  "globalSortPeriodic": "النشاط الدوري",
+  "khatmahsCountShort": "{count} ختمة",
+  "@khatmahsCountShort": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
   }
 }

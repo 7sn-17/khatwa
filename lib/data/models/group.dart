@@ -57,6 +57,10 @@ abstract class Group with _$Group {
     int? cover,
     // The ImageKit HTTPS URL of the group picture, or null for none.
     String? pictureUrl,
+    // The cached count of active members, maintained by a trigger on the
+    // server. The app needs it for one reason: the cost tiers. A group above
+    // 30 members carries no Realtime stream, so its screens refresh by hand.
+    @Default(0) int memberCount,
   }) = _Group;
 
   const Group._();

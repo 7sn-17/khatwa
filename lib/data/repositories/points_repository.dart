@@ -1,5 +1,6 @@
 import 'package:khatwa/core/errors/points_exception.dart';
 import 'package:khatwa/data/models/day_stat.dart';
+import 'package:khatwa/data/models/global_rank_row.dart';
 import 'package:khatwa/data/models/group_bid.dart';
 import 'package:khatwa/data/models/my_freeze.dart';
 import 'package:khatwa/data/models/my_totals.dart';
@@ -16,6 +17,63 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 /// (`complete_wird` calls `complete_bid`), so nothing here calls
 /// `complete_bid`: a bid that counts must not depend on a second request.
 class PointsRepository {
+  /// The app-wide ranking, by one of three sorts:
+  ///
+  ///   * `total_points` — all-time points across every group;
+  ///   * `khatmahs` — all-time finished khatmahs across every group;
+  ///   * `periodic_points` — points in [period] (`day`, `week`, `month`).
+  ///
+  /// One small precomputed read: an indexed lookup in the all-time rollup, or a
+  /// handful of per-member day rows for a period. Never the reading history.
+  Future<List<GlobalRankRow>> fetchGlobalLeaderboard({
+    required String sortBy,
+    String? period,
+    int limit = 50,
+    int offset = 0,
+  }) async {
+    final data = await SupabaseService.client.rpc<Object?>(
+      'get_global_leaderboard',
+      params: <String, Object?>{
+        'p_sort_by': sortBy,
+        'p_period': period,
+        'p_limit': limit,
+        'p_offset': offset,
+      },
+    );
+    if (data is! List<dynamic>) return const <GlobalRankRow>[];
+    return <GlobalRankRow>[
+      for (final row in data)
+        GlobalRankRow.fromJson(row as Map<String, Object?>),
+    ];
+  }
+
+  /// The caller's own line on the app-wide ranking, for the «ترتيبك» card when
+  /// they are not on the loaded page. Same three sorts as the board.
+  Future<MyGlobalRank?> fetchMyGlobalRank({
+    required String sortBy,
+    String? period,
+  }) async {
+    final data = await SupabaseService.client.rpc<Object?>(
+      'my_global_rank',
+      params: <String, Object?>{'p_sort_by': sortBy, 'p_period': period},
+    );
+    if (data is! List<dynamic> || data.isEmpty) return null;
+    return MyGlobalRank.fromJson(data.first as Map<String, Object?>);
+  }
+
+  /// How many khatmahs this member finished as part of a group
+  /// (`khatmah_members`, written when a round is archived).
+  ///
+  /// The server allows the member, a group-mate, and the app admin; anyone else
+  /// is refused there, not here.
+  Future<int> fetchCompletedKhatmahs(String userId) async {
+    final data = await SupabaseService.client.rpc<Object?>(
+      'user_completed_khatmahs',
+      params: <String, Object?>{'p_user': userId},
+    );
+    return (data as num?)?.toInt() ?? 0;
+  }
+
   /// Today's bids for a group, members only.
   ///
   /// One tiny read — one row per bidder today — behind every bidders row and

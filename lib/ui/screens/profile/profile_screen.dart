@@ -179,6 +179,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 pages: totals?.pagesRead,
                 points: totals?.points,
                 freezes: freeze?.activeFreezes,
+                khatmahs: ref
+                    .watch(
+                      completedKhatmahsProvider(
+                        ref.watch(accountUserProvider)?.id ?? '',
+                      ),
+                    )
+                    .value,
                 pagesLabel: l10n.pagesReadLabel,
                 pointsLabel: l10n.totalPointsLabel,
                 freezesLabel: l10n.freezeAvailableLabel,
@@ -868,6 +875,7 @@ class _QuickStats extends StatefulWidget {
     required this.pages,
     required this.points,
     required this.freezes,
+    this.khatmahs,
     required this.pagesLabel,
     required this.pointsLabel,
     required this.freezesLabel,
@@ -879,6 +887,9 @@ class _QuickStats extends StatefulWidget {
   final int? pages;
   final int? points;
   final int? freezes;
+
+  /// Finished khatmahs — an achievement, never points.
+  final int? khatmahs;
   final String pagesLabel;
   final String pointsLabel;
   final String freezesLabel;
@@ -893,6 +904,7 @@ class _QuickStatsState extends State<_QuickStats> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final soft = isDark ? KhatwaColors.darkSoft : KhatwaColors.lightSoft;
     final line = isDark ? KhatwaColors.darkLine : KhatwaColors.lightLine;
@@ -903,6 +915,7 @@ class _QuickStatsState extends State<_QuickStats> {
       (value: show(widget.pages), label: widget.pagesLabel),
       (value: show(widget.points), label: widget.pointsLabel),
       (value: show(widget.freezes), label: widget.freezesLabel),
+      (value: show(widget.khatmahs), label: l10n.completedKhatmahsLabel),
     ];
     return AnimatedScale(
       scale: _pressed ? 0.985 : 1.0,
@@ -935,8 +948,12 @@ class _QuickStatsState extends State<_QuickStats> {
                         const SizedBox(height: 1),
                         Text(
                           cells[i].label,
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 11,
+                            fontSize: 10.5,
+                            height: 1.3,
                             color: muted,
                             fontFamily: AppTheme.fontFamily,
                           ),

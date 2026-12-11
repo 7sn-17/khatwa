@@ -27,7 +27,7 @@ class GroupRepository {
       'current_group_page, admin_id, status, group_streak, '
       'khatmah_number, khatmah_started_at, '
       'encourage_on, bidding_on, freeze_on, ranking_on, '
-      'icon_name, cover, picture_url';
+      'icon_name, cover, picture_url, member_count';
 
   /// The signed-in user's active groups.
   Future<List<Group>> fetchMyGroups() async {

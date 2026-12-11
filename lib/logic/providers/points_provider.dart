@@ -1,4 +1,5 @@
 import 'package:khatwa/data/models/day_stat.dart';
+import 'package:khatwa/data/models/global_rank_row.dart';
 import 'package:khatwa/data/models/group_bid.dart';
 import 'package:khatwa/data/models/my_freeze.dart';
 import 'package:khatwa/data/models/my_totals.dart';
@@ -50,3 +51,29 @@ Future<List<DayStat>> myStats(Ref ref, int days) =>
 @riverpod
 Future<MyFreeze> myFreeze(Ref ref) =>
     ref.watch(pointsRepositoryProvider).fetchMyFreeze();
+
+/// The app-wide ranking, as the server placed it, by one of three sorts:
+/// all-time points, all-time khatmahs, or a period's points.
+///
+/// One precomputed read: an indexed lookup for the two all-time sorts, and a
+/// few per-member day rows for a period. The screen never sorts or scores.
+@riverpod
+Future<List<GlobalRankRow>> globalLeaderboard(
+  Ref ref,
+  String sortBy,
+  String period,
+) => ref
+    .watch(pointsRepositoryProvider)
+    .fetchGlobalLeaderboard(sortBy: sortBy, period: period);
+
+/// The caller's own line on the app-wide ranking.
+@riverpod
+Future<MyGlobalRank?> myGlobalRank(Ref ref, String sortBy, String period) => ref
+    .watch(pointsRepositoryProvider)
+    .fetchMyGlobalRank(sortBy: sortBy, period: period);
+
+/// How many khatmahs a member finished as part of a group — an achievement the
+/// profile shows beside the points, never points themselves.
+@riverpod
+Future<int> completedKhatmahs(Ref ref, String userId) =>
+    ref.watch(pointsRepositoryProvider).fetchCompletedKhatmahs(userId);

@@ -33,11 +33,27 @@ GroupRealtimeRepository groupRealtimeRepository(Ref ref) =>
 GroupDayStore groupDayStore(Ref ref) =>
     GroupDayStore(ref.watch(sharedPreferencesProvider));
 
+/// The member ceiling above which a group carries no Realtime stream.
+///
+/// It is the same boundary the server uses for its push tiers (tiers 3–4 start
+/// at 31 members): a big group's day view and ranking are pulled by hand, not
+/// pushed to every phone. Kept in one place so the two can never drift.
+const int kRealtimeMaxMembers = 30;
+
 /// The group's assignment changes, pushed from the server: one channel per
 /// group and no polling (PRD §15.3).
+///
+/// Above [kRealtimeMaxMembers] the stream is empty on purpose — the ranking and
+/// the day view refresh on a pull instead, which is what keeps a large group's
+/// Realtime traffic off the free plan.
 @riverpod
-Stream<GroupAssignmentChange> groupAssignmentChanges(Ref ref, String groupId) =>
-    ref.watch(groupRealtimeRepositoryProvider).watch(groupId);
+Stream<GroupAssignmentChange> groupAssignmentChanges(Ref ref, String groupId) {
+  final members = ref.watch(groupProvider(groupId)).value?.memberCount;
+  if (members != null && members > kRealtimeMaxMembers) {
+    return const Stream<GroupAssignmentChange>.empty();
+  }
+  return ref.watch(groupRealtimeRepositoryProvider).watch(groupId);
+}
 
 /// The signed-in user's active groups, plus the actions that change them.
 ///
