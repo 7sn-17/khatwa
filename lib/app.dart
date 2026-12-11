@@ -11,7 +11,6 @@ import 'package:khatwa/features/updates/presentation/update_gate.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/reminder_provider.dart';
 import 'package:khatwa/logic/providers/theme_mode_controller.dart';
-import 'package:khatwa/ui/widgets/announcement_popup.dart';
 import 'package:khatwa/ui/widgets/device_registrar.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:khatwa/ui/widgets/push_notifications.dart';
@@ -119,11 +118,7 @@ class KhatwaApp extends ConsumerWidget {
                   child: DeviceRegistrar(
                     child: PushNotifications(
                       child: UpdateGate(
-                        // Announcements wait behind the update dialog, so
-                        // two windows never open on top of each other.
-                        child: AnnouncementGate(
-                          child: child ?? const SizedBox.shrink(),
-                        ),
+                        child: child ?? const SizedBox.shrink(),
                       ),
                     ),
                   ),

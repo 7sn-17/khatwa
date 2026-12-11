@@ -9,6 +9,7 @@ import 'package:khatwa/logic/providers/auth_provider.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
 import 'package:khatwa/logic/providers/open_today_provider.dart';
 import 'package:khatwa/logic/providers/selected_group_provider.dart';
+import 'package:khatwa/ui/widgets/announcement_popup.dart';
 import 'package:khatwa/ui/screens/groups/groups_screen.dart';
 import 'package:khatwa/ui/screens/login/login_screen.dart';
 import 'package:khatwa/ui/screens/mushaf/mushaf_screen.dart';
@@ -256,6 +257,13 @@ class _AppShellState extends ConsumerState<AppShell> {
   @override
   void initState() {
     super.initState();
+    // The in-app announcements — a member-limit decision, a broadcast — show
+    // once on the member's next entry: one small read on the first frame, and
+    // nothing on a tab switch or a navigation. The shell's own context is
+    // inside the Navigator, so the popups have somewhere to go.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) presentWaitingAnnouncements(context, ref);
+    });
     // A tap can be handled before the shell exists (a cold start), so a request
     // that is already waiting is taken here as well as from the listener in
     // [build]. Post-frame, because showing it moves a tab and may write a

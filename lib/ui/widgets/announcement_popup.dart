@@ -6,73 +6,52 @@ import 'package:khatwa/logic/providers/notifications_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The in-app announcements: a centred popup, once, on the member's next entry.
+/// Presents whatever in-app announcements are waiting, oldest first.
 ///
 /// Both the app admin's broadcast and a member-limit decision arrive this way
 /// (spec §9.4, §10). They are read from the queue the server already keeps —
-/// `my_popup_notifications` — so "shown once" is simply "not read yet": the
-/// popup marks the row read when it is dismissed, and it can never appear
-/// again.
+/// `my_popup_notifications` — so "shown once" is simply "not read yet": each
+/// popup marks its row read when it is dismissed, so it never appears again.
 ///
 /// Cost: **one** small read per app entry, and nothing on a screen change, a
-/// tab switch or a resume inside the same session.
-class AnnouncementGate extends ConsumerStatefulWidget {
-  /// Wraps [child] and presents whatever is waiting.
-  const AnnouncementGate({required this.child, super.key});
+/// tab switch or a resume in the same session. Called from the shell's first
+/// frame, so its context is inside the Navigator and the dialogs have a place
+/// to go.
+///
+/// Fail-soft throughout on purpose: an announcement must never block the app.
+Future<void> presentWaitingAnnouncements(
+  BuildContext context,
+  WidgetRef ref,
+) async {
+  // Never stack on top of another window: on a launch that also has an update
+  // dialog or a patch card, that one is answered first.
+  for (var attempt = 0; attempt < 6; attempt++) {
+    if (!context.mounted) return;
+    final navigator = Navigator.maybeOf(context);
+    if (navigator == null || !navigator.canPop()) break;
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+  }
+  if (!context.mounted) return;
 
-  /// The app itself.
-  final Widget child;
-
-  @override
-  ConsumerState<AnnouncementGate> createState() => _AnnouncementGateState();
-}
-
-class _AnnouncementGateState extends ConsumerState<AnnouncementGate> {
-  bool _started = false;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _present());
+  final List<PopupAnnouncement> waiting;
+  try {
+    waiting = await ref.read(popupAnnouncementsProvider.future);
+  } on Object {
+    return;
   }
 
-  Future<void> _present() async {
-    if (_started || !mounted) return;
-    _started = true;
-
-    // Never stack on top of another window: on a launch that also has an
-    // update dialog or a patch card, that one is answered first.
-    for (var attempt = 0; attempt < 6; attempt++) {
-      if (!mounted) return;
-      if (!Navigator.of(context).canPop()) break;
-      await Future<void>.delayed(const Duration(milliseconds: 400));
-    }
-    if (!mounted) return;
-
-    final List<PopupAnnouncement> waiting;
+  for (final announcement in waiting) {
+    if (!context.mounted) return;
+    await showAnnouncementPopup(context, announcement: announcement);
     try {
-      waiting = await ref.read(popupAnnouncementsProvider.future);
+      await ref
+          .read(notificationRepositoryProvider)
+          .markAnnouncementSeen(announcement.id);
     } on Object {
-      // Fail-soft on purpose: an announcement must never block the app.
-      return;
-    }
-
-    for (final announcement in waiting) {
-      if (!mounted) return;
-      await showAnnouncementPopup(context, announcement: announcement);
-      try {
-        await ref
-            .read(notificationRepositoryProvider)
-            .markAnnouncementSeen(announcement.id);
-      } on Object {
-        // Marking failed: it shows once more next time. Losing it would be
-        // worse than repeating it.
-      }
+      // Marking failed: it shows once more next time. Losing it would be worse
+      // than repeating it.
     }
   }
-
-  @override
-  Widget build(BuildContext context) => widget.child;
 }
 
 /// Shows one announcement, centred, over a calm dim.
