@@ -123,9 +123,17 @@ abstract final class KhatwaInvalidation {
   ///
   /// `myGroupsProvider` holds the full group row and is what Today, the Groups
   /// tab, the group pill and `currentGroupProvider` read, so leaving it out is
-  /// what made a renamed group show its old name until a restart.
-  static void afterGroup(Invalidate invalidate, String groupId) {
-    _inv(invalidate, myGroupsProvider);
+  /// what made a renamed group show its old name until a restart. **A provider
+  /// cannot invalidate itself**, so when the write happens *inside*
+  /// `MyGroups` the caller passes `self: false` and refreshes its own list
+  /// with `ref.invalidateSelf()` instead; every other caller (a screen's
+  /// `WidgetRef`) keeps the default.
+  static void afterGroup(
+    Invalidate invalidate,
+    String groupId, {
+    bool self = true,
+  }) {
+    if (self) _inv(invalidate, myGroupsProvider);
     _inv(invalidate, groupProvider(groupId));
     _inv(invalidate, publicGroupsProvider);
     _inv(invalidate, groupsTodayProvider);
@@ -142,12 +150,20 @@ abstract final class KhatwaInvalidation {
   }
 
   /// After the caller joined, created, left or deleted a group.
-  static void afterMembership(Invalidate invalidate, {String? groupId}) {
-    _inv(invalidate, myGroupsProvider);
+  ///
+  /// Like [afterGroup], `myGroupsProvider` is refreshed by the caller itself
+  /// (`self: false` + `ref.invalidateSelf()`) when the mutation ran inside
+  /// `MyGroups`, because a provider cannot invalidate itself.
+  static void afterMembership(
+    Invalidate invalidate, {
+    String? groupId,
+    bool self = true,
+  }) {
+    if (self) _inv(invalidate, myGroupsProvider);
     _inv(invalidate, myJoinRequestsProvider);
     _inv(invalidate, publicGroupsProvider);
     _inv(invalidate, groupsTodayProvider);
-    if (groupId != null) afterGroup(invalidate, groupId);
+    if (groupId != null) afterGroup(invalidate, groupId, self: self);
   }
 
   /// After an app-admin decision: a ban, an unban, a member-limit grant, a

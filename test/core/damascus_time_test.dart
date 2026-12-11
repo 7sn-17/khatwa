@@ -48,9 +48,21 @@ void main() {
   });
 
   test('a countdown never runs negative', () {
+    // The last second of a Damascus day has exactly one second left.
     expect(
       DamascusTime.untilMidnight(DateTime.utc(2026, 12, 11, 20, 59, 59)),
-      isNot(isNegative),
+      const Duration(seconds: 1),
+    );
+    // The instant *at* midnight is a fresh day, never a zero or negative one.
+    expect(
+      DamascusTime.untilMidnight(DateTime.utc(2026, 12, 11, 21)),
+      const Duration(hours: 24),
+    );
+    // Even a device clock a hair past the boundary cannot go negative: the
+    // helper clamps, and nextMidnight is always ahead by construction.
+    expect(
+      DamascusTime.untilMidnight(DateTime.utc(2026, 12, 11, 20, 59, 59, 999)),
+      const Duration(milliseconds: 1),
     );
   });
 }

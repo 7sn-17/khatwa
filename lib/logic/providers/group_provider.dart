@@ -171,7 +171,11 @@ class MyGroups extends _$MyGroups {
     // is what made a fresh switch invisible until a restart. Four toggles in a
     // row are four refetches of small, already-cached reads: the price of a
     // switch that never lies. A list with no live instance costs nothing.
-    KhatwaInvalidation.afterGroup(ref.invalidate, groupId);
+    // (`self: false` — this method runs inside MyGroups, and a provider cannot
+    // invalidate itself, so the group's own row is refreshed via
+    // `invalidateSelf` below.)
+    KhatwaInvalidation.afterGroup(ref.invalidate, groupId, self: false);
+    ref.invalidateSelf();
     return group;
   }
 
@@ -184,8 +188,9 @@ class MyGroups extends _$MyGroups {
         .restartKhatmah(groupId);
     // A new round restarts the pointer: the group row, the archive, today's
     // wird and every points surface move with it.
-    KhatwaInvalidation.afterGroup(ref.invalidate, groupId);
+    KhatwaInvalidation.afterGroup(ref.invalidate, groupId, self: false);
     KhatwaInvalidation.afterPoints(ref.invalidate, groupId: groupId);
+    ref.invalidateSelf();
     return group;
   }
 
@@ -219,7 +224,8 @@ class MyGroups extends _$MyGroups {
     final code = await ref
         .read(groupRepositoryProvider)
         .regenerateInviteCode(groupId);
-    KhatwaInvalidation.afterGroup(ref.invalidate, groupId);
+    KhatwaInvalidation.afterGroup(ref.invalidate, groupId, self: false);
+    ref.invalidateSelf();
     return code;
   }
 
@@ -228,7 +234,7 @@ class MyGroups extends _$MyGroups {
     await ref
         .read(groupRepositoryProvider)
         .updatePagesPerDay(groupId, pagesPerDay);
-    KhatwaInvalidation.afterGroup(ref.invalidate, groupId);
+    KhatwaInvalidation.afterGroup(ref.invalidate, groupId, self: false);
     await _refreshList(groupId: groupId);
   }
 
@@ -237,7 +243,8 @@ class MyGroups extends _$MyGroups {
     await ref
         .read(groupRepositoryProvider)
         .transferOwnership(groupId, memberId);
-    KhatwaInvalidation.afterGroup(ref.invalidate, groupId);
+    KhatwaInvalidation.afterGroup(ref.invalidate, groupId, self: false);
+    ref.invalidateSelf();
   }
 
   Future<void> _refreshList({String? groupId}) async {
@@ -246,7 +253,16 @@ class MyGroups extends _$MyGroups {
     // today's counts (a group just joined or created has real members and a
     // real 0 finished — never a 0 that nothing measured). One helper, one small
     // call each, never a call per card (see KhatwaInvalidation).
-    KhatwaInvalidation.afterMembership(ref.invalidate, groupId: groupId);
+    //
+    // `invalidateSelf` first, because *this* provider cannot invalidate
+    // itself through the helper (`self: false`): afterMembership refreshes the
+    // lists that describe the write, and invalidateSelf re-reads this list.
+    ref.invalidateSelf();
+    KhatwaInvalidation.afterMembership(
+      ref.invalidate,
+      groupId: groupId,
+      self: false,
+    );
     try {
       await future;
     } on Object {
