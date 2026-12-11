@@ -133,7 +133,7 @@ each sub-stage.
 | B.1 | ~97% | Login's on-device check (under 10s, the three refusal sentences) — code-real, needs a device |
 | B.2 | 100% | — |
 | B.3 | 100% | — |
-| B.4 | ~45% | The khatmah archive / heads-up / celebration, and the certificate drawing |
+| B.4 | ~55% | The heads-up and the celebration; the certificate drawing |
 
 Exact remaining items — the same work as the boxes below, ticked as it
 closes. This is the whole of what the final pass must finish:
@@ -639,10 +639,16 @@ a real device before starting the next.
   > the archive, because the server archives the finished round when it settles
   > it).
 - [ ] Khatmah — the screens:
-  - [ ] the archive list UI (from `group_khatmahs` / `khatmahs(group)`);
+  - [x] the archive list UI (2026-12-11): a collapsible «الحلقات السابقة» section
+    inside the khatmah card, reading `khatmahs(group)` **only when open**, with
+    honest empty/loading/error states and the admin restart (shown only when the
+    round is complete — exactly when the server accepts it — with a confirm and
+    the wait-for-the-server pattern). Every number on the card now comes from the
+    group's own pointer, not the member's wird end.
   - [ ] the 10-pages-left heads-up (real signal, real display);
   - [ ] the completion celebration (as designed, not invented);
-  - [ ] end group wired to `end_group` (the admin delete-group action, above).
+  - [x] end group wired to `end_group` (the admin delete-group action, done in
+    B.1's Admin Settings pass).
 - [x] Wire the daily backlog labels (2026-12-11).
   > `due_start_page` / `due_end_page` are mapped into `DailyAssignment` and
   > carried to the Today card, which labels the range «متأخرات» / «وِرد اليوم» /
