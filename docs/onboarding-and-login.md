@@ -150,15 +150,37 @@ one is the exported value scaled, unchanged.
 ## Verification
 
 - `./tool/preflight.sh` — format, parse and the 80-column rule: **ok**.
-- CI (`.github/workflows/ci.yml`): format → `pub get` → `build_runner` →
-  `analyze` → `test`. There is no Flutter or Android SDK in the authoring
-  checkout, so analyze and test happen only on CI.
+- **CI is green** (`.github/workflows/ci.yml`: format → `pub get` →
+  `build_runner` → `analyze` → `test`, zero issues in the analyze step, tests
+  passing). There is no Flutter or Android SDK in the authoring checkout, so
+  analyze and test happen only on CI — which is why the work was pushed and read
+  back rather than trusted.
 - Static checks run locally because they catch this change's own failure modes:
   every `l10n.*` key used by the three touched files exists in **both** arb
   files; no `const` constructor that now holds a scaled value survives (47 were
   removed) and no const-able child was left un-`const` behind them (3 were
   restored); no unsuffixed pixel value remains on a layout property; and no
   reference to the removed `CachedNetworkImage` remains.
+
+### What CI caught (and why it is written down)
+
+Three rounds, all of them real, none of them visible to `dart format`:
+
+1. the package's library is `android_intent.dart`, the plugin's own name is not
+   a URI; a redundant `const`, three unnecessary braces and a `final` the wheel
+   writes back; and a key that had been dropped when the arb additions were
+   redone by hand;
+2. `math.max(0, <double>)` infers **`num`** — so the step-dots value stopped
+   being a `double` and `Color.lerp` refused it. The lint that asked for an int
+   literal was right, but the call needs its type argument to stay a double
+   (`math.max<double>(0, …)`). The same latent bug was in the ambient painter's
+   star twinkle. Settled against the analyzer with a standalone snippet, not by
+   guessing;
+3. doc references to `redirect` / `refreshListenable` — named parameters of the
+   `GoRouter` constructor, not symbols in scope.
+
+The lesson is recorded here on purpose: a change that cannot be run locally has
+to be read back from CI, and every one of these was simpler than the guess.
 
 ## A device still has to prove
 
