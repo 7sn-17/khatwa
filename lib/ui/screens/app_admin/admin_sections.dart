@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:khatwa/core/errors/group_exception.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
@@ -11,6 +14,7 @@ import 'package:khatwa/ui/screens/app_admin/admin_widgets.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The dashboard's five sections.
@@ -241,7 +245,7 @@ class _AdminGroupsSectionState extends ConsumerState<AdminGroupsSection> {
     if (position.pixels >= position.maxScrollExtent - 400) {
       // Ignored while a page is already in flight, so a fast scroll cannot
       // double-load.
-      ref.read(appAdminGroupsProvider.notifier).loadMore();
+      unawaited(ref.read(appAdminGroupsProvider.notifier).loadMore());
     }
   }
 
@@ -348,10 +352,12 @@ class _AdminGroupsSectionState extends ConsumerState<AdminGroupsSection> {
   }
 
   void _openGroup(AdminGroupRow row) {
-    showAdminSheet<void>(
-      context,
-      title: row.name,
-      child: AdminGroupSheet(row: row),
+    unawaited(
+      showAdminSheet<void>(
+        context,
+        title: row.name,
+        child: AdminGroupSheet(row: row),
+      ),
     );
   }
 }
@@ -567,8 +573,9 @@ class _AdminGroupSheetState extends ConsumerState<AdminGroupSheet> {
     ref
         .read(appAdminGroupsProvider.notifier)
         .replaceGroup(_row.id, removed: true);
-    ref.invalidate(appAdminStatsProvider);
-    ref.invalidate(appAdminPendingCountProvider);
+    ref
+      ..invalidate(appAdminStatsProvider)
+      ..invalidate(appAdminPendingCountProvider);
     KhatwaToast.show(
       context,
       title: l10n.adminDashDeleted,
@@ -976,7 +983,7 @@ class _AdminUsersSectionState extends ConsumerState<AdminUsersSection> {
     if (!_scroll.hasClients) return;
     final position = _scroll.position;
     if (position.pixels >= position.maxScrollExtent - 400) {
-      ref.read(appAdminUsersProvider.notifier).loadMore();
+      unawaited(ref.read(appAdminUsersProvider.notifier).loadMore());
     }
   }
 
@@ -1344,9 +1351,11 @@ class _AdminRequestsSectionState extends ConsumerState<AdminRequestsSection> {
             KhatwaSpace.page,
             8,
           ),
-          child: Row(
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
             children: <Widget>[
-              for (final filter in AdminRequestFilter.values) ...<Widget>[
+              for (final filter in AdminRequestFilter.values)
                 _FilterChip(
                   label: switch (filter) {
                     AdminRequestFilter.all => l10n.adminDashFilterAll,
@@ -1356,8 +1365,6 @@ class _AdminRequestsSectionState extends ConsumerState<AdminRequestsSection> {
                   selected: _filter == filter,
                   onTap: () => setState(() => _filter = filter),
                 ),
-                const SizedBox(width: 8),
-              ],
             ],
           ),
         ),
@@ -1424,10 +1431,12 @@ class _AdminRequestsSectionState extends ConsumerState<AdminRequestsSection> {
   }
 
   void _open(AdminLimitRequest request) {
-    showAdminSheet<void>(
-      context,
-      title: request.groupName,
-      child: AdminRequestSheet(request: request),
+    unawaited(
+      showAdminSheet<void>(
+        context,
+        title: request.groupName,
+        child: AdminRequestSheet(request: request),
+      ),
     );
   }
 }
@@ -1477,8 +1486,9 @@ class _FilterChip extends StatelessWidget {
 
 /// The «كم مضى» label, against the server's Damascus facts.
 String adminAgoText(AppLocalizations l10n, AdminLimitRequest request) {
-  if (request.dayOffset <= 0)
+  if (request.dayOffset <= 0) {
     return l10n.adminDashAgoMinutes(request.minutesAgo);
+  }
   if (request.dayOffset == 1) return l10n.adminDashAgoYesterday;
   return l10n.adminDashAgoDays(request.dayOffset);
 }
@@ -1704,15 +1714,17 @@ class _AdminRequestSheetState extends ConsumerState<AdminRequestSheet> {
       // still pending.
       if (error.error == GroupError.requestNotPending ||
           error.error == GroupError.requestNotFound) {
-        ref.invalidate(appAdminRequestsProvider);
-        ref.invalidate(appAdminPendingCountProvider);
+        ref
+          ..invalidate(appAdminRequestsProvider)
+          ..invalidate(appAdminPendingCountProvider);
       }
       return;
     }
     if (!mounted) return;
-    ref.invalidate(appAdminRequestsProvider);
-    ref.invalidate(appAdminPendingCountProvider);
-    ref.invalidate(appAdminGroupsProvider);
+    ref
+      ..invalidate(appAdminRequestsProvider)
+      ..invalidate(appAdminPendingCountProvider)
+      ..invalidate(appAdminGroupsProvider);
     KhatwaToast.show(
       context,
       title: approve ? l10n.appAdminApprovedToast : l10n.appAdminRejectedToast,
@@ -2179,10 +2191,10 @@ class _PushPreview extends StatelessWidget {
               color: t.pri,
               borderRadius: BorderRadius.circular(9),
             ),
-            child: const Icon(
+            child: Icon(
               LucideIcons.feather,
               size: 17,
-              color: Color(0xFFF3FBF8),
+              color: const Color(0xFFF3FBF8),
             ),
           ),
           const SizedBox(width: 10),

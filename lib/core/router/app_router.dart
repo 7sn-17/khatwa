@@ -262,7 +262,7 @@ class _AppShellState extends ConsumerState<AppShell> {
     // nothing on a tab switch or a navigation. The shell's own context is
     // inside the Navigator, so the popups have somewhere to go.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) presentWaitingAnnouncements(context, ref);
+      if (mounted) unawaited(presentWaitingAnnouncements(context, ref));
     });
     // A tap can be handled before the shell exists (a cold start), so a request
     // that is already waiting is taken here as well as from the listener in

@@ -25,7 +25,7 @@ Future<List<AppNotification>> myNotifications(Ref ref) =>
 /// change and never on a timer.
 @riverpod
 Future<List<PopupAnnouncement>> popupAnnouncements(Ref ref) =>
-    ref.watch(notificationRepositoryProvider).fetchPopupAnnouncements();
+    ref.watch(notificationsRepositoryProvider).fetchPopupAnnouncements();
 
 /// The bell badge: how many notifications the member has not read yet.
 ///

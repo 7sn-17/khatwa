@@ -323,7 +323,7 @@ enum AdminChannel {
   /// A system notification on the phone.
   push('push');
 
-  const AdminChannel(this.wire);
+  AdminChannel(this.wire);
 
   /// The value the server stores.
   final String wire;

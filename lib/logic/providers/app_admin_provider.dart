@@ -79,9 +79,7 @@ class AppAdminGroups extends _$AppAdminGroups {
 
   @override
   Future<AdminListState<AdminGroupRow>> build() async {
-    final rows = await ref
-        .watch(appAdminRepositoryProvider)
-        .fetchGroups(limit: _pageSize);
+    final rows = await ref.watch(appAdminRepositoryProvider).fetchGroups();
     return AdminListState<AdminGroupRow>(
       items: rows,
       hasMore: rows.length == _pageSize,
@@ -97,7 +95,7 @@ class AppAdminGroups extends _$AppAdminGroups {
     state = await AsyncValue.guard(() async {
       final rows = await ref
           .read(appAdminRepositoryProvider)
-          .fetchGroups(search: query, limit: _pageSize);
+          .fetchGroups(search: query);
       return AdminListState<AdminGroupRow>(
         items: rows,
         hasMore: rows.length == _pageSize,
@@ -116,11 +114,7 @@ class AppAdminGroups extends _$AppAdminGroups {
     );
     final rows = await ref
         .read(appAdminRepositoryProvider)
-        .fetchGroups(
-          search: current.search,
-          limit: _pageSize,
-          offset: current.items.length,
-        );
+        .fetchGroups(search: current.search, offset: current.items.length);
     state = AsyncValue<AdminListState<AdminGroupRow>>.data(
       current.copyWith(
         items: <AdminGroupRow>[...current.items, ...rows],
@@ -145,14 +139,16 @@ class AppAdminGroups extends _$AppAdminGroups {
   }) {
     final current = state.value;
     if (current == null) return;
+    final next = <AdminGroupRow>[];
+    for (final group in current.items) {
+      if (group.id != groupId) {
+        next.add(group);
+      } else if (!removed) {
+        next.add(row ?? group);
+      }
+    }
     state = AsyncValue<AdminListState<AdminGroupRow>>.data(
-      current.copyWith(
-        items: removed
-            ? current.items.where((g) => g.id != groupId).toList()
-            : <AdminGroupRow>[
-                for (final g in current.items) g.id == groupId ? row ?? g : g,
-              ],
-      ),
+      current.copyWith(items: next),
     );
   }
 }
@@ -164,9 +160,7 @@ class AppAdminUsers extends _$AppAdminUsers {
 
   @override
   Future<AdminListState<AdminUserRow>> build() async {
-    final rows = await ref
-        .watch(appAdminRepositoryProvider)
-        .fetchUsers(limit: _pageSize);
+    final rows = await ref.watch(appAdminRepositoryProvider).fetchUsers();
     return AdminListState<AdminUserRow>(
       items: rows,
       hasMore: rows.length == _pageSize,
@@ -181,7 +175,7 @@ class AppAdminUsers extends _$AppAdminUsers {
     state = await AsyncValue.guard(() async {
       final rows = await ref
           .read(appAdminRepositoryProvider)
-          .fetchUsers(search: query, limit: _pageSize);
+          .fetchUsers(search: query);
       return AdminListState<AdminUserRow>(
         items: rows,
         hasMore: rows.length == _pageSize,
@@ -199,11 +193,7 @@ class AppAdminUsers extends _$AppAdminUsers {
     );
     final rows = await ref
         .read(appAdminRepositoryProvider)
-        .fetchUsers(
-          search: current.search,
-          limit: _pageSize,
-          offset: current.items.length,
-        );
+        .fetchUsers(search: current.search, offset: current.items.length);
     state = AsyncValue<AdminListState<AdminUserRow>>.data(
       current.copyWith(
         items: <AdminUserRow>[...current.items, ...rows],
@@ -224,13 +214,12 @@ class AppAdminUsers extends _$AppAdminUsers {
   void markBanned(String userId, bool banned) {
     final current = state.value;
     if (current == null) return;
+    final next = <AdminUserRow>[
+      for (final user in current.items)
+        if (user.id == userId) user.withBanned(banned) else user,
+    ];
     state = AsyncValue<AdminListState<AdminUserRow>>.data(
-      current.copyWith(
-        items: <AdminUserRow>[
-          for (final u in current.items)
-            u.id == userId ? u.withBanned(banned) : u,
-        ],
-      ),
+      current.copyWith(items: next),
     );
   }
 }
