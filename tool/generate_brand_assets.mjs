@@ -626,6 +626,26 @@ function blankDrawable() {
 `;
 }
 
+/** The conventional launch-ground drawable, kept equal to the launch theme.
+ *
+ * Nothing points at it — `LaunchTheme` names the colour directly — but the
+ * Flutter template ships this file painting `@android:color/white`, and a white
+ * `launch_background` is exactly how the flash this project removed comes back
+ * the day a template change (or a human) points the theme at the drawable
+ * again. Writing it as the same flat emerald keeps the two definitions from
+ * disagreeing; night mode needs no variant, because `splash_background_night`
+ * is deliberately the same colour.
+ */
+function writeLaunchBackground() {
+  const xml = `<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/splash_background" />
+</layer-list>
+`;
+  write(`${RES}/drawable/launch_background.xml`, xml);
+  write(`${RES}/drawable-v21/launch_background.xml`, xml);
+}
+
 function styles({ android12, ground }) {
   // The launch ground is the brand emerald (a dark hero), so the system bars
   // use LIGHT icons — the native frame then hands off seamlessly to the
@@ -657,6 +677,7 @@ ${bars}${splash}    </style>
 
 function writeSplashResources() {
   write(`${RES}/drawable/splash_blank.xml`, blankDrawable());
+  writeLaunchBackground();
   write(`${RES}/values/styles.xml`, styles({ android12: false, ground: 'splash_background' }));
   write(`${RES}/values-night/styles.xml`, styles({ android12: false, ground: 'splash_background_night' }));
   write(`${RES}/values-v31/styles.xml`, styles({ android12: true, ground: 'splash_background' }));

@@ -38,12 +38,14 @@ import 'package:share_plus/share_plus.dart';
 // screen was deleted entirely (user decision 2026-12-09), so the
 // subtitle must not promise it.
 
-/// App share text, VERBATIM from the HTML prototype's
-/// `appShareText()`: title, description, then "تحميل التطبيق:" and
-/// the direct APK download link — no intermediate Release page.
+/// App share text, from the HTML prototype's `appShareText()`: title,
+/// description, then "تحميل التطبيق:" and the direct APK download link — no
+/// intermediate Release page. The title carries the app's current tagline
+/// («خطوة صغيرة.. تبني عادة عظيمة»), which the product owner replaced on
+/// 2026-12-11; the rest is the prototype's text verbatim.
 /// (AppConstants.shareTextAr is shorter; the HTML text is used here.)
 String _appShareText() =>
-    'خطوة — خطوة نحو رضا الله\n\n'
+    'خطوة — خطوة صغيرة.. تبني عادة عظيمة\n\n'
     'ورد قرآني يومي تقرأه مع رفقتك: صفحات كل يوم، سلسلة ثبات تحافظ عليها، '
     'وتشجيع متبادل على كتاب الله.\n\n'
     'تحميل التطبيق:\n${AppConstants.directDownloadUrl}';

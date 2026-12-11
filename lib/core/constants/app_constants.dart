@@ -18,7 +18,7 @@ class AppConstants {
       'https://github.com/7sn-17/khatwa/releases/latest/download/Khatwa.apk';
 
   static const String shareTextAr =
-      'خطوة نحو رضا الله — وردك اليومي مع أصحابك\n'
+      'خطوة صغيرة.. تبني عادة عظيمة — وردك اليومي مع أصحابك\n'
       'حمّل التطبيق: $directDownloadUrl';
 
   /// Contact rows shown on the About screen (the only contact info).

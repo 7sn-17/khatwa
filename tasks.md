@@ -1111,6 +1111,75 @@ integrated natively and wired to the app's own logic. Full write-up:
 
 ---
 
+## Splash & Tagline (design pass)
+
+Not a stage either: the product owner's third design export — a new launch
+screen (`khatwa_splash_flutter.zip`) and a tagline change. Full write-up:
+`docs/splash-and-launch.md`.
+
+- [x] Replace the Flutter launch screen with the export (2026-12-11).
+  > `launch_screen.dart` was replaced whole (the old dotted-pulse screen is
+  > gone) and the export's new `khatwa_wordmark.dart` was added: the name
+  > «خطوة» as vector outlines from the app's own font (body + its three dots),
+  > so the right-to-left reveal never depends on text layout. Design untouched:
+  > colours, spacing, radii, shadows, the 2.5 s timeline and the wording are the
+  > export's.
+- [x] Scale the screen with the app's own `flutter_screenutil` units
+  (2026-12-11).
+  > `.w` / `.h` / `.sp` against the shared 392.73 × 800.73 frame. Round shapes
+  > keep `.w` on both axes; motion, alphas, blur sigmas, shadow offsets and
+  > unitless line-heights stay raw, as on every other converted screen.
+- [x] Startup waits for nothing but real work — no artificial delay
+  (2026-12-11).
+  > The export's bundled `app_bootstrap.dart` proposed a 2700 ms
+  > `LaunchScreen.minimumDisplay` wait so the sequence always finished. That is
+  > the delay the owner ruled out, so it was **not** taken: the repo's bootstrap
+  > already hands over the moment `.env`, storage, Supabase and Firebase are
+  > done, and the export's constant was not carried into the new screen. A
+  > handover mid-sequence is intended; reduce-motion gets the end state at once.
+- [x] Native launch frame re-checked end to end, and the conventional drawable
+  made truthful (2026-12-11).
+  > Verified by running the generator into a scratch `res/`: `splash_background`
+  > and its night variant are `#0E4F45` — **exactly** `KhatwaColors.hero` — the
+  > launch theme paints that colour (bars included), and Android 12+ keeps its
+  > transparent icon so no system icon appears. `LaunchScreen`'s first frame is
+  > that same flat emerald and nothing else, which is what makes the handoff
+  > invisible. The app icon is deliberately **not** drawn natively: the sequence
+  > starts from nothing, so a static icon would have to flash away. Also: the
+  > template's white `drawable/launch_background.xml` (+ its `v21` twin) is now
+  > written as the same emerald, so the two definitions can never disagree.
+- [x] Guard so the native ground can never drift from the Flutter splash
+  (2026-12-11).
+  > `test/brand_ground_test.dart` reads the generator's `HERO` constant and
+  > fails when it no longer equals `KhatwaColors.hero` — the two live in
+  > different languages and neither can see the other.
+- [x] New tagline, everywhere the app shows it (2026-12-11).
+  > «خطوة نحو رضا الله» → «خطوة صغيرة.. تبني عادة عظيمة»: `appTagline` in both
+  > arb files (About), the splash's two new beats (`launchTaglineLead` /
+  > `launchTaglineTrail`), the share sheet's `_appShareText()` and
+  > `AppConstants.shareTextAr`. The login screen already read the new sentence
+  > (`loginSmallStep`) and stays as it is. `design_reference/` keeps the old
+  > line on purpose — it is the approved prototype, not a surface users read.
+- [ ] Verify on a device (the list is in `docs/splash-and-launch.md`):
+  emerald-to-emerald with no white or black flash on a cold **and** a slow
+  start, light and dark; the instant handover; reduce-motion; no Android 12+
+  system icon; the new tagline on the splash, About and the share sheet; narrow
+  / wide / short screens.
+
+### Status
+
+| Item | Done | Remaining |
+| --- | --- | --- |
+| Splash replaced, design preserved | 100% | — |
+| Wordmark (vector, from the app font) | 100% | — |
+| No artificial delay in startup | 100% | — |
+| Native ground exact + conventional drawable | 100% | — |
+| Ground guard (theme ⇄ generator) | 100% | — |
+| New tagline on every app surface | 100% | — |
+| Device pass | 0% | **a device** |
+
+---
+
 ## Future ideas (NOT committed — do not build unless the owner asks)
 
 - **A daily digest for the friend-finished tail** (deferred from Stage C by the
@@ -1145,4 +1214,5 @@ PRD Appendix B: share a page as an image, share an ayah as image/text, copy an a
 | `.github/workflows/ci.yml` | Verify → detect → release |
 | `.github/workflows/patch.yml` | OTA hotfixes |
 | `docs/onboarding-and-login.md` | The onboarding + login design pass |
+| `docs/splash-and-launch.md` | The splash, the native launch frame and the tagline |
 | `design_reference/khatwa-design-handoff.md` | The design spec for the Flutter screens |

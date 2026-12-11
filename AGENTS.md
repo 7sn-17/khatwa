@@ -77,8 +77,15 @@ Android SDK** — only Dart 3.14, Java 17, git, gh, node, firebase CLI. So:
   and the Google Services Gradle plugin) before
   resolving deps. Bootstrap also runs `node tool/generate_brand_assets.mjs`
   (Node built-ins only) to draw the launcher icon, adaptive foreground,
-  notification icon and launch background from `assets/icon/app_icon.png`; the
-  artwork is only scaled, never cropped or redrawn. It then runs
+  notification icon, launch background and the conventional launch-ground
+  drawable from `assets/icon/app_icon.png`; the artwork is only scaled, never
+  cropped or redrawn. The launch ground it writes (the brand emerald, day **and**
+  night, with Android 12+'s system icon suppressed) must stay **exactly** equal
+  to the Flutter splash's first frame — a flat `KhatwaColors.hero` with nothing
+  drawn on it — so the native → Flutter handoff is invisible; nothing may be
+  drawn inside that native frame (the splash sequence starts from nothing, so an
+  icon there would flash away), and `test/brand_ground_test.dart` fails CI if the
+  two colours ever drift. It then runs
   `tool/fetch_mushaf_assets.sh`, which fetches the QCF page fonts from a pinned
   reference commit before `pub get`: the first 10 pages (~4.6 MB) in dev, or all
   604 (~208 MB) when `FULL_MUSHAF_BUILD=true`. The Quran text itself is vendored
