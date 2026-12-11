@@ -240,10 +240,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               // heading: a chevron to a sub-screen made a two-second decision
               // look like a screen of its own. The one row that stays a
               // sub-screen is «تذكيرات الورد» — the per-group time pickers.
-              _SectionLabel(
-                label: l10n.notifications,
-                hint: l10n.notificationsSubtitle,
-              ),
+              // No hint under it: the switches below say what they do.
+              _SectionLabel(label: l10n.notifications),
               const NotificationPrefsCard(),
               _SectionLabel(label: l10n.activitySection),
               _RowsCard(
@@ -1837,6 +1835,12 @@ class _ReadingDirectionRow extends ConsumerWidget {
     WidgetRef ref,
     ReadingDirection current,
   ) async {
+    // The notifier is taken *before* the sheet is shown. Using `ref` after the
+    // await is what silently dropped the choice: this row can be rebuilt (or
+    // its screen unmounted) while the sheet is up, and a stale `WidgetRef`
+    // throws — so the write never happened and the setting looked like it
+    // "reset" every time.
+    final controller = ref.read(readingDirectionControllerProvider.notifier);
     final chosen = await showKhatwaModalBottomSheet<ReadingDirection>(
       context: context,
       shape: const RoundedRectangleBorder(
@@ -1845,7 +1849,7 @@ class _ReadingDirectionRow extends ConsumerWidget {
       builder: (_) => _ReadingDirectionSheet(current: current),
     );
     if (chosen == null) return;
-    await ref.read(readingDirectionControllerProvider.notifier).set(chosen);
+    await controller.set(chosen);
   }
 }
 
@@ -1951,16 +1955,43 @@ class _MushafStorageRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     ref.watch(mushafRevisionProvider);
     final l10n = AppLocalizations.of(context);
+    final tokens = KhatwaTokens.of(context);
     final stats = ref.watch(mushafDownloaderProvider).stats;
-    // A read-only row: it reports, it does not open anything.
-    return _SettingsRow(
-      icon: LucideIcons.cloudDownload,
-      tile: _TileTone.plain,
-      title: l10n.mushafStorageTitle,
-      subtitle: l10n.mushafStorageSub(stats.readableSize),
-      value: l10n.mushafStorageValue(stats.cachedPages),
-      showChevron: false,
-      onTap: null,
+    // One line and a slim bar: the three stacked lines this used to show were
+    // taller than the row and were being clipped. It reports, it never opens.
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+      child: Row(
+        children: <Widget>[
+          Icon(LucideIcons.cloudDownload, size: 20, color: tokens.muted),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  l10n.mushafDownloaded(stats.cachedPages, kMushafPageCount),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: KhatwaText.rowTitle(tokens.ink),
+                ),
+                const SizedBox(height: 7),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(3),
+                  child: LinearProgressIndicator(
+                    value: (stats.cachedPages / kMushafPageCount).clamp(0, 1),
+                    minHeight: 4,
+                    backgroundColor: tokens.line,
+                    color: tokens.pri,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Text(stats.readableSize, style: KhatwaText.rowSub(tokens.muted)),
+        ],
+      ),
     );
   }
 }

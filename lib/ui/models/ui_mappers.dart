@@ -423,10 +423,19 @@ List<UiMember> uiMembersWithBids(List<UiMember> members, List<GroupBid> bids) {
 /// A tiny record rather than the model itself: the UI layer maps what it shows
 /// and never carries a data-layer type around (the same reason every other
 /// screen goes through a mapper).
-({String id, int pages, bool counts})? uiMyBid(Iterable<GroupBid> bids) {
+({String id, int pages, bool counts, int startPage})? uiMyBid(
+  Iterable<GroupBid> bids,
+) {
   for (final bid in bids) {
     if (bid.isMe) {
-      return (id: bid.id, pages: bid.extraPages, counts: bid.counts);
+      return (
+        id: bid.id,
+        pages: bid.extraPages,
+        counts: bid.counts,
+        // The exact page the extra reading begins on, so «اقرأ الآن» on a bid
+        // opens there and not on the day's first page.
+        startPage: bid.startPage ?? 1,
+      );
     }
   }
   return null;

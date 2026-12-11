@@ -2141,7 +2141,7 @@ class _BidSheet extends ConsumerStatefulWidget {
 
   /// The caller's existing bid today, if any — prefilled, and offered for
   /// cancellation while it is still uncounted.
-  final ({String id, int pages, bool counts})? myBid;
+  final ({String id, int pages, bool counts, int startPage})? myBid;
 
   /// Called after the server accepted the bid (the screen shows the overlay).
   final ValueChanged<int> onPlaced;
@@ -2367,6 +2367,20 @@ class _BidSheetState extends ConsumerState<_BidSheet> {
               ),
             ),
           ],
+          if (widget.myBid != null) ...<Widget>[
+            const SizedBox(height: 4),
+            KhatwaGoldButton(
+              label: l10n.readNow,
+              icon: LucideIcons.bookOpen,
+              onPressed: () {
+                final bid = widget.myBid!;
+                Navigator.of(context).pop();
+                unawaited(
+                  openMushafReader(context, initialPage: bid.startPage),
+                );
+              },
+            ),
+          ],
           if (widget.myBid != null && !widget.myBid!.counts) ...<Widget>[
             const SizedBox(height: 4),
             TextButton(
@@ -2409,7 +2423,7 @@ Future<void> showKhatwaBidSheet({
   required BuildContext context,
   required TodayWirdView today,
   required String assignmentId,
-  required ({String id, int pages, bool counts})? myBid,
+  required ({String id, int pages, bool counts, int startPage})? myBid,
   required ValueChanged<int> onPlaced,
 }) {
   return showKhatwaModalBottomSheet<void>(

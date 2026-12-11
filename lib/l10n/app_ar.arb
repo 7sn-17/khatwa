@@ -305,6 +305,23 @@
   "freezeBuyDone": "صار عندك تجميد — استخدمه في يوم تحتاجه.",
   "block": "حظر",
   "bookmarks": "المحفوظات",
+  "bookmarkAdd": "احفظ الصفحة",
+  "bookmarkRemove": "إزالة العلامة",
+  "bookmarkSaved": "حُفظت الصفحة",
+  "bookmarkRemoved": "أُزيلت العلامة",
+  "bookmarksEmpty": "لا صفحات محفوظة بعد. افتح صفحة واحفظها من شريط القارئ.",
+  "mushafBookmarksTab": "العلامات",
+  "mushafDownloaded": "تم تحميل {pages} من {total}",
+  "@mushafDownloaded": {
+    "placeholders": {
+      "pages": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "cancel": "إلغاء",
   "checkForUpdates": "التحقق من وجود تحديث",
   "chooseColor": "اختر لوناً",

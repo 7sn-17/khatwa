@@ -178,13 +178,6 @@ class _NotificationPrefsCardState extends ConsumerState<NotificationPrefsCard> {
             padding: EdgeInsetsDirectional.only(top: 10.h, start: 4.w),
             child: Text(error, style: KhatwaText.meta(t.danger)),
           ),
-        Padding(
-          padding: EdgeInsetsDirectional.only(top: 10.h, start: 4.w),
-          child: Text(
-            l10n.notificationsAlwaysOnNote,
-            style: KhatwaText.meta(t.muted),
-          ),
-        ),
       ],
     );
   }

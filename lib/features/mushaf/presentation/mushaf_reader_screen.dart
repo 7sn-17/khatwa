@@ -11,6 +11,7 @@ import 'package:khatwa/features/mushaf/presentation/mushaf_names.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_night.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/mushaf_reader_provider.dart';
+import 'package:khatwa/ui/widgets/design/lu_icons.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -73,7 +74,16 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
   bool _zoomed = false;
 
   /// How far a gesture must travel along the pager axis to turn the page.
-  static const double _swipeThreshold = 56;
+  static const double _swipeThreshold = 44;
+
+  /// How fast a short gesture must be to count as a flick. A quick swipe turns
+  /// the page even below [_swipeThreshold], which is what makes every direction
+  /// feel responsive instead of demanding a long deliberate drag.
+  static const double _flickVelocity = 260;
+
+  /// How long a page turn takes. Short on purpose: the page should feel like it
+  /// snapped to the next one, not like it scrolled there.
+  static const Duration _turnDuration = Duration(milliseconds: 190);
 
   /// How far the current gesture has travelled along that axis.
   ///
@@ -196,19 +206,32 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
         : details.focalPointDelta.dx;
   }
 
-  /// A gesture that ends at fit scale and travelled far enough turns the page.
-  /// One that ends zoomed is a pan, and never turns it.
+  /// A gesture that ends at fit scale turns the page — a drag past
+  /// [_swipeThreshold], or a quick flick past [_flickVelocity]. One that ends
+  /// zoomed is a pan, and never turns it.
+  ///
+  /// The reading direction decides **both** which axis is measured and which
+  /// way counts as onwards, so all three modes run the same code path:
+  /// «الأسفل» measures the vertical axis (a swipe up continues), «اليمين» the
+  /// horizontal one reversed so a swipe right continues, «اليسار» the
+  /// horizontal one unreversed. Judging the travel on the horizontal axis
+  /// alone is what made only «اليمين» work.
   void _onGestureEnd(ScaleEndDetails details) {
     final travelled = _direction.reversed ? _swipe : -_swipe;
     _swipe = 0;
-    if (_zoomed || travelled.abs() < _swipeThreshold) return;
-    final turn = travelled > 0 ? _pages.nextPage : _pages.previousPage;
-    unawaited(
-      turn(
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeOutCubic,
-      ),
-    );
+    if (_zoomed) return;
+    final flick = _direction.isVertical
+        ? details.velocity.pixelsPerSecond.dy
+        : details.velocity.pixelsPerSecond.dx;
+    final flung = _direction.reversed ? flick : -flick;
+    if (travelled.abs() < _swipeThreshold && flung.abs() < _flickVelocity) {
+      return;
+    }
+    final onwards = travelled.abs() >= _swipeThreshold
+        ? travelled > 0
+        : flung > 0;
+    final turn = onwards ? _pages.nextPage : _pages.previousPage;
+    unawaited(turn(duration: _turnDuration, curve: Curves.easeOutCubic));
   }
 
   void _scheduleHide() {
@@ -237,6 +260,22 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
         _zoomed = true;
       }
     });
+  }
+
+  /// Saves or clears the current page as a bookmark.
+  ///
+  /// The bookmarks are this device's own (shared preferences, beside the
+  /// reading position), the icon in the bar *is* the state, and one quiet toast
+  /// confirms the write — nothing is claimed before it is stored.
+  void _toggleBookmark() {
+    final saved = ref.read(mushafBookmarksProvider).contains(_page);
+    unawaited(ref.read(mushafBookmarksProvider.notifier).toggle(_page));
+    final l10n = AppLocalizations.of(context);
+    KhatwaToast.show(
+      context,
+      title: saved ? l10n.bookmarkRemoved : l10n.bookmarkSaved,
+      icon: saved ? Lu.bookmark : Lu.bookMarked,
+    );
   }
 
   Future<void> _finishWird() async {
@@ -300,6 +339,10 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
                 right: 0,
                 child: _ReaderTopBar(
                   page: _page,
+                  bookmarked: ref
+                      .watch(mushafBookmarksProvider)
+                      .contains(_page),
+                  onToggleBookmark: _toggleBookmark,
                   onClose: () => Navigator.of(context).maybePop(),
                 ),
               ),
@@ -429,62 +472,112 @@ class _MushafPagePending extends ConsumerWidget {
   }
 }
 
-/// The temporary top bar: leave, and see exactly where you are.
+/// The temporary top bar: where you are, and the actions that belong to a page.
+///
+/// Deliberately thin — one line of type, the actions on the **left** (the end
+/// of the row in Arabic, where a thumb reaches), and a 2px line of progress
+/// along the bottom edge instead of a bulky slider. The scrubbing itself lives
+/// in the bottom bar, where a finger can reach it without covering the page.
 class _ReaderTopBar extends StatelessWidget {
-  const _ReaderTopBar({required this.page, required this.onClose});
+  const _ReaderTopBar({
+    required this.page,
+    required this.bookmarked,
+    required this.onToggleBookmark,
+    required this.onClose,
+  });
 
   final int page;
+
+  /// Whether this page is already saved — the action's own settled state.
+  final bool bookmarked;
+
+  final VoidCallback onToggleBookmark;
   final VoidCallback onClose;
 
   @override
   Widget build(BuildContext context) {
     final tokens = KhatwaTokens.of(context);
     final l10n = AppLocalizations.of(context);
-    final name = l10n.mushafSurahName(
-      mushafSurahNames(l10n)[mushafSurahOfPage(page) - 1],
-    );
+    final name = mushafSurahNames(l10n)[mushafSurahOfPage(page) - 1];
     return _ChromeSurface(
       border: Border(bottom: BorderSide(color: tokens.line)),
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(6, 4, 14, 8),
-          child: Row(
-            children: <Widget>[
-              IconButton(
-                onPressed: onClose,
-                iconSize: 22,
-                color: tokens.ink,
-                tooltip: l10n.commonClose,
-                icon: const Icon(LucideIcons.x),
-              ),
-              const SizedBox(width: 2),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      name,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          SafeArea(
+            bottom: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(6, 2, 10, 2),
+              child: Row(
+                children: <Widget>[
+                  IconButton(
+                    onPressed: onClose,
+                    iconSize: 21,
+                    color: tokens.ink,
+                    tooltip: l10n.commonClose,
+                    icon: const Icon(LucideIcons.x),
+                  ),
+                  Expanded(
+                    child: Text(
+                      // One line, exactly what the page is: «البقرة · صفحة 3 من
+                      // 604». The page image itself carries the rest.
+                      '${l10n.mushafSurahName(name)} · '
+                      '${l10n.readerPageOf(l10n.page, page, kMushafPageCount)}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: KhatwaText.rowTitle(tokens.ink),
+                      style: KhatwaText.rowSub(tokens.ink),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      l10n.readerPageOf(l10n.page, page, kMushafPageCount),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: KhatwaText.rowSub(tokens.muted),
-                    ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(width: 8),
+                  _ChromeIconButton(
+                    icon: bookmarked ? Lu.bookMarked : Lu.bookmark,
+                    color: bookmarked ? KhatwaColors.gold : tokens.ink,
+                    tooltip: bookmarked
+                        ? l10n.bookmarkRemove
+                        : l10n.bookmarkAdd,
+                    onPressed: onToggleBookmark,
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
-        ),
+          // Where the reader is in the mushaf, at a glance — never a control.
+          IgnorePointer(
+            child: LinearProgressIndicator(
+              value: page / kMushafPageCount,
+              minHeight: 2,
+              backgroundColor: Colors.transparent,
+              color: tokens.pri,
+            ),
+          ),
+        ],
       ),
     );
   }
+}
+
+/// One round action in the chrome, at a comfortable tap target.
+class _ChromeIconButton extends StatelessWidget {
+  const _ChromeIconButton({
+    required this.icon,
+    required this.color,
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final Color color;
+  final String tooltip;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    onPressed: onPressed,
+    iconSize: 21,
+    color: color,
+    tooltip: tooltip,
+    icon: Icon(icon),
+  );
 }
 
 /// The temporary bottom bar: a slim scrubber, and «إنهاء الورد» in a wird.
