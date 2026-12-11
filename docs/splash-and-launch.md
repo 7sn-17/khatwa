@@ -146,20 +146,36 @@ Done here (no Flutter or Android SDK in this checkout):
 
 ### What CI caught (and why it is written down)
 
-**`missing_whitespace_between_adjacent_strings`** — one family, 33 times, all in
-`khatwa_wordmark.dart`. The path data is split across adjacent literals to stay
-inside the 80-character rule, and the analyzer wants whitespace wherever two
-literals meet. Every piece now ends with a space — an SVG separator the parser
-ignores — so the fix is invisible in the render.
+Two families, both in the export's own file and both behaviour-neutral:
 
-The geometry was **proven** unchanged rather than assumed: the parser's token
-stream over the new data equals the export's exactly (499 body tokens, 9 dot
-tokens) using the same regex `KhatwaWordmark.parse` uses. The class doc and this
-note exist so the spaces are not "tidied" away.
+1. **`missing_whitespace_between_adjacent_strings`** — 33 boundaries in
+   `khatwa_wordmark.dart`. The path data is split across adjacent literals to
+   stay inside the 80-character rule, and the analyzer wants whitespace wherever
+   two literals meet. Every piece now ends with a space — an SVG separator the
+   parser ignores — so the fix is invisible in the render, and the geometry was
+   **proven** unchanged rather than assumed: the parser's token stream over the
+   new data equals the export's exactly (499 body tokens, 9 dot tokens) using the
+   same regex `KhatwaWordmark.parse` uses. The class doc and this note exist so
+   the spaces are not "tidied" away.
+2. **Six findings in `launch_screen.dart`** — two `noop_primitive_operations`
+   (`toDouble()` on a value that is already a `double`), three
+   `cascade_invocations` (every group of canvas calls is now a single cascade:
+   the two `saveLayer`s, the letters' `drawPath`, the mask's `drawRect` and its
+   `restore` are one, and the per-dot block already was — the third turned up
+   only after the first two were merged, because merging them created the pair
+   the analyzer then wanted merged too), and one `unnecessary_raw_strings` in the
+   guard test (its regex contains a `'`, so the double quotes stay but the `r`
+   prefix goes).
 
-`tool/preflight.sh` cannot catch this one: it checks formatting and the
-80-character rule, not the analyzer's string rules — so it is a CI-only
-discovery, which is exactly why CI is the gate (see `AGENTS.md`).
+   The cascades were proven **order-preserving**, not assumed: both structures
+   were run against a logging fake canvas — `translate → saveLayer → saveLayer →
+   drawPath → drawRect → restore`, then the per-dot
+   `save → translate → scale → translate → drawPath → restore`, then the outer
+   `restore`, with the same five opens and five restores.
+
+`tool/preflight.sh` cannot catch any of these: it checks formatting and the
+80-character rule, not the analyzer's rules — so they are CI-only discoveries,
+which is exactly why CI is the gate (see `AGENTS.md`).
 
 ## A device still has to prove
 

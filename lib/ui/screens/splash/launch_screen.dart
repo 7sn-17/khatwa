@@ -392,11 +392,6 @@ class _NamePainter extends CustomPainter {
     if (arrival <= 0) return;
 
     final layer = (Offset.zero & size).inflate(24);
-
-    // Rise by a few pixels while arriving.
-    canvas.translate(0, 8 * (1 - arrival));
-
-    // The whole name fades in and sharpens out of a light blur.
     final blur = 4 * (1 - arrival);
     final arrivalPaint = Paint()
       ..color = Colors.white.withValues(alpha: arrival);
@@ -407,19 +402,23 @@ class _NamePainter extends CustomPainter {
         tileMode: TileMode.decal,
       );
     }
-    canvas.saveLayer(layer, arrivalPaint);
+    final edge = _PaintedName.softness * name.scale;
+    final span = size.width + edge;
+    final left = size.width - name.reveal * span;
 
-    // The letters, shown through a very soft edge that moves right to left.
+    // One cascade, in one order: rise by a few pixels while arriving, fade and
+    // sharpen the whole name out of a light blur (the outer saveLayer), then
+    // show the letters through a very soft edge that moves right to left (the
+    // inner one, closed by this restore). The two saveLayers stack
+    // outermost-first.
     canvas
+      ..translate(0, 8 * (1 - arrival))
+      ..saveLayer(layer, arrivalPaint)
       ..saveLayer(layer, Paint())
       ..drawPath(
         name.body,
         Paint()..color = Color.lerp(_warmWhite, Colors.white, name.warmth)!,
-      );
-    final edge = _PaintedName.softness * name.scale;
-    final span = size.width + edge;
-    final left = size.width - name.reveal * span;
-    canvas
+      )
       ..drawRect(
         layer,
         Paint()
