@@ -1200,19 +1200,19 @@ class _RankingSkeleton extends StatelessWidget {
         for (int i = 0; i < 6; i++)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            child: Row(
+            child: const Row(
               children: <Widget>[
-                const KhatwaSkeleton.circle(size: 32),
-                const SizedBox(width: 12),
-                const KhatwaSkeleton.circle(size: 44),
-                const SizedBox(width: 12),
+                KhatwaSkeleton.circle(size: 32),
+                SizedBox(width: 12),
+                KhatwaSkeleton.circle(size: 44),
+                SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      const KhatwaSkeleton.line(width: 140, height: 14),
-                      const SizedBox(height: 7),
-                      const KhatwaSkeleton.line(width: 100, height: 11),
+                      KhatwaSkeleton.line(width: 140, height: 14),
+                      SizedBox(height: 7),
+                      KhatwaSkeleton.line(width: 100, height: 11),
                     ],
                   ),
                 ),

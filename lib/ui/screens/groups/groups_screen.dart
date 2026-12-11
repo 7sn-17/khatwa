@@ -509,26 +509,22 @@ class _GroupListSkeleton extends StatelessWidget {
               border: Border.all(color: t.line),
               borderRadius: BorderRadius.circular(20),
             ),
-            child: Row(
+            child: const Row(
               children: <Widget>[
-                const KhatwaSkeleton(width: 56, height: 56, radius: 17),
-                const SizedBox(width: 14),
+                KhatwaSkeleton(width: 56, height: 56, radius: 17),
+                SizedBox(width: 14),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      const KhatwaSkeleton.line(width: 150, height: 16),
-                      const SizedBox(height: 8),
-                      const KhatwaSkeleton.line(width: 110, height: 13),
+                      KhatwaSkeleton.line(width: 150, height: 16),
+                      SizedBox(height: 8),
+                      KhatwaSkeleton.line(width: 110, height: 13),
                     ],
                   ),
                 ),
-                const SizedBox(width: 14),
-                const KhatwaSkeleton(
-                  width: 78,
-                  height: 40,
-                  radius: KhatwaRadii.pill,
-                ),
+                SizedBox(width: 14),
+                KhatwaSkeleton(width: 78, height: 40, radius: KhatwaRadii.pill),
               ],
             ),
           ),

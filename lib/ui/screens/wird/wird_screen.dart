@@ -4437,16 +4437,16 @@ class _TodaySkeleton extends StatelessWidget {
             borderRadius: BorderRadius.circular(18),
             border: Border.all(color: t.line),
           ),
-          child: const Column(
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              KhatwaSkeleton.line(width: 84, height: 15),
-              SizedBox(height: 10),
+              const KhatwaSkeleton.line(width: 84, height: 15),
+              const SizedBox(height: 10),
               Row(
                 children: <Widget>[
                   for (int i = 0; i < 7; i++) ...<Widget>[
                     if (i > 0) const SizedBox(width: 6),
-                    Expanded(
+                    const Expanded(
                       child: Column(
                         children: <Widget>[
                           KhatwaSkeleton.line(width: 18, height: 11),

@@ -28,7 +28,7 @@ import 'package:material_ui/material_ui.dart';
 /// sentence and a Retry — whenever [failed] is true.
 ///
 /// The skeleton is the caller's and should be drawn at the exact size of the
-/// real widget ([KhatwaSkeleton] is built for that), so revealing it cannot
+/// real widget (`KhatwaSkeleton` is built for that), so revealing it cannot
 /// shift the layout. The reveal is a 150 ms cross-fade, so it dissolves in
 /// rather than snapping.
 class KhatwaLoadingPlaceholder extends StatefulWidget {

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -85,17 +87,46 @@ void main() {
   testWidgets('data that already exists paints at once, mid-refresh', (
     tester,
   ) async {
-    // Exactly what a Riverpod refresh looks like: the previous value is still
-    // there and the provider is loading again. No skeleton over real data.
-    final key = GlobalKey<_HostState>();
-    await tester.pumpWidget(app(_Host(key: key)));
-    key.currentState!.set(
-      const AsyncValue<int>.data(7)
-          .copyWithPrevious(const AsyncValue<int>.loading(), isRefresh: true),
+    // Exactly what a Riverpod refresh looks like: the previous value stays in
+    // state while the provider loads again. No skeleton over real data.
+    var calls = 0;
+    final provider = FutureProvider<int>((ref) {
+      calls++;
+      // The first read answers at once; the refresh never answers, so the
+      // provider stays `isLoading` with the old value still in state.
+      return calls == 1 ? Future<int>.value(7) : Completer<int>().future;
+    });
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: app(
+          Consumer(
+            builder: (context, ref, _) => KhatwaLoadGate<int>(
+              value: ref.watch(provider),
+              onRetry: () {},
+              skeleton: const SizedBox(
+                key: ValueKey<String>('skeleton'),
+                width: 200,
+                height: 80,
+              ),
+              builder: (context, data) =>
+                  Text('$data', key: const ValueKey<String>('data')),
+            ),
+          ),
+        ),
+      ),
     );
     await tester.pump();
-
+    await tester.pump();
     expect(find.byKey(dataKey), findsOneWidget);
+
+    container.invalidate(provider);
+    await tester.pump();
+    expect(find.byKey(dataKey), findsOneWidget);
+    expect(find.byKey(skeletonKey), findsNothing);
+
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.byKey(skeletonKey), findsNothing);
     expect(find.byKey(dataKey), findsOneWidget);
@@ -107,7 +138,9 @@ void main() {
     var retries = 0;
     final key = GlobalKey<_HostState>();
     await tester.pumpWidget(app(_Host(key: key, onRetry: () => retries++)));
-    key.currentState!.set(AsyncValue<int>.error('offline', StackTrace.empty));
+    key.currentState!.set(
+      const AsyncValue<int>.error('offline', StackTrace.empty),
+    );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
@@ -131,9 +164,9 @@ void main() {
 
     await tester.pumpWidget(
       app(
-        MediaQuery(
-          data: const MediaQueryData(disableAnimations: true),
-          child: const Center(child: KhatwaSkeleton.circle(size: 40)),
+        const MediaQuery(
+          data: MediaQueryData(disableAnimations: true),
+          child: Center(child: KhatwaSkeleton.circle(size: 40)),
         ),
       ),
     );
