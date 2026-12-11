@@ -9,6 +9,7 @@ import 'package:khatwa/core/router/app_router.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/features/updates/presentation/update_gate.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
+import 'package:khatwa/logic/providers/reminder_provider.dart';
 import 'package:khatwa/logic/providers/theme_mode_controller.dart';
 import 'package:khatwa/ui/widgets/device_registrar.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
@@ -36,6 +37,11 @@ class KhatwaApp extends ConsumerWidget {
           : savedMode;
       _themeSeeded = true;
     }
+    // The device's own wird reminders, rescheduled once per launch as soon as a
+    // signed-in account is known (Stage C, 4.6). Watching it here keeps it
+    // running for the app's whole life, and it never touches the network: the
+    // groups come from the device's own store.
+    ref.watch(reminderBootstrapProvider);
     return ScreenUtilInit(
       // The mushaf pages were tuned on a ~392.73 x 800.73 phone; every screen
       // scales from that, so a page looks the same on any Android screen.

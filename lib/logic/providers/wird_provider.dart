@@ -8,6 +8,7 @@ import 'package:khatwa/data/models/daily_assignment.dart';
 import 'package:khatwa/data/models/week_day_summary.dart';
 import 'package:khatwa/data/repositories/wird_repository.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
+import 'package:khatwa/logic/providers/reminder_provider.dart';
 import 'package:khatwa/logic/services/group_day_store.dart';
 import 'package:khatwa/logic/services/pending_completions_store.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -135,6 +136,7 @@ class TodayWird extends _$TodayWird {
         ..invalidate(groupDayProvider(groupId))
         ..invalidate(weekSummaryProvider(groupId))
         ..invalidate(groupsTodayProvider);
+      _remindersOnFinish(groupId);
     } on WirdException {
       // The server refused it (wrong day, not yours): surface it, never queue.
       rethrow;
@@ -150,6 +152,7 @@ class TodayWird extends _$TodayWird {
       );
       await store.add(entry);
       state = AsyncData(WirdView(assignment: assignment, pending: entry));
+      _remindersOnFinish(groupId);
     }
   }
 
@@ -162,6 +165,7 @@ class TodayWird extends _$TodayWird {
     if (pending != null) {
       await ref.read(pendingWirdStoreProvider).remove(pending.assignmentId);
       state = AsyncData(WirdView(assignment: view.assignment));
+      _remindersOnUndo(groupId);
       return;
     }
 
@@ -175,12 +179,25 @@ class TodayWird extends _$TodayWird {
       ..invalidate(groupDayProvider(groupId))
       ..invalidate(weekSummaryProvider(groupId))
       ..invalidate(groupsTodayProvider);
+    _remindersOnUndo(groupId);
   }
 
   /// Patches the cached day view so the group screen is right even before the
   /// refresh lands (PRD §15.4).
   Future<void> _markDay(String userId, DayStatus status) =>
       ref.read(groupDayStoreProvider).patchDayView(groupId, userId, status);
+
+  /// Silences this group's afternoon and evening reminders once its wird is
+  /// finished (Stage C, 4.8).
+  ///
+  /// Fire-and-forget and fail-soft: scheduling a local notification must never
+  /// delay or fail the wird action itself.
+  void _remindersOnFinish(String groupId) =>
+      unawaited(ref.read(reminderServiceProvider).onWirdCompleted(groupId));
+
+  /// Re-arms this group's reminders when a finish is undone.
+  void _remindersOnUndo(String groupId) =>
+      unawaited(ref.read(reminderServiceProvider).onWirdUndone(groupId));
 
   Future<void> _sync(
     String groupId,

@@ -12,6 +12,9 @@
   * register the Google OAuth deep link and the Arabic app label,
   * enable Android predictive back (`enableOnBackInvokedCallback`), so the
     system back gesture animates and Flutter's PopScope drives it,
+  * add the local-reminder plumbing the release needs: the
+    flutter_local_notifications receivers, the boot / exact-alarm / wake / vibrate
+    permissions, and core-library desugaring in Gradle,
   * apply the Google Services Gradle plugin and require `google-services.json`
     for a release build (it is gitignored; the release workflow writes it from a
     secret and validates it against `.env`),
@@ -113,16 +116,97 @@ def patch_gradle() -> None:
         insert_at = text.find("\n", text.find("{", index)) + 1
         text = text[:insert_at] + lint + text[insert_at:]
 
+    text = patch_desugaring(gradle, text)
+
     gradle.write_text(text, encoding="utf-8")
-    print(f"patched {gradle.name} (minSdk 24 + release lint disabled)")
+    print(
+        f"patched {gradle.name} "
+        "(minSdk 24 + release lint disabled + core-library desugaring)"
+    )
+
+
+# flutter_local_notifications schedules through java.time, which needs
+# core-library desugaring on older Android. The plugin's README makes both
+# Gradle changes a hard requirement, so a release without them builds but its
+# scheduled reminders fail at runtime.
+DESUGAR_JDK_LIBS_VERSION = "2.1.5"
+
+
+def patch_desugaring(gradle: pathlib.Path, text: str) -> str:
+    """Enable core-library desugaring for `flutter_local_notifications`.
+
+    Handles the Kotlin DSL and the Groovy file, does nothing when a setting is
+    already present, and fails loudly rather than producing a half-patched
+    build file. A missing `dependencies { }` block is expected — the Flutter
+    template has none — so one is appended.
+    """
+    kts = gradle.suffix == ".kts"
+
+    if kts:
+        enabled_line = "        isCoreLibraryDesugaringEnabled = true\n"
+        new_block = (
+            "    compileOptions {\n"
+            "        isCoreLibraryDesugaringEnabled = true\n"
+            "    }\n"
+        )
+        dependency_line = (
+            'coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:'
+            + DESUGAR_JDK_LIBS_VERSION
+            + '")'
+        )
+    else:
+        enabled_line = "        coreLibraryDesugaringEnabled true\n"
+        new_block = (
+            "    compileOptions {\n"
+            "        coreLibraryDesugaringEnabled true\n"
+            "    }\n"
+        )
+        dependency_line = (
+            "coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:"
+            + DESUGAR_JDK_LIBS_VERSION
+            + "'"
+        )
+
+    if (
+        "isCoreLibraryDesugaringEnabled" not in text
+        and "coreLibraryDesugaringEnabled" not in text
+    ):
+        if re.search(r"(?m)^\s*compileOptions\s*\{", text):
+            text = _insert_before_block_close(
+                text, r"(?m)^\s*compileOptions\s*\{", enabled_line
+            )
+        else:
+            text = _insert_before_block_close(text, r"(?m)^android\s*\{", new_block)
+
+    if "desugar_jdk_libs" not in text:
+        if re.search(r"(?m)^dependencies\s*\{", text):
+            text = _insert_before_block_close(
+                text, r"(?m)^dependencies\s*\{", f"    {dependency_line}\n"
+            )
+        else:
+            text = (
+                text.rstrip("\n")
+                + "\n\ndependencies {\n"
+                + f"    {dependency_line}\n"
+                + "}\n"
+            )
+
+    return text
 
 
 # The Flutter template declares these only in the debug/profile manifests, or
 # not at all. A release build without INTERNET cannot reach Supabase; Android
-# 13+ needs POST_NOTIFICATIONS to post FCM notifications.
+# 13+ needs POST_NOTIFICATIONS to post FCM notifications. The last four belong to
+# the local wird reminders (flutter_local_notifications): RECEIVE_BOOT_COMPLETED
+# so the plugin can re-arm a reminder after a reboot, SCHEDULE_EXACT_ALARM so it
+# can fire on time, and WAKE_LOCK + VIBRATE so it can wake the screen and buzz.
 MANIFEST_PERMISSIONS = (
     "android.permission.INTERNET",
     "android.permission.POST_NOTIFICATIONS",
+    "android.permission.RECEIVE_BOOT_COMPLETED",
+    "android.permission.SCHEDULE_EXACT_ALARM",
+    "android.permission.WAKE_LOCK",
+    "android.permission.VIBRATE",
 )
 
 # <meta-data> entries merged into the release <application>. Each tuple is
@@ -149,6 +233,40 @@ MANIFEST_META_DATA = (
 )
 
 GOOGLE_SERVICES_PLUGIN_VERSION = "4.4.2"
+
+# The two receivers flutter_local_notifications' README requires inside
+# <application>, copied verbatim: the first shows an alarm the device scheduled,
+# the second re-arms them after a reboot or an app update (without it a
+# scheduled reminder silently survives only until the next restart). Both must
+# stay unexported. The marker is the class name used to avoid adding a receiver
+# twice.
+NOTIFICATIONS_RECEIVER_PACKAGE = "com.dexterous.flutterlocalnotifications"
+
+MANIFEST_RECEIVERS = (
+    (
+        "ScheduledNotificationReceiver",
+        '    <receiver android:exported="false" '
+        f'android:name="{NOTIFICATIONS_RECEIVER_PACKAGE}'
+        '.ScheduledNotificationReceiver" />\n',
+    ),
+    (
+        "ScheduledNotificationBootReceiver",
+        '    <receiver android:exported="false" '
+        f'android:name="{NOTIFICATIONS_RECEIVER_PACKAGE}'
+        '.ScheduledNotificationBootReceiver">\n'
+        "        <intent-filter>\n"
+        '            <action android:name='
+        '"android.intent.action.BOOT_COMPLETED" />\n'
+        '            <action android:name='
+        '"android.intent.action.MY_PACKAGE_REPLACED" />\n'
+        '            <action android:name='
+        '"android.intent.action.QUICKBOOT_POWERON" />\n'
+        '            <action android:name='
+        '"com.htc.intent.action.QUICKBOOT_POWERON" />\n'
+        "        </intent-filter>\n"
+        "    </receiver>\n",
+    ),
+)
 
 
 def patch_manifest() -> None:
@@ -216,18 +334,39 @@ def patch_manifest() -> None:
         )
         added_meta.append(name)
 
+    added_receivers = []
+    for marker, tag in MANIFEST_RECEIVERS:
+        if marker in text:
+            continue
+        text = re.sub(
+            r"(<application\b[^>]*>)",
+            lambda match, tag=tag: f"{match.group(1)}\n{tag}",
+            text,
+            count=1,
+        )
+        added_receivers.append(marker)
+
     manifest.write_text(text, encoding="utf-8")
     if added_permissions:
         print(f"added permissions: {', '.join(added_permissions)}")
     if added_meta:
         print(f"added meta-data: {', '.join(added_meta)}")
+    if added_receivers:
+        print(f"added receivers: {', '.join(added_receivers)}")
 
 
-def _insert_into_plugins_block(text: str, line: str) -> str:
-    """Insert `line` just before the closing brace of the `plugins { }` block."""
-    match = re.search(r"(?m)^plugins\s*\{", text)
+def _insert_before_block_close(text: str, block: str, line: str) -> str:
+    """Insert `line` just before the closing brace of the first `block` matched.
+
+    `block` is a regex for the block's opening line and its `{`; the matching
+    closing brace is found by brace depth. `line` is inserted at the start of
+    the closing brace's own line, so the brace keeps its indentation (only the
+    `compileOptions { }` block inside `android { }` is indented). An unmatched
+    or unbalanced block fails loudly rather than half-patching the file.
+    """
+    match = re.search(block, text)
     if match is None:
-        return text
+        fail(f"could not find {block!r} in the Gradle file")
     depth = 1
     index = match.end()
     while index < len(text) and depth > 0:
@@ -237,8 +376,19 @@ def _insert_into_plugins_block(text: str, line: str) -> str:
         elif char == "}":
             depth -= 1
         index += 1
+    if depth != 0:
+        fail(f"unbalanced braces after {block!r} in the Gradle file")
     closing = index - 1
-    return text[:closing] + line + text[closing:]
+    line_start = text.rfind("\n", 0, closing) + 1
+    insert_at = line_start if text[line_start:closing].strip() == "" else closing
+    return text[:insert_at] + line + text[insert_at:]
+
+
+def _insert_into_plugins_block(text: str, line: str) -> str:
+    """Insert `line` just before the closing brace of the `plugins { }` block."""
+    if re.search(r"(?m)^plugins\s*\{", text) is None:
+        return text
+    return _insert_before_block_close(text, r"(?m)^plugins\s*\{", line)
 
 
 def patch_google_services(require: bool) -> None:
@@ -285,7 +435,10 @@ def main() -> None:
     parser.add_argument(
         "--skip-keystore",
         action="store_true",
-        help="patch minSdk, lint, deep link and label only (local debug builds)",
+        help=(
+            "patch minSdk, lint, deep link, label and reminder plumbing only "
+            "(local debug builds)"
+        ),
     )
     args = parser.parse_args()
 

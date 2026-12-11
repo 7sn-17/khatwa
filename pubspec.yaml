@@ -7,6 +7,12 @@ environment:
   sdk: ">=3.13.0 <4.0.0"
 
 dependencies:
+  # Local (device-scheduled) wird reminders. `android_intent_plus` opens the
+  # Android "alarms & reminders" settings screen from the reminder sub-screen;
+  # `timezone` is a direct dependency because the schedules are built in
+  # Damascus time here (flutter_local_notifications already pulls it in, but the
+  # depend_on_referenced_packages lint wants it declared).
+  android_intent_plus: ^6.1.0
   cached_network_image: ^3.4.1
   cupertino_icons: ^2.0.0
   cupertino_ui: ^1.1.7
@@ -18,6 +24,7 @@ dependencies:
     sdk: flutter
   flutter_cache_manager: ^3.4.1
   flutter_dotenv: ^6.0.2
+  flutter_local_notifications: ^23.0.4
   flutter_localizations:
     sdk: flutter
   # Pinned EXACTLY — no caret on purpose. A patch must be made with the very
@@ -50,6 +57,7 @@ dependencies:
   share_plus: ^13.3.1
   shared_preferences: ^2.5.6
   supabase_flutter: ^2.18.3
+  timezone: ^0.11.2
   url_launcher: ^6.3.3
 
 dev_dependencies:

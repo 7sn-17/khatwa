@@ -5,6 +5,7 @@ import 'package:khatwa/logic/providers/group_provider.dart';
 import 'package:khatwa/logic/providers/name_cache.dart';
 import 'package:khatwa/logic/providers/notification_provider.dart';
 import 'package:khatwa/logic/providers/profile_provider.dart';
+import 'package:khatwa/logic/providers/reminder_provider.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'profile_controller.g.dart';
@@ -95,6 +96,7 @@ class ProfileController extends _$ProfileController {
       await tokens.clear();
     }
     await ref.read(groupDayStoreProvider).clear();
+    await _clearReminders();
     await ref.read(authRepositoryProvider).signOut();
   }
 
@@ -106,5 +108,14 @@ class ProfileController extends _$ProfileController {
     await ref.read(authRepositoryProvider).deleteAccount();
     await ref.read(deviceTokenStoreProvider).clear();
     await ref.read(groupDayStoreProvider).clear();
+    await _clearReminders();
+  }
+
+  /// Clears this device's own reminders: the scheduled notifications and the
+  /// settings behind them (Stage C, 3.7). They belong to the account that just
+  /// left, so the next one must not inherit them.
+  Future<void> _clearReminders() async {
+    await ref.read(reminderServiceProvider).cancelAll();
+    await ref.read(reminderPrefsStoreProvider).clearAll();
   }
 }
