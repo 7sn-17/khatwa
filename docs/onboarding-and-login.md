@@ -198,14 +198,38 @@ to be read back from CI, and every one of these was simpler than the guess.
 8. A narrow and a wide phone, and a short screen (the sheet must not clip).
 9. The friends' avatars load, and their letter fallbacks appear with no network.
 10. An OTA patch can carry these two screens (pure Dart + assets).
+11. **A tapped notification opens that group's wird** — from the app running in
+    the background, and on a cold start from a stopped state.
 
-## A finding this pass did not change (reported, not silently edited)
+## A tapped notification now opens its group's wird
 
-**A tapped notification cannot open its group's wird.** `_open` in
-`push_notifications.dart` navigates to `/groups/<id>/wird`, and no such route
-exists (the router defines `/onboarding`, `/login`, `/` and `/read/:page`), so
-the tap cannot land anywhere. It is pre-existing and unrelated to this pass —
-but it now sits one line from the redirect, so it is worth writing down. Fixing
-it means teaching the shell to open a given group's wird (the chosen group is
-state inside the Today screen, not a route), so the line is left exactly as it
-was with a comment in the code, and the fix is a follow-up.
+**The gap.** `_open` in `push_notifications.dart` navigated to
+`/groups/<id>/wird`, and no such route exists, so a tap landed nowhere.
+
+**Why a path could not carry it.** A group's wird lives inside the shell's
+**Today tab**, and *which* group that tab shows is **state** there
+(`SelectedGroupId` holds the choice; `currentGroupProvider` resolves it against
+the member's real groups). A route for it would have to render a second
+`AppShell` — two entries for one screen, resetting its tab and scroll state
+whenever the member moved between them — or the redirect would have to produce a
+side effect, and a redirect can be re-run into.
+
+**The fix: the request is a value the shell consumes.**
+`openGroupWirdProvider` (`lib/logic/providers/open_group_wird_provider.dart`)
+holds the group a tap asked for. `_open` writes it and asks the router for the
+shell (`go('/')`); signed out, the redirect sends the member to sign-in instead
+and the request is never applied. The shell takes it from there:
+
+- **while it is up:** a listener in `AppShell.build` shows the group at once;
+- **on a cold start** (the app was killed, so the tap is handled before the shell
+  exists at all): `initState` picks up the request that is already waiting, and
+  shows it post-frame.
+
+"Showing" it means exactly what the design says: the group is chosen
+(`SelectedGroupId.select` — the state the Today tab reads), the shell switches to
+the Today tab, and the request is marked consumed so it cannot be applied twice.
+A group the member is **not** in (a stale notification) does not become their
+chosen group: with the group list loaded, a request for an unknown group is
+dropped (`currentGroupProvider` would fall back anyway, but the stored choice
+should not be a lie). Before the list has loaded, the request applies and
+resolution falls back if it has to.

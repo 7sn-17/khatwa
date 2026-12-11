@@ -1089,7 +1089,22 @@ integrated natively and wired to the app's own logic. Full write-up:
 | 41/45 swap | 100% | — |
 | Dead keys removed, strings corrected | 100% | — |
 | `flutter_screenutil` conversion | 100% | — |
+| Tapped-notification deep link (see the follow-up below) | 100% | the device check |
 | Device pass | 0% | **a device** |
+
+### Follow-up: a tapped notification opens its group's wird
+
+- [x] Fixed (2026-12-11) — found while integrating the entry screens, reported
+  rather than silently changed, then fixed on the owner's request.
+  > A tap used to go to `/groups/<id>/wird`, a path with no route. The group's
+  > wird is a **tab inside the shell** and the shown group is **state** there, so
+  > the tap now writes `openGroupWirdProvider` and asks the router for the shell;
+  > the shell takes the request — immediately while it is up, and in `initState`
+  > on a cold start — selects the group (`SelectedGroupId.select`, the state the
+  > Today tab reads) and switches to Today. A group the member is not in is
+  > dropped rather than stored. Detail: `docs/onboarding-and-login.md`.
+- [ ] Verify on a device: a tapped notification opens that group's wird, both
+  from the background and on a cold start.
 
 ---
 
