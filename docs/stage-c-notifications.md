@@ -67,13 +67,17 @@ Two halves, and the split is the whole design:
 
 ## Verified
 
-- **SQL, live, self-cleaning** (29 new checks across five suites):
+- **SQL, live, self-cleaning**: four new suites, **49 checks** —
   `stage_c_notification_prefs.sql` 15, `stage_c_notification_enforcement.sql` 10,
   `stage_c_friend_finished_cap.sql` 8, `stage_c_weekly_summary_achievements.sql`
-  16, `stage_c_notifications.sql` 16 (the inbox regression, Part 8).
-- **The whole existing set still passes** — 391 checks over 25 suites, and the
+  16 — plus `stage_c_notifications.sql` 16 again as the Part 8 inbox regression.
+- **The whole existing set still passes** — **415 checks over 27 suites**, and the
   three suites that exercised the removed reminders were updated to assert the
-  removal rather than deleted.
+  removal rather than deleted. (The repo holds 29 suite files; the two that need a
+  scratch/restore database are not part of this run, as before.)
+- **The client-API allowlist caught a real leak**: two new job helpers were
+  callable by `anon`, and are closed now — with the default privilege hardened so
+  the next function starts closed too.
 - **The Edge Function, end to end** (deployed v12): an in-app-only row came back
   `sent` with «أحمد أتمّ وِرده» and did **not** touch FCM, a pushable row with no
   registered device was skipped as `no_device` (unchanged behaviour), and a weekly
