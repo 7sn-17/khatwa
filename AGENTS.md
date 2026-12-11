@@ -171,8 +171,17 @@ after changing models or `@riverpod` providers. CI =
   1. every CI job is pinned to **`ubuntu-24.04`** — never `ubuntu-latest`, which
      moves and drifts the generated `android/` folder away from the host's;
   2. `flutter_patcher` is pinned **exactly** in `pubspec.yaml` (`1.1.3`, no
-     caret) because `pubspec.lock` is not committed — a different patcher version
-     counts as a *native* change and makes `patch` refuse;
+     caret) **and `pubspec.lock` is committed** — a different patcher version,
+     or any other plugin resolving differently, counts as a *native* change and
+     makes `patch` refuse (`PATCH_NATIVE_CHANGE`, which is how the 1.2.3+31
+     patch was refused over a drifted `sqflite`). The phone checkout has no
+     Flutter SDK, so the `.github/workflows/lockfile.yml` job is what resolves
+     and commits the lock; it runs on every `pubspec.yaml` change and on demand.
+     Release, patch and verify all resolve with `flutter pub get
+     --enforce-lockfile`, so a stale lock fails the run loudly instead of
+     silently re-resolving. **After editing `pubspec.yaml`, run the Lockfile
+     workflow (Actions → Lockfile → Run workflow) and let it commit before
+     relying on patching**;
   3. **never pass a strategy to `patch`** — it has no `--strategy` option; the
      strategy comes from the baseline the host wrote (`build --strategy so`).
   The release job then runs one `patch` against the host it just built (expected

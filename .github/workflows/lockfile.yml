@@ -1,0 +1,61 @@
+name: Lockfile
+
+# `pubspec.lock` is committed, and this job is what writes it.
+#
+# Why it must be committed at all: `flutter_patcher` identifies a host by the
+# native side it was built from — every plugin's Android sources and build
+# hooks included. Without a lock file each job's `pub get` takes the newest
+# compatible version of everything, so a transitive plugin can resolve to a
+# different version than the host build did hours earlier. `patch` then answers
+# `PATCH_NATIVE_CHANGE` and the hotfix is refused, with no app change involved
+# (this is exactly what happened to the 1.2.3+31 patch: `sqflite` drifted).
+#
+# The phone checkout has no Flutter SDK, so CI is the only place that can
+# resolve and record the versions. This job runs after every `pubspec.yaml`
+# change and on demand; the release and patch builds then use the recorded set
+# (`flutter pub get --enforce-lockfile`, which refuses to re-resolve).
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - pubspec.yaml
+      - third_party/quran_data/pubspec.yaml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: lockfile-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  lockfile:
+    name: Resolve and commit pubspec.lock
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.1"
+          channel: stable
+          cache: true
+
+      - name: Resolve dependencies
+        run: flutter pub get
+
+      - name: Commit the lock if it changed
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- pubspec.lock && [ -f pubspec.lock ]; then
+            echo "pubspec.lock is already current; nothing to commit."
+            exit 0
+          fi
+          git add pubspec.lock
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore(deps): record the resolved dependency versions [skip ci]"
+          git push
+          echo "Committed pubspec.lock."

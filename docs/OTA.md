@@ -348,10 +348,11 @@ every release.
    one the host was built with — and `patch` reports exactly that as
    `PATCH_NATIVE_CHANGE ... rebuild host`. Move the image deliberately, in
    **both** workflows at once, and treat the next release as a fresh baseline.
-2. **Pin `flutter_patcher` exactly** (`1.1.3` in `pubspec.yaml`, no caret).
-   `pubspec.lock` is not committed, so a caret would let one pub release change
-   how patches are made: a version other than the host's counts as a native
-   change and the patch is refused.
+2. **Pin `flutter_patcher` exactly** (`1.1.3` in `pubspec.yaml`, no caret) and
+   **commit `pubspec.lock`**, which `.github/workflows/lockfile.yml` writes
+   (Actions → Lockfile → Run workflow, or automatically on a `pubspec.yaml`
+   change). A version other than the host's — the patcher itself or any plugin —
+   counts as a native change and the patch is refused.
 3. **Never pass a strategy to `patch`.** The release builds the host with
    `build --strategy so`; `patch` has no `--strategy` option and always follows
    the baseline.
@@ -368,15 +369,17 @@ every release.
    which is the health check confirming that host and a rebuild of it agree.
 
 > **Drift can also come from the resolver, not from a plugin the app added.**
-> `pubspec.lock` is not committed, so every job's `pub get` takes the newest
-> compatible versions. A transitive plugin whose own constraints are loose can
-> therefore differ between a host build and a patch build hours later — the
-> 2026-12-11 patch against 1.2.3+31 was refused with
-> `PATCH_NATIVE_CHANGE: Native plugin/build hook changed: sqflite` for exactly
-> that reason, with no app change involved. That refusal is **not** fixable from
-> the patch side: ship a new host and patch from it onwards. The lasting fix is
-> to freeze the resolution — commit the `pubspec.lock` CI generates, or pin the
-> drifting plugin exactly, the way `flutter_patcher` itself is pinned.
+> A job's `pub get` takes the newest compatible version of everything, so a
+> transitive plugin whose own constraints are loose can differ between a host
+> build and a patch build hours later. The 2026-12-11 patch against 1.2.3+31 was
+> refused with `PATCH_NATIVE_CHANGE: Native plugin/build hook changed: sqflite`
+> for exactly that reason, with no app change involved — and that refusal is
+> **not** fixable from the patch side (ship a new host and patch from it
+> onwards). `pubspec.lock` is therefore **committed**, written by
+> `.github/workflows/lockfile.yml` (the phone checkout has no Flutter SDK, so CI
+> is the only place that can resolve it), and every job resolves with
+> `flutter pub get --enforce-lockfile`: a stale lock fails the run loudly instead
+> of silently re-resolving and breaking the next patch.
 
 ### The release health check
 

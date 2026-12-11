@@ -133,9 +133,9 @@ desugaring (`desugar_jdk_libs` 2.1.4).
 > **`compileSdk` 37 is raised for you** (a real failure on 1.2.3, 2026-12-11).
 > `flutter_local_notifications` 23, through `androidx.core` 1.19, requires
 > **AGP 9.1.1+ and `compileSdk` 37**, while Flutter's own default is still 36.
-> Because `pubspec.lock` is not committed, a fresh `pub get` resolves those
-> versions, and the build then fails at `:app:checkReleaseAarMetadata` — not in
-> analyze, which never sees the generated `android/` folder.
+> `pub get` resolves those versions, and the build then fails at
+> `:app:checkReleaseAarMetadata` — not in analyze, which never sees the generated
+> `android/` folder.
 > `tool/patch_android_release.py` therefore sets `compileSdk = 37` in
 > `android/app/build.gradle.kts`, the same place the permissions and receivers
 > live. `minSdk` stays 24 and `targetSdk` is untouched. If a future plugin asks
