@@ -281,8 +281,6 @@ end;
 $fn$;
 
 revoke all on function public.enqueue_wird_notifications(date, boolean) from public;
-grant execute on function public.enqueue_wird_notifications(date, boolean)
-  to service_role;
 
 -- ---------------------------------------------------------------------------
 -- 4. The dispatcher prunes again after it enqueues.
@@ -373,5 +371,3 @@ end;
 $fn$;
 
 revoke all on function public.dispatch_notifications(timestamptz) from public;
-grant execute on function public.dispatch_notifications(timestamptz)
-  to service_role;

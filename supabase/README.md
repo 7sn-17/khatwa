@@ -275,6 +275,42 @@ pre-existing `on_completion_deleted` trigger returns a counted bid to `active`,
 pulls the pointer back to `start_page - 1`, and recomputes streaks and day points.
 A second release inside `undo_wird` would only fight that trigger.
 
+## Batch 3/4 — bidding after the wird, the roster's switch, and the late dispatcher
+
+Migration `*_batch_3_4_server_fixes.sql`, applied and proven live
+(`supabase/tests/batch_3_4_server_fixes.sql`, 14 checks). Four small corrections,
+each a real bug the app could reach:
+
+- **`place_bid` no longer refuses a finished wird.** The old guard raised
+  `already_finished` when the day's assignment was `completed`, which is
+  backwards: bidding is *extra* reading and the user still reads daily, so a
+  member who has already read today's pages may perfectly well commit to more of
+  them — and the app's fourth wird state (wird done, bid pending) needs the
+  server to accept it. What stays refused is unchanged: the assignment must be
+  the caller's (`not_your_assignment`), today's (`not_today`), and not past page
+  604 (`khatmah_complete`). `complete_bid` keeps its own `finish_wird_first`: a
+  bid is *placed* after the wird, but only *completed* once the wird is done.
+- **`group_day_view` answers `can_nudge` again.** The Stage D rewrite (owner →
+  admins → members ordering) dropped the column Stage C had added, so the nudge
+  button lost the recipient's own «التشجيعات» state. It is back as
+  `public.notification_allowed(m.user_id, 'nudge')` — one boolean per row, no new
+  join, the same ordering as the rest of the roster.
+- **The wird is announced only to members who still owe it.**
+  `enqueue_wird_notifications` gained `and a.status = 'pending'`, so a late
+  catch-up run (the 06:00 run was missed and this is the 09:00 one) no longer
+  tells a member who finished hours ago «وردك جاهز».
+- **The dispatcher prunes again after it enqueues.** `dispatch_notifications`
+  runs `prune_notifications` a second time, immediately after the enqueues: the
+  first prune can only judge rows that already exist, and the enqueues create the
+  day's rows *after* it — so without the second pass a fresh `wird` row for a
+  member who finished in between would sit `pending` and go out. The enqueue
+  filter above is the first line of defence; the second prune is the belt.
+
+One edge-function fix travels with it: `send-notifications` read a `attempts`
+that does not exist (the row field is `row.attempts`), so the retry branch could
+never see the attempt count. It is corrected in the repo; **redeploy it** — until
+then the live function's retry guard stays as it was.
+
 ## Stage D.3 — the push tiers, the balanced formula, and the global board
 
 Migration `*_stage_d3_tiers_ranking_global.sql`, applied and proven live

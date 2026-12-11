@@ -608,7 +608,7 @@ Deno.serve(async (req: Request) => {
     // Everything failed. Retry a transient failure a couple of times, then give
     // up so a stuck row cannot block the queue forever.
     const transient = outcomes.every((outcome) => outcome.kind === "transient");
-    if (transient && attempts < MAX_ATTEMPTS) {
+    if (transient && row.attempts < MAX_ATTEMPTS) {
       await patch({ status: "pending", error: errors.join(",") });
       return;
     }
