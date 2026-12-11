@@ -11,9 +11,11 @@ import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
+import 'package:khatwa/logic/providers/khatmah_celebration_provider.dart';
 import 'package:khatwa/logic/providers/mushaf_provider.dart';
 import 'package:khatwa/logic/providers/points_provider.dart';
 import 'package:khatwa/logic/providers/wird_provider.dart';
+import 'package:khatwa/logic/services/khatmah_celebration_store.dart';
 import 'package:khatwa/ui/models/ui_mappers.dart';
 import 'package:khatwa/ui/models/ui_models.dart';
 import 'package:khatwa/ui/screens/admin_settings/admin_settings_screen.dart';
@@ -24,6 +26,7 @@ import 'package:khatwa/ui/screens/statistics/statistics_screen.dart';
 import 'package:khatwa/ui/screens/wird/wird_screen.dart'
     show showKhatwaBidSheet, showKhatwaFreezeSheet;
 import 'package:khatwa/ui/widgets/design/encourage_heart.dart';
+import 'package:khatwa/ui/widgets/design/khatwa_celebration.dart';
 import 'package:khatwa/ui/widgets/design/points_message.dart';
 import 'package:khatwa/ui/widgets/hero_arc.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
@@ -138,6 +141,10 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
   Timer? _fxTimer;
   bool _undoing = false;
   bool _rewound = false;
+
+  /// The khatmah round this screen instance has already queued a celebration
+  /// for, so a rebuild before the store write lands cannot show it twice.
+  int _celebratedRound = 0;
 
   /// The members whose two-a-day nudge limit the server has just told us is
   /// spent. This is NOT a session memory of who was nudged: the state itself
@@ -257,6 +264,42 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
     setState(() => _fx = fx);
     _fxTimer = Timer(const Duration(milliseconds: 1750), () {
       if (mounted) setState(() => _fx = null);
+    });
+  }
+
+  /// Celebrates a finished khatmah round — once per round, per device.
+  ///
+  /// The signal is the server's: the group row's own pointer reaching 604,
+  /// which stays there until an admin starts the next round (and the server
+  /// raises the round number then). It is never inferred from the signed-in
+  /// member's own wird.
+  ///
+  /// This screen is where it belongs: the khatmah progress — and the archive
+  /// with its certificate — lives here, so the member is already looking at
+  /// the round when it finishes, and the server's own finished notification
+  /// reaches them from the inbox as the durable record of it.
+  ///
+  /// It is a per-device nicety, not a server write: the store remembers the
+  /// last celebrated round, so opening the same finished round again shows
+  /// nothing, and nothing is sent anywhere.
+  void _maybeCelebrateKhatmah(UiGroup group, KhatmahCelebrationStore store) {
+    if (group.currentPage < AppConstants.totalMushafPages) return;
+    if (group.khatmahNumber <= _celebratedRound) return;
+    final celebrated = store.readCelebratedRound(group.id);
+    if (celebrated != null && celebrated >= group.khatmahNumber) return;
+    // Claim the round now: a rebuild before the write lands must not queue a
+    // second celebration.
+    _celebratedRound = group.khatmahNumber;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      KhatwaCelebration.show(
+        context,
+        title: l10n.khatmahCelebrationTitle,
+        detail: l10n.khatmahCelebrationDetail(group.name),
+        // A mushaf for a finished khatmah, not the create card's users icon.
+        icon: LucideIcons.bookOpen,
+      );
+      unawaited(store.writeCelebratedRound(group.id, group.khatmahNumber));
     });
   }
 
@@ -1284,6 +1327,8 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
     final countsToday = ref.watch(groupsTodayProvider).value ?? const [];
     final mushaf = ref.watch(mushafRepositoryProvider);
     _myId = ref.watch(accountUserProvider)?.id;
+    // The device's own memory of which khatmah rounds it has celebrated.
+    final celebrationStore = ref.watch(khatmahCelebrationStoreProvider);
 
     // The group row is mirrored onto fields because the admin gate, the invite
     // code and the switches are also read by handlers that run outside a build.
@@ -1315,6 +1360,13 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
             memberCount: membersNow,
             doneCount: doneNow,
           );
+
+    // A finished round is celebrated only once the group row has actually
+    // loaded — never from the fallback this screen was opened with, and never
+    // after a failed or absent read.
+    if (realGroup != null) {
+      _maybeCelebrateKhatmah(headerGroup, celebrationStore);
+    }
 
     // The tick follows the wird's answered state, so the card and the finish
     // button can never disagree with the member list.

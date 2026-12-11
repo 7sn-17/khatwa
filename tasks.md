@@ -133,7 +133,7 @@ each sub-stage.
 | B.1 | ~97% | Login's on-device check (under 10s, the three refusal sentences) — code-real, needs a device |
 | B.2 | 100% | — |
 | B.3 | 100% | — |
-| B.4 | ~80% | The 10-pages-left heads-up (to verify live) and the completion celebration |
+| B.4 | ~90% | The 10-pages-left heads-up (to verify live) |
 
 Exact remaining items — the same work as the boxes below, ticked as it
 closes. This is the whole of what the final pass must finish:
@@ -175,8 +175,7 @@ closes. This is the whole of what the final pass must finish:
   security suite; wrapping them belongs to a future admin tool.
 - [x] B.4: the daily backlog labels («متأخرات» / «وِرد اليوم» / «متقدّم»).
 - [x] B.4: the khatmah archive UI and the certificate drawing.
-- [ ] B.4: the 10-pages-left heads-up (to verify live) and the completion
-  celebration.
+- [ ] B.4: the 10-pages-left heads-up (to verify live).
 - [x] The demo layer: both files deleted, with zero references left.
 
 **Order inside this stage matters:** core first (B.1), then bidding/points (B.2), then public groups/reports/bans (B.3), then khatmah/backlog (B.4). The demo
@@ -646,8 +645,16 @@ a real device before starting the next.
     round is complete — exactly when the server accepts it — with a confirm and
     the wait-for-the-server pattern). Every number on the card now comes from the
     group's own pointer, not the member's wird end.
-  - [ ] the 10-pages-left heads-up (real signal, real display);
-  - [ ] the completion celebration (as designed, not invented);
+  - [ ] the 10-pages-left heads-up (real signal — verified live below);
+  - [x] the completion celebration (2026-12-11): the design's own confetti
+    overlay, extracted from the create screen into a shared
+    `KhatwaCelebration` (that screen is unchanged), shown on the group screen
+    when the SERVER's own state says the round is complete (the group's pointer
+    at 604 — never the member's own wird), once per round per device (a tiny
+    `SharedPreferences` store; the durable record stays the server's
+    `khatmah_finished` notification). It never fires on a failed read, and the
+    copy matches the inbox's own wording so the two agree. The icon is a
+    parameter, so the khatmah shows a mushaf and create keeps its users icon.
   - [x] end group wired to `end_group` (the admin delete-group action, done in
     B.1's Admin Settings pass).
 - [x] Wire the daily backlog labels (2026-12-11).

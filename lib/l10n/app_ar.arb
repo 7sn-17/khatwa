@@ -819,6 +819,8 @@
   "fxFinishSubNewFreeze": "أنهيت ورد «{group}» · +{points} نقطة · وحصلت على تجميد جديد",
   "fxFinishBidTitle": "أنهيت مزايدتك",
   "fxFinishBidSub": "+{pages} صفحات في «{group}» · +{points} نقطة",
+  "khatmahCelebrationTitle": "تمّت الختمة",
+  "khatmahCelebrationDetail": "أتمّت «{group}» ختمة القرآن. بارك الله فيكم جميعًا.",
   "menuSettingsRequests": " · {count} طلب انضمام بانتظارك",
   "menuLogLastEvent": "آخر حدث: {title}",
   "hideRemainingBidders": "إخفاء الباقين",
