@@ -18,6 +18,7 @@ import 'package:khatwa/ui/models/ui_mappers.dart';
 import 'package:khatwa/ui/models/ui_models.dart';
 import 'package:khatwa/ui/screens/admin_settings/admin_settings_screen.dart';
 import 'package:khatwa/ui/screens/group_log/group_log_screen.dart';
+import 'package:khatwa/ui/screens/khatmah/certificate_sheet.dart';
 import 'package:khatwa/ui/screens/mushaf/mushaf_screen.dart';
 import 'package:khatwa/ui/screens/statistics/statistics_screen.dart';
 import 'package:khatwa/ui/screens/wird/wird_screen.dart'
@@ -4321,6 +4322,35 @@ class _KhatmahArchiveListState extends ConsumerState<_KhatmahArchiveList> {
             finishedDay: row.finishedDay,
             memberCount: row.memberCount,
             pages: row.pages,
+            // The round's certificate, mapped into the certificate surface's
+            // own model here so the sheet never touches a data-layer type. A
+            // round archived with no payload opens the surface too, which then
+            // says plainly that there is no certificate.
+            onTap: () {
+              final certificate = row.certificate;
+              unawaited(
+                CertificateSheet.show(
+                  context,
+                  CertificateData(
+                    group: certificate?.group ?? row.groupName ?? '',
+                    number: certificate?.number ?? row.number,
+                    pages: certificate?.pages ?? row.pages,
+                    pagesPerDay: certificate?.pagesPerDay ?? 0,
+                    memberCount: certificate?.memberCount ?? row.memberCount,
+                    startedDay: certificate?.startedDay,
+                    finishedDay: certificate?.finishedDay ?? row.finishedDay,
+                    members: <CertificateMember>[
+                      for (final member in certificate?.members ?? const [])
+                        CertificateMember(
+                          name: member.name,
+                          pagesRead: member.pagesRead,
+                          completed: member.completed,
+                        ),
+                    ],
+                  ),
+                ),
+              );
+            },
           ),
       ],
     );
@@ -4332,6 +4362,7 @@ class _KhatmahArchiveListState extends ConsumerState<_KhatmahArchiveList> {
     required DateTime? finishedDay,
     required int memberCount,
     required int pages,
+    required VoidCallback onTap,
   }) {
     final l10n = AppLocalizations.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -4340,51 +4371,60 @@ class _KhatmahArchiveListState extends ConsumerState<_KhatmahArchiveList> {
     final dateText = finishedDay == null
         ? null
         : MaterialLocalizations.of(context).formatMediumDate(finishedDay);
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
+    final radius = BorderRadius.circular(14);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
         color: soft,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Row(
-        children: <Widget>[
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+        borderRadius: radius,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: radius,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(
               children: <Widget>[
-                Text(
-                  l10n.khatmahRound(number),
-                  style: const TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                    fontFamily: AppTheme.fontFamily,
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        l10n.khatmahRound(number),
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                          fontFamily: AppTheme.fontFamily,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        '${l10n.membersCount(memberCount)} · '
+                        '${l10n.wirdPageCount(pages)}',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: muted,
+                          fontFamily: AppTheme.fontFamily,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 3),
-                Text(
-                  '${l10n.membersCount(memberCount)} · '
-                  '${l10n.wirdPageCount(pages)}',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    color: muted,
-                    fontFamily: AppTheme.fontFamily,
+                if (dateText != null)
+                  Text(
+                    dateText,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: muted,
+                      fontFamily: AppTheme.fontFamily,
+                    ),
                   ),
-                ),
+                const SizedBox(width: 6),
+                Icon(LucideIcons.chevronLeft, size: 18, color: muted),
               ],
             ),
           ),
-          if (dateText != null)
-            Text(
-              dateText,
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w600,
-                color: muted,
-                fontFamily: AppTheme.fontFamily,
-              ),
-            ),
-        ],
+        ),
       ),
     );
   }

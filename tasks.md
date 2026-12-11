@@ -133,7 +133,7 @@ each sub-stage.
 | B.1 | ~97% | Login's on-device check (under 10s, the three refusal sentences) — code-real, needs a device |
 | B.2 | 100% | — |
 | B.3 | 100% | — |
-| B.4 | ~55% | The heads-up and the celebration; the certificate drawing |
+| B.4 | ~80% | The 10-pages-left heads-up (to verify live) and the completion celebration |
 
 Exact remaining items — the same work as the boxes below, ticked as it
 closes. This is the whole of what the final pass must finish:
@@ -174,8 +174,9 @@ closes. This is the whole of what the final pass must finish:
   would be dead code. The RPCs exist server-side and are covered by the
   security suite; wrapping them belongs to a future admin tool.
 - [x] B.4: the daily backlog labels («متأخرات» / «وِرد اليوم» / «متقدّم»).
-- [ ] B.4: the khatmah archive UI, the 10-pages-left heads-up, the completion
-  celebration, and the certificate drawing.
+- [x] B.4: the khatmah archive UI and the certificate drawing.
+- [ ] B.4: the 10-pages-left heads-up (to verify live) and the completion
+  celebration.
 - [x] The demo layer: both files deleted, with zero references left.
 
 **Order inside this stage matters:** core first (B.1), then bidding/points (B.2), then public groups/reports/bans (B.3), then khatmah/backlog (B.4). The demo
@@ -657,12 +658,33 @@ a real device before starting the next.
   > `setof daily_assignments` (its `select a.*` already carried the two columns
   > Phase 6b added), so the only change is that the app reads them. Owed pages
   > still earn no points, which the points ledger already decides.
-- [ ] Build the certificate drawing (its own deliverable, not a "wiring" task):
-  - [ ] uses the existing certificate payload (group, khatmah number, Hijri +
-    Gregorian date range, pages per day, every reader including members who left);
-  - [ ] drawn natively in Flutter at 2x/3x, using the app's fonts and tokens;
-  - [ ] shares as a real image via `share_plus` and saves to the gallery / files;
-  - [ ] not server-generated (free plan); the Arabic text written carefully.
+- [x] Build the certificate drawing (2026-12-11).
+  > - **The payload** is now decoded: `Khatmah.certificate` carries
+  >   `KhatmahCertificate` (group, round, pages, pages per day, the date range, the
+  >   member count and every member with their pages — including members who have
+  >   since left). An empty `{}` payload decodes to null, so an old round without
+  >   one cannot be mistaken for a real certificate.
+  > - **Drawn natively** in `lib/ui/screens/khatmah/certificate_sheet.dart` with
+  >   the app's own tokens and bundled font only — emerald/gold, the round number,
+  >   the group name, the period, a three-fact strip and the member list.
+  > - **A real shareable image.** A `RepaintBoundary` is captured with
+  >   `toImage`, then exported as PNG: shared through `share_plus`, and saved as a
+  >   real file in the app's own documents directory (`path_provider`). The
+  >   crispness is 3x but *derived from the drawn size* and capped at the GPU's
+  >   texture limit: a 50-member certificate at a flat 3x would exceed it and the
+  >   capture would fail, and a failed capture is worse than a smaller real image.
+  >   No gallery plugin is bundled and none was added: the app saves the file and
+  >   the share sheet is how it reaches the gallery — the saved sentence says
+  >   exactly that.
+  > - **Honest states.** An empty payload shows one clean sentence instead of an
+  >   empty certificate; both export controls go dead with «جارٍ تجهيز الشهادة…»
+  >   until the work is done; a failure says one clean sentence.
+  > - **Dates** come only from the server's `started_day`/`finished_day`. The
+  >   Hijri range is attempted through `intl` inside a try/catch with an extra
+  >   year-equality guard, so a fallback can never mislabel a Gregorian date as
+  >   Hijri; if the calendar data is unavailable the certificate shows the
+  >   Gregorian range alone. Arabic is Modern Standard; ~16 new keys in both arb
+  >   files.
 - [x] Remove the demo layer entirely: both files are deleted and no code imports
   them (2026-12-11).
   > `placeholder_data.dart` had four importers when this stage began

@@ -391,6 +391,49 @@
   "restartKhatmah": "بدء ختمة جديدة من الصفحة ١",
   "restartKhatmahConfirm": "تبدأ ختمة جديدة من الصفحة ١، ويعود جميع الأعضاء إلى البداية.",
   "restartKhatmahBusy": "جارٍ البدء…",
+  "certificateTitle": "شهادة ختمة",
+  "certificateSubtitle": "تقديرًا لإتمام الختمة كاملة",
+  "certificatePeriodLabel": "مدة الختمة",
+  "certificateRange": "{from} — {to}",
+  "@certificateRange": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "certificateHijriRange": "{from} — {to} هـ",
+  "@certificateHijriRange": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "certificateMembersHeading": "المشاركون وصفحاتهم",
+  "certificateMemberCompleted": "أتمّ الختمة",
+  "certificateClosing": "بارك الله فيكم",
+  "certificateUnavailable": "لا تتوفّر شهادة لهذه الحلقة.",
+  "certificateShare": "مشاركة الشهادة",
+  "certificateSave": "حفظ الشهادة",
+  "certificatePreparing": "جارٍ تجهيز الشهادة…",
+  "certificateShareSubject": "شهادة ختمة «{group}»",
+  "@certificateShareSubject": {
+    "placeholders": {
+      "group": {
+        "type": "String"
+      }
+    }
+  },
+  "certificateSavedTitle": "تم حفظ الشهادة",
+  "certificateSavedDetail": "الملف في تطبيق خطوة، ويمكنك مشاركته من أي تطبيق لتظهر في معرض الصور.",
+  "certificateFailed": "تعذّر تجهيز الشهادة. حاول مرة أخرى.",
   "kickMember": "إخراج العضو",
   "kickMemberConfirm": "هل أنت متأكد من إخراج هذا العضو من المجموعة؟",
   "language": "اللغة",
