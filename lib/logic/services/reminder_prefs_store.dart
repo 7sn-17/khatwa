@@ -32,7 +32,7 @@ enum ReminderSlot {
     maxTime: '23:00',
   );
 
-  const ReminderSlot({
+  ReminderSlot({
     required this.key,
     required this.defaultTime,
     required this.minTime,
@@ -148,10 +148,10 @@ class ReminderPrefsStore {
     }
   }
 
-  String _groupEnabledKey(String groupId) => '${_prefix}${groupId}_enabled';
+  String _groupEnabledKey(String groupId) => '$_prefix${groupId}_enabled';
 
   String _timeKey(String groupId, ReminderSlot slot) =>
-      '${_prefix}${groupId}_${slot.key}';
+      '$_prefix${groupId}_${slot.key}';
 
-  String _completedKey(String groupId) => '${_prefix}${groupId}_completed_on';
+  String _completedKey(String groupId) => '$_prefix${groupId}_completed_on';
 }

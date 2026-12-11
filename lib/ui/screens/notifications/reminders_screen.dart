@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:android_intent_plus/android_intent_plus.dart';
+import 'package:android_intent_plus/android_intent.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
@@ -565,7 +565,7 @@ class _TimePickerDialog extends StatefulWidget {
 
 class _TimePickerDialogState extends State<_TimePickerDialog> {
   late final List<String> _times = _slotTimes(widget.slot);
-  late final int _index = _initialIndex();
+  late int _index = _initialIndex();
   late final FixedExtentScrollController _controller =
       FixedExtentScrollController(initialItem: _index);
 
@@ -660,7 +660,6 @@ class _TimePickerDialogState extends State<_TimePickerDialog> {
             itemExtent: 40.h,
             diameterRatio: 1.7,
             perspective: 0.003,
-            physics: const FixedExtentScrollPhysics(),
             onSelectedItemChanged: (index) => setState(() => _index = index),
             childDelegate: ListWheelChildBuilderDelegate(
               childCount: _times.length,

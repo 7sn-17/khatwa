@@ -21,11 +21,8 @@ class ReminderService {
   /// Creates the service over the device's reminder [store].
   ///
   /// [plugin] is injectable for tests; the real one is used otherwise.
-  ReminderService({
-    required ReminderPrefsStore store,
-    FlutterLocalNotificationsPlugin? plugin,
-  }) : _store = store,
-       _plugin = plugin ?? FlutterLocalNotificationsPlugin();
+  ReminderService(this._store, {FlutterLocalNotificationsPlugin? plugin})
+    : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
 
   final ReminderPrefsStore _store;
   final FlutterLocalNotificationsPlugin _plugin;

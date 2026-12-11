@@ -1,0 +1,116 @@
+# Stage C — notifications, complete and reliable
+
+What this batch did, what it deliberately did not do, how it is verified, and
+what only a real phone can prove.
+
+## The shape of it
+
+Two halves, and the split is the whole design:
+
+- **The device owns the reminders.** Three Damascus times per group, chosen by
+  the member, scheduled locally. No round trip, no push quota, no dependence on a
+  dispatcher that runs every fifteen minutes. The server's own afternoon (16:00)
+  and last-warning (22:00) reminders were removed for exactly that reason, along
+  with `groups.remind_afternoon` / `remind_evening` and
+  `enqueue_reminder_notifications`. The 06:00 wird is **not** a reminder: it is
+  the day being handed out, the one thing the device cannot produce, and it is
+  unchanged.
+- **The server owns everything that needs server state** — a nudge, a bid, a
+  friend finishing, the khatmah's progress, streaks and freezes, and the two new
+  kinds below — because only the server knows them. Six switches decide **whether**
+  each is delivered, and the server enforces them where the row is queued.
+
+## Decisions worth knowing
+
+- **A missing preference row means ON.** Members have no row until they touch a
+  switch, so absence has to mean the product default. `coalesce(..., true)` is
+  that rule, in one place (`notification_allowed`).
+- **The enforcement is at enqueue, not at send.** A kind the member turned off
+  writes no row at all. That is stronger than filtering later: there is nothing to
+  leak, nothing to "skip", and no second thing to keep in sync.
+- **Administrative kinds have no switch and never will.** A warning, a group
+  announcement, a join/leave/kick/ban and every app-admin decision map to `null`
+  and are inserted unconditionally. The screen says so under the rows rather than
+  offering a toggle that would not work. This is enforced client-side too:
+  the two kinds are absent from the screen by construction, and the suite that
+  enumerates what a client may call caught two helper functions that had been
+  granted `EXECUTE` they did not need.
+- **`winner` shares the bidding switch.** The day's leaderboard and the bids are
+  the same competitive corner of the app, and the product owner's mapping says so.
+- **The weekly summary is in-app, never a push.** It is one row per member per
+  week listing every group, and it rides the new in-app delivery path — which is
+  what lets the text be a whole week long and costs no push quota at all. A week
+  with nothing read queues nothing: a summary that says "0 صفحة" is a scold.
+- **Milestones are personal and told once, ever** — at the highest milestone
+  reached and not yet told. A jump from five days to nine congratulates seven
+  rather than skipping it; a jump to thirty does not then tell them about seven the
+  next night. Nothing goes to the group: a group-wide achievement push is news
+  about one person sent to ten.
+- **Delivery and push became separate concepts** (`push_enabled`). The friend
+  finishing tail is delivered, not pushed.
+- **There is no daily digest.** The product owner deferred it; it is recorded as a
+  future task in `tasks.md`, not built.
+
+## Local-notification reliability (all of it deliberate)
+
+| # | Rule | How |
+| --- | --- | --- |
+| 4.1 | Damascus time, whatever the phone's zone is | the fire instant is built with `tz.getLocation(AppConstants.timeZone)`; no device-timezone dependency was added |
+| 4.2 | Exact where allowed, inexact otherwise | `exactAllowWhileIdle` / `inexactAllowWhileIdle`, with the state exposed so the screen says which |
+| 4.3 | POST_NOTIFICATIONS asked on the reminder screen's first open | never at app start |
+| 4.4 | Survives a reboot | `RECEIVE_BOOT_COMPLETED` + the plugin's boot receiver, plus the launch reschedule as an idempotent backstop |
+| 4.5 | Stable ids | a hand-rolled FNV-1a of `(group, slot)`, because Dart's own `String.hashCode` is not stable across runs and a changing id would orphan alarms. Never a timestamp |
+| 4.6 | Reschedule on every launch | once per process, when a signed-in account is known; fail-soft, no timer, no network |
+| 4.7 | Battery optimisation | one dismissible row that opens the system setting; the dismissal is stored, not remembered in memory |
+| 4.8 | Finishing the wird | today's afternoon and evening reminders are silenced, the morning one the member asked for still fires, and the finish is remembered for the day so the launch reschedule cannot re-arm what it silenced; undoing re-arms only slots still ahead today |
+| 4.9 | Quiet hours | an out-of-band stored time is clamped to its band's start (the 06:00 floor) and the screen is told; the stored value is never rewritten silently |
+
+## Verified
+
+- **SQL, live, self-cleaning** (29 new checks across five suites):
+  `stage_c_notification_prefs.sql` 15, `stage_c_notification_enforcement.sql` 10,
+  `stage_c_friend_finished_cap.sql` 8, `stage_c_weekly_summary_achievements.sql`
+  16, `stage_c_notifications.sql` 16 (the inbox regression, Part 8).
+- **The whole existing set still passes** — 391 checks over 25 suites, and the
+  three suites that exercised the removed reminders were updated to assert the
+  removal rather than deleted.
+- **The Edge Function, end to end** (deployed v12): an in-app-only row came back
+  `sent` with «أحمد أتمّ وِرده» and did **not** touch FCM, a pushable row with no
+  registered device was skipped as `no_device` (unchanged behaviour), and a weekly
+  summary rendered as ««رفقة الختمة»: 35 صفحة في 5 أيام / «أصدقاء الفجر»: 20 صفحة
+  في 3 أيام / المجموع: 55 صفحة في 6 أيام».
+- **Dedupe audited across every kind.** `friend_bid` was the one key that broke the
+  rule — it carried the bid's own page count, so raising a bid announced the same
+  friend's bid twice. The key is the bidder's day, group and user now.
+- **The database was left clean**: 2 real accounts, 0 test accounts, 0 groups, 0
+  preference rows, 0 queued notifications beyond the owner's own three.
+
+## Only a device can prove (never ticked from CI)
+
+1. A reminder set a few minutes ahead arrives ±1 minute with the screen off.
+2. It still arrives after a reboot.
+3. It still arrives after an OTA patch.
+4. Three groups × three reminders = nine correct notifications.
+5. A muted member's «شجّعه» shows «هذا العضو أوقف إشعارات التشجيع» and sends nothing.
+6. A second tap shows «لقد شجّعت هذا العضو اليوم — يمكنك تشجيع غدًا».
+7. A sixth sender sees «هذا الشخص تلقّى تشجيعًا كثيرًا من باقي الأشخاص اليوم».
+8. Toggling each switch off stops its server notifications.
+9. Warnings and announcements still arrive with every switch off.
+10. The friend-finished push stops after the third finisher.
+11. Changing the phone's timezone still lands the reminder at the Damascus time.
+12. The weekly summary appears in the bell sheet and is never a phone push.
+13. **Realtime under 3 seconds** (Part 9): a groupmate finishing updates the
+    «لم يُنهوا بعد» row without reopening the screen. *Not verified in this
+    checkout — there is no device here. If it exceeds 3 seconds on a phone, it is
+    a real issue to log, not something to paper over.*
+
+## A release-build risk worth its own line
+
+`flutter_local_notifications` 23 asks for **AGP 9.1.1+ and `compileSdk` 37**. The
+generated `android/` folder is not in this repo, so that cannot be checked here —
+CI's analyze cannot see it either. The next release build is what settles it; if
+Gradle refuses, the fix is either raising `compileSdk` in
+`tool/patch_android_release.py` (which is where the manifest permissions,
+receivers and core-library desugaring were added) or pinning an older plugin.
+Recorded in `docs/SETUP.md` too, so the first release does not have to rediscover
+it.

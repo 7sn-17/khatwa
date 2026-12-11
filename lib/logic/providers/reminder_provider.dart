@@ -14,7 +14,7 @@ ReminderPrefsStore reminderPrefsStore(Ref ref) =>
 /// The device's reminder scheduling service.
 @Riverpod(keepAlive: true)
 ReminderService reminderService(Ref ref) =>
-    ReminderService(store: ref.watch(reminderPrefsStoreProvider));
+    ReminderService(ref.watch(reminderPrefsStoreProvider));
 
 /// The master reminder switch: read from the store, toggled from the
 /// sub-screen. Kept alive so the value outlives a screen.

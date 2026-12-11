@@ -419,13 +419,93 @@ return `minutes_ago` / `day_offset`, computed from the server's Damascus clock �
 row says «قبل ساعتين» without reading the phone's clock, exactly like the group log
 and the notification inbox.
 
-### Reminders are per group, enforced where they are enqueued
+### Reminders are the device's now, and the switches are the server's
 
-There is no "wird send time": the wird is fixed at 06:00 Damascus. The afternoon
-(16:00) and last-warning (22:00) reminders keep their existing jobs, and each group
-carries `remind_afternoon` / `remind_evening`. `enqueue_reminder_notifications`
-filters on the matching switch in the same insert, so a disabled reminder writes
-**no row at all** — no extra job, no extra call, less data than before.
+There is no "wird send time": the wird is fixed at 06:00 Damascus, and its
+notification is **not** a reminder — it is the day being handed out, the one thing
+a member cannot get from their own device. The afternoon (16:00) and last-warning
+(22:00) reminders were removed in Stage C, along with `groups.remind_afternoon` /
+`remind_evening` and `enqueue_reminder_notifications`: the member picks three
+Damascus times per group and the phone schedules them locally, with no round trip,
+no push quota and no dependence on a dispatcher that runs every fifteen minutes.
+The dispatcher therefore queues one thing less every day.
+
+What the member can silence lives in `notification_prefs` — one row per member per
+switch they changed, `(user_id, kind)` primary key, RLS own-rows-only, read by
+`my_notification_prefs` and written only by `set_notification_pref` (which pins
+`user_id` to `auth.uid()` and validates the kind). **A missing row means on**, so a
+member who never touched a switch gets the product default.
+
+`notification_pref_kind(type)` is the single mapping:
+
+| Kind | Switch | Notes |
+| --- | --- | --- |
+| `nudge` | `encouragement` | the «شجّعه» nudge |
+| `friend_bid`, `winner` | `bidding` | the competitive corner: bids and the day's leaderboard |
+| `friend_finished` | `friend_finished` | a groupmate finishing their wird |
+| `khatmah_approaching`, `khatmah_finished` | `khatmah` | the round's heads-up and its finish |
+| `group_frozen`, `freeze_available`, `achievement`, `weekly_summary` | `streak` | streaks, freezes and the member's own progress |
+| everything else | **null — no switch** | administrative and core: `wird`, `usage_alert`, the join/leave/kick/ban kinds, `report_received`, `member_limit_*`, `member_warning`, `group_announcement` |
+
+`notification_allowed(user, type)` is the one question the enqueue path asks: true
+when no switch owns the kind, otherwise the member's value (missing row = on). It
+is asked **before the insert**, in `enqueue_notification` for single-row enqueues
+and as a predicate on the five bulk recipient selects (`enqueue_friend_finished`,
+`settle_khatmah`, `finalize_group_day`, `place_bid`), so a kind the member turned
+off writes **no row at all** — nothing to filter later, no push to "skip".
+
+Both helpers are internal: no client role holds `EXECUTE`, because every caller is
+`SECURITY DEFINER` and runs as its owner. The Phase 1.5 suite enforces that.
+
+### Three refusals, and a nudge a day
+
+`nudge_member` answers with its own name for each way it can refuse:
+`recipient_muted` (the recipient turned «التشجيعات» off), `already_nudged_today`
+(one per sender per recipient per Damascus day) and `recipient_daily_limit` (five
+received per recipient per group per day). `group_day_view` carries the recipient's
+switch as `can_nudge`, read in the same pass as `nudges_today`, so the button can
+show that a member is not taking encouragement before it is tapped — and the tap
+still answers with the sentence, because that sentence is what the member reads.
+
+### Only the first three finishers of a day are pushed
+
+`friend_finished` is queued once per other member, so one person finishing a
+fifty-member group wrote forty-nine rows and pushed every one. `notifications_log`
+now carries `push_enabled` (default true, so every other kind is untouched): the
+day's first three finishers in a group are pushed, everyone after them is written
+with `push_enabled = false`, and `send-notifications` **renders those rows and
+marks them sent without calling FCM**. They still arrive in the inbox and still
+count towards the bell, so nothing is hidden — only the interruption is gone. That
+path runs before the Firebase secret is read, so an in-app notice lands even when
+the push channel does not.
+
+### The weekly summary is in-app, and the milestones are personal
+
+`notify_weekly_summaries(week_end)` queues **one** row per member per week — never
+one per group: a member in three groups reads one notice listing each group's week
+and then the total — and it rides the in-app path, which is what lets the text be a
+week long and costs no push quota at all. A week with nothing read queues nothing.
+`notify_streak_milestones(day)` queues a personal milestone (7, 30 or 100 days)
+once per member per milestone, ever, told at the **highest** milestone reached and
+not yet told, so a jump past several is congratulated once and nobody at thirty days
+is told about seven the next night. Both are governed by the `streak` switch and
+both ride the existing 00:00 Damascus job — no new schedule, no new job.
+
+### What Stage C costs
+
+| Object | Size | Why |
+| --- | --- | --- |
+| `notification_prefs` | one row per member per switch they changed (≤5) | the primary key is the lookup; no second index is read |
+| `my_notification_prefs()` | ≤5 rows | one indexed read when the screen opens (auto-dispose: per open, not cached) |
+| `set_notification_pref(kind, enabled)` | one upsert | one write per toggle |
+| the enforcement check | one primary-key lookup per queued notification, and only for a kind that has a switch | asked before the insert, on the bulk paths once per recipient row |
+| `push_enabled` | one boolean per queued row | read from the same pending-index scan the drain already makes; **no new index** |
+| weekly summary | ≤1 row per member per week | cheaper than the per-group version it replaces; in-app, so no FCM and no egress |
+| achievements | ≤3 rows per member, ever | one per milestone |
+
+What it removes: two boolean columns from every `groups` row, two `insert ... select`
+sweeps per day (the afternoon and evening reminders), and the pushes for every
+friend-finished notice after the third. Overall: **less** than before.
 
 ### Reports stay inside their group
 
@@ -921,6 +1001,10 @@ in a production database.
 | `tests/stage_b1_group_day_view.sql` | the day view's finish time: null until a member finishes, then the server's Damascus `HH24:MI` from `completed_at`, the role column, and every member listed; plus `nudges_today` (0, then 1 after a real nudge, per sender→recipient) and a non-member reading zero rows |
 | `tests/stage_b1_my_stats.sql` | `my_stats`: the clamped, contiguous, oldest-first day span; a no-assignment day as `none/0/0/false`; a real completion carrying its real pages and points; a frozen day; another user's rows invisible; a signed-out caller with no rows; and the grant |
 | `tests/stage_b4_khatmah_heads_up.sql` | the ten-pages-left heads-up: nothing at eleven pages, one per member at ten (nothing archived), one per member per round, the payload carries the real pages left and the group's name, one page left is still a heads-up, and page 604 closes and archives the round |
+| `tests/stage_c_notification_prefs.sql` | the switches: the default is on, the mapping over every real kind, one switch off silencing exactly that kind, a muted nudge writing nothing, a warning/announcement/wird still arriving, turning it back on, the guarded writes, and RLS keeping each member to their own |
+| `tests/stage_c_notification_enforcement.sql` | the enforcement, driven through the real functions: a muted recipient refused with nothing queued, the same sender refused twice, a sixth encouragement refused, the roster marking the muted member, and a member with every switch off receiving nothing from any of the five bulk paths while the others still received theirs — plus the six predicates asserted present in the live functions |
+| `tests/stage_c_friend_finished_cap.sql` | the cap: all five finishers announced, exactly the first three pushed, the fourth and fifth in-app only, a finisher still reaching every other member, and an untouched kind still pushed |
+| `tests/stage_c_weekly_summary_achievements.sql` | one summary for the member in two groups with the week's real totals, the muted member and the unreadable week silent, a second run queueing nothing; and for the milestones, 7 announced, 30 announced once across two groups, 6 silent, muted silent, pushed, announced once ever |
 | `tests/stage_b1_group_identity.sql` | a group's look: null before it is set, an admin's `update_group` writing icon/cover, a later call leaving them alone (null means unchanged), a non-admin refused, the constraints, and `anon` unable to execute `update_group` |
 
 The scripts are self-cleaning: they create throwaway users/groups, exercise the

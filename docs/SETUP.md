@@ -121,10 +121,22 @@ untouched, so nothing is lost. The client still needs `google-services.json`
 locally (and the `GOOGLE_SERVICES_JSON` secret for releases) to register with
 FCM.
 
-`tool/patch_android_release.py` also adds the `INTERNET` and
-`POST_NOTIFICATIONS` permissions to the release manifest. The Flutter template
-declares them only for debug/profile builds, so a release APK without them
-cannot reach Supabase (nor post notifications on Android 13+).
+`tool/patch_android_release.py` also adds the release manifest and Gradle bits
+the generated `android/` folder needs. Beyond `INTERNET` and
+`POST_NOTIFICATIONS` (the Flutter template declares them only for
+debug/profile builds, so a release APK without them cannot reach Supabase nor
+post notifications on Android 13+), it now adds what the **local reminders**
+need: `RECEIVE_BOOT_COMPLETED`, `SCHEDULE_EXACT_ALARM`, `WAKE_LOCK`, `VIBRATE`,
+the `flutter_local_notifications` scheduled/boot receivers, and core-library
+desugaring (`desugar_jdk_libs` 2.1.4).
+
+> **Risk to check on the first release build.** `flutter_local_notifications` 23
+> asks for **AGP 9.1.1+ and `compileSdk` 37**. The `android/` folder is generated
+> and not committed, and CI's analyze job cannot see it, so this cannot be checked
+> in the repo. If Gradle refuses the build, either raise `compileSdk` in
+> `tool/patch_android_release.py` (the same place the permissions and receivers
+> live) or pin an older plugin major and adjust
+> `lib/logic/services/reminder_service.dart` to its API.
 
 ## 3. Google sign-in (manual — one-time)
 

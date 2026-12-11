@@ -2370,5 +2370,6 @@
   "notificationsAlwaysOnNote": "التحذيرات وإعلانات المجموعة تصلك دائمًا.",
   "nudgeRecipientMuted": "هذا العضو أوقف إشعارات التشجيع",
   "nudgeAlreadyToday": "لقد شجّعت هذا العضو اليوم — يمكنك تشجيع غدًا",
-  "nudgeRecipientDailyLimit": "هذا الشخص تلقّى تشجيعًا كثيرًا من باقي الأشخاص اليوم"
+  "nudgeRecipientDailyLimit": "هذا الشخص تلقّى تشجيعًا كثيرًا من باقي الأشخاص اليوم",
+  "remindersMasterOffNote": "التذكيرات موقوفة من شاشة الإشعارات."
 }
