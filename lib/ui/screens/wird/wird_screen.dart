@@ -32,6 +32,8 @@ import 'package:khatwa/ui/screens/group/group_screen.dart';
 import 'package:khatwa/ui/screens/groups/groups_screen.dart';
 import 'package:khatwa/ui/widgets/design/encourage_heart.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
+import 'package:khatwa/ui/widgets/design/khatwa_load_gate.dart';
+import 'package:khatwa/ui/widgets/design/khatwa_skeleton.dart';
 import 'package:khatwa/ui/widgets/design/points_message.dart';
 import 'package:khatwa/ui/widgets/hero_arc.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
@@ -795,10 +797,14 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
             ),
             const SizedBox(height: 9),
             if (!groupsKnown)
-              // First load only: the header, nothing else — no spinner that
-              // shifts the layout and no demo number. Every later load is
-              // cache-first, so this is a one-time cold start.
-              const SizedBox.shrink()
+              // Nothing at all for the first 300 ms, then the skeleton: a
+              // quick read shows no loading UI, and a failed one says so with
+              // a Retry instead of leaving the page blank.
+              KhatwaLoadingPlaceholder(
+                failed: groupsAsync.hasError && !groupsAsync.hasValue,
+                skeleton: const _TodaySkeleton(),
+                onRetry: () => ref.invalidate(myGroupsProvider),
+              )
             else if (_groups.isEmpty)
               // The shared empty state, rendered inside the shell so
               // the bottom nav stays visible — never a bare card.
@@ -2391,15 +2397,12 @@ class _BidSheetState extends ConsumerState<_BidSheet> {
             ),
           ],
           const SizedBox(height: 14),
-          if (_busy)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Center(child: KhatwaSpinner(color: gold)),
-            ),
           KhatwaGoldButton(
             height: 56,
-            label: _busy ? l10n.bidPlacingBusy : l10n.bidConfirmLabel(_bid),
-            onPressed: _busy ? null : () => unawaited(_submit()),
+            label: l10n.bidConfirmLabel(_bid),
+            busy: _busy,
+            busyLabel: l10n.bidPlacingBusy,
+            onPressed: () => unawaited(_submit()),
           ),
         ],
       ),
@@ -4372,6 +4375,93 @@ class _JoinByCodeSheetState extends ConsumerState<_JoinByCodeSheet> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// The Today screen's placeholder, at the geometry of the real blocks below it:
+/// the wird card's 24 radius, the stats row's three 80px cards with 8px gaps,
+/// and the week card's 18 radius with its 9px paddings.
+///
+/// The stats row and the week card are drawn at their exact heights (80, and
+/// the week card's own paddings around its two rows); the wird card is
+/// content-driven, so its block keeps the card's radius and the 150 ms fade
+/// covers the few pixels the content itself decides.
+class _TodaySkeleton extends StatelessWidget {
+  const _TodaySkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    final t = KhatwaTokens.of(context);
+    final width = MediaQuery.sizeOf(context).width - 32;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        KhatwaSkeleton(width: width, height: 330, radius: 24),
+        const SizedBox(height: 8),
+        Row(
+          children: <Widget>[
+            for (int i = 0; i < 3; i++) ...<Widget>[
+              if (i > 0) const SizedBox(width: 8),
+              Expanded(
+                child: Container(
+                  height: 80,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 7,
+                  ),
+                  decoration: BoxDecoration(
+                    color: t.card,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: t.line),
+                  ),
+                  child: const Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: <Widget>[
+                      KhatwaSkeleton.line(width: 26, height: 17),
+                      SizedBox(height: 6),
+                      KhatwaSkeleton.line(width: 46, height: 10),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+        const SizedBox(height: 8),
+        Container(
+          padding: const EdgeInsets.fromLTRB(14, 9, 14, 9),
+          decoration: BoxDecoration(
+            color: t.card,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: t.line),
+          ),
+          child: const Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              KhatwaSkeleton.line(width: 84, height: 15),
+              SizedBox(height: 10),
+              Row(
+                children: <Widget>[
+                  for (int i = 0; i < 7; i++) ...<Widget>[
+                    if (i > 0) const SizedBox(width: 6),
+                    Expanded(
+                      child: Column(
+                        children: <Widget>[
+                          KhatwaSkeleton.line(width: 18, height: 11),
+                          SizedBox(height: 6),
+                          KhatwaSkeleton.circle(size: 22),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

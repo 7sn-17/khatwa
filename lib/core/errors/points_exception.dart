@@ -44,6 +44,11 @@ enum PointsError {
   /// The bid or assignment is not the caller's.
   notYours,
 
+  /// The device could not reach the server at all (no connection, a timeout, a
+  /// dropped socket). Distinguished from a server *answer* on purpose: this is
+  /// the one case where the app may honestly say «لا يوجد اتصال بالإنترنت».
+  offline,
+
   /// Anything else.
   unknown,
 }

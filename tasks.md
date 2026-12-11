@@ -1458,6 +1458,55 @@ PRD Appendix B: share a page as an image, share an ayah as image/text, copy an a
 
 ---
 
+## The loading engine and the hybrid caching policy (2026-12-11)
+
+A Dart-only batch, shipped as an **OTA patch** on the same host as the batch
+below it (the patch channel carries the newest patch per host, so this one
+supersedes the earlier one and contains it).
+
+- [x] **The no-flash gate**, in two shared widgets
+  (`lib/ui/widgets/design/khatwa_load_gate.dart`): existing data always wins
+  (a Realtime push or a refresh never flashes a skeleton), nothing at all for
+  the first 300 ms (a quick read shows no loading UI), a failure states itself
+  with «إعادة المحاولة», and the swap is a 150 ms fade.
+- [x] **`KhatwaSkeleton`** — one theme-tinted shimmer, drawn at the exact size
+  and radius of the widget it replaces, flat under reduced motion, wrapped in a
+  `RepaintBoundary`. Screen skeletons live next to the widgets they mirror:
+  Today (card + stats row + week strip), the Groups tab's cards, the ranking's
+  podium + rows, and the profile's stats.
+- [x] **Buttons that wait**: `busy`/`busyLabel` on `KhatwaButton`,
+  `KhatwaGoldButton` and the admin save bar — dead, spinner **inside**, size
+  unchanged, second tap swallowed. «أنهيت وردي» keeps its offline queue
+  («سيُزامَن») instead, deliberately.
+- [x] **The caching split documented and enforced**: dynamic reads are
+  network-first and never painted stale; the member's own facts are cache-first;
+  the locally saved wird is an offline fallback **and only when it is today's**
+  (a cached range from yesterday is ignored).
+- [x] **Honest offline refusals**: `GroupError.offline` / `PointsError.offline`
+  are mapped from a socket failure, a timeout or a dropped connection — never
+  from a server answer — and the UI says «لا يوجد اتصال بالإنترنت. يرجى المحاولة
+  لاحقاً.» for a create, a join, a bid or an admin save.
+- [x] **Verified in CI**: `test/ui/khatwa_load_gate_test.dart` — no skeleton
+  inside 300 ms, the skeleton at exactly 300 ms, data instant mid-refresh, the
+  error + working Retry, the shimmer and its reduced-motion fallback, and a busy
+  button that keeps its size and eats a second tap.
+- [ ] Device pass: the 2-second-delay skeleton, the Realtime instant update, the
+  airplane-mode error states, and the bid's offline sentence.
+
+#### Status
+
+| Item | Done | Remaining |
+| --- | --- | --- |
+| 300 ms gate + fade | 100% | — |
+| Skeletons at exact size (Today, Groups, Rankings, Profile) | 100% | — |
+| Busy/inside-spinner buttons (+ double-tap guard) | 100% | — |
+| Hybrid caching rule + today-only offline fallback | 100% | — |
+| Offline refusals named and stated | 100% | — |
+| Widget tests in CI | 100% | — |
+| Device pass | 0% | **a device** |
+
+---
+
 ## Batch 3 + 4 — state invalidation, bidding after the wird, reader/bookmarks, avatars
 
 A large Dart-only batch (shipped as an **OTA patch** on `1.3.0+33`), plus four

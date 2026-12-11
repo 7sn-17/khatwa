@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:khatwa/core/errors/wird_exception.dart';
 import 'package:khatwa/core/models/day_status.dart';
 import 'package:khatwa/core/storage/shared_preferences_provider.dart';
+import 'package:khatwa/core/time/damascus_time.dart';
 import 'package:khatwa/data/models/daily_assignment.dart';
 import 'package:khatwa/data/models/week_day_summary.dart';
 import 'package:khatwa/data/repositories/wird_repository.dart';
@@ -66,9 +67,15 @@ class TodayWird extends _$TodayWird {
     final store = ref.watch(pendingWirdStoreProvider);
     final cache = ref.watch(groupDayStoreProvider);
 
-    // A cached wird paints at once; the server answer follows (PRD §15.4).
+    // A cached wird paints at once, but **only today's**: a cached row from
+    // yesterday is a page range that is no longer the day's wird, and painting
+    // it would be exactly the stale data the dynamic reads must never show. The
+    // server answer follows and rewrites the cache either way (PRD §15.4 keeps
+    // the cache for the offline case).
     final cached = cache.readAssignment(groupId);
-    if (cached != null) {
+    if (cached != null &&
+        DamascusTime.dayKey(cached.assignmentDate) ==
+            DamascusTime.dayKey(DateTime.now())) {
       unawaited(_refresh(groupId, repository, store, cache));
       return WirdView(assignment: cached, pending: store.forGroup(groupId));
     }

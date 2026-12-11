@@ -174,6 +174,8 @@ class KhatwaButton extends StatefulWidget {
     this.fontSize = 14,
     this.foreground,
     this.background,
+    this.busy = false,
+    this.busyLabel,
     super.key,
   });
 
@@ -204,6 +206,16 @@ class KhatwaButton extends StatefulWidget {
   /// Overrides the fill (used for WhatsApp/Telegram in About).
   final Color? background;
 
+  /// The action is with the server: the button is dead, and a spinner sits
+  /// **inside it, at the same size** (the label stays laid out underneath, so
+  /// the button can never change shape mid-tap). A second tap cannot get
+  /// through, which is the client half of the double-tap guard.
+  final bool busy;
+
+  /// What the label becomes while [busy] (e.g. «جارٍ الحفظ…»). Defaults to the
+  /// label itself, so a caller with nothing better to say keeps the wording.
+  final String? busyLabel;
+
   @override
   State<KhatwaButton> createState() => _KhatwaButtonState();
 }
@@ -223,24 +235,21 @@ class _KhatwaButtonState extends State<KhatwaButton> {
     };
     final fill = widget.background ?? bg;
     final ink = widget.foreground ?? fg;
+    final live = widget.onPressed != null && !widget.busy;
 
     return Semantics(
       button: true,
-      enabled: widget.onPressed != null,
+      enabled: live,
       child: GestureDetector(
-        onTapDown: widget.onPressed == null
-            ? null
-            : (_) => setState(() => _pressed = true),
-        onTapUp: widget.onPressed == null
-            ? null
-            : (_) => setState(() => _pressed = false),
+        onTapDown: !live ? null : (_) => setState(() => _pressed = true),
+        onTapUp: !live ? null : (_) => setState(() => _pressed = false),
         onTapCancel: () => setState(() => _pressed = false),
-        onTap: widget.onPressed,
+        onTap: live ? widget.onPressed : null,
         child: AnimatedScale(
           scale: _pressed ? KhatwaMotion.pressScaleButton : 1,
           duration: KhatwaMotion.press,
           child: AnimatedOpacity(
-            opacity: widget.onPressed == null ? 0.55 : 1,
+            opacity: widget.onPressed == null && !widget.busy ? 0.55 : 1,
             duration: KhatwaMotion.press,
             child: Container(
               width: widget.expand ? double.infinity : null,
@@ -253,29 +262,44 @@ class _KhatwaButtonState extends State<KhatwaButton> {
                     ? Border.all(color: t.line)
                     : null,
               ),
-              child: Row(
-                mainAxisSize: widget.expand
-                    ? MainAxisSize.max
-                    : MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
+              // Stack, not a swapped child: the label keeps its measured width
+              // while the spinner sits on top, so the button's size is fixed.
+              child: Stack(
+                alignment: Alignment.center,
                 children: <Widget>[
-                  if (widget.icon != null) ...<Widget>[
-                    Icon(widget.icon, size: 17.w, color: ink),
-                    SizedBox(width: 7.w),
-                  ],
-                  Flexible(
-                    child: Text(
-                      widget.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: widget.fontSize.sp,
-                        fontWeight: FontWeight.w700,
-                        color: ink,
-                      ),
+                  Opacity(
+                    opacity: widget.busy ? 0 : 1,
+                    child: Row(
+                      mainAxisSize: widget.expand
+                          ? MainAxisSize.max
+                          : MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: <Widget>[
+                        if (widget.icon != null) ...<Widget>[
+                          Icon(widget.icon, size: 17.w, color: ink),
+                          SizedBox(width: 7.w),
+                        ],
+                        Flexible(
+                          child: Text(
+                            widget.busy
+                                ? (widget.busyLabel ?? widget.label)
+                                : widget.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: widget.fontSize.sp,
+                              fontWeight: FontWeight.w700,
+                              color: ink,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
+                  if (widget.busy)
+                    // White on the emerald fill, the design's own onPrimary.
+                    KhatwaSpinner(size: 18.w, color: ink),
                 ],
               ),
             ),

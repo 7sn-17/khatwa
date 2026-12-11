@@ -1,3 +1,7 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:http/http.dart' as http;
 import 'package:khatwa/core/errors/group_exception.dart';
 import 'package:khatwa/data/models/admin_member.dart';
 import 'package:khatwa/data/models/admin_overview.dart';
@@ -529,6 +533,14 @@ class GroupRepository {
       return await SupabaseService.client.rpc(function, params: params);
     } on PostgrestException catch (error) {
       throw GroupException(_mapError(error.message));
+    } on TimeoutException {
+      throw const GroupException(GroupError.offline);
+    } on SocketException {
+      throw const GroupException(GroupError.offline);
+    } on http.ClientException {
+      // A dropped connection or a truncated response: the device never got an
+      // answer, so this is offline, not a server refusal.
+      throw const GroupException(GroupError.offline);
     }
   }
 

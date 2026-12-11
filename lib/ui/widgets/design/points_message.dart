@@ -27,5 +27,6 @@ String pointsErrorMessage(
   PointsError.noAssignmentToday => l10n.freezeNoWirdYet,
   PointsError.noFreeze => l10n.freezeNoneAvailable,
   PointsError.notYours => l10n.errorGeneric,
+  PointsError.offline => l10n.errorOffline,
   PointsError.unknown => l10n.errorGeneric,
 };

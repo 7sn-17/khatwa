@@ -1,3 +1,7 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:http/http.dart' as http;
 import 'package:khatwa/core/errors/points_exception.dart';
 import 'package:khatwa/data/models/day_stat.dart';
 import 'package:khatwa/data/models/global_rank_row.dart';
@@ -178,6 +182,14 @@ class PointsRepository {
       return await SupabaseService.client.rpc(function, params: params);
     } on PostgrestException catch (error) {
       throw PointsException(_mapError(error.message));
+    } on TimeoutException {
+      throw const PointsException(PointsError.offline);
+    } on SocketException {
+      throw const PointsException(PointsError.offline);
+    } on http.ClientException {
+      // A dropped connection or a truncated response: the device never got an
+      // answer, so this is offline, not a refusal.
+      throw const PointsException(PointsError.offline);
     }
   }
 

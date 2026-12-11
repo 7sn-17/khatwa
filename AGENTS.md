@@ -330,6 +330,31 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
   It rides the overlay on purpose: the button is replaced by its «شجّعته» state
   the moment the server accepts, so anything drawn inside it would vanish
   mid-flight).
+- **The loading engine is two shared widgets, and every wait goes through it.**
+  `khatwa_load_gate.dart` (`KhatwaLoadGate` over an `AsyncValue`, and
+  `KhatwaLoadingPlaceholder` where a screen already branches on `hasValue`) owns
+  the three rules: **existing data always wins** (so a Realtime push or a
+  refresh never flashes a skeleton), **nothing for the first 300 ms** (a quick
+  read shows no loading UI at all), and **a failure states itself with
+  «إعادة المحاولة»** instead of spinning forever. The swap is a 150 ms fade.
+  `khatwa_skeleton.dart` (`KhatwaSkeleton`) is the shimmer, drawn at the **exact
+  size and radius of the real widget** — each screen's skeleton lives next to
+  the widget it mirrors and quotes its geometry, because a placeholder of the
+  wrong height is the flash the engine exists to remove. Buttons that wait on
+  the server take `busy`/`busyLabel` (`KhatwaButton`, `KhatwaGoldButton`, the
+  admin save bar): dead, spinner **inside**, size unchanged. «أنهيت وردي» is the
+  one deliberate exception — it is queued offline (PRD §15.4), so it shows
+  «سيُزامَن» rather than a spinner. See `docs/loading-and-caching.md`.
+- **Caching is hybrid, and the split is a rule.** Dynamic reads — today's wird
+  and the group day view, the leaderboards, the member's groups — are
+  **network-first and are never painted stale**; Realtime and `KhatwaInvalidation`
+  keep them current. The member's own facts — profile name/photo, mushaf
+  position and downloaded pages, appearance and reading direction, reminder
+  times — are **cache-first** from local storage and refresh silently behind the
+  first frame. `GroupDayStore` holds today's assignment as an **offline
+  fallback only**, and only when the cached row is *today's*: a cached range from
+  yesterday is a lie and is ignored. No third-party cache package, no TTL layer.
+
 - **The wird card's states live in one place.** `lib/ui/widgets/wird_actions.dart`
   owns `WirdCardState` (fresh / bidBeforeFinish / doneNoBid / bidPending /
   allDone) and `WirdActionBlock`; اليوم and a group's الورد tab both render it, so

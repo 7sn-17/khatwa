@@ -308,6 +308,8 @@
   "errorInvalidName": "Invalid name.",
   "errorInvalidPages": "Invalid number of pages.",
   "errorGeneric": "Something went wrong. Try again.",
+  "errorLoadFailed": "تعذّر تحميل البيانات. تحقّق من اتصالك ثم أعد المحاولة.",
+  "errorOffline": "لا يوجد اتصال بالإنترنت. يرجى المحاولة لاحقاً.",
   "startupErrorTitle": "Khatwa could not start",
   "startupErrorBody": "Something failed while starting the app. Copy the details below and send them to the developer.",
   "startupWarnTitle": "Some services could not start",

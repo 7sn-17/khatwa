@@ -326,6 +326,9 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
           GroupError.tooManyAdminGroups => l10n.errorTooManyAdminGroups,
           GroupError.tooManyGroups => l10n.errorTooManyGroups,
           GroupError.invalidName => l10n.groupNameRequired,
+          // Offline is stated as offline, never as a server failure: the create
+          // is offered again rather than left waiting on a spinner.
+          GroupError.offline => l10n.errorOffline,
           _ => l10n.errorGeneric,
         };
       });

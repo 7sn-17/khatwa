@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khatwa/core/constants/app_constants.dart';
 import 'package:khatwa/core/errors/group_exception.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
+import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
 import 'package:khatwa/logic/providers/selected_group_provider.dart';
@@ -12,6 +13,8 @@ import 'package:khatwa/ui/models/ui_mappers.dart';
 import 'package:khatwa/ui/models/ui_models.dart';
 import 'package:khatwa/ui/screens/create_group/create_group_screen.dart';
 import 'package:khatwa/ui/screens/group/group_screen.dart';
+import 'package:khatwa/ui/widgets/design/khatwa_load_gate.dart';
+import 'package:khatwa/ui/widgets/design/khatwa_skeleton.dart';
 import 'package:khatwa/ui/widgets/khatwa_search_field.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
@@ -313,9 +316,18 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
         ),
       );
     }
-    // First load only: the title and the search box stay put, the cards
-    // appear — no spinner that shifts the layout (the Today screen's rule).
-    if (!ready) return const SizedBox.shrink(key: ValueKey<String>('loading'));
+    // First load: nothing at all for the first 300 ms — a quick fetch shows no
+    // loading UI — then the card skeleton, drawn at the discovery card's own
+    // radius, padding and avatar size so the list cannot shift when the real
+    // cards land. A failure was already stated above, with its retry.
+    if (!ready) {
+      return KhatwaLoadingPlaceholder(
+        key: const ValueKey<String>('loading'),
+        failed: false,
+        skeleton: const _GroupListSkeleton(),
+        onRetry: () => ref.invalidate(publicGroupsProvider),
+      );
+    }
     if (visible.isEmpty) {
       return Padding(
         // Two different notes: an empty server page and an empty search are
@@ -471,6 +483,55 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
             muted: muted,
           ),
         ),
+      ],
+    );
+  }
+}
+
+/// The discovery list's placeholder: four cards at the **exact** geometry of
+/// [_PublicGroupCard] — 16px padding, radius 20, a 56×56 tile with radius 17 —
+/// so revealing the real cards moves nothing.
+class _GroupListSkeleton extends StatelessWidget {
+  const _GroupListSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    final t = KhatwaTokens.of(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        for (int i = 0; i < 4; i++)
+          Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Theme.of(context).cardColor,
+              border: Border.all(color: t.line),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Row(
+              children: <Widget>[
+                const KhatwaSkeleton(width: 56, height: 56, radius: 17),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      const KhatwaSkeleton.line(width: 150, height: 16),
+                      const SizedBox(height: 8),
+                      const KhatwaSkeleton.line(width: 110, height: 13),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 14),
+                const KhatwaSkeleton(
+                  width: 78,
+                  height: 40,
+                  radius: KhatwaRadii.pill,
+                ),
+              ],
+            ),
+          ),
       ],
     );
   }

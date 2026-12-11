@@ -11,6 +11,8 @@ import 'package:khatwa/logic/providers/selected_group_provider.dart';
 import 'package:khatwa/ui/models/ui_mappers.dart';
 import 'package:khatwa/ui/models/ui_models.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
+import 'package:khatwa/ui/widgets/design/khatwa_load_gate.dart';
+import 'package:khatwa/ui/widgets/design/khatwa_skeleton.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
@@ -178,15 +180,19 @@ class _RankingScreenState extends ConsumerState<RankingScreen> {
                 ),
               ),
               if (boardLoading)
-                Padding(
-                  padding: const EdgeInsets.only(top: 36),
-                  child: Center(
-                    child: KhatwaSpinner(
-                      color: isDark
-                          ? KhatwaColors.emeraldDark
-                          : KhatwaColors.emerald,
-                    ),
-                  ),
+                KhatwaLoadingPlaceholder(
+                  failed: false,
+                  skeleton: const _RankingSkeleton(),
+                  onRetry: () {
+                    if (groupId != null) {
+                      ref.invalidate(
+                        groupLeaderboardProvider(
+                          groupId,
+                          _periods[_periodIndex],
+                        ),
+                      );
+                    }
+                  },
                 )
               else if (boardFailed)
                 Padding(
@@ -243,14 +249,11 @@ class _RankingScreenState extends ConsumerState<RankingScreen> {
                 ],
                 const SizedBox(height: 12),
                 if (globalBoard!.isLoading && !globalBoard.hasValue)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 30),
-                    child: Center(
-                      child: KhatwaSpinner(
-                        color: isDark
-                            ? KhatwaColors.emeraldDark
-                            : KhatwaColors.emerald,
-                      ),
+                  KhatwaLoadingPlaceholder(
+                    failed: false,
+                    skeleton: const _RankingSkeleton(),
+                    onRetry: () => ref.invalidate(
+                      globalLeaderboardProvider(globalSort, globalPeriod),
                     ),
                   )
                 else if (globalBoard.hasError && !globalBoard.hasValue)
@@ -1175,6 +1178,50 @@ void _openRankProfile(
       ),
     ),
   );
+}
+
+/// The leaderboard's placeholder: the podium card, then six rows at the exact
+/// geometry [_Podium] and [_RankRow] use (podium radius 24 with its 16/12
+/// margins; rows 14/12 padding with a 32px rank circle and a 44px avatar), so
+/// the real board lands without shifting the page.
+class _RankingSkeleton extends StatelessWidget {
+  const _RankingSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width - 32;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Padding(
+          padding: const EdgeInsets.only(top: 16, bottom: 12),
+          child: KhatwaSkeleton(width: width, height: 252, radius: 24),
+        ),
+        for (int i = 0; i < 6; i++)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(
+              children: <Widget>[
+                const KhatwaSkeleton.circle(size: 32),
+                const SizedBox(width: 12),
+                const KhatwaSkeleton.circle(size: 44),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      const KhatwaSkeleton.line(width: 140, height: 14),
+                      const SizedBox(height: 7),
+                      const KhatwaSkeleton.line(width: 100, height: 11),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
 }
 
 /// One member's read-only profile: the numbers the board already showed, plus

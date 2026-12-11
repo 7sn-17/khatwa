@@ -27,6 +27,8 @@ import 'package:khatwa/ui/screens/app_admin/admin_dashboard_screen.dart';
 import 'package:khatwa/ui/screens/notifications/notification_prefs_card.dart';
 import 'package:khatwa/ui/screens/statistics/statistics_screen.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
+import 'package:khatwa/ui/widgets/design/khatwa_load_gate.dart';
+import 'package:khatwa/ui/widgets/design/khatwa_skeleton.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -179,23 +181,32 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 onAvatarTap: _pickAvatar,
               ),
               const SizedBox(height: 10),
-              _QuickStats(
-                pages: totals?.pagesRead,
-                points: totals?.points,
-                freezes: freeze?.activeFreezes,
-                khatmahs: ref
-                    .watch(
-                      completedKhatmahsProvider(
-                        ref.watch(accountUserProvider)?.id ?? '',
-                      ),
-                    )
-                    .value,
-                pagesLabel: l10n.pagesReadLabel,
-                pointsLabel: l10n.totalPointsLabel,
-                freezesLabel: l10n.freezeAvailableLabel,
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const StatisticsScreen(),
+              // The name, the photo and the streak already draw from the cache
+              // on frame 1 (this screen is cache-first by design), so only the
+              // ledger-backed numbers need the gate: nothing for 300 ms, then
+              // the stat skeleton — never a card full of «—».
+              KhatwaLoadGate(
+                value: ref.watch(myTotalsProvider),
+                skeleton: const _StatsSkeleton(),
+                onRetry: () => ref.invalidate(myTotalsProvider),
+                builder: (context, totals) => _QuickStats(
+                  pages: totals.pagesRead,
+                  points: totals.points,
+                  freezes: freeze?.activeFreezes,
+                  khatmahs: ref
+                      .watch(
+                        completedKhatmahsProvider(
+                          ref.watch(accountUserProvider)?.id ?? '',
+                        ),
+                      )
+                      .value,
+                  pagesLabel: l10n.pagesReadLabel,
+                  pointsLabel: l10n.totalPointsLabel,
+                  freezesLabel: l10n.freezeAvailableLabel,
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const StatisticsScreen(),
+                    ),
                   ),
                 ),
               ),
@@ -972,6 +983,42 @@ class _QuickStatsState extends State<_QuickStats> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// The stats card's placeholder: the same soft card — radius 18, the row's
+/// 11/4 padding, four cells split by 1px hairlines — with a value line and a
+/// label line where the numbers go, at the heights they occupy.
+class _StatsSkeleton extends StatelessWidget {
+  const _StatsSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    final t = KhatwaTokens.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 4),
+      decoration: BoxDecoration(
+        color: t.card,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: t.line),
+      ),
+      child: Row(
+        children: <Widget>[
+          for (int i = 0; i < 4; i++) ...<Widget>[
+            if (i > 0) Container(width: 1, height: 32, color: t.line),
+            const Expanded(
+              child: Column(
+                children: <Widget>[
+                  KhatwaSkeleton.line(width: 28, height: 17),
+                  SizedBox(height: 5),
+                  KhatwaSkeleton.line(width: 46, height: 10),
+                ],
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }

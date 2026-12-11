@@ -99,11 +99,21 @@ class KhatwaGoldButton extends StatelessWidget {
     required this.onPressed,
     this.icon,
     this.height = 52,
+    this.busy = false,
+    this.busyLabel,
   });
 
   final String label;
   final VoidCallback? onPressed;
   final IconData? icon;
+
+  /// The action is with the server: the button goes dead and a spinner takes
+  /// the icon's place **inside** it. The button's height is fixed and its
+  /// width is full, so its shape cannot change mid-tap.
+  final bool busy;
+
+  /// What the label becomes while [busy]. Defaults to [label].
+  final String? busyLabel;
 
   /// HTML gold buttons are flat (elevation 0) with DARK text
   /// (#1B1405) on solid gold, radius 14 — the theme's
@@ -117,7 +127,7 @@ class KhatwaGoldButton extends StatelessWidget {
       height: height,
       width: double.infinity,
       child: ElevatedButton.icon(
-        onPressed: onPressed,
+        onPressed: busy ? null : onPressed,
         // Flat like the HTML: the theme's ElevatedButton has the
         // default elevation 2, whose shadow bled onto the buttons
         // below. Elevation 0 + transparent shadow removes it.
@@ -135,8 +145,10 @@ class KhatwaGoldButton extends StatelessWidget {
             fontWeight: FontWeight.w700,
           ),
         ),
-        icon: icon == null ? const SizedBox.shrink() : Icon(icon, size: 20),
-        label: Text(label),
+        icon: busy
+            ? const KhatwaSpinner(size: 20, color: Color(0xFF1B1405))
+            : (icon == null ? const SizedBox.shrink() : Icon(icon, size: 20)),
+        label: Text(busy ? (busyLabel ?? label) : label),
       ),
     );
   }

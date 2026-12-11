@@ -85,6 +85,11 @@ enum GroupError {
   /// The app admin tried to warn another app admin.
   cannotWarnAppAdmin,
 
+  /// The device could not reach the server at all (no connection, a timeout, a
+  /// dropped socket). The one case where the app may honestly say «لا يوجد
+  /// اتصال بالإنترنت» instead of blaming the server or the member.
+  offline,
+
   /// The broadcast channel was neither in-app nor push.
   invalidChannel,
 

@@ -49,6 +49,7 @@ String adminErrorText(AppLocalizations l10n, GroupError error) =>
       GroupError.cannotBanAppAdmin => l10n.adminDashCannotBanAppAdmin,
       GroupError.cannotWarnSelf => l10n.adminDashWarnSelf,
       GroupError.cannotWarnAppAdmin => l10n.adminDashWarnAppAdmin,
+      GroupError.offline => l10n.errorOffline,
       GroupError.reasonRequired => l10n.appAdminErrorReason,
       GroupError.requestNotPending => l10n.adminDashDecidedStale,
       GroupError.requestNotFound => l10n.appAdminErrorNotFound,

@@ -1463,11 +1463,11 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
                         ),
                         padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
                         child: _GsPrimaryButton(
-                          label: _saving
-                              ? l10n.adminSavingSettings
-                              : l10n.adminLabelHfzAlaadadat,
+                          label: l10n.adminLabelHfzAlaadadat,
                           icon: LucideIcons.check,
-                          onPressed: _saving ? null : () => unawaited(_save()),
+                          busy: _saving,
+                          busyLabel: l10n.adminSavingSettings,
+                          onPressed: () => unawaited(_save()),
                         ),
                       ),
                     ),
@@ -4255,11 +4255,18 @@ class _GsPrimaryButton extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.icon,
+    this.busy = false,
+    this.busyLabel,
   });
 
   final String label;
   final VoidCallback? onPressed;
   final IconData? icon;
+
+  /// The action is with the server: the button goes dead, and a spinner takes
+  /// the icon's place inside the fixed 58px box, so the shape cannot change.
+  final bool busy;
+  final String? busyLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -4272,7 +4279,7 @@ class _GsPrimaryButton extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: onPressed,
+          onTap: busy ? null : onPressed,
           child: Container(
             height: 58,
             padding: const EdgeInsets.symmetric(horizontal: 18),
@@ -4280,12 +4287,15 @@ class _GsPrimaryButton extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                if (icon != null) ...<Widget>[
+                if (busy) ...<Widget>[
+                  KhatwaSpinner(size: 22, color: fg),
+                  const SizedBox(width: 7),
+                ] else if (icon != null) ...<Widget>[
                   Icon(icon, size: 22, color: fg),
                   const SizedBox(width: 7),
                 ],
                 Text(
-                  label,
+                  busy ? (busyLabel ?? label) : label,
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
