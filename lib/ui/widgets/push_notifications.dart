@@ -54,7 +54,11 @@ class _PushNotificationsState extends ConsumerState<PushNotifications> {
   void _open(PushMessage message) {
     final groupId = message.groupId;
     if (groupId == null) return;
-    appRouter.go('/groups/$groupId/wird');
+    // NOTE: this path has no route in `app_router.dart` (the router defines
+    // /onboarding, /login, / and /read/:page), so a tapped notification cannot
+    // open the group's wird yet. Kept as it was — reported, not silently
+    // changed.
+    ref.read(appRouterProvider).go('/groups/$groupId/wird');
   }
 
   void _show(PushMessage message) {

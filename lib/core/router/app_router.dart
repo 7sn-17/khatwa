@@ -17,6 +17,9 @@ import 'package:khatwa/ui/screens/ranking/ranking_screen.dart';
 import 'package:khatwa/ui/screens/wird/wird_screen.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'app_router.g.dart';
 
 /// The one theme notifier the whole app shares.
 ///
@@ -31,41 +34,94 @@ final ThemeModeNotifier khatwaThemeNotifier = ThemeModeNotifier();
 /// the router from outside the widget tree.
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 
-/// Route table. The app is one shell (the design's view stack lives inside
-/// it) plus the first-launch onboarding screens, the login screen and the
-/// immersive mushaf reader.
-final GoRouter appRouter = GoRouter(
-  navigatorKey: rootNavigatorKey,
-  // The first launch opens the onboarding screens; the route itself sends a
-  // member who has already seen them straight on to sign-in.
-  initialLocation: '/onboarding',
-  routes: <RouteBase>[
-    GoRoute(
-      path: '/onboarding',
-      builder: (context, state) => const _OnboardingRoute(),
-    ),
-    GoRoute(path: '/login', builder: (context, state) => const _LoginRoute()),
-    GoRoute(path: '/', builder: (context, state) => const AppShell()),
-    GoRoute(
-      path: '/read/:page',
-      builder: (context, state) => MushafReaderPage(
-        page: int.tryParse(state.pathParameters['page'] ?? '') ?? 1,
-      ),
-    ),
-  ],
-);
-
 /// SharedPreferences key: the onboarding screens have been shown once.
 const String _kOnboardingSeenKey = 'onboarding_seen';
 
-/// The onboarding route: three animated screens, shown **once**, on the very
-/// first launch of the app.
+/// Route table. The app is one shell (the design's view stack lives inside
+/// it) plus the first-launch onboarding screens, the login screen and the
+/// immersive mushaf reader.
 ///
-/// The flag is read before anything is built, so a member who has already seen
-/// them never sees them flash by: the route renders nothing and hands the
-/// router on to sign-in. «تخطّي» and the last screen's «ابدأ رحلتك» both call
-/// [OnboardingScreen.onDone], which is [_finish] — it writes the flag first, so
-/// a launch that dies right after still counts as seen.
+/// A provider rather than a top-level `final`, because [redirect] has to ask
+/// two questions — is anyone signed in, and have the first-run screens been
+/// seen — and those live behind `ref`. The router itself is built **once**
+/// (`keepAlive`) and never rebuilt on an auth event: a new [GoRouter] would
+/// throw away the member's place in the app. [refreshListenable] wakes the
+/// redirect instead.
+@Riverpod(keepAlive: true)
+GoRouter appRouter(Ref ref) {
+  final refresh = _AuthRefresh(ref);
+  ref.onDispose(refresh.dispose);
+  return GoRouter(
+    navigatorKey: rootNavigatorKey,
+    // Every launch starts here; [redirect] decides where it really belongs, and
+    // it decides *before* a route is built, so no wrong screen can flash.
+    initialLocation: '/onboarding',
+    refreshListenable: refresh,
+    redirect: (context, state) => _redirect(ref, state),
+    routes: <RouteBase>[
+      GoRoute(
+        path: '/onboarding',
+        builder: (context, state) => const _OnboardingRoute(),
+      ),
+      GoRoute(path: '/login', builder: (context, state) => const _LoginRoute()),
+      GoRoute(path: '/', builder: (context, state) => const AppShell()),
+      GoRoute(
+        path: '/read/:page',
+        builder: (context, state) => MushafReaderPage(
+          page: int.tryParse(state.pathParameters['page'] ?? '') ?? 1,
+        ),
+      ),
+    ],
+  );
+}
+
+/// The one place that decides which screen a location belongs to.
+///
+/// - **signed in:** the first-run screens and sign-in are behind us for
+///   good, so both are replaced by home — a returning member never sees
+///   onboarding, and never sees the login screen flash past while the session
+///   is being noticed.
+/// - **signed out:** nothing but the two entry screens is reachable (the reader
+///   included), and the first-run screens only until they have been seen. This
+///   is also what removes a member from the app's own screens the instant they
+///   sign out.
+///
+/// Because it runs before a route is built, it can act on facts a screen
+/// cannot: [session] is read synchronously off the client, while the auth
+/// *stream* has not emitted yet.
+String? _redirect(Ref ref, GoRouterState state) {
+  final asked = state.matchedLocation;
+  if (ref.read(sessionProvider) != null) {
+    return asked == '/onboarding' || asked == '/login' ? '/' : null;
+  }
+  if (asked == '/onboarding' || asked == '/login') {
+    final seen =
+        ref.read(sharedPreferencesProvider).getBool(_kOnboardingSeenKey) ??
+        false;
+    if (asked == '/onboarding') return seen ? '/login' : null;
+    return seen ? null : '/onboarding';
+  }
+  return '/login';
+}
+
+/// Asks the router to re-run [redirect] whenever the sign-in state changes.
+///
+/// That is what makes a sign-out leave the app's screens at once, and a
+/// successful sign-in let the member straight in — without any screen deciding
+/// either for itself.
+class _AuthRefresh extends ChangeNotifier {
+  _AuthRefresh(Ref ref) {
+    ref.listen(authStateChangesProvider, (_, _) => notifyListeners());
+  }
+}
+
+/// The onboarding route: three animated screens.
+///
+/// *Whether* they are shown is [redirect]'s decision, not this route's; all
+/// this owns is the flag that records they were seen. «تخطّي» and the last
+/// screen's «ابدأ رحلتك» both call [OnboardingScreen.onDone], which is
+/// `_finish` — it writes the flag first, so a launch that dies right after
+/// still counts as seen.
 class _OnboardingRoute extends ConsumerStatefulWidget {
   const _OnboardingRoute();
 
@@ -74,20 +130,7 @@ class _OnboardingRoute extends ConsumerStatefulWidget {
 }
 
 class _OnboardingRouteState extends ConsumerState<_OnboardingRoute> {
-  late final bool _seen =
-      ref.read(sharedPreferencesProvider).getBool(_kOnboardingSeenKey) ?? false;
-
-  @override
-  void initState() {
-    super.initState();
-    if (_seen) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) context.go('/login');
-      });
-    }
-  }
-
-  /// Marks the screens as seen, then continues to sign-in.
+  /// Marks the screens as seen, then continues — the redirect settles where to.
   Future<void> _finish() async {
     await ref
         .read(sharedPreferencesProvider)
@@ -96,16 +139,15 @@ class _OnboardingRouteState extends ConsumerState<_OnboardingRoute> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    // Nothing at all while the router moves on: a flash of slide one is the
-    // one thing this route exists to prevent.
-    if (_seen) return const SizedBox.shrink();
-    return OnboardingScreen(onDone: _finish);
-  }
+  Widget build(BuildContext context) => OnboardingScreen(onDone: _finish);
 }
 
 /// The login route: the design [LoginScreen] wired to the repo's real
-/// Google sign-in flow (the old screen's behaviour, unchanged).
+/// Google sign-in flow.
+///
+/// Nothing here navigates: a successful sign-in changes the session, the router
+/// refreshes and its [redirect] moves the member home. All this route owns is
+/// the button's own state — waiting, or one clean sentence.
 class _LoginRoute extends ConsumerStatefulWidget {
   const _LoginRoute();
 
@@ -118,24 +160,11 @@ class _LoginRouteState extends ConsumerState<_LoginRoute> {
   String? _error;
 
   @override
-  Widget build(BuildContext context) {
-    // Already signed in (e.g. returning session): go straight home.
-    final session = ref.watch(authStateChangesProvider).value?.session;
-    if (session != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) context.go('/');
-      });
-    }
-    // Sign-in completed while on this screen: go home.
-    ref.listen(authStateChangesProvider, (_, next) {
-      if (next.value?.session != null && mounted) context.go('/');
-    });
-    return LoginScreen(
-      onGoogleSignIn: _signIn,
-      isLoading: _busy,
-      errorMessage: _error,
-    );
-  }
+  Widget build(BuildContext context) => LoginScreen(
+    onGoogleSignIn: _signIn,
+    isLoading: _busy,
+    errorMessage: _error,
+  );
 
   Future<void> _signIn() async {
     setState(() {

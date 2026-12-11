@@ -349,7 +349,6 @@ class _OnboardingScreenState extends State<OnboardingScreen>
             ),
           ),
           KhatwaPressScale(
-            pressedScale: 0.97,
             child: SizedBox(
               height: 56.h,
               child: Material(
@@ -629,7 +628,7 @@ class _FriendsSlide extends StatelessWidget {
   Widget build(BuildContext context) {
     final size = math.min(MediaQuery.sizeOf(context).width * 0.78, 300.w);
     final radius = size * 0.38;
-    final centerPop = _p(t, 0.2, 1.0, Curves.easeOutBack);
+    final centerPop = _p(t, 0.2, 1, Curves.easeOutBack);
     final spin = loop * 2 * math.pi; // one turn per 24 s
 
     // Heart rising from the centre avatar every 3 s (8 cycles / 24 s).
@@ -831,8 +830,8 @@ class _OrbitPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.5.w
       ..color = const Color(0x66F0CF86);
-    final double dashLen = 7.w;
-    final double gap = 6.w;
+    final dashLen = 7.w;
+    final gap = 6.w;
     final circumference = 2 * math.pi * radius;
     double drawn = 0;
     while (drawn < circumference) {
@@ -903,7 +902,7 @@ class _StreakSlide extends StatelessWidget {
                   child: Icon(
                     Icons.local_fire_department,
                     size: 130.w,
-                    color: Color(0xFFF0CF86),
+                    color: const Color(0xFFF0CF86),
                     shadows: const <Shadow>[
                       Shadow(color: Color(0xB3F0CF86), blurRadius: 18),
                     ],
@@ -966,7 +965,7 @@ class _StreakSlide extends StatelessWidget {
                             ? Icon(
                                 LucideIcons.check,
                                 size: 17.w,
-                                color: Color(0xFF0A3A33),
+                                color: const Color(0xFF0A3A33),
                                 weight: 700,
                               )
                             : Text(

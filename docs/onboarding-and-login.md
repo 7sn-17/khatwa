@@ -25,31 +25,42 @@ flame) rather than "tidied" into tokens.
 is identical to the screen it replaces, so the existing route wiring was kept
 as-is.
 
-## Wiring
+## Wiring: one place decides
 
-**The onboarding screens show once, on the first launch.** `/onboarding` is the
-router's `initialLocation`, and `_OnboardingRoute` in `app_router.dart`:
+The router owns **all** of it. `appRouter` is a `@Riverpod(keepAlive: true)`
+provider whose `redirect` runs *before any route is built*, so there is never a
+frame of a screen the member should not be seeing:
 
-- reads the `onboarding_seen` flag from SharedPreferences **before it builds
-  anything**, so a member who has already seen the screens never sees one flash:
-  the route renders nothing and moves the router to `/login` post-frame;
-- writes that flag in `onDone` — which is both «تخطّي» (skip animates to the last
-  slide) and the last slide's «ابدأ رحلتك» — and only then goes to `/login`, so a
-  launch that dies immediately after still counts as seen.
+| Who | Where a launch (or a navigation) lands |
+| --- | --- |
+| signed in | `/` — the app. The first-run screens **and** login are skipped outright, with no flash: the session is read synchronously off the client, not from the auth stream, which has not emitted yet |
+| signed out, screens not yet seen | `/onboarding` |
+| signed out, screens seen | `/login` |
+| signed out, anywhere else (`/`, the reader) | `/login` |
 
-**Sign-in** is the flow that already existed and is unchanged: `_LoginRoute`
-calls `authRepositoryProvider.signInWithGoogle()`, shows the button's own
-spinner while it waits (`isLoading`), turns a thrown error into one sentence in
-the flat box under the button (`loginFailed`), treats a cancelled Google picker
-as nothing at all (the repository returns `false` for that), and moves to `/` as
-soon as `authStateChanges` reports a session. Nothing is claimed before the
-server answers, and the button is dead while the call is in flight.
+That is also what removes a member from the app's own screens **the moment they
+sign out**: the router is asked to refresh whenever the auth state changes, so a
+sign-out lands on login at once — again, without any screen deciding it for
+itself. The router is built once and never rebuilt on an auth event, because a
+new `GoRouter` would throw away the member's place in the app.
 
-A returning member with a live session therefore goes
-`/onboarding` → `/login` → `/` on start. That is the export's own design, kept
-deliberately: one extra hop, and the login screen is on screen for a frame or
-two. If it ever reads badly on a device, the fix is a session check in the
-onboarding route — not a change to either screen.
+Two consequences worth knowing:
+
+- `_OnboardingRoute` owns only the flag. `onDone` — both «تخطّي» and the last
+  slide's «ابدأ رحلتك» — writes `onboarding_seen` **first**, so a launch that
+  dies immediately after still counts as seen, and then asks for `/login`; the
+  redirect settles where that really is.
+- `_LoginRoute` owns only the button: the spinner while it waits (`isLoading`),
+  one clean sentence when sign-in really fails (`loginFailed`), and nothing at
+  all when the Google picker is cancelled (the repository returns `false` for
+  that). It does not navigate — a successful sign-in changes the session, the
+  router refreshes, and the redirect moves the member home. Nothing is claimed
+  before the server answers, and the button is dead while the call is in flight.
+
+`session` (in `auth_provider.dart`) is the new piece that makes this possible: a
+provider that reads the restored session off the client **synchronously** while
+still watching the auth stream, so it is live for a sign-out and correct on the
+very first frame.
 
 ## The one approved UI change
 
@@ -157,7 +168,22 @@ one is the exported value scaled, unchanged.
 3. Google sign-in lands on the app (Today) in under 10 seconds, and the button
    shows its spinner while it waits.
 4. A cancelled picker shows nothing; a real failure shows one sentence.
-5. Both screens in light **and** dark mode (the theme follows the phone).
-6. A narrow and a wide phone, and a short screen (the sheet must not clip).
-7. The friends' avatars load, and their letter fallbacks appear with no network.
-8. An OTA patch can carry these two screens (pure Dart + assets).
+5. **Signing out lands on the login screen at once** (not on the app's screens,
+   and not only after a relaunch).
+6. **Relaunching while signed in goes straight to the app** — no onboarding
+   slides, and no flash of the login screen.
+7. Both screens in light **and** dark mode (the theme follows the phone).
+8. A narrow and a wide phone, and a short screen (the sheet must not clip).
+9. The friends' avatars load, and their letter fallbacks appear with no network.
+10. An OTA patch can carry these two screens (pure Dart + assets).
+
+## A finding this pass did not change (reported, not silently edited)
+
+**A tapped notification cannot open its group's wird.** `_open` in
+`push_notifications.dart` navigates to `/groups/<id>/wird`, and no such route
+exists (the router defines `/onboarding`, `/login`, `/` and `/read/:page`), so
+the tap cannot land anywhere. It is pre-existing and unrelated to this pass —
+but it now sits one line from the redirect, so it is worth writing down. Fixing
+it means teaching the shell to open a given group's wird (the chosen group is
+state inside the Today screen, not a route), so the line is left exactly as it
+was with a comment in the code, and the fix is a follow-up.

@@ -79,7 +79,7 @@ class KhatwaApp extends ConsumerWidget {
                 GlobalWidgetsLocalizations.delegate,
                 GlobalCupertinoLocalizations.delegate,
               ],
-              routerConfig: appRouter,
+              routerConfig: ref.watch(appRouterProvider),
               // Device registration and notifications sit above the router so
               // they work on every screen (PRD §12).
               // The system bars read the same colours as the app: a

@@ -1054,20 +1054,38 @@ integrated natively and wired to the app's own logic. Full write-up:
   > «أهلاً بعودتك» was wrong for a first-time member). `onboardingWeekDays` →
   > «سحنثرخج» (the export shipped the weekday initials rotated by one), and the
   > 17 keys the two screens need were added to `app_ar.arb` and `app_en.arb`.
+- [x] A signed-in member skips onboarding **and** login (2026-12-11).
+  > The router's `redirect` — one place, and it runs **before any route is
+  > built** — sends a signed-in member straight to `/`. It can do that because
+  > the session is read synchronously off the client rather than from the auth
+  > stream, whose first event lands a frame or more late; waiting that frame is
+  > exactly the flash the redirect exists to prevent. `appRouter` became a
+  > provider to have `ref` available for it, and is built once (`keepAlive`) so
+  > an auth event never rebuilds it and throws away the member's place.
+- [x] Signing out returns to the login screen at once (2026-12-11).
+  > The same redirect: the router is asked to refresh whenever the auth state
+  > changes, so a sign-out leaves the app's own screens immediately — and the
+  > reader/`/` are not reachable while signed out either. No screen navigates
+  > for itself any more: `_LoginRoute` owns only the button's state and
+  > `_OnboardingRoute` only the flag.
 - [ ] Verify on a device (cannot be ticked from CI — the list is in
   `docs/onboarding-and-login.md`): a fresh install opens the screens and a
   reload does not; skip/next/start all reach login; Google sign-in lands home in
   under 10 seconds; a cancelled picker shows nothing and a failure shows one
-  sentence; both screens in light and dark; a narrow, a wide and a short screen;
-  the avatar fallbacks with no network; and an OTA patch carrying both screens.
+  sentence; **signing out lands on login at once**; **a signed-in relaunch goes
+  straight to the app with no login flash**; both screens in light and dark; a
+  narrow, a wide and a short screen; the avatar fallbacks with no network; and an
+  OTA patch carrying both screens.
 
 ### Status
 
 | Item | Done | Remaining |
 | --- | --- | --- |
 | Screens placed + design preserved | 100% | — |
-| Onboarding first-launch flag + routing | 100% | the device check |
+| Onboarding first-launch flag | 100% | the device check |
 | Login OAuth wiring | 100% | the device check (B.1's timing check) |
+| One router `redirect` decides every entry (signed in / seen / signed out) | 100% | the device check |
+| Sign-out returns to login immediately | 100% | the device check |
 | 41/45 swap | 100% | — |
 | Dead keys removed, strings corrected | 100% | — |
 | `flutter_screenutil` conversion | 100% | — |

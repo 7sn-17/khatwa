@@ -287,13 +287,18 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
   > draws those two as filled shapes and the product owner chose to keep them
   > (2026-12-11). Do not "correct" them to Lucide — and do not generalise the
   > exception to anything else.
-- **First run is a screen, not a flag flip:** `/onboarding` is the router's
-  `initialLocation` and `_OnboardingRoute` owns the `onboarding_seen`
-  SharedPreferences flag. It is read **before** the route builds, so a member who
-  has already seen the three slides never sees one flash; «تخطّي» and
-  «ابدأ رحلتك» both write the flag and only then go to `/login`. Login is the
-  owner's design with the same `onGoogleSignIn` / `isLoading` / `errorMessage`
-  interface the route has always wired. See `docs/onboarding-and-login.md`.
+- **The router decides every entry, in one place.** `appRouter` is a
+  `@Riverpod(keepAlive: true)` provider whose `redirect` runs **before any route
+  is built**, so no wrong screen can ever flash: signed in → `/` (the first-run
+  slides *and* login skipped outright), signed out with the slides unseen →
+  `/onboarding`, signed out otherwise → `/login` — which is also what removes a
+  member from the app's own screens the instant they sign out. It reads
+  `session` (synchronous off the client, because the auth *stream* has not
+  emitted on the first frame) and the `onboarding_seen` SharedPreferences flag.
+  `_OnboardingRoute` owns only that flag; `_LoginRoute` only the button's own
+  state. **Never navigate to the entry screens from a screen**, and never
+  rebuild the router on an auth event — a new `GoRouter` throws away the
+  member's place. See `docs/onboarding-and-login.md`.
 - **Shared widgets:** `lib/ui/widgets/design/` (`khatwa_ui.dart`:
   `RowsCard`/`SettingRow`/`SetLabel`/`IconTile`/`ValuePill`/`NewBadge`;
   `day_night_switch.dart`; `encourage_heart.dart` — `KhatwaHeart.burst`, the

@@ -56,7 +56,7 @@ class _LoginScreenState extends State<LoginScreen>
   late final Animation<double> _title = _span(0.62, 0.82, Curves.easeOutCubic);
   late final Animation<double> _intro2 = _span(0.67, 0.87, Curves.easeOutCubic);
   late final Animation<double> _button = _span(0.72, 0.92, Curves.easeOutCubic);
-  late final Animation<double> _note = _span(0.80, 1.0, Curves.easeOutCubic);
+  late final Animation<double> _note = _span(0.80, 1, Curves.easeOutCubic);
 
   Animation<double> _span(double begin, double end, Curve curve) {
     return CurvedAnimation(
@@ -327,7 +327,7 @@ class _LoginScreenState extends State<LoginScreen>
                     ? t / 0.2
                     : t < 0.45
                     ? 1 - (t - 0.2) / 0.25 * 0.5
-                    : math.max(0.0, 0.5 - (t - 0.45) / 0.3 * 0.5);
+                    : math.max(0, 0.5 - (t - 0.45) / 0.3 * 0.5);
                 return Padding(
                   padding: EdgeInsets.symmetric(horizontal: 5.w),
                   child: Transform.scale(
@@ -450,7 +450,6 @@ class _LoginScreenState extends State<LoginScreen>
     final border = dark ? const Color(0xFFDADCE0) : KhatwaColors.emerald;
 
     return KhatwaPressScale(
-      pressedScale: 0.97,
       child: SizedBox(
         height: 58.h,
         child: Material(
@@ -480,8 +479,6 @@ class _LoginScreenState extends State<LoginScreen>
                           child: DecoratedBox(
                             decoration: BoxDecoration(
                               gradient: LinearGradient(
-                                begin: Alignment.centerLeft,
-                                end: Alignment.centerRight,
                                 colors: <Color>[
                                   Colors.transparent,
                                   KhatwaColors.gold.withValues(alpha: 0.28),
@@ -665,30 +662,28 @@ class _AmbientPainter extends CustomPainter {
       size.width - 10.w - 20.w * a,
       size.height * 0.7 - 210.h,
     );
-    canvas.drawCircle(
-      glow1,
-      210.w,
-      Paint()
-        ..shader = const RadialGradient(
-          colors: <Color>[Color(0x38F0CF86), Color(0x00F0CF86)],
-          stops: <double>[0, 0.65],
-        ).createShader(Rect.fromCircle(center: glow1, radius: 210.w)),
-    );
-    canvas.drawCircle(
-      glow2,
-      200.w,
-      Paint()
-        ..shader = const RadialGradient(
-          colors: <Color>[Color(0x2E4CC5A5), Color(0x004CC5A5)],
-          stops: <double>[0, 0.65],
-        ).createShader(Rect.fromCircle(center: glow2, radius: 200.w)),
-    );
+    canvas
+      ..drawCircle(
+        glow1,
+        210.w,
+        Paint()
+          ..shader = const RadialGradient(
+            colors: <Color>[Color(0x38F0CF86), Color(0x00F0CF86)],
+            stops: <double>[0, 0.65],
+          ).createShader(Rect.fromCircle(center: glow1, radius: 210.w)),
+      )
+      ..drawCircle(
+        glow2,
+        200.w,
+        Paint()
+          ..shader = const RadialGradient(
+            colors: <Color>[Color(0x2E4CC5A5), Color(0x004CC5A5)],
+            stops: <double>[0, 0.65],
+          ).createShader(Rect.fromCircle(center: glow2, radius: 200.w)),
+      );
     final starPaint = Paint()..color = KhatwaColors.goldTextDark;
     for (final s in _stars) {
-      final tw = math.max(
-        0.0,
-        math.sin((progress * 6 + s.phase) * 2 * math.pi),
-      );
+      final tw = math.max(0, math.sin((progress * 6 + s.phase) * 2 * math.pi));
       starPaint.color = KhatwaColors.goldTextDark.withValues(alpha: tw * 0.85);
       canvas.drawCircle(
         Offset(s.x * size.width, s.y * size.height),

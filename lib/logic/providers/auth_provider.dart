@@ -13,6 +13,23 @@ AuthRepository authRepository(Ref ref) => AuthRepository();
 Stream<AuthState> authStateChanges(Ref ref) =>
     ref.watch(authRepositoryProvider).authStateChanges;
 
+/// The session this process is holding right now, read **synchronously**.
+///
+/// [authStateChanges] is a stream, so its value is null until the first event
+/// arrives — a frame or more after the first build. The router cannot wait a
+/// frame, because that wait is exactly the flash its redirect exists to
+/// prevent; and `Supabase.initialize()` restores the stored session before the
+/// app is ever built, so the client already knows the answer.
+///
+/// Watching the stream is what keeps this live: it is re-read on every auth
+/// event, so the router sees a sign-out (and a sign-in) the moment it happens.
+/// Exposes a Supabase type; widgets should watch [accountUserProvider] instead.
+@riverpod
+Session? session(Ref ref) {
+  ref.watch(authStateChangesProvider);
+  return ref.watch(authRepositoryProvider).currentSession;
+}
+
 /// The signed-in Supabase user, or null.
 ///
 /// Exposes a Supabase type; widgets should watch [accountUserProvider] instead
