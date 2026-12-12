@@ -1110,15 +1110,23 @@ class _NotFinishedSheetState extends State<_NotFinishedSheet> {
           if (members.isEmpty)
             // HTML empty: centred — badge-check 44 ok, "أحسنتم
             // جميعاً" 16 bold, "لا أحد متأخر اليوم."
+            //
+            // `stretch` is what actually centres it: a Column given loose
+            // width shrinks to its widest line, so `textAlign: center` on
+            // the texts did nothing and the block sat at the sheet's start
+            // edge (the owner's "it is on the right, not in the middle").
             Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
                 const SizedBox(height: 8),
-                Icon(
-                  LucideIcons.badgeCheck,
-                  size: 44,
-                  color: isDark
-                      ? KhatwaColors.successBright
-                      : KhatwaColors.success,
+                Center(
+                  child: Icon(
+                    LucideIcons.badgeCheck,
+                    size: 44,
+                    color: isDark
+                        ? KhatwaColors.successBright
+                        : KhatwaColors.success,
+                  ),
                 ),
                 const SizedBox(height: 10),
                 Text(

@@ -307,6 +307,13 @@ class _KhatwaCelebrationState extends State<KhatwaCelebration>
                             fontWeight: FontWeight.w700,
                             color: ink,
                             fontFamily: AppTheme.fontFamily,
+                            // `show` puts this card on a raw overlay entry,
+                            // where there is no Material ancestor: without
+                            // this the fallback style's yellow double
+                            // underline leaks under both lines (the owner
+                            // saw exactly that under the suggestion's
+                            // "sent" confirmation).
+                            decoration: TextDecoration.none,
                           ),
                         ),
                         const SizedBox(height: 5),
@@ -318,6 +325,7 @@ class _KhatwaCelebrationState extends State<KhatwaCelebration>
                             height: 1.8,
                             color: muted,
                             fontFamily: AppTheme.fontFamily,
+                            decoration: TextDecoration.none,
                           ),
                         ),
                       ],

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cupertino_ui/cupertino_ui.dart'
     show GlobalCupertinoLocalizations;
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
@@ -24,10 +26,9 @@ class KhatwaApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Seed the design shell's shared theme notifier once from the
-    // persisted preference; the Settings day/night switch then drives
-    // the app theme through it. Persisting a new choice back to
-    // SharedPreferences is a wiring-stage TODO.
+    // Seed the design shell's shared theme notifier once from the persisted
+    // preference (a `system` preference resolves to the phone's own
+    // brightness, so the first frame is already right).
     final savedMode = ref.watch(themeModeControllerProvider);
     if (!_themeSeeded) {
       khatwaThemeNotifier.value = savedMode == ThemeMode.system
@@ -37,6 +38,16 @@ class KhatwaApp extends ConsumerWidget {
           : savedMode;
       _themeSeeded = true;
     }
+    // Every writer (the Profile switch, the reader's ⋮ menu) goes through the
+    // one notifier the theme is built from; this is what makes the choice
+    // survive a restart. Without it the reader changed a preference nobody
+    // painted, and the Profile choice was forgotten on the next launch.
+    khatwaThemeNotifier.onChanged = (mode) {
+      final controller = ref.read(themeModeControllerProvider.notifier);
+      if (ref.read(themeModeControllerProvider) != mode) {
+        unawaited(controller.set(mode));
+      }
+    };
     // The device's own wird reminders, rescheduled once per launch as soon as a
     // signed-in account is known (Stage C, 4.6). Watching it here keeps it
     // running for the app's whole life, and it never touches the network: the

@@ -67,16 +67,34 @@ class KhatwaColors {
 class ThemeModeNotifier extends ValueNotifier<ThemeMode> {
   ThemeModeNotifier() : super(ThemeMode.light);
 
+  /// Called with the mode just chosen, so the app can persist it.
+  ///
+  /// `KhatwaApp` assigns this once and writes the choice through
+  /// `ThemeModeController`; a notifier built by a test leaves it null and
+  /// never touches storage.
+  void Function(ThemeMode mode)? onChanged;
+
   bool get isDark => value == ThemeMode.dark;
 
-  void toggle() {
-    value = isDark ? ThemeMode.light : ThemeMode.dark;
-  }
+  void toggle() => setDark(!isDark);
 
   void setDark(bool dark) {
-    value = dark ? ThemeMode.dark : ThemeMode.light;
+    final mode = dark ? ThemeMode.dark : ThemeMode.light;
+    if (value == mode) return;
+    value = mode;
+    onChanged?.call(mode);
   }
 }
+
+/// The one theme notifier the whole app shares.
+///
+/// `lib/app.dart` builds `MaterialApp.themeMode` from it, and both the
+/// Settings day/night switch and the reader's ⋮ menu move it — so the two
+/// can never disagree. `KhatwaApp` assigns [ThemeModeNotifier.onChanged] to
+/// persist the choice through `themeModeControllerProvider`; it lives here
+/// (next to the class) so the reader can reach it without importing the
+/// router.
+final ThemeModeNotifier khatwaThemeNotifier = ThemeModeNotifier();
 
 class AppTheme {
   AppTheme._();

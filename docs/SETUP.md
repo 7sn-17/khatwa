@@ -98,7 +98,10 @@ notification icon and colour
 for local debug builds, where it stays optional). Firebase runtime config comes
 from `.env` via `lib/firebase_options.dart`.
 
-**Notifications (FCM):** the app asks for the permission at startup, registers
+**Notifications (FCM):** the app explains itself and asks for the notification
+permission at the **start of the first session** — its own reason first, then
+the system dialog, and the exact-alarm access right after it; never a silent
+prompt at startup. It registers
 this device's Firebase Installation ID (FID) with Supabase on sign-in, and
 forgets it on sign-out; the profile shows whether notifications are ready with
 an Enable button. A message that arrives while the app is open shows as a

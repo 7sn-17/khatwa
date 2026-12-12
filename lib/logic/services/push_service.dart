@@ -37,6 +37,21 @@ class PushService {
     }
   }
 
+  /// Whether notifications are allowed right now, **without prompting**.
+  ///
+  /// The first-run explanation asks this before its own dialog, so a device
+  /// that already granted the permission (a restore, a re-install over the
+  /// same grant) never sees a question whose answer it already knows.
+  Future<bool> notificationsAllowed() async {
+    try {
+      final settings = await FirebaseMessaging.instance
+          .getNotificationSettings();
+      return _isGranted(settings.authorizationStatus);
+    } on Object {
+      return false;
+    }
+  }
+
   /// This device's registration id for FCM, or null when Firebase is off.
   ///
   /// Modern FCM registers an app instance by its Firebase Installation ID

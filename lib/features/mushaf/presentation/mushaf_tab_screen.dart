@@ -266,15 +266,6 @@ class _MushafScreenState extends ConsumerState<MushafScreen>
                         const SizedBox(height: 12),
                         _Entrance(
                           animation: _entrance,
-                          interval: const Interval(0.15, 0.65),
-                          child: _AjzaButton(
-                            currentJuz: currentJuz,
-                            onTap: () => _showJuzSheet(currentJuz),
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        _Entrance(
-                          animation: _entrance,
                           interval: const Interval(0.3, 0.8),
                           child: _QuickToolsBar(
                             onBookmark: () => unawaited(
@@ -414,163 +405,6 @@ class _MushafScreenState extends ConsumerState<MushafScreen>
           ],
         ),
       ),
-    );
-  }
-
-  Future<void> _showJuzSheet(int currentJuz) async {
-    await showKhatwaModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Theme.of(context).cardColor,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (context) {
-        final l10n = AppLocalizations.of(context);
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Center(
-                  child: Container(
-                    width: 44,
-                    height: 5,
-                    decoration: BoxDecoration(
-                      color: _line(context),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                // HTML #juzSheet: book-open icon in pri + "الأجزاء",
-                // sub "اختر جزءاً لفتح أول صفحة منه."
-                Row(
-                  children: <Widget>[
-                    Icon(
-                      LucideIcons.bookOpen,
-                      size: 22,
-                      color: _emeraldFor(context),
-                    ),
-                    const SizedBox(width: 9),
-                    Text(
-                      l10n.ajza,
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  // Sheet sub; the Ajza button hint l10n.juzHint is
-                  // the longer "30 جزءاً — …" text.
-                  l10n.juzSheetHint,
-                  style: Theme.of(context).textTheme.bodyMedium
-                      ?.copyWith(color: _muted(context)),
-                ),
-                const SizedBox(height: 16),
-                GridView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 5,
-                    // HTML .juz-grid (final): gap 8.
-                    mainAxisSpacing: 8,
-                    crossAxisSpacing: 8,
-                    childAspectRatio: 0.95,
-                  ),
-                  itemCount: 30,
-                  itemBuilder: (context, index) {
-                    final juz = index + 1;
-                    final isCurrent = juz == currentJuz;
-                    final isDone = juz < currentJuz;
-                    return _Pressable(
-                      onTap: () {
-                        Navigator.of(context).pop();
-                        // HTML: openReaderPage("الجزء "+juz, start).
-                        unawaited(_openPage(kMushafAjza[index].startPage));
-                      },
-                      borderRadius: BorderRadius.circular(16),
-                      scale: 0.93, // HTML .juz-btn:active{transform:scale(.93)}
-                      child: Container(
-                        decoration: BoxDecoration(
-                          gradient: isCurrent
-                              ? const LinearGradient(
-                                  // HTML .juz-btn.current:
-                                  // linear-gradient(150deg, #E7C26E,
-                                  // var(--gold)).
-                                  begin: Alignment(-0.5, -0.866),
-                                  end: Alignment(0.5, 0.866),
-                                  colors: <Color>[
-                                    Color(0xFFE7C26E),
-                                    KhatwaColors.gold,
-                                  ],
-                                )
-                              : null,
-                          color: isCurrent
-                              ? null
-                              : isDone
-                              ? _soft(context)
-                              : Theme.of(context).cardColor,
-                          border: isCurrent || isDone
-                              ? null
-                              : Border.all(color: _line(context)),
-                          // HTML .juz-btn (final): radius 16.
-                          borderRadius: BorderRadius.circular(16),
-                          // HTML .juz-btn.current has a shadow, but it
-                          // must stay contained: the Juz grid spacing is
-                          // 9px, so the shadow may extend at most ~8px
-                          // (offset 2 + blur 6) and never reach the tile
-                          // below it.
-                          boxShadow: isCurrent
-                              ? <BoxShadow>[
-                                  const BoxShadow(
-                                    color: Color.fromRGBO(192, 138, 46, 0.28),
-                                    blurRadius: 6,
-                                    offset: Offset(0, 2),
-                                  ),
-                                ]
-                              : null,
-                        ),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: <Widget>[
-                            Text(
-                              '$juz',
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w800,
-                                color: isCurrent
-                                    ? const Color(0xFF3D2C05)
-                                    : isDone
-                                    ? _emeraldFor(context)
-                                    : null,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              '${l10n.page} ${kMushafAjza[index].startPage}',
-                              style: TextStyle(
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w600,
-                                color: isCurrent
-                                    ? const Color(0xFF3D2C05)
-                                          .withValues(alpha: 0.72)
-                                    : _muted(context),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ],
-            ),
-          ),
-        );
-      },
     );
   }
 
@@ -891,172 +725,13 @@ class _HeroCard extends StatelessWidget {
   }
 }
 
-/// Ajza entry button — same as the HTML: emerald gradient icon
-/// tile, title + hint, gold "جزؤك الآن" chip, chevron.
-class _AjzaButton extends StatelessWidget {
-  const _AjzaButton({required this.currentJuz, required this.onTap});
-
-  final int currentJuz;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    return _Pressable(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(22),
-      scale: 0.985, // HTML .ajza-btn:active{transform:scale(.985)}
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Theme.of(context).cardColor,
-          border: Border.all(
-            color: Theme.of(context).brightness == Brightness.dark
-                ? KhatwaColors.darkLine
-                : KhatwaColors.lightLine,
-          ),
-          borderRadius: BorderRadius.circular(22),
-          // HTML .ajza-btn has a shadow, but it must stay contained:
-          // the gap to the quick tools below is 10px, so the shadow
-          // may extend at most ~10px (offset 2 + blur 8) and fade out
-          // inside the gap instead of bleeding onto the buttons below.
-          boxShadow: <BoxShadow>[
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.05),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        child: Row(
-          children: <Widget>[
-            Container(
-              width: 54,
-              height: 54,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(17),
-                gradient: LinearGradient(
-                  // HTML .ajza-ic:
-                  // linear-gradient(150deg, var(--pri), #0a3a33).
-                  // In dark mode --pri is #4CC5A5, not the light emerald.
-                  begin: const Alignment(-0.5, -0.866),
-                  end: const Alignment(0.5, 0.866),
-                  colors: <Color>[
-                    if (Theme.of(context).brightness == Brightness.dark)
-                      KhatwaColors.emeraldDark
-                    else
-                      KhatwaColors.emerald,
-                    const Color(0xFF0A3A33),
-                  ],
-                ),
-                // HTML .ajza-ic has a shadow, but it must stay inside
-                // the card: the tile ends 16px above the card's bottom
-                // edge, so the shadow may extend at most ~11px
-                // (offset 3 + blur 8) and never pass the card edge.
-                boxShadow: <BoxShadow>[
-                  BoxShadow(
-                    color:
-                        (Theme.of(context).brightness == Brightness.dark
-                                ? KhatwaColors.emeraldDark
-                                : KhatwaColors.emerald)
-                            .withValues(alpha: 0.20),
-                    blurRadius: 8,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
-              ),
-              child: Icon(
-                LucideIcons.layoutGrid,
-                size: 27,
-                // Dark: the tile gradient starts bright #4CC5A5, so a
-                // white icon on it is low-contrast; use #07332B there.
-                color: Theme.of(context).brightness == Brightness.dark
-                    ? const Color(0xFF07332B)
-                    : Colors.white,
-              ),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    l10n.ajza,
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    l10n.juzHint,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: Theme.of(context).brightness == Brightness.dark
-                          ? KhatwaColors.darkMuted
-                          : KhatwaColors.lightMuted,
-                      height: 1.6,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
-              decoration: BoxDecoration(
-                // HTML .ajza-now: gold-soft bg + gold text in light;
-                // in dark the later palette rule switches it to a
-                // soft bg with gold-2 text.
-                color: Theme.of(context).brightness == Brightness.dark
-                    ? KhatwaColors.darkSoft
-                    : KhatwaColors.goldSoft,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Column(
-                children: <Widget>[
-                  Text(
-                    l10n.yourJuzNow,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: Theme.of(context).brightness == Brightness.dark
-                          ? KhatwaColors.goldTextDark
-                          : KhatwaColors.goldText,
-                    ),
-                  ),
-                  Text(
-                    '$currentJuz',
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w800,
-                      color: Theme.of(context).brightness == Brightness.dark
-                          ? KhatwaColors.goldTextDark
-                          : KhatwaColors.goldText,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            Icon(
-              LucideIcons.chevronLeft,
-              size: 18,
-              color: Theme.of(context).brightness == Brightness.dark
-                  ? KhatwaColors.darkMuted
-                  : KhatwaColors.lightMuted,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// The three quick actions (العلامات / آخر قراءة / صفحة محددة) drawn
-/// as ONE rounded container split into three equal-width segments,
-/// joined edge-to-edge with thin 1px separators between them.
-/// Only the outer container is rounded; each segment shares the
-/// container's colour and has no border or radius of its own.
+/// The three quick actions (العلامات / آخر قراءة / صفحة محددة), one card each.
+///
+/// They used to be drawn as ONE container split into three joined segments.
+/// The owner asked for them apart: three separate rounded cards with the same
+/// gap as the rest of the screen read as three actions instead of one
+/// control, each ripple stays inside its own card, and no hairline
+/// separators are needed.
 class _QuickToolsBar extends StatelessWidget {
   const _QuickToolsBar({
     required this.onBookmark,
@@ -1071,54 +746,40 @@ class _QuickToolsBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final line = isDark ? KhatwaColors.darkLine : KhatwaColors.lightLine;
-    return Container(
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        border: Border.all(color: line),
-        borderRadius: BorderRadius.circular(18),
-      ),
-      // Clips the segments (and their ripples) to the rounded
-      // container; the segments themselves stay rectangular.
-      clipBehavior: Clip.antiAlias,
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            Expanded(
-              child: _QuickToolSegment(
-                icon: LucideIcons.bookmark,
-                label: l10n.marks,
-                onTap: onBookmark,
-              ),
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Expanded(
+            child: _QuickToolSegment(
+              icon: LucideIcons.bookmark,
+              label: l10n.marks,
+              onTap: onBookmark,
             ),
-            _QuickSeparator(color: line),
-            Expanded(
-              child: _QuickToolSegment(
-                icon: LucideIcons.clock,
-                label: l10n.lastReading,
-                onTap: onLastReading,
-              ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: _QuickToolSegment(
+              icon: LucideIcons.clock,
+              label: l10n.lastReading,
+              onTap: onLastReading,
             ),
-            _QuickSeparator(color: line),
-            Expanded(
-              child: _QuickToolSegment(
-                icon: LucideIcons.search,
-                label: l10n.specificPage,
-                onTap: onSpecificPage,
-              ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: _QuickToolSegment(
+              icon: LucideIcons.search,
+              label: l10n.specificPage,
+              onTap: onSpecificPage,
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 }
 
-/// One segment of the joined [_QuickToolsBar]: icon over label,
-/// tappable with the shared press/ripple feedback. It has no
-/// border or radius of its own — the bar supplies both.
+/// One quick action: its own rounded card, icon over label.
 class _QuickToolSegment extends StatelessWidget {
   const _QuickToolSegment({
     required this.icon,
@@ -1132,16 +793,22 @@ class _QuickToolSegment extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final line = isDark ? KhatwaColors.darkLine : KhatwaColors.lightLine;
+    const radius = 18.0;
     return _Pressable(
       onTap: onTap,
-      // The segment is rectangular; only the bar is rounded, so
-      // the ripple stays inside its own segment and never spills
-      // over the separators.
-      borderRadius: BorderRadius.zero,
+      borderRadius: BorderRadius.circular(radius),
       scale: 0.96, // HTML .mtool:active{transform:scale(.96)}
       child: Container(
         constraints: const BoxConstraints(minHeight: 72),
         alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+        decoration: BoxDecoration(
+          color: Theme.of(context).cardColor,
+          border: Border.all(color: line),
+          borderRadius: BorderRadius.circular(radius),
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
@@ -1161,17 +828,6 @@ class _QuickToolSegment extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Thin 1px separator drawn between two segments of the joined
-/// quick-actions bar.
-class _QuickSeparator extends StatelessWidget {
-  const _QuickSeparator({required this.color});
-
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => Container(width: 1, color: color);
 }
 
 class _SurahHead extends StatelessWidget {

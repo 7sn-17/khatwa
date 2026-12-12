@@ -4199,9 +4199,13 @@ class _GsEmptyState extends StatelessWidget {
     final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
     return Padding(
       padding: const EdgeInsets.fromLTRB(6, 12, 6, 4),
+      // `stretch` so the sentence centres inside the card: a Column with loose
+      // width shrinks to its text, and `textAlign: center` then has nothing to
+      // centre in — the empty "no join requests" block sat at the start edge.
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Icon(icon, size: 30, color: pri),
+          Center(child: Icon(icon, size: 30, color: pri)),
           const SizedBox(height: 7),
           Text(
             text,

@@ -1806,9 +1806,9 @@ server corrections. What it covers, and how each was verified:
 - [x] **Onboarding:** «تخطّي» goes straight to login (it no longer walks to the
   last slide), and the wird slide's range reads «41 ← 45» in RTL.
 - [x] **Reminders explain themselves:** one `KhatwaConfirm` first (stored, shown
-  once per install), then the OS permission dialog; later opens only *report*
-  the state via `areNotificationsEnabled()`, so the system prompt is never
-  raised twice.
+  once per install), then the OS permission dialog. *(Superseded by the launch
+  pass below: both permissions are now asked at the start of the first session,
+  never from the reminders sub-screen — which only reports the state.)*
 - [x] **Real member photos** (not initials) in the member list, the ranking
   (group and app-wide), the unfinished-members sheet, the bidders row, the
   group-admin roster and the app-admin user card — all through one `KhatwaAvatar`
@@ -1833,7 +1833,7 @@ server corrections. What it covers, and how each was verified:
 | Bidding after the wird + `can_nudge` + dispatcher fixes | 100% | — |
 | App-admin view-profile / send-warning (+ server) | 100% | — |
 | Onboarding skip + RTL range | 100% | — |
-| Reminders pre-permission explainer | 100% | — |
+| First-session permission prompts (notifications + exact alarms) | 100% | — |
 | Real avatars in every member list | 100% | — |
 | Live verification (23 checks over 2 suites) | 100% | — |
 | OTA patch on 1.3.0+33 | 100% | — |
@@ -1881,6 +1881,52 @@ Two things deliberately **not** done, and why:
   details (each needs a local store, a background refresh and a silent update,
   and the offline sentence needs one network-failure kind in the repositories).
   Scoped as its own change so it can be tested on a device instead of guessed.
+
+---
+
+## Pre-release polish — the owner's launch report (1.0.0)
+
+The owner installed the first 1.0.0 build and reported eight things. All are
+fixed in the same release (the APK is rebuilt from scratch, not patched):
+
+- [x] **Suggestion card's outline.** The fill lived in a child `DecoratedBox`,
+  so two anti-aliased rounded edges met at the corners and left the hairline
+  looking broken. The fill now rides the same `BoxDecoration` as the border, and
+  the content is clipped one pixel inside it (`suggestion_card.dart`).
+- [x] **Reader day/night button did nothing.** The ⋮ row wrote
+  `themeModeControllerProvider`, but the app is painted from
+  `khatwaThemeNotifier` — a second source of truth that also meant the Profile
+  switch never persisted. One notifier now drives the theme, and `KhatwaApp`
+  writes every change back through the controller (`app_theme.dart`,
+  `app.dart`, `mushaf_reader_screen.dart`).
+- [x] **Shared page had no background.** The published page PNG paints its
+  paper as a *transparent* palette entry, so the raw file arrived with nothing
+  behind it (and the ink vanished on a dark chat theme).
+  `mushaf_share_image.dart` flattens the page onto its paper before it is
+  shared.
+- [x] **Yellow double underline under «تم إرسال اقتراحك».** The celebration card
+  is a raw `OverlayEntry` with no `Material` ancestor, so Flutter's fallback
+  `DefaultTextStyle` (yellow, double underline) leaked through. Both texts now
+  set `TextDecoration.none`, like the toast already did.
+- [x] **Messages that sat at the edge instead of the centre.** A Column given
+  loose width shrinks to its longest line, so `textAlign: center` did nothing:
+  «أحسنتم جميعاً» in the unfinished-members sheet and the empty «طلبات الانضمام»
+  block in admin settings now stretch and centre.
+- [x] **Permissions asked in the wrong place.** The notifications dialog fired
+  when the reminders sub-screen opened, and the notification request was raised
+  silently at startup. Both permissions are now explained and asked at the start
+  of the first session — notifications first, then the exact-alarm access the
+  reminder needs, each behind the app's own reason (`first_run_prompts.dart`,
+  `PermissionPromptStore`); the sub-screen only reports the state, and
+  `firebase_bootstrap` no longer prompts.
+- [x] **The «الأجزاء» entry card** under the Mushaf hero duplicated the الأجزاء
+  tab; removed, with the juz sheet it opened.
+- [x] **The three quick tools** (العلامات / آخر قراءة / صفحة محددة) were one
+  joined bar; they are now three separate rounded cards.
+
+Status: 8/8 fixed. **CI is the verifier** (there is no Flutter SDK on the
+phone); the release is rebuilt as `1.0.0+1` with the old release, tag and OTA
+baseline deleted.
 
 ---
 

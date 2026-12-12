@@ -66,10 +66,14 @@ reading pages from the Mushaf tab.
 - **Sharing is the page, not a screenshot.** The share action sends the stored
   PNG — the original full-resolution scan from the mushaf's own published
   source — so the dark-mode `ColorFilter`, the chrome and every overlay are
-  absent by construction and nothing is downscaled. A page that is not on the
-  phone yet is downloaded first (announced, because that is a wait) and shared
-  only when it is really there; a failure is one clean sentence, never a share
-  sheet with nothing in it.
+  absent by construction and nothing is downscaled. That PNG paints its paper
+  as a **transparent** palette entry, so it is first flattened onto
+  `kMushafPagePaper` (`mushaf_share_image.dart`): a raw copy arrives with no
+  background and, on a dark chat theme, with invisible ink — the owner's report.
+  The shared file is therefore the printed page, opaque and legible anywhere. A
+  page that is not on the phone yet is downloaded first (announced, because that
+  is a wait) and shared only when it is really there; a failure is one clean
+  sentence, never a share sheet with nothing in it.
 - **Turns are 60 fps.** One page either side of the current one is built (and
   therefore decoded) ahead of a turn (`allowImplicitScrolling`), the store is
   hinted for the neighbours, and the turn itself is a 230 ms eased slide; a
@@ -87,7 +91,10 @@ reading pages from the Mushaf tab.
 ## The Mushaf tab
 
 Three browsing sections — **السور** (114), **الأجزاء** (30) and **الصفحات**
-(all 604 as thumbnails) — and every cell opens the one reader at its page. The
+(all 604 as thumbnails) — and every cell opens the one reader at its page. There
+is **no separate «الأجزاء» entry button** under the hero: the section above *is*
+the way to the ajza', so the card that opened a juz sheet was a second road to
+the same place and was removed (owner's report). The
 bookmarks are **not** a fourth tab: they are one bottom sheet
 (`mushaf_sheets.dart`), opened from the quick tools row or from the reader, so
 a saved page is a glance over the page you are reading rather than a screen that
@@ -207,7 +214,9 @@ mushaf_reader_provider.dart` (they are device state, not page storage).
    page exactly.
 8. **Mushaf tab**: the three sections list 114 surahs, 30 ajza' and 604 pages;
    a juz cell and a thumbnail each open the right page; the grid scrolls
-   smoothly and shows no spinner per cell.
+   smoothly and shows no spinner per cell. The quick tools (العلامات، آخر
+   قراءة، صفحة محددة) are three separate rounded cards with a gap — not one
+   joined bar — and there is no ajza' entry button above them.
 9. **Settings → القراءة**: the page count grows while the mushaf downloads; the
    direction row shows the description of what is currently chosen.
 10. **Cache survival**: after an app restart and after installing a new APK, an

@@ -60,23 +60,28 @@ class SuggestionCard extends StatelessWidget {
       t.card,
     );
 
+    const double radius = 20;
     return Container(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(radius),
         border: Border.all(color: border),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: DecoratedBox(
-        decoration: inProgress
-            ? BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: <Color>[wash, t.card],
-                  stops: const <double>[0, 0.46],
-                ),
+        // The fill rides the **same** decoration as the outline. It used to
+        // live in a child `DecoratedBox`, so two anti-aliased rounded edges
+        // met at the corners and left a visible gap between the hairline and
+        // the card — the "lines not joined" the owner reported. The child is
+        // clipped to the inner radius instead, one pixel inside the outline.
+        gradient: inProgress
+            ? LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: <Color>[wash, t.card],
+                stops: const <double>[0, 0.46],
               )
-            : BoxDecoration(color: t.card),
+            : null,
+        color: inProgress ? null : t.card,
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(radius - 1),
         child: Stack(
           children: <Widget>[
             Padding(

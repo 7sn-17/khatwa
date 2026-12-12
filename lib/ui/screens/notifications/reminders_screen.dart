@@ -25,11 +25,11 @@ import 'package:material_ui/material_ui.dart';
 ///
 /// The three times are Damascus wall-clock times (the app's only time
 /// authority), which is why the card carries the «توقيت دمشق» note. The
-/// notification permission is asked for here, on the screen's FIRST open —
-/// never at app startup — and never blocks the screen: the app explains itself
-/// first (its own dialog, shown once), and a refusal is one clean sentence with
-/// the settings still usable. Later opens only report the true state; the
-/// system dialog is never raised twice.
+/// notification permission is **not** asked for here: the first session
+/// explains it (and the exact-alarm access) from
+/// `presentFirstRunPermissionPrompts`, and this screen only reports the true
+/// state — a system dialog raised in the middle of a settings screen is
+/// exactly how a permission gets refused.
 class RemindersScreen extends ConsumerStatefulWidget {
   /// Creates the reminders sub-screen.
   const RemindersScreen({super.key});
@@ -75,26 +75,16 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
     );
   }
 
-  /// Explains itself once, then asks the OS for permission; on every later open
-  /// it only reports the true state. Checks the exact-alarm setting and reads
-  /// the dismissed-note flag. Fail-soft: nothing here can block the screen.
+  /// Reads the device's real permission state. The explanations and the
+  /// prompts belong to the first session (`presentFirstRunPermissionPrompts`);
+  /// this screen only reports what the OS says, so opening it never raises a
+  /// system dialog. Checks the exact-alarm setting and reads the
+  /// dismissed-note flag. Fail-soft: nothing here can block the screen.
   Future<void> _loadDeviceState() async {
     if (!mounted) return;
     final service = ref.read(reminderServiceProvider);
     final store = ref.read(reminderPrefsStoreProvider);
-    // The system dialog used to appear with no warning on a first open, which
-    // is exactly where a refusal comes from. The app explains itself first,
-    // once per install; after that the member's answer belongs to the OS, and
-    // the screen only reports it — a second dialog is never raised.
-    final bool granted;
-    if (store.permissionExplainerSeen()) {
-      granted = await service.notificationsAllowed();
-    } else {
-      final agreed = await _explainPermission();
-      if (!mounted) return;
-      await store.setPermissionExplainerSeen(true);
-      granted = agreed && await service.requestPermission();
-    }
+    final granted = await service.notificationsAllowed();
     final exact = await service.exactAlarmsAllowed();
     if (!mounted) return;
     setState(() {
@@ -102,24 +92,6 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
       _exactAllowed = exact;
       _batteryDismissed = store.batteryNoteDismissed();
     });
-  }
-
-  /// The app's own reason for the permission, before the OS ever asks.
-  ///
-  /// Returns whether the member agreed to be asked. Saying «ليس الآن» is a real
-  /// answer: nothing is requested and the screen reports that reminders cannot
-  /// arrive until the permission is given.
-  Future<bool> _explainPermission() async {
-    final l10n = AppLocalizations.of(context);
-    final agreed = await showKhatwaConfirm(
-      context,
-      icon: Lu.bell,
-      title: l10n.remindersPermissionTitle,
-      message: l10n.remindersPermissionBody,
-      confirmLabel: l10n.remindersPermissionAllow,
-      cancelLabel: l10n.remindersPermissionLater,
-    );
-    return agreed == true;
   }
 
   /// Cancels and rearms [groupId]'s reminders, then records whether the run

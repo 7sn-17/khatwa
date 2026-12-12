@@ -226,7 +226,12 @@ Strict downward dependency: **ui → logic → data**. Do not skip layers.
   the whole feature (see `docs/mushaf-reader.md`), and every entry point —
   اقرأ الآن, the Mushaf tab, a bid, a deep link — goes through
   `openMushafReader`, the single way in. Never add a second reader, a WebView,
-  or an image viewer for mushaf pages, and never draw app text on a page.
+  or an image viewer for mushaf pages, and never draw app text on a page. The
+  tab's **الأجزاء** section is the only road to the ajza' (never a second entry
+  card), its three quick tools are three separate cards, and a page leaves the
+  phone only flattened onto its paper (`presentation/mushaf_share_image.dart`):
+  the source PNG paints its ground with a transparent palette entry, so a raw
+  copy has no background and vanishes on a dark theme.
 - Strings live in `lib/l10n/*.arb` (Arabic-first). **Tone:** buttons, labels and
   settings copy are clear Modern Standard Arabic (negation is «لا يمكنك…», never
   «ما يمكنك…»), while a warm, human message — a notification, a congratulation, a
@@ -393,14 +398,29 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
   the two screens cannot drift apart. The points it shows are the server's own
   day total (`TodayWirdView.pointsEarned`) — never a sum computed on the phone.
 - **Day/night:** `lib/logic/providers/theme_mode_controller.dart` persists the
-  choice (`system` by default) and `app.dart` feeds it to `themeMode`. The
-  switch cross-fades the whole app through
+  choice (`system` by default). The app is built from **one** notifier,
+  `khatwaThemeNotifier` (`app_theme.dart`): the Profile switch and the reader's
+  ⋮ menu both move that instance, and `KhatwaApp` listens to it for `themeMode`
+  *and* writes the choice back through the controller. Never give a screen its
+  own path to the theme — the reader once wrote the preference provider that
+  nothing painted, so its button did nothing. The switch cross-fades the whole
+  app through
   `lib/ui/widgets/theme_transition.dart` (`ThemeTransition`): it freezes the
   outgoing frame to an image, swaps the theme with `themeAnimationDuration:
   Duration.zero`, then dissolves the frozen image — so the hardcoded
   `KhatwaColors` (which flip at the brightness midpoint) can never snap
   mid-fade. If the freeze cannot be taken it switches instantly. No
   expand/fill animation.
+- **The two device permissions are asked for once, at the start of the first
+  session.** `lib/ui/widgets/first_run_prompts.dart`
+  (`presentFirstRunPermissionPrompts`, shown from `AppShell` once the member is
+  signed in) explains the notification permission and then the exact-alarm
+  access in the app's own words, and only after an agreement does it raise the
+  OS dialog or open the system screen; `PermissionPromptStore` remembers that
+  each explanation was shown, and a permission already granted skips its
+  dialog. `firebase_bootstrap` never prompts silently, and the reminders
+  sub-screen and the profile card only *report* the state — a system dialog in
+  the middle of a settings screen is how a permission gets refused.
 - **Overlay blur / effects:** `lib/logic/providers/effects_controller.dart`
   (`blurEffectsProvider`, **on** by default) gates the toast's *reduced*
   `BackdropFilter` (sigma 5, inside a card-sized `ClipRRect`). Appearance →

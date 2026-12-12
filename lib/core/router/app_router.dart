@@ -21,20 +21,12 @@ import 'package:khatwa/ui/screens/ranking/ranking_screen.dart';
 import 'package:khatwa/ui/screens/suggestions/suggestions_screen.dart';
 import 'package:khatwa/ui/screens/wird/wird_screen.dart';
 import 'package:khatwa/ui/widgets/announcement_popup.dart';
+import 'package:khatwa/ui/widgets/first_run_prompts.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'app_router.g.dart';
-
-/// The one theme notifier the whole app shares.
-///
-/// The design shell ([AppShell]) and the Settings day/night switch
-/// ([ProfileScreen]) both use this instance; `lib/app.dart` listens
-/// to it for `MaterialApp.themeMode` and seeds it once from the
-/// persisted `themeModeControllerProvider` preference. Persisting a
-/// new choice back to SharedPreferences is a wiring-stage TODO.
-final ThemeModeNotifier khatwaThemeNotifier = ThemeModeNotifier();
 
 /// Root navigator key so app-level dialogs (e.g. updates) can present above
 /// the router from outside the widget tree.
@@ -265,7 +257,13 @@ class _AppShellState extends ConsumerState<AppShell> {
     // once on the member's next entry: one small read on the first frame, and
     // nothing on a tab switch or a navigation. The shell's own context is
     // inside the Navigator, so the popups have somewhere to go.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      // The first session asks for the two device permissions — each behind the
+      // app's own reason — before anything else is put on screen, and never
+      // again after that. Then the waiting announcements, so two dialogs can
+      // never fight over the same frame.
+      await presentFirstRunPermissionPrompts(context, ref);
       if (mounted) unawaited(presentWaitingAnnouncements(context, ref));
     });
     // A tap can be handled before the shell exists (a cold start), so a request

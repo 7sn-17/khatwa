@@ -11,10 +11,10 @@ import 'package:khatwa/features/mushaf/data/mushaf_page_store.dart';
 import 'package:khatwa/features/mushaf/data/reading_direction.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_names.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_night.dart';
+import 'package:khatwa/features/mushaf/presentation/mushaf_share_image.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_sheets.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/mushaf_reader_provider.dart';
-import 'package:khatwa/logic/providers/theme_mode_controller.dart';
 import 'package:khatwa/ui/widgets/design/lu_icons.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
@@ -307,12 +307,18 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
   /// Shares the page as an image: **the original printed page**, never a
   /// capture of the screen.
   ///
-  /// The file shared is the PNG the store downloaded from the mushaf's own
-  /// published source at full resolution — the same bytes the printed page is
-  /// rendered from. Nothing is re-rendered, so the dark-mode `ColorFilter`, the
+  /// The bytes come from the PNG the store downloaded from the mushaf's own
+  /// published source at full resolution — the same page the printed reader
+  /// renders. Nothing is re-rendered, so the dark-mode `ColorFilter`, the
   /// chrome and every overlay are absent by construction, and nothing is
   /// downscaled: a screenshot of the widget tree is exactly the blurry,
   /// overlay-carrying image this replaced.
+  ///
+  /// The source PNG paints its paper as a transparent palette entry, so it is
+  /// flattened onto [kMushafPagePaper] first: a raw copy arrives with no
+  /// background and, on a dark chat theme, with invisible ink (the owner's
+  /// report). The composited copy is the printed page, opaque and legible
+  /// everywhere.
   ///
   /// A page that is not on the device yet is downloaded first (announced,
   /// because that is a wait), and shared once it is really there.
@@ -339,9 +345,11 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
       file = store.fileFor(_page);
     }
     try {
+      final shareable = await renderMushafPageForSharing(file);
+      if (!mounted) return;
       await SharePlus.instance.share(
         ShareParams(
-          files: <XFile>[XFile(file.path, mimeType: 'image/png')],
+          files: <XFile>[XFile(shareable.path, mimeType: 'image/png')],
           subject: l10n.readerPageOf(l10n.page, _page, kMushafPageCount),
         ),
       );
@@ -388,13 +396,12 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
             label: isDark ? l10n.dayMode : l10n.nightMode,
             onTap: () {
               Navigator.of(sheetContext).pop();
-              // The app's own cross-fade handles the swap, so the printed page
-              // never flashes: the same controller the Profile switch writes.
-              unawaited(
-                ref
-                    .read(themeModeControllerProvider.notifier)
-                    .toggle(Theme.of(sheetContext).brightness),
-              );
+              // The same notifier the Profile switch moves: it is what the
+              // app's theme is built from (and what persists the choice), so
+              // the reader really does flip with the page on screen. The
+              // app's own cross-fade handles the swap, so the printed page
+              // never flashes.
+              khatwaThemeNotifier.toggle();
             },
           ),
           _ReaderMenuRow(
