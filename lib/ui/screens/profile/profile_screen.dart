@@ -29,6 +29,7 @@ import 'package:khatwa/ui/screens/statistics/statistics_screen.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_load_gate.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_skeleton.dart';
+import 'package:khatwa/ui/widgets/image_cropper.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -475,23 +476,24 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final l10n = AppLocalizations.of(context);
     final account = ref.read(accountUserProvider);
     try {
-      final picked = await ImagePicker().pickImage(
-        source: ImageSource.gallery,
-        maxWidth: 1024,
-        maxHeight: 1024,
-        imageQuality: 85,
-      );
+      final picked = await ImagePicker().pickImage(source: ImageSource.gallery);
       // Cancelling the picker changes nothing.
-      if (picked == null) return;
+      if (picked == null || !mounted) return;
+      // The member frames it first — and the circle they see in the editor is
+      // the circle the avatar draws, because the file is cropped to that
+      // square rather than squeezed into place afterwards.
+      final original = await picked.readAsBytes();
+      if (!mounted) return;
+      final cropped = await showImageCropper(context, bytes: original);
+      if (cropped == null || !mounted) return;
       setState(() => _uploading = true);
-      final bytes = await picked.readAsBytes();
       final upload = await ref
           .read(imageKitServiceProvider)
           .upload(
-            bytes: bytes,
+            bytes: cropped,
             fileName:
                 'avatar_${account?.id ?? 'user'}_'
-                '${DateTime.now().millisecondsSinceEpoch}.jpg',
+                '${DateTime.now().millisecondsSinceEpoch}.png',
           );
       await ref.read(profileControllerProvider.notifier).setAvatar(upload.url);
       if (!mounted) return;

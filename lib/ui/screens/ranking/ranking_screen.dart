@@ -59,7 +59,12 @@ class _RankingScreenState extends ConsumerState<RankingScreen> {
   int _periodIndex = 0;
 
   /// Whether the board is the app-wide one (every group) or a group's.
-  bool _generalScope = false;
+  ///
+  /// The app-wide board is the default: a ranking tab is for the whole app, and
+  /// it is the one board that exists even for a member with no group. The
+  /// filter sheet switches to a group's board; the choice is not persisted, so
+  /// every visit starts general (owner's decision, 2026-12-12).
+  bool _generalScope = true;
 
   /// The app-wide board's sort, in the order its chips appear:
   /// all-time points, all-time khatmahs, then periodic activity.
@@ -83,7 +88,7 @@ class _RankingScreenState extends ConsumerState<RankingScreen> {
     final isDark = scheme.brightness == Brightness.dark;
     final line = isDark ? KhatwaColors.darkLine : KhatwaColors.lightLine;
     // The scope and the period are the server's inputs; the app never scores
-    // or sorts. The general ranking has no source yet, so it is not offered.
+    // or sorts. The app-wide board is the default (see `_generalScope`).
     final groups = ref.watch(myGroupsProvider).value ?? const [];
     final chosen = ref.watch(currentGroupProvider).value;
     final groupId =
@@ -108,7 +113,9 @@ class _RankingScreenState extends ConsumerState<RankingScreen> {
     // The real roster behind the ranking: the same day view and bids the Group
     // screen reads, so every row carries the member's real personal streak and
     // today's bid badge. Without it the mapper would fall back to a 0 streak.
-    final rawMembers = groupId == null
+    // Only the group board needs it — the app-wide board carries its own rows,
+    // so the default tab makes no extra request.
+    final rawMembers = _generalScope || groupId == null
         ? const <UiMember>[]
         : uiRoster(
             ref.watch(groupDayProvider(groupId)).value ?? const [],

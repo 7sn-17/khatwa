@@ -11,10 +11,14 @@ constant (`kRealtimeMaxMembers`); no rule re-hardcodes them.
 
 | Members | «صديقك أنهى» | A bid | Realtime |
 | --- | --- | --- | --- |
-| 1–10 | the day's first 3 finishers | **every bid** pushes the group | on |
+| 1–10 | the day's first 3 finishers | the day's **first 3 bids** | on |
 | 11–30 | the day's first 3 finishers | the day's first 3 bids | on |
 | 31–100 | nobody (in-app only) | the day's first 3 bids | **off** |
 | 101–300 | nobody (in-app only) | the day's first 3 bids | **off** |
+
+The bid cap holds at **every** size (owner, 2026-12-12): a busy small group
+should not ring for every raise. It changed from "every bid in a group of 1–10"
+because the four-person test group pushed all of them.
 
 A row is never hidden by a tier: what is not pushed is still written, still
 rendered into the inbox, and still counted by the bell. And the kinds a member
@@ -38,6 +42,13 @@ Being first is recorded (`finish_rank`) and shown; it is not scored. A finished
 khatmah is an achievement counted in `khatmah_members`, never points.
 
 ## The app-wide board
+
+The screen opens on **«الترتيب العام»** — the app-wide board is the default
+(owner, 2026-12-12), because a ranking tab is about the whole app and it is the
+one board that exists even for a member with no group. The filter sheet switches
+to a group's board, and that choice is not persisted: every visit starts
+general again. Nothing extra is read for the default: the group roster is only
+fetched once a group board is actually shown.
 
 Three separate sorts, all precomputed:
 

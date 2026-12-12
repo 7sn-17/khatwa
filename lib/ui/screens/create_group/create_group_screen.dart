@@ -14,6 +14,7 @@ import 'package:khatwa/ui/models/ui_mappers.dart';
 import 'package:khatwa/ui/models/ui_models.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_celebration.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
+import 'package:khatwa/ui/widgets/image_cropper.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -195,20 +196,20 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
     if (_uploadingPicture || _creating || _showFx) return;
     final l10n = AppLocalizations.of(context);
     try {
-      final picked = await ImagePicker().pickImage(
-        source: ImageSource.gallery,
-        maxWidth: 1024,
-        maxHeight: 1024,
-        imageQuality: 85,
-      );
+      final picked = await ImagePicker().pickImage(source: ImageSource.gallery);
       if (picked == null || !mounted) return;
+      // The same editor as the profile picture: the group's circle is chosen
+      // by the member, not by a blind `BoxFit.cover`.
+      final original = await picked.readAsBytes();
+      if (!mounted) return;
+      final cropped = await showImageCropper(context, bytes: original);
+      if (cropped == null || !mounted) return;
       setState(() => _uploadingPicture = true);
-      final bytes = await picked.readAsBytes();
       final upload = await ref
           .read(imageKitServiceProvider)
           .upload(
-            bytes: bytes,
-            fileName: 'group_${DateTime.now().millisecondsSinceEpoch}.jpg',
+            bytes: cropped,
+            fileName: 'group_${DateTime.now().millisecondsSinceEpoch}.png',
           );
       if (!mounted) return;
       setState(() {

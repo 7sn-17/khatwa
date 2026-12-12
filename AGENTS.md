@@ -577,6 +577,14 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
   from `imagekit-auth`; the ImageKit private key never goes in the app or this
   repo. Render every remote image through `KhatwaImage`/`KhatwaAvatar` (one
   year disk cache) — never a bare `Image.network`.
+- **Every picture is framed before it is uploaded.** `lib/ui/widgets/image_cropper.dart`
+  (`showImageCropper`) is the **one** editor: drag, pinch-zoom, rotate, a circle
+  (or tile) guide, and a real high-resolution crop computed from
+  `CropGeometry.sourceRect` — never a screenshot of the preview. The profile
+  picture, the group picture in Admin Settings and the one in Create Group all
+  go through it, and the square PNG it returns is what `KhatwaAvatar` masks, so
+  the circle the member framed is the circle every screen shows. Never upload
+  the picked file raw and let `BoxFit.cover` decide the framing.
 - **The mushaf is the app's own download** (604 page images, one file per
   page); the server never sends mushaf data and there is no Quran text in the
   app. A page on the phone is served from the phone forever — never re-fetched

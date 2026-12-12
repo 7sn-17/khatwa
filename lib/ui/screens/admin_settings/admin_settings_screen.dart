@@ -19,6 +19,7 @@ import 'package:khatwa/ui/models/ui_models.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_group_avatar.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
 import 'package:khatwa/ui/widgets/hero_arc.dart';
+import 'package:khatwa/ui/widgets/image_cropper.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -472,22 +473,22 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
     if (_uploadingPicture || _readOnly) return;
     final l10n = AppLocalizations.of(context);
     try {
-      final picked = await ImagePicker().pickImage(
-        source: ImageSource.gallery,
-        maxWidth: 1024,
-        maxHeight: 1024,
-        imageQuality: 85,
-      );
+      final picked = await ImagePicker().pickImage(source: ImageSource.gallery);
       if (picked == null || !mounted) return;
+      // Frame it first: the circle in the editor is the circle the group tile
+      // draws, so nothing is squeezed or cropped by surprise afterwards.
+      final original = await picked.readAsBytes();
+      if (!mounted) return;
+      final cropped = await showImageCropper(context, bytes: original);
+      if (cropped == null || !mounted) return;
       setState(() => _uploadingPicture = true);
-      final bytes = await picked.readAsBytes();
       final upload = await ref
           .read(imageKitServiceProvider)
           .upload(
-            bytes: bytes,
+            bytes: cropped,
             fileName:
                 'group_${widget.group.id}_'
-                '${DateTime.now().millisecondsSinceEpoch}.jpg',
+                '${DateTime.now().millisecondsSinceEpoch}.png',
           );
       if (!mounted) return;
       setState(() {

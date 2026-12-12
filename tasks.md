@@ -2037,6 +2037,18 @@ All five were traced to a specific line, not adjusted by eye.
   at all. The report RPC now returns `reporter_avatar_url` /
   `reported_avatar_url`, `ReportEntry`/`GroupReport` carry the reported
   member's photo, and both cards pass it through.
+- [x] **Pictures are framed, not squeezed.** Adding a profile or group picture
+  uploaded the picked file raw and let `BoxFit.cover` decide the framing, so a
+  face could be cropped by surprise. `image_cropper.dart` is now the one editor:
+  drag, pinch-zoom, rotate, a circle (or tile) guide, and a real
+  high-resolution crop from `CropGeometry.sourceRect` (never a screenshot), with
+  the export at 720 px square. All three upload paths (profile, admin settings,
+  create group) go through it, and `crop_geometry_test.dart` pins the maths:
+  centred square at rest, half at 2×, never outside the photo, square under a
+  quarter turn.
+- [x] **The ranking tab opens on «الترتيب العام».** The scope started on the
+  member's group; it now starts app-wide (the board that exists even with no
+  group), and the group roster is only read when a group board is shown.
 
 Verification: `dart format` + `./tool/preflight.sh` clean; CI is the build
 verifier (no Flutter SDK here). The device pass needs the four gestures —
