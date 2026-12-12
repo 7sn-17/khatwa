@@ -48,9 +48,18 @@ reading pages from the Mushaf tab.
   a short animated slide, and a gesture that ends **zoomed** is a pan and can
   never turn it. No gesture conflict, no accidental turns while zooming, and a
   page turn always returns to the whole page.
-- Chrome is a temporary overlay: close, «سورة …» + «صفحة N من 604», a slim
-  scrubber, and «إنهاء الورد» when the last wird page is reached. It hides after
-  four seconds, comes back on a tap, and never blocks the middle of the page.
+- Chrome is a temporary overlay. The **top bar** carries close, «سورة …» +
+  «صفحة N من 604», and — on the inline-end side, the physical left in Arabic —
+  three controls: **the bookmark** (a tap saves or clears this page, a long press
+  opens the saved list), **the page-turn direction** (a tap cycles
+  يمين → يسار → أسفل and persists it, with one quiet toast naming the new
+  direction), and **«المزيد»** (a small sheet: jump to a page, share the page as
+  an image — the file already on the device — and the bookmark list). The
+  **bottom bar** is a scrubber that no longer spans the width plus a **quick
+  settings** button: the three directions (the current one checked), a reset of
+  the page to its own size, and the bookmark list. «إنهاء الورد» appears only in
+  a wird, only at its last page. The chrome hides after four seconds, comes back
+  on a tap, and never blocks the middle of the page.
 - **Mode follows the app.** There is no mode switch in the reader: in dark mode
   the page is inverted at paint time with a `ColorFilter`, so the cached PNG is
   never modified and light mode restores the page pixel for pixel.
@@ -64,6 +73,11 @@ reading pages from the Mushaf tab.
 
 Three browsing sections — **السور** (114), **الأجزاء** (30) and **الصفحات**
 (all 604 as thumbnails) — and every cell opens the one reader at its page. The
+bookmarks are **not** a fourth tab: they are one bottom sheet
+(`mushaf_sheets.dart`), opened from the quick tools row or from the reader, so
+a saved page is a glance over the page you are reading rather than a screen that
+replaces it. The same file owns the shared go-to-page sheet the tab and the
+reader both use. The
 pages grid is a real, scrollable, virtualised `GridView.builder`; its cells
 decode at thumbnail size (`cacheWidth: 220`), invert in dark mode like the
 reader, and warm the same permanent cache at the lowest priority.
@@ -169,7 +183,10 @@ mushaf_reader_provider.dart` (they are device state, not page storage).
    is decoded — no white flash.
 6. **Overlay**: one tap shows it, four seconds hides it, the scrubber jumps to
    the page named, and «إنهاء الورد» appears only in a wird, only at its last
-   page, and finishing behaves exactly like the card's own button.
+   page, and finishing behaves exactly like the card's own button. The bookmark
+   toggles and a long press lists the saved pages; the direction button cycles
+   through the three states and survives a relaunch; «المزيد» jumps and shares
+   the page as an image; the bottom button opens the quick settings.
 7. **Night mode**: switch the app to night while the reader is open — the page
    inverts with no reload, keeps its page and zoom; switching back restores the
    page exactly.

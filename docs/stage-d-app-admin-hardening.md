@@ -44,6 +44,17 @@ later pass added the other half of a moderation decision: a written warning to
   so a narrow grid card wraps the labels onto their own line instead of clipping
   them. The app admin's own tooling reads like the rest of the panel, not like
   glyphs to be guessed at.
+- **«حذف الحساب»** deletes an account, permanently, behind the strongest
+  confirmation the panel has (it names the person and says that a group they own
+  passes to its oldest member). The card goes quiet while the server answers, the
+  row is dropped from the list on success, and a refusal says one clean sentence
+  and leaves the card usable. The server path is two steps on purpose:
+  `admin_delete_account` (migration `*_batch_5_admin_delete_account.sql`) removes
+  the data and appends the `user_deleted` trail row, and the `delete-account`
+  Edge Function (v3) removes the auth user with the service role — the only
+  holder of it. The RPC refuses self (`cannot_delete_self`) and another app
+  admin (`cannot_delete_app_admin`), and leaves every group the way `leave_group`
+  does, so no group is ever left without an owner.
 - **«إرسال تحذير»** opens a one-field sheet. The sheet owns the write, so while
   the server answers the field and button are dead and the button shows
   `KhatwaSpinner` with «جارٍ الإرسال…»; a refusal re-enables both and says one

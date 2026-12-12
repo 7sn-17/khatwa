@@ -17,7 +17,9 @@ Crashlytics only; never Firestore, never Firebase Auth.
   > repo's files are the source of truth and a fresh install runs them all in
   > order; the history table is a CLI artifact, not the record of truth here.
 - `functions/delete-account/` — the Edge Function that deletes a user's account
-  (transfers admin first). Deployed to Supabase.
+  (transfers admin first) — or, for an app admin, one named account: the data
+  through `admin_delete_account`, the auth user with the service role. Deployed
+  to Supabase (v3).
 - `functions/send-notifications/` — the only thing that talks to Firebase: it
   drains the `notifications_log` queue over FCM HTTP v1. Deployed to Supabase.
 - `functions/imagekit-auth/` — mints a 30-minute ImageKit upload signature for a
@@ -333,6 +335,35 @@ speak:
 - Applied and verified live by `supabase/tests/batch_3_4_app_admin_warning.sql`
   (**9 checks**, see the suite table); `send-notifications` v14 carries the
   `app_warning` copy.
+
+## Batch 5 — the app admin can delete an account
+
+Migration `*_batch_5_admin_delete_account.sql`, applied and proven live
+(`supabase/tests/batch_5_admin_delete_account.sql`, 12 checks).
+
+- **`admin_delete_account(target)`** joins the app-admin surface: the
+  `forbidden` guard first, then `cannot_delete_self`,
+  `cannot_delete_app_admin` and `user_not_found`. It appends one
+  `app_admin_actions` row (`user_deleted`) **before** removing anything, then
+  leaves every group the target was in exactly the way `leave_group` leaves
+  one — today's pending assignment dropped (so the removal is not a miss), the
+  membership and streak removed, a group left with nobody deleted, and a group
+  the target owned **handed to its oldest remaining member** before the pointer
+  moves. That hand-over is explicit because the owner-succession trigger only
+  runs when the *group* row changes; a membership delete alone would leave a
+  group whose `admin_id` names nobody. The profile delete then cascades the
+  rest.
+- **The auth user is a second step, by design.** The RPC cannot touch
+  `auth.users` (only the service role may), so the `delete-account` Edge
+  Function gained an app-admin branch: with `{ "user_id": "…" }` in the body it
+  calls the RPC **as the caller** (the guard still lives server-side, never in
+  the function) and then removes the auth user with the service role. The self
+  path is unchanged, and an empty body still means "delete me".
+  `delete-account` is now at **v3**.
+- **One refusal of note:** the panel offers the action for anyone but the caller
+  and another app admin — and the server refuses both regardless. A deleted
+  account's group is never left ownerless, because a group with no members is
+  removed rather than inherited.
 
 ## Stage D.3 — the push tiers, the balanced formula, and the global board
 
@@ -1192,6 +1223,7 @@ in a production database.
 | `tests/stage_b1_group_identity.sql` | a group's look: null before it is set, an admin's `update_group` writing icon/cover, a later call leaving them alone (null means unchanged), a non-admin refused, the constraints, and `anon` unable to execute `update_group` |
 | `tests/batch_3_4_server_fixes.sql` | bidding after the wird: `place_bid` accepting a bid once the day's portion is finished (and still refusing someone else's assignment), `complete_bid` keeping `finish_wird_first`, `can_nudge` true by default then false once the member mutes encouragement, the wird enqueue skipping a finished member and keeping the other, the prune marking a stale wird row skipped once its member finishes, and the dispatcher's two structural guarantees read from `pg_proc` (its second prune sits *after* the enqueues, and the enqueue only reaches `pending` assignments). The dispatcher is deliberately not run: it would distribute the day for every real group |
 | `tests/batch_3_4_app_admin_warning.sql` | the app admin's written warning: a non-admin refused (`forbidden`), the admin unable to warn themselves or another app admin, an empty body refused, the warning stored sanitised with **no group**, the `warning_sent` trail row, exactly one `app_warning` reaching that member with the verbatim text, and no switch owning the kind |
+| `tests/batch_5_admin_delete_account.sql` | the app-admin account deletion: a non-admin refused (`forbidden`), self and another app admin refused, an unknown id refused, **no** trail row on a refusal, an owner's group handed to its oldest remaining member (`role = owner` and `groups.admin_id`), the deleted owner gone from the roster, the profile gone while the auth row stays for the function, a group owned alone removed, and exactly one `user_deleted` row per deletion |
 
 The scripts are self-cleaning: they create throwaway users/groups, exercise the
 paths, and remove everything they made.

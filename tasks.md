@@ -1458,6 +1458,49 @@ PRD Appendix B: share a page as an image, share an ayah as image/text, copy an a
 
 ---
 
+## Batch 5 — group pictures, ranking taps, the reader's bars, and account deletion (2026-12-12)
+
+A Dart-only batch, shipped as an **OTA patch** on the same host (the newest patch
+per host supersedes the older ones and contains them).
+
+- [x] **Group pictures are no longer zoomed.** The square tile asked ImageKit for
+  the wide `cover` crop (1200×600) and then let `BoxFit.cover` squeeze that 2:1
+  image into a 1:1 box — a second crop of the middle half. It now asks for the
+  same square transform the profile avatar asks for (`ImageUrls.tile`), and the
+  tiles in Today's group list (34→46) and the discovery cards (56→66) are bigger,
+  with the discovery skeleton raised to the same geometry so nothing shifts.
+- [x] **Every ranking row opens the profile again.** The rows below the podium
+  were wired; the podium and both «my rank» cards were not — and with a small
+  group every member sits on the podium, so nothing was tappable. All three now
+  open the read-only sheet, and the nudge is never offered on your own line.
+- [x] **The storage row says what it is:** «تم تحميل صور المصحف 344 من 604».
+- [x] **The app admin can delete an account** — a danger action with the
+  strongest confirmation, `admin_delete_account` (forbidden guard, refuses self
+  and another app admin, leaves every group the way `leave_group` does) and the
+  `delete-account` function's app-admin branch for the auth user (v3).
+  Live proof: `supabase/tests/batch_5_admin_delete_account.sql`, 12 checks.
+- [x] **Mushaf:** the bookmarks tab is gone (three tabs), and the bookmarks are
+  one shared bottom sheet opened from the quick tools or a long press on the
+  reader's bookmark. The reader's top bar carries three controls — bookmark
+  (tap saves, long press lists), the page-turn direction (a cycling toggle that
+  persists), and «المزيد» (jump, share the page as an image, bookmarks) — and
+  the bottom scrubber no longer spans the bar: a quick settings button sits
+  beside it with the three directions, a zoom reset and the bookmark list.
+- [ ] Device pass for this batch.
+
+#### Status
+
+| Item | Done | Remaining |
+| --- | --- | --- |
+| Group picture crop + sizes | 100% | — |
+| Ranking rows / podium / my-rank taps | 100% | — |
+| Storage text | 100% | — |
+| Admin account deletion (+ server, + 12 live checks) | 100% | — |
+| Bookmarks sheet + reader's three top controls + short scrubber | 100% | — |
+| Device pass | 0% | **a device** |
+
+---
+
 ## The loading engine and the hybrid caching policy (2026-12-11)
 
 A Dart-only batch, shipped as an **OTA patch** on the same host as the batch

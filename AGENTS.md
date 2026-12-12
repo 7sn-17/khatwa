@@ -519,10 +519,16 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
   grant excludes it, and a `BEFORE UPDATE OF is_app_admin` trigger refuses the
   change unless the statement runs as a privileged role. Every app-admin RPC
   (`admin_member_limit_requests`, `review_member_limit_request`,
-  `admin_ban_user`, `admin_unban_user`, `admin_ban_ip`, `admin_unban_ip`) starts
-  with the `forbidden` guard — add it to any new one, and never protect a panel
-  by hiding it. Every decision appends one row to the insert-only
+  `admin_ban_user`, `admin_unban_user`, `admin_ban_ip`, `admin_unban_ip`,
+  `admin_warn_user`, `admin_delete_account`) starts with the `forbidden` guard —
+  add it to any new one, and never protect a panel by hiding it. Every decision
+  appends one row to the insert-only
   `app_admin_actions`; the trail is never updated or deleted, by anyone.
+  **An account deletion is two steps on purpose:** the RPC removes the data
+  (leaving every group the way `leave_group` does, so no group is left without
+  an owner) and the `delete-account` Edge Function removes the auth user — the
+  RPC never touches `auth.users`, because only the service role may. The RPC
+  refuses self and another app admin.
 - **A group admin has exactly two ways to write to members, and both are gated.**
   `warn_member(group, member, body)` sends the admin's own text to **that one
   member** (one field, no hidden reason; never the owner/admin, never across

@@ -391,6 +391,7 @@ These features are in advanced phases, not in the first version, but their rules
 - The app admin (Hassan) can ban a violating user's account completely from the app, and ban their IP.
 - When the violation repeats, the measures expand to protect and improve the app, as the app admin decides at that time.
 - The app admin can also send one **written warning** to a single user: one text field, sanitised server-side (1–300 characters), delivered to that user alone as an in-app notification and a push. A warning is not the user's to silence (no switch owns it), and the app admin cannot warn themselves or another app admin. Every warning is appended to the app-admin trail (`app_admin_actions`), and the sender's own words are what the user reads — nothing is templated around them beyond the title «تحذير من إدارة خطوة».
+- The app admin can also **delete an account** (permanently), behind a confirmation that says exactly what it does. The deletion leaves every group the account was in the way leaving a group does: a group the deleted person owned passes to its oldest remaining member, and a group nobody is left in is removed — never a group left without an owner. The decision is appended to the trail (`user_deleted`), the app admin cannot delete themselves or another app admin from the panel, and the account's auth record is removed by the same server step that removes the data.
 
 ---
 

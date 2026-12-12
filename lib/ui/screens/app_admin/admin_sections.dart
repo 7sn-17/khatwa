@@ -1219,9 +1219,10 @@ class _AdminUsersSectionState extends ConsumerState<AdminUsersSection> {
                   crossAxisSpacing: 10,
                   mainAxisSpacing: 10,
                   // Tall enough for the card's labelled action row: a narrow
-                  // grid card wraps «عرض الملف» / «إرسال تحذير» / the ban onto
-                  // their own lines rather than clipping them.
-                  mainAxisExtent: 280,
+                  // grid card wraps «عرض الملف» / «إرسال تحذير» / الحظر /
+                  // «حذف الحساب» onto their own lines (four of them on a wide
+                  // phone) rather than clipping them.
+                  mainAxisExtent: 330,
                 ),
                 itemCount: page.items.length,
                 itemBuilder: (context, index) {
