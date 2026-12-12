@@ -721,12 +721,21 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
   answers each with one clean sentence — never a generic one. The button's settled
   state is the server's (`nudges_today`), and `can_nudge` says whether the member
   is taking encouragement at all.
-- **Daily points = 10 a page read + 30 for finishing before 12:00 Damascus +
-  50 for a bid completed that day**, and **backlog pages earn 0**. Being first is
-  recorded in `finish_rank` and shown; it is never points. A khatmah count is an
-  achievement, not points. Ranking uses period points, never lifetime total —
-  and the app-wide board ranks three separate things (all-time points, all-time
-  khatmahs, a period's points) from precomputed tables only.
+- **Points: showing up first, volume second** (`docs/points-economy.md`). A day
+  is `10` for finishing the wird **+ `least(billable,10)` + `least(bid_pages,10)`**
+  (1 a page each, capped, so a 20-page group cannot out-score a 5-page one) **+
+  5** before 12:00 Damascus **+ 3/2/1** for the day's first three. Backlog pages
+  earn 0 page by page — the flat 10 is still paid, because catching up is still
+  showing up. A bid is never paid twice, and the early bonus and the order come
+  from the **wird's** `completed_at`, never a bid's, so extra reading can never
+  cost or steal a place. There are **no milestone points**: an achievement stays a
+  badge, once per member. The freeze costs `public.freeze_price()` (100) — one
+  function, never a literal. A khatmah count is an achievement, not points.
+  Ranking uses period points, never lifetime total — and the app-wide board ranks
+  three separate things (all-time points, all-time khatmahs, a period's points)
+  from precomputed tables only. **Ties are never decided by a UUID**: points,
+  then pages, then the earlier finish, and equal members share the place
+  (`rank()`, not `row_number()`).
 - Completions carry an `idempotency_key`; offline syncs use real client time but
   server midnight still decides the day.
 - Admin leaves without a successor → **oldest member becomes admin**.

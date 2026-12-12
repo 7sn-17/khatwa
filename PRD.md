@@ -269,10 +269,10 @@ This section is the most important change in this document, based on the product
 
 ### 9.2 Getting It — Not Easy
 - The freeze is not given free every month. It must be earned with points, so users do not always depend on it.
-- Each day the user completes gives them **10 points**.
-- Freeze price: **70 points**, i.e. a full week without absence.
+- Every day a member finishes gives them the points of §10.4 — between 10 and 28, usually about 25.
+- Freeze price: **100 points**, about four full days of reading.
 - Maximum storage: one freeze stored at the same time. Freezes cannot be accumulated.
-- When the freeze is used, 70 points are deducted from their points balance.
+- When the freeze is used, 100 points are deducted from their points balance.
 
 ---
 
@@ -294,28 +294,51 @@ This section is the most important change in this document, based on the product
 - If they bid and do not complete the extra pages, but they complete the group's wird, their group wird counts, their personal streak remains, and the bid only goes away, without any punishment.
 - If they do not complete the group's wird at all, their personal streak breaks as usual, and the bid has no value.
 
-### 10.4 The Winner — Proportion, Not Only Most Pages
-The winner is not only the person who read the most pages, and not only the fastest. It is a proportion between both.
+### 10.4 The Day's Points — Showing Up First, Volume Second
+The winner is not the person who read the most pages, and not only the fastest.
+Three things earn points, in this order of weight:
 
-**The approved daily points formula:**
+**The formula (owner, 2026-12-12):**
 ```
-Daily points = (billable pages × 10) + speed points
-Speed points:
-  First to finish: 40 points
-  Second: 30 points
-  Third: 20 points
-  Others: 10 points
-Extra bonus: if they finish before 12:00 PM: +20 points
+Daily points = 10                          (you finished the day's wird)
+             + least(billable, 10)         (1 a page, capped at 10)
+             + least(bid pages, 10)        (1 a page, capped at 10)
+             + 5                           (your wird was finished before 12:00)
+             + 3 / 2 / 1                   (the day's first, second, third finisher)
 ```
 
-**Example:**
-- A person read 11 pages and finished second: 110 + 30 = 140 points.
-- A person read one page and finished first: 10 + 40 = 50 points.
-- Pages have more weight, and speed breaks the tie between those who read the same number.
+**Why the page part is capped at 10.** The number of pages is chosen by each
+group, so an uncapped page reward makes a member of a 20-page group worth four
+members of a 5-page group on the app-wide board. The cap keeps reading worth
+something while making groups comparable. Nothing is ever worth thousands.
 
-**Billable pages (owner's decision, 2026-12-09):** the pages of the day's due portion, plus any extra pages of a completed bid. Pages a member owes from earlier days (their backlog) are **not** billable, because otherwise missing a day would pay: a member would skip a day, lose only the streak, and then win the day by reading double. The number of pages actually read is still recorded for statistics and the certificate.
+**Why showing up is flat.** The one thing the app exists for is the daily wird.
+Finishing it pays 10 whether the group reads 5 pages or 20, and it is paid even
+on a catch-up day — a member who spends the day paying off owed pages still
+showed up, and that deserves the attendance reward. (Owed pages still earn
+nothing page by page, so missing a day never pays.)
 
-Examples: a normal day of 20 pages is 200 points; a catch-up day of 40 pages is also 200; a day with a +10 bid on 20 pages is 300.
+**Why a bid is not paid twice.** A completed bid's pages earn 1 each, under the
+same cap, and nothing else. The old flat +50 on top of the page price is gone:
+it was the largest single line in the economy, and it made bidding the fastest
+way to the top.
+
+**Why the early bonus and the finish order belong to the wird.** They are read
+from the wird's own completion, never from a bid's. A bid is extra reading; it
+must not cost a member the place they earned at 10:00, and it must not let a
+late bidder steal the first place.
+
+**Examples:**
+- A 5-page wird, finished at 10:00, first in the group, with a +3 bid: 10 + 5 + 3 + 5 + 3 = **26**.
+- The same day finished in the evening, fourth: 10 + 5 = **15**.
+- A 20-page wird, before noon, first, no bid: 10 + 10 + 5 + 3 = **28**.
+- A pure catch-up day (all pages owed): 10 + 0 = **10** (plus any early/place bonus).
+
+**Billable pages (owner's decision, 2026-12-09):** the pages of the day's due
+portion, plus any extra pages of a completed bid. Pages a member owes from
+earlier days (their backlog) are **not** billable, because otherwise missing a
+day would pay. The number of pages actually read is still recorded for
+statistics and the certificate.
 
 **Display:**
 - The winner appears first in the day's ranking, with how many pages they read today, when they finished, and how much they bid.
@@ -325,8 +348,9 @@ Examples: a normal day of 20 pages is 200 points; a catch-up day of 40 pages is 
 ## 11. Points and Ranking
 
 ### 11.1 Points
-- The points approved in Section 10.4 (the due portion and a bid's extra pages; an owed backlog earns nothing).
-- Points are used for ranking, and for buying a freeze (70 points).
+- The points of Section 10.4 (the due portion, a bid's extra pages, the early
+  bonus and the day's first three; an owed backlog earns nothing).
+- Points are used for ranking, and for buying a freeze (100 points).
 - In the future points will have another benefit, to be decided later. Now their benefit is ranking and freeze only.
 
 ### 11.2 Ranking — Not the Lifetime Total
@@ -334,6 +358,10 @@ Examples: a normal day of 20 pages is 200 points; a catch-up day of 40 pages is 
 - **Weekly ranking:** The sum of that week's points only.
 - **Monthly ranking:** The sum of that month's points only.
 - The lifetime total is saved in the database for the future, but it is not used for ranking now.
+- **Ties are never decided by chance.** Two members on the same score are
+  ordered by the pages that earned it, then by who finished earlier. Equal on
+  all three, they share the place (`rank()`), so a UUID can never put one above
+  the other.
 - Weekly and monthly rankings are advanced phases.
 
 ---

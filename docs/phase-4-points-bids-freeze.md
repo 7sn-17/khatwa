@@ -29,16 +29,21 @@ project · **PRD refs:** §9 (freeze), §10 (bidding), §11 (points/ranking),
 them from the assignments, completions and bids the server already has:
 
 ```
-pages  = assignment pages + completed bid pages
-finish = the later of the wordt completion and the bid completion
-speed  = 40 / 30 / 20 / 10 by finish order within the group
-bonus  = +20 when finish is before 12:00 Damascus
-total  = pages × 10 + speed + bonus
+attendance = 10 (the wird was finished)
+pages      = least(billable, 10) + least(completed bid pages, 10)
+speed      = 5 when the wird was finished before 12:00 Damascus
+             + 3 / 2 / 1 for the day's first / second / third finisher
+total      = attendance + pages + speed
 ```
+
+The economy, and the reasoning behind every line of it, is written down in
+`docs/points-economy.md` (it replaced the ×10 + 40/30/20/10 + 20 formula this
+step originally described, which the code never implemented).
 
 Because it is a pure function of stored facts, a late offline finish, an undo,
 or a bid that lands after the wordt all produce the same numbers — and the
-midnight job can call it again without duplicating anything.
+midnight job can call it again without duplicating anything. The early bonus and
+the finish order come from the **wird's** `completed_at`, never from a bid's.
 
 ### Bidding never gives a day off (§10.2)
 The bid is always the pages **after** the member's own pointer
@@ -55,8 +60,9 @@ after midnight (§16.5). A frozen assignment is not a *miss*, so the personal
 streak neither rises nor resets. In `finalize_group_day`, a day where everyone
 else finished and one member froze is recorded as `froze = true, succeeded =
 false` — the group streak does not grow and does not break. Buying checks the
-ledger balance (≥ 70) and the month, and writes a −70 `freeze_purchase` row;
-ranking filters `source = 'daily'`, so spending never lowers a ranking.
+ledger balance (≥ `public.freeze_price()`, 100) and the month, and writes a
+−100 `freeze_purchase` row; ranking filters `source = 'daily'`, so spending
+never lowers a ranking.
 
 ### Ranking uses the period only (§11.2)
 `group_leaderboard(group, 'day'|'week'|'month', day)` sums `points_ledger` rows
@@ -95,10 +101,12 @@ app can map them to Arabic text at the wiring step.
 
 Ran `supabase/tests/phase_4_points_bids_freeze.sql` against the live project —
 all checks pass. It drives the real RPCs as four throwaway users: the exact
-formula (80 / 70 / 90 points for first/second/bidder), the pointer reaching the
+formula (attendance, the capped page and bid parts, the early bonus, the
+podium), the pointer reaching the
 bid end, day and week rankings, undo restoring the bid and the pointer, the
 freeze cost and month limit, the group streak standing still, and the
-announcements.
+announcements. The economy itself (and its own suite,
+`supabase/tests/points_economy.sql`) is documented in `docs/points-economy.md`.
 
 Two real bugs were caught by the suite and fixed:
 

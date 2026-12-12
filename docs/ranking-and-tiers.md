@@ -63,6 +63,12 @@ Three separate sorts, all precomputed:
 a place it did not receive. The place is the true global place even for one page:
 the window function runs before `LIMIT`.
 
+**Ties are never decided by chance.** Every board orders by points, then by the
+pages that earned them, then by who finished earlier — and equal on all three,
+members **share** the place (`rank()`), so two identical days can never be split
+by a UUID. The same rule applies inside a group (`group_leaderboard`). The
+economy behind those points is in `docs/points-economy.md`.
+
 `global_totals` is **live, not nightly.** It used to be reconciled only by the
 `khatwa_global_totals` cron at 00:25 Damascus, so points earned during the day did
 not reach النقاط الكلية until midnight — after the launch wipe the tab showed

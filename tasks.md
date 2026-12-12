@@ -2064,6 +2064,18 @@ All five were traced to a specific line, not adjusted by eye.
   was followed by «{name} يقول: شدّ حيلك وأنهِ وِردك.» — the title restated in the
   text. The body is now «شدّ حيلك وأنهِ وِردك.»; the name belongs to the title
   (owner's report, 2026-12-12).
+- [x] **The points economy was rebalanced** (`docs/points-economy.md`). Pages were
+  worth ×10 with no cap, so a group that chose 20 pages out-scored one that chose
+  5 on the app-wide board, and a day ran to ~140 points and a month to thousands.
+  A day is now: **10 for finishing the wird** + 1 a page (capped at 10) + 1 a
+  completed bid page (capped) + 5 before noon + 3/2/1 for the first three — 10–28
+  a day, ~700 a month. A bid is no longer paid twice (the flat 50 is gone), the
+  early bonus and the order come from the wird's own completion, and the freeze
+  price moved to 100 in one function (`freeze_price()`). History was recomputed
+  in the new scale.
+- [x] **Ranking ties are no longer decided by a UUID.** Every board orders by
+  points, then pages, then the earlier finish, and equal members share the place
+  (`rank()`); the group board stopped using `row_number()`.
 
 Verification: `dart format` + `./tool/preflight.sh` clean; CI is the build
 verifier (no Flutter SDK here). The device pass needs the four gestures —
