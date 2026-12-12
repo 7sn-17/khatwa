@@ -159,7 +159,7 @@ class _AnnouncementCard extends StatelessWidget {
             Text(
               title,
               textAlign: TextAlign.center,
-              style: TextStyle(
+              style: const TextStyle(
                 fontFamily: AppTheme.fontFamily,
                 fontSize: 16,
                 fontWeight: FontWeight.w800,
@@ -194,11 +194,11 @@ class _AnnouncementCard extends StatelessWidget {
                 ),
                 child: Text(
                   l10n.adminDashAnnouncementOk,
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontFamily: AppTheme.fontFamily,
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
-                    color: const Color(0xFF1B1405),
+                    color: Color(0xFF1B1405),
                   ),
                 ),
               ),
