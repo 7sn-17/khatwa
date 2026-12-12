@@ -67,7 +67,7 @@ class _PlainPage extends StatelessWidget {
 
 /// A tab whose state is worth keeping: it counts its own creation and scrolls.
 class _ScrollingPage extends StatefulWidget {
-  const _ScrollingPage({required this.tag, required this.log, super.key});
+  const _ScrollingPage({required this.tag, required this.log});
 
   final String tag;
   final List<String> log;
@@ -305,7 +305,7 @@ void main() {
     );
 
     // A finger dragging the pages between tabs 0 and 1, then settling.
-    for (final value in <double>[0.2, 0.6, 1.0]) {
+    for (final value in <double>[0.2, 0.6, 1]) {
       finger.value = value;
       await tester.pump(const Duration(milliseconds: 16));
     }

@@ -96,7 +96,7 @@ class KhatwaTabPager extends StatefulWidget {
   /// The pages' controller, owned by the shell.
   final KhatwaTabController controller;
 
-  /// The tabs, in [KhatwaBottomNav] order (today, mushaf, groups, ranking).
+  /// The tabs, in bottom-bar order (today, mushaf, groups, ranking).
   final List<Widget> pages;
 
   /// Called when a swipe settles on another tab.

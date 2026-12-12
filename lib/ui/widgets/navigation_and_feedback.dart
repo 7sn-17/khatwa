@@ -168,7 +168,7 @@ class KhatwaBottomNav extends StatefulWidget {
   /// finger. The moment it clears, the spring takes over from exactly where the
   /// circle already is and settles on [currentIndex] — which is why lifting a
   /// finger mid-swipe never leaves the circle stranded between two tabs.
-  final ValueListenable<double?>? dragFraction;
+  final ValueNotifier<double?>? dragFraction;
 
   /// Labels in tab order: today, mushaf, my groups, ranking.
   final List<String> labels;
