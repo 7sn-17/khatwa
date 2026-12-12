@@ -160,14 +160,33 @@ class WirdActionBlock extends StatelessWidget {
       WirdCardState.bidPending => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          // The thanks box shrinks and the bid's own step sits beside it:
-          // the wird is already credited, the bid is not yet.
-          Row(
-            children: <Widget>[
-              Expanded(child: thanksBox(l10n.wirdDoneShort, null)),
-              const SizedBox(width: 8),
-              _PendingBidButton(busy: finishingBid, onPressed: onFinishBid),
-            ],
+          // The thanks box and the bid's own step share a row **only when the
+          // row can actually hold both**. Measured, not guessed: the labels are
+          // laid out with the member's own text scale, so a large system font
+          // moves the step to its own row instead of squeezing «أنهيت وردك»
+          // into a letter-wide column.
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final thanks = thanksBox(l10n.wirdDoneShort, null);
+              final step = _PendingBidButton(
+                busy: finishingBid,
+                onPressed: onFinishBid,
+              );
+              if (constraints.maxWidth >= _sideBySideWidth(context, l10n)) {
+                return Row(
+                  children: <Widget>[
+                    Expanded(child: thanks),
+                    const SizedBox(width: 8),
+                    step,
+                  ],
+                );
+              }
+              // Completion first and full width; the step gets its own row.
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[thanks, const SizedBox(height: 7), step],
+              );
+            },
           ),
           const SizedBox(height: 7),
           bottomRow(),
@@ -451,4 +470,64 @@ class _SoftButton extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The width the thanks box and the bid step need to sit side by side.
+///
+/// Measured with the member's own text scale rather than a fixed breakpoint:
+/// the labels are the only part that grows with the system font size, and the
+/// chrome is the two widgets' own — `_DonePill`'s 12px padding, the badge and
+/// its gap, the gap before the undo pill and the pill itself, and
+/// `_PendingBidButton`'s 14px padding, clock and gap. When the available width
+/// cannot reach this, the step moves under the thanks box instead of squeezing
+/// «أنهيت وردك» into a letter-wide column.
+double _sideBySideWidth(BuildContext context, AppLocalizations l10n) {
+  final scaler = MediaQuery.textScalerOf(context);
+  final direction = Directionality.of(context);
+
+  double widthOf(String text, TextStyle style) {
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: style),
+      textDirection: direction,
+      textScaler: scaler,
+      maxLines: 1,
+    )..layout();
+    return painter.width;
+  }
+
+  const titleStyle = TextStyle(
+    fontSize: 15,
+    fontWeight: FontWeight.w700,
+    fontFamily: AppTheme.fontFamily,
+  );
+  const undoStyle = TextStyle(fontSize: 12.5, fontFamily: AppTheme.fontFamily);
+  const stepStyle = TextStyle(
+    fontSize: 13,
+    fontWeight: FontWeight.w700,
+    fontFamily: AppTheme.fontFamily,
+  );
+
+  // The step's label changes while it is confirming; measure the longer of the
+  // two so the layout cannot jump between the two arrangements mid-request.
+  final stepLabel = <String>[
+    l10n.finishBidNow,
+    l10n.bidPlacingBusy,
+  ].map((text) => widthOf(text, stepStyle)).reduce((a, b) => a > b ? a : b);
+
+  // `_DonePill`: 12+12 padding, badge 22, gap 10, gap 8, undo pill
+  // (13+13 padding, icon 16, gap 6). `_PendingBidButton`: 14+14 padding,
+  // clock 16, gap 6.
+  const doneChrome = 12.0 + 12 + 22 + 10 + 8 + 13 + 13 + 16 + 6;
+  const stepChrome = 14.0 + 14 + 16 + 6;
+  const gap = 8.0;
+  // Side by side is chosen only when it fits **comfortably**, not exactly.
+  const comfort = 10.0;
+
+  return widthOf(l10n.wirdDoneShort, titleStyle) +
+      widthOf(l10n.undo, undoStyle) +
+      stepLabel +
+      doneChrome +
+      stepChrome +
+      gap +
+      comfort;
 }
