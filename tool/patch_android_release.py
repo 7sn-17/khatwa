@@ -14,7 +14,8 @@
     system back gesture animates and Flutter's PopScope drives it,
   * add the local-reminder plumbing the release needs: the
     flutter_local_notifications receivers, the boot / exact-alarm / wake / vibrate
-    permissions, and core-library desugaring in Gradle,
+    permissions, the battery-optimisation permission behind the one-tap «توفير
+    الطاقة» prompt, and core-library desugaring in Gradle,
   * apply the Google Services Gradle plugin and require `google-services.json`
     for a release build (it is gitignored; the release workflow writes it from a
     secret and validates it against `.env`),
@@ -196,10 +197,14 @@ def patch_desugaring(gradle: pathlib.Path, text: str) -> str:
 
 # The Flutter template declares these only in the debug/profile manifests, or
 # not at all. A release build without INTERNET cannot reach Supabase; Android
-# 13+ needs POST_NOTIFICATIONS to post FCM notifications. The last four belong to
+# 13+ needs POST_NOTIFICATIONS to post FCM notifications. The next four belong to
 # the local wird reminders (flutter_local_notifications): RECEIVE_BOOT_COMPLETED
 # so the plugin can re-arm a reminder after a reboot, SCHEDULE_EXACT_ALARM so it
 # can fire on time, and WAKE_LOCK + VIBRATE so it can wake the screen and buzz.
+# The last one is what makes «توفير الطاقة» a single tap: Android only shows the
+# direct "allow this app to run unrestricted" dialog to an app that declares it
+# (see RemindersScreen._openBatterySettings, which falls back to the battery
+# settings list when the system refuses).
 MANIFEST_PERMISSIONS = (
     "android.permission.INTERNET",
     "android.permission.POST_NOTIFICATIONS",
@@ -207,6 +212,7 @@ MANIFEST_PERMISSIONS = (
     "android.permission.SCHEDULE_EXACT_ALARM",
     "android.permission.WAKE_LOCK",
     "android.permission.VIBRATE",
+    "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
 )
 
 # <meta-data> entries merged into the release <application>. Each tuple is

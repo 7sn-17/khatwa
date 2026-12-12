@@ -99,6 +99,29 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   bool _signingOut = false;
   bool _deletingAccount = false;
 
+  /// Pull-to-refresh: the profile card, the streak, the points and the group
+  /// are re-read; nothing on this screen is painted stale.
+  Future<void> _refresh() async {
+    ref
+      ..invalidate(profileControllerProvider)
+      ..invalidate(myTotalsProvider)
+      ..invalidate(myFreezeProvider)
+      ..invalidate(myGroupsProvider);
+    final groupId = ref.read(currentGroupProvider).value?.id;
+    if (groupId != null) ref.invalidate(groupDayProvider(groupId));
+    try {
+      await Future.wait<Object?>(<Future<Object?>>[
+        ref.read(profileControllerProvider.future),
+        ref.read(myTotalsProvider.future),
+        ref.read(myFreezeProvider.future),
+        ref.read(myGroupsProvider.future),
+        if (groupId != null) ref.read(groupDayProvider(groupId).future),
+      ]);
+    } on Object {
+      // The cards state their own failure; the gesture only re-reads.
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -160,204 +183,209 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
     return KhatwaBackScope(
       child: Scaffold(
-        body: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 2, 16, 32),
-            children: <Widget>[
-              _Subhead(
-                title: l10n.settings,
-                subtitle: l10n.settingsSubtitle,
-                onBack: () => Navigator.of(context).maybePop(),
-              ),
-              const SizedBox(height: 8),
-              _ProfileCard(
-                name: name,
-                email: email,
-                avatarUrl: avatarUrl,
-                uploading: _uploading,
-                streak: streak,
-                streakLabel: l10n.daysWord,
-                onTap: _editName,
-                onAvatarTap: _pickAvatar,
-              ),
-              const SizedBox(height: 10),
-              // The name, the photo and the streak already draw from the cache
-              // on frame 1 (this screen is cache-first by design), so only the
-              // ledger-backed numbers need the gate: nothing for 300 ms, then
-              // the stat skeleton — never a card full of «—».
-              KhatwaLoadGate(
-                value: ref.watch(myTotalsProvider),
-                skeleton: const _StatsSkeleton(),
-                onRetry: () => ref.invalidate(myTotalsProvider),
-                builder: (context, totals) => _QuickStats(
-                  pages: totals.pagesRead,
-                  points: totals.points,
-                  freezes: freeze?.activeFreezes,
-                  khatmahs: ref
-                      .watch(
-                        completedKhatmahsProvider(
-                          ref.watch(accountUserProvider)?.id ?? '',
-                        ),
-                      )
-                      .value,
-                  pagesLabel: l10n.pagesReadLabel,
-                  pointsLabel: l10n.totalPointsLabel,
-                  freezesLabel: l10n.freezeAvailableLabel,
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const StatisticsScreen(),
-                    ),
-                  ),
+        body: RefreshIndicator(
+          color: KhatwaTokens.of(context).pri,
+          onRefresh: _refresh,
+          child: SafeArea(
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 2, 16, 32),
+              children: <Widget>[
+                _Subhead(
+                  title: l10n.settings,
+                  subtitle: l10n.settingsSubtitle,
+                  onBack: () => Navigator.of(context).maybePop(),
                 ),
-              ),
-              // The platform app admin's own panel — and only theirs. The
-              // flag comes from the server (`my_app_admin`), so the row can
-              // never appear from local state; when it cannot be read, no row
-              // is drawn.
-              if (ref.watch(myAppAdminProvider).value ?? false) ...<Widget>[
-                _SectionLabel(label: l10n.appAdminSection),
-                _RowsCard(
-                  cardColor: card,
-                  lineColor: line,
-                  children: <Widget>[
-                    _SettingsRow(
-                      icon: LucideIcons.shieldCheck,
-                      tile: _TileTone.gold,
-                      title: l10n.appAdminTitle,
-                      subtitle: l10n.appAdminSub,
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const AdminDashboardScreen(),
-                        ),
-                      ),
-                    ),
-                  ],
+                const SizedBox(height: 8),
+                _ProfileCard(
+                  name: name,
+                  email: email,
+                  avatarUrl: avatarUrl,
+                  uploading: _uploading,
+                  streak: streak,
+                  streakLabel: l10n.daysWord,
+                  onTap: _editName,
+                  onAvatarTap: _pickAvatar,
                 ),
-              ],
-              _SectionLabel(label: l10n.appearance),
-              _AppearanceCard(themeNotifier: widget.themeNotifier),
-              // Reading is a display preference like appearance: how the one
-              // reader turns its pages, and how much of the mushaf is already
-              // on this device. It is a setting, never a prompt: nothing here
-              // ever asks the user anything.
-              _SectionLabel(label: l10n.readingSection),
-              _RowsCard(
-                cardColor: card,
-                lineColor: line,
-                children: const <Widget>[
-                  _ReadingDirectionRow(),
-                  _MushafStorageRow(),
-                ],
-              ),
-              // The switches themselves live here, inline, under their own
-              // heading: a chevron to a sub-screen made a two-second decision
-              // look like a screen of its own. The one row that stays a
-              // sub-screen is «تذكيرات الورد» — the per-group time pickers.
-              // No hint under it: the switches below say what they do.
-              _SectionLabel(label: l10n.notifications),
-              const NotificationPrefsCard(),
-              _SectionLabel(label: l10n.activitySection),
-              _RowsCard(
-                cardColor: card,
-                lineColor: line,
-                children: <Widget>[
-                  _SettingsRow(
-                    icon: LucideIcons.trendingUp,
-                    tile: _TileTone.gold,
-                    title: l10n.myStatistics,
-                    subtitle: l10n.myStatisticsSub,
-                    value: totals == null
-                        ? '—'
-                        : l10n.pagesCount(totals.pagesRead),
+                const SizedBox(height: 10),
+                // The name, the photo and the streak already draw from the
+                // cache on frame 1 (this screen is cache-first by design), so
+                // only the ledger-backed numbers need the gate: nothing for
+                // 300 ms, then the stat skeleton — never a card full of «—».
+                KhatwaLoadGate(
+                  value: ref.watch(myTotalsProvider),
+                  skeleton: const _StatsSkeleton(),
+                  onRetry: () => ref.invalidate(myTotalsProvider),
+                  builder: (context, totals) => _QuickStats(
+                    pages: totals.pagesRead,
+                    points: totals.points,
+                    freezes: freeze?.activeFreezes,
+                    khatmahs: ref
+                        .watch(
+                          completedKhatmahsProvider(
+                            ref.watch(accountUserProvider)?.id ?? '',
+                          ),
+                        )
+                        .value,
+                    pagesLabel: l10n.pagesReadLabel,
+                    pointsLabel: l10n.totalPointsLabel,
+                    freezesLabel: l10n.freezeAvailableLabel,
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
                         builder: (_) => const StatisticsScreen(),
                       ),
                     ),
                   ),
-                ],
-              ),
-              _SectionLabel(label: l10n.appSection),
-              _RowsCard(
-                cardColor: card,
-                lineColor: line,
-                children: <Widget>[
-                  _SettingsRow(
-                    icon: LucideIcons.refreshCw,
-                    tile: _TileTone.gold,
-                    title: l10n.appUpdates,
-                    subtitle: checkingUpdate
-                        ? l10n.checkingUpdate
-                        : l10n.appUpdatesSub,
-                    // The "جديد" badge + the new version appear only after a
-                    // real check found a newer release; otherwise the row
-                    // shows the installed version (read from the package).
-                    badge: checkingUpdate || latest == null
-                        ? null
-                        : l10n.updateNewBadge,
-                    value: checkingUpdate ? null : (latest ?? installed),
-                    showChevron: !checkingUpdate,
-                    // HTML `.is-checking`: the row's own icon spins while the
-                    // badge / value / chevron hide — no separate spinner
-                    // appears in the row.
-                    spinIcon: checkingUpdate,
-                    onTap: checkingUpdate ? null : _checkForUpdates,
+                ),
+                // The platform app admin's own panel — and only theirs. The
+                // flag comes from the server (`my_app_admin`), so the row can
+                // never appear from local state; when it cannot be read, no row
+                // is drawn.
+                if (ref.watch(myAppAdminProvider).value ?? false) ...<Widget>[
+                  _SectionLabel(label: l10n.appAdminSection),
+                  _RowsCard(
+                    cardColor: card,
+                    lineColor: line,
+                    children: <Widget>[
+                      _SettingsRow(
+                        icon: LucideIcons.shieldCheck,
+                        tile: _TileTone.gold,
+                        title: l10n.appAdminTitle,
+                        subtitle: l10n.appAdminSub,
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const AdminDashboardScreen(),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                  _SettingsRow(
-                    icon: LucideIcons.info,
-                    tile: _TileTone.plain,
-                    title: l10n.aboutApp,
-                    subtitle: l10n.aboutSub,
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const AboutScreen(),
+                ],
+                _SectionLabel(label: l10n.appearance),
+                _AppearanceCard(themeNotifier: widget.themeNotifier),
+                // Reading is a display preference like appearance: how the one
+                // reader turns its pages, and how much of the mushaf is already
+                // on this device. It is a setting, never a prompt: nothing here
+                // ever asks the user anything.
+                _SectionLabel(label: l10n.readingSection),
+                _RowsCard(
+                  cardColor: card,
+                  lineColor: line,
+                  children: const <Widget>[
+                    _ReadingDirectionRow(),
+                    _MushafStorageRow(),
+                  ],
+                ),
+                // The switches themselves live here, inline, under their own
+                // heading: a chevron to a sub-screen made a two-second decision
+                // look like a screen of its own. The one row that stays a
+                // sub-screen is «تذكيرات الورد» — the per-group time pickers.
+                // No hint under it: the switches below say what they do.
+                _SectionLabel(label: l10n.notifications),
+                const NotificationPrefsCard(),
+                _SectionLabel(label: l10n.activitySection),
+                _RowsCard(
+                  cardColor: card,
+                  lineColor: line,
+                  children: <Widget>[
+                    _SettingsRow(
+                      icon: LucideIcons.trendingUp,
+                      tile: _TileTone.gold,
+                      title: l10n.myStatistics,
+                      subtitle: l10n.myStatisticsSub,
+                      value: totals == null
+                          ? '—'
+                          : l10n.pagesCount(totals.pagesRead),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const StatisticsScreen(),
+                        ),
                       ),
                     ),
-                  ),
-                  _SettingsRow(
-                    icon: LucideIcons.share2,
-                    tile: _TileTone.plain,
-                    title: l10n.shareApp,
-                    subtitle: l10n.shareAppSub,
-                    showChevron: false,
-                    onTap: () => unawaited(
-                      SharePlus.instance.share(
-                        ShareParams(text: _appShareText()),
+                  ],
+                ),
+                _SectionLabel(label: l10n.appSection),
+                _RowsCard(
+                  cardColor: card,
+                  lineColor: line,
+                  children: <Widget>[
+                    _SettingsRow(
+                      icon: LucideIcons.refreshCw,
+                      tile: _TileTone.gold,
+                      title: l10n.appUpdates,
+                      subtitle: checkingUpdate
+                          ? l10n.checkingUpdate
+                          : l10n.appUpdatesSub,
+                      // The "جديد" badge + the new version appear only after a
+                      // real check found a newer release; otherwise the row
+                      // shows the installed version (read from the package).
+                      badge: checkingUpdate || latest == null
+                          ? null
+                          : l10n.updateNewBadge,
+                      value: checkingUpdate ? null : (latest ?? installed),
+                      showChevron: !checkingUpdate,
+                      // HTML `.is-checking`: the row's own icon spins while the
+                      // badge / value / chevron hide — no separate spinner
+                      // appears in the row.
+                      spinIcon: checkingUpdate,
+                      onTap: checkingUpdate ? null : _checkForUpdates,
+                    ),
+                    _SettingsRow(
+                      icon: LucideIcons.info,
+                      tile: _TileTone.plain,
+                      title: l10n.aboutApp,
+                      subtitle: l10n.aboutSub,
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const AboutScreen(),
+                        ),
                       ),
                     ),
-                  ),
-                ],
-              ),
-              _SectionLabel(label: l10n.accountSection),
-              _RowsCard(
-                cardColor: card,
-                lineColor: line,
-                children: <Widget>[
-                  _SettingsRow(
-                    icon: LucideIcons.logOut,
-                    tile: _TileTone.plain,
-                    title: l10n.signOut,
-                    showChevron: false,
-                    trailing: _signingOut
-                        ? KhatwaSpinner(color: muted, size: 18)
-                        : null,
-                    onTap: busy ? null : _signOut,
-                  ),
-                  _SettingsRow(
-                    icon: LucideIcons.trash2,
-                    tile: _TileTone.danger,
-                    title: l10n.deleteAccount,
-                    subtitle: l10n.deleteAccountSub,
-                    danger: true,
-                    showChevron: false,
-                    trailing: _deletingAccount
-                        ? KhatwaSpinner(color: muted, size: 18)
-                        : null,
-                    onTap: busy ? null : _deleteAccount,
-                  ),
-                ],
-              ),
-            ],
+                    _SettingsRow(
+                      icon: LucideIcons.share2,
+                      tile: _TileTone.plain,
+                      title: l10n.shareApp,
+                      subtitle: l10n.shareAppSub,
+                      showChevron: false,
+                      onTap: () => unawaited(
+                        SharePlus.instance.share(
+                          ShareParams(text: _appShareText()),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                _SectionLabel(label: l10n.accountSection),
+                _RowsCard(
+                  cardColor: card,
+                  lineColor: line,
+                  children: <Widget>[
+                    _SettingsRow(
+                      icon: LucideIcons.logOut,
+                      tile: _TileTone.plain,
+                      title: l10n.signOut,
+                      showChevron: false,
+                      trailing: _signingOut
+                          ? KhatwaSpinner(color: muted, size: 18)
+                          : null,
+                      onTap: busy ? null : _signOut,
+                    ),
+                    _SettingsRow(
+                      icon: LucideIcons.trash2,
+                      tile: _TileTone.danger,
+                      title: l10n.deleteAccount,
+                      subtitle: l10n.deleteAccountSub,
+                      danger: true,
+                      showChevron: false,
+                      trailing: _deletingAccount
+                          ? KhatwaSpinner(color: muted, size: 18)
+                          : null,
+                      onTap: busy ? null : _deleteAccount,
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),

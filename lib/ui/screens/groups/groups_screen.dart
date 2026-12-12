@@ -163,6 +163,28 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
     }
   }
 
+  /// Pull-to-refresh: the discovery page, the caller's groups and their join
+  /// requests are all network-first, so invalidating is the whole job and the
+  /// spinner stays up until the fresh answers land.
+  Future<void> _refresh() async {
+    ref
+      ..invalidate(myGroupsProvider)
+      ..invalidate(publicGroupsProvider)
+      ..invalidate(myJoinRequestsProvider)
+      ..invalidate(groupsTodayProvider);
+    try {
+      await Future.wait<Object?>(<Future<Object?>>[
+        ref.read(myGroupsProvider.future),
+        ref.read(publicGroupsProvider.future),
+        ref.read(myJoinRequestsProvider.future),
+        ref.read(groupsTodayProvider.future),
+      ]);
+    } on Object {
+      // Each list states its own failure with a retry; the gesture only
+      // re-reads.
+    }
+  }
+
   /// Opens the real group screen for a row the caller belongs to.
   ///
   /// The group is read back from the server (the discovery row carries no
@@ -329,20 +351,19 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
       );
     }
     if (visible.isEmpty) {
+      // Two different drawings: an empty server page and an empty search are
+      // not the same thing, and showing the wrong one is a lie.
       return Padding(
-        // Two different notes: an empty server page and an empty search are
-        // not the same thing, and saying the wrong one is a lie.
         key: ValueKey<String>('empty-${_query.isEmpty}'),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 22),
-        child: Text(
-          _query.isEmpty ? l10n.noPublicGroups : l10n.noGroupsWithName,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            color: muted,
-            fontSize: 13,
-            height: 1.9,
-            fontFamily: AppTheme.fontFamily,
-          ),
+        padding: const EdgeInsets.only(top: 6, bottom: 20),
+        child: KhatwaEmptyState(
+          illustration: _query.isEmpty
+              ? 'assets/illustrations/discover.svg'
+              : 'assets/illustrations/search.svg',
+          title: _query.isEmpty ? l10n.noPublicGroups : l10n.noGroupsWithName,
+          detail: _query.isEmpty
+              ? l10n.discoverEmptyDetail
+              : l10n.searchEmptyDetail,
         ),
       );
     }
@@ -402,88 +423,96 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
       }
     }
 
-    return ListView(
-      controller: widget.scrollController,
-      // HTML `.view` padding: 16px sides, 122px bottom so the last
-      // card never slides under the floating bottom nav, plus the
-      // status-bar inset so the title clears the system bar.
-      padding: EdgeInsets.fromLTRB(
-        16,
-        16 + MediaQuery.paddingOf(context).top,
-        16,
-        122,
-      ),
-      children: <Widget>[
-        // Subhead: 24px title + hash (join) and plus (create) icon buttons.
-        Row(
-          children: <Widget>[
-            Expanded(
-              child: Text(
-                l10n.groups,
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  fontSize: 24,
-                  // Pinned to the ink token: in dark mode the title
-                  // must stay #E7F0EC on #0B1513 — never a dimmed or
-                  // seed-derived colour.
-                  color: isDark ? KhatwaColors.darkInk : KhatwaColors.lightInk,
+    return RefreshIndicator(
+      // The app's own emerald, never the framework's blue.
+      color: KhatwaTokens.of(context).pri,
+      onRefresh: _refresh,
+      child: ListView(
+        controller: widget.scrollController,
+        physics: const AlwaysScrollableScrollPhysics(),
+        // HTML `.view` padding: 16px sides, 122px bottom so the last
+        // card never slides under the floating bottom nav, plus the
+        // status-bar inset so the title clears the system bar.
+        padding: EdgeInsets.fromLTRB(
+          16,
+          16 + MediaQuery.paddingOf(context).top,
+          16,
+          122,
+        ),
+        children: <Widget>[
+          // Subhead: 24px title + hash (join) and plus (create) icon buttons.
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  l10n.groups,
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    fontSize: 24,
+                    // Pinned to the ink token: in dark mode the title
+                    // must stay #E7F0EC on #0B1513 — never a dimmed or
+                    // seed-derived colour.
+                    color: isDark
+                        ? KhatwaColors.darkInk
+                        : KhatwaColors.lightInk,
+                  ),
                 ),
               ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  _HeaderIconButton(
+                    key: const ValueKey<String>('joinByCode'),
+                    icon: LucideIcons.hash,
+                    tooltip: l10n.joinByCode,
+                    onPressed: _openJoinSheet,
+                  ),
+                  const SizedBox(width: 9),
+                  _HeaderIconButton(
+                    key: const ValueKey<String>('createGroup'),
+                    icon: LucideIcons.plus,
+                    tooltip: l10n.createGroup,
+                    onPressed: _openCreateGroup,
+                    filled: true,
+                  ),
+                ],
+              ),
+            ],
+          ),
+          // Search box (HTML .searchbox): 10px top, 16px bottom.
+          // Shared KhatwaSearchField — the icon + hint midline is
+          // built into that widget once (see its doc); do not build
+          // another TextField here.
+          Padding(
+            padding: const EdgeInsets.only(top: 10, bottom: 16),
+            child: KhatwaSearchField(
+              controller: _searchController,
+              hintText: l10n.searchPublicGroupsHint,
+              onChanged: (value) {
+                setState(() => _query = value.trim());
+              },
+              horizontalPadding: 18,
+              showClearButton: true,
             ),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                _HeaderIconButton(
-                  key: const ValueKey<String>('joinByCode'),
-                  icon: LucideIcons.hash,
-                  tooltip: l10n.joinByCode,
-                  onPressed: _openJoinSheet,
-                ),
-                const SizedBox(width: 9),
-                _HeaderIconButton(
-                  key: const ValueKey<String>('createGroup'),
-                  icon: LucideIcons.plus,
-                  tooltip: l10n.createGroup,
-                  onPressed: _openCreateGroup,
-                  filled: true,
-                ),
-              ],
-            ),
-          ],
-        ),
-        // Search box (HTML .searchbox): 10px top, 16px bottom.
-        // Shared KhatwaSearchField — the icon + hint midline is
-        // built into that widget once (see its doc); do not build
-        // another TextField here.
-        Padding(
-          padding: const EdgeInsets.only(top: 10, bottom: 16),
-          child: KhatwaSearchField(
-            controller: _searchController,
-            hintText: l10n.searchPublicGroupsHint,
-            onChanged: (value) {
-              setState(() => _query = value.trim());
+          ),
+          // Search results cross-fade (150ms) when the result count
+          // changes — the HTML re-renders instantly; this is the
+          // "almost identical but better" native touch.
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 150),
+            transitionBuilder: (child, animation) {
+              return FadeTransition(opacity: animation, child: child);
             },
-            horizontalPadding: 18,
-            showClearButton: true,
+            child: _body(
+              l10n: l10n,
+              visible: visible,
+              pendingIds: pendingIds,
+              ready: groups.hasValue,
+              failed: groups.hasError && !groups.hasValue,
+              muted: muted,
+            ),
           ),
-        ),
-        // Search results cross-fade (150ms) when the result count
-        // changes — the HTML re-renders instantly; this is the
-        // "almost identical but better" native touch.
-        AnimatedSwitcher(
-          duration: const Duration(milliseconds: 150),
-          transitionBuilder: (child, animation) {
-            return FadeTransition(opacity: animation, child: child);
-          },
-          child: _body(
-            l10n: l10n,
-            visible: visible,
-            pendingIds: pendingIds,
-            ready: groups.hasValue,
-            failed: groups.hasError && !groups.hasValue,
-            muted: muted,
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

@@ -34,9 +34,16 @@ class NotificationsScreen extends ConsumerStatefulWidget {
   /// `openSheet("#notifSheet")` (overlay + sheet sliding up).
   /// [showKhatwaSheet] owns the sizing (content-sized up to 86% of the screen,
   /// then scrolling inside), the grab handle, the padding and the entrance.
-  static Future<void> show(BuildContext context) {
+  ///
+  /// [onRefresh] is the pull-to-refresh the caller wires to the inbox provider;
+  /// a sheet without it scrolls exactly as before.
+  static Future<void> show(
+    BuildContext context, {
+    Future<void> Function()? onRefresh,
+  }) {
     return showKhatwaSheet<void>(
       context,
+      onRefresh: onRefresh,
       builder: (_) => const NotificationsScreen(),
     );
   }
@@ -248,7 +255,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen>
             child: Center(child: KhatwaSpinner(color: pri, size: 22)),
           )
         else if (items.isEmpty)
-          _EmptyState(ink: ink, muted: muted, pri: pri)
+          const _EmptyState()
         else
           ...List<Widget>.generate(items.length, (i) {
             final notif = items[i];
@@ -538,50 +545,19 @@ class _LoadFailed extends StatelessWidget {
   }
 }
 
-/// Empty state (HTML `.notif-empty`): bell icon, bold title,
-/// explanatory text.
+/// Empty state: a quiet illustration instead of a bare glyph, so an inbox
+/// with nothing in it reads as calm rather than broken.
 class _EmptyState extends StatelessWidget {
-  const _EmptyState({
-    required this.ink,
-    required this.muted,
-    required this.pri,
-  });
-
-  final Color ink;
-  final Color muted;
-  final Color pri;
+  const _EmptyState();
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(10, 26, 10, 14),
-      child: Column(
-        children: <Widget>[
-          Icon(LucideIcons.bell, size: 40, color: pri),
-          const SizedBox(height: 8),
-          Text(
-            l10n.noNotificationsTitle,
-            style: TextStyle(
-              fontSize: 15.5,
-              fontWeight: FontWeight.w700,
-              color: ink,
-              fontFamily: AppTheme.fontFamily,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            l10n.noNotificationsDetail,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 13.5,
-              height: 1.9,
-              color: muted,
-              fontFamily: AppTheme.fontFamily,
-            ),
-          ),
-        ],
-      ),
+    return KhatwaEmptyState(
+      compact: true,
+      illustration: 'assets/illustrations/notifications.svg',
+      title: l10n.noNotificationsTitle,
+      detail: l10n.noNotificationsDetail,
     );
   }
 }

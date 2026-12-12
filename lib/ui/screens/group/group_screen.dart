@@ -37,6 +37,7 @@ import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:khatwa/ui/widgets/wird_actions.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:share_plus/share_plus.dart';
 
 /// One clean sentence for a refused group action, shared by the handlers here.
 String _groupError(AppLocalizations l10n, GroupError error) => switch (error) {
@@ -851,23 +852,27 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
                     height: 54,
                     child: ElevatedButton.icon(
                       onPressed: () async {
-                        final text =
-                            '${l10n.shareInviteTitle(widget.group.name)}\n'
-                            '${l10n.inviteCode}: $_inviteCode\n'
-                            '${AppConstants.shareTextAr}';
-                        await Clipboard.setData(ClipboardData(text: text));
+                        // The native Android sheet — WhatsApp, Telegram,
+                        // anything installed — with the invitation itself. The
+                        // copy button above still copies the bare code; this is
+                        // the one that sends it to a friend.
+                        final text = AppConstants.shareInviteAr(
+                          groupName: widget.group.name,
+                          inviteCode: _inviteCode,
+                        );
                         if (sheetContext.mounted) {
                           Navigator.of(sheetContext).pop();
                         }
-                        if (mounted) {
-                          // HTML `#shareNative` fallback (no
-                          // navigator.share): copy + "تم النسخ" toast.
+                        try {
+                          await SharePlus.instance.share(
+                            ShareParams(text: text),
+                          );
+                        } on Object {
+                          if (!mounted) return;
                           KhatwaToast.show(
                             context,
-                            title: l10n.copied,
-                            detail: l10n.inviteMessageReadyDetail,
-                            type: ToastType.success,
-                            icon: LucideIcons.copy,
+                            title: l10n.errorGeneric,
+                            type: ToastType.error,
                           );
                         }
                       },

@@ -21,6 +21,24 @@ class AppConstants {
       'خطوة صغيرة.. تبني عادة عظيمة — وردك اليومي مع أصحابك\n'
       'حمّل التطبيق: $directDownloadUrl';
 
+  /// The invitation a member shares from the group sheet.
+  ///
+  /// One fixed message, off the l10n pipeline for the same reason as
+  /// [shareTextAr]: it is read by someone who does not have the app yet, so it
+  /// names the group, the code and where to get it — and it must read the same
+  /// whatever language the sharer's app is in.
+  static String shareInviteAr({
+    required String groupName,
+    required String inviteCode,
+  }) =>
+      'دعوة انضمام الى مجموعة: \n'
+      '*«$groupName»*\n'
+      'لقراءة وِرد يومي من القرآن\n'
+      'في تطبيق *خطوة*. \n'
+      'كود الدعوة: $inviteCode\n'
+      'لتحميل التطبيق:\n'
+      '> $directDownloadUrl';
+
   /// Contact rows shown on the About screen (the only contact info).
   static const String whatsappNumber = '+963 984 623 461';
   static const String whatsappUrl = 'https://wa.me/963984623461';

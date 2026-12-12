@@ -77,6 +77,9 @@ flutter:
     - .env
     - assets/icon/app_icon.png
     - assets/images/google_g.svg
+    # The empty-state art: monoline SVG, tinted to the theme's own emerald by
+    # KhatwaEmptyState, so one file reads in light and dark alike.
+    - assets/illustrations/
   # The one UI family of the approved design. Bundled (not fetched at runtime)
   # because the app is offline-first and must never wait on a font download.
   fonts:

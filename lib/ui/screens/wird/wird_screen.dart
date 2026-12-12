@@ -679,6 +679,43 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
         .push(KhatwaSubRoute<void>(builder: (_) => GroupScreen(group: group)));
   }
 
+  /// Pull-to-refresh: re-reads what the screen is made of, then stops.
+  ///
+  /// The list is network-first everywhere it matters, so invalidating is the
+  /// whole job — the spinner stays up until the fresh answers land. A failure
+  /// is left to the providers, which state themselves with «إعادة المحاولة»
+  /// rather than taking the screen down.
+  Future<void> _refresh() async {
+    ref
+      ..invalidate(myGroupsProvider)
+      ..invalidate(groupsTodayProvider)
+      ..invalidate(unreadNotificationsProvider);
+    final groupId = ref.read(currentGroupProvider).value?.id;
+    if (groupId != null) {
+      ref
+        ..invalidate(todayWirdProvider(groupId))
+        ..invalidate(groupDayProvider(groupId))
+        ..invalidate(weekSummaryProvider(groupId))
+        ..invalidate(groupBidsProvider(groupId))
+        ..invalidate(myFreezeProvider);
+    }
+    try {
+      await Future.wait<Object?>(<Future<Object?>>[
+        ref.read(myGroupsProvider.future),
+        ref.read(groupsTodayProvider.future),
+        ref.read(unreadNotificationsProvider.future),
+        if (groupId != null) ...<Future<Object?>>[
+          ref.read(todayWirdProvider(groupId).future),
+          ref.read(groupDayProvider(groupId).future),
+          ref.read(weekSummaryProvider(groupId).future),
+          ref.read(myFreezeProvider.future),
+        ],
+      ]);
+    } on Object {
+      // The screen already shows the provider's own error state.
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -768,163 +805,97 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
 
     return Stack(
       children: <Widget>[
-        ListView(
-          key: const ValueKey<String>('today'),
-          controller: widget.scrollController,
-          // HTML .view padding: 14px top, 16px sides, 122px bottom
-          // (room for the floating nav bar), plus the status-bar inset
-          // so the header never sits under the system bar.
-          padding: EdgeInsets.fromLTRB(
-            16,
-            14 + MediaQuery.paddingOf(context).top,
-            16,
-            122,
-          ),
-          children: <Widget>[
-            // .apphead padding-top 9px.
-            Padding(
-              padding: const EdgeInsets.only(top: 9),
-              // The bell's badge is the server's unread count, re-read whenever
-              // the notifications sheet marks something read.
-              child: KhatwaTopBar(
-                unreadCount: ref.watch(unreadNotificationsProvider).value ?? 0,
-                greeting: l10n.greeting,
-                userName: myName,
-                avatarUrl: myAvatar,
-                onAvatarTap: widget.onOpenProfile,
-                onBellTap: widget.onOpenNotifications,
-              ),
+        RefreshIndicator(
+          // The design's own emerald, so the spinner is the app's, not the
+          // framework's blue.
+          color: KhatwaTokens.of(context).pri,
+          onRefresh: _refresh,
+          child: ListView(
+            key: const ValueKey<String>('today'),
+            controller: widget.scrollController,
+            // A short day still pulls: without this the gesture would be
+            // refused whenever the content fits the screen.
+            physics: const AlwaysScrollableScrollPhysics(),
+            // HTML .view padding: 14px top, 16px sides, 122px bottom
+            // (room for the floating nav bar), plus the status-bar inset
+            // so the header never sits under the system bar.
+            padding: EdgeInsets.fromLTRB(
+              16,
+              14 + MediaQuery.paddingOf(context).top,
+              16,
+              122,
             ),
-            const SizedBox(height: 9),
-            if (!groupsKnown)
-              // Nothing at all for the first 300 ms, then the skeleton: a
-              // quick read shows no loading UI, and a failed one says so with
-              // a Retry instead of leaving the page blank.
-              KhatwaLoadingPlaceholder(
-                failed: groupsAsync.hasError && !groupsAsync.hasValue,
-                skeleton: const _TodaySkeleton(),
-                onRetry: () => ref.invalidate(myGroupsProvider),
-              )
-            else if (_groups.isEmpty)
-              // The shared empty state, rendered inside the shell so
-              // the bottom nav stays visible — never a bare card.
-              // Centred vertically in the middle of the screen:
-              // the box fills the viewport between the top bar
-              // (ListView top padding 14 + top padding 9 + 48px
-              // bar + 9px gap = 80px) and the floating bottom
-              // nav (~100px), so the card's centre lands on the
-              // screen's middle.
-              SizedBox(
-                height: MediaQuery.sizeOf(context).height - 180,
-                child: Center(
-                  child: NoGroupEmptyState(
-                    onCreate: () {
-                      Navigator.of(context).push(
-                        KhatwaSubRoute<void>(
-                          builder: (_) => CreateGroupScreen(
-                            // DOUBLE-POP FIX: CreateGroupScreen
-                            // already pops itself after onCreated
-                            // (create_group_screen.dart `_create`
-                            // calls onCreated then maybePop), so
-                            // this callback must NOT pop again —
-                            // the old pop() here popped the Today
-                            // screen underneath. The group is
-                            // created on the server first, then
-                            // opened once the create route has
-                            // popped itself.
-                            onCreated: (group) {
-                              // CreateGroupScreen owns the server create —
-                              // its button waits for the answer — so open the
-                              // new group on the next frame, after the create
-                              // route has popped itself.
-                              Future<void>.delayed(Duration.zero, () {
-                                if (mounted) _openGroup(group);
-                              });
-                            },
-                          ),
-                        ),
-                      );
-                    },
-                    onJoin: _openJoinSheet,
-                    onDiscover: () {
-                      // Switch to the Groups tab so the bottom nav stays
-                      // visible; fall back to a pushed route only when no
-                      // shell callback was given.
-                      if (widget.onSwitchToGroups != null) {
-                        widget.onSwitchToGroups!();
-                      } else {
+            children: <Widget>[
+              // .apphead padding-top 9px.
+              Padding(
+                padding: const EdgeInsets.only(top: 9),
+                // The bell's badge is the server's unread count, re-read
+                // whenever the notifications sheet marks something read.
+                child: KhatwaTopBar(
+                  unreadCount:
+                      ref.watch(unreadNotificationsProvider).value ?? 0,
+                  greeting: l10n.greeting,
+                  userName: myName,
+                  avatarUrl: myAvatar,
+                  onAvatarTap: widget.onOpenProfile,
+                  onBellTap: widget.onOpenNotifications,
+                ),
+              ),
+              const SizedBox(height: 9),
+              if (!groupsKnown)
+                // Nothing at all for the first 300 ms, then the skeleton: a
+                // quick read shows no loading UI, and a failed one says so with
+                // a Retry instead of leaving the page blank.
+                KhatwaLoadingPlaceholder(
+                  failed: groupsAsync.hasError && !groupsAsync.hasValue,
+                  skeleton: const _TodaySkeleton(),
+                  onRetry: () => ref.invalidate(myGroupsProvider),
+                )
+              else if (_groups.isEmpty)
+                // The shared empty state, rendered inside the shell so
+                // the bottom nav stays visible — never a bare card.
+                // Centred vertically in the middle of the screen:
+                // the box fills the viewport between the top bar
+                // (ListView top padding 14 + top padding 9 + 48px
+                // bar + 9px gap = 80px) and the floating bottom
+                // nav (~100px), so the card's centre lands on the
+                // screen's middle.
+                SizedBox(
+                  height: MediaQuery.sizeOf(context).height - 180,
+                  child: Center(
+                    child: NoGroupEmptyState(
+                      onCreate: () {
                         Navigator.of(context).push(
                           KhatwaSubRoute<void>(
-                            builder: (_) => GroupsScreen(
-                              scrollController: ScrollController(),
+                            builder: (_) => CreateGroupScreen(
+                              // DOUBLE-POP FIX: CreateGroupScreen
+                              // already pops itself after onCreated
+                              // (create_group_screen.dart `_create`
+                              // calls onCreated then maybePop), so
+                              // this callback must NOT pop again —
+                              // the old pop() here popped the Today
+                              // screen underneath. The group is
+                              // created on the server first, then
+                              // opened once the create route has
+                              // popped itself.
+                              onCreated: (group) {
+                                // CreateGroupScreen owns the server create —
+                                // its button waits for the answer — so open the
+                                // new group on the next frame, after the create
+                                // route has popped itself.
+                                Future<void>.delayed(Duration.zero, () {
+                                  if (mounted) _openGroup(group);
+                                });
+                              },
                             ),
                           ),
                         );
-                      }
-                    },
-                  ),
-                ),
-              )
-            else if (display != null) ...<Widget>[
-              _WirdCard(
-                today: display,
-                finished: display.finished,
-                undoing: _undoing,
-                finishKey: _finishKey,
-                onGroupTap: _openGroupChooser,
-                onFreezeTap: _openFreezeSheet,
-                onFinish: _finishWird,
-                onUndo: _undoFinish,
-                onReadNow: () {
-                  unawaited(
-                    openMushafReader(
-                      context,
-                      initialPage: display.fromPage,
-                      wirdPages: <int>[
-                        for (
-                          var page = display.fromPage;
-                          page <= display.endPage;
-                          page++
-                        )
-                          page,
-                      ],
-                      onFinishWird: _finishWird,
-                    ),
-                  );
-                },
-                onBid: _openBidSheet,
-                onFinishBid: _finishBid,
-                finishingBid: _finishingBid,
-              ),
-              const SizedBox(height: 8),
-              _StatsRow(
-                today: display,
-                onNotFinishedTap: _openNotFinishedSheet,
-              ),
-              const SizedBox(height: 8),
-              _WeekCard(today: display),
-              const SizedBox(height: 9),
-              SizedBox(
-                height: 44,
-                child: Row(
-                  children: <Widget>[
-                    Text(
-                      l10n.myGroups,
-                      style: const TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w700,
-                        fontFamily: AppTheme.fontFamily,
-                      ),
-                    ),
-                    const Spacer(),
-                    TextButton(
-                      onPressed: () {
-                        // "عرض الكل" switches to the Groups TAB
-                        // (bottom nav stays visible) — it must not
-                        // push a Groups sub-route that covers the
-                        // nav. The shell wires onSwitchToGroups to
-                        // its tab switch; the pushed route is only
-                        // a fallback when there is no shell.
+                      },
+                      onJoin: _openJoinSheet,
+                      onDiscover: () {
+                        // Switch to the Groups tab so the bottom nav stays
+                        // visible; fall back to a pushed route only when no
+                        // shell callback was given.
                         if (widget.onSwitchToGroups != null) {
                           widget.onSwitchToGroups!();
                         } else {
@@ -937,34 +908,110 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
                           );
                         }
                       },
-                      style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 4,
-                          vertical: 8,
-                        ),
-                        minimumSize: const Size(0, 44),
+                    ),
+                  ),
+                )
+              else if (display != null) ...<Widget>[
+                _WirdCard(
+                  today: display,
+                  finished: display.finished,
+                  undoing: _undoing,
+                  finishKey: _finishKey,
+                  onGroupTap: _openGroupChooser,
+                  onFreezeTap: _openFreezeSheet,
+                  onFinish: _finishWird,
+                  onUndo: _undoFinish,
+                  onReadNow: () {
+                    unawaited(
+                      openMushafReader(
+                        context,
+                        initialPage: display.fromPage,
+                        wirdPages: <int>[
+                          for (
+                            var page = display.fromPage;
+                            page <= display.endPage;
+                            page++
+                          )
+                            page,
+                        ],
+                        onFinishWird: _finishWird,
                       ),
-                      child: Text(
-                        l10n.showAll,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          // Dark theme: the light emerald, like the
-                          // HTML `--pri` in dark mode.
-                          color: isDark
-                              ? KhatwaColors.emeraldDark
-                              : KhatwaColors.emerald,
+                    );
+                  },
+                  onBid: _openBidSheet,
+                  onFinishBid: _finishBid,
+                  finishingBid: _finishingBid,
+                ),
+                const SizedBox(height: 8),
+                _StatsRow(
+                  today: display,
+                  onNotFinishedTap: _openNotFinishedSheet,
+                ),
+                const SizedBox(height: 8),
+                _WeekCard(today: display),
+                const SizedBox(height: 9),
+                SizedBox(
+                  height: 44,
+                  child: Row(
+                    children: <Widget>[
+                      Text(
+                        l10n.myGroups,
+                        style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
                           fontFamily: AppTheme.fontFamily,
                         ),
                       ),
-                    ),
-                  ],
+                      const Spacer(),
+                      TextButton(
+                        onPressed: () {
+                          // "عرض الكل" switches to the Groups TAB
+                          // (bottom nav stays visible) — it must not
+                          // push a Groups sub-route that covers the
+                          // nav. The shell wires onSwitchToGroups to
+                          // its tab switch; the pushed route is only
+                          // a fallback when there is no shell.
+                          if (widget.onSwitchToGroups != null) {
+                            widget.onSwitchToGroups!();
+                          } else {
+                            Navigator.of(context).push(
+                              KhatwaSubRoute<void>(
+                                builder: (_) => GroupsScreen(
+                                  scrollController: ScrollController(),
+                                ),
+                              ),
+                            );
+                          }
+                        },
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 8,
+                          ),
+                          minimumSize: const Size(0, 44),
+                        ),
+                        child: Text(
+                          l10n.showAll,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            // Dark theme: the light emerald, like the
+                            // HTML `--pri` in dark mode.
+                            color: isDark
+                                ? KhatwaColors.emeraldDark
+                                : KhatwaColors.emerald,
+                            fontFamily: AppTheme.fontFamily,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 7),
-              _GroupsCard(groups: _groups, onTap: _openGroup),
+                const SizedBox(height: 7),
+                _GroupsCard(groups: _groups, onTap: _openGroup),
+              ],
             ],
-          ],
+          ),
         ),
         if (_showFx)
           _FinishFx(

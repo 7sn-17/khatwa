@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <!-- Discovery: a compass over a circle of far-off groups. -->
+  <circle cx="60" cy="60" r="34" stroke="#000" stroke-width="3.4" opacity="0.45"/>
+  <circle cx="60" cy="60" r="24" stroke="#000" stroke-width="3" opacity="0.28"/>
+  <path d="M74 46 66 66 46 74 54 54z" stroke="#000" stroke-width="4" stroke-linejoin="round" opacity="0.95"/>
+  <circle cx="60" cy="60" r="3" fill="#000" opacity="0.95"/>
+  <path d="M96 34l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#000" opacity="0.6"/>
+  <path d="M22 88l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#000" opacity="0.45"/>
+</svg>

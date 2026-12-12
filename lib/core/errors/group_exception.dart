@@ -51,6 +51,9 @@ enum GroupError {
   /// The number of pages per day is out of range.
   invalidPages,
 
+  /// The page the wird starts from is outside the mushaf (1..604).
+  invalidStartPage,
+
   /// The admin asked for more than the 10 members they may set themselves.
   /// Above that the server requires a member-limit request instead.
   limitRequiresRequest,

@@ -121,12 +121,16 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
   /// offers a remove that would silently do nothing.
   late String? _pictureUrl = widget.group.pictureUrl;
   late int _pages = widget.group.pagesPerDay;
-  late int _fromPage = math.max(1, widget.group.currentPage);
+  late int _fromPage = _startPageOf(widget.group.currentPage);
+
+  /// The start page the server had when the overview was applied, so the save
+  /// sends the pointer only when the admin actually moved it.
+  int? _seededStart;
+
   bool _biddingOn = true;
   bool _encourageOn = true;
   bool _freezeOn = true;
   bool _rankVisible = true;
-  bool _inviteOn = true;
   late GroupPrivacy _privacy = widget.group.privacy;
   int _maxMembers = kMinMembers;
 
@@ -165,6 +169,15 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
 
   /// Rows whose action is in flight, so a control cannot be pressed twice.
   final Set<String> _busyIds = <String>{};
+
+  /// The page the current wird starts from.
+  ///
+  /// `current_group_page` is the last page already handed out, so the day's
+  /// first page is the next one. A group that has not distributed yet is at 0 —
+  /// the mushaf starts at 1 — and a finished khatmah clamps to the last page
+  /// rather than claiming a page 605.
+  static int _startPageOf(int currentGroupPage) =>
+      (currentGroupPage + 1).clamp(1, 604);
 
   static (Color, Color) _coverForGroup(UiGroup group) {
     for (final cover in GroupLook.covers) {
@@ -354,6 +367,12 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
     // is not in the palette (a group whose gradient came from elsewhere) is
     // left unchanged rather than sent as a bad index.
     final coverIndex = GroupLook.covers.indexOf(_cover);
+    // The wird fields decide what the group reads, and today's range follows
+    // them in the same server call (the pointer only moves when it changed).
+    final wirdChanged =
+        _pages != widget.group.pagesPerDay ||
+        (_seededStart != null && _fromPage != _seededStart);
+    var appliedToday = false;
     try {
       await ref
           .read(groupRepositoryProvider)
@@ -366,7 +385,19 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
             iconName: _iconName,
             cover: coverIndex >= 0 ? coverIndex : null,
             pictureUrl: _pictureUrl,
+            startPage: _seededStart != null && _fromPage != _seededStart
+                ? _fromPage
+                : null,
           );
+      if (wirdChanged) {
+        // The server says whether today still had an open row. The screen does
+        // not guess it: it is a fact about every member's day, not the admin's.
+        final effect = await ref
+            .read(groupRepositoryProvider)
+            .groupWirdEffect(widget.group.id);
+        appliedToday = effect.appliedToday;
+        _seededStart = effect.startPage;
+      }
     } on GroupException catch (error) {
       if (!mounted) return;
       setState(() => _saving = false);
@@ -398,7 +429,11 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
     _showFx(
       icon: LucideIcons.check,
       title: l10n.adminTitleTmHfzAadadatAlmjmwaa,
-      sub: l10n.adminSubSfhatYwmya(name, _pages, privacyLabel),
+      sub: wirdChanged
+          ? (appliedToday
+                ? l10n.adminWirdAppliedToday
+                : l10n.adminWirdFromTomorrow)
+          : l10n.adminSubSfhatYwmya(name, _pages, privacyLabel),
       tone: _FxTone.ok,
       onDone: () {
         if (mounted) Navigator.of(context).maybePop();
@@ -412,6 +447,7 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
         GroupError.notAdmin => l10n.adminErrorNotAdmin,
         GroupError.invalidName => l10n.adminErrorNameInvalid,
         GroupError.invalidPages => l10n.adminErrorPages,
+        GroupError.invalidStartPage => l10n.adminErrorStartPage,
         GroupError.limitRequiresRequest => l10n.adminErrorLimitNeedsRequest,
         GroupError.invalidLimit => l10n.adminErrorLimitRange,
         GroupError.reasonRequired => l10n.adminErrorReasonRequired,
@@ -1330,7 +1366,8 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
         setState(() {
           _nameController.text = overview.name;
           _pages = overview.pagesPerDay;
-          _fromPage = math.max(1, overview.currentGroupPage);
+          _fromPage = _startPageOf(overview.currentGroupPage);
+          _seededStart = _fromPage;
           _maxMembers = overview.maxMembers;
           _encourageOn = overview.encourageOn;
           _biddingOn = overview.biddingOn;
@@ -2026,44 +2063,41 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
           hint: l10n.adminHintKwdAldawaAlhalyTjdydh,
           child: Column(
             children: <Widget>[
-              Opacity(
-                opacity: _inviteOn ? 1 : 0.45,
-                child: CustomPaint(
-                  foregroundPainter: const _DashedBorderPainter(
-                    color: Color(0xFFE7C26E),
-                    strokeWidth: 1.5,
-                    radius: 16,
+              CustomPaint(
+                foregroundPainter: const _DashedBorderPainter(
+                  color: Color(0xFFE7C26E),
+                  strokeWidth: 1.5,
+                  radius: 16,
+                ),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 15,
+                    vertical: 13,
                   ),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 15,
-                      vertical: 13,
-                    ),
-                    decoration: BoxDecoration(
-                      color: _bg,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Row(
-                      children: <Widget>[
-                        Expanded(
-                          child: Text(
-                            _inviteCode,
-                            textAlign: TextAlign.center,
-                            textDirection: TextDirection.ltr,
-                            style: TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 2.5,
-                              color: _ink,
-                              fontFamily: AppTheme.fontFamily,
-                              fontFeatures: const <ui.FontFeature>[
-                                ui.FontFeature.tabularFigures(),
-                              ],
-                            ),
+                  decoration: BoxDecoration(
+                    color: _bg,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: Text(
+                          _inviteCode,
+                          textAlign: TextAlign.center,
+                          textDirection: TextDirection.ltr,
+                          style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 2.5,
+                            color: _ink,
+                            fontFamily: AppTheme.fontFamily,
+                            fontFeatures: const <ui.FontFeature>[
+                              ui.FontFeature.tabularFigures(),
+                            ],
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -2074,8 +2108,7 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
                     child: _GsSoftButton(
                       label: l10n.copyCode,
                       icon: LucideIcons.copy,
-                      enabled: _inviteOn,
-                      onPressed: _inviteOn ? _copyCode : null,
+                      onPressed: _copyCode,
                     ),
                   ),
                   // Member mode (HTML `data-admin-only`): the
@@ -2093,17 +2126,6 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
                 ],
               ),
               const SizedBox(height: 6),
-              _MaybeReadOnly(
-                readOnly: _readOnly,
-                child: _GsToggleRow(
-                  icon: LucideIcons.hash,
-                  title: l10n.adminTitleAlandmamBalkwd,
-                  sub: l10n.adminSubAyqafhYmnaAyAndmam,
-                  value: _inviteOn,
-                  onChanged: (value) => setState(() => _inviteOn = value),
-                  last: true,
-                ),
-              ),
             ],
           ),
         ),
@@ -2220,6 +2242,29 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
                   onPlus: _fromPage < 604
                       ? () => setState(() => _fromPage++)
                       : null,
+                ),
+                const SizedBox(height: 10),
+                // Where the save lands, said before it is pressed: the two
+                // steppers above are a real write to the group's pointer and to
+                // today's pending assignment, and a day that is already read is
+                // history — so the change starts with the next one.
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Icon(LucideIcons.info, size: 15, color: _muted),
+                    const SizedBox(width: 7),
+                    Expanded(
+                      child: Text(
+                        l10n.adminWirdTimingHint,
+                        style: TextStyle(
+                          fontSize: 12,
+                          height: 1.7,
+                          color: _muted,
+                          fontFamily: AppTheme.fontFamily,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),

@@ -6,6 +6,7 @@ import 'package:khatwa/features/mushaf/presentation/mushaf_names.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/mushaf_reader_provider.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
+import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/design/lu_icons.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:material_ui/material_ui.dart';
@@ -73,19 +74,11 @@ class _BookmarksSheet extends ConsumerWidget {
               ),
               const SizedBox(height: 12),
               if (pages.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 26),
-                  child: Column(
-                    children: <Widget>[
-                      Icon(Lu.bookmark, size: 30, color: tokens.muted),
-                      const SizedBox(height: 10),
-                      Text(
-                        l10n.bookmarksEmpty,
-                        textAlign: TextAlign.center,
-                        style: KhatwaText.body(tokens.muted),
-                      ),
-                    ],
-                  ),
+                KhatwaEmptyState(
+                  compact: true,
+                  illustration: 'assets/illustrations/bookmarks.svg',
+                  title: l10n.bookmarksEmptyTitle,
+                  detail: l10n.bookmarksEmpty,
                 )
               else
                 Flexible(

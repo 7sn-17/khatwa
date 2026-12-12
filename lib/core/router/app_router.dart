@@ -10,6 +10,7 @@ import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
 import 'package:khatwa/logic/providers/open_today_provider.dart';
+import 'package:khatwa/logic/providers/notifications_provider.dart';
 import 'package:khatwa/logic/providers/selected_group_provider.dart';
 import 'package:khatwa/ui/screens/groups/groups_screen.dart';
 import 'package:khatwa/ui/screens/login/login_screen.dart';
@@ -463,6 +464,16 @@ class _AppShellState extends ConsumerState<AppShell> {
   void _openNotifications(BuildContext context) {
     // HTML: the bell opens the notifications bottom sheet
     // (openSheet("#notifSheet")), it does not navigate to a screen.
-    unawaited(NotificationsScreen.show(context));
+    unawaited(
+      NotificationsScreen.show(
+        context,
+        // Pulling the inbox re-reads it: the sheet is auto-dispose, so this is
+        // the same read a reopen makes — one small call, never a poll.
+        onRefresh: () async {
+          ref.invalidate(myNotificationsProvider);
+          await ref.read(myNotificationsProvider.future);
+        },
+      ),
+    );
   }
 }

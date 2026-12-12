@@ -1,3 +1,4 @@
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/ui/models/group_look.dart';
 import 'package:khatwa/ui/models/ui_models.dart';
@@ -339,22 +340,45 @@ class SectionTitle extends StatelessWidget {
   }
 }
 
-/// Calm empty state (e.g. a user in no group yet).
+/// The app's one empty state: an illustration, a title, a sentence, and the
+/// action that ends the emptiness.
+///
+/// Every list that can be empty uses this — a bare line of small text is what
+/// the screens used to show, and it reads like a failure instead of a fresh
+/// start. The art is monoline SVG tinted to the theme's own emerald
+/// ([KhatwaColors.emerald] / [KhatwaColors.emeraldDark]), so one file is
+/// correct in light and dark and **no** second dark-mode asset is needed.
+///
+/// [icon] is still supported for the handful of places that have no drawing
+/// (the ranking's "no data yet"): same layout, a glyph in the same soft disc.
 class KhatwaEmptyState extends StatelessWidget {
   const KhatwaEmptyState({
     super.key,
-    required this.icon,
     required this.title,
     required this.detail,
+    this.icon,
+    this.illustration,
     this.actionLabel,
     this.onAction,
-  });
+    this.compact = false,
+  }) : assert(
+         icon != null || illustration != null,
+         'an empty state needs a drawing or a glyph',
+       );
 
-  final IconData icon;
+  /// A glyph, when there is no illustration.
+  final IconData? icon;
+
+  /// An asset under `assets/illustrations/` (drawn with `flutter_svg`).
+  final String? illustration;
+
   final String title;
   final String detail;
   final String? actionLabel;
   final VoidCallback? onAction;
+
+  /// Tighter vertical rhythm, for an empty state inside a card or a sheet.
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -362,26 +386,57 @@ class KhatwaEmptyState extends StatelessWidget {
     // (#0E5A4F at 12%) and icon were nearly invisible on dark.
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final accent = isDark ? KhatwaColors.emeraldDark : KhatwaColors.emerald;
+    final art = compact ? 104.0 : 132.0;
     return Padding(
-      padding: const EdgeInsets.all(24),
+      padding: EdgeInsets.symmetric(
+        horizontal: 24,
+        vertical: compact ? 18 : 24,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          CircleAvatar(
-            radius: 36,
-            backgroundColor: accent.withValues(alpha: isDark ? 0.16 : 0.12),
-            child: Icon(icon, size: 32, color: accent),
+          if (illustration != null)
+            // The art is tinted, not recoloured by a second asset: `srcIn`
+            // keeps every internal opacity of the drawing and takes the theme's
+            // emerald for the ink.
+            SvgPicture.asset(
+              illustration!,
+              width: art,
+              height: art,
+              colorFilter: ColorFilter.mode(accent, BlendMode.srcIn),
+              excludeFromSemantics: true,
+            )
+          else
+            CircleAvatar(
+              radius: compact ? 30 : 36,
+              backgroundColor: accent.withValues(alpha: isDark ? 0.16 : 0.12),
+              child: Icon(icon, size: compact ? 26 : 32, color: accent),
+            ),
+          SizedBox(height: compact ? 12 : 16),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: compact ? 15 : 17,
+              fontWeight: FontWeight.w700,
+              height: 1.4,
+              color: isDark ? KhatwaColors.darkInk : KhatwaColors.lightInk,
+              fontFamily: AppTheme.fontFamily,
+            ),
           ),
-          const SizedBox(height: 16),
-          Text(title, style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 6),
           Text(
             detail,
             textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodySmall,
+            style: TextStyle(
+              fontSize: compact ? 12.5 : 13.5,
+              height: 1.85,
+              color: isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted,
+              fontFamily: AppTheme.fontFamily,
+            ),
           ),
           if (actionLabel != null) ...<Widget>[
-            const SizedBox(height: 16),
+            SizedBox(height: compact ? 14 : 18),
             KhatwaGoldButton(label: actionLabel!, onPressed: onAction),
           ],
         ],

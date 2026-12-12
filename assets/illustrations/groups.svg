@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <!-- Three members of one group, and the member who joins: monoline, tinted
+       by the app to the theme's own emerald (see KhatwaEmptyState). -->
+  <circle cx="44" cy="44" r="15" stroke="#000" stroke-width="4" opacity="0.9"/>
+  <path d="M20 84c0-13.3 10.7-24 24-24s24 10.7 24 24" stroke="#000" stroke-width="4" stroke-linecap="round" opacity="0.9"/>
+  <circle cx="80" cy="38" r="11" stroke="#000" stroke-width="3.4" opacity="0.55"/>
+  <path d="M64 72c2.6-8 10-13 16-13 9.4 0 17 7.6 17 17v8" stroke="#000" stroke-width="3.4" stroke-linecap="round" opacity="0.55"/>
+  <circle cx="93" cy="88" r="15" stroke="#000" stroke-width="3.6" opacity="0.95"/>
+  <path d="M93 81v14M86 88h14" stroke="#000" stroke-width="3.6" stroke-linecap="round"/>
+</svg>

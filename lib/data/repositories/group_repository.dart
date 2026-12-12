@@ -7,6 +7,7 @@ import 'package:khatwa/data/models/admin_member.dart';
 import 'package:khatwa/data/models/admin_overview.dart';
 import 'package:khatwa/data/models/admin_requests.dart';
 import 'package:khatwa/data/models/group.dart';
+import 'package:khatwa/data/models/group_wird_effect.dart';
 import 'package:khatwa/data/models/group_event.dart';
 import 'package:khatwa/data/models/group_member_day.dart';
 import 'package:khatwa/data/models/group_today_counts.dart';
@@ -382,6 +383,7 @@ class GroupRepository {
     String? iconName,
     int? cover,
     String? pictureUrl,
+    int? startPage,
   }) async {
     final params = <String, Object?>{
       'p_group': groupId,
@@ -399,8 +401,27 @@ class GroupRepository {
     if (iconName != null) params['p_icon_name'] = iconName;
     if (cover != null) params['p_cover'] = cover;
     if (pictureUrl != null) params['p_picture_url'] = pictureUrl;
+    // The page today's wird starts from. Sent only when the admin chose it, so
+    // an unrelated save cannot move the group's pointer.
+    if (startPage != null) params['p_start_page'] = startPage;
     final data = await _rpc('update_group', params);
     return _asGroup(data);
+  }
+
+  /// Whether today still had a pending row when the wird settings were saved,
+  /// and the page the next wird starts from.
+  ///
+  /// The server answers this because the screen must not guess: a member who
+  /// finished at dawn and one who has not opened the app both exist in the same
+  /// group, and only the database knows which day's rows are still open.
+  Future<GroupWirdEffect> groupWirdEffect(String groupId) async {
+    final data = await _rpc('group_wird_effect', <String, Object?>{
+      'p_group': groupId,
+    });
+    final row = data is List ? (data.isEmpty ? null : data.first) : data;
+    return GroupWirdEffect.fromJson(
+      row is Map<String, dynamic> ? row : const <String, dynamic>{},
+    );
   }
 
   /// Asks the app admin for more than the ten members the admin may set.
@@ -558,6 +579,9 @@ class GroupRepository {
     if (message.contains('invalid_code')) return GroupError.invalidCode;
     if (message.contains('invalid_name')) return GroupError.invalidName;
     if (message.contains('invalid_pages')) return GroupError.invalidPages;
+    if (message.contains('invalid_start_page')) {
+      return GroupError.invalidStartPage;
+    }
     // Before `not_admin`: `target_not_admin` contains it.
     if (message.contains('target_not_admin')) {
       return GroupError.targetNotAdmin;

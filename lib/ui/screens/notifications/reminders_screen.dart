@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:android_intent_plus/android_intent.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:khatwa/core/constants/app_constants.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
@@ -180,16 +181,32 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
     setState(() => _exactAllowed = allowed);
   }
 
-  /// Opens the system's battery-optimisation screen. If the intent cannot be
-  /// launched, the row says so in one clean sentence rather than looking
-  /// wired while doing nothing.
+  /// Asks Android — in **one tap** — to let this app run unrestricted.
+  ///
+  /// `ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` is the system's own dialog
+  /// for this app; it is shown only to an app that declares
+  /// `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` in its manifest (the release build
+  /// adds it, see `tool/patch_android_release.py`). When the system refuses —
+  /// an older build, or a ROM that ignores it — the battery-settings list is
+  /// the honest fallback, and if even that cannot open, the row says so in one
+  /// clean sentence instead of looking wired while doing nothing.
   Future<void> _openBatterySettings() async {
     setState(() => _error = null);
-    const intent = AndroidIntent(
+    final direct = AndroidIntent(
+      action: 'android.settings.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS',
+      data: 'package:${AppConstants.packageName}',
+    );
+    try {
+      await direct.launch();
+      return;
+    } on Object {
+      // Fall through to the list: never a dead tap.
+    }
+    const list = AndroidIntent(
       action: 'android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS',
     );
     try {
-      await intent.launch();
+      await list.launch();
     } on Object {
       if (!mounted) return;
       setState(() => _error = l10n.remindersBatteryOpenFailed);
@@ -354,6 +371,10 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
           icon: Lu.clock,
           title: l10n.remindersBatteryTitle,
           body: l10n.remindersBatterySubtitle,
+          // One tap asks the system directly; the card itself stays tappable
+          // for anyone who taps the sentence instead of the button.
+          actionLabel: l10n.remindersBatteryAllow,
+          onAction: () => unawaited(_openBatterySettings()),
           onTap: () => unawaited(_openBatterySettings()),
           onDismiss: () => unawaited(_dismissBattery()),
         ),
@@ -529,27 +550,19 @@ class _NoteCard extends StatelessWidget {
   }
 }
 
-/// Empty state: the member is in no group yet.
+/// Empty state: the member is in no group yet — the groups drawing says what
+/// is missing, and the sentence says what to do about it.
 class _EmptyState extends StatelessWidget {
   const _EmptyState();
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final t = KhatwaTokens.of(context);
-    return Padding(
-      padding: EdgeInsetsDirectional.only(top: 60.h),
-      child: Column(
-        children: <Widget>[
-          Icon(Lu.users, size: 40.w, color: t.pri),
-          SizedBox(height: 10.h),
-          Text(
-            l10n.remindersEmpty,
-            textAlign: TextAlign.center,
-            style: KhatwaText.body(t.muted),
-          ),
-        ],
-      ),
+    return KhatwaEmptyState(
+      compact: true,
+      illustration: 'assets/illustrations/groups.svg',
+      title: l10n.remindersEmptyTitle,
+      detail: l10n.remindersEmpty,
     );
   }
 }

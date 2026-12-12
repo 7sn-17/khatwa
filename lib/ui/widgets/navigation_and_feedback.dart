@@ -1169,6 +1169,7 @@ Future<T?> showKhatwaSheet<T>(
   BuildContext context, {
   required WidgetBuilder builder,
   bool isDismissible = true,
+  Future<void> Function()? onRefresh,
 }) {
   final isDark = Theme.of(context).brightness == Brightness.dark;
   return showKhatwaModalBottomSheet<T>(
@@ -1192,7 +1193,8 @@ Future<T?> showKhatwaSheet<T>(
       curve: kKhatwaSheetCurve,
       reverseCurve: kKhatwaSheetCurve,
     ),
-    builder: (sheetContext) => _KhatwaSheetBody(child: builder(sheetContext)),
+    builder: (sheetContext) =>
+        _KhatwaSheetBody(child: builder(sheetContext), onRefresh: onRefresh),
   );
 }
 
@@ -1201,16 +1203,23 @@ Future<T?> showKhatwaSheet<T>(
 /// sheet grows with its content, then scrolls inside), the HTML
 /// sheet padding, the grab handle, and the keyboard lift.
 class _KhatwaSheetBody extends StatelessWidget {
-  const _KhatwaSheetBody({required this.child});
+  const _KhatwaSheetBody({required this.child, this.onRefresh});
 
   final Widget child;
+
+  /// When the sheet's content is a live list, pulling it re-reads that list.
+  /// A sheet without it behaves exactly as before (a plain scroll view).
+  final Future<void> Function()? onRefresh;
 
   @override
   Widget build(BuildContext context) {
     // 0 while the keyboard is closed; the keyboard height while
     // it is open (join-by-code / go-to / report sheets).
     final keyboard = MediaQuery.of(context).viewInsets.bottom;
-    return SingleChildScrollView(
+    final scroll = SingleChildScrollView(
+      // A short sheet must still pull past its content, or the gesture would
+      // be refused exactly when the inbox is empty.
+      physics: onRefresh == null ? null : const AlwaysScrollableScrollPhysics(),
       child: Padding(
         // HTML `.sheet` padding: 12px 20px 22px.
         padding: EdgeInsets.fromLTRB(20, 12, 20, 22 + keyboard),
@@ -1220,6 +1229,13 @@ class _KhatwaSheetBody extends StatelessWidget {
           children: <Widget>[const KhatwaSheetGrabHandle(), child],
         ),
       ),
+    );
+    final refresh = onRefresh;
+    if (refresh == null) return scroll;
+    return RefreshIndicator(
+      color: KhatwaColors.emerald,
+      onRefresh: refresh,
+      child: scroll,
     );
   }
 }

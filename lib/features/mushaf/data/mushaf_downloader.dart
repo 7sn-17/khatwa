@@ -113,6 +113,25 @@ class MushafDownloader {
     start();
   }
 
+  /// Fetches one page **now** and waits for it.
+  ///
+  /// [request] only queues work for the sweep, which is what the reader wants
+  /// (it repaints when the page lands). An action that cannot continue without
+  /// the file — sharing the page as an image — must await it instead, and must
+  /// bump [revision] exactly like the sweep does so every open screen sees it.
+  Future<MushafPageDownload> fetchNow(int page) async {
+    final wanted = clampMushafPage(page);
+    final result = await store.download(wanted);
+    if (result.isSaved) {
+      _failures.remove(wanted);
+      _queue.remove(wanted);
+      _bump();
+    } else {
+      _failures[wanted] = result.failure ?? MushafDownloadFailure.offline;
+    }
+    return result;
+  }
+
   /// Why [page] could not be fetched, or null when nothing failed — and also
   /// null for a failure the server itself answered with, which is never shown
   /// to the user as a connection problem.

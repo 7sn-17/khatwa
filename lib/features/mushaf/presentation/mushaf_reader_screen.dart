@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
@@ -13,6 +14,7 @@ import 'package:khatwa/features/mushaf/presentation/mushaf_night.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_sheets.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/mushaf_reader_provider.dart';
+import 'package:khatwa/logic/providers/theme_mode_controller.dart';
 import 'package:khatwa/ui/widgets/design/lu_icons.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
@@ -86,7 +88,7 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
 
   /// How long a page turn takes. Short on purpose: the page should feel like it
   /// snapped to the next one, not like it scrolled there.
-  static const Duration _turnDuration = Duration(milliseconds: 190);
+  static const Duration _turnDuration = Duration(milliseconds: 230);
 
   /// How far the current gesture has travelled along that axis.
   ///
@@ -194,7 +196,21 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
 
   void _goTo(int page) {
     final target = clampMushafPage(page);
-    _pages.jumpToPage(target - 1);
+    if (target == _page) return;
+    if ((target - _page).abs() == 1) {
+      // One page: the printed page slides in, exactly like a swipe. A long jump
+      // is instant on purpose — animating hundreds of pages would build every
+      // one of them and turn 60 fps into a slideshow.
+      unawaited(
+        _pages.animateToPage(
+          target - 1,
+          duration: _turnDuration,
+          curve: Curves.easeOutCubic,
+        ),
+      );
+    } else {
+      _pages.jumpToPage(target - 1);
+    }
     setState(() => _page = target);
     _warm(target);
     unawaited(_remember(target));
@@ -285,46 +301,49 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
   void _openBookmarks() =>
       unawaited(showMushafBookmarksSheet(context, onOpenPage: _goTo));
 
-  /// The next of the three directions, persisted on tap, with one quiet toast
-  /// so the change is visible without leaving the reader.
-  void _cycleDirection() {
-    final l10n = AppLocalizations.of(context);
-    final current = ref.read(readingDirectionControllerProvider);
-    final next =
-        ReadingDirection.values[(ReadingDirection.values.indexOf(current) + 1) %
-            ReadingDirection.values.length];
-    unawaited(ref.read(readingDirectionControllerProvider.notifier).set(next));
-    KhatwaToast.show(
-      context,
-      title: l10n.scrollDirection,
-      detail: switch (next) {
-        ReadingDirection.down => l10n.scrollDown,
-        ReadingDirection.right => l10n.scrollRight,
-        ReadingDirection.left => l10n.scrollLeft,
-      },
-      icon: next.icon,
-    );
-  }
-
   /// Picks one direction outright (the quick-settings sheet).
   Future<void> _setDirection(ReadingDirection direction) async {
     await ref.read(readingDirectionControllerProvider.notifier).set(direction);
   }
 
-  /// Shares the page as an image — the file this device already holds, so
-  /// nothing is downloaded again and nothing is re-rendered.
+  /// Shares the page as an image: **the original printed page**, never a
+  /// capture of the screen.
+  ///
+  /// The file shared is the PNG the store downloaded from the mushaf's own
+  /// published source at full resolution — the same bytes the printed page is
+  /// rendered from. Nothing is re-rendered, so the dark-mode `ColorFilter`, the
+  /// chrome and every overlay are absent by construction, and nothing is
+  /// downscaled: a screenshot of the widget tree is exactly the blurry,
+  /// overlay-carrying image this replaced.
+  ///
+  /// A page that is not on the device yet is downloaded first (announced,
+  /// because that is a wait), and shared once it is really there.
   Future<void> _sharePage() async {
     final l10n = AppLocalizations.of(context);
-    final file = ref.read(mushafPageFileProvider(_page));
-    if (file == null) {
-      // An honest answer instead of an empty share sheet.
-      KhatwaToast.show(context, title: l10n.readerShareNotReady);
-      return;
+    final store = ref.read(mushafPageStoreProvider);
+    final cached = ref.read(mushafPageFileProvider(_page));
+    File file;
+    if (cached != null) {
+      file = cached;
+    } else {
+      KhatwaToast.show(context, title: l10n.readerSharePreparing);
+      final result = await ref.read(mushafDownloaderProvider).fetchNow(_page);
+      if (!mounted) return;
+      if (!result.isSaved) {
+        // The page could not be fetched, so there is no honest image to share.
+        KhatwaToast.show(
+          context,
+          title: l10n.readerShareFailed,
+          type: ToastType.error,
+        );
+        return;
+      }
+      file = store.fileFor(_page);
     }
     try {
       await SharePlus.instance.share(
         ShareParams(
-          files: <XFile>[XFile(file.path)],
+          files: <XFile>[XFile(file.path, mimeType: 'image/png')],
           subject: l10n.readerPageOf(l10n.page, _page, kMushafPageCount),
         ),
       );
@@ -338,33 +357,64 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
     }
   }
 
-  /// Back to the page's own size after a pinch or a double tap.
-  void _resetZoom() {
-    _transform.value = Matrix4.identity();
-    _zoomed = false;
-  }
-
   /// Jump to a page (the same sheet the tab uses).
   Future<void> _openGoTo() =>
       showMushafGoToPageSheet(context, currentPage: _page, onGoTo: _goTo);
 
-  /// «المزيد» — the two things worth reaching from inside the mushaf without
-  /// leaving it: a jump, a share, and the bookmark list.
+  /// The ⋮ menu: the three things a reader reaches for without leaving the
+  /// page — a jump, the theme, and the reading settings.
+  ///
+  /// Sharing has its own button in the bar (a page is often shared), and the
+  /// direction moved to the settings sheet, so neither is repeated here.
   Future<void> _openMenu() => showKhatwaModalBottomSheet<void>(
     context: context,
     backgroundColor: Theme.of(context).cardColor,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
-    builder: (_) => _ReaderMenuSheet(
-      onGoTo: () => unawaited(_openGoTo()),
-      onShare: () => unawaited(_sharePage()),
-      onBookmarks: _openBookmarks,
-    ),
+    builder: (sheetContext) {
+      final l10n = AppLocalizations.of(sheetContext);
+      final isDark = Theme.of(sheetContext).brightness == Brightness.dark;
+      return _ReaderMenuSheet(
+        rows: <_ReaderMenuRow>[
+          _ReaderMenuRow(
+            icon: Lu.bookOpen,
+            label: l10n.goToPage,
+            onTap: () {
+              Navigator.of(sheetContext).pop();
+              unawaited(_openGoTo());
+            },
+          ),
+          _ReaderMenuRow(
+            icon: isDark ? Lu.sun : Lu.moon,
+            label: isDark ? l10n.dayMode : l10n.nightMode,
+            onTap: () {
+              Navigator.of(sheetContext).pop();
+              // The app's own cross-fade handles the swap, so the printed page
+              // never flashes: the same controller the Profile switch writes.
+              unawaited(
+                ref
+                    .read(themeModeControllerProvider.notifier)
+                    .toggle(Theme.of(sheetContext).brightness),
+              );
+            },
+          ),
+          _ReaderMenuRow(
+            icon: Lu.slidersHorizontal,
+            label: l10n.readerQuickSettings,
+            onTap: () {
+              Navigator.of(sheetContext).pop();
+              unawaited(_openQuickSettings());
+            },
+          ),
+        ],
+      );
+    },
   );
 
-  /// The bottom bar's own button: the three directions, a zoom reset, and the
-  /// bookmark list — the settings a reader actually changes mid-page.
+  /// The bottom bar's own button: **only** how the page turns. Everything else
+  /// that used to live here has a better home (the ⋮ menu), and a settings
+  /// sheet with three choices is one glance instead of a list.
   Future<void> _openQuickSettings() => showKhatwaModalBottomSheet<void>(
     context: context,
     backgroundColor: Theme.of(context).cardColor,
@@ -374,8 +424,6 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
     builder: (_) => _ReaderSettingsSheet(
       direction: ref.read(readingDirectionControllerProvider),
       onDirection: (direction) => unawaited(_setDirection(direction)),
-      onResetZoom: _resetZoom,
-      onBookmarks: _openBookmarks,
     ),
   );
 
@@ -389,7 +437,10 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
   @override
   Widget build(BuildContext context) {
     final tokens = KhatwaTokens.of(context);
-    final direction = ref.watch(readingDirectionControllerProvider);
+    // Subscribe to the page-turn direction: the pager reads it through
+    // `_direction` (a `ref.read`) at gesture time, so this line is the one
+    // place that makes a direction change rebuild the reader.
+    ref.watch(readingDirectionControllerProvider);
     final lastWirdPage = widget.wirdPages.isEmpty
         ? 0
         : widget.wirdPages.reduce((a, b) => a > b ? a : b);
@@ -418,6 +469,11 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
                     // The zoomable page owns every gesture; the pager only ever
                     // moves when this screen asks it to (see _onGestureEnd).
                     physics: const NeverScrollableScrollPhysics(),
+                    // Build (and start decoding) one page either side. Without
+                    // this the next page is created *during* the turn, so its
+                    // first frame waits on a disk decode — the hitch the reader
+                    // felt when changing pages.
+                    allowImplicitScrolling: true,
                     itemCount: kMushafPageCount,
                     onPageChanged: _onPageChanged,
                     itemBuilder: (context, index) => _MushafPageImage(
@@ -443,10 +499,9 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
                   bookmarked: ref
                       .watch(mushafBookmarksProvider)
                       .contains(_page),
-                  direction: direction,
                   onToggleBookmark: _toggleBookmark,
                   onShowBookmarks: _openBookmarks,
-                  onCycleDirection: _cycleDirection,
+                  onShare: () => unawaited(_sharePage()),
                   onOpenMenu: () => unawaited(_openMenu()),
                   onClose: () => Navigator.of(context).maybePop(),
                 ),
@@ -504,6 +559,10 @@ class _MushafPageImage extends ConsumerWidget {
             width: double.infinity,
             height: double.infinity,
             cacheWidth: decodeWidth,
+            // Mipmapped sampling: a page that is sliding (or zoomed) stays
+            // clean instead of shimmering as it scales.
+            filterQuality: FilterQuality.medium,
+            isAntiAlias: true,
             // A turn must never flash white: the page that is leaving stays
             // until the new one has decoded.
             gaplessPlayback: true,
@@ -588,10 +647,9 @@ class _ReaderTopBar extends StatelessWidget {
   const _ReaderTopBar({
     required this.page,
     required this.bookmarked,
-    required this.direction,
     required this.onToggleBookmark,
     required this.onShowBookmarks,
-    required this.onCycleDirection,
+    required this.onShare,
     required this.onOpenMenu,
     required this.onClose,
   });
@@ -601,15 +659,14 @@ class _ReaderTopBar extends StatelessWidget {
   /// Whether this page is already saved — the action's own settled state.
   final bool bookmarked;
 
-  /// The current page-turn direction, drawn on its own button.
-  final ReadingDirection direction;
-
   final VoidCallback onToggleBookmark;
 
   /// A long press on the bookmark opens the saved list; a tap only saves.
   final VoidCallback onShowBookmarks;
 
-  final VoidCallback onCycleDirection;
+  /// Shares the printed page itself (the stored PNG, untouched).
+  final VoidCallback onShare;
+
   final VoidCallback onOpenMenu;
   final VoidCallback onClose;
 
@@ -649,8 +706,10 @@ class _ReaderTopBar extends StatelessWidget {
                   ),
                   const SizedBox(width: 4),
                   // The three controls, on the inline-end side (the physical
-                  // LEFT in the Arabic layout): save this page, change how it
-                  // turns, and reach the rest without leaving the mushaf.
+                  // LEFT in the Arabic layout): save this page, share the page
+                  // itself, and reach the rest without leaving the mushaf. How
+                  // the page turns lives in the settings sheet — one place per
+                  // decision, never two buttons for the same one.
                   _ChromeIconButton(
                     icon: bookmarked ? Lu.bookMarked : Lu.bookmark,
                     color: bookmarked ? KhatwaColors.gold : tokens.ink,
@@ -661,10 +720,10 @@ class _ReaderTopBar extends StatelessWidget {
                     onLongPress: onShowBookmarks,
                   ),
                   _ChromeIconButton(
-                    icon: direction.icon,
+                    icon: Lu.share2,
                     color: tokens.ink,
-                    tooltip: l10n.scrollDirection,
-                    onPressed: onCycleDirection,
+                    tooltip: l10n.readerSharePage,
+                    onPressed: onShare,
                   ),
                   _ChromeIconButton(
                     icon: LucideIcons.moreVertical,
@@ -850,19 +909,14 @@ class _ChromeSurface extends StatelessWidget {
 /// leaving it: a jump, and the page itself as a shareable image. The bookmark
 /// list rides along, because that is the other thing a reader comes back for.
 class _ReaderMenuSheet extends StatelessWidget {
-  const _ReaderMenuSheet({
-    required this.onGoTo,
-    required this.onShare,
-    required this.onBookmarks,
-  });
+  const _ReaderMenuSheet({required this.rows});
 
-  final VoidCallback onGoTo;
-  final VoidCallback onShare;
-  final VoidCallback onBookmarks;
+  /// The entries, in order. The sheet only draws them: every callback is the
+  /// reader's own, so nothing here needs a context of its own.
+  final List<_ReaderMenuRow> rows;
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
     final tokens = KhatwaTokens.of(context);
     return SafeArea(
       child: Padding(
@@ -882,30 +936,7 @@ class _ReaderMenuSheet extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 14),
-            _ReaderMenuRow(
-              icon: Lu.bookOpen,
-              label: l10n.goToPage,
-              onTap: () {
-                Navigator.of(context).pop();
-                onGoTo();
-              },
-            ),
-            _ReaderMenuRow(
-              icon: Lu.share2,
-              label: l10n.readerSharePage,
-              onTap: () {
-                Navigator.of(context).pop();
-                onShare();
-              },
-            ),
-            _ReaderMenuRow(
-              icon: Lu.bookMarked,
-              label: l10n.mushafBookmarksTab,
-              onTap: () {
-                Navigator.of(context).pop();
-                onBookmarks();
-              },
-            ),
+            ...rows,
           ],
         ),
       ),
@@ -920,14 +951,10 @@ class _ReaderSettingsSheet extends StatelessWidget {
   const _ReaderSettingsSheet({
     required this.direction,
     required this.onDirection,
-    required this.onResetZoom,
-    required this.onBookmarks,
   });
 
   final ReadingDirection direction;
   final ValueChanged<ReadingDirection> onDirection;
-  final VoidCallback onResetZoom;
-  final VoidCallback onBookmarks;
 
   @override
   Widget build(BuildContext context) {
@@ -971,29 +998,12 @@ class _ReaderSettingsSheet extends StatelessWidget {
                     ? Icon(Lu.check, size: 18, color: tokens.pri)
                     : null,
                 onTap: () {
-                  // The direction is persisted the moment it is picked, so it
-                  // survives a relaunch and the pager follows it at once.
+                  // Persisted the moment it is picked: it survives a relaunch
+                  // and the pager follows it at once.
                   onDirection(entry.key);
                   Navigator.of(context).pop();
                 },
               ),
-            const SizedBox(height: 4),
-            _ReaderMenuRow(
-              icon: Lu.bookMarked,
-              label: l10n.mushafBookmarksTab,
-              onTap: () {
-                Navigator.of(context).pop();
-                onBookmarks();
-              },
-            ),
-            _ReaderMenuRow(
-              icon: Lu.refreshCw,
-              label: l10n.readerResetZoom,
-              onTap: () {
-                Navigator.of(context).pop();
-                onResetZoom();
-              },
-            ),
           ],
         ),
       ),

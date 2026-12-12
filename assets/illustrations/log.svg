@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <!-- A quiet log: three entries and a clock. -->
+  <circle cx="38" cy="40" r="5" stroke="#000" stroke-width="3.4" opacity="0.9"/>
+  <circle cx="38" cy="64" r="5" stroke="#000" stroke-width="3.4" opacity="0.6"/>
+  <circle cx="38" cy="88" r="5" stroke="#000" stroke-width="3.4" opacity="0.35"/>
+  <path d="M38 45v14M38 69v14" stroke="#000" stroke-width="3" stroke-linecap="round" opacity="0.35"/>
+  <path d="M54 40h30M54 64h22M54 88h26" stroke="#000" stroke-width="3.4" stroke-linecap="round" opacity="0.7"/>
+  <circle cx="88" cy="86" r="16" stroke="#000" stroke-width="3.4" opacity="0.5"/>
+  <path d="M88 78v8l6 3" stroke="#000" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.7"/>
+</svg>

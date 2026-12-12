@@ -341,7 +341,7 @@ class _GroupLogScreenState extends ConsumerState<GroupLogScreen> {
         else if (async.hasError && !async.hasValue)
           _LogErrorState(colors: c, onRetry: () => ref.invalidate(provider))
         else if (filtered.isEmpty)
-          _EmptyState(colors: c, filtered: _isFiltered)
+          _EmptyState(filtered: _isFiltered)
         else ...<Widget>[
           const SizedBox(height: 10),
           for (int d = 0; d < dayOrder.length; d++) ...<Widget>[
@@ -1062,38 +1062,23 @@ class _LogErrorState extends StatelessWidget {
   }
 }
 
-/// HTML `.glog-empty`: centred 36px emerald history icon, a 15px
-/// extra-bold ink title and a 13px muted line (line-height 1.9).
+/// Empty state: the timeline drawing instead of a bare glyph, so "nothing has
+/// happened yet" reads as the start of a story rather than a broken list.
 class _EmptyState extends StatelessWidget {
-  const _EmptyState({required this.colors, required this.filtered});
+  const _EmptyState({required this.filtered});
 
-  final _LogColors colors;
   final bool filtered;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(10, 24, 10, 14),
-      child: Column(
-        children: <Widget>[
-          Icon(LucideIcons.history, size: 36, color: colors.pri),
-          const SizedBox(height: 8),
-          Text(
-            filtered ? l10n.groupLogNoMatch : l10n.groupLogEmpty,
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w800,
-              color: colors.ink,
-            ),
-          ),
-          Text(
-            filtered ? l10n.groupLogNoMatchHint : l10n.groupLogEmptyHint,
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 13, height: 1.9, color: colors.muted),
-          ),
-        ],
-      ),
+    return KhatwaEmptyState(
+      compact: true,
+      illustration: filtered
+          ? 'assets/illustrations/search.svg'
+          : 'assets/illustrations/log.svg',
+      title: filtered ? l10n.groupLogNoMatch : l10n.groupLogEmpty,
+      detail: filtered ? l10n.groupLogNoMatchHint : l10n.groupLogEmptyHint,
     );
   }
 }
