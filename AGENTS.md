@@ -430,6 +430,12 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
   allDone) and `WirdActionBlock`; اليوم and a group's الورد tab both render it, so
   the two screens cannot drift apart. The points it shows are the server's own
   day total (`TodayWirdView.pointsEarned`) — never a sum computed on the phone.
+  Finished-with-a-pending-bid is the one state with two things in one row, and it
+  **measures** that row (`_sideBySideWidth`, labels laid out with the member's own
+  `TextScaler`): the completion box is never squeezed beside «أنهيت مزايدتي» —
+  when the two do not comfortably fit (a narrow phone, a large system font) the
+  step moves to its own row underneath. Never solve this with a smaller font or
+  by hiding the step.
 - **Day/night:** `lib/logic/providers/theme_mode_controller.dart` persists the
   choice (`system` by default). The app is built from **one** notifier,
   `khatwaThemeNotifier` (`app_theme.dart`): the Profile switch and the reader's

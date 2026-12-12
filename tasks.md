@@ -2024,6 +2024,13 @@ All five were traced to a specific line, not adjusted by eye.
   travelling. A tab tap now also fades/rises the new screen in over **340 ms**
   (`_tabArrival`), matched to the spring's ~0.3 s settle, so the two finish
   together. The fade rests at 1.0 (no layer when idle).
+- [x] **«أنهيت وردك» collapsed when «أنهيت مزايدتي» appeared.** The thanks box
+  was `Expanded` beside an intrinsic-width gold step, so the label got the
+  leftover pixels and wrapped letter by letter. The pair now sits side by side
+  only when a `LayoutBuilder` proves it fits (`_sideBySideWidth` measures the
+  labels with the member's own `TextScaler` plus the real chrome); otherwise the
+  completion keeps the full row and the step moves underneath. Nothing shrinks,
+  nothing is hidden, both actions unchanged.
 
 Verification: `dart format` + `./tool/preflight.sh` clean; CI is the build
 verifier (no Flutter SDK here). The device pass needs the four gestures —
