@@ -62,7 +62,10 @@ reading pages from the Mushaf tab.
   that does not span the width — the settings button takes the free end.
   «إنهاء الورد» appears only in a wird, only at its last page. The chrome hides
   after four seconds, comes back on a tap, and never blocks the middle of the
-  page.
+  page — but **the four seconds only run while nothing is being used**: touching
+  the scrubber cancels the timer (`onChangeStart`), and it starts again only
+  after the finger is lifted (`onChangeEnd`). A long, precise drag therefore
+  never loses the bar under the finger that is holding it.
 - **Sharing is the page, not a screenshot.** The share action sends the stored
   PNG — the original full-resolution scan from the mushaf's own published
   source — so the dark-mode `ColorFilter`, the chrome and every overlay are
@@ -203,7 +206,9 @@ mushaf_reader_provider.dart` (they are device state, not page storage).
    to return to fit.
 5. **Page turn while downloading**: the previous page stays until the next one
    is decoded — no white flash.
-6. **Overlay**: one tap shows it, four seconds hides it, the scrubber jumps to
+6. **Overlay**: one tap shows it, four seconds hides it **(but never while the
+   scrubber is being touched or dragged — the timer is cancelled on
+   `onChangeStart` and restarted only on release)**, the scrubber jumps to
    the page named, and «إنهاء الورد» appears only in a wird, only at its last
    page, and finishing behaves exactly like the card's own button. The bookmark
    toggles and a long press lists the saved pages; the direction button cycles

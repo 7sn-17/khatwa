@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:http/http.dart' as http;
+import 'package:khatwa/core/media/png_check.dart';
 import 'package:khatwa/features/mushaf/data/mushaf_metadata.dart';
 
 /// How many pages of the printed mushaf are on the phone and how many bytes
@@ -89,29 +90,12 @@ class MushafPageStore {
   static String urlFor(int page) =>
       sourceTemplate.replaceFirst('{page}', '$page');
 
-  /// The PNG signature every page starts with.
-  static const List<int> pngSignature = <int>[
-    0x89,
-    0x50,
-    0x4E,
-    0x47,
-    0x0D,
-    0x0A,
-    0x1A,
-    0x0A,
-  ];
+  /// The PNG signature every page starts with (one definition for the whole
+  /// app: `core/media/png_check.dart`).
+  static const List<int> pngSignature = kPngSignature;
 
   /// The `IEND` chunk (with its CRC) every complete PNG ends with.
-  static const List<int> pngEnd = <int>[
-    0x49,
-    0x45,
-    0x4E,
-    0x44,
-    0xAE,
-    0x42,
-    0x60,
-    0x82,
-  ];
+  static const List<int> pngEnd = kPngEnd;
 
   /// A page smaller than this cannot be a real scan of a mushaf page, so a
   /// shorter file is treated as a truncated download, not as a page.

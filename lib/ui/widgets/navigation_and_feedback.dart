@@ -663,6 +663,12 @@ class _WaveNavTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final iconColor = Color.lerp(inactiveColor, activeColor, activeness)!;
     final labelColor = Color.lerp(inactiveColor, activeColor, activeness)!;
+    // The icon under the arrived circle fades away. The fade rides the ink's
+    // own alpha instead of an `Opacity`: an `Opacity` around it opens a
+    // `saveLayer` on **every frame** of the spring, which is both a per-frame
+    // cost and one more composited layer on the devices that showed black
+    // squares while the indicator travelled.
+    final fadedIconColor = iconColor.withValues(alpha: 1 - activeness);
     final iconScale = 1 - 0.4 * activeness;
     return GestureDetector(
       onTap: onTap,
@@ -689,21 +695,18 @@ class _WaveNavTab extends StatelessWidget {
             Column(
               children: <Widget>[
                 const SizedBox(height: 60),
-                Opacity(
-                  opacity: 1 - activeness,
-                  child: Transform(
-                    alignment: Alignment.center,
-                    transform: Matrix4.identity()
-                      ..translateByDouble(0, -15 * activeness, 0, 1)
-                      ..scaleByDouble(iconScale, iconScale, iconScale, 1),
-                    child: Transform.scale(
-                      scale: pressed ? 0.88 : 1.0,
-                      child: HugeIcon(
-                        icon: icon,
-                        size: 26,
-                        strokeWidth: 1.8,
-                        color: iconColor,
-                      ),
+                Transform(
+                  alignment: Alignment.center,
+                  transform: Matrix4.identity()
+                    ..translateByDouble(0, -15 * activeness, 0, 1)
+                    ..scaleByDouble(iconScale, iconScale, iconScale, 1),
+                  child: Transform.scale(
+                    scale: pressed ? 0.88 : 1.0,
+                    child: HugeIcon(
+                      icon: icon,
+                      size: 26,
+                      strokeWidth: 1.8,
+                      color: fadedIconColor,
                     ),
                   ),
                 ),

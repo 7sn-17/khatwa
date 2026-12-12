@@ -222,8 +222,24 @@ class AppShell extends ConsumerStatefulWidget {
   ConsumerState<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends ConsumerState<AppShell> {
+class _AppShellState extends ConsumerState<AppShell>
+    with SingleTickerProviderStateMixin {
   late int _index = widget.initialIndex;
+
+  /// How long the new tab's screen takes to arrive after a tap.
+  ///
+  /// Matched to the bottom bar's spring: with `_stiffness = 175` and its
+  /// 0.96-damped spring the circle settles in roughly a third of a second for
+  /// a one-tab move (a longer move takes proportionally longer). 340 ms puts
+  /// the screen's arrival on the same beat, so the content no longer snaps in
+  /// while the indicator is still travelling — the two read as one gesture.
+  static const Duration _tabArrival = Duration(milliseconds: 340);
+
+  /// Drives the arriving screen. It sits at 1.0 (no layer at all) whenever no
+  /// tab switch is running.
+  late final AnimationController _tabTransition;
+  late final Animation<double> _tabOpacity;
+  late final Animation<Offset> _tabRise;
 
   /// Second-press exit: the first back press on a main tab with an
   /// empty tab history only arms the exit and shows a toast; a
@@ -253,6 +269,19 @@ class _AppShellState extends ConsumerState<AppShell> {
   @override
   void initState() {
     super.initState();
+    // The screen's own arrival animation, built here so it always exists (and
+    // always has something to dispose) before the first build.
+    _tabTransition = AnimationController(vsync: this, duration: _tabArrival)
+      ..value = 1;
+    _tabOpacity = CurvedAnimation(
+      parent: _tabTransition,
+      curve: Curves.easeOutCubic,
+    );
+    // A few pixels of rise, so the screen arrives rather than blinking on.
+    _tabRise = Tween<Offset>(
+      begin: const Offset(0, 0.012),
+      end: Offset.zero,
+    ).animate(_tabOpacity);
     // The in-app announcements — a member-limit decision, a broadcast — show
     // once on the member's next entry: one small read on the first frame, and
     // nothing on a tab switch or a navigation. The shell's own context is
@@ -293,13 +322,20 @@ class _AppShellState extends ConsumerState<AppShell> {
         unawaited(ref.read(selectedGroupIdProvider.notifier).select(groupId));
       }
     }
-    if (_index != 0) setState(() => _index = 0);
+    if (_index != 0) {
+      setState(() => _index = 0);
+      // A tab actually changed, so the screen arrives with the indicator; the
+      // Today screen that is already up (only the group changed) is not
+      // re-faded underneath the member.
+      _tabTransition.forward(from: 0);
+    }
     ref.read(openTodayProvider.notifier).consumed();
   }
 
   @override
   void dispose() {
     _exitTimer?.cancel();
+    _tabTransition.dispose();
     for (final c in _scrollControllers) {
       c.dispose();
     }
@@ -358,6 +394,9 @@ class _AppShellState extends ConsumerState<AppShell> {
     }
     _disarmExit();
     setState(() => _index = index);
+    // The screen and the bar's indicator start on the same frame and finish
+    // together — see [_tabArrival].
+    _tabTransition.forward(from: 0);
   }
 
   /// The four tab views, built **once**.
@@ -427,7 +466,17 @@ class _AppShellState extends ConsumerState<AppShell> {
       child: Scaffold(
         body: Stack(
           children: <Widget>[
-            IndexedStack(index: _index, children: _tabs),
+            // The screen arrives with the bar's indicator: the tab content
+            // swaps on the tap frame, then fades and rises into place over
+            // the same beat the circle travels. A settled `FadeTransition`
+            // (1.0) opens no layer, so an idle tab costs nothing.
+            FadeTransition(
+              opacity: _tabOpacity,
+              child: SlideTransition(
+                position: _tabRise,
+                child: IndexedStack(index: _index, children: _tabs),
+              ),
+            ),
             Positioned(
               left: 0,
               right: 0,

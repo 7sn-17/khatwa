@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
 import 'package:intl/intl.dart';
+import 'package:khatwa/core/media/png_check.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
@@ -111,10 +112,19 @@ class _CertificateSheetState extends State<CertificateSheet> {
   /// past the GPU's texture limit. A khatmah round can carry up to 50 members,
   /// so the artwork can be several thousand logical pixels tall; at a flat 3x
   /// that exceeds the limit and `toImage` fails, and a failed capture is worse
-  /// than a smaller, real image. The ratio is therefore derived from the drawn
-  /// size, never below 1x.
+  /// than a smaller, real image. The base ratio is therefore derived from the
+  /// drawn size, and [_retryScale] steps it further down only when the result
+  /// proves incomplete.
   static const double _maxPixelRatio = 3;
   static const double _maxTextureSide = 4096;
+
+  /// The ratios tried, best first, each a fraction of the safe one.
+  ///
+  /// The GPU's real texture limit is not exposed to Dart, so the safest thing
+  /// a capture can do is prove its own result and step down: the first attempt
+  /// keeps full quality on a capable device, and the last is small enough for
+  /// any Android GPU.
+  static const List<double> _retryScale = <double>[1, 0.75, 0.55, 0.4];
 
   /// The crispness to capture [boundary] at, inside the texture limit.
   double _ratioFor(RenderRepaintBoundary boundary) {
@@ -232,23 +242,62 @@ class _CertificateSheetState extends State<CertificateSheet> {
   }
 
   /// Captures the artwork as a PNG, or null when it cannot be taken right now.
+  ///
+  /// `toImage` reads the layer that already exists, so it must never run on a
+  /// frame that is still being painted, and its result must be **checked**
+  /// before it is shared: a GPU whose texture limit is smaller than the one
+  /// asked for hands back a clamped or partly empty image instead of failing,
+  /// which is exactly how a certificate could arrive with missing text or
+  /// elements. So: wait for the frame the tap started to finish, then take the
+  /// image, verify it (the requested size, and a complete PNG), and step the
+  /// ratio down until it is genuinely whole. The last attempt is small enough
+  /// for any Android GPU, so a weak device gets a real image rather than a
+  /// corrupt one.
   Future<Uint8List?> _capturePng() async {
-    final object = _artworkKey.currentContext?.findRenderObject();
-    if (object is! RenderRepaintBoundary || object.debugNeedsPaint) {
-      return null;
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return null;
+
+    // A sheet that has just opened may not have painted its artwork yet.
+    // Waiting a few frames costs nothing and keeps the first attempt at full
+    // quality, instead of treating "not painted yet" as a clipping GPU.
+    for (var frame = 0; frame < 3; frame++) {
+      final object = _artworkKey.currentContext?.findRenderObject();
+      if (object is RenderRepaintBoundary && !object.debugNeedsPaint) break;
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return null;
     }
-    try {
-      final image = await object.toImage(pixelRatio: _ratioFor(object));
+
+    for (final scale in _retryScale) {
+      final object = _artworkKey.currentContext?.findRenderObject();
+      if (object is! RenderRepaintBoundary) return null;
+      if (object.debugNeedsPaint) continue;
+      final ratio = (_ratioFor(object) * scale).clamp(0.3, _maxPixelRatio);
+      final expectedWidth = (object.size.width * ratio).round();
+      final expectedHeight = (object.size.height * ratio).round();
       try {
-        final data = await image.toByteData(format: ui.ImageByteFormat.png);
-        if (data == null) return null;
-        return data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
-      } finally {
-        image.dispose();
+        final image = await object.toImage(pixelRatio: ratio);
+        try {
+          // A texture the GPU could not hold comes back smaller than asked.
+          if (image.width + 1 < expectedWidth ||
+              image.height + 1 < expectedHeight) {
+            continue;
+          }
+          final data = await image.toByteData(format: ui.ImageByteFormat.png);
+          if (data == null) continue;
+          final bytes = data.buffer.asUint8List(
+            data.offsetInBytes,
+            data.lengthInBytes,
+          );
+          if (!isCompletePng(bytes)) continue;
+          return bytes;
+        } finally {
+          image.dispose();
+        }
+      } on Object {
+        // Try the next, smaller size.
       }
-    } on Object {
-      return null;
     }
+    return null;
   }
 
   /// One clean sentence for a failed export; never a fake success.

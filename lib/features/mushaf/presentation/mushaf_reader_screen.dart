@@ -258,6 +258,14 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
     });
   }
 
+  /// Holds the chrome up while the scrubber is being used.
+  ///
+  /// The auto-hide timer used to run on regardless, so a finger that was still
+  /// dragging the page slider could lose the bar mid-gesture after four
+  /// seconds — the exact moment a long, precise seek needs it. Touching the
+  /// slider cancels the timer, and only lifting the finger restarts it.
+  void _holdChrome() => _hideTimer?.cancel();
+
   void _toggleChrome() {
     setState(() => _chromeVisible = !_chromeVisible);
     if (_chromeVisible) _scheduleHide();
@@ -344,12 +352,35 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
       }
       file = store.fileFor(_page);
     }
-    try {
-      final shareable = await renderMushafPageForSharing(file);
+    // Prepare first, share second: the file handed to the sheet is the
+    // finished, opaque image — never the raw page (which has a transparent
+    // ground) and never a half-written one. `renderMushafPageForSharing`
+    // verifies the result and answers null when it is not whole; a page that
+    // will not decode is thrown away and fetched once more before the share
+    // gives up honestly.
+    var shareable = await renderMushafPageForSharing(file);
+    if (shareable == null) {
+      store.discard(_page);
+      final again = await ref.read(mushafDownloaderProvider).fetchNow(_page);
       if (!mounted) return;
+      if (again.isSaved) {
+        shareable = await renderMushafPageForSharing(store.fileFor(_page));
+      }
+    }
+    if (!mounted) return;
+    final prepared = shareable;
+    if (prepared == null) {
+      KhatwaToast.show(
+        context,
+        title: l10n.readerShareFailed,
+        type: ToastType.error,
+      );
+      return;
+    }
+    try {
       await SharePlus.instance.share(
         ShareParams(
-          files: <XFile>[XFile(shareable.path, mimeType: 'image/png')],
+          files: <XFile>[XFile(prepared.path, mimeType: 'image/png')],
           subject: l10n.readerPageOf(l10n.page, _page, kMushafPageCount),
         ),
       );
@@ -517,6 +548,8 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
                 child: _ReaderBottomBar(
                   page: _page,
                   onSeek: _goTo,
+                  onSeekStart: _holdChrome,
+                  onSeekEnd: _scheduleHide,
                   onQuickSettings: () => unawaited(_openQuickSettings()),
                   onFinish: _page >= lastWirdPage && widget.onFinishWird != null
                       ? () => unawaited(_finishWird())
@@ -784,12 +817,22 @@ class _ReaderBottomBar extends StatefulWidget {
   const _ReaderBottomBar({
     required this.page,
     required this.onSeek,
+    required this.onSeekStart,
+    required this.onSeekEnd,
     required this.onQuickSettings,
     required this.onFinish,
   });
 
   final int page;
   final ValueChanged<int> onSeek;
+
+  /// The finger has touched the scrubber: the chrome must stay up until it is
+  /// released, however long the drag lasts.
+  final VoidCallback onSeekStart;
+
+  /// The finger has left the scrubber: the idle timer may start again.
+  final VoidCallback onSeekEnd;
+
   final VoidCallback onQuickSettings;
   final VoidCallback? onFinish;
 
@@ -849,9 +892,16 @@ class _ReaderBottomBarState extends State<_ReaderBottomBar> {
                           kMushafPageCount,
                         ),
                         onChanged: (next) => setState(() => _seeking = next),
+                        // The bar must never disappear under a finger that is
+                        // still holding or dragging it: the first touch stops
+                        // the auto-hide timer, and only the release restarts
+                        // it. `onChanged` stays pure (it only moves the
+                        // preview) so a long drag costs no extra work.
+                        onChangeStart: (_) => widget.onSeekStart(),
                         onChangeEnd: (next) {
                           setState(() => _seeking = null);
                           widget.onSeek(next.round());
+                          widget.onSeekEnd();
                         },
                       ),
                     ),

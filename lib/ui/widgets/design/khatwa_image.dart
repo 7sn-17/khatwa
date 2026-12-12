@@ -110,40 +110,53 @@ class KhatwaAvatar extends StatelessWidget {
     final letter = name.trim().isEmpty
         ? '؟'
         : String.fromCharCode(name.trim().runes.first);
-    return Container(
-      width: size.w,
-      height: size.w,
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: backgroundColor,
-        shape: BoxShape.circle,
-        border: border,
-      ),
-      child: Stack(
-        fit: StackFit.expand,
-        children: <Widget>[
-          Center(
-            child: Text(
-              letter,
-              style: TextStyle(
-                fontSize: size.w * 0.43,
-                fontWeight: FontWeight.w700,
-                color: foregroundColor ?? Colors.white,
-                height: 1,
+    // The avatar is a **circle of a fixed size**, whichever parent it lands in.
+    // A `Container` with a width under a `CrossAxisAlignment.stretch` column is
+    // forced to the full width while its height stays `size` — the circle
+    // becomes a wide oval and `BoxFit.cover` then zooms the photo into it,
+    // which is why a member's picture looked "very close and cropped" in the
+    // profile sheet but normal in the list. `Align` with a factor of 1 keeps
+    // its own size under loose constraints and centres the fixed circle under
+    // tight ones, so no caller has to remember this.
+    return Align(
+      alignment: Alignment.center,
+      widthFactor: 1,
+      heightFactor: 1,
+      child: Container(
+        width: size.w,
+        height: size.w,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: backgroundColor,
+          shape: BoxShape.circle,
+          border: border,
+        ),
+        child: Stack(
+          fit: StackFit.expand,
+          children: <Widget>[
+            Center(
+              child: Text(
+                letter,
+                style: TextStyle(
+                  fontSize: size.w * 0.43,
+                  fontWeight: FontWeight.w700,
+                  color: foregroundColor ?? Colors.white,
+                  height: 1,
+                ),
               ),
             ),
-          ),
-          if (target != null)
-            ClipOval(
-              child: KhatwaImage(
-                url: target,
-                fit: BoxFit.cover,
-                memCacheWidth: (size.w * 3).round(),
-                placeholder: const SizedBox.shrink(),
-                errorWidget: const SizedBox.shrink(),
+            if (target != null)
+              ClipOval(
+                child: KhatwaImage(
+                  url: target,
+                  fit: BoxFit.cover,
+                  memCacheWidth: (size.w * 3).round(),
+                  placeholder: const SizedBox.shrink(),
+                  errorWidget: const SizedBox.shrink(),
+                ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }

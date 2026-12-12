@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:khatwa/core/media/png_check.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -20,9 +21,12 @@ const Color kMushafPagePaper = Color(0xFFFFFFFF);
 /// the printed page itself — never a screenshot of the reader with its chrome
 /// or the night filter.
 ///
-/// Never throws: a page that cannot be decoded is returned untouched, so the
-/// share still hands over something rather than failing.
-Future<File> renderMushafPageForSharing(File page) async {
+/// Returns **null** when the page cannot be decoded or the encode does not come
+/// back whole. It never hands the raw file back as a fallback: that file has no
+/// background on purpose, and sharing it is exactly the invisible-ink image the
+/// caller must avoid. A null answer means "throw this copy away and fetch a
+/// fresh one", which is what the reader does before it gives up.
+Future<File?> renderMushafPageForSharing(File page) async {
   ui.Image? source;
   ui.Image? flattened;
   try {
@@ -45,19 +49,23 @@ Future<File> renderMushafPageForSharing(File page) async {
       image.height,
     );
     final data = await flattened.toByteData(format: ui.ImageByteFormat.png);
-    if (data == null) return page;
+    if (data == null) return null;
+    final bytes = data.buffer.asUint8List(
+      data.offsetInBytes,
+      data.lengthInBytes,
+    );
+    // A truncated encode would be shared as a half picture; check the whole
+    // file before it is written.
+    if (!isCompletePng(bytes)) return null;
     final directory = await _shareDirectory(page);
     final name = page.uri.pathSegments.isEmpty
         ? 'page.png'
         : page.uri.pathSegments.last;
     final target = File('${directory.path}/khatwa-$name');
-    await target.writeAsBytes(
-      data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
-      flush: true,
-    );
+    await target.writeAsBytes(bytes, flush: true);
     return target;
   } on Object {
-    return page;
+    return null;
   } finally {
     source?.dispose();
     flattened?.dispose();

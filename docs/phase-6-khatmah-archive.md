@@ -70,6 +70,19 @@ into a PNG and hands it to the system share sheet, and saving is the same PNG
 into the gallery/files. No server image generation — free plan, and it works
 offline.
 
+**The capture must prove itself (2026-12-12).** `toImage` reads the layer that
+already exists, so it never runs on a frame that is still being painted: the
+export waits for `endOfFrame` (and up to three frames when a sheet is still
+arriving). Its answer is then **verified** — the decoded size must match the
+requested one, and the PNG must carry its signature and its final `IEND` chunk —
+because a GPU whose texture limit is smaller than the requested size hands back a
+clamped or partly empty image instead of failing, which is how a certificate
+could be shared with missing text or elements. When the check fails the ratio
+steps down (`1 → 0.75 → 0.55 → 0.4` of the safe ratio) and the image is captured
+again, so a weak device gets a smaller complete image rather than a corrupt one;
+only a capture that never verifies is reported as a failure. The artwork itself
+is untouched: same widget, same colours, same layout.
+
 So the payload now carries everything such a certificate needs:
 
 ```json

@@ -141,6 +141,18 @@ class AppTheme {
       useMaterial3: true,
       brightness: brightness,
       colorScheme: colorScheme,
+      // Press feedback is the app's own scale animation; the ink is only a
+      // quiet tint. Material 3's Android default is `InkSparkle`, which draws
+      // the press with a **fragment shader** — on some GPUs/drivers that shader
+      // fails and the splash is composited as a black rectangle around the
+      // pressed control (the "black squares" users reported on the bottom bar
+      // and inside screens, on some devices only). `InkRipple` is the same
+      // Material ink drawn with vectors, so the press still ripples, and the
+      // shader leaves the press path entirely: it is the only device-dependent
+      // drawing that happens *because* something was pressed.
+      splashFactory: InkRipple.splashFactory,
+      splashColor: KhatwaColors.emerald.withValues(alpha: 0.10),
+      highlightColor: KhatwaColors.emerald.withValues(alpha: 0.06),
       scaffoldBackgroundColor: background,
       fontFamily: fontFamily,
       // The design tokens as a ThemeExtension. This is what makes

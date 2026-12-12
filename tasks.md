@@ -1986,6 +1986,52 @@ Status: server deployed (`send-notifications` **v15** + the
 
 ---
 
+## Interaction polish — five reports (2026-12-12)
+
+All five were traced to a specific line, not adjusted by eye.
+
+- [x] **The reader's scrubber vanished under the finger.** The chrome's
+  four-second timer ran regardless of what the member was doing, so a long,
+  precise drag lost the bar mid-gesture. `Slider.onChangeStart` now cancels the
+  timer (`_holdChrome`) and only the release restarts it (`onSeekEnd` →
+  `_scheduleHide`), so the bar stays for a drag of any length.
+- [x] **A shared certificate could arrive incomplete.** The export captured
+  immediately after `setState` (a frame still being painted), trusted the
+  result, and used a hardcoded 4096 texture assumption — a GPU with a smaller
+  limit returns a clamped or partly empty image instead of failing, which is
+  exactly "missing text / wrong elements". The capture now waits for
+  `endOfFrame`, verifies the decoded size **and** a complete PNG (`IEND`), and
+  steps the ratio down (`1 → 0.75 → 0.55 → 0.4`) until it is whole. The design
+  is untouched.
+- [x] **The shared mushaf page could be a broken file.** A page that failed to
+  decode was returned and shared anyway (transparent ground, no ink). The
+  renderer now answers `null`, and the reader discards the page, fetches it
+  once more and retries; only then does it say «تعذّر تجهيز الصفحة».
+- [x] **Black squares on press, on some devices only.** Material 3's Android
+  default is `InkSparkle`, a press effect drawn with a **fragment shader** that
+  some GPUs composite as a black rectangle; it was the only device-dependent
+  drawing triggered by a press. The theme now uses `InkRipple` (a real vector
+  ripple) with the brand's emerald tint, and the nav's travelling icon fades on
+  its ink's alpha instead of opening an `Opacity` layer every frame.
+- [x] **A member's photo looked zoomed and cropped in the profile sheet.** The
+  sheet's `Column` stretches its children, so the fixed-width avatar became a
+  full-width × 62 ellipse and `BoxFit.cover` zoomed the photo into it (the list,
+  inside a `Row`, was fine). `KhatwaAvatar` now sizes itself through
+  `Align(widthFactor: 1)`, which keeps the circle in a loose parent and centres
+  it in a tight one — fixed for every call site.
+- [x] **The screen changed before the indicator arrived.** The body was an
+  `IndexedStack` that swapped instantly while the bar's circle was still
+  travelling. A tab tap now also fades/rises the new screen in over **340 ms**
+  (`_tabArrival`), matched to the spring's ~0.3 s settle, so the two finish
+  together. The fade rests at 1.0 (no layer when idle).
+
+Verification: `dart format` + `./tool/preflight.sh` clean; CI is the build
+verifier (no Flutter SDK here). The device pass needs the four gestures —
+scrub for >5 s, share a certificate on a weak device, press every bar tab and
+button, switch tabs, and open a member's profile from a group.
+
+---
+
 ## Key files
 
 | File | What it is |

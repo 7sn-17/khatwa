@@ -355,6 +355,29 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
   It rides the overlay on purpose: the button is replaced by its «شجّعته» state
   the moment the server accepts, so anything drawn inside it would vanish
   mid-flight).
+- **A photo is always a circle, and the press ink is never a shader.**
+  `KhatwaAvatar` sizes itself through `Align(widthFactor: 1)`, so a
+  `CrossAxisAlignment.stretch` parent can never turn it into an oval — that was
+  the "the profile picture suddenly looks zoomed and cropped" report: the
+  stretched circle became a wide ellipse and `BoxFit.cover` zoomed the photo into
+  it, in the member sheet only (the list was fine). And the theme sets
+  `splashFactory: InkRipple.splashFactory`: Material 3's Android default
+  (`InkSparkle`) draws the press with a **fragment shader** that some GPUs
+  composite as a black rectangle around the pressed control — the "black
+  squares" seen on the bar and inside screens, on some devices only. Never put
+  an `Opacity` on a per-frame animation either (the nav's travelling icon did):
+  fade the ink's own alpha instead, so no `saveLayer` opens on every frame.
+- **Panel transitions move the screen and the bar as one gesture.** A tab tap
+  both moves the bar's indicator and fades/rises the new screen in over
+  **340 ms** (`_AppShellState._tabArrival`), matched to the bar's spring
+  (stiffness 175, 0.96 damping → it settles in about a third of a second for a
+  one-tab move). The content used to swap instantly, so it "arrived" while the
+  circle was still travelling. The fade rests at 1.0, which opens no layer.
+- **A shared image proves itself before it leaves the phone.** Every export
+  waits for a painted frame, checks the result (the exact size, and a complete
+  PNG with its `IEND` chunk) and retries smaller if the GPU clamped it; the
+  mushaf page is re-fetched instead of sharing a page that would not decode.
+  See `docs/phase-6-khatmah-archive.md` and `docs/mushaf-reader.md`.
 - **The loading engine is two shared widgets, and every wait goes through it.**
   `khatwa_load_gate.dart` (`KhatwaLoadGate` over an `AsyncValue`, and
   `KhatwaLoadingPlaceholder` where a screen already branches on `hasValue`) owns
