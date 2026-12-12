@@ -153,10 +153,22 @@ class KhatwaBottomNav extends StatefulWidget {
     required this.onTap,
     required this.labels,
     this.todayDotVisible = false,
+    this.dragFraction,
   });
 
   final int currentIndex;
   final ValueChanged<int> onTap;
+
+  /// Where a finger has dragged the tab pages, as the pager's fractional page
+  /// (1.4 = 40 % of the way from tab 1 to tab 2); `null` while no finger owns
+  /// them.
+  ///
+  /// While it is set the circle is **placed** at that position instead of
+  /// springing to a tab, so the bar and the pages move as one thing under the
+  /// finger. The moment it clears, the spring takes over from exactly where the
+  /// circle already is and settles on [currentIndex] — which is why lifting a
+  /// finger mid-swipe never leaves the circle stranded between two tabs.
+  final ValueListenable<double?>? dragFraction;
 
   /// Labels in tab order: today, mushaf, my groups, ranking.
   final List<String> labels;
@@ -216,11 +228,22 @@ class _KhatwaBottomNavState extends State<KhatwaBottomNav>
   void initState() {
     super.initState();
     _circleIconIndex = widget.currentIndex;
+    widget.dragFraction?.addListener(_onFingerPage);
   }
 
   @override
   void didUpdateWidget(KhatwaBottomNav oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.dragFraction != oldWidget.dragFraction) {
+      oldWidget.dragFraction?.removeListener(_onFingerPage);
+      widget.dragFraction?.addListener(_onFingerPage);
+    }
+    if (widget.dragFraction?.value != null) {
+      // A finger owns the circle: it is placed, not sprung, so all that may
+      // change here is the icon it carries.
+      _setCircleIcon(widget.currentIndex);
+      return;
+    }
     if (widget.currentIndex != oldWidget.currentIndex) {
       _moveTo(widget.currentIndex);
     }
@@ -228,14 +251,42 @@ class _KhatwaBottomNavState extends State<KhatwaBottomNav>
 
   @override
   void dispose() {
+    widget.dragFraction?.removeListener(_onFingerPage);
     _ticker?.dispose();
     _frame.dispose();
     super.dispose();
   }
 
+  /// The finger dragging the tab pages moved: place the circle exactly where
+  /// they are, with no spring — the member's finger *is* the motion. The wave's
+  /// trail and deformation are left to the ticker, which calms them and stops.
+  void _onFingerPage() {
+    final fraction = widget.dragFraction?.value;
+    if (fraction == null) {
+      // The finger let go and the pages settled: the spring takes over from
+      // where the circle already is and lands on the tab they landed on.
+      _moveTo(widget.currentIndex);
+      return;
+    }
+    if (_tabWidth == 0) return;
+    final x = _centreOfFraction(fraction);
+    _targetX = x;
+    _cx = x;
+    _vx = 0;
+    _setCircleIcon(fraction.round().clamp(0, widget.labels.length - 1));
+    // Repaint this frame (the ticker's first tick has no elapsed time), then
+    // let it fade the wave out.
+    _frame.value++;
+    _startTicker();
+  }
+
   // In RTL (the app is Arabic) tab 0 (Today) sits at the RIGHT:
   // its centre is mirrored from the LTR position.
-  double _centreOf(int i) =>
+  double _centreOf(int i) => _centreOfFraction(i.toDouble());
+
+  /// The same geometry for a fractional tab index — a finger dragging the pages
+  /// is at 1.4, not 1 or 2.
+  double _centreOfFraction(double i) =>
       _isRtl ? _barWidth - (i + 0.5) * _tabWidth : (i + 0.5) * _tabWidth;
 
   void _startTicker() {

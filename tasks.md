@@ -2190,3 +2190,23 @@ Deployed: migration `notification_delivery_and_bid_push`, `send-notifications`
   now returns quietly when the member no longer exists. (Caught by the phase-4
   suite's own cleanup, and fixed in the same pass as the freeze CHECK that still
   demanded exactly 70.)
+- [x] **The tabs can be swiped, and the swipe can never fight another screen.**
+  The shell's `IndexedStack` + fade/rise is replaced by one `PageView`
+  (`lib/ui/widgets/tab_pager.dart`: `KhatwaTabPager` + `KhatwaTabController`).
+  A tab that has been shown once stays mounted (state, scroll position and open
+  providers — keep-alive instead of `IndexedStack`, now built on first visit),
+  a tab tap **animates** the pages to it over `kTabArrival` (the bar's own
+  spring beat), and the bar's travelling circle *follows the member's finger*
+  while they drag the pages instead of springing on its own. RTL is left to the
+  ambient `Directionality`, so tab 0 sits at the right exactly where the bar
+  mirrors it and a left swipe lands on the tab on the right.
+  **The dealbreaker is the reader.** The pager reads
+  `ModalRoute.of(context).isCurrent` and parks itself on
+  `NeverScrollableScrollPhysics` whenever it is not the route on top — the
+  reader, a sheet, a dialog, any pushed screen — so a horizontal swipe in the
+  reader turns a Quran page and never a tab, and the swipe comes back the moment
+  the reader closes. A fact, not a flag anyone must remember to release. The
+  shell adds `KhatwaOverlays.blockingVisible` for its own overlays. Proven by
+  `test/ui/tab_pager_test.dart` (RTL direction + pixel geometry, state and
+  scroll survival, the blocking overlay, a pushed route taking and returning the
+  swipe, `goTo`, and the bar following a finger). See `docs/shell-tabs.md`.

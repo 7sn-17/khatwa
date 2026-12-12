@@ -376,13 +376,35 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
   squares" seen on the bar and inside screens, on some devices only. Never put
   an `Opacity` on a per-frame animation either (the nav's travelling icon did):
   fade the ink's own alpha instead, so no `saveLayer` opens on every frame.
-- **Panel transitions move the screen and the bar as one gesture.** A tab tap
-  both moves the bar's indicator and fades/rises the new screen in over
-  **340 ms** (`_AppShellState._tabArrival`), matched to the bar's spring
-  (stiffness 175, 0.96 damping → the circle is visually on the new tab in about
-  a third of a second). The content used to swap instantly, so it "arrived"
-  while the circle was still travelling. The fade rests at 1.0, which opens no
-  layer.
+- **The four tabs are one swipeable `PageView`, and the swipe can never fight
+  another screen.** `lib/ui/widgets/tab_pager.dart` holds the whole mechanism
+  (`KhatwaTabPager` + `KhatwaTabController`): the shell hands it the four
+  already-built screens, they are wrapped in a keep-alive so a tab that has been
+  shown once stays mounted (state, scroll position and open providers — what the
+  old `IndexedStack` guaranteed, now built on first visit instead of all four on
+  the first frame), and a tab tap calls `goTo()` so the pages **animate** to the
+  target over `kTabArrival` (340 ms, the bar's own spring beat) instead of
+  swapping. The old `_tabTransition` fade/rise is gone: the slide *is* the
+  arrival.
+  **The gate is a fact, not a flag somebody must remember to clear.** The pager
+  reads `ModalRoute.of(context).isCurrent` and sets
+  `NeverScrollableScrollPhysics` whenever it is not the route on top — so the
+  **reader**, whose horizontal gesture turns Quran pages, a bottom sheet, a
+  dialog or any pushed screen owns every gesture while it is up, and gives the
+  swipe straight back when it closes. The shell adds
+  `KhatwaOverlays.blockingVisible` for its own overlays (a toast, the success
+  card). Never replace this with a boolean someone has to set and unset.
+  **The bar follows the finger.** While a finger drags the pages the pager
+  publishes its fractional page (`KhatwaTabController.fingerPage`) and
+  `KhatwaBottomNav`'s circle is *placed* at that position instead of springing;
+  the moment the finger lifts, the spring takes over from exactly there. Only a
+  real drag hands the pages over (`ScrollStartNotification.dragDetails`), and
+  only the pager's own notifications count (`depth == 0`), so a list inside a
+  tab — vertical today, horizontal if one ever appears — can never move the bar.
+  RTL is left to the ambient `Directionality` (never pinned LTR, and never
+  `reverse`): tab 0 sits at the right, exactly where the bar mirrors it, so a
+  left swipe lands on the tab whose icon is on the right.
+  `test/ui/tab_pager_test.dart` holds all of it down.
 - **A shared image proves itself before it leaves the phone.** Every export
   waits for a painted frame, checks the result (the exact size, and a complete
   PNG with its `IEND` chunk) and retries smaller if the GPU clamped it; the

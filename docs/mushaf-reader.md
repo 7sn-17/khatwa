@@ -48,6 +48,11 @@ reading pages from the Mushaf tab.
   a short animated slide, and a gesture that ends **zoomed** is a pan and can
   never turn it. No gesture conflict, no accidental turns while zooming, and a
   page turn always returns to the whole page.
+- The reader is a **route above the shell**, and that is what makes the tab swipe
+  harmless: while it is open, the home shell is not the route on top, so its
+  `PageView` is parked on `NeverScrollableScrollPhysics` and a horizontal swipe
+  can only ever turn a Quran page. Closing the reader hands the swipe back. See
+  `docs/shell-tabs.md` → *The gate*.
 - Chrome is a temporary overlay, one decision per control. The **top bar** is
   close (the physical right in Arabic), «سورة …» + «صفحة N من 604», then — on
   the inline-end side, the physical left — **the bookmark** (a tap saves or
