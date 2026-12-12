@@ -63,7 +63,7 @@ class _BookmarksSheet extends ConsumerWidget {
               const SizedBox(height: 14),
               Row(
                 children: <Widget>[
-                  Icon(Lu.bookMarked, size: 20, color: KhatwaColors.gold),
+                  const Icon(Lu.bookMarked, size: 20, color: KhatwaColors.gold),
                   const SizedBox(width: 8),
                   Text(
                     l10n.mushafBookmarksTab,
