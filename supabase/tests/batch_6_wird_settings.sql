@@ -131,9 +131,11 @@ begin
   insert into t_check (name, ok, detail)
   values (
     'a completed day keeps its range',
+    -- Exactly what the last live recompute wrote in step 2: backlog 1..9 plus
+    -- the due 10..12. Changing the count again cannot touch it.
     row_state.status = 'completed'
       and row_state.start_page = 1
-      and row_state.end_page = 4
+      and row_state.end_page = 12
       and row_state.due_start_page = 10
       and row_state.due_end_page = 12,
     'status=' || row_state.status ||
