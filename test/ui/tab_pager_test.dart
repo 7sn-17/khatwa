@@ -18,7 +18,8 @@ import 'package:material_ui/material_ui.dart';
 ///     closes, which is what keeps a page turn from changing tabs;
 ///   * a blocking overlay takes it away too;
 ///   * the shell can move the pages itself (a bar tap, a tapped notification)
-///     and the bar follows the finger without a spring, then settles.
+///     without reporting the tabs it slides through, and the bar follows the
+///     finger without a spring, then settles.
 ///
 /// What a widget test cannot hold down — how it *feels* on a phone — is what
 /// the device pass is for.
@@ -141,13 +142,22 @@ void main() {
       expect(controller.pageController.page, 1);
       // And the geometry says the same thing: tab 0 left the screen through the
       // right edge, so tab 1 arrived from the left — the content followed the
-      // finger.
+      // finger. (The culled page is offstage to the finder, not gone: the pager
+      // builds its neighbour on purpose, so it is still laid out.)
       expect(
-        tester.getCenter(find.byKey(const ValueKey('page-today'))).dx,
+        tester
+            .getCenter(
+              find.byKey(const ValueKey('page-today'), skipOffstage: false),
+            )
+            .dx,
         1200,
       );
       expect(
-        tester.getCenter(find.byKey(const ValueKey('page-mushaf'))).dx,
+        tester
+            .getCenter(
+              find.byKey(const ValueKey('page-mushaf'), skipOffstage: false),
+            )
+            .dx,
         400,
       );
     },
@@ -268,19 +278,24 @@ void main() {
     },
   );
 
-  testWidgets('the shell moves the pages itself (a bar tap)', (tester) async {
-    final controller = KhatwaTabController();
-    final settled = <int>[];
-    await tester.pumpWidget(
-      _host(controller: controller, onChanged: settled.add),
-    );
+  testWidgets(
+    'the shell moves the pages itself, without reporting what it passes',
+    (tester) async {
+      final controller = KhatwaTabController();
+      final settled = <int>[];
+      await tester.pumpWidget(
+        _host(controller: controller, onChanged: settled.add),
+      );
 
-    unawaited(controller.goTo(2));
-    await tester.pumpAndSettle();
+      unawaited(controller.goTo(2));
+      await tester.pumpAndSettle();
 
-    expect(settled, <int>[2]);
-    expect(controller.pageController.page, 2);
-  });
+      // It passes tab 1 on the way, and the bar is not told about it: the shell
+      // has already moved its own idea of the index to tab 2.
+      expect(settled, isEmpty);
+      expect(controller.pageController.page, 2);
+    },
+  );
 
   testWidgets('the bottom bar follows a finger, then settles', (tester) async {
     final finger = ValueNotifier<double?>(null);

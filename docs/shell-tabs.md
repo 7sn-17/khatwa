@@ -38,6 +38,12 @@ Two directions, one fact:
 - The old `_tabTransition` fade/rise is gone. It existed because the content
   swapped instantly under a travelling circle; the slide *is* the arrival now,
   and a settled transition opens no layer.
+- **Only a finger changes the member's tab.** `onPageChanged` is forwarded to
+  the shell only while a finger owns the pages (`_fingerOwnsPages`), because a
+  tap's own animation slides *through* the tabs in between: reporting those would
+  pull the bar's circle backwards on its way to the target, and the shell has
+  already moved its index on the tap frame. `goTo` is the shell's own move, so it
+  does not need to be told about it.
 
 ## The bar follows the finger
 

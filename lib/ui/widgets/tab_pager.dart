@@ -167,6 +167,18 @@ class _KhatwaTabPagerState extends State<KhatwaTabPager> {
     return false;
   }
 
+  /// A swipe — or the fling after it — settled on another tab.
+  ///
+  /// Only a **finger** changes the member's tab. A shell-driven animation
+  /// ([KhatwaTabController.goTo], a bar tap, a tapped notification asking for
+  /// Today) slides *through* the tabs in between, and the shell has already
+  /// moved its own idea of the index to the one it aimed at; reporting the
+  /// in-between ones would yank the bar's circle back and forth on the way.
+  void _onPageChanged(int index) {
+    if (!_fingerOwnsPages) return;
+    widget.onPageChanged(index);
+  }
+
   @override
   Widget build(BuildContext context) {
     // The swipe is live only while the shell is the route on top. The reader is
@@ -191,7 +203,7 @@ class _KhatwaTabPagerState extends State<KhatwaTabPager> {
         // already laid out instead of one that decodes its first frame during
         // the gesture.
         allowImplicitScrolling: true,
-        onPageChanged: widget.onPageChanged,
+        onPageChanged: _onPageChanged,
         children: <Widget>[
           for (final page in widget.pages) _KeptAlive(child: page),
         ],
