@@ -98,6 +98,19 @@ quarter-hour dispatcher. The scheduled kinds (the 06:00 wird, the afternoon
 reminder, the late warning) and the batch-generated ones keep the batched path
 on purpose.
 
+4. **The registration RPC itself was broken — the deepest cause.**
+   `register_device` captured the caller's address into a PL/pgSQL variable
+   named `ip`, the same name as the column it inserts into, so Postgres
+   rejected every call as *ambiguous* (`42702`) and the API answered **400**.
+   The app had been calling the RPC correctly all along (it reaches the
+   function — the FID is in hand); nothing could ever be stored, so no device
+   was addressable and every push was written off as `no_device`. The same
+   collision sat in `assert_not_blocked` (`b.ip = ip`), which `register_device`
+   calls first. The regression arrived with the ban feature, which added that
+   capture — which is exactly why older builds worked. Both functions now use
+   `client_ip`, and the capture runs in its own block so a failure in the ban
+   bookkeeping can never cost a device its registration again.
+
 ## Verified
 
 - **SQL, live, self-cleaning**: four new suites, **49 checks** —

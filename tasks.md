@@ -1959,6 +1959,17 @@ both are fixed at the root:
   for every interactive kind, so an encouragement, a bid, a join decision, a
   warning, an announcement or a kick no longer waits for the quarter-hour
   dispatcher. Scheduled and batch kinds stay batched on purpose.
+- [x] **The app was calling `register_device` correctly — the RPC was broken.**
+  It captured the address into a PL/pgSQL variable named `ip`, the same name as
+  the column it inserts into, so Postgres rejected every call as ambiguous
+  (`42702`) and the API answered **400**. That is why nothing was ever stored
+  (and why the ban feature never saw an address either). `assert_not_blocked`
+  had the same collision. Both now use `client_ip`, and the capture is isolated
+  so a failure there cannot cost a device its registration. Regression traced
+  to the ban feature (`stage_d2`), which is why older builds worked.
+- [x] **FCM leg proven** with a deliberately invalid FID: `NOT_FOUND`, i.e. the
+  endpoint, service account and `message.fid` field are all right, and the
+  stale row was auto-dropped.
 - [x] **The day's dropped encouragements re-delivered.** The six `nudge` rows
   the bug had skipped today were written back as `sent` with their real text, so
   the recipients read what was already sent to them.
