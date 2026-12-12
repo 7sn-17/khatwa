@@ -54,7 +54,7 @@ class PushService {
   }
 
   /// Fires with this app instance's FID whenever FCM registers it: on the
-  /// routine sync at startup, on a rotation, and on every manual [register].
+  /// routine sync at startup, on a rotation, and on every manual `register()`.
   ///
   /// It is a **broadcast** value, so an emission nobody is listening to is
   /// gone; whoever needs the FID must subscribe for as long as it matters
