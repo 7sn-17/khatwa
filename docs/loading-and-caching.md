@@ -105,3 +105,26 @@ the Realtime pass (Device B finishes → Device A updates instantly, no skeleton
 the airplane-mode pass on Rankings (honest error + Retry) and on the bid sheet
 («لا يوجد اتصال بالإنترنت»), and that the Today card's content-driven height does
 not visibly shift when the skeleton is replaced.
+
+## Pull to refresh
+
+Every **dynamic** screen can be pulled down to re-read itself: Today, the Groups
+tab (discovery + the caller's groups), Rankings, Profile and the notifications
+sheet. The rule is the cache rule, said with a gesture:
+
+- the gesture **invalidates** the providers the screen is made of and then
+  **awaits their `.future`**, so the spinner is up exactly as long as the work
+  takes — never a fake 600 ms, never a spinner that outlives the data;
+- a failure is **not** surfaced by the gesture: the screen already states a
+  failed read itself, with «إعادة المحاولة». Pulling again is the retry;
+- lists use `AlwaysScrollableScrollPhysics`, so a short page (a single card, an
+  empty state) still pulls;
+- the spinner is the app's emerald, never the framework's blue.
+
+Static surfaces are excluded on purpose: the Mushaf reader, Studio/Admin
+settings and every sheet that is a form. A settings page that re-reads on a
+gesture is a page that can lose what the admin typed.
+
+The notifications sheet is a sheet, so the pull lives in the shell:
+`showKhatwaSheet(onRefresh: …)` wraps its scroll view in the same
+`RefreshIndicator`; a sheet that passes nothing behaves exactly as before.

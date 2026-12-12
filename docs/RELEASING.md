@@ -74,7 +74,8 @@ Everything lives in the single workflow `.github/workflows/ci.yml`:
 5. runs `tool/patch_android_release.py` to set `minSdk = 24` and
    `compileSdk = 37`, register the
    Google OAuth deep link and the Arabic app label, add the `INTERNET` /
-   `POST_NOTIFICATIONS` permissions, the FCM installation-id meta-data and the
+   `POST_NOTIFICATIONS` / `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` permissions, the
+   FCM installation-id meta-data and the
    default notification icon/colour, apply the Google Services Gradle plugin (it
    requires `google-services.json`), and write the keystore,
 6. restores the rolling OTA baselines from the `patches` release, then builds

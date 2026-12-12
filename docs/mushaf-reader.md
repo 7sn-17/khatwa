@@ -48,18 +48,33 @@ reading pages from the Mushaf tab.
   a short animated slide, and a gesture that ends **zoomed** is a pan and can
   never turn it. No gesture conflict, no accidental turns while zooming, and a
   page turn always returns to the whole page.
-- Chrome is a temporary overlay. The **top bar** carries close, «سورة …» +
-  «صفحة N من 604», and — on the inline-end side, the physical left in Arabic —
-  three controls: **the bookmark** (a tap saves or clears this page, a long press
-  opens the saved list), **the page-turn direction** (a tap cycles
-  يمين → يسار → أسفل and persists it, with one quiet toast naming the new
-  direction), and **«المزيد»** (a small sheet: jump to a page, share the page as
-  an image — the file already on the device — and the bookmark list). The
-  **bottom bar** is a scrubber that no longer spans the width plus a **quick
-  settings** button: the three directions (the current one checked), a reset of
-  the page to its own size, and the bookmark list. «إنهاء الورد» appears only in
-  a wird, only at its last page. The chrome hides after four seconds, comes back
-  on a tap, and never blocks the middle of the page.
+- Chrome is a temporary overlay, one decision per control. The **top bar** is
+  close (the physical right in Arabic), «سورة …» + «صفحة N من 604», then — on
+  the inline-end side, the physical left — **the bookmark** (a tap saves or
+  clears this page, a long press opens the saved list), **share** (sends the
+  printed page itself), and **«⋮»**. The ⋮ menu holds the three things reached
+  for mid-page: **«الانتقال إلى صفحة»**, **the day/night switch** (the app's own
+  persisted mode, so the cross-fade is the same one the Profile switch uses),
+  and **«إعدادات القراءة»**.
+- **How the page turns has exactly one home**: the **bottom bar's** settings
+  button, whose sheet holds **only the three directions** (يمين / يسار / أسفل,
+  the current one checked, persisted on the spot). The bar itself is a scrubber
+  that does not span the width — the settings button takes the free end.
+  «إنهاء الورد» appears only in a wird, only at its last page. The chrome hides
+  after four seconds, comes back on a tap, and never blocks the middle of the
+  page.
+- **Sharing is the page, not a screenshot.** The share action sends the stored
+  PNG — the original full-resolution scan from the mushaf's own published
+  source — so the dark-mode `ColorFilter`, the chrome and every overlay are
+  absent by construction and nothing is downscaled. A page that is not on the
+  phone yet is downloaded first (announced, because that is a wait) and shared
+  only when it is really there; a failure is one clean sentence, never a share
+  sheet with nothing in it.
+- **Turns are 60 fps.** One page either side of the current one is built (and
+  therefore decoded) ahead of a turn (`allowImplicitScrolling`), the store is
+  hinted for the neighbours, and the turn itself is a 230 ms eased slide; a
+  one-page jump from the scrubber animates like a swipe, while a long jump is
+  instant on purpose (animating hundreds of pages would build all of them).
 - **Mode follows the app.** There is no mode switch in the reader: in dark mode
   the page is inverted at paint time with a `ColorFilter`, so the cached PNG is
   never modified and light mode restores the page pixel for pixel.

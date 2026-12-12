@@ -412,7 +412,10 @@ This is a logical schema, not final SQL code. Table and field names may change s
 - `type`: `private` or `public`
 - `invite_code` (6 digits, regenerable)
 - `pages_per_day` (number)
-- `current_group_page` (from 1 to 604)
+- `current_group_page` (from 1 to 604): the **last page already handed out**, so
+  the page the next wird starts from is `current_group_page + 1`. The group
+  admin edits it through `update_group(p_start_page)`, which stores
+  `p_start_page - 1` — never a second column, never a client-side guess.
 - `admin_id`
 - `status`: `active` or `finished` or `deleted`
 - `created_at`
@@ -518,7 +521,26 @@ This is a logical schema, not final SQL code. Table and field names may change s
 
 ### 15.1 Scheduled Jobs (Edge Functions + pg_cron)
 1. **Job at 6:00 AM:** Creates `daily_assignments` for all active members in all active groups, in one batch. For each member: `start_page` = `personal_page_pointer + 1`, and `end_page` = `start_page + pages_per_day - 1`. Then sends today's wird notification in one batch per group.
-2. **Job at 12:00 AM:** For each group: calculates who finished and who did not, updates personal and group streaks according to Section 8, calculates today's points and winner according to Section 10.4, updates `current_group_page` by `pages_per_day` (not by what bidders read, because the group pointer is independent), and sends result notifications.
+2. **Job at 12:00 AM:** For each group: calculates who finished and who did not, updates personal and group streaks according to Section 8, calculates today's points and winner according to Section 10.4, and moves `current_group_page` to **the day's own `due_end_page`** (not by what bidders read — the group pointer is independent — and not by `pages_per_day`: if an admin changed the count mid-day, "pointer + today's pages" would skip every page in between), then sends result notifications.
+
+#### 15.1.1 Editing a group's wird settings
+
+The group admin's two fields are a real write, and they say when they land:
+
+- **`pages_per_day` and the start page** are saved by `update_group`; the start
+  page moves `current_group_page` to `start - 1`.
+- **Today's unread range follows in the same transaction** when it is still
+  open: every **pending** row of the current Damascus day is recomputed from the
+  new pointer and count (the same range the 06:00 pass writes: backlog + the
+  day's due portion). A **completed, missed or frozen** row is the day's history
+  and is never rewritten.
+- `group_wird_effect(group)` reports which of the two happened
+  (`applied_today`), and the app says it: «طُبِّق على ورد اليوم» or «سيُطبَّق من
+  الغد». The screen never guesses it, because the answer is about every member's
+  day, not the admin's.
+- A member's own page is theirs: a bid moves the bidder's pointer only, and the
+  recompute uses each member's own pointer for `start_page`, so nothing is
+  assigned twice and nothing is skipped.
 
 ### 15.2 Triggers Inside the Database
 - On inserting `completions`: Check that the user is the owner of the assignment, that the assignment is for the same day, and that they have not completed it before (via `idempotency_key`), then update the assignment status to `completed`.

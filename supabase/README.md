@@ -336,6 +336,33 @@ speak:
   (**9 checks**, see the suite table); `send-notifications` v14 carries the
   `app_warning` copy.
 
+## Batch 6 — the wird settings reach the wird
+
+Migration `*_batch_6_wird_settings.sql`, applied and proven live
+(`supabase/tests/batch_6_wird_settings.sql`, 8 checks).
+
+- **`update_group(start_page)` is real now.** It had no parameter for the
+  group's "start page", so the settings screen's stepper was a control that
+  wrote nothing. The page is stored as the group's pointer
+  (`current_group_page = p_start_page - 1`), which is what the 06:00 pass and
+  the winner settlement already use.
+- **A change to `pages_per_day` or the start page recomputes today's pending
+  assignment in the same transaction** (`refresh_today_assignments`), so Today
+  cannot keep showing the range the old settings produced. Completed, missed
+  and frozen rows are the day's history and are never rewritten.
+- **`refresh_today_assignments(g)` is internal**: it writes other members' rows
+  for any group, so it is granted to no client role; `update_group` runs it
+  under its own `is_group_admin` guard.
+- **`group_wird_effect(g)`** answers the one question the screen must not
+  guess: today's page count, the page the next wird starts from, how many of
+  today's rows are still pending, and `applied_today` (a pending row existed,
+  so the change is live today — otherwise it applies from tomorrow). Guarded by
+  `is_group_admin`.
+- **`finalize_group_day` lands the pointer on the day's own `due_end_page`**
+  instead of `pointer + pages_per_day`. The two agree while the settings were
+  unchanged all day; they differ exactly when an admin raises the count after
+  the day settled, and there the old arithmetic skipped every page in between.
+
 ## Batch 5 — the app admin can delete an account
 
 Migration `*_batch_5_admin_delete_account.sql`, applied and proven live
@@ -1224,6 +1251,7 @@ in a production database.
 | `tests/batch_3_4_server_fixes.sql` | bidding after the wird: `place_bid` accepting a bid once the day's portion is finished (and still refusing someone else's assignment), `complete_bid` keeping `finish_wird_first`, `can_nudge` true by default then false once the member mutes encouragement, the wird enqueue skipping a finished member and keeping the other, the prune marking a stale wird row skipped once its member finishes, and the dispatcher's two structural guarantees read from `pg_proc` (its second prune sits *after* the enqueues, and the enqueue only reaches `pending` assignments). The dispatcher is deliberately not run: it would distribute the day for every real group |
 | `tests/batch_3_4_app_admin_warning.sql` | the app admin's written warning: a non-admin refused (`forbidden`), the admin unable to warn themselves or another app admin, an empty body refused, the warning stored sanitised with **no group**, the `warning_sent` trail row, exactly one `app_warning` reaching that member with the verbatim text, and no switch owning the kind |
 | `tests/batch_5_admin_delete_account.sql` | the app-admin account deletion: a non-admin refused (`forbidden`), self and another app admin refused, an unknown id refused, **no** trail row on a refusal, an owner's group handed to its oldest remaining member (`role = owner` and `groups.admin_id`), the deleted owner gone from the roster, the profile gone while the auth row stays for the function, a group owned alone removed, and exactly one `user_deleted` row per deletion |
+| `tests/batch_6_wird_settings.sql` | the group’s wird settings: a new page count rewrites today’s **pending** range in the same call, the effect read says it is live today, the start page moves the pointer and the due range, a **completed** day keeps its range and the effect says "from tomorrow", finalizing lands on the day’s own due end (no skipped pages), and an out-of-range start page / a non-admin are refused |
 
 The scripts are self-cleaning: they create throwaway users/groups, exercise the
 paths, and remove everything they made.

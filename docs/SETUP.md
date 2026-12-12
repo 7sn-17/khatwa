@@ -65,9 +65,11 @@ weights).
 
 `tool/bootstrap.sh` generates `android/` and then runs
 `python3 tool/patch_android_release.py --skip-keystore`, which sets `minSdk 24` and
-`compileSdk 37`, adds the OAuth return deep link, the Arabic app label, the `INTERNET` and
-`POST_NOTIFICATIONS` permissions and the FCM installation-id meta-data, and
-disables the Android release lint that crashes on `firebase_core`. Nothing to do
+`compileSdk 37`, adds the OAuth return deep link, the Arabic app label, the `INTERNET`,
+`POST_NOTIFICATIONS` and `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` permissions (the
+last one is what makes «توفير الطاقة» a single system dialog) and the FCM
+installation-id meta-data, and disables the Android release lint that crashes on
+`firebase_core`. Nothing to do
 by hand unless Python is missing — then add the intent-filter to
 `android/app/src/main/AndroidManifest.xml` yourself:
 
@@ -125,7 +127,11 @@ debug/profile builds, so a release APK without them cannot reach Supabase nor
 post notifications on Android 13+), it now adds what the **local reminders**
 need: `RECEIVE_BOOT_COMPLETED`, `SCHEDULE_EXACT_ALARM`, `WAKE_LOCK`, `VIBRATE`,
 the `flutter_local_notifications` scheduled/boot receivers, and core-library
-desugaring (`desugar_jdk_libs` 2.1.4).
+desugaring (`desugar_jdk_libs` 2.1.4). It also declares
+`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, which Android requires before it will
+show the per-app «allow unrestricted background work» dialog that the reminders
+screen asks for in one tap (without it the screen falls back to the battery
+settings list).
 
 > **`compileSdk` 37 is raised for you** (a real failure on 1.2.3, 2026-12-11).
 > `flutter_local_notifications` 23, through `androidx.core` 1.19, requires

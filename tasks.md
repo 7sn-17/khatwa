@@ -1458,6 +1458,76 @@ PRD Appendix B: share a page as an image, share an ayah as image/text, copy an a
 
 ---
 
+## Batch 6 — the wird settings that apply, empty states, refresh, battery and invite share (2026-12-12)
+
+The device report, plus a follow-up on the reader. The server half is a
+migration proven live; the rest is Dart and assets.
+
+- [x] **The group's wird settings are real.**
+  - "Start page" was a stepper with **no server parameter at all**: it moved,
+    saved "successfully", and wrote nothing. `update_group` now takes
+    `p_start_page` and stores the pointer (`start - 1`).
+  - `pages_per_day` reached the group row but not today's assignment, so Today
+    kept the old range until the next 06:00 pass. Both fields now recompute
+    today's **pending** rows in the same transaction.
+  - The screen says which happened — «طُبِّق على ورد اليوم» or «سيُطبَّق من الغد» —
+    from the server's own `group_wird_effect`, and a standing hint under the
+    steppers says it before the save. Completed days keep their history.
+  - `finalize_group_day` now moves the pointer to the day's own `due_end_page`,
+    so raising the count after a settled day cannot skip pages.
+  - Live proof: `supabase/tests/batch_6_wird_settings.sql`, **8 checks**.
+  - Today/Groups invalidate on save, so the wird card is the new range at once.
+- [x] **Dummy-UI sweep.** Two dead controls found and fixed, both on that screen:
+  the start-page stepper (above) and the **«الانضمام بالكود» switch**, which only
+  moved a local bool — removed (the code card, copy and regenerate are real, and
+  the join policy is the real control). Everything else audited: every switch
+  writes to Supabase or SharedPreferences, every stepper/field reaches its RPC,
+  and the only `onPressed: null` states are the server's own answers (a finished
+  member cannot be nudged, a save is in flight), now derived from
+  `onPressed == null` rather than a decorative flag.
+- [x] **Illustrated empty states.** One `KhatwaEmptyState` (art + title + one
+  sentence + the action that ends it) with four monoline SVGs under
+  `assets/illustrations/`, tinted to the theme emerald, so a single file is
+  right in light and dark. Applied to discovery (empty and no-match),
+  notifications, bookmarks, the group log and the reminders list; Today's
+  no-group card keeps its own designed hero.
+- [x] **Pull-to-refresh** on Today, the Groups tab, Rankings (already), Profile
+  and the notifications sheet (via `showKhatwaSheet(onRefresh: …)`): invalidate,
+  then await the fresh reads, so the spinner lasts exactly as long as the work.
+  Static surfaces are excluded on purpose.
+- [x] **One-tap energy saving**: the row now asks Android directly for
+  `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` on this package, with the battery list
+  as fallback, and `tool/patch_android_release.py` declares the permission the
+  dialog requires (so it takes effect on the next **APK**, not an OTA patch).
+- [x] **The group invitation opens the native share sheet** with the fixed
+  invitation text; copy-code stays its own button.
+- [x] **Reader: the page, not a screenshot.** Sharing sends the stored PNG at
+  full resolution (no `RepaintBoundary`, no filter, no overlays) and downloads
+  it first when the page is not on the phone.
+- [x] **Reader layout, per the follow-up**: close / title / bookmark / share /
+  ⋮; the direction arrow is gone, the settings sheet holds **only** the three
+  directions, and the ⋮ menu is jump, day/night and reading settings.
+- [x] **Reader motion**: neighbours are built and decoded ahead
+  (`allowImplicitScrolling`), a one-page jump animates like a swipe, the turn is
+  a 230 ms eased slide, and a long jump stays instant on purpose.
+- [ ] Device pass for this batch.
+
+#### Status
+
+| Item | Done | Remaining |
+| --- | --- | --- |
+| Wird settings server + 8 live checks | 100% | — |
+| Start page + today/tomorrow report in the screen | 100% | — |
+| Dummy-UI sweep (2 dead controls fixed) | 100% | — |
+| Illustrated empty states | 100% | — |
+| Pull-to-refresh (5 surfaces + sheet) | 100% | — |
+| One-tap battery (needs the next APK for the manifest) | 100% | — |
+| Native invite share | 100% | — |
+| Reader share / layout / motion | 100% | — |
+| Device pass | 0% | **a device** |
+
+---
+
 ## Batch 5 — group pictures, ranking taps, the reader's bars, and account deletion (2026-12-12)
 
 A Dart-only batch, shipped as an **OTA patch** on the same host (the newest patch

@@ -74,8 +74,9 @@ Android SDK** — only Dart 3.14, Java 17, git, gh, node, firebase CLI. So:
   `INTERNET` / `POST_NOTIFICATIONS` permissions, the FCM installation-id
   meta-data plus the default notification icon/colour, the **local-reminder**
   permissions and the `flutter_local_notifications` boot/scheduled receivers,
-  core-library desugaring, and the Google Services Gradle plugin) before
-  resolving deps. Bootstrap also runs `node tool/generate_brand_assets.mjs`
+  core-library desugaring, the `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` permission
+  behind the one-tap «توفير الطاقة» prompt, and the Google Services Gradle
+  plugin) before resolving deps. Bootstrap also runs `node tool/generate_brand_assets.mjs`
   (Node built-ins only) to draw the launcher icon, adaptive foreground,
   notification icon, launch background and the conventional launch-ground
   drawable from `assets/icon/app_icon.png`; the artwork is only scaled, never
@@ -345,6 +346,27 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
   admin save bar): dead, spinner **inside**, size unchanged. «أنهيت وردي» is the
   one deliberate exception — it is queued offline (PRD §15.4), so it shows
   «سيُزامَن» rather than a spinner. See `docs/loading-and-caching.md`.
+- **Every empty list is `KhatwaEmptyState`, and every dynamic screen pulls to
+  refresh.** One widget (illustration + title + one sentence + the action that
+  ends the emptiness) lives in `lib/ui/widgets/khatwa_widgets.dart`; the art is
+  monoline SVG under `assets/illustrations/`, tinted to the theme's own emerald
+  with `BlendMode.srcIn`, so **one file** is correct in light and dark — never a
+  second dark asset, never a bare line of small grey text. An empty state must
+  offer the way out (create a group, search again, open a page). Pulling down on
+  Today, the Groups tab, Rankings, Profile or the notifications sheet invalidates
+  the providers that screen is made of and **awaits their `.future`**, so the
+  spinner lasts exactly as long as the read; a failure is stated by the screen's
+  own retry, never by the gesture. Static surfaces (the reader, admin settings,
+  forms) are excluded on purpose. See `docs/loading-and-caching.md`.
+- **No control is ever visual only.** A control that changes something must
+  write it: a switch to Supabase or SharedPreferences, a stepper/field to its
+  RPC, then invalidate what shows it. If the feature is not built, the control
+  is **removed** — not drawn, not disabled, not "coming soon". A disabled state
+  is only ever the *server's* answer (a finished member cannot be nudged, a
+  save is in flight), and it is derived from a real fact (`onPressed == null`),
+  never from a decorative bool. The group's "start page" stepper and its
+  "join by code" switch were exactly this bug: one wrote nothing anywhere and
+  the other only moved a local flag.
 - **Caching is hybrid, and the split is a rule.** Dynamic reads — today's wird
   and the group day view, the leaderboards, the member's groups — are
   **network-first and are never painted stale**; Realtime and `KhatwaInvalidation`
