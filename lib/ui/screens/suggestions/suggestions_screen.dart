@@ -268,7 +268,9 @@ class _SuggestionsScreenState extends ConsumerState<SuggestionsScreen>
     await Future<void>.delayed(const Duration(milliseconds: 350));
     if (!mounted) return;
     final cardContext = _freshCardKey.currentContext;
-    if (cardContext != null) {
+    // The card's own context, so the guard is the one the analyzer (and the
+    // framework) recognise for a context that is not this State's.
+    if (cardContext != null && cardContext.mounted) {
       await Scrollable.ensureVisible(
         cardContext,
         duration: const Duration(milliseconds: 350),
