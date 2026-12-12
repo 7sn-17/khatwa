@@ -55,24 +55,20 @@
 
 <table>
   <tr>
-    <td><img src="docs/screenshots/01-today.svg" width="170" alt="اليوم"></td>
-    <td><img src="docs/screenshots/02-groups.svg" width="170" alt="مجموعتي"></td>
-    <td><img src="docs/screenshots/03-mushaf.svg" width="170" alt="المصحف"></td>
-    <td><img src="docs/screenshots/04-ranking.svg" width="170" alt="الترتيب"></td>
+    <td><img src="docs/screenshots/01-today.png" height="360" alt="اليوم"></td>
+    <td><img src="docs/screenshots/02-quran.png" height="360" alt="المصحف"></td>
+    <td><img src="docs/screenshots/03-group.png" height="360" alt="المجموعة"></td>
+    <td><img src="docs/screenshots/04-ranking.png" height="360" alt="الترتيب"></td>
   </tr>
   <tr>
     <td align="center"><sub><b>اليوم</b></sub></td>
-    <td align="center"><sub><b>مجموعتي</b></sub></td>
     <td align="center"><sub><b>المصحف</b></sub></td>
+    <td align="center"><sub><b>المجموعة</b></sub></td>
     <td align="center"><sub><b>الترتيب</b></sub></td>
   </tr>
 </table>
 
 </div>
-
-> 📸 الصور الأربع أعلاه **مؤقّتة**. أضف لقطاتٍ حقيقية إلى مجلد
-> [`docs/screenshots/`](docs/screenshots) — يَذكر ملفُّه أسماء الملفات المطلوبة —
-> ثم وجّه الجدول إلى الصور الجديدة.
 
 ---
 

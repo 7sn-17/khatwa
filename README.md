@@ -56,24 +56,20 @@ the single source of truth for groups, assignments and rankings.
 
 <table>
   <tr>
-    <td><img src="docs/screenshots/01-today.svg" width="170" alt="Today"></td>
-    <td><img src="docs/screenshots/02-groups.svg" width="170" alt="My groups"></td>
-    <td><img src="docs/screenshots/03-mushaf.svg" width="170" alt="Mushaf"></td>
-    <td><img src="docs/screenshots/04-ranking.svg" width="170" alt="Ranking"></td>
+    <td><img src="docs/screenshots/01-today.png" height="360" alt="Today"></td>
+    <td><img src="docs/screenshots/02-quran.png" height="360" alt="Mushaf reader"></td>
+    <td><img src="docs/screenshots/03-group.png" height="360" alt="Group"></td>
+    <td><img src="docs/screenshots/04-ranking.png" height="360" alt="Ranking"></td>
   </tr>
   <tr>
     <td align="center"><sub><b>Today</b></sub></td>
-    <td align="center"><sub><b>My groups</b></sub></td>
     <td align="center"><sub><b>Mushaf</b></sub></td>
+    <td align="center"><sub><b>Group</b></sub></td>
     <td align="center"><sub><b>Ranking</b></sub></td>
   </tr>
 </table>
 
 </div>
-
-> 📸 The four tiles above are **placeholders**. Add real captures to
-> [`docs/screenshots/`](docs/screenshots) — the folder’s README lists the
-> filenames — then point the table at the new images.
 
 ---
 

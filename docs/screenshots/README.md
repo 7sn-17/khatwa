@@ -1,17 +1,16 @@
 # Screenshots
 
-The four `.svg` files in this folder are **placeholders** used by
-[`README.md`](../README.md) and [`README.ar.md`](../README.ar.md). Drop the real
-app captures here and point the two READMEs at them.
+The four PNGs here are the **real** app captures used by
+[`README.md`](../README.md) and [`README.ar.md`](../README.ar.md).
 
-| Suggested file | Screen |
+| File | Screen |
 | --- | --- |
 | `01-today.png` | اليوم — Today |
-| `02-groups.png` | مجموعتي — My groups |
-| `03-mushaf.png` | المصحف — Mushaf |
+| `02-quran.png` | المصحف — Mushaf reader |
+| `03-group.png` | المجموعة — Group |
 | `04-ranking.png` | الترتيب — Ranking |
 
-- Use a portrait phone capture, e.g. **1080 × 2400** (any ~9:19.5 ratio is fine).
-- Keep them reasonably small (≈ 300–500 KB each) so the README stays light.
-- Then replace the four `<img src="docs/screenshots/0N-*.svg">` paths in the two
-  READMEs with the `.png` names (or simply overwrite the `.svg` files).
+- Captured at **1080 px** wide; the READMEs draw them at a fixed height so the
+  strip lines up even though the captures have different heights.
+- When replacing one, keep the same file name (or update the four `src` paths
+  in both READMEs). Keep each under ~500 KB so the page stays light.
