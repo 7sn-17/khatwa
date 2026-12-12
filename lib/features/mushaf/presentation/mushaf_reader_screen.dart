@@ -556,9 +556,6 @@ class _MushafPageImage extends ConsumerWidget {
             width: double.infinity,
             height: double.infinity,
             cacheWidth: decodeWidth,
-            // Mipmapped sampling: a page that is sliding (or zoomed) stays
-            // clean instead of shimmering as it scales.
-            filterQuality: FilterQuality.medium,
             // A turn must never flash white: the page that is leaving stays
             // until the new one has decoded.
             gaplessPlayback: true,
