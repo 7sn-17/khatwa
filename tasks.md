@@ -2210,3 +2210,30 @@ Deployed: migration `notification_delivery_and_bid_push`, `send-notifications`
   `test/ui/tab_pager_test.dart` (RTL direction + pixel geometry, state and
   scroll survival, the blocking overlay, a pushed route taking and returning the
   swipe, `goTo`, and the bar following a finger). See `docs/shell-tabs.md`.
+- [x] **The wird completes in the reader, and reading on becomes a mazayada
+  session.** When every page of today's wird has been on screen (a position rule,
+  seeded with the page the reader opened on — a jump is not reading, and reading
+  back and forth counts once; `WirdReading`), the reader raises a completion card
+  with the owner's words, the pages done, and **exactly two actions**:
+  «إنهاء الورد» (the day's reading ends) and «مزايدة» (the wird is finished
+  through the same provider اليوم reads, and a session opens). The card is not
+  dismissible. While the session is open a persistent bar carries «مزايدة جارية»,
+  the pages read and «إنهاء مزايدة», and the page is inset by it so the Quran is
+  never covered; «إنهاء مزايدة» records the session and returns the member.
+  Several independent sessions live in one day: `bids` became the session store
+  (one row per session, `started_at`, a partial-unique idempotency key), a
+  completed session is never rewritten, `place_bid` opens or reshapes the one
+  still open, and `record_mazayada_session` records what was really shown —
+  counting only pages **above the member's own pointer**, so nothing is counted
+  twice, whatever the reading does. The day's sessions are **summed** and still
+  capped at ten points; an open pledge follows the reading; the wird still comes
+  first; a session cannot cross midnight; undo cancels a measured session and
+  returns a commitment to open. `complete_mazayada` answers «أنهيت مزايدتي» for
+  the whole day, and the card's pending state is counted-against-total, so a
+  confirmed session can never hide one still open. An offline session is held on
+  the device with its key and landed by the `pendingMazayada` pump. One provider
+  is the state the reader and اليوم share. Proven by
+  `supabase/tests/mazayada_sessions.sql` (20 live checks),
+  `test/features/mushaf/wird_reading_test.dart`,
+  `test/logic/mazayada_session_test.dart` and
+  `test/ui/mushaf_done_card_test.dart`. See `docs/mazayada-sessions.md`.

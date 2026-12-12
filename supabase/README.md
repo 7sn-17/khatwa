@@ -28,7 +28,7 @@ Crashlytics only; never Firestore, never Firebase Auth.
 - `tests/` — SQL verification scripts (`phase_1_*`) runnable with the Supabase
   MCP `execute_sql` tool or `psql`.
   > **Edge Functions are deployed through the MCP tool** (`deploy_edge_function`),
-  > which versions them: `send-notifications` is at **v15** (it addresses FCM by
+  > which versions them: `send-notifications` is at **v18** (it addresses FCM by
   > **Firebase Installation ID** — `message.fid`, not the deprecated
   > `message.token` — and delivers a row whose member has no registered device
   > into the inbox instead of skipping it; it also renders the weekly summary,
@@ -38,6 +38,22 @@ Crashlytics only; never Firestore, never Firebase Auth.
   > and `verify_jwt` setting are shown by `list_edge_functions`; a deployed
   > change must be made **with** the deploy, never by editing the repo file
   > alone, or the repo and the live function disagree.
+
+## Mazayada sessions (2026-12-13)
+
+`bids` is the session store: one row per session, several a day.
+`20261213000000_mazayada_sessions.sql` drops `bids_one_per_assignment`, adds
+`started_at` and a partial-unique `idempotency_key`, and reworks
+`place_bid`, `group_bids` (one row per bidder, plus `counted_pages`),
+`undo_wird`/`on_completion_deleted` and `recompute_day_points` (the day's
+sessions summed, still capped at ten).
+`20261213001000_mazayada_complete_and_pledge_follow.sql` adds
+`record_mazayada_session` (what the reader really showed, filtered to what is
+new, idempotent per key) and `complete_mazayada` (every open session at once),
+and makes a measured session shrink an open pledge past what was read.
+`complete_bid(uuid)` is untouched: the released app calls it.
+Proven by `tests/mazayada_sessions.sql` (20 checks) and the updated
+`tests/phase_4_points_bids_freeze.sql`; see `docs/mazayada-sessions.md`.
 
 ## Applying changes
 

@@ -306,9 +306,37 @@ This section is the most important change in this document, based on the product
   — otherwise the ledger would stop describing what was read. The way back is
   «تراجع عن إنهاء الورد» (undo the wird), which takes the completion back,
   returns the bid to being editable, and recomputes the day.
-- One bid per member per day: raising it is the same commitment growing, not a
-  second bid, so the `friend_bid` notice, the points and the pointer keep a
-  single source.
+- One **open** commitment per member per day: raising it is the same commitment
+  growing, not a second bid, so the `friend_bid` notice, the points and the
+  pointer keep a single source. A day may still hold several sessions once one is
+  completed (Section 10.3.2).
+
+### 10.3.2 Mazayada Sessions, and the Reader's Flow (owner, 2026-12-13)
+- A mazayada is extra reading after the day's wird, and a day holds **one row per
+  session**: the sheet's pledge, and each session the reader records. A completed
+  session is never rewritten — the next one is a new row — so what was read stays
+  described exactly.
+- **The reader completes the wird.** When every page of today's wird has been on
+  screen (seeded with the position the reader opened on, so a wird read across
+  two openings still completes) and the day is still open, a completion card
+  appears — once — with the owner's words, the pages done, and exactly two
+  actions: «إنهاء الورد» ends the reading, «مزايدة» finishes the wird and opens a
+  session. The member never presses a completion button to *reach* the card, and
+  the card cannot be dismissed: an outside tap and a back press leave it open.
+- **A session is measured, not pledged.** While it is open the reader shows a
+  persistent bar — «مزايدة جارية», the pages read, «إنهاء مزايدة» — and the page
+  is inset by it, never covered. «إنهاء مزايدة» records the session with the
+  pages really shown.
+- **Nothing is counted twice.** A session may only count pages above the
+  member's own pointer, which every completed session advances; a page already
+  counted, or the wird's own, can never be counted again. A measured session also
+  shrinks an open pledge past what was read, and a retry (the same idempotency
+  key) is the same session, never a second one.
+- **The cap holds however many sessions there are:** the day's sessions are
+  summed and paid `least(bid_pages, 10)`.
+- The wird still comes first (`finish_wird_first`), a session cannot cross
+  midnight (Damascus), and undoing the wird cancels a measured session while
+  returning a commitment to open. See `docs/mazayada-sessions.md`.
 
 ### 10.4 The Day's Points — Showing Up First, Volume Second
 The winner is not the person who read the most pages, and not only the fastest.

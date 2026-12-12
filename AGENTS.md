@@ -765,15 +765,30 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
   on exactly one miss; **breaks** on 2+ misses or the same person missing two
   days running.
 - Bidding is future reading, **not days off**; the user still reads daily.
-- **A bid is editable all day, and a completed one is a fact.** `place_bid` is an
-  upsert, so raising, lowering and cancelling are the same call, any number of
-  times — but it **refuses a `completed` bid** (`bid_already_completed`), because
-  rewriting one would make the ledger describe pages that were not read (that was
-  the loophole: read 5, complete, re-bid 15, complete again). The way back is
-  `undo_wird`, which now also returns the completed bid to `active` and recomputes
-  the day. One bid per member per day, clamped to the khatmah's end, so the
-  `friend_bid` notice, the points and the pointer keep one source. The client
-  stepper offers the whole remaining khatmah, not an arbitrary 20.
+- **A bid is editable all day, and a completed one is a fact.** `place_bid`
+  opens the member's next session after their own pointer, or reshapes the one
+  still open — raising, lowering and cancelling are the same row, any number of
+  times. A **completed** session is never rewritten: it cannot be touched by any
+  call, and the next bid simply opens a new row (that rule replaced
+  `bid_already_completed`, and closes the same loophole better — read 5,
+  complete, bid 15 again is now two sessions, and the day still pays at most
+  ten). The way back is `undo_wird`, which cancels a *measured* session, returns
+  a *commitment* to `active` and recomputes the day. At most one open
+  commitment at a time, clamped to the khatmah's end, so the `friend_bid`
+  notice, the points and the pointer keep one source. The client stepper offers
+  the whole remaining khatmah, not an arbitrary 20.
+- **A mazayada can also be read, not pledged** (`docs/mazayada-sessions.md`).
+  The reader finishes the wird and offers «إنهاء الورد» or «مزايدة»; a session is
+  recorded with the pages it really showed (`record_mazayada_session`, its own
+  `idempotency_key`, `started_at`), and «إنهاء مزايدة» ends it. A session may
+  only count pages **above the member's pointer**, so nothing is ever counted
+  twice, and it shrinks any open pledge past what was read. The day's sessions
+  are **summed** and still capped at ten. One provider
+  (`mazayadaSessionControllerProvider`) is the state the reader and اليوم share;
+  an offline session is held on the device with its key and landed by
+  `pendingMazayada`. «أنهيت مزايدتي» confirms the whole day in one call
+  (`complete_mazayada`). Never add a second "extra reading" mode or a second
+  board for it.
 - «شجّعه» is **once per sender per recipient per Damascus day**, and a recipient
   takes at most **five** in a group per day; a recipient who turned «التشجيعات»
   off is refused outright. The three refusals keep their own names

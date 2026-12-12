@@ -1,0 +1,127 @@
+# Mazayada sessions
+
+A **mazayada** is extra Quran reading *after* the day's wird is finished. It is
+one feature with two ways in, and both end in one row of `bids`:
+
+- **the sheet** pledges pages up front — «زايد +N» on the wird card, the flow
+  that has always been there;
+- **the reader** measures what was really read. The member reaches the end of
+  their wird, the completion card offers «مزايدة», they keep reading, and
+  «إنهاء مزايدة» records the session.
+
+There is **no third mode**: every page beyond the wird through this flow is a
+mazayada, and every mazayada is a row of `bids` — the same pointer, the same
+points, the same boards, the same notices.
+
+## The reader's flow
+
+1. The member opens their wird («اقرأ الآن»), so the reader is handed the
+   assignment and its group.
+2. `WirdReading` (`lib/features/mushaf/application/wird_reading.dart`) collects
+   the pages that have been on screen, **seeded with the position the reader
+   opened on** — the position the app already treats as read.
+3. When every page of the wird has been shown *and* the wird is still open, the
+   completion card is raised (once per opening). It carries the owner's exact
+   words, the pages done, and exactly two actions:
+   - **«إنهاء الورد»** — the wird is finished through the ancient flow
+     (`onFinishWird`), and the reader closes;
+   - **«مزايدة»** — the wird is finished **first** (the very same provider write
+     اليوم makes, so the two screens can never disagree about the day), and then
+     a session opens. The reader stays exactly where it is.
+4. While a session is open, a bar sits at the bottom with «مزايدة جارية», the
+   pages read, and **«إنهاء مزايدة»**. The pager is inset by the bar's height, so
+   the page is never covered, and the bar does **not** hide with the chrome — the
+   owner's rule is that the button stays visible for the whole session.
+5. «إنهاء مزايدة» records the session and returns the member to the screen they
+   came from. Nothing else is asked of them.
+
+The card is not dismissible: an outside tap and a back press both leave the
+question open, because a third way out would answer nothing.
+
+## The record
+
+One row per session (`bids`, Phase 4, reworked 2026-12-13):
+
+| column | what it means for a session |
+|---|---|
+| `bid_start_page` / `bid_end_page` | the window that was counted |
+| `extra_pages` | the pages counted (the pages really shown, filtered) |
+| `status` | `active` (pledged, not read yet) or `completed` (a fact) |
+| `started_at` | when the session began (client time, clamped to the Damascus day) |
+| `completed_at` | when it was recorded |
+| `idempotency_key` | set only on a measured session: what makes a retry the same session |
+
+A day can hold **several** rows: the `unique (assignment_id)` rule is gone, and a
+completed session is never rewritten — a new one opens instead. That is the same
+guarantee the old single-row rule kept (nothing that counted can be rewritten),
+without forbidding a second session.
+
+## Integrity, by construction
+
+- **Nothing is counted twice.** A session may only count pages *above the
+  member's own pointer* (`personal_page_pointer`), which every completed session
+  advances. A page already counted — or the wird's own — can never be counted
+  again, however the member reads, re-reads, or jumps.
+- **A pledge follows the reading.** If the member pledged pages from the sheet
+  and then read in the reader, the measured session shrinks the open pledge past
+  what was read; a pledge the reading has overtaken is finished by it. The pages
+  live in exactly one record.
+- **A retry is the same session.** The measured record is made with an
+  idempotency key (exactly like `complete_wird`), so a double tap, a dropped
+  answer or an offline sync can never make a second one.
+- **The cap holds.** The day's points are the day's sessions **summed**, then
+  `least(bid_pages, 10)` — so splitting the reading into five sessions still pays
+  the same ten at most. Reading more can never buy points.
+- **A day owns its sessions.** The device drops an open session that began
+  before midnight (Damascus), and the server refuses a session that is not
+  today's. Nothing spans two days.
+- **The wird comes first.** `record_mazayada_session` refuses
+  (`finish_wird_first`) until the assignment is completed — which is why the card
+  writes the wird's own completion *before* it opens the session.
+- **Undo takes it back.** `undo_wird` cancels a measured session (its reading
+  belonged to a wird that no longer counts), returns a *commitment* to `active`
+  so it can be finished again, and rolls the pointer back. The day is recomputed
+  either way.
+
+## The client state
+
+- `MazayadaSessionStore` (`lib/logic/services/`) holds the **open** session (at
+  most one: the assignment, when it began, and the pages seen — a set, so a page
+  read twice is one page) and a **queue** of sessions that ended without the
+  server answering.
+- `mazayadaSessionControllerProvider(assignmentId)` is the one state the reader
+  and اليوم share: one session, whichever surface started it.
+- `pendingMazayada` pushes the queue (best effort) from the surfaces that can
+  afford the request — the reader, and Today after a pull-to-refresh — so a
+  session read offline lands as soon as there is a connection. Until it does, the
+  member is told the truth («سُجّلت مزايدتك على جهازك وستُزامن…»).
+
+## Surfaces
+
+- **The reader** — the card, the session bar, and the only place a session is
+  started or ended by reading.
+- **اليوم / a group's الورد tab** — the card's states come from the day's
+  numbers: `bidPages` (every session, open or confirmed) against `bidAwarded`
+  (the confirmed part), so «مزايد ولم يُنهِ» cannot be hidden by a session that
+  already counted. «أنهيت مزايدتي» confirms **every** open session in one call
+  (`complete_mazayada`), and «اقرأ الآن» resumes an open session where it left
+  off.
+- **The bidder badges and the day view** — one row per bidder per day, summed
+  (`group_bids`), with `counted_pages` for the part that scored.
+- **The boards and the ledger** — unchanged: `recompute_day_points` now sums the
+  day's sessions per assignment instead of reading a single row.
+
+## Verification
+
+- `supabase/tests/mazayada_sessions.sql` — 20 live checks: sessions side by side,
+  an idempotent replay, the pointer floor, the cap across sessions, the pledge
+  follow, `finish_wird_first`, the start-time clamp, and undo.
+- `test/features/mushaf/wird_reading_test.dart` — the completion rule (a jump is
+  not reading; reading back and forth counts once; a wird read across two
+  openings completes).
+- `test/logic/mazayada_session_test.dart` — the session set, the day it belongs
+  to, and the offline queue.
+- `test/ui/mushaf_done_card_test.dart` — the owner's words, exactly two actions,
+  and that a tap outside or a back press cannot dismiss the card.
+- The device pass: reading a wird to its end and seeing the card, taking both
+  answers, and ending a session that shows up on اليوم and in the group.
