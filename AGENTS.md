@@ -737,6 +737,15 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
   on exactly one miss; **breaks** on 2+ misses or the same person missing two
   days running.
 - Bidding is future reading, **not days off**; the user still reads daily.
+- **A bid is editable all day, and a completed one is a fact.** `place_bid` is an
+  upsert, so raising, lowering and cancelling are the same call, any number of
+  times — but it **refuses a `completed` bid** (`bid_already_completed`), because
+  rewriting one would make the ledger describe pages that were not read (that was
+  the loophole: read 5, complete, re-bid 15, complete again). The way back is
+  `undo_wird`, which now also returns the completed bid to `active` and recomputes
+  the day. One bid per member per day, clamped to the khatmah's end, so the
+  `friend_bid` notice, the points and the pointer keep one source. The client
+  stepper offers the whole remaining khatmah, not an arbitrary 20.
 - «شجّعه» is **once per sender per recipient per Damascus day**, and a recipient
   takes at most **five** in a group per day; a recipient who turned «التشجيعات»
   off is refused outright. The three refusals keep their own names

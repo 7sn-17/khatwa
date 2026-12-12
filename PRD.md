@@ -294,6 +294,22 @@ This section is the most important change in this document, based on the product
 - If they bid and do not complete the extra pages, but they complete the group's wird, their group wird counts, their personal streak remains, and the bid only goes away, without any punishment.
 - If they do not complete the group's wird at all, their personal streak breaks as usual, and the bid has no value.
 
+### 10.3.1 Changing a Bid (owner, 2026-12-12)
+- A bid is the member's own commitment, so it is **editable all day, as many
+  times as they like**: raise it, lower it, cancel it — before it is completed.
+  Real life changes: someone commits to 10 pages at noon and can only read 4 by
+  the evening.
+- It is never past the end of the khatmah (page 604), and the server clamps the
+  number itself.
+- **A bid that already counts is a fact.** Once it is completed, its pages, its
+  points and the pointer are recorded, so it can no longer be raised or lowered
+  — otherwise the ledger would stop describing what was read. The way back is
+  «تراجع عن إنهاء الورد» (undo the wird), which takes the completion back,
+  returns the bid to being editable, and recomputes the day.
+- One bid per member per day: raising it is the same commitment growing, not a
+  second bid, so the `friend_bid` notice, the points and the pointer keep a
+  single source.
+
 ### 10.4 The Day's Points — Showing Up First, Volume Second
 The winner is not the person who read the most pages, and not only the fastest.
 Three things earn points, in this order of weight:

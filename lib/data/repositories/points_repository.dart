@@ -217,6 +217,10 @@ class PointsRepository {
     }
     if (message.contains('no_freeze')) return PointsError.noFreeze;
     if (message.contains('undo_wird_first')) return PointsError.undoWirdFirst;
+    // A bid that already counted is a fact: undo the wird to change it.
+    if (message.contains('bid_already_completed')) {
+      return PointsError.undoWirdFirst;
+    }
     if (message.contains('bid_not_active')) return PointsError.alreadyFinished;
     if (message.contains('not_today') || message.contains('wrong_day')) {
       return PointsError.wrongDay;

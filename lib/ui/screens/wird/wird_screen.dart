@@ -2218,7 +2218,7 @@ class _BidSheet extends ConsumerStatefulWidget {
 }
 
 class _BidSheetState extends ConsumerState<_BidSheet> {
-  late int _bid = widget.myBid?.pages ?? 3;
+  late int _bid = (widget.myBid?.pages ?? 3).clamp(1, _maxBid);
 
   /// The write is with the server: the button goes dead, so it can never be
   /// sent twice, and a refusal keeps the sheet open with one clean sentence.
@@ -2227,9 +2227,14 @@ class _BidSheetState extends ConsumerState<_BidSheet> {
 
   AppLocalizations get l10n => AppLocalizations.of(context);
 
+  /// The most extra pages today can still hold: the khatmah ends at 604. The
+  /// server clamps the same way; the stepper must not offer more than it pays
+  /// (it used to stop at 20 for no reason the product had).
+  int get _maxBid => (604 - widget.today.toPage).clamp(1, 603);
+
   void _setBid(int value) {
     if (_busy) return;
-    setState(() => _bid = value.clamp(1, 20));
+    setState(() => _bid = value.clamp(1, _maxBid));
   }
 
   /// Places (or changes) the bid. The server clamps the pages to what the

@@ -2175,3 +2175,11 @@ Deployed: migration `notification_delivery_and_bid_push`, `send-notifications`
   isolates `name`, `group`, `group_name`, `reason`, `message` and `metric`, which
   is what stopped a leading English name from flipping an Android notification's
   whole paragraph to left-to-right. Numbers are deliberately left alone.
+- [x] **Bidding: edited all day, and a counted bid is a fact.** `place_bid` was
+  already an upsert, so raising and lowering worked — but it also reset a
+  **completed** bid to active, so a member could read 5, complete, re-bid 15 and
+  complete again, leaving the day's points derived from pages nobody read. It now
+  refuses a completed bid (`bid_already_completed`), `undo_wird` takes the
+  completion back (bid → active, day recomputed), and the sheet's stepper offers
+  the whole remaining khatmah instead of an arbitrary 20. One bid per day, so the
+  notice, the points and the pointer keep one source. Two suite checks added.

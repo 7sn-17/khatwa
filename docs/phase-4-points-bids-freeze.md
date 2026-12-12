@@ -54,6 +54,21 @@ read: they must read every day, and they re-sync when the group catches up. A
 bid that is not finished by midnight is marked `failed` and costs nothing
 (§10.3). The extra pages can never pass page 604 (§16.20).
 
+### A bid is edited all day, and a completed one is a fact (§10.3.1)
+`place_bid` is an upsert on the assignment, so raising, lowering and cancelling
+are the same call and the member may use it as often as they like — the day's
+commitment is one number, not a stack of rows, so the `friend_bid` notice, the
+points and the pointer keep a single source.
+
+It refuses a bid that is already `completed` (`bid_already_completed`). That was
+a real loophole: the upsert used to reset a completed row to `active`, so a
+member could read five pages, complete the bid, re-bid fifteen and complete
+again, and the day was recomputed from a row that no longer described what was
+read. A bid that counts can only be changed after `undo_wird`, which now also
+returns the bid to `active` and recomputes the day. The pages are always clamped
+to the end of the khatmah, and the client's stepper offers the whole remaining
+khatmah rather than an arbitrary 20.
+
 ### Freeze stands the streak still (§9)
 `use_freeze` only works on **today's pending** assignment, so it cannot be used
 after midnight (§16.5). A frozen assignment is not a *miss*, so the personal

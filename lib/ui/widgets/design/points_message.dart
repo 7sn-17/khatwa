@@ -1,3 +1,4 @@
+import 'package:khatwa/core/constants/app_constants.dart';
 import 'package:khatwa/core/errors/points_exception.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 
@@ -21,7 +22,9 @@ String pointsErrorMessage(
   PointsError.khatmahComplete => l10n.bidKhatmahComplete,
   PointsError.wrongDay => l10n.bidWrongDay,
   PointsError.undoWirdFirst => l10n.bidUndoWirdFirst,
-  PointsError.notEnoughPoints => l10n.freezeNotEnoughPoints(70),
+  PointsError.notEnoughPoints => l10n.freezeNotEnoughPoints(
+    AppConstants.freezeCostPoints,
+  ),
   PointsError.freezeAlreadyThisMonth => l10n.freezeAlreadyThisMonth,
   PointsError.freezeTooLate => l10n.freezeTooLate,
   PointsError.noAssignmentToday => l10n.freezeNoWirdYet,
