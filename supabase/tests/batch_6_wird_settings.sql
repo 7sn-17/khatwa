@@ -190,6 +190,11 @@ begin
     values ('a non-admin is refused', msg = 'not_admin', msg);
   end;
 
+  -- The refusal test above left the claims pointing at a user that does not
+  -- exist; the membership trigger records the actor, so restore the owner.
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', me, 'role', 'authenticated')::text, true);
+
   -- -----------------------------------------------------------------------
   -- Clean up
   -- -----------------------------------------------------------------------
