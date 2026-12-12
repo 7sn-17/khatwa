@@ -501,6 +501,17 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
   label, a big text scale — grows the control instead of spilling out of it.
   Never re-introduce a fixed height around text that comes from the server, a
   member's name, or a busy label.
+- **A name in the other alphabet must never reorder the Arabic around it.**
+  Every message that drops a member's or a group's own words into an Arabic
+  sentence isolates them with `U+2068 FIRST STRONG ISOLATE` … `U+2069 POP
+  DIRECTIONAL ISOLATE`: the ARB files carry the marks around `{name}`/`{group}`
+  (so a call site cannot forget), and the `send-notifications` `fill()` wraps the
+  user-authored keys (`name`, `group`, `group_name`, `reason`, `message`,
+  `metric`). Without it a Latin name does more than render oddly — a leading one
+  flips an Android notification's whole paragraph to left-to-right, because the
+  platform picks the direction from the first strong character (owner's report,
+  2026-12-12). Numbers are never isolated (it would break `12–15`), and a
+  verbatim admin message is left alone: it is its own paragraph.
 - **A dialog's dim lives on the ROUTE's barrier, never inside its page.** Draw it
   with `barrierColor:` (or via `_KhatwaDialogRoute` in
   `navigation_and_feedback.dart`). A full-screen `ColoredBox` painted inside the

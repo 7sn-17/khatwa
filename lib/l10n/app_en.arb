@@ -118,7 +118,7 @@
   "groupRoleAdmin": "Admin",
   "groupRoleMember": "Member",
   "groupMakeAdmin": "Make admin",
-  "groupMakeAdminConfirm": "Make {name} the group admin?",
+  "groupMakeAdminConfirm": "Make \u2068{name}\u2069 the group admin?",
   "@groupMakeAdminConfirm": {
     "placeholders": {
       "name": {
@@ -207,7 +207,7 @@
       }
     }
   },
-  "mushafSurahName": "Surah {name}",
+  "mushafSurahName": "Surah \u2068{name}\u2069",
   "mushafPages": "Pages",
   "mushafAjza": "Juz",
   "mushafOffline": "No internet connection. The page will appear by itself when the connection is back.",
@@ -424,9 +424,21 @@
   "bidUndoWirdFirst": "المزايدة محسوبة — تراجع عن إنهاء الورد أولاً.",
   "bidPlacingBusy": "جارٍ تسجيل المزايدة…",
   "freezeBuy": "اشترِ تجميداً ({price} نقطة)",
-  "@freezeBuy": { "placeholders": { "price": { "type": "int" } } },
+  "@freezeBuy": {
+    "placeholders": {
+      "price": {
+        "type": "int"
+      }
+    }
+  },
   "freezeNotEnoughPoints": "نقاطك لا تكفي لشراء تجميد — تحتاج {price} نقطة.",
-  "@freezeNotEnoughPoints": { "placeholders": { "price": { "type": "int" } } },
+  "@freezeNotEnoughPoints": {
+    "placeholders": {
+      "price": {
+        "type": "int"
+      }
+    }
+  },
   "freezeAlreadyThisMonth": "تشتري تجميداً واحداً كل شهر، وقد اشتريت واحداً هذا الشهر.",
   "freezeTooLate": "لا يمكن التجميد بعد أن فاتك ورد اليوم.",
   "freezeNoWirdYet": "لم يُوزَّع ورد اليوم بعد.",
@@ -537,7 +549,7 @@
   "wirdAhead": "متقدّم",
   "khatmahRound": "الختمة {number}",
   "encourageOffInGroup": "التشجيع موقوف",
-  "encourageOffDetail": "التشجيع موقوف في «{name}» بقرار المشرف.",
+  "encourageOffDetail": "التشجيع موقوف في «\u2068{name}\u2069» بقرار المشرف.",
   "@encourageOffDetail": {
     "placeholders": {
       "name": {
@@ -598,7 +610,7 @@
   "certificateShare": "مشاركة الشهادة",
   "certificateSave": "حفظ الشهادة",
   "certificatePreparing": "جارٍ تجهيز الشهادة…",
-  "certificateShareSubject": "شهادة ختمة «{group}»",
+  "certificateShareSubject": "شهادة ختمة «\u2068{group}\u2069»",
   "@certificateShareSubject": {
     "placeholders": {
       "group": {
@@ -803,14 +815,14 @@
   "done": "تم",
   "inGeneralRanking": "في الترتيب العام",
   "inGroupRanking": "في هذه المجموعة",
-  "pendingSheetSub": "{count} في «{group}» لم يُنهوا ورد اليوم بعد — شجّعهم بكلمة طيبة.",
+  "pendingSheetSub": "{count} في «\u2068{group}\u2069» لم يُنهوا ورد اليوم بعد — شجّعهم بكلمة طيبة.",
   "@pendingSheetSub": {
     "placeholders": {
       "count": {},
       "group": {}
     }
   },
-  "pendingSheetSubAllDone": "كل أعضاء «{group}» أنهوا ورد اليوم، تقبّل الله من الجميع.",
+  "pendingSheetSubAllDone": "كل أعضاء «\u2068{group}\u2069» أنهوا ورد اليوم، تقبّل الله من الجميع.",
   "@pendingSheetSubAllDone": {
     "placeholders": {
       "group": {}
@@ -886,7 +898,7 @@
   "menuSettingsSub": "العام، الورد، الأعضاء، الإشراف",
   "menuLogSub": "من دخل وخرج، وكل تعديل على المجموعة",
   "menuLeaveSub": "لن يصلك وردها بعد اليوم",
-  "shareInviteTitle": "دعوة إلى «{group}»",
+  "shareInviteTitle": "دعوة إلى «\u2068{group}\u2069»",
   "@shareInviteTitle": {
     "placeholders": {
       "group": {
@@ -921,7 +933,7 @@
   },
   "supervisorRole": "مشرف",
   "memberRole": "عضو",
-  "memberSheetSub": "{role} في «{group}» • {status}",
+  "memberSheetSub": "{role} في «\u2068{group}\u2069» • {status}",
   "notFinishedWirdToday": "لم يُنهِ ورد اليوم بعد",
   "myFullStatistics": "إحصائياتي الكاملة",
   "pointsSingular": "نقطة",
@@ -935,26 +947,26 @@
   "bidDoneToday": "+{pages} صفحات — أُنجزت",
   "bidPendingToday": "+{pages} صفحات — لم تُنهَ بعد",
   "lastActivityLabel": "آخر نشاط",
-  "reportAboutTitle": "إبلاغ عن {name}؟",
-  "reportAboutMessage": "سيصل بلاغك إلى إدارة خطوة بسرية، ولن يعرف {name} أنك أبلغت عنه.",
+  "reportAboutTitle": "إبلاغ عن \u2068{name}\u2069؟",
+  "reportAboutMessage": "سيصل بلاغك إلى إدارة خطوة بسرية، ولن يعرف \u2068{name}\u2069 أنك أبلغت عنه.",
   "reportConfirmLabel": "نعم، إبلاغ",
   "reportSentTitle": "تم إرسال البلاغ",
-  "reportSentMessage": "سيُراجع بلاغك عن {name} بسرية تامة، ولن يعرف أنك أبلغت عنه.",
-  "blockAboutTitle": "حظر {name}؟",
+  "reportSentMessage": "سيُراجع بلاغك عن \u2068{name}\u2069 بسرية تامة، ولن يعرف أنك أبلغت عنه.",
+  "blockAboutTitle": "حظر \u2068{name}\u2069؟",
   "blockAboutMessage": "لن تصلك إشعاراته بعد الآن، ويمكنك إلغاء الحظر لاحقاً.",
   "blockConfirmLabel": "نعم، حظر",
-  "blockedTitle": "تم حظر {name}",
+  "blockedTitle": "تم حظر \u2068{name}\u2069",
   "blockedMessage": "لن تصلك إشعاراته بعد الآن.",
   "unblockedTitle": "تم إلغاء الحظر",
-  "unblockedMessage": "{name} عاد يصلك منه كل شيء.",
+  "unblockedMessage": "\u2068{name}\u2069 عاد يصلك منه كل شيء.",
   "bidSheetTitle": "المزايدة",
   "bidSheetSub": "صفحات إضافية تقرأها اليوم من ورد الغد — ولا تُحسب لك إلا بعد أن تنهيها.",
   "bidSummaryReadTo": "اليوم تقرأ حتى الصفحة",
   "bidSummaryStartFrom": "غدًا تبدأ من",
   "bidConfirmLabel": "زايد +{pages} صفحات",
   "bidPlacedTitle": "زايدت +{pages} صفحات",
-  "bidPlacedSub": "في «{group}» — أنهِها لتُحسب لك",
-  "freezeSheetTitle": "تجميد «{group}»",
+  "bidPlacedSub": "في «\u2068{group}\u2069» — أنهِها لتُحسب لك",
+  "freezeSheetTitle": "تجميد «\u2068{group}\u2069»",
   "freezeAvailableOne": "عندك تجميد واحد متاح في هذه المجموعة.",
   "freezeAvailableTwo": "عندك تجميدان متاحان في هذه المجموعة.",
   "freezeAvailableMany": "عندك {count} تجميدات متاحة في هذه المجموعة.",
@@ -966,10 +978,10 @@
   "freezeDoneNoNeed": "أنهيت وردك اليوم — لا حاجة للتجميد",
   "freezeNoneYet": "لا تجميد متاحاً بعد — أكمل جمع النقاط",
   "freezeActivateTitle": "تفعيل التجميد اليوم؟",
-  "freezeActivateMessage": "سيُستهلك تجميد واحد من «{group}» وسيحمي سلسلتك اليوم فقط، ولا يمكن التراجع بعد التفعيل.",
+  "freezeActivateMessage": "سيُستهلك تجميد واحد من «\u2068{group}\u2069» وسيحمي سلسلتك اليوم فقط، ولا يمكن التراجع بعد التفعيل.",
   "freezeActivateConfirm": "نعم، فعّل التجميد",
   "freezeActivatedTitle": "تم تفعيل التجميد",
-  "freezeActivatedSub": "سلسلة «{group}» محمية اليوم",
+  "freezeActivatedSub": "سلسلة «\u2068{group}\u2069» محمية اليوم",
   "freezeEarnStep1": "كل يوم تنهي فيه وردك في هذه المجموعة تكسب 10 نقاط على الأقل، وأكثر إن قرأت أكثر أو أنهيت قبل الظهر.",
   "freezeEarnStep2": "عند 100 نقطة يمكنك شراء تجميد واحد، بحد أقصى مرة واحدة في الشهر.",
   "freezeUseStep1": "فعّله من الزر بالأعلى قبل نهاية اليوم — منتصف الليل بتوقيت دمشق — لا بعد انكسار السلسلة.",
@@ -986,17 +998,17 @@
   "freezeStatusDone": "أُنجز الورد",
   "freezeStatusPending": "لم يُنجز بعد",
   "leaveTitle": "مغادرة المجموعة؟",
-  "leaveMessage": "ستغادر «{group}» ولن يصلك وردها، وستتوقف سلسلة المجموعة عندك. يمكنك العودة لاحقًا بكود دعوة.",
+  "leaveMessage": "ستغادر «\u2068{group}\u2069» ولن يصلك وردها، وستتوقف سلسلة المجموعة عندك. يمكنك العودة لاحقًا بكود دعوة.",
   "leaveConfirmLabel": "نعم، مغادرة",
   "leftGroupTitle": "غادرت المجموعة",
-  "leftGroupSub": "«{group}» — يمكنك العودة بكود دعوة",
+  "leftGroupSub": "«\u2068{group}\u2069» — يمكنك العودة بكود دعوة",
   "fxFinishTitle": "تقبّل الله يا حسن",
-  "fxFinishSub": "أنهيت ورد «{group}» · +{points} نقطة",
-  "fxFinishSubNewFreeze": "أنهيت ورد «{group}» · +{points} نقطة · وحصلت على تجميد جديد",
+  "fxFinishSub": "أنهيت ورد «\u2068{group}\u2069» · +{points} نقطة",
+  "fxFinishSubNewFreeze": "أنهيت ورد «\u2068{group}\u2069» · +{points} نقطة · وحصلت على تجميد جديد",
   "fxFinishBidTitle": "أنهيت مزايدتك",
-  "fxFinishBidSub": "+{pages} صفحات في «{group}» · +{points} نقطة",
+  "fxFinishBidSub": "+{pages} صفحات في «\u2068{group}\u2069» · +{points} نقطة",
   "khatmahCelebrationTitle": "تمّت الختمة",
-  "khatmahCelebrationDetail": "أتمّت «{group}» ختمة القرآن. بارك الله فيكم جميعًا.",
+  "khatmahCelebrationDetail": "أتمّت «\u2068{group}\u2069» ختمة القرآن. بارك الله فيكم جميعًا.",
   "menuSettingsRequests": " · {count} طلب انضمام بانتظارك",
   "menuLogLastEvent": "آخر حدث: {title}",
   "hideRemainingBidders": "إخفاء الباقين",
@@ -1042,7 +1054,7 @@
   "adminTitleAsmAlmjmwaaFargh": "اسم المجموعة فارغ",
   "adminDetailAktbAsmAlmjmwaaQbl": "اكتب اسم المجموعة قبل الحفظ.",
   "adminTghyrAsmAlmjmwaa": "تغيّر اسم المجموعة",
-  "adminMnAla": "من «{name}» إلى «{after}»",
+  "adminMnAla": "من «\u2068{name}\u2069» إلى «{after}»",
   "@adminMnAla": {
     "placeholders": {
       "name": {
@@ -1093,7 +1105,6 @@
       }
     }
   },
-
   "appAdminSection": "الإدارة",
   "appAdminTitle": "لوحة تحكم المشرف",
   "appAdminSub": "إدارة التطبيق في مكان واحد.",
@@ -1172,7 +1183,7 @@
   "adminErrorAnnounceLimit": "أُرسل إعلانان اليوم — يمكنك المحاولة غدًا.",
   "adminWarnAction": "تحذير",
   "adminWarnTitle": "تحذير عضو",
-  "adminWarnTo": "إلى {name}",
+  "adminWarnTo": "إلى \u2068{name}\u2069",
   "@adminWarnTo": {
     "placeholders": {
       "name": {
@@ -1247,7 +1258,7 @@
   "adminFal": "فُعّل ",
   "adminAwqf": "أُوقف ",
   "adminBqrarAlmshrf": "بقرار المشرف",
-  "adminTitleHzr": "حظر {name}",
+  "adminTitleHzr": "حظر \u2068{name}\u2069",
   "@adminTitleHzr": {
     "placeholders": {
       "name": {
@@ -1255,7 +1266,7 @@
       }
     }
   },
-  "adminMessageSykhrjWlnYadMnAlmjmwaa": "سيخرج {name} ولن يعود إلى «{group}» بكود الدعوة.",
+  "adminMessageSykhrjWlnYadMnAlmjmwaa": "سيخرج \u2068{name}\u2069 ولن يعود إلى «\u2068{group}\u2069» بكود الدعوة.",
   "@adminMessageSykhrjWlnYadMnAlmjmwaa": {
     "placeholders": {
       "name": {
@@ -1268,7 +1279,7 @@
   },
   "adminConfirmLabelNamHzr": "نعم، احظر",
   "adminTitleTmHfzAadadatAlmjmwaa": "تم حفظ إعدادات المجموعة",
-  "adminSubSfhatYwmya": "«{name}» · {pages} صفحات يومياً · {privacyLabel}",
+  "adminSubSfhatYwmya": "«\u2068{name}\u2069» · {pages} صفحات يومياً · {privacyLabel}",
   "@adminSubSfhatYwmya": {
     "placeholders": {
       "name": {
@@ -1326,7 +1337,7 @@
       }
     }
   },
-  "adminRqyAlaMshrf": "رُقّي {name} إلى مشرف",
+  "adminRqyAlaMshrf": "رُقّي \u2068{name}\u2069 إلى مشرف",
   "@adminRqyAlaMshrf": {
     "placeholders": {
       "name": {
@@ -1334,7 +1345,7 @@
       }
     }
   },
-  "adminNzlMnAlashraf": "نُزّل {name} من الإشراف",
+  "adminNzlMnAlashraf": "نُزّل \u2068{name}\u2069 من الإشراف",
   "@adminNzlMnAlashraf": {
     "placeholders": {
       "name": {
@@ -1345,7 +1356,7 @@
   "adminYsaadFyAdaraAlmjmwaa": "يساعد في إدارة المجموعة",
   "adminAadAdwaAadyaFy": "عاد عضواً عادياً في المجموعة",
   "adminTitleTmtAltrqyaAlaMshrf": "تمت الترقية إلى مشرف",
-  "adminDetailSarMshrfaYsaadkFy": "{name} صار مشرفاً يساعدك في إدارة «{value}».",
+  "adminDetailSarMshrfaYsaadkFy": "\u2068{name}\u2069 صار مشرفاً يساعدك في إدارة «{value}».",
   "@adminDetailSarMshrfaYsaadkFy": {
     "placeholders": {
       "name": {
@@ -1357,7 +1368,7 @@
     }
   },
   "adminTitleTmAltnzylMnAlashraf": "تم التنزيل من الإشراف",
-  "adminDetailAadAdwaAadyaFy": "{name} عاد عضواً عادياً في المجموعة.",
+  "adminDetailAadAdwaAadyaFy": "\u2068{name}\u2069 عاد عضواً عادياً في المجموعة.",
   "@adminDetailAadAdwaAadyaFy": {
     "placeholders": {
       "name": {
@@ -1365,7 +1376,7 @@
       }
     }
   },
-  "adminTitleAzala": "إزالة {name}؟",
+  "adminTitleAzala": "إزالة \u2068{name}\u2069؟",
   "@adminTitleAzala": {
     "placeholders": {
       "name": {
@@ -1373,7 +1384,7 @@
       }
     }
   },
-  "adminMessageSykhrjMnWlnYslh": "سيخرج من «{groupName}» ولن يصله وردها بعد اليوم، ويمكنه العودة بكود دعوة إن سمحت له.",
+  "adminMessageSykhrjMnWlnYslh": "سيخرج من «\u2068{groupName}\u2069» ولن يصله وردها بعد اليوم، ويمكنه العودة بكود دعوة إن سمحت له.",
   "@adminMessageSykhrjMnWlnYslh": {
     "placeholders": {
       "groupName": {
@@ -1382,7 +1393,7 @@
     }
   },
   "adminConfirmLabelNamAzala": "نعم، إزالة",
-  "adminAzylMnAlmjmwaa": "أُزيل {name} من المجموعة",
+  "adminAzylMnAlmjmwaa": "أُزيل \u2068{name}\u2069 من المجموعة",
   "@adminAzylMnAlmjmwaa": {
     "placeholders": {
       "name": {
@@ -1391,7 +1402,7 @@
     }
   },
   "adminTitleAzylAladw": "أُزيل العضو",
-  "adminSubLmYadFy": "{name} لم يعد في «{groupName}»",
+  "adminSubLmYadFy": "\u2068{name}\u2069 لم يعد في «\u2068{groupName}\u2069»",
   "@adminSubLmYadFy": {
     "placeholders": {
       "name": {
@@ -1403,7 +1414,7 @@
     }
   },
   "adminTitleLaYmknQbwlAltlb": "لا يمكن قبول الطلب",
-  "adminDetailMhzwrMnAlmjmwaaWla": "{name} محظور من المجموعة ولا يستطيع العودة.",
+  "adminDetailMhzwrMnAlmjmwaaWla": "\u2068{name}\u2069 محظور من المجموعة ولا يستطيع العودة.",
   "@adminDetailMhzwrMnAlmjmwaaWla": {
     "placeholders": {
       "name": {
@@ -1411,7 +1422,7 @@
       }
     }
   },
-  "logJoinedGroup": "انضم {name} إلى المجموعة",
+  "logJoinedGroup": "انضم \u2068{name}\u2069 إلى المجموعة",
   "@logJoinedGroup": {
     "placeholders": {
       "name": {
@@ -1421,7 +1432,7 @@
   },
   "adminQbltTlbAndmamh": "قبلتَ طلب انضمامه",
   "adminTitleTmQbwlAltlb": "تم قبول الطلب",
-  "adminDetailSarAdwaFy": "{name} صار عضواً في «{value}».",
+  "adminDetailSarAdwaFy": "\u2068{name}\u2069 صار عضواً في «{value}».",
   "@adminDetailSarAdwaFy": {
     "placeholders": {
       "name": {
@@ -1433,7 +1444,7 @@
     }
   },
   "adminTitleTmRfdAltlb": "تم رفض الطلب",
-  "adminDetailLnYslAshaarBalrfd": "لن يصل {name} إشعار بالرفض.",
+  "adminDetailLnYslAshaarBalrfd": "لن يصل \u2068{name}\u2069 إشعار بالرفض.",
   "@adminDetailLnYslAshaarBalrfd": {
     "placeholders": {
       "name": {
@@ -1458,7 +1469,7 @@
       }
     }
   },
-  "adminMessageSyslThdhyrMnMshrf": "سيصل {reported} تحذير من مشرف المجموعة يطلب منه الالتزام بقواعد «{groupName}». لن يخرج من المجموعة، وسيبقى ورده كما هو.",
+  "adminMessageSyslThdhyrMnMshrf": "سيصل {reported} تحذير من مشرف المجموعة يطلب منه الالتزام بقواعد «\u2068{groupName}\u2069». لن يخرج من المجموعة، وسيبقى ورده كما هو.",
   "@adminMessageSyslThdhyrMnMshrf": {
     "placeholders": {
       "reported": {
@@ -1520,7 +1531,7 @@
     }
   },
   "adminBqrarAlmshrfBadBlagh": "بقرار المشرف بعد بلاغ",
-  "adminMessageSyhzrMnNhayyaWln": "سيُحظر من «{groupName}» نهائياً، ولن يستطيع العودة بنفس كود الدعوة أو من قائمة المجموعات العامة.",
+  "adminMessageSyhzrMnNhayyaWln": "سيُحظر من «\u2068{groupName}\u2069» نهائياً، ولن يستطيع العودة بنفس كود الدعوة أو من قائمة المجموعات العامة.",
   "@adminMessageSyhzrMnNhayyaWln": {
     "placeholders": {
       "groupName": {
@@ -1539,7 +1550,7 @@
   },
   "adminHzrNhayyLaYsttya": "حظر نهائي — لا يستطيع العودة",
   "adminTitleTmHzrAladw": "تم حظر العضو",
-  "adminSubMhzwrMn": "{reported} محظور من «{groupName}»",
+  "adminSubMhzwrMn": "{reported} محظور من «\u2068{groupName}\u2069»",
   "@adminSubMhzwrMn": {
     "placeholders": {
       "reported": {
@@ -1561,7 +1572,7 @@
       }
     }
   },
-  "adminMessageSysbhMshrfBdlaMnk": "سيصبح {picked} مالك «{groupName}» بدلاً منك، وتبقى أنت مشرفًا فيها. لا يمكن التراجع عن هذا.",
+  "adminMessageSysbhMshrfBdlaMnk": "سيصبح {picked} مالك «\u2068{groupName}\u2069» بدلاً منك، وتبقى أنت مشرفًا فيها. لا يمكن التراجع عن هذا.",
   "@adminMessageSysbhMshrfBdlaMnk": {
     "placeholders": {
       "picked": {
@@ -1583,7 +1594,7 @@
   },
   "adminWbqytAntAdwaFyha": "وبقيتَ أنت مشرفًا فيها",
   "adminTitleTmNqlAlashraf": "تم نقل الملكية",
-  "adminSubSarMshrf": "{picked} صار مالك «{groupName}»",
+  "adminSubSarMshrf": "{picked} صار مالك «\u2068{groupName}\u2069»",
   "@adminSubSarMshrf": {
     "placeholders": {
       "picked": {
@@ -1594,7 +1605,7 @@
       }
     }
   },
-  "adminTitleHdhfMjmwaaBalkaml": "حذف مجموعة «{groupName}» بالكامل؟",
+  "adminTitleHdhfMjmwaaBalkaml": "حذف مجموعة «\u2068{groupName}\u2069» بالكامل؟",
   "@adminTitleHdhfMjmwaaBalkaml": {
     "placeholders": {
       "groupName": {
@@ -1605,7 +1616,7 @@
   "adminMessageSydhhbAntmaAlaadaLlmjmwaa": "سيذهب انتماء الأعضاء للمجموعة وسلسلة المجموعة فقط، وتبقى صفحات كل عضو التي قرأها وسجلّه الشخصي محفوظة كما هي. وسيصل كل عضو إشعار بأن المشرف حذف المجموعة حتى لا يتساءل أين ذهبت.",
   "adminConfirmLabelNamHdhfAlmjmwaa": "نعم، حذف المجموعة",
   "adminTitleHdhftAlmjmwaa": "حُذفت المجموعة",
-  "adminSubWslAshaarLaadaBalhdhf": "وصل إشعار لأعضاء «{groupName}» ({memberCount}) بالحذف، وصفحاتهم وسجلّهم الشخصي محفوظان",
+  "adminSubWslAshaarLaadaBalhdhf": "وصل إشعار لأعضاء «\u2068{groupName}\u2069» ({memberCount}) بالحذف، وصفحاتهم وسجلّهم الشخصي محفوظان",
   "@adminSubWslAshaarLaadaBalhdhf": {
     "placeholders": {
       "groupName": {
@@ -1616,7 +1627,7 @@
       }
     }
   },
-  "adminMessageStghadrWlnYslkWrdha": "ستغادر «{groupName}» ولن يصلك وردها، وستتوقف سلسلة المجموعة عندك. يمكنك العودة لاحقاً بكود دعوة.",
+  "adminMessageStghadrWlnYslkWrdha": "ستغادر «\u2068{groupName}\u2069» ولن يصلك وردها، وستتوقف سلسلة المجموعة عندك. يمكنك العودة لاحقاً بكود دعوة.",
   "@adminMessageStghadrWlnYslkWrdha": {
     "placeholders": {
       "groupName": {
@@ -1776,7 +1787,7 @@
       }
     }
   },
-  "groupCreatedInviteCodeSub": "«{name}» جاهزة — رمز الدعوة {code}",
+  "groupCreatedInviteCodeSub": "«\u2068{name}\u2069» جاهزة — رمز الدعوة {code}",
   "@groupCreatedInviteCodeSub": {
     "placeholders": {
       "name": {
@@ -1808,7 +1819,7 @@
   "groupFinishedAtAsra": "3:15 عصرًا",
   "timeAm": "صباحًا",
   "timePm": "مساءً",
-  "logFinishedWird": "أنهى {name} ورده",
+  "logFinishedWird": "أنهى \u2068{name}\u2069 ورده",
   "@logFinishedWird": {
     "placeholders": {
       "name": {
@@ -1816,7 +1827,7 @@
       }
     }
   },
-  "logFinishedWirdSub": "ورد «{name}» · +{gained} نقطة",
+  "logFinishedWirdSub": "ورد «\u2068{name}\u2069» · +{gained} نقطة",
   "@logFinishedWirdSub": {
     "placeholders": {
       "name": {
@@ -1827,7 +1838,7 @@
       }
     }
   },
-  "logFinishedBid": "أنهى {name} مزايدته +{pending} صفحات",
+  "logFinishedBid": "أنهى \u2068{name}\u2069 مزايدته +{pending} صفحات",
   "@logFinishedBid": {
     "placeholders": {
       "name": {
@@ -1838,7 +1849,7 @@
       }
     }
   },
-  "logFinishedBidSub": "في «{name}» · +{value} نقطة",
+  "logFinishedBidSub": "في «\u2068{name}\u2069» · +{value} نقطة",
   "@logFinishedBidSub": {
     "placeholders": {
       "name": {
@@ -1849,7 +1860,7 @@
       }
     }
   },
-  "logEncouraged": "شجّع {name} {member}",
+  "logEncouraged": "شجّع \u2068{name}\u2069 \u2068{member}\u2069",
   "@logEncouraged": {
     "placeholders": {
       "name": {
@@ -1862,7 +1873,7 @@
   },
   "logEncourageSub": "على إنهاء ورد اليوم",
   "biddingOffInGroup": "المزايدة موقوفة",
-  "biddingOffDetail": "المزايدة موقوفة في «{name}» بقرار المشرف.",
+  "biddingOffDetail": "المزايدة موقوفة في «\u2068{name}\u2069» بقرار المشرف.",
   "@biddingOffDetail": {
     "placeholders": {
       "name": {
@@ -1870,7 +1881,7 @@
       }
     }
   },
-  "logBidPlaced": "زايد {name} +{placed} صفحات",
+  "logBidPlaced": "زايد \u2068{name}\u2069 +{placed} صفحات",
   "@logBidPlaced": {
     "placeholders": {
       "name": {
@@ -1881,7 +1892,7 @@
       }
     }
   },
-  "logBidPlacedSub": "في «{name}»",
+  "logBidPlacedSub": "في «\u2068{name}\u2069»",
   "@logBidPlacedSub": {
     "placeholders": {
       "name": {
@@ -1890,7 +1901,7 @@
     }
   },
   "freezeOffInGroup": "التجميد موقوف",
-  "freezeOffDetail": "تجميد السلسلة موقوف في «{name}» بقرار المشرف.",
+  "freezeOffDetail": "تجميد السلسلة موقوف في «\u2068{name}\u2069» بقرار المشرف.",
   "@freezeOffDetail": {
     "placeholders": {
       "name": {
@@ -1898,7 +1909,7 @@
       }
     }
   },
-  "logFreezeActivated": "فعّل {name} تجميده",
+  "logFreezeActivated": "فعّل \u2068{name}\u2069 تجميده",
   "@logFreezeActivated": {
     "placeholders": {
       "name": {
@@ -1906,7 +1917,7 @@
       }
     }
   },
-  "logFreezeActivatedSub": "سلسلة «{name}» محمية اليوم",
+  "logFreezeActivatedSub": "سلسلة «\u2068{name}\u2069» محمية اليوم",
   "@logFreezeActivatedSub": {
     "placeholders": {
       "name": {
@@ -1924,7 +1935,7 @@
     }
   },
   "inviteMessageReadyDetail": "رسالة الدعوة جاهزة — الصقها أين تريد.",
-  "logLeftGroup": "غادر {name} المجموعة",
+  "logLeftGroup": "غادر \u2068{name}\u2069 المجموعة",
   "@logLeftGroup": {
     "placeholders": {
       "name": {
@@ -1932,31 +1943,94 @@
       }
     }
   },
-  "logMemberKicked": "أُخرج {name} من المجموعة",
-  "@logMemberKicked": { "placeholders": { "name": { "type": "Object" } } },
-  "logMemberBanned": "حُظر {name} من المجموعة",
-  "@logMemberBanned": { "placeholders": { "name": { "type": "Object" } } },
-  "logMemberUnbanned": "رُفع الحظر عن {name}",
-  "@logMemberUnbanned": { "placeholders": { "name": { "type": "Object" } } },
-  "logAdminTransferred": "أصبح {name} مشرف المجموعة",
-  "@logAdminTransferred": { "placeholders": { "name": { "type": "Object" } } },
-  "logGroupRenamed": "تغيّر اسم المجموعة إلى «{name}»",
-  "@logGroupRenamed": { "placeholders": { "name": { "type": "Object" } } },
+  "logMemberKicked": "أُخرج \u2068{name}\u2069 من المجموعة",
+  "@logMemberKicked": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "logMemberBanned": "حُظر \u2068{name}\u2069 من المجموعة",
+  "@logMemberBanned": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "logMemberUnbanned": "رُفع الحظر عن \u2068{name}\u2069",
+  "@logMemberUnbanned": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "logAdminTransferred": "أصبح \u2068{name}\u2069 مشرف المجموعة",
+  "@logAdminTransferred": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "logGroupRenamed": "تغيّر اسم المجموعة إلى «\u2068{name}\u2069»",
+  "@logGroupRenamed": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
   "logPagesChanged": "أصبح الورد اليومي {pages} صفحة",
-  "@logPagesChanged": { "placeholders": { "pages": { "type": "int" } } },
+  "@logPagesChanged": {
+    "placeholders": {
+      "pages": {
+        "type": "int"
+      }
+    }
+  },
   "logPrivacyChanged": "تغيّرت خصوصية المجموعة",
   "logCodeRegenerated": "جُدّد رمز الدعوة",
   "logSettingsChanged": "تغيّرت قواعد المجموعة",
   "logGroupEnded": "أُغلقت المجموعة",
-  "logBidCancelled": "ألغى {name} مزايدته (+{pages} صفحات)",
-  "@logBidCancelled": { "placeholders": { "name": { "type": "Object" }, "pages": { "type": "int" } } },
+  "logBidCancelled": "ألغى \u2068{name}\u2069 مزايدته (+{pages} صفحات)",
+  "@logBidCancelled": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      },
+      "pages": {
+        "type": "int"
+      }
+    }
+  },
   "logStreakBroken": "انكسرت سلسلة المجموعة",
-  "logJoinRequested": "طلب {name} الانضمام",
-  "@logJoinRequested": { "placeholders": { "name": { "type": "Object" } } },
-  "logJoinApproved": "وافق المشرف على انضمام {name}",
-  "@logJoinApproved": { "placeholders": { "name": { "type": "Object" } } },
-  "logJoinRejected": "رُفض طلب {name}",
-  "@logJoinRejected": { "placeholders": { "name": { "type": "Object" } } },
+  "logJoinRequested": "طلب \u2068{name}\u2069 الانضمام",
+  "@logJoinRequested": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "logJoinApproved": "وافق المشرف على انضمام \u2068{name}\u2069",
+  "@logJoinApproved": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "logJoinRejected": "رُفض طلب \u2068{name}\u2069",
+  "@logJoinRejected": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
   "logEventGeneric": "حدث في المجموعة",
   "leavingGroup": "جارٍ المغادرة…",
   "rankReadFailed": "تعذّر تحميل الترتيب. تحقّق من اتصالك وحاول مرة أخرى.",
@@ -1974,7 +2048,7 @@
   "reportReasonHarassingMember": "مضايقة عضو",
   "reportReasonDisrespectingWird": "عدم احترام الورد",
   "reportReasonHarmfulLinks": "نشر روابط ضارة",
-  "reportFormTitle": "الإبلاغ عن {name}",
+  "reportFormTitle": "الإبلاغ عن \u2068{name}\u2069",
   "@reportFormTitle": {
     "placeholders": {
       "name": {
@@ -1982,7 +2056,7 @@
       }
     }
   },
-  "reportFormMessage": "سيصل بلاغك إلى مشرف المجموعة بسرية، ولن يعرف {name} أنك أبلغت عنه.",
+  "reportFormMessage": "سيصل بلاغك إلى مشرف المجموعة بسرية، ولن يعرف \u2068{name}\u2069 أنك أبلغت عنه.",
   "@reportFormMessage": {
     "placeholders": {
       "name": {
@@ -2013,7 +2087,7 @@
   "rankingHiddenByAdmin": "الترتيب مخفي من مشرف المجموعة",
   "yesterday": "أمس",
   "older": "أقدم",
-  "groupLogSub": "كل ما حدث في «{name}»، موثّقاً بوقته — صفِّ وابحث كما تريد.",
+  "groupLogSub": "كل ما حدث في «\u2068{name}\u2069»، موثّقاً بوقته — صفِّ وابحث كما تريد.",
   "@groupLogSub": {
     "placeholders": {
       "name": {
@@ -2055,7 +2129,7 @@
   "groupsNameRfqaAlfjr": "رفقة الفجر",
   "groupsNameKhtmaFyShhryn": "ختمة في شهرين",
   "alreadyMember": "أنت عضو فيها أصلاً",
-  "alreadyMemberDetail": "«{name}» موجودة أصلاً في مجموعاتك.",
+  "alreadyMemberDetail": "«\u2068{name}\u2069» موجودة أصلاً في مجموعاتك.",
   "@alreadyMemberDetail": {
     "placeholders": {
       "name": {
@@ -2063,7 +2137,7 @@
       }
     }
   },
-  "logJoinedGroupDetail": "«{name}» — وردك اليوم بانتظارك في شاشة اليوم",
+  "logJoinedGroupDetail": "«\u2068{name}\u2069» — وردك اليوم بانتظارك في شاشة اليوم",
   "@logJoinedGroupDetail": {
     "placeholders": {
       "name": {
@@ -2071,7 +2145,7 @@
       }
     }
   },
-  "logJoinedByCodeSub": "«{name}» · بالكود {code}",
+  "logJoinedByCodeSub": "«\u2068{name}\u2069» · بالكود {code}",
   "@logJoinedByCodeSub": {
     "placeholders": {
       "name": {
@@ -2082,7 +2156,7 @@
       }
     }
   },
-  "logJoinedByCodeDetail": "«{name}» — بالكود {code} — وردك اليوم بانتظارك",
+  "logJoinedByCodeDetail": "«\u2068{name}\u2069» — بالكود {code} — وردك اليوم بانتظارك",
   "@logJoinedByCodeDetail": {
     "placeholders": {
       "name": {
@@ -2460,7 +2534,7 @@
   "adminErrorNotAdminTarget": "هذا العضو ليس مشرفًا.",
   "adminErrorCannotDemoteOwner": "لا يمكن تنزيل مالك المجموعة.",
   "adminErrorTransferToSelf": "أنت مالك المجموعة بالفعل.",
-  "adminTitlePromote": "ترقية {name} إلى مشرف؟",
+  "adminTitlePromote": "ترقية \u2068{name}\u2069 إلى مشرف؟",
   "@adminTitlePromote": {
     "placeholders": {
       "name": {
@@ -2468,7 +2542,7 @@
       }
     }
   },
-  "adminMessagePromote": "يصبح {name} مشرفًا يساعدك في إدارة المجموعة.",
+  "adminMessagePromote": "يصبح \u2068{name}\u2069 مشرفًا يساعدك في إدارة المجموعة.",
   "@adminMessagePromote": {
     "placeholders": {
       "name": {
@@ -2477,7 +2551,7 @@
     }
   },
   "adminConfirmPromote": "نعم، رقّه",
-  "adminTitleDemote": "تنزيل {name} من الإشراف؟",
+  "adminTitleDemote": "تنزيل \u2068{name}\u2069 من الإشراف؟",
   "@adminTitleDemote": {
     "placeholders": {
       "name": {
@@ -2485,7 +2559,7 @@
       }
     }
   },
-  "adminMessageDemote": "يعود {name} عضوًا عاديًا في المجموعة.",
+  "adminMessageDemote": "يعود \u2068{name}\u2069 عضوًا عاديًا في المجموعة.",
   "@adminMessageDemote": {
     "placeholders": {
       "name": {
@@ -2561,7 +2635,7 @@
   "adminDashOpenGroup": "فتح المجموعة",
   "adminDashEditLimit": "تعديل حد الأعضاء",
   "adminDashDeleteGroup": "حذف المجموعة",
-  "adminDashDeleteTitle": "حذف «{name}»؟",
+  "adminDashDeleteTitle": "حذف «\u2068{name}\u2069»؟",
   "@adminDashDeleteTitle": {
     "placeholders": {
       "name": {
@@ -2588,7 +2662,7 @@
   "adminDashLimitSaved": "تم تحديث الحد",
   "adminDashLimitBelow": "الحد لا يمكن أن يقل عن عدد الأعضاء الحالي.",
   "adminDashLimitRange": "الحد بين ٢ و ٥٠ عضواً.",
-  "adminDashMembersTitle": "أعضاء «{name}»",
+  "adminDashMembersTitle": "أعضاء «\u2068{name}\u2069»",
   "@adminDashMembersTitle": {
     "placeholders": {
       "name": {
@@ -2602,7 +2676,7 @@
   "adminDashRoleMember": "عضو",
   "adminDashBan": "حظر الهاتف وIP",
   "adminDashUnban": "إلغاء الحظر",
-  "adminDashBanTitle": "حظر {name}؟",
+  "adminDashBanTitle": "حظر \u2068{name}\u2069؟",
   "@adminDashBanTitle": {
     "placeholders": {
       "name": {
@@ -2613,7 +2687,7 @@
   "adminDashBanBody": "سيُحظر حسابه وهاتفه وعنوان IP الخاص به معًا، فلن يستطيع استخدام التطبيق.",
   "adminDashBanConfirm": "نعم، احظر",
   "adminDashBannedToast": "تم حظر المستخدم",
-  "adminDashUnbanTitle": "إلغاء حظر {name}؟",
+  "adminDashUnbanTitle": "إلغاء حظر \u2068{name}\u2069؟",
   "@adminDashUnbanTitle": {
     "placeholders": {
       "name": {
@@ -2626,7 +2700,7 @@
   "adminDashUnbannedToast": "رُفع الحظر",
   "adminDashAppAdminBadge": "مشرف التطبيق",
   "adminDashDeleteUser": "Delete account",
-  "adminDashDeleteUserTitle": "Delete {name}'s account?",
+  "adminDashDeleteUserTitle": "Delete \u2068{name}\u2069's account?",
   "@adminDashDeleteUserTitle": {
     "placeholders": {
       "name": {
@@ -2641,7 +2715,7 @@
   "adminDashCannotDeleteAppAdmin": "Another app admin's account cannot be deleted.",
   "adminDashViewProfile": "عرض الملف",
   "adminDashSendWarning": "إرسال تحذير",
-  "adminDashProfileTitle": "ملف {name}",
+  "adminDashProfileTitle": "ملف \u2068{name}\u2069",
   "@adminDashProfileTitle": {
     "placeholders": {
       "name": {
@@ -2653,7 +2727,7 @@
   "adminDashProfileGroups": "المجموعات",
   "adminDashProfilePages": "الصفحات المقروءة",
   "adminDashProfileJoined": "تاريخ الانضمام",
-  "adminDashWarnTitle": "إرسال تحذير إلى {name}",
+  "adminDashWarnTitle": "إرسال تحذير إلى \u2068{name}\u2069",
   "@adminDashWarnTitle": {
     "placeholders": {
       "name": {
@@ -2708,7 +2782,7 @@
   "adminDashReqReject": "رفض الطلب",
   "adminDashReqNewLimit": "الحد الجديد",
   "adminDashReqPreview": "هكذا سيصل الإعلان إلى مشرفي المجموعة",
-  "adminDashApproveTitle": "زيادة حد «{name}»؟",
+  "adminDashApproveTitle": "زيادة حد «\u2068{name}\u2069»؟",
   "@adminDashApproveTitle": {
     "placeholders": {
       "name": {
@@ -2775,7 +2849,7 @@
   "adminDashIncrease": "زيادة",
   "adminDashDecrease": "إنقاص",
   "adminDashApproveToastTitle": "تمت زيادة عدد أعضاء مجموعتك",
-  "adminDashApproveToastBody": "أصبح حدّ أعضاء مجموعة «{group}» {limit} عضواً.",
+  "adminDashApproveToastBody": "أصبح حدّ أعضاء مجموعة «\u2068{group}\u2069» {limit} عضواً.",
   "@adminDashApproveToastBody": {
     "placeholders": {
       "group": {
@@ -2787,7 +2861,7 @@
     }
   },
   "adminDashRejectToastTitle": "تم رفض طلب زيادة الأعضاء",
-  "adminDashRejectToastBody": "لم تتم زيادة حدّ أعضاء مجموعة «{group}». السبب: {reason}",
+  "adminDashRejectToastBody": "لم تتم زيادة حدّ أعضاء مجموعة «\u2068{group}\u2069». السبب: {reason}",
   "@adminDashRejectToastBody": {
     "placeholders": {
       "group": {
@@ -2879,11 +2953,29 @@
   "suggestionsDeleteConfirm": "Yes, delete the suggestion",
   "suggestionsDeletedToast": "The suggestion was deleted",
   "suggestionsToastInProgress": "«{title}» is now in progress, and everyone sees it in this state.",
-  "@suggestionsToastInProgress": {"placeholders":{"title":{"type":"String"}}},
+  "@suggestionsToastInProgress": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "suggestionsToastDone": "«{title}» was moved to the «Implemented» section at the bottom of the list.",
-  "@suggestionsToastDone": {"placeholders":{"title":{"type":"String"}}},
+  "@suggestionsToastDone": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "suggestionsToastReturned": "«{title}» is back in the suggestions list.",
-  "@suggestionsToastReturned": {"placeholders":{"title":{"type":"String"}}},
+  "@suggestionsToastReturned": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "suggestionsLoadMore": "Show more",
   "suggestionsLikeAction": "Like",
   "suggestionsUnlikeAction": "Remove like",
@@ -2895,11 +2987,35 @@
   "suggestionsErrorLoadTitle": "Could not load the suggestions",
   "suggestionsErrorLoadBody": "Check your connection and try again.",
   "suggestionsDeleteBody": "The suggestion «{title}» will be deleted from the list, and users will no longer see it. You can undo right after deleting.",
-  "@suggestionsDeleteBody": {"placeholders":{"title":{"type":"String"}}},
+  "@suggestionsDeleteBody": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "suggestionsAdminStatus": "Status: {status}",
-  "@suggestionsAdminStatus": {"placeholders":{"status":{"type":"String"}}},
+  "@suggestionsAdminStatus": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
   "suggestionsLikesCount": "{count} likes",
-  "@suggestionsLikesCount": {"placeholders":{"count":{"type":"int"}}},
+  "@suggestionsLikesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "suggestionsRank": "Rank {rank}",
-  "@suggestionsRank": {"placeholders":{"rank":{"type":"int"}}}
+  "@suggestionsRank": {
+    "placeholders": {
+      "rank": {
+        "type": "int"
+      }
+    }
+  }
 }

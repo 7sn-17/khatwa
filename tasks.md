@@ -2168,3 +2168,10 @@ Deployed: migration `notification_delivery_and_bid_push`, `send-notifications`
   card, the admin confirm, the announcement popup, the what's-new dialog and the
   update dialog each wrap theirs. The scattered per-`Text`
   `decoration: TextDecoration.none` band-aids are no longer load-bearing.
+- [x] **An English name inside an Arabic sentence.** The ARB messages now carry
+  `U+2068`…`U+2069` around every `{name}`/`{group}` placeholder (92 messages in
+  each locale), so a Latin name renders as its own run instead of reordering the
+  Arabic and its punctuation around it — and the Edge Function's `fill()`
+  isolates `name`, `group`, `group_name`, `reason`, `message` and `metric`, which
+  is what stopped a leading English name from flipping an Android notification's
+  whole paragraph to left-to-right. Numbers are deliberately left alone.

@@ -64,10 +64,30 @@ function json(body: unknown, status = 200): Response {
 // Text (Arabic only for now, per PRD §1; the sender owns it so the app can be
 // localised later without touching the database).
 // --------------------------------------------------------------------------
+/// Values that are a **person's or a group's own words**, not a number: a name
+/// ("John Smith"), a group name, a reason, an admin's message. They are wrapped
+/// in a first-strong isolate (`FSI` … `PDI`) before they are dropped into an
+/// Arabic sentence, because a Latin name inside Arabic otherwise reorders the
+/// sentence around it — a leading English name even flips the whole Android
+/// notification to left-to-right (owner's report, 2026-12-12). The isolate lets
+/// the run pick its own direction (Arabic stays Arabic, Latin becomes LTR) and
+/// never leaks into the text beside it.
+const ISOLATED_KEYS = new Set([
+  "name",
+  "group",
+  "group_name",
+  "reason",
+  "message",
+  "metric",
+]);
+
+/// Substitutes `{key}` placeholders, isolating the user-authored ones.
 function fill(template: string, vars: Record<string, unknown>): string {
-  return template.replace(/\{(\w+)\}/g, (match, key: string) =>
-    key in vars && vars[key] != null ? String(vars[key]) : match
-  );
+  return template.replace(/\{(\w+)\}/g, (match, key: string) => {
+    if (!(key in vars) || vars[key] == null) return match;
+    const value = String(vars[key]);
+    return ISOLATED_KEYS.has(key) ? `\u2068${value}\u2069` : value;
+  });
 }
 
 function render(row: PendingRow): { title: string; body: string } {
