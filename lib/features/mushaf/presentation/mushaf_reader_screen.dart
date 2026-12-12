@@ -550,7 +550,11 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
     final view = ref.read(todayWirdProvider(groupId)).value;
     if (view == null || view.isCompleted) return;
     _wirdPrompted = true;
-    unawaited(_celebrateCompletion());
+    // Raised after the frame it was decided in — never from inside a scroll
+    // callback's own frame.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_celebrateCompletion());
+    });
   }
 
   Future<void> _celebrateCompletion() async {
