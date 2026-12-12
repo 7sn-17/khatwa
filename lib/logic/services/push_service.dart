@@ -1,3 +1,4 @@
+import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:khatwa/core/models/push_message.dart';
 
@@ -52,12 +53,30 @@ class PushService {
     }
   }
 
-  /// This device's registration id for FCM, or null when Firebase is off.
+  /// Fires with this app instance's FID whenever FCM registers it: on the
+  /// routine sync at startup, on a rotation, and on every manual [register].
   ///
-  /// Modern FCM registers an app instance by its Firebase Installation ID
-  /// (FID), and the server stores that id to address the device. The
-  /// `onRegistered` event must be listened to before `register()` or it can be
-  /// missed, and the manifest needs
+  /// It is a **broadcast** value, so an emission nobody is listening to is
+  /// gone; whoever needs the FID must subscribe for as long as it matters
+  /// rather than await one event (FCM's own guidance is to upload the FID each
+  /// time this fires, even when it is unchanged — the server may have lost the
+  /// row, and a locally cached id that is never re-sent leaves the account
+  /// permanently unreachable).
+  Stream<String> get registeredIds => FirebaseMessaging.instance.onRegistered;
+
+  /// This device's FID, registering the app instance first, or null when
+  /// Firebase is off.
+  ///
+  /// Modern FCM addresses an app instance by its Firebase Installation ID
+  /// (FID) — the deprecated `getToken()` is not used anywhere — and
+  /// `register()` never returns it: the id only arrives through
+  /// [registeredIds]. An instance that is **already** registered emits nothing
+  /// new, which is why waiting for a single event quietly failed forever on
+  /// every launch after the first. The fallback is a forced re-registration
+  /// (`unregister` + `register`), which reuses the same FID.
+  ///
+  /// The `onRegistered` event must be listened to before `register()` or it can
+  /// be missed, and the manifest needs
   /// `firebase_messaging_installation_id_enabled` (see
   /// `tool/patch_android_release.py`). Concurrent callers share one attempt.
   Future<String?> registrationId() => _registration ??= _registrationId()
@@ -66,15 +85,43 @@ class PushService {
   Future<String?> _registrationId() async {
     try {
       final messaging = FirebaseMessaging.instance;
-      final registered = messaging.onRegistered.first.timeout(
-        const Duration(seconds: 20),
-        onTimeout: () => '',
-      );
-      await messaging.register();
-      final id = await registered;
-      return id.isEmpty ? null : id;
+      for (var attempt = 0; attempt < 2; attempt++) {
+        // Subscribe before asking, so the answer cannot land first.
+        final registered = messaging.onRegistered.first.timeout(
+          const Duration(seconds: 15),
+          onTimeout: () => '',
+        );
+        await messaging.register();
+        final id = await registered;
+        if (id.isNotEmpty) return id;
+
+        // Already registered: a no-op emits nothing, so force one. The FID is
+        // reused, so a device that was receiving pushes keeps receiving them.
+        try {
+          await messaging.unregister();
+        } on Object {
+          // Nothing to undo — the second attempt reports the real failure.
+        }
+      }
+      return null;
     } on Object {
       return null;
+    }
+  }
+
+  /// Records a registration failure where it can actually be seen.
+  ///
+  /// A device that cannot register is invisible from the server (no FID, so no
+  /// push), and the app used to swallow the reason. Crashlytics keeps it.
+  Future<void> reportFailure(Object error, StackTrace stack) async {
+    try {
+      await FirebaseCrashlytics.instance.recordError(
+        error,
+        stack,
+        reason: 'notification registration (FID)',
+      );
+    } on Object {
+      // Diagnostics must never become a failure of their own.
     }
   }
 

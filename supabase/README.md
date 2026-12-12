@@ -28,10 +28,13 @@ Crashlytics only; never Firestore, never Firebase Auth.
 - `tests/` — SQL verification scripts (`phase_1_*`) runnable with the Supabase
   MCP `execute_sql` tool or `psql`.
   > **Edge Functions are deployed through the MCP tool** (`deploy_edge_function`),
-  > which versions them: `send-notifications` is at **v14** (it renders the
-  > weekly summary, the personal milestones and the app-admin warning, corrects
-  > the retry guard to read `row.attempts`, and delivers a
-  > `push_enabled = false` row into the inbox without calling FCM). The version
+  > which versions them: `send-notifications` is at **v15** (it addresses FCM by
+  > **Firebase Installation ID** — `message.fid`, not the deprecated
+  > `message.token` — and delivers a row whose member has no registered device
+  > into the inbox instead of skipping it; it also renders the weekly summary,
+  > the personal milestones and the app-admin warning, corrects the retry guard
+  > to read `row.attempts`, and delivers a `push_enabled = false` row without
+  > calling FCM). The version
   > and `verify_jwt` setting are shown by `list_edge_functions`; a deployed
   > change must be made **with** the deploy, never by editing the repo file
   > alone, or the repo and the live function disagree.
@@ -1144,7 +1147,10 @@ monitor, Realtime, and the hardening of the function surface:
 - Queue writers (`enqueue_wird_notifications`, `enqueue_reminder_notifications`,
   `enqueue_friend_finished`, `enqueue_usage_alert`) are cheap single statements.
   The only thing that sends is the `send-notifications` Edge Function, drained by
-  one async `poke_notifier()` per completion and by the dispatcher below:
+  one async `poke_notifier()` per completion, by every **interactive** enqueue
+  (an encouragement, a bid, a join decision, a warning, an announcement, a kick
+  — `enqueue_notification` pokes, so they are not held for the dispatcher) and by
+  the dispatcher below:
   `claim_notifier_slot` keeps exactly one drain running at a time, and a poke
   that lands while another drain holds the slot **waits** for it (a few seconds)
   instead of being dropped, so a burst of completions is coalesced without
@@ -1174,6 +1180,16 @@ queue untouched (`not_configured`) until the `FIREBASE_SERVICE_ACCOUNT` secret
 is configured, so nothing is lost while it is being set up. One run drains the
 whole pending queue (never one call per member), retries a transient FCM failure
 a couple of times, and deletes a token FCM reports as unregistered.
+
+It addresses a device by its **FID** (`message.fid`). The `device_tokens.token`
+column keeps its historical name but holds that FID — the value the app uploads
+through `register_device`, re-sent on **every** `onRegistered` callback rather
+than cached, because a locally cached id that is never re-uploaded cannot heal a
+server-side loss (a restore, a wipe, a prune). And a member with **no** registered
+device is not skipped: the row is rendered and marked `sent` (with
+`error = 'no_device'` kept for diagnosis) so it still reaches the inbox — the
+inbox reads only `sent` rows, and a `skipped` notification used to disappear
+from the app entirely.
 
 ### Verification
 

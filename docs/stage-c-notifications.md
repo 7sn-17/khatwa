@@ -65,6 +65,39 @@ Two halves, and the split is the whole design:
 | 4.8 | Finishing the wird | today's afternoon and evening reminders are silenced, the morning one the member asked for still fires, and the finish is remembered for the day so the launch reschedule cannot re-arm what it silenced; undoing re-arms only slots still ahead today |
 | 4.9 | Quiet hours | an out-of-band stored time is clamped to its band's start (the 06:00 floor) and the screen is told; the stored value is never rewritten silently |
 
+## Push delivery: the FID, and what happens with no device
+
+FCM moved from registration tokens to **Firebase Installation IDs (FIDs)**, and
+`firebase_messaging` 17 exposes the FID only through `onRegistered` —
+`register()` does not return it, and `getToken()` is deprecated. Three rules keep
+a device addressable:
+
+1. **The app uploads every FID it is given.** `DeviceRegistration` subscribes to
+   `onRegistered` for the whole session and calls `register_device` on each
+   event (FCM fires it on routine syncs and on a rotation), and at sign-in it
+   first uploads the FID it already cached. FCM's guidance is explicit that a
+   cached id must still be re-sent: the server's row can be gone (a restore, a
+   wipe, a prune) while the phone still holds the id — which is exactly how the
+   account went silent after the 2026-12-12 wipe, when the cached FID was never
+   re-uploaded and `device_tokens` stayed empty.
+2. **An already-registered instance is forced to answer.** `onRegistered` is a
+   broadcast event, so waiting for one emission on a device that is already
+   registered timed out and left nothing registered, forever. The fallback is
+   `unregister()` + `register()`, which reuses the same FID.
+3. **The server addresses `message.fid`**, not the deprecated `message.token`,
+   and **a member with no registered device still gets the notification in the
+   inbox**: the function renders the row and marks it `sent` (keeping
+   `error = 'no_device'` for diagnosis) instead of `skipped`. The inbox reads
+   only `sent` rows, so a skipped notification used to vanish from the app
+   entirely — no push, no bell, nothing.
+
+Interactive kinds (an encouragement, a bid, a join decision, a warning, an
+announcement, a kick) poke the sender **at enqueue time**
+(`enqueue_notification`), so they arrive at once instead of at the next
+quarter-hour dispatcher. The scheduled kinds (the 06:00 wird, the afternoon
+reminder, the late warning) and the batch-generated ones keep the batched path
+on purpose.
+
 ## Verified
 
 - **SQL, live, self-cleaning**: four new suites, **49 checks** —
@@ -80,7 +113,9 @@ Two halves, and the split is the whole design:
   the next function starts closed too.
 - **The Edge Function, end to end** (deployed v12): an in-app-only row came back
   `sent` with «أحمد أتمّ وِرده» and did **not** touch FCM, a pushable row with no
-  registered device was skipped as `no_device` (unchanged behaviour), and a weekly
+  registered device was skipped as `no_device` (unchanged at the time; since
+  2026-12-12 such a row is delivered to the inbox instead — see *Push delivery*
+  above), and a weekly
   summary rendered as ««رفقة الختمة»: 35 صفحة في 5 أيام / «أصدقاء الفجر»: 20 صفحة
   في 3 أيام / المجموع: 55 صفحة في 6 أيام».
 - **Dedupe audited across every kind.** `friend_bid` was the one key that broke the

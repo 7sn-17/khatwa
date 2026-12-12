@@ -5,17 +5,18 @@
 // outcome back into the log. Batch work, never a loop per member
 // (PRD §3.2.4).
 //
-// It is called by:
-//   * the pg_cron dispatcher `khatwa_notify_dispatch` — the 06:00 wird, the
-//     afternoon reminder and the 10 PM warning (PRD §12.1), and
-//   * one async poke per real completion — so "a friend finished" arrives at
-//     once (PRD §12.2.5).
+// Addressing. FCM now targets an app instance by its **Firebase Installation
+// ID (FID)**: `message.fid`, not the deprecated `message.token` (which still
+// accepts an FID only as a migration courtesy). The row in `device_tokens` is
+// that FID, uploaded by the app on every `onRegistered` callback.
 //
-// Two kinds of delivery live here. A pushed row goes over FCM HTTP v1. An
-// in-app-only row (`push_enabled = false`, set for the friend-finished tail) is
-// rendered and marked sent without touching FCM at all, so it reaches the member's
-// inbox even when the secret is missing or they have no registered device — that
-// is what makes the tail of a big group's news arrive without an interruption.
+// Two kinds of delivery live here. A pushed row goes over FCM HTTP v1. A row
+// with no registered device is **rendered and marked sent without FCM** so it
+// still reaches the member's inbox: a push that cannot go out must never make
+// the whole notification vanish, which is exactly what a `skipped` row did
+// (the inbox only reads `sent`). The same path carries `push_enabled = false`
+// rows (the friend-finished tail), so a big group's news arrives without an
+// interruption.
 //
 // Secrets: FIREBASE_SERVICE_ACCOUNT — the Firebase service-account JSON for
 // project `khatwa-quran`. Without it the queue is left untouched and the
@@ -365,7 +366,7 @@ type SendOutcome =
 
 async function sendOne(
   sa: ServiceAccount,
-  token: string,
+  fid: string,
   bearer: string,
   title: string,
   body: string,
@@ -381,7 +382,9 @@ async function sendOne(
       },
       body: JSON.stringify({
         message: {
-          token,
+          // The FID is the target now; `token` is deprecated and only accepts
+          // FIDs as a transition courtesy.
+          fid,
           notification: { title, body },
           data,
           android: { priority: "high" },
@@ -547,16 +550,18 @@ Deno.serve(async (req: Request) => {
   }
 
   const userIds = [...new Set(toPush.map((row) => row.user_id))];
+  // `token` is the column's historical name; what it holds is a FID (see the
+  // migration that documents the table).
   const { data: tokenRows } = await admin
     .from("device_tokens")
     .select("token, user_id")
     .in("user_id", userIds);
 
-  const tokensByUser = new Map<string, string[]>();
+  const fidsByUser = new Map<string, string[]>();
   for (const row of tokenRows ?? []) {
-    const list = tokensByUser.get(row.user_id) ?? [];
+    const list = fidsByUser.get(row.user_id) ?? [];
     list.push(row.token);
-    tokensByUser.set(row.user_id, list);
+    fidsByUser.set(row.user_id, list);
   }
 
   let bearer: string;
@@ -576,10 +581,21 @@ Deno.serve(async (req: Request) => {
       return;
     }
 
-    const tokens = tokensByUser.get(row.user_id) ?? [];
+    const tokens = fidsByUser.get(row.user_id) ?? [];
     if (tokens.length === 0) {
-      skipped++;
-      await patch({ status: "skipped", error: "no_device" });
+      // No registered device must not mean no notification. The row is
+      // rendered into the inbox and marked sent, with the reason kept for
+      // diagnosis — `skipped / no_device` used to delete the notification from
+      // the member's world entirely (the inbox only reads `sent`).
+      const text = render(row);
+      inApp++;
+      await patch({
+        status: "sent",
+        title: text.title,
+        body: text.body,
+        error: "no_device",
+        sent_at: new Date().toISOString(),
+      });
       return;
     }
 

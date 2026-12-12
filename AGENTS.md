@@ -251,12 +251,21 @@ Strict downward dependency: **ui → logic → data**. Do not skip layers.
 - **Backend:** `supabase/migrations/` holds the schema applied to the remote
   project, and `supabase/functions/` the Edge Functions (see
   `supabase/README.md`). Never hand-edit the remote schema without a migration.
-- **Firebase/FCM:** the only entry point is `lib/logic/services/`. Use the FID
-  flow (`FirebaseMessaging.instance.register()` + `onRegistered`); `getToken()`
-  is deprecated in `firebase_messaging` 17. The device registers its FID with
+- **Firebase/FCM:** the only entry point is `lib/logic/services/`. The device is
+  addressed by its **Firebase Installation ID (FID)** — `getToken()` is
+  deprecated — and the FID is only ever delivered through `onRegistered`
+  (`register()` does not return it). `DeviceRegistration` subscribes to that
+  stream for the whole session and uploads **every** FID it receives; at
+  sign-in it first uploads the cached one, because the server's row can be gone
+  (a restore, a wipe, a prune) while the phone still holds the id. Never make the
+  upload depend on a single event: on an already-registered instance no new
+  event is emitted, so `registrationId()` falls back to `unregister()` +
+  `register()`, which reuses the same FID. The device registers its FID with
   Supabase on sign-in (`DeviceRegistration` + `ui/widgets/device_registrar.dart`)
   and the `send-notifications` Edge Function is the only thing that talks to
-  FCM; the profile card shows whether notifications are ready.
+  FCM — it sends `message.fid`, never the deprecated `message.token`, and a
+  member with no registered device still gets the row in the inbox instead of a
+  silent `skipped`. The profile card shows whether notifications are ready.
 - **Updates:** everything lives in `lib/features/updates/` (a self-contained
   feature, not part of ui/logic/data): the GitHub APK updater and the
   `flutter_patcher` OTA flow behind a `PatchEngine` interface. The `UpdateGate`
