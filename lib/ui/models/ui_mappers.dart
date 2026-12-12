@@ -306,7 +306,7 @@ TodayWirdView uiTodayWird({
         : (freeze.balance < freeze.price ? freeze.balance : freeze.price),
     freezeUsed: wird?.assignment?.status == AssignmentStatus.frozen,
     bidPages: myBid?.pages ?? 0,
-    bidAwarded: (myBid != null && myBid.counts) ? myBid.pages : 0,
+    bidAwarded: myBid?.counted ?? 0,
     pointsEarned: rows.isEmpty ? 0 : rows.last.points,
     dueStartPage: wird?.assignment?.dueStartPage,
     dueEndPage: wird?.assignment?.dueEndPage,
@@ -418,20 +418,27 @@ List<UiMember> uiMembersWithBids(List<UiMember> members, List<GroupBid> bids) {
   ];
 }
 
-/// The caller's own bid today, as the Today screen's sheets need it.
+/// The caller's own mazayada today, as the Today screen's sheets need it.
 ///
 /// A tiny record rather than the model itself: the UI layer maps what it shows
 /// and never carries a data-layer type around (the same reason every other
 /// screen goes through a mapper).
-({String id, int pages, bool counts, int startPage})? uiMyBid(
+///
+/// [pages] is the day's total (every session, open or confirmed) and [counted]
+/// the part that has scored; [pending] is what «أنهيت مزايدتي» still has to
+/// confirm, and [id] names the open session when there is one (the only one a
+/// cancel or a confirmation may touch).
+({String id, int pages, int counted, int pending, int startPage})? uiMyBid(
   Iterable<GroupBid> bids,
 ) {
   for (final bid in bids) {
     if (bid.isMe) {
+      final pending = bid.extraPages - bid.countedPages;
       return (
         id: bid.id,
         pages: bid.extraPages,
-        counts: bid.counts,
+        counted: bid.countedPages,
+        pending: pending < 0 ? 0 : pending,
         // The exact page the extra reading begins on, so «اقرأ الآن» on a bid
         // opens there and not on the day's first page.
         startPage: bid.startPage ?? 1,

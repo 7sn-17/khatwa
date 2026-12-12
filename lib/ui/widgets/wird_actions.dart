@@ -42,7 +42,11 @@ WirdCardState wirdCardState(TodayWirdView view, {required bool finished}) {
     return hasBid ? WirdCardState.bidBeforeFinish : WirdCardState.fresh;
   }
   if (!hasBid) return WirdCardState.doneNoBid;
-  return view.bidAwarded > 0 ? WirdCardState.allDone : WirdCardState.bidPending;
+  // Anything still open is a step still owed: a day can hold several sessions,
+  // and the confirmed ones must not hide the one that is not.
+  return view.bidPages > view.bidAwarded
+      ? WirdCardState.bidPending
+      : WirdCardState.allDone;
 }
 
 /// Everything the wird card does, as one widget shared by both screens: the

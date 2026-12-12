@@ -13,6 +13,7 @@ class GroupBid {
     required this.userId,
     required this.displayName,
     required this.extraPages,
+    required this.countedPages,
     required this.counts,
     required this.isMe,
     this.avatarUrl,
@@ -22,20 +23,31 @@ class GroupBid {
   });
 
   /// Decodes one `group_bids` row.
-  factory GroupBid.fromJson(Map<String, Object?> json) => GroupBid(
-    id: json['bid_id']! as String,
-    userId: json['bidder_id']! as String,
-    displayName: (json['display_name'] as String?) ?? '',
-    avatarUrl: json['avatar_url'] as String?,
-    extraPages: (json['extra_pages'] as num?)?.toInt() ?? 0,
-    counts: json['bid_status'] == 'completed',
-    isMe: (json['is_me'] as bool?) ?? false,
-    finishedAt: json['finished_at'] == null
-        ? null
-        : DateTime.parse(json['finished_at']! as String),
-    startPage: (json['bid_start_page'] as num?)?.toInt(),
-    endPage: (json['bid_end_page'] as num?)?.toInt(),
-  );
+  ///
+  /// `counted_pages` is the part of the day that scored (the completed
+  /// sessions); `extra_pages` is the day's total. They differ only while a
+  /// session is still open, and an older server that does not send
+  /// `counted_pages` falls back to the old one-row reading of the row.
+  factory GroupBid.fromJson(Map<String, Object?> json) {
+    final extra = (json['extra_pages'] as num?)?.toInt() ?? 0;
+    final completed = json['bid_status'] == 'completed';
+    return GroupBid(
+      id: json['bid_id']! as String,
+      userId: json['bidder_id']! as String,
+      displayName: (json['display_name'] as String?) ?? '',
+      avatarUrl: json['avatar_url'] as String?,
+      extraPages: extra,
+      countedPages:
+          (json['counted_pages'] as num?)?.toInt() ?? (completed ? extra : 0),
+      counts: completed,
+      isMe: (json['is_me'] as bool?) ?? false,
+      finishedAt: json['finished_at'] == null
+          ? null
+          : DateTime.parse(json['finished_at']! as String),
+      startPage: (json['bid_start_page'] as num?)?.toInt(),
+      endPage: (json['bid_end_page'] as num?)?.toInt(),
+    );
+  }
 
   /// The bid's id — what the sheet cancels or changes.
   final String id;
@@ -50,7 +62,15 @@ class GroupBid {
   final String? avatarUrl;
 
   /// The extra pages bid for.
+  ///
+  /// With several sessions a day this is the day's total: every session summed,
+  /// open or confirmed.
   final int extraPages;
+
+  /// The part of [extraPages] that has actually scored — the completed
+  /// sessions. The difference is what is still open, and what
+  /// «أنهيت مزايدتي» has left to confirm.
+  final int countedPages;
 
   /// Whether the wird behind it is finished, i.e. whether the bid counts.
   final bool counts;

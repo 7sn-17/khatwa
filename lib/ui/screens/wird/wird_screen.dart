@@ -15,6 +15,7 @@ import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
 import 'package:khatwa/logic/providers/avatar_cache.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
+import 'package:khatwa/logic/providers/mazayada_provider.dart';
 import 'package:khatwa/logic/providers/invalidation.dart';
 import 'package:khatwa/logic/providers/name_cache.dart';
 import 'package:khatwa/logic/providers/notifications_provider.dart';
@@ -36,6 +37,7 @@ import 'package:khatwa/ui/widgets/design/khatwa_load_gate.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_skeleton.dart';
 import 'package:khatwa/ui/widgets/design/points_message.dart';
 import 'package:khatwa/ui/widgets/hero_arc.dart';
+import 'package:khatwa/ui/widgets/design/wird_message.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:khatwa/ui/widgets/no_group_empty_state.dart';
@@ -204,14 +206,7 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
   /// undo after midnight).
   void _showWirdError(WirdException error) {
     final l10n = AppLocalizations.of(context);
-    final message = switch (error.error) {
-      WirdError.notYours => l10n.errorWirdNotYours,
-      WirdError.wrongDay => l10n.errorWirdWrongDay,
-      WirdError.undoAfterMidnight => l10n.errorWirdUndoAfterMidnight,
-      WirdError.invalidKey => l10n.errorWirdInvalidKey,
-      WirdError.notAuthenticated => l10n.errorWirdNotAuthenticated,
-      WirdError.unknown => l10n.errorGeneric,
-    };
+    final message = wirdErrorMessage(l10n, error.error);
     KhatwaToast.show(context, title: message, type: ToastType.error);
   }
 
@@ -274,9 +269,15 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
     final mine = uiMyBid(
       ref.read(groupBidsProvider(groupId)).value ?? const [],
     );
-    if (mine == null || mine.counts) return;
+    if (mine == null || mine.pending == 0) return;
+    final assignmentId = ref
+        .read(todayWirdProvider(groupId))
+        .value
+        ?.assignment
+        ?.id;
+    if (assignmentId == null) return;
     try {
-      await ref.read(pointsRepositoryProvider).completeBid(mine.id);
+      await ref.read(pointsRepositoryProvider).completeMazayada(assignmentId);
       // The bid's points are in the ledger now: today's total, the boards and
       // the member's own totals all move (this is the «0 points» report —
       // nothing re-read them until the app restarted).
@@ -338,15 +339,17 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
     if (today == null || groupId == null) return;
     final pending = today.bidPages - today.bidAwarded;
     if (pending <= 0) return;
-    final myBid = uiMyBid(
-      ref.read(groupBidsProvider(groupId)).value ?? const [],
-    );
-    if (myBid == null) return;
+    final assignmentId = ref
+        .read(todayWirdProvider(groupId))
+        .value
+        ?.assignment
+        ?.id;
+    if (assignmentId == null) return;
     final l10n = AppLocalizations.of(context);
     final group = today.group;
     setState(() => _finishingBid = true);
     try {
-      await ref.read(pointsRepositoryProvider).completeBid(myBid.id);
+      await ref.read(pointsRepositoryProvider).completeMazayada(assignmentId);
     } on PointsException catch (error) {
       if (!mounted) return;
       setState(() => _finishingBid = false);
@@ -758,6 +761,9 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
       // Today's bids and the member's own freeze: two small reads, and the only
       // source for the bid row, every badge and the freeze chip.
       final bids = ref.watch(groupBidsProvider(current.id)).value ?? const [];
+      // Best effort, and only while a session is waiting: it is what makes a
+      // mazayada read offline land (see the provider).
+      ref.watch(pendingMazayadaProvider);
       built = uiTodayWird(
         group: current,
         wird: wird.value,
@@ -927,10 +933,25 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
                   onFinish: _finishWird,
                   onUndo: _undoFinish,
                   onReadNow: () {
+                    final assignmentId = ref
+                        .read(todayWirdProvider(display.group.id))
+                        .value
+                        ?.assignment
+                        ?.id;
+                    // An open session is resumed where it left off: opening at
+                    // the wird's first page would send the member backwards and
+                    // make the session's own bar look like it lost their pages.
+                    final open = assignmentId == null
+                        ? null
+                        : ref.read(
+                            mazayadaSessionControllerProvider(assignmentId),
+                          );
                     unawaited(
                       openMushafReader(
                         context,
-                        initialPage: display.fromPage,
+                        initialPage: open == null || open.pages.isEmpty
+                            ? display.fromPage
+                            : open.pages.last,
                         wirdPages: <int>[
                           for (
                             var page = display.fromPage;
@@ -940,6 +961,8 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
                             page,
                         ],
                         onFinishWird: _finishWird,
+                        assignmentId: assignmentId,
+                        groupId: display.group.id,
                       ),
                     );
                   },
@@ -2206,9 +2229,10 @@ class _BidSheet extends ConsumerStatefulWidget {
   /// Today's assignment: what the bid attaches to.
   final String assignmentId;
 
-  /// The caller's existing bid today, if any — prefilled, and offered for
-  /// cancellation while it is still uncounted.
-  final ({String id, int pages, bool counts, int startPage})? myBid;
+  /// The caller's existing mazayada today, if any — prefilled with what is
+  /// still open, and offered for cancellation while it is still uncounted.
+  final ({String id, int pages, int counted, int pending, int startPage})?
+  myBid;
 
   /// Called after the server accepted the bid (the screen shows the overlay).
   final ValueChanged<int> onPlaced;
@@ -2218,7 +2242,7 @@ class _BidSheet extends ConsumerStatefulWidget {
 }
 
 class _BidSheetState extends ConsumerState<_BidSheet> {
-  late int _bid = (widget.myBid?.pages ?? 3).clamp(1, _maxBid);
+  late int _bid = (widget.myBid?.pending ?? 3).clamp(1, _maxBid);
 
   /// The write is with the server: the button goes dead, so it can never be
   /// sent twice, and a refusal keeps the sheet open with one clean sentence.
@@ -2453,7 +2477,7 @@ class _BidSheetState extends ConsumerState<_BidSheet> {
               },
             ),
           ],
-          if (widget.myBid != null && !widget.myBid!.counts) ...<Widget>[
+          if ((widget.myBid?.pending ?? 0) > 0) ...<Widget>[
             const SizedBox(height: 4),
             TextButton(
               onPressed: _busy ? null : () => unawaited(_cancel()),
@@ -2492,7 +2516,8 @@ Future<void> showKhatwaBidSheet({
   required BuildContext context,
   required TodayWirdView today,
   required String assignmentId,
-  required ({String id, int pages, bool counts, int startPage})? myBid,
+  required ({String id, int pages, int counted, int pending, int startPage})?
+  myBid,
   required ValueChanged<int> onPlaced,
 }) {
   return showKhatwaModalBottomSheet<void>(

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/features/mushaf/application/mushaf_providers.dart';
+import 'package:khatwa/features/mushaf/application/wird_reading.dart';
 import 'package:khatwa/features/mushaf/data/mushaf_downloader.dart';
 import 'package:khatwa/features/mushaf/data/mushaf_metadata.dart';
 import 'package:khatwa/features/mushaf/data/mushaf_page_store.dart';
@@ -12,10 +13,15 @@ import 'package:khatwa/features/mushaf/data/reading_direction.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_names.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_night.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_share_image.dart';
+import 'package:khatwa/features/mushaf/presentation/mushaf_done_card.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_sheets.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
+import 'package:khatwa/core/errors/wird_exception.dart';
+import 'package:khatwa/logic/providers/mazayada_provider.dart';
 import 'package:khatwa/logic/providers/mushaf_reader_provider.dart';
+import 'package:khatwa/logic/providers/wird_provider.dart';
 import 'package:khatwa/ui/widgets/design/lu_icons.dart';
+import 'package:khatwa/ui/widgets/design/wird_message.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -39,6 +45,8 @@ class MushafReaderScreen extends ConsumerStatefulWidget {
     required this.initialPage,
     this.wirdPages = const <int>[],
     this.onFinishWird,
+    this.assignmentId,
+    this.groupId,
     super.key,
   });
 
@@ -59,6 +67,19 @@ class MushafReaderScreen extends ConsumerStatefulWidget {
   /// (it confirms a pending bid, syncs, celebrates), and merely opening pages
   /// from the Mushaf tab must never do it.
   final Future<void> Function()? onFinishWird;
+
+  /// Today's assignment, when this opening belongs to a wird.
+  ///
+  /// It is what a mazayada session attaches to, and the key its state is held
+  /// under — so the reader and اليوم read the same session, never two.
+  final String? assignmentId;
+
+  /// The group that assignment belongs to.
+  ///
+  /// The reader watches today's wird through it, which is what keeps the two
+  /// screens in step: finishing from اليوم closes the completion card here, and
+  /// finishing here shows up there at once.
+  final String? groupId;
 
   @override
   ConsumerState<MushafReaderScreen> createState() => _MushafReaderScreenState();
@@ -89,6 +110,25 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
   /// How long a page turn takes. Short on purpose: the page should feel like it
   /// snapped to the next one, not like it scrolled there.
   static const Duration _turnDuration = Duration(milliseconds: 230);
+
+  /// Today's wird, as it has been read: which of its pages have been on screen,
+  /// seeded with the position the reader opened on (see [WirdReading]).
+  late final WirdReading _wirdReading = WirdReading(
+    pages: widget.wirdPages,
+    openedAt: _page,
+  );
+
+  /// The completion card has been shown (once per opening).
+  bool _wirdPrompted = false;
+
+  /// The card is scheduled for after this frame.
+  bool _promptScheduled = false;
+
+  /// A session is being opened (the wird's own finish is being written).
+  bool _startingMazayada = false;
+
+  /// A session is being recorded.
+  bool _endingMazayada = false;
 
   /// How far the current gesture has travelled along that axis.
   ///
@@ -186,6 +226,7 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
     setState(() => _page = page);
     _warm(page);
     unawaited(_remember(page));
+    _noteReading(page);
     _scheduleHide();
     // A turn always starts from the whole page.
     _transform.value = Matrix4.identity();
@@ -212,6 +253,7 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
     setState(() => _page = target);
     _warm(target);
     unawaited(_remember(target));
+    _noteReading(target);
     _scheduleHide();
   }
 
@@ -470,15 +512,181 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
     await finish();
   }
 
+  /// The wird's own last page (0 when this opening is not a wird).
+  int get _wirdEndPage => widget.wirdPages.isEmpty
+      ? 0
+      : widget.wirdPages.reduce((a, b) => a > b ? a : b);
+
+  /// A page was put on screen: it counts towards the wird's completion, and —
+  /// beyond the wird — towards an open mazayada session.
+  ///
+  /// Both are *positions*, never page turns: a set of the pages really shown
+  /// cannot count one twice, whichever way the member reads.
+  void _noteReading(int page) {
+    if (widget.wirdPages.isNotEmpty) {
+      _wirdReading.saw(page);
+      _maybePromptCompletion();
+    }
+    final assignmentId = widget.assignmentId;
+    if (assignmentId != null && page > _wirdEndPage) {
+      unawaited(
+        ref
+            .read(mazayadaSessionControllerProvider(assignmentId).notifier)
+            .sawPage(page),
+      );
+    }
+  }
+
+  /// Today's wird is complete the moment every page of it has been on screen
+  /// and the wird is still open. Nothing is claimed by reaching the end alone:
+  /// the card is the member's own answer, and it is shown once.
+  void _maybePromptCompletion() {
+    if (_wirdPrompted) return;
+    final assignmentId = widget.assignmentId;
+    final groupId = widget.groupId;
+    if (assignmentId == null || groupId == null) return;
+    if (widget.wirdPages.isEmpty) return;
+    if (!_wirdReading.isComplete) return;
+    final view = ref.read(todayWirdProvider(groupId)).value;
+    if (view == null || view.isCompleted) return;
+    _wirdPrompted = true;
+    unawaited(_celebrateCompletion());
+  }
+
+  Future<void> _celebrateCompletion() async {
+    final choice = await showMushafWirdDoneDialog(
+      context,
+      pages: widget.wirdPages.length,
+    );
+    if (!mounted || choice == null) return;
+    switch (choice) {
+      case WirdDoneChoice.finish:
+        await _finishWird();
+      case WirdDoneChoice.mazayada:
+        await _startMazayada();
+    }
+  }
+
+  /// «مزايدة»: the day's wird is finished first — the very write «إنهاء الورد»
+  /// makes, through the same provider اليوم reads, so the two screens can never
+  /// disagree about it — and then a session opens and the member reads on.
+  Future<void> _startMazayada() async {
+    final groupId = widget.groupId;
+    final assignmentId = widget.assignmentId;
+    if (groupId == null || assignmentId == null) return;
+    final l10n = AppLocalizations.of(context);
+    setState(() => _startingMazayada = true);
+    try {
+      await ref.read(todayWirdProvider(groupId).notifier).complete();
+    } on WirdException catch (error) {
+      if (!mounted) return;
+      setState(() => _startingMazayada = false);
+      KhatwaToast.show(
+        context,
+        title: wirdErrorMessage(l10n, error.error),
+        type: ToastType.error,
+      );
+      return;
+    } on Object {
+      // The provider queues an offline finish, so this is only reached when the
+      // write really failed: say so instead of claiming a session.
+      if (!mounted) return;
+      setState(() => _startingMazayada = false);
+      KhatwaToast.show(
+        context,
+        title: l10n.errorGeneric,
+        type: ToastType.error,
+      );
+      return;
+    }
+    if (!mounted) return;
+    await ref
+        .read(mazayadaSessionControllerProvider(assignmentId).notifier)
+        .start(groupId: groupId, fromPage: _wirdEndPage + 1);
+    if (!mounted) return;
+    setState(() => _startingMazayada = false);
+    KhatwaToast.show(
+      context,
+      title: l10n.mazayadaStarted,
+      icon: LucideIcons.gavel,
+    );
+  }
+
+  /// «إنهاء مزايدة»: the session is recorded (or kept for a connection) and the
+  /// member goes back to where they came from. Nothing else is asked of them.
+  Future<void> _endMazayada() async {
+    final assignmentId = widget.assignmentId;
+    if (assignmentId == null || _endingMazayada) return;
+    final l10n = AppLocalizations.of(context);
+    setState(() => _endingMazayada = true);
+    final result = await ref
+        .read(mazayadaSessionControllerProvider(assignmentId).notifier)
+        .end();
+    if (!mounted) return;
+    setState(() => _endingMazayada = false);
+    switch (result.status) {
+      case MazayadaEnd.saved:
+        KhatwaToast.show(
+          context,
+          title: l10n.mazayadaSaved(result.pages),
+          icon: LucideIcons.gavel,
+        );
+        Navigator.of(context).maybePop();
+      case MazayadaEnd.queued:
+        KhatwaToast.show(context, title: l10n.mazayadaPendingSync);
+        Navigator.of(context).maybePop();
+      case MazayadaEnd.nothingNew:
+        KhatwaToast.show(context, title: l10n.mazayadaNothingNew);
+      case MazayadaEnd.refused:
+        KhatwaToast.show(
+          context,
+          title: l10n.mazayadaFailed,
+          type: ToastType.error,
+        );
+      case MazayadaEnd.none:
+        break;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final tokens = KhatwaTokens.of(context);
     // The page-turn direction: the pager below takes its axis from it, and
     // watching it here is what makes a change in the settings sheet rebuild.
     final direction = ref.watch(readingDirectionControllerProvider);
-    final lastWirdPage = widget.wirdPages.isEmpty
-        ? 0
-        : widget.wirdPages.reduce((a, b) => a > b ? a : b);
+    final lastWirdPage = _wirdEndPage;
+    final assignmentId = widget.assignmentId;
+    final groupId = widget.groupId;
+    // The wird's own state, from the same provider اليوم reads: finished on
+    // either screen, this reader knows at once.
+    final wirdCompleted = groupId == null
+        ? false
+        : (ref.watch(todayWirdProvider(groupId)).value?.isCompleted ?? false);
+    // The open session (this reader's own, or one started from اليوم): the page
+    // is inset by its bar, so the bar can never cover the text.
+    final session = assignmentId == null
+        ? null
+        : ref.watch(mazayadaSessionControllerProvider(assignmentId));
+    final barHeight = session != null || _startingMazayada
+        ? _MazayadaBar.height + MediaQuery.paddingOf(context).bottom
+        : 0.0;
+    // A session that ended without a connection lands as soon as there is one.
+    if (assignmentId != null) ref.watch(pendingMazayadaProvider);
+    // The completion card is raised after the frame it was decided in, never
+    // during a build, and only when it is genuinely due.
+    if (assignmentId != null &&
+        groupId != null &&
+        !_wirdPrompted &&
+        !_promptScheduled &&
+        !wirdCompleted &&
+        widget.wirdPages.isNotEmpty &&
+        _wirdReading.isComplete) {
+      _promptScheduled = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _promptScheduled = false;
+        if (mounted) _maybePromptCompletion();
+      });
+    }
     return KhatwaBackScope(
       child: Scaffold(
         // The letterbox around a page matches the app's own mode, so a dark
@@ -486,7 +694,11 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
         backgroundColor: tokens.bg,
         body: Stack(
           children: <Widget>[
-            Positioned.fill(
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: barHeight,
               child: GestureDetector(
                 onTap: _toggleChrome,
                 // The pager is pinned to left-to-right on purpose: in the
@@ -542,7 +754,7 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
                 ),
               ),
               Positioned(
-                bottom: 0,
+                bottom: barHeight,
                 left: 0,
                 right: 0,
                 child: _ReaderBottomBar(
@@ -551,12 +763,32 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
                   onSeekStart: _holdChrome,
                   onSeekEnd: _scheduleHide,
                   onQuickSettings: () => unawaited(_openQuickSettings()),
-                  onFinish: _page >= lastWirdPage && widget.onFinishWird != null
+                  // The bar's own «إنهاء الورد» stays as the way out for a
+                  // reading the card did not cover (a member who skipped pages
+                  // inside the wird). Once the wird is finished, or a
+                  // session is open, there is nothing for it to do.
+                  onFinish:
+                      _page >= lastWirdPage &&
+                          !wirdCompleted &&
+                          session == null &&
+                          widget.onFinishWird != null
                       ? () => unawaited(_finishWird())
                       : null,
                 ),
               ),
             ],
+            if (barHeight > 0)
+              Positioned(
+                bottom: 0,
+                left: 0,
+                right: 0,
+                child: _MazayadaBar(
+                  pages: session?.count ?? 0,
+                  starting: _startingMazayada,
+                  busy: _endingMazayada,
+                  onEnd: () => unawaited(_endMazayada()),
+                ),
+              ),
           ],
         ),
       ),
@@ -665,6 +897,93 @@ class _MushafPagePending extends ConsumerWidget {
                 ),
               )
             : KhatwaSpinner(color: tokens.pri, size: 22),
+      ),
+    );
+  }
+}
+
+/// The mazayada bar: while a session is open, this is where the member ends it.
+///
+/// Deliberately **not** part of the chrome that hides after four seconds: the
+/// owner's rule is that «إنهاء مزايدة» stays visible for the whole session. It
+/// takes a strip of its own at the bottom, and the pager is inset by it, so
+/// the page above is never covered — the Quran stays the thing on screen.
+class _MazayadaBar extends StatelessWidget {
+  const _MazayadaBar({
+    required this.pages,
+    required this.starting,
+    required this.busy,
+    required this.onEnd,
+  });
+
+  /// The bar's content height. The reader adds the system's bottom inset, and
+  /// insets the pager by the same total, so the two can never disagree.
+  static const double height = 66;
+
+  /// The pages read in the session so far.
+  final int pages;
+
+  /// The session is being opened (the wird's own finish is being written).
+  final bool starting;
+
+  /// The session is being recorded.
+  final bool busy;
+
+  final VoidCallback onEnd;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final tokens = KhatwaTokens.of(context);
+    final waiting = starting || busy;
+    return _ChromeSurface(
+      border: Border(top: BorderSide(color: tokens.line)),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
+          child: Row(
+            children: <Widget>[
+              const Icon(LucideIcons.gavel, size: 18, color: KhatwaColors.gold),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Text(
+                      l10n.mazayadaActive,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: KhatwaText.rowTitle(tokens.ink)
+                          .copyWith(fontSize: 13.5),
+                    ),
+                    Text(
+                      starting
+                          ? l10n.mazayadaStarting
+                          : l10n.mazayadaMore(pages),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: KhatwaText.body(tokens.muted)
+                          .copyWith(fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              SizedBox(
+                width: 150,
+                child: KhatwaGoldButton(
+                  label: l10n.mazayadaEnd,
+                  busy: waiting,
+                  busyLabel: l10n.mazayadaEnding,
+                  height: 44,
+                  onPressed: onEnd,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

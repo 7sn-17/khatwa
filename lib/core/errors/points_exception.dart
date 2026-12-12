@@ -38,6 +38,10 @@ enum PointsError {
   /// A finished bid cannot be cancelled — undo the wird first.
   undoWirdFirst,
 
+  /// The wird is not finished yet, so there is nothing to confirm or record:
+  /// extra reading has no value before it (§10.3).
+  finishWirdFirst,
+
   /// The bid or assignment belongs to another day.
   wrongDay,
 

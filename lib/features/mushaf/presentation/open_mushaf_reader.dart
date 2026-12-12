@@ -16,11 +16,19 @@ import 'package:material_ui/material_ui.dart';
 /// wird flow's own finish action: it is offered in the overlay once the last
 /// wird page is reached, and only when both are given. Opening pages outside a
 /// wird (the Mushaf tab) passes neither, so nothing is ever offered there.
+///
+/// [assignmentId] and [groupId] are today's assignment, when the opening
+/// belongs to a wird. They are what makes the reader the same reading as
+/// اليوم: the wird is watched through the group (finished on either screen,
+/// both know at once), and a mazayada session is held against the assignment —
+/// one session, one state, whichever side started it.
 Future<void> openMushafReader(
   BuildContext context, {
   required int initialPage,
   List<int> wirdPages = const <int>[],
   Future<void> Function()? onFinishWird,
+  String? assignmentId,
+  String? groupId,
 }) {
   return Navigator.of(context).push(
     KhatwaSubRoute<void>(
@@ -28,6 +36,8 @@ Future<void> openMushafReader(
         initialPage: initialPage,
         wirdPages: wirdPages,
         onFinishWird: onFinishWird,
+        assignmentId: assignmentId,
+        groupId: groupId,
       ),
     ),
   );

@@ -17,11 +17,13 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 /// every read and write here is a named function, and a refusal comes back as a
 /// [PointsError] the sheet can state in one sentence.
 ///
-/// **A bid that counts takes its own second request.** Finishing the wird does
-/// not complete a bid: the screen confirms it with [completeBid] right after
-/// (the wird screen does it in the same press, «أنهيت وردي ومزايدتي»), and the
-/// server refuses until the wird is finished. Keeping it a separate RPC is what
-/// lets the bid pages score on their own `completed_at`.
+/// **A mazayada takes its own second request.** Finishing the wird does not
+/// complete a bid: the screen confirms the day's open sessions with
+/// [completeMazayada] right after (the wird screen does it in the same press,
+/// «أنهيت وردي ومزايدتي»), and the server refuses until the wird is finished.
+/// Keeping it a separate RPC is what lets the bid pages score on their own
+/// `completed_at`. The reader's own session skips the pledge altogether: it
+/// records what was really read, once, with [recordMazayada].
 class PointsRepository {
   /// The app-wide ranking, by one of three sorts:
   ///
@@ -116,15 +118,56 @@ class PointsRepository {
     });
   }
 
-  /// Confirms the bid pages the member has read: the server makes them count,
-  /// advances their own pointer past them and recomputes the day (PRD §6.4).
+  /// Confirms **every** mazayada session still open on the assignment — the
+  /// «أنهيت مزايدتي» step. One call on purpose: a day can hold several
+  /// sessions, and a press has to answer for all of them — the confirmation
+  /// claims exactly what it confirmed.
   ///
-  /// This is deliberately the **second** step, separate from finishing the
-  /// wird: the bid pages are pages the member still has to read, so the server
-  /// refuses until the wird is finished (`finish_wird_first`) and scores it on
-  /// its own `completed_at`.
-  Future<void> completeBid(String bidId) async {
-    await _rpc('complete_bid', <String, Object?>{'p_bid': bidId});
+  /// Idempotent: a second call has nothing to confirm and answers 0.
+  Future<int> completeMazayada(String assignmentId) async {
+    final data = await _rpc('complete_mazayada', <String, Object?>{
+      'p_assignment': assignmentId,
+    });
+    return (data as num?)?.toInt() ?? 0;
+  }
+
+  /// Records one **measured** mazayada session: the pages the reader really
+  /// showed (the server keeps only what is new, above the member's own
+  /// pointer), when it began, and the key that makes a retry the same session.
+  ///
+  /// Answers the pages the server recorded, or null when it found nothing new
+  /// (`nothing_new`) — an honest "there was no session here", not a failure.
+  Future<int?> recordMazayada({
+    required String assignmentId,
+    required List<int> pages,
+    required DateTime startedAt,
+    required String idempotencyKey,
+  }) async {
+    try {
+      final data = await SupabaseService.client.rpc<Object?>(
+        'record_mazayada_session',
+        params: <String, Object?>{
+          'p_assignment': assignmentId,
+          'p_pages': pages,
+          'p_started_at': startedAt.toUtc().toIso8601String(),
+          'p_idempotency_key': idempotencyKey,
+        },
+      );
+      final row = data is List ? (data.isEmpty ? null : data.first) : data;
+      if (row is Map<String, Object?>) {
+        return (row['extra_pages'] as num?)?.toInt() ?? pages.length;
+      }
+      return pages.length;
+    } on PostgrestException catch (error) {
+      if (error.message.contains('nothing_new')) return null;
+      throw PointsException(_mapError(error.message));
+    } on TimeoutException {
+      throw const PointsException(PointsError.offline);
+    } on SocketException {
+      throw const PointsException(PointsError.offline);
+    } on http.ClientException {
+      throw const PointsException(PointsError.offline);
+    }
   }
 
   /// Cancels the caller's own bid (only while the wird is unfinished, today).
@@ -222,6 +265,9 @@ class PointsRepository {
       return PointsError.undoWirdFirst;
     }
     if (message.contains('bid_not_active')) return PointsError.alreadyFinished;
+    if (message.contains('finish_wird_first')) {
+      return PointsError.finishWirdFirst;
+    }
     if (message.contains('not_today') || message.contains('wrong_day')) {
       return PointsError.wrongDay;
     }

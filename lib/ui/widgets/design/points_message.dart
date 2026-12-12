@@ -22,6 +22,7 @@ String pointsErrorMessage(
   PointsError.khatmahComplete => l10n.bidKhatmahComplete,
   PointsError.wrongDay => l10n.bidWrongDay,
   PointsError.undoWirdFirst => l10n.bidUndoWirdFirst,
+  PointsError.finishWirdFirst => l10n.bidFinishWirdFirst,
   PointsError.notEnoughPoints => l10n.freezeNotEnoughPoints(
     AppConstants.freezeCostPoints,
   ),

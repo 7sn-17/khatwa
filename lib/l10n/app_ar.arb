@@ -299,6 +299,7 @@
   "bidKhatmahComplete": "انتهت الختمة — لم تعد هناك صفحات للمزايدة.",
   "bidWrongDay": "هذه المزايدة ليست من ورد اليوم.",
   "bidUndoWirdFirst": "المزايدة محسوبة — تراجع عن إنهاء الورد أولاً.",
+  "bidFinishWirdFirst": "أنهِ ورد اليوم أولاً، ثم زايد.",
   "bidPlacingBusy": "جارٍ تسجيل المزايدة…",
   "freezeBuy": "اشترِ تجميداً ({price} نقطة)",
   "@freezeBuy": {
@@ -613,6 +614,17 @@
   "selected": "المختارة",
   "wirdDoneShort": "أنهيت وردك",
   "wirdDoneWithBid": "تقبّل الله، أنهيت وردك ومزايدتك",
+  "wirdDoneTitle": "ما شاء الله! أحسنت، لقد أتممت وردك اليومي.",
+  "wirdDoneBody": "تقبّل الله منك وجعل القرآن نوراً لقلبك.",
+  "wirdDoneBadge": "أُنجز ورد اليوم",
+  "wirdDonePages": "{count, plural, one{صفحة واحدة} two{صفحتان} few{{count} صفحات} many{{count} صفحة} other{{count} صفحة}}",
+  "@wirdDonePages": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "wirdFinishedTitle": "تقبّل الله، أنهيت وردك",
   "pointsEarnedToday": "أخذت {points} نقطة اليوم",
   "@pointsEarnedToday": {
@@ -631,6 +643,31 @@
     }
   },
   "finishBidNow": "أنهيت مزايدتي",
+  "mazayada": "مزايدة",
+  "mazayadaEnd": "إنهاء مزايدة",
+  "mazayadaActive": "مزايدة جارية",
+  "mazayadaStarting": "جارٍ بدء المزايدة…",
+  "mazayadaEnding": "جارٍ الإنهاء…",
+  "mazayadaStarted": "بدأت مزايدتك — اقرأ ما شئت ثم أنهِها.",
+  "mazayadaSaved": "حُفظت مزايدتك · {count, plural, one{صفحة واحدة} two{صفحتان} few{{count} صفحات} many{{count} صفحة} other{{count} صفحة}}",
+  "@mazayadaSaved": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mazayadaMore": "{count, plural, one{صفحة واحدة} two{صفحتان} few{{count} صفحات} many{{count} صفحة} other{{count} صفحة}}",
+  "@mazayadaMore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mazayadaNothingNew": "لم تقرأ صفحات جديدة بعد وردك، فلم تُسجَّل مزايدة.",
+  "mazayadaPendingSync": "سُجّلت مزايدتك على جهازك وستُزامن عند عودة الاتصال.",
+  "mazayadaFailed": "تعذّر إنهاء المزايدة. حاول مرة أخرى.",
   "finishWirdAndBid": "أنهيت وردي ومزايدتي",
   "bidded": "زايدت +{count}",
   "@bidded": {

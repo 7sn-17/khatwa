@@ -14,6 +14,7 @@ import 'package:khatwa/features/mushaf/presentation/open_mushaf_reader.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
+import 'package:khatwa/logic/providers/mazayada_provider.dart';
 import 'package:khatwa/logic/providers/invalidation.dart';
 import 'package:khatwa/logic/providers/khatmah_celebration_provider.dart';
 import 'package:khatwa/logic/providers/points_provider.dart';
@@ -32,6 +33,7 @@ import 'package:khatwa/ui/widgets/design/khatwa_celebration.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
 import 'package:khatwa/ui/widgets/design/points_message.dart';
 import 'package:khatwa/ui/widgets/hero_arc.dart';
+import 'package:khatwa/ui/widgets/design/wird_message.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:khatwa/ui/widgets/wird_actions.dart';
@@ -46,15 +48,6 @@ String _groupError(AppLocalizations l10n, GroupError error) => switch (error) {
   GroupError.groupFull => l10n.errorGroupFull,
   GroupError.khatmahNotFinished => l10n.errorKhatmahNotFinished,
   _ => l10n.errorGeneric,
-};
-
-String _wirdError(AppLocalizations l10n, WirdError error) => switch (error) {
-  WirdError.notYours => l10n.errorWirdNotYours,
-  WirdError.wrongDay => l10n.errorWirdWrongDay,
-  WirdError.undoAfterMidnight => l10n.errorWirdUndoAfterMidnight,
-  WirdError.invalidKey => l10n.errorWirdInvalidKey,
-  WirdError.notAuthenticated => l10n.errorWirdNotAuthenticated,
-  WirdError.unknown => l10n.errorGeneric,
 };
 
 /// Group screen — faithful to the HTML prototype's `#view-group`.
@@ -366,7 +359,7 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
       setState(() => _optimisticFinished = false);
       KhatwaToast.show(
         context,
-        title: _wirdError(l10n, error.error),
+        title: wirdErrorMessage(l10n, error.error),
         type: ToastType.error,
       );
       return;
@@ -403,9 +396,15 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
     final mine = uiMyBid(
       ref.read(groupBidsProvider(widget.group.id)).value ?? const [],
     );
-    if (mine == null || mine.counts) return;
+    if (mine == null || mine.pending == 0) return;
+    final assignmentId = ref
+        .read(todayWirdProvider(widget.group.id))
+        .value
+        ?.assignment
+        ?.id;
+    if (assignmentId == null) return;
     try {
-      await ref.read(pointsRepositoryProvider).completeBid(mine.id);
+      await ref.read(pointsRepositoryProvider).completeMazayada(assignmentId);
       // The bid's points are in the ledger now: today's total, the boards and
       // the member's own totals all move (see KhatwaInvalidation).
       KhatwaInvalidation.afterPoints(ref.invalidate, groupId: widget.group.id);
@@ -429,7 +428,7 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
       setState(() => _undoing = false);
       KhatwaToast.show(
         context,
-        title: _wirdError(AppLocalizations.of(context), error.error),
+        title: wirdErrorMessage(AppLocalizations.of(context), error.error),
         type: ToastType.error,
       );
       return;
@@ -506,14 +505,16 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
     final today = _today;
     final pending = today.bidPages - today.bidAwarded;
     if (pending <= 0) return;
-    final myBid = uiMyBid(
-      ref.read(groupBidsProvider(widget.group.id)).value ?? const [],
-    );
-    if (myBid == null) return;
+    final assignmentId = ref
+        .read(todayWirdProvider(widget.group.id))
+        .value
+        ?.assignment
+        ?.id;
+    if (assignmentId == null) return;
     final l10n = AppLocalizations.of(context);
     setState(() => _finishingBid = true);
     try {
-      await ref.read(pointsRepositoryProvider).completeBid(myBid.id);
+      await ref.read(pointsRepositoryProvider).completeMazayada(assignmentId);
     } on PointsException catch (error) {
       if (!mounted) return;
       setState(() => _finishingBid = false);
@@ -557,6 +558,12 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
           for (var page = today.fromPage; page <= today.toPage; page++) page,
         ],
         onFinishWird: _finishWird,
+        assignmentId: ref
+            .read(todayWirdProvider(widget.group.id))
+            .value
+            ?.assignment
+            ?.id,
+        groupId: widget.group.id,
       ),
     );
   }
