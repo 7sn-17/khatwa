@@ -88,8 +88,8 @@ void main() {
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
     expect(find.text('مزايدة'), findsOneWidget);
-    // And the system's back press cannot drop it either.
-    await tester.binding.handlePopRoute();
+    // And the system's own pop (the back press) is refused by the card.
+    await tester.state<NavigatorState>(find.byType(Navigator).first).maybePop();
     await tester.pumpAndSettle();
     expect(find.text('مزايدة'), findsOneWidget);
   });
