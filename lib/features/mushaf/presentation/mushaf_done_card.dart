@@ -186,7 +186,7 @@ class _Medallion extends StatelessWidget {
                       colors: <Color>[Color(0xFFD9B45C), KhatwaColors.gold],
                     ),
                   ),
-                  child: const SizedBox(
+                  child: SizedBox(
                     width: 58,
                     height: 58,
                     child: Icon(
