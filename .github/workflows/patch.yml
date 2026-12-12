@@ -153,30 +153,64 @@ jobs:
           tar -xzf /tmp/baselines.tar.gz -C .flutter_patcher/baselines
           echo "Restored $(find .flutter_patcher/baselines -type f | wc -l) baseline file(s)"
 
+      # The patch works in a fresh `android/` dir, so Gradle fetches its
+      # artifacts again — and the public Maven mirrors answer 429/5xx often
+      # enough that this job has already died twice on «Gradle threw an error
+      # while downloading artifacts from the network». A warm cache turns those
+      # fetches into a local hit.
+      - name: Cache Gradle artifacts
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-${{ hashFiles('pubspec.lock') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-
+
       - name: Build the patch
         id: build
         env:
           FLUTTER_PATCHER_KEYS: ${{ secrets.FLUTTER_PATCHER_KEYS }}
           VERSION_CODE: ${{ steps.target.outputs.version_code }}
           WITHDRAW: ${{ inputs.withdraw }}
+          # More retries, longer backoff: a transient Maven failure must not
+          # cost a hotfix.
+          GRADLE_OPTS: >-
+            -Dorg.gradle.internal.repository.max.retries=8
+            -Dorg.gradle.internal.repository.initial.backoff=2000
         run: |
           set -euo pipefail
           flags=""
           if [ "$WITHDRAW" = "true" ]; then flags="--withdraw"; fi
           out="$RUNNER_TEMP/fp-patch"
-          set +e
-          dart run flutter_patcher patch android \
-            --version-code "$VERSION_CODE" \
-            --baseline-store "file://$PWD/.flutter_patcher/baselines" \
-            $flags --out "$out" > /tmp/fp-patch.json 2> /tmp/fp-patch.err
-          code=$?
-          set -e
-          echo "--- patch stdout ---"; cat /tmp/fp-patch.json || true
-          echo "--- patch stderr ---"; cat /tmp/fp-patch.err || true
-          if [ "$code" -ne 0 ]; then
+          attempt=1
+          while :; do
+            set +e
+            dart run flutter_patcher patch android \
+              --version-code "$VERSION_CODE" \
+              --baseline-store "file://$PWD/.flutter_patcher/baselines" \
+              $flags --out "$out" > /tmp/fp-patch.json 2> /tmp/fp-patch.err
+            code=$?
+            set -e
+            echo "--- attempt $attempt stdout ---"
+            cat /tmp/fp-patch.json || true
+            echo "--- attempt $attempt stderr ---"
+            cat /tmp/fp-patch.err || true
+            if [ "$code" -eq 0 ]; then break; fi
+            # Only a network fetch is worth retrying. A native change, a bad
+            # key or a broken build fails the same way every time.
+            if [ "$attempt" -lt 3 ] && grep -qiE \
+              "downloading artifacts|could not (resolve|get)|timed out|429|network" \
+              /tmp/fp-patch.json /tmp/fp-patch.err; then
+              attempt=$((attempt + 1))
+              echo "::warning::Gradle failed on a network fetch; retrying (attempt $attempt of 3) in 20s."
+              sleep 20
+              continue
+            fi
             echo "::error::flutter_patcher patch failed (exit $code)."
             exit "$code"
-          fi
+          done
           file="$(jq -r '.file' /tmp/fp-patch.json)"
           if [ "$file" = "null" ] || [ -z "$file" ]; then
             echo "::error::flutter_patcher produced no signed file; check FLUTTER_PATCHER_KEYS."

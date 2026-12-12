@@ -276,16 +276,52 @@ jobs:
       # with our dependency set) and runs at full machine-code speed. If the
       # toolchain ever fails, fall back to a plain APK: the release still
       # ships, it just cannot receive OTA patches.
+      # Warming Gradle matters more here than anywhere: a transient Maven
+      # failure would otherwise fall through to the plain-APK branch and ship a
+      # host that can never be patched.
+      - name: Cache Gradle artifacts
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-${{ hashFiles('pubspec.lock') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-
+
       - name: Build release APK (arm64, OTA host when possible)
+        env:
+          GRADLE_OPTS: >-
+            -Dorg.gradle.internal.repository.max.retries=8
+            -Dorg.gradle.internal.repository.initial.backoff=2000
         run: |
           set -euo pipefail
           mkdir -p .flutter_patcher/baselines build/app/outputs/flutter-apk
           out="$RUNNER_TEMP/fp-host"
-          if dart run flutter_patcher build android \
-               --strategy so \
-               --out "$out" \
-               --baseline-store "file://$PWD/.flutter_patcher/baselines" \
-               > /tmp/fp-build.json 2> /tmp/fp-build.err; then
+          built=false
+          attempt=1
+          while [ "$attempt" -le 3 ]; do
+            if dart run flutter_patcher build android \
+                 --strategy so \
+                 --out "$out" \
+                 --baseline-store "file://$PWD/.flutter_patcher/baselines" \
+                 > /tmp/fp-build.json 2> /tmp/fp-build.err; then
+              built=true
+              break
+            fi
+            # Only a Gradle network fetch is worth another attempt; a real
+            # build failure fails the same way three times.
+            if [ "$attempt" -lt 3 ] && grep -qiE \
+              "downloading artifacts|could not (resolve|get)|timed out|429|network" \
+              /tmp/fp-build.err /tmp/fp-build.json; then
+              attempt=$((attempt + 1))
+              echo "::warning::Gradle failed on a network fetch; retrying (attempt $attempt of 3) in 20s."
+              sleep 20
+              continue
+            fi
+            break
+          done
+          if [ "$built" = true ]; then
             cat /tmp/fp-build.json
             app="$(jq -r '.app' /tmp/fp-build.json)"
             test -f "$app" || { echo "::error::flutter_patcher produced no APK"; exit 1; }

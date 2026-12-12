@@ -395,6 +395,30 @@ the baseline". The outcome is written into the run summary:
 `PATCH_NO_CHANGES` is an error code from `patch` (exit 2) and that is the healthy
 answer here.
 
+### A Gradle fetch failure is not a patch verdict
+
+`patch` and `build` run in a **fresh** `android/` work dir, so Gradle re-fetches
+its artifacts, and the public Maven mirrors answer `429`/`5xx` often enough that
+this has killed two patch runs and — worse — could have pushed the release job
+into its *plain-APK* fallback, shipping a host that can never be patched.
+
+Both jobs now:
+
+- cache `~/.gradle/caches` and `~/.gradle/wrapper` (keyed on the Flutter version
+  and `pubspec.lock`), so a warm runner needs no network for the common case;
+- raise Gradle's own retries
+  (`org.gradle.internal.repository.max.retries=8`, 2 s initial backoff) through
+  `GRADLE_OPTS`;
+- retry the `flutter_patcher` command itself up to **three times**, and **only**
+  when the failure names a network fetch (`downloading artifacts`, `could not
+  resolve/get`, `timed out`, `429`). A `PATCH_NATIVE_CHANGE`, a bad key or a
+  compile error still fails on the first attempt — those do not improve by
+  waiting.
+
+So if a patch run fails again, read the JSON: `"phase":"apk"` with
+`Gradle threw an error while downloading artifacts` after three attempts is an
+outage on the mirrors, not a fault in the build; the next run will normally pass.
+
 ### When `patch` says `PATCH_NATIVE_CHANGE`, check in this order
 
 1. `pubspec.yaml` still pins `flutter_patcher` to the host's version.
