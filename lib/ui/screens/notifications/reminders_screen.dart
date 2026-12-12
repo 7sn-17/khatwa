@@ -47,7 +47,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
   /// the screen opens and once whenever another chip is picked.
   String? _syncedGroupId;
 
-  /// Notification permission: null until the first open has asked for it.
+  /// Notification permission: null until the device state has been read.
   bool? _permissionGranted;
 
   /// Whether the OS allows exact alarms; null until it has been checked.
@@ -67,9 +67,8 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
   @override
   void initState() {
     super.initState();
-    // After the first frame: the explainer is a dialog, and a dialog must not
-    // be pushed while the route is still building (the previous code awaited a
-    // platform call first, which is why this was safe before the explainer).
+    // After the first frame, so a slow platform read never delays the route's
+    // first build (and the setState it ends in has something to rebuild).
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => unawaited(_loadDeviceState()),
     );
