@@ -192,7 +192,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
   /// clean sentence instead of looking wired while doing nothing.
   Future<void> _openBatterySettings() async {
     setState(() => _error = null);
-    final direct = AndroidIntent(
+    const direct = AndroidIntent(
       action: 'android.settings.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS',
       data: 'package:${AppConstants.packageName}',
     );

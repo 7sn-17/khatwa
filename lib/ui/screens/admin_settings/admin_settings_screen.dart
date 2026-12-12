@@ -4364,19 +4364,20 @@ class _GsSoftButton extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.icon,
-    this.enabled = true,
   });
 
   final String label;
   final VoidCallback? onPressed;
   final IconData? icon;
-  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final pri = isDark ? KhatwaColors.emeraldDark : KhatwaColors.emerald;
     final soft = isDark ? KhatwaColors.darkSoft : KhatwaColors.lightSoft;
+    // A button with no action is drawn as the design's disabled state, so a
+    // control can never look live and do nothing.
+    final enabled = onPressed != null;
     return Opacity(
       opacity: enabled ? 1 : 0.45,
       child: KhatwaPressScale(

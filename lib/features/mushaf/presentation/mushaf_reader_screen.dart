@@ -201,12 +201,10 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
       // One page: the printed page slides in, exactly like a swipe. A long jump
       // is instant on purpose — animating hundreds of pages would build every
       // one of them and turn 60 fps into a slideshow.
-      unawaited(
-        _pages.animateToPage(
-          target - 1,
-          duration: _turnDuration,
-          curve: Curves.easeOutCubic,
-        ),
+      _pages.animateToPage(
+        target - 1,
+        duration: _turnDuration,
+        curve: Curves.easeOutCubic,
       );
     } else {
       _pages.jumpToPage(target - 1);
@@ -437,10 +435,9 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
   @override
   Widget build(BuildContext context) {
     final tokens = KhatwaTokens.of(context);
-    // Subscribe to the page-turn direction: the pager reads it through
-    // `_direction` (a `ref.read`) at gesture time, so this line is the one
-    // place that makes a direction change rebuild the reader.
-    ref.watch(readingDirectionControllerProvider);
+    // The page-turn direction: the pager below takes its axis from it, and
+    // watching it here is what makes a change in the settings sheet rebuild.
+    final direction = ref.watch(readingDirectionControllerProvider);
     final lastWirdPage = widget.wirdPages.isEmpty
         ? 0
         : widget.wirdPages.reduce((a, b) => a > b ? a : b);
@@ -562,7 +559,6 @@ class _MushafPageImage extends ConsumerWidget {
             // Mipmapped sampling: a page that is sliding (or zoomed) stays
             // clean instead of shimmering as it scales.
             filterQuality: FilterQuality.medium,
-            isAntiAlias: true,
             // A turn must never flash white: the page that is leaving stays
             // until the new one has decoded.
             gaplessPlayback: true,

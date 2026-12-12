@@ -1194,7 +1194,7 @@ Future<T?> showKhatwaSheet<T>(
       reverseCurve: kKhatwaSheetCurve,
     ),
     builder: (sheetContext) =>
-        _KhatwaSheetBody(child: builder(sheetContext), onRefresh: onRefresh),
+        _KhatwaSheetBody(onRefresh: onRefresh, child: builder(sheetContext)),
   );
 }
 
