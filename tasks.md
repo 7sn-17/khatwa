@@ -2053,6 +2053,17 @@ All five were traced to a specific line, not adjusted by eye.
   Today's own groups section uses («مجموعاتي»), so the tab and the section looked
   like the same place; the tab now has its own label (`groupsTitle`) while the
   section keeps `myGroups`.
+- [x] **اليوم's three stat cards could clip their label.** They were a fixed 80px
+  tall, so «سلسلة المجموعة» wrapping to a second line on a narrow phone (or any
+  label at a large system text scale) spilled out of the card. 80px is now a
+  floor and the row measures its tallest card (`IntrinsicHeight` +
+  `CrossAxisAlignment.stretch`), so all three grow together and nothing is
+  clipped, shrunk or truncated. The avatar stack takes its width as a parameter
+  because a `LayoutBuilder` cannot report an intrinsic size.
+- [x] **The encouragement notice said the same thing twice.** «{name} يقول لك»
+  was followed by «{name} يقول: شدّ حيلك وأنهِ وِردك.» — the title restated in the
+  text. The body is now «شدّ حيلك وأنهِ وِردك.»; the name belongs to the title
+  (owner's report, 2026-12-12).
 
 Verification: `dart format` + `./tool/preflight.sh` clean; CI is the build
 verifier (no Flutter SDK here). The device pass needs the four gestures —

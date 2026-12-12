@@ -288,8 +288,7 @@ class _ImageCropperScreenState extends State<_ImageCropperScreen> {
         .sourceRect(_imageSize, side);
     if (source.width <= 0 || source.height <= 0) return null;
     final recorder = ui.PictureRecorder();
-    final canvas = ui.Canvas(recorder);
-    canvas.drawImageRect(
+    ui.Canvas(recorder).drawImageRect(
       image,
       source,
       const ui.Rect.fromLTWH(0, 0, _outputSide, _outputSide),

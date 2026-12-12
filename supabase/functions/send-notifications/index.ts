@@ -124,7 +124,10 @@ function render(row: PendingRow): { title: string; body: string } {
     case "nudge":
       return {
         title: fill("{name} يقول لك", d),
-        body: fill("{name} يقول: شدّ حيلك وأنهِ وِردك.", d),
+        // The title already names the sender and says «يقول لك»; the body
+        // must not repeat either, or the phone reads the same thing twice
+        // (owner's report, 2026-12-12).
+        body: "شدّ حيلك وأنهِ وِردك.",
       };
     case "member_joined":
       return {

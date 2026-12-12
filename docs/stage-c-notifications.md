@@ -37,6 +37,11 @@ Two halves, and the split is the whole design:
   granted `EXECUTE` they did not need.
 - **`winner` shares the bidding switch.** The day's leaderboard and the bids are
   the same competitive corner of the app, and the product owner's mapping says so.
+- **The copy never repeats itself.** A notification's text must not restate its
+  own title: the phone renders them one above the other, so «{name} يقول لك»
+  followed by «{name} يقول: …» is the same sentence twice — and the name is
+  what the title is for. The body carries only what the title does not say
+  (owner's report, 2026-12-12): «{name} يقول لك» / «شدّ حيلك وأنهِ وِردك.».
 - **The weekly summary is in-app, never a push.** It is one row per member per
   week listing every group, and it rides the new in-app delivery path — which is
   what lets the text be a whole week long and costs no push quota at all. A week

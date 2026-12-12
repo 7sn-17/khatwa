@@ -3485,8 +3485,13 @@ class _StatsRow extends StatelessWidget {
     final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
     Widget card({required Widget child, VoidCallback? onTap}) {
       final Widget body = Container(
-        height: 80,
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+        // 80px is a **floor**, not a cap. A label that needs a second line —
+        // «سلسلة المجموعة» on a narrow phone, or any label at a large system
+        // text scale — grows the card instead of being clipped, and the row
+        // below measures the tallest card so all three stay equal (owner's
+        // report, 2026-12-12).
+        constraints: const BoxConstraints(minHeight: 80),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
         decoration: BoxDecoration(
           color: cardColor,
           borderRadius: BorderRadius.circular(16),
@@ -3494,6 +3499,7 @@ class _StatsRow extends StatelessWidget {
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
           children: <Widget>[child],
         ),
       );
@@ -3533,6 +3539,7 @@ class _StatsRow extends StatelessWidget {
           ),
           Text(
             label,
+            textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 13,
               height: 1.2,
@@ -3544,51 +3551,66 @@ class _StatsRow extends StatelessWidget {
       );
     }
 
-    return Row(
-      children: <Widget>[
-        card(
-          child: stat(
-            top: const Icon(
-              LucideIcons.flame,
-              size: 24,
-              color: KhatwaColors.gold,
-            ),
-            value: today.personalStreak,
-            label: l10n.personalStreak,
-          ),
-        ),
-        const SizedBox(width: 10),
-        card(
-          child: stat(
-            top: const Icon(
-              LucideIcons.usersRound,
-              size: 24,
-              color: KhatwaColors.gold,
-            ),
-            value: today.groupStreak,
-            label: l10n.groupStreak,
-          ),
-        ),
-        const SizedBox(width: 10),
-        card(
-          onTap: onNotFinishedTap,
-          child: stat(
-            top: today.notFinished.isEmpty
-                ? Icon(
-                    LucideIcons.badgeCheck,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // The card's inner width, handed to the avatar stack so it can pick how
+        // many circles fit. It could measure itself, but a `LayoutBuilder`
+        // cannot report an intrinsic size — and the row below sizes its cards
+        // exactly that way, so a nested one would throw.
+        final innerWidth = (constraints.maxWidth - 20) / 3 - 18;
+        return IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              card(
+                child: stat(
+                  top: const Icon(
+                    LucideIcons.flame,
                     size: 24,
-                    color: isDark
-                        ? KhatwaColors.successBright
-                        : KhatwaColors.success,
-                  )
-                : _PendingAvatars(members: today.notFinished),
-            value: today.notFinished.length,
-            label: today.notFinished.isEmpty
-                ? l10n.allFinished
-                : l10n.notFinishedYet,
+                    color: KhatwaColors.gold,
+                  ),
+                  value: today.personalStreak,
+                  label: l10n.personalStreak,
+                ),
+              ),
+              const SizedBox(width: 10),
+              card(
+                child: stat(
+                  top: const Icon(
+                    LucideIcons.usersRound,
+                    size: 24,
+                    color: KhatwaColors.gold,
+                  ),
+                  value: today.groupStreak,
+                  label: l10n.groupStreak,
+                ),
+              ),
+              const SizedBox(width: 10),
+              card(
+                onTap: onNotFinishedTap,
+                child: stat(
+                  top: today.notFinished.isEmpty
+                      ? Icon(
+                          LucideIcons.badgeCheck,
+                          size: 24,
+                          color: isDark
+                              ? KhatwaColors.successBright
+                              : KhatwaColors.success,
+                        )
+                      : _PendingAvatars(
+                          members: today.notFinished,
+                          maxWidth: innerWidth,
+                        ),
+                  value: today.notFinished.length,
+                  label: today.notFinished.isEmpty
+                      ? l10n.allFinished
+                      : l10n.notFinishedYet,
+                ),
+              ),
+            ],
           ),
-        ),
-      ],
+        );
+      },
     );
   }
 }
@@ -3661,98 +3683,96 @@ class _CountUpState extends State<_CountUp>
 /// card, so it can never overflow past the card edge on a narrow
 /// screen. At 390px the card fits 3 avatars + the chip, like HTML.
 class _PendingAvatars extends StatelessWidget {
-  const _PendingAvatars({required this.members});
+  const _PendingAvatars({required this.members, required this.maxWidth});
 
   final List<UiMember> members;
+
+  /// The stat card's inner width, handed in by the caller: this widget used to
+  /// measure itself with a `LayoutBuilder`, which cannot report an intrinsic
+  /// size — and the row above sizes its three cards exactly that way.
+  final double maxWidth;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final isDark = scheme.brightness == Brightness.dark;
     final borderColor = isDark ? KhatwaColors.darkCard : Colors.white;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        // Slots: one 26px circle, then 18px per extra circle
-        // (26px overlapping by 8px). Unbounded width (never in the
-        // stat card) falls back to the HTML cap of 3 + the chip.
-        final maxWidth = constraints.maxWidth.isFinite
-            ? constraints.maxWidth
-            : 96;
-        final maxSlots = ((maxWidth - 26) / 18).floor() + 1;
-        final total = members.length;
-        int avatarCount;
-        bool showMore;
-        if (total <= 3) {
-          if (total <= maxSlots) {
-            avatarCount = total;
-            showMore = false;
-          } else {
-            avatarCount = maxSlots - 1;
-            showMore = true;
-          }
-        } else if (maxSlots >= 4) {
-          avatarCount = 3;
-          showMore = true;
-        } else {
-          avatarCount = maxSlots - 1;
-          showMore = true;
-        }
-        if (avatarCount < 0) avatarCount = 0;
-        final slots = avatarCount + (showMore ? 1 : 0);
-        // HTML: 26px circles with -8px overlap. Flutter forbids
-        // negative margins, so the overlap is done with a Stack.
-        final width = slots <= 1 ? 26.0 : 26.0 + (slots - 1) * 18.0;
-        final shown = members.take(avatarCount).toList();
-        return SizedBox(
-          width: width,
-          height: 26,
-          child: Stack(
-            children: <Widget>[
-              for (int i = 0; i < shown.length; i++)
-                Positioned(
-                  // In RTL the first avatar sits at the physical right.
-                  right: i * 18.0,
-                  top: 0,
-                  child: KhatwaAvatar(
-                    name: shown[i].name,
-                    backgroundColor: shown[i].color,
-                    imageUrl: shown[i].avatarUrl,
-                    size: 26,
-                    border: Border.all(color: borderColor, width: 2),
+    // Slots: one 26px circle, then 18px per extra circle (26px overlapping by
+    // 8px). The row is capped to the avatars the card actually holds, so it can
+    // never overflow past the card edge on a narrow screen.
+    final maxSlots = ((maxWidth - 26) / 18).floor() + 1;
+    final total = members.length;
+    int avatarCount;
+    bool showMore;
+    if (total <= 3) {
+      if (total <= maxSlots) {
+        avatarCount = total;
+        showMore = false;
+      } else {
+        avatarCount = maxSlots - 1;
+        showMore = true;
+      }
+    } else if (maxSlots >= 4) {
+      avatarCount = 3;
+      showMore = true;
+    } else {
+      avatarCount = maxSlots - 1;
+      showMore = true;
+    }
+    if (avatarCount < 0) avatarCount = 0;
+    final slots = avatarCount + (showMore ? 1 : 0);
+    // HTML: 26px circles with -8px overlap. Flutter forbids
+    // negative margins, so the overlap is done with a Stack.
+    final width = slots <= 1 ? 26.0 : 26.0 + (slots - 1) * 18.0;
+    final shown = members.take(avatarCount).toList();
+    return SizedBox(
+      width: width,
+      height: 26,
+      child: Stack(
+        children: <Widget>[
+          for (int i = 0; i < shown.length; i++)
+            Positioned(
+              // In RTL the first avatar sits at the physical right.
+              right: i * 18.0,
+              top: 0,
+              child: KhatwaAvatar(
+                name: shown[i].name,
+                backgroundColor: shown[i].color,
+                imageUrl: shown[i].avatarUrl,
+                size: 26,
+                border: Border.all(color: borderColor, width: 2),
+              ),
+            ),
+          if (showMore)
+            Positioned(
+              right: shown.length * 18.0,
+              top: 0,
+              child: Container(
+                width: 26,
+                height: 26,
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? KhatwaColors.darkSoft
+                      : KhatwaColors.lightSoft,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: borderColor, width: 2),
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  '+${total - avatarCount}',
+                  style: TextStyle(
+                    color: isDark
+                        ? KhatwaColors.emeraldDark
+                        : KhatwaColors.emerald,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    fontFamily: AppTheme.fontFamily,
                   ),
                 ),
-              if (showMore)
-                Positioned(
-                  right: shown.length * 18.0,
-                  top: 0,
-                  child: Container(
-                    width: 26,
-                    height: 26,
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? KhatwaColors.darkSoft
-                          : KhatwaColors.lightSoft,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: borderColor, width: 2),
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      '+${total - avatarCount}',
-                      style: TextStyle(
-                        color: isDark
-                            ? KhatwaColors.emeraldDark
-                            : KhatwaColors.emerald,
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w700,
-                        fontFamily: AppTheme.fontFamily,
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        );
-      },
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

@@ -445,6 +445,15 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
   when the two do not comfortably fit (a narrow phone, a large system font) the
   step moves to its own row underneath. Never solve this with a smaller font or
   by hiding the step.
+- **A stat card grows; it never clips.** اليوم's three cards (سلسلتك، سلسلة
+  المجموعة، لم يُنهوا بعد) set `minHeight: 80` as a **floor**, and the row
+  measures its tallest card (`IntrinsicHeight` + `CrossAxisAlignment.stretch`)
+  so all three stay equal. A label that needs a second line — «سلسلة المجموعة»
+  on a narrow phone, any label at a large text scale — makes the card taller
+  instead of spilling out of a fixed 80px box. The same rule as the wird card:
+  never shrink the font, never truncate, never clip. (For this to work nothing
+  under the row may hold a `LayoutBuilder`: it cannot report an intrinsic size,
+  which is why the avatar stack takes its width as a parameter.)
 - **Day/night:** `lib/logic/providers/theme_mode_controller.dart` persists the
   choice (`system` by default). The app is built from **one** notifier,
   `khatwaThemeNotifier` (`app_theme.dart`): the Profile switch and the reader's
