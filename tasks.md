@@ -1527,10 +1527,10 @@ server corrections. What it covers, and how each was verified:
   only members who still owe the day (`a.status = 'pending'`), and
   `dispatch_notifications` prunes again after it enqueues.
 - [x] **`send-notifications` retry fixed** (`attempts` → `row.attempts`).
-- [x] **App-admin «عرض الملف» and «إرسال تحذير»** on the user card, backed by
-  `admin_warn_user` + the `app_warning` kind (migration
-  `*_batch_3_4_app_admin_warning.sql`); a non-admin, the admin themselves and
-  another app admin are all refused server-side.
+- [x] **App-admin «عرض الملف» and «إرسال تحذير»** on the user card — named
+  buttons beside the ban, backed by `admin_warn_user` + the `app_warning` kind
+  (migration `*_batch_3_4_app_admin_warning.sql`); a non-admin, the admin
+  themselves and another app admin are all refused server-side.
 - [x] **Onboarding:** «تخطّي» goes straight to login (it no longer walks to the
   last slide), and the wird slide's range reads «41 ← 45» in RTL.
 - [x] **Reminders explain themselves:** one `KhatwaConfirm` first (stored, shown

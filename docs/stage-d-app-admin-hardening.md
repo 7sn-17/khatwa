@@ -40,6 +40,10 @@ later pass added the other half of a moderation decision: a written warning to
   name, email, groups, pages read, join date (Damascus), and the app-admin/banned
   badges. Nothing is fetched: the profile is the card's own facts, so opening it
   costs zero calls.
+- Both actions sit on the card as **named** buttons beside the ban, in a `Wrap`
+  so a narrow grid card wraps the labels onto their own line instead of clipping
+  them. The app admin's own tooling reads like the rest of the panel, not like
+  glyphs to be guessed at.
 - **«إرسال تحذير»** opens a one-field sheet. The sheet owns the write, so while
   the server answers the field and button are dead and the button shows
   `KhatwaSpinner` with «جارٍ الإرسال…»; a refusal re-enables both and says one

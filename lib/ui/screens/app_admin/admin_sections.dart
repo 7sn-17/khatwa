@@ -1165,7 +1165,10 @@ class _AdminUsersSectionState extends ConsumerState<AdminUsersSection> {
                   crossAxisCount: columns,
                   crossAxisSpacing: 10,
                   mainAxisSpacing: 10,
-                  mainAxisExtent: 196,
+                  // Tall enough for the card's labelled action row: a narrow
+                  // grid card wraps «عرض الملف» / «إرسال تحذير» / the ban onto
+                  // their own lines rather than clipping them.
+                  mainAxisExtent: 280,
                 ),
                 itemCount: page.items.length,
                 itemBuilder: (context, index) {
@@ -1275,25 +1278,6 @@ class _UserCard extends StatelessWidget {
                   ],
                 ),
               ),
-              if (onViewProfile != null)
-                AdminIconAction(
-                  icon: LucideIcons.user,
-                  semanticLabel: l10n.adminDashViewProfile,
-                  onPressed: onViewProfile,
-                ),
-              if (onWarn != null) ...<Widget>[
-                const SizedBox(width: 8),
-                // The warning writes a personal message to one member, so it
-                // wears the gold "attention" pair the supervisor pill uses —
-                // never the destructive red.
-                AdminIconAction(
-                  icon: LucideIcons.shield,
-                  semanticLabel: l10n.adminDashSendWarning,
-                  onPressed: onWarn,
-                  background: t.goldSoft,
-                  foreground: t.goldText,
-                ),
-              ],
             ],
           ),
           const SizedBox(height: 9),
@@ -1316,13 +1300,38 @@ class _UserCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 10),
-          if (canToggle)
-            AdminCardAction(
-              label: user.isBanned ? l10n.adminDashUnban : l10n.adminDashBan,
-              icon: user.isBanned ? LucideIcons.undo2 : LucideIcons.ban,
-              danger: !user.isBanned,
-              busy: busy,
-              onPressed: onToggleBan,
+          // The card's actions, **named**: the app admin's own tooling should
+          // read like the ban button beside it, not like two mystery glyphs. It
+          // is a Wrap, so a narrow grid card wraps the labels onto their own
+          // line instead of clipping them.
+          if (canToggle || onWarn != null || onViewProfile != null)
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: <Widget>[
+                if (onViewProfile != null)
+                  AdminCardAction(
+                    label: l10n.adminDashViewProfile,
+                    icon: LucideIcons.user,
+                    onPressed: onViewProfile,
+                  ),
+                if (onWarn != null)
+                  AdminCardAction(
+                    label: l10n.adminDashSendWarning,
+                    icon: LucideIcons.shield,
+                    onPressed: onWarn,
+                  ),
+                if (canToggle)
+                  AdminCardAction(
+                    label: user.isBanned
+                        ? l10n.adminDashUnban
+                        : l10n.adminDashBan,
+                    icon: user.isBanned ? LucideIcons.undo2 : LucideIcons.ban,
+                    danger: !user.isBanned,
+                    busy: busy,
+                    onPressed: onToggleBan,
+                  ),
+              ],
             )
           else
             Text(
