@@ -71,8 +71,9 @@ class _PushNotificationsState extends ConsumerState<PushNotifications> {
     // count, so it is re-read here instead of lying until the next pull — and
     // an inbox that happens to be open re-reads with it. Both are one small
     // read, and a push is rare: one request per message, never per screen.
-    ref.invalidate(unreadNotificationsProvider);
-    ref.invalidate(myNotificationsProvider);
+    ref
+      ..invalidate(unreadNotificationsProvider)
+      ..invalidate(myNotificationsProvider);
     final messenger = ScaffoldMessenger.maybeOf(context);
     if (messenger == null) return;
     final text = message.text.isEmpty

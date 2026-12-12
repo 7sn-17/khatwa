@@ -960,17 +960,21 @@ class KhatwaSheetGrabHandle extends StatelessWidget {
 }
 
 /// The sheet route. The HTML backdrop (`.overlay`) is
-/// `rgba(5,20,15,.55)` plus `backdrop-filter: blur(3px)`. A full-screen blur
-/// forces a `saveLayer` on every animation frame, so the app draws the reduced
-/// blur only while the user has effects on (Appearance) — the barrier is the
-/// plain dim the caller passes (`modalBarrierColor`) either way. This thin
+/// `rgba(5,20,15,.55)` plus `backdrop-filter: blur(3px)`.
+///
+/// **The blur is deliberately not drawn.** A `BackdropFilter` wrapped around
+/// the route's full-screen barrier blurs an *animating* scrim: on the opening
+/// frames the barrier is still transparent, so the filter samples an empty
+/// backdrop and paints a black rectangle (the "black box" flash), and it forces
+/// a `saveLayer` on every frame of the transition besides. The barrier is the
+/// plain dim the caller passes (`modalBarrierColor`); the toast keeps its own
+/// small, clipped blur because that one is card-sized and static. This thin
 /// wrapper keeps one route for every sheet, so drag-to-dismiss and
 /// tap-the-scrim behaviour stay in one place.
 class _KhatwaBottomSheetRoute<T> extends ModalBottomSheetRoute<T> {
   _KhatwaBottomSheetRoute({
     required super.builder,
     required super.isScrollControlled,
-    this.blur = true,
     super.capturedThemes,
     super.barrierLabel,
     super.barrierOnTapHint,
@@ -991,19 +995,6 @@ class _KhatwaBottomSheetRoute<T> extends ModalBottomSheetRoute<T> {
     super.useSafeArea,
     super.sheetAnimationStyle,
   });
-
-  /// Whether to draw the reduced backdrop blur behind the sheet.
-  final bool blur;
-
-  @override
-  Widget buildModalBarrier() {
-    final barrier = super.buildModalBarrier();
-    if (!blur) return barrier;
-    return BackdropFilter(
-      filter: ui.ImageFilter.blur(sigmaX: 4, sigmaY: 4),
-      child: barrier,
-    );
-  }
 }
 
 /// Drag-to-dismiss from a sheet's HEAD, down only.
@@ -1143,7 +1134,6 @@ Future<T?> showKhatwaModalBottomSheet<T>({
       // [_KhatwaSheetHeadDrag]): drag down from the grab handle
       // dismisses, drag up never does.
       builder: (context) => _KhatwaSheetHeadDrag(child: builder(context)),
-      blur: _blurEnabled(context),
       capturedThemes: InheritedTheme.capture(
         from: context,
         to: navigator.context,
@@ -2613,7 +2603,6 @@ class _KhatwaDialogRoute<T> extends RawDialogRoute<T> {
     required Color barrierColor,
     required String barrierLabel,
     super.transitionBuilder,
-    this.blur = true,
   }) : super(
          barrierDismissible: true,
          barrierColor: barrierColor,
@@ -2621,21 +2610,8 @@ class _KhatwaDialogRoute<T> extends RawDialogRoute<T> {
          transitionDuration: const Duration(milliseconds: 200),
        );
 
-  /// Whether to draw the reduced blur behind the barrier.
-  final bool blur;
-
   @override
   Duration get reverseTransitionDuration => const Duration(milliseconds: 160);
-
-  @override
-  Widget buildModalBarrier() {
-    final barrier = super.buildModalBarrier();
-    if (!blur) return barrier;
-    return BackdropFilter(
-      filter: ui.ImageFilter.blur(sigmaX: 5, sigmaY: 5),
-      child: barrier,
-    );
-  }
 }
 
 /// Confirmation: only where actually needed. A square popup in the
@@ -2645,7 +2621,13 @@ class _KhatwaDialogRoute<T> extends RawDialogRoute<T> {
 /// HTML `.sheet.confirm-modal` + `confirmIn`: centred card
 /// (radius 26, 58px medallion, title 19, message 13.5), a snappy 200ms
 /// entrance from translateY(18px) scale(.92), over the route's own dim
-/// (rgba(5,20,15,.55) plus a reduced backdrop blur).
+/// (rgba(5,20,15,.55)).
+///
+/// The scrim is a **plain dim, never a backdrop blur**: `_KhatwaDialogRoute`
+/// does not wrap its barrier in a `BackdropFilter`, because blurring a
+/// full-screen barrier while it fades in is what flashed a black rectangle (and
+/// cost a `saveLayer` per frame). The dim still fades as one piece with the
+/// route, so cancelling never looks like the scrim shrinking into the screen.
 Future<bool?> showKhatwaConfirm(
   BuildContext context, {
   required IconData icon,
@@ -2672,7 +2654,6 @@ Future<bool?> showKhatwaConfirm(
       // over a light page reads as a black screen.
       barrierColor: isDark ? const Color(0x9905140F) : const Color(0x5905140F),
       barrierLabel: cancelLabel,
-      blur: _blurEnabled(context),
       pageBuilder: (context, animation, secondaryAnimation) {
         return Material(
           type: MaterialType.transparency,

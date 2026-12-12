@@ -1524,6 +1524,17 @@ A read-everything audit (QA and DBA) ahead of launch, with the fixes it found.
 Two migrations, applied and proven live by `supabase/tests/audit_launch.sql`
 (**25 checks**).
 
+- [x] **The black-box flash in dialogs is gone at the root.** There is no
+  Lottie, Rive, GIF or image sequence in the app — every success/celebration
+  animation is native (`TweenAnimationBuilder` + `CustomPaint` + `OverlayEntry`),
+  so the "black square" was not a decoder placeholder. The cause was the shared
+  `_KhatwaDialogRoute`/`_KhatwaBottomSheetRoute`: both wrapped the route's
+  **full-screen, still-transparent, animating barrier** in a `BackdropFilter`,
+  which samples an empty backdrop on the opening frames and paints a black
+  rectangle (and forces a `saveLayer` every frame). The barriers are now the
+  plain dim the design always drew underneath; the toast keeps its own small,
+  clipped blur, and `blurEffectsProvider` still removes every blur when
+  «تقليل التأثيرات» is on.
 - [x] **The closed-day hole is shut.** `complete_wird` accepted any
   `p_client_time` that fell on the assignment's own day, so a tampered client
   could reopen a day from a week ago and take its points and streak. It now

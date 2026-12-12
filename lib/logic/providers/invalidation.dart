@@ -4,7 +4,6 @@ import 'package:khatwa/logic/providers/group_provider.dart';
 import 'package:khatwa/logic/providers/notification_prefs_provider.dart';
 import 'package:khatwa/logic/providers/notifications_provider.dart';
 import 'package:khatwa/logic/providers/points_provider.dart';
-import 'package:khatwa/logic/providers/profile_controller.dart';
 import 'package:khatwa/logic/providers/profile_provider.dart';
 import 'package:khatwa/logic/providers/wird_provider.dart';
 
@@ -78,8 +77,10 @@ abstract final class KhatwaInvalidation {
     // period points, so a single wird moves them.
     _inv(invalidate, globalLeaderboardProvider);
     _inv(invalidate, myGlobalRankProvider);
-    // The profile row carries `total_points_lifetime` itself.
-    _inv(invalidate, profileControllerProvider);
+    // **Not** the profile row. It carries no counter of its own —
+    // `total_points_lifetime` is never written, and every total is summed from
+    // `points_ledger` by `my_totals` — so re-reading it here was one wasted
+    // select (and two launch-cache writes) on every finish.
     if (groupId == null) return;
     _inv(invalidate, groupBidsProvider(groupId));
     _inv(invalidate, groupLeaderboardProvider);

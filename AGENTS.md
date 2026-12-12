@@ -395,12 +395,16 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
   mid-fade. If the freeze cannot be taken it switches instantly. No
   expand/fill animation.
 - **Overlay blur / effects:** `lib/logic/providers/effects_controller.dart`
-  (`blurEffectsProvider`, **on** by default) gates a *reduced* `BackdropFilter`
-  (sigma 4–5) behind the toast, confirm dialogs and sheet barriers. Appearance →
+  (`blurEffectsProvider`, **on** by default) gates the toast's *reduced*
+  `BackdropFilter` (sigma 5, inside a card-sized `ClipRRect`). Appearance →
   «تقليل التأثيرات» turns it off for weak devices, and then **no**
-  `BackdropFilter` reaches the tree at all. Keep the sigma small: a full-screen
-  blur is a `saveLayer` on every frame, which is what used to make overlays
-  hang. Never restore a full-strength blur (the old toast used sigma 20).
+  `BackdropFilter` reaches the tree at all. **Dialog and sheet barriers are a
+  plain dim, never a blur:** wrapping a route's full-screen barrier in a
+  `BackdropFilter` blurs an *animating* scrim — on the opening frames the
+  barrier is still transparent, the filter samples an empty backdrop, and it
+  paints a black rectangle (the "black box" flash) — and it forces a `saveLayer`
+  every frame. Never restore a full-strength blur (the old toast used sigma 20),
+  and never put any blur on a barrier.
 - **A dialog's dim lives on the ROUTE's barrier, never inside its page.** Draw it
   with `barrierColor:` (or via `_KhatwaDialogRoute` in
   `navigation_and_feedback.dart`). A full-screen `ColoredBox` painted inside the
