@@ -178,6 +178,12 @@ It reads `public_groups_list`, which Phase 5 already defined and nothing used.
 - **One small paged call for the whole page** (`p_limit` default 30, clamped to
   50 server-side), never one call per card: `member_count`, `is_member` and
   `is_full` ride along on each row, so nothing grows with the number of cards.
+- **The group's own look rides along too** (`cover`, `icon_name`,
+  `picture_url`), so a card in Discover draws exactly the tile Today and My
+  Groups draw for the same group: the uploaded picture first, then the chosen
+  gradient + icon. Without those columns discovery had to invent a gradient and
+  a glyph from the id, and the same group looked different on different tabs
+  (migration `20261212230000_group_look_consistency.sql`).
 - **The invite code never leaves the server** — the function's result has no
   such column, and neither does `join_public_group`.
 - **`is_member` / `is_full` are the server's answers**, so the card does not

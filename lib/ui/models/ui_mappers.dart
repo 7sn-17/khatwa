@@ -83,24 +83,23 @@ GroupPrivacy _privacy(Group group) {
 
 /// Maps one discovery row to the Groups tab's card.
 ///
-/// The tile's gradient and icon are derived from the id exactly as [uiGroup]
-/// does it, so the same group looks the same in the discovery list and in the
-/// group screen it opens.
+/// The look comes from the group's own columns exactly as [uiGroup] does it —
+/// the mapper clamps a stored cover into the palette and falls back to the id
+/// only when the group never chose — so the same group looks identical in the
+/// discovery list, the Today chooser and My Groups.
 UiPublicGroup uiPublicGroup(PublicGroup group) {
-  // TODO(look): `public_groups_list` returns neither the cover nor the icon
-  // yet, so discovery still falls back to the id-derived pair. The moment the
-  // read carries them, this becomes `GroupLook.colorsFor(group.cover, id)`.
-  final (color, colorEnd) = GroupLook.colorsFor(null, group.id);
+  final (color, colorEnd) = GroupLook.colorsFor(group.cover, group.id);
   return UiPublicGroup(
     id: group.id,
     name: group.name,
     memberCount: group.memberCount,
     pagesPerDay: group.pagesPerDay,
-    iconName: GroupLook.iconNameFor(null, group.id),
+    iconName: GroupLook.iconNameFor(group.iconName, group.id),
     color: color,
     colorEnd: colorEnd,
     isMember: group.isMember,
     isFull: group.isFull,
+    pictureUrl: group.pictureUrl,
   );
 }
 
@@ -151,7 +150,7 @@ UiGroup uiGroup({
     memberCount: memberCount,
     pagesPerDay: group.pagesPerDay,
     privacy: _privacy(group),
-    iconName: GroupLook.iconNameFor(null, group.id),
+    iconName: GroupLook.iconNameFor(group.iconName, group.id),
     color: color,
     colorEnd: colorEnd,
     doneCount: doneCount,

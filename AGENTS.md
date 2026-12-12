@@ -329,7 +329,14 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
   > which can be re-run into.
 - **Shared widgets:** `lib/ui/widgets/design/` (`khatwa_ui.dart`:
   `RowsCard`/`SettingRow`/`SetLabel`/`IconTile`/`ValuePill`/`NewBadge`;
-  `day_night_switch.dart`; `encourage_heart.dart` — `KhatwaHeart.burst`, the
+  `day_night_switch.dart`; `khatwa_group_avatar.dart` — the **one** group tile
+  every screen draws (`GroupTile` delegates to `KhatwaGroupAvatar`). Its rule is
+  fixed: an uploaded `picture_url` wins, then the group's stored `cover` +
+  `icon_name`, and only a group that never chose falls back to an id-derived
+  pair. Every read that feeds it (the group row, the Today chooser, My Groups
+  **and** `public_groups_list` for Discover) must carry all three, or the same
+  group wears different faces on different tabs;
+  `encourage_heart.dart` — `KhatwaHeart.burst`, the
   heart that flies out of **every** «شجّعه» button once the nudge is accepted.
   It rides the overlay on purpose: the button is replaced by its «شجّعته» state
   the moment the server accepts, so anything drawn inside it would vanish

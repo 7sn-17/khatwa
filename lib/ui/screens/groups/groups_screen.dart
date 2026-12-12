@@ -768,13 +768,15 @@ class _PublicGroupCardState extends State<_PublicGroupCard> {
               padding: const EdgeInsets.all(16),
               child: Row(
                 children: <Widget>[
-                  // No picture here yet: the discovery read
-                  // (`public_groups_list`) does not carry `picture_url`, so a
-                  // public group keeps its gradient tile until it does.
+                  // The discovery read carries the group's own look
+                  // (`cover`, `icon_name`, `picture_url`), so this card draws
+                  // exactly the tile Today and My Groups draw for the same
+                  // group — picture first, then the chosen gradient + icon.
                   GroupTile(
                     color: group.color,
                     colorEnd: group.colorEnd,
                     iconName: group.iconName,
+                    pictureUrl: group.pictureUrl,
                     // 66 rather than 56: the card's leading square is the
                     // group's face, and it should lead the card.
                     size: 66,

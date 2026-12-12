@@ -38,6 +38,7 @@ class UiPublicGroup {
     required this.colorEnd,
     this.isMember = false,
     this.isFull = false,
+    this.pictureUrl,
   });
 
   /// The group's id.
@@ -66,6 +67,9 @@ class UiPublicGroup {
 
   /// The group is at its ten members, so joining would be refused.
   final bool isFull;
+
+  /// The group's uploaded picture; it wins over the gradient + icon.
+  final String? pictureUrl;
 }
 
 /// The member's day read in the "لم يُنهوا بعد" list and the members tab.

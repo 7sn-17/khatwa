@@ -17,6 +17,9 @@ class PublicGroup {
     required this.isFull,
     this.adminName,
     this.adminAvatarUrl,
+    this.cover,
+    this.iconName,
+    this.pictureUrl,
   });
 
   /// Decodes one `public_groups_list` row.
@@ -29,6 +32,9 @@ class PublicGroup {
     isFull: (json['is_full'] as bool?) ?? false,
     adminName: json['admin_name'] as String?,
     adminAvatarUrl: json['admin_avatar_url'] as String?,
+    cover: json['cover'] as int?,
+    iconName: json['icon_name'] as String?,
+    pictureUrl: json['picture_url'] as String?,
   );
 
   /// The group's id.
@@ -55,4 +61,13 @@ class PublicGroup {
 
   /// The admin's picture, when they have one.
   final String? adminAvatarUrl;
+
+  /// The group's cover-palette index, so its card wears the colour it chose.
+  final int? cover;
+
+  /// The group's chosen icon name, so its card wears the glyph it chose.
+  final String? iconName;
+
+  /// The group's uploaded picture; it wins over the gradient + icon.
+  final String? pictureUrl;
 }

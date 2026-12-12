@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:khatwa/data/models/group.dart';
+import 'package:khatwa/data/models/public_group.dart';
 import 'package:khatwa/ui/models/ui_mappers.dart';
 
 Group _group({Map<String, Object?> extra = const <String, Object?>{}}) =>
@@ -47,6 +48,56 @@ void main() {
     test('has no streak at all when the row carries none', () {
       final tile = uiGroup(group: _group(), memberCount: 1, doneCount: 0);
       expect(tile.streak, isNull);
+    });
+  });
+
+  group('the group look (one source for every screen)', () {
+    test('keeps the icon and picture the group itself chose', () {
+      // The bug this guards: the mapper used to pass `null` for the stored
+      // icon, so the icon picked at creation was replaced by an id-derived
+      // glyph everywhere `uiGroup` is used.
+      final tile = uiGroup(
+        group: _group(
+          extra: <String, Object?>{
+            'icon_name': 'sun',
+            'cover': 1,
+            'picture_url': 'https://example.com/g.jpg',
+          },
+        ),
+        memberCount: 1,
+        doneCount: 0,
+      );
+      expect(tile.iconName, 'sun');
+      expect(tile.pictureUrl, 'https://example.com/g.jpg');
+    });
+
+    test('falls back to one stable icon when the group never chose', () {
+      final a = uiGroup(group: _group(), memberCount: 1, doneCount: 0);
+      final b = uiGroup(group: _group(), memberCount: 1, doneCount: 0);
+      expect(a.iconName, b.iconName);
+      expect(a.iconName, isNotEmpty);
+      expect(a.pictureUrl, isNull);
+    });
+
+    test('discovery carries the same look as the group row', () {
+      // Discover used to derive a random gradient + icon from the id because
+      // `public_groups_list` returned neither; the same group then looked
+      // different there than in Today and My Groups.
+      final card = uiPublicGroup(
+        PublicGroup.fromJson(<String, Object?>{
+          'id': 'g1',
+          'name': 'رفقة',
+          'pages_per_day': 2,
+          'member_count': 3,
+          'is_member': false,
+          'is_full': false,
+          'cover': 1,
+          'icon_name': 'sun',
+          'picture_url': 'https://example.com/g.jpg',
+        }),
+      );
+      expect(card.iconName, 'sun');
+      expect(card.pictureUrl, 'https://example.com/g.jpg');
     });
   });
 }

@@ -1535,6 +1535,17 @@ Two migrations, applied and proven live by `supabase/tests/audit_launch.sql`
   plain dim the design always drew underneath; the toast keeps its own small,
   clipped blur, and `blurEffectsProvider` still removes every blur when
   «تقليل التأثيرات» is on.
+- [x] **One group, one face.** `uiGroup` passed `null` for the stored
+  `icon_name`, so the icon chosen at creation was replaced by an id-derived
+  glyph on Today and My Groups; and `public_groups_list` returned neither
+  `cover`, `icon_name` nor `picture_url`, so Discover invented its own and the
+  same group looked different on different tabs. Both mappers now read the
+  group's own columns — the uploaded picture wins, then the chosen gradient +
+  icon, and only a group that never chose falls back to an id-derived one —
+  the discovery RPC carries all three
+  (`20261212230000_group_look_consistency.sql`), and `afterGroup` already
+  invalidates `myGroupsProvider`/`publicGroupsProvider`/`groupsTodayProvider`,
+  so a picture or icon changed in settings repaints every screen at once.
 - [x] **The closed-day hole is shut.** `complete_wird` accepted any
   `p_client_time` that fell on the assignment's own day, so a tampered client
   could reopen a day from a week ago and take its points and streak. It now
