@@ -1930,6 +1930,51 @@ baseline deleted.
 
 ---
 
+## Notifications that never arrived — the FID root fix (2026-12-12)
+
+«شجّعته» reached nobody, and the server said why: `device_tokens` held **zero**
+rows, so every pushable row was written off as `skipped / no_device` — and the
+inbox reads only `sent` rows, so the encouragement vanished from the app
+entirely (no push, no bell, nothing). Two independent faults produced that, and
+both are fixed at the root:
+
+- [x] **The FID is uploaded on every callback, not once.** The app kept the
+  cached FID but never re-sent it; the upload only ran when the plugin emitted
+  inside one 20-second window, so after the database wipe the account stayed
+  unreachable while the phone still held the id. `DeviceRegistration` now
+  subscribes to `onRegistered` for the whole session and uploads **every** FID
+  (FCM's own guidance: a cached id must still be re-sent, because the server's
+  row can be gone), and at sign-in it uploads the cached one first, without
+  waiting for the plugin. `registrationId()` no longer trusts a single event:
+  an already-registered instance emits nothing, so it falls back to
+  `unregister()` + `register()`, which reuses the same FID. Failures go to
+  Crashlytics instead of being swallowed.
+- [x] **`message.fid`, not `message.token`.** FCM now targets a Firebase
+  Installation ID; `token` is deprecated (the `device_tokens.token` column keeps
+  its name but holds the FID — documented in the migration).
+- [x] **No device ≠ no notification.** The function renders the row and marks it
+  `sent` (`error = 'no_device'` kept for diagnosis) so it still reaches the
+  inbox, instead of `skipped` (which the inbox never shows).
+- [x] **Interactive kinds are instant.** `enqueue_notification` pokes the sender
+  for every interactive kind, so an encouragement, a bid, a join decision, a
+  warning, an announcement or a kick no longer waits for the quarter-hour
+  dispatcher. Scheduled and batch kinds stay batched on purpose.
+- [x] **The day's dropped encouragements re-delivered.** The six `nudge` rows
+  the bug had skipped today were written back as `sent` with their real text, so
+  the recipients read what was already sent to them.
+
+Proof, live: a test notification queued for the app admin (`app_broadcast_push`)
+came back `sent` with its rendered title/body, and a new nudge created seconds
+later was delivered at once — both while no device was registered, i.e. through
+the new inbox path. Real push delivery then needs a registered FID, which the
+OTA patch installs.
+
+Status: server deployed (`send-notifications` **v15** + the
+`notifications_fid_delivery` migration); the Dart half ships as an **OTA patch**
+(no version bump — `release_notes/patch_ar.txt`).
+
+---
+
 ## Key files
 
 | File | What it is |
