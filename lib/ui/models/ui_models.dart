@@ -407,6 +407,7 @@ class GroupReport {
     required this.at,
     this.id = '',
     this.reportedId = '',
+    this.reportedAvatarUrl,
   });
 
   /// The report's id — what the decision is recorded against. Empty only for a
@@ -417,6 +418,10 @@ class GroupReport {
   /// The reported member's id — what a remove/ban acts on. Empty for an
   /// unpersisted report, like [id].
   final String reportedId;
+
+  /// The reported member's stored photo, when the row carried one — the same
+  /// picture the roster shows.
+  final String? reportedAvatarUrl;
 
   /// Who reported.
   final String reporter;

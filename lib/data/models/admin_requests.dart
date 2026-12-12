@@ -61,6 +61,8 @@ class ReportEntry {
     required this.status,
     required this.minutesAgo,
     required this.dayOffset,
+    this.reporterAvatarUrl,
+    this.reportedAvatarUrl,
     this.details,
     this.createdAt,
   });
@@ -70,8 +72,10 @@ class ReportEntry {
     id: json['id']! as String,
     reporterId: json['reporter_id']! as String,
     reporterName: (json['reporter_name'] as String?) ?? '',
+    reporterAvatarUrl: json['reporter_avatar_url'] as String?,
     reportedId: json['reported_id']! as String,
     reportedName: (json['reported_name'] as String?) ?? '',
+    reportedAvatarUrl: json['reported_avatar_url'] as String?,
     reason: (json['reason'] as String?) ?? '',
     details: json['details'] as String?,
     status: (json['status'] as String?) ?? 'open',
@@ -85,6 +89,11 @@ class ReportEntry {
   final String id;
   final String reporterId;
   final String reporterName;
+
+  /// The two members' stored photos, so the report shows the same faces the
+  /// roster does rather than only an initial.
+  final String? reporterAvatarUrl;
+  final String? reportedAvatarUrl;
   final String reportedId;
   final String reportedName;
   final String reason;

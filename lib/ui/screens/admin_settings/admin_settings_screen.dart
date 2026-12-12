@@ -42,11 +42,15 @@ class _JoinRequest {
     required this.name,
     required this.color,
     required this.at,
+    this.avatarUrl,
   });
 
   final String id;
   final String name;
   final Color color;
+
+  /// The requester's stored photo, when they have one.
+  final String? avatarUrl;
 
   /// When it arrived, in the server's words.
   final String at;
@@ -1400,6 +1404,7 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
             id: row.id,
             name: row.displayName,
             color: uiMemberColor(row.userId),
+            avatarUrl: row.avatarUrl,
             at: uiRelativeTime(row.minutesAgo, row.dayOffset, l10n),
           ),
       ];
@@ -3570,7 +3575,11 @@ class _RequestRow extends StatelessWidget {
       ),
       child: Row(
         children: <Widget>[
-          _MemberAvatar(color: request.color, name: request.name),
+          _MemberAvatar(
+            color: request.color,
+            name: request.name,
+            imageUrl: request.avatarUrl,
+          ),
           const SizedBox(width: 11),
           Expanded(
             child: Column(
@@ -3710,7 +3719,11 @@ class _ReportRow extends StatelessWidget {
         children: <Widget>[
           Row(
             children: <Widget>[
-              _MemberAvatar(color: report.color, name: report.reported),
+              _MemberAvatar(
+                color: report.color,
+                name: report.reported,
+                imageUrl: report.reportedAvatarUrl,
+              ),
               const SizedBox(width: 11),
               Expanded(
                 child: Column(
@@ -4033,8 +4046,9 @@ class _MemberAvatar extends StatelessWidget {
   final Color color;
   final String name;
 
-  /// The member's stored photo, when the row has it. Rows that carry no URL
-  /// (a join request, a report) keep the letter alone.
+  /// The member's stored photo, when the row has it. A row without a URL (a
+  /// member who never uploaded one) keeps the initial alone, exactly like every
+  /// other avatar in the app.
   final String? imageUrl;
 
   @override

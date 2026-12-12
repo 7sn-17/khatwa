@@ -688,6 +688,7 @@ GroupReport uiReport(ReportEntry r, AppLocalizations l10n) => GroupReport(
   reportedId: r.reportedId,
   reporter: r.reporterName,
   reported: r.reportedName,
+  reportedAvatarUrl: r.reportedAvatarUrl,
   color: _gradient(r.reportedId).$1,
   reason: r.reason,
   details: r.details ?? '',
