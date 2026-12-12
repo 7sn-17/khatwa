@@ -187,9 +187,11 @@ begin
     set completed_at = (today + time '15:00') at time zone 'Asia/Damascus'
     where id = a_uf;
 
-  -- D spent the day paying off owed pages: the whole portion is backlog.
+  -- D spent the day paying off owed pages: the group's due window starts after
+  -- their own portion, so every page they read today was owed (billable 0).
   update public.daily_assignments
-    set due_start_page = end_page + 1
+    set due_start_page = end_page + 1,
+        due_end_page = end_page + 20
     where id = a_ud;
 
   -- Two bids: A commits to 15 (above the cap), C to 3 (inside it).

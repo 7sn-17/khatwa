@@ -66,7 +66,10 @@ change.
 - **Ties are never decided by chance.** Points first, then the pages that
   earned them, then the earlier finish; equal on all three, members **share**
   the place (`rank()` instead of `row_number()`), so a UUID can no longer split
-  two identical days.
+  two identical days. (`user_id` belongs in the outer `order by` — put it inside
+  the `rank()` window and, being unique, it silently turns the rank back into a
+  row number. `20261212291000_leaderboard_tie_rank.sql` fixed exactly that, after
+  `points_economy.sql` caught it.)
 - The app-wide board keeps its three sorts (all-time points, all-time khatmahs,
   a period's points) and gains the same page tie-break.
 - Everything is still precomputed (`leaderboard_days`, `global_points_days`,
