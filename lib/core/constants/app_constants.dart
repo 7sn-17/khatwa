@@ -60,16 +60,16 @@ class AppConstants {
   static const int maxGroupMembers = maxGroupSize;
   static const int maxDisplayNameLength = 60;
 
-  /// Points: each completed day +10, a freeze costs 70 (a full week).
-  static const int pointsPerDay = 10;
-  static const int freezeCostPoints = 70;
+  /// The points economy (owner, 2026-12-12): showing up is 10, a page is 1
+  /// (capped at 10 by the server), early is +5 and the day's first three take
+  /// 3/2/1 — so a full day is about 25 and the freeze costs 100 (about four
+  /// days). These are the client's *display* copies; the server
+  /// (`recompute_day_points`, `freeze_price()`) is the only authority.
+  static const int pointsPerDay = 25;
+  static const int freezeCostPoints = 100;
 
-  /// Speed points for the daily ranking.
-  static const int speedFirst = 40;
-  static const int speedSecond = 30;
-  static const int speedThird = 20;
-  static const int speedOther = 10;
-  static const int speedBeforeNoonBonus = 20;
+  /// How many full days the freeze progress bar draws (100 ÷ 25).
+  static const int freezeProgressDays = 4;
 
   /// Encourage ("شجّعه") limit: max 2 per day, same sender to same recipient.
   static const int maxEncouragementsPerDay = 2;

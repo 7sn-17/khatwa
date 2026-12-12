@@ -1703,7 +1703,7 @@ class _FreezeSheetState extends ConsumerState<_FreezeSheet>
                   icon: LucideIcons.snowflake,
                   text: l10n.freezeEarnStep2,
                   boldParts: <String>[
-                    l10n.freezeBold70Points,
+                    l10n.freezeBoldPrice,
                     l10n.freezeBoldOneFreeze,
                   ],
                 ),
@@ -2016,8 +2016,8 @@ List<TextSpan> _boldPartsSpans(String text, List<String> boldParts, Color ink) {
   return spans;
 }
 
-/// Freeze progress card: "points / 70" row, 9px gradient bar,
-/// 7 day segments (5px), and the note about what is left.
+/// Freeze progress card: "points / 100" row, 9px gradient bar, one 5px
+/// segment per full day (4), and the note about what is left.
 class _FreezeProgress extends StatelessWidget {
   const _FreezeProgress({required this.points, required this.left});
 
@@ -2037,7 +2037,10 @@ class _FreezeProgress extends StatelessWidget {
     final segmentOn = isDark
         ? KhatwaColors.emeraldDark
         : const Color(0xFF38BDF8);
-    final filled = (points ~/ AppConstants.pointsPerDay).clamp(0, 7);
+    final filled = (points ~/ AppConstants.pointsPerDay).clamp(
+      0,
+      AppConstants.freezeProgressDays,
+    );
     final note = left <= 0
         ? l10n.freezeProgressNoteReady
         : left <= AppConstants.pointsPerDay
@@ -2112,7 +2115,11 @@ class _FreezeProgress extends StatelessWidget {
           const SizedBox(height: 8),
           Row(
             children: <Widget>[
-              for (int i = 0; i < 7; i++) ...<Widget>[
+              for (
+                int i = 0;
+                i < AppConstants.freezeProgressDays;
+                i++
+              ) ...<Widget>[
                 if (i > 0) const SizedBox(width: 4),
                 Expanded(
                   child: Container(
