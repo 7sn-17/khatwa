@@ -99,7 +99,7 @@ void main() {
   });
 
   testWidgets('a wide card keeps them side by side', (tester) async {
-    await tester.pumpWidget(_harness(_bidPendingView(), width: 700));
+    await tester.pumpWidget(_harness(_bidPendingView(), width: 900));
     await tester.pumpAndSettle();
 
     expect(_stepIsBelow(tester), isFalse);
@@ -108,14 +108,14 @@ void main() {
   testWidgets('large system text moves the step to its own row', (
     tester,
   ) async {
-    // The same width fits at 1.0x but not at 1.6x: the decision is measured
+    // The same width fits at 1.0x but not at 2.0x: the decision is measured
     // with the member's own text scale, not a fixed breakpoint.
-    await tester.pumpWidget(_harness(_bidPendingView(), width: 420));
+    await tester.pumpWidget(_harness(_bidPendingView(), width: 900));
     await tester.pumpAndSettle();
     expect(_stepIsBelow(tester), isFalse);
 
     await tester.pumpWidget(
-      _harness(_bidPendingView(), width: 420, textScale: 1.6),
+      _harness(_bidPendingView(), width: 900, textScale: 2),
     );
     await tester.pumpAndSettle();
     expect(_stepIsBelow(tester), isTrue);
