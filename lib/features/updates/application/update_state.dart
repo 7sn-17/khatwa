@@ -16,7 +16,6 @@ abstract class UpdateState with _$UpdateState {
     UpdateManifest? manifest,
     UpdateSource? source,
     DateTime? lastChecked,
-    int? skippedVersionCode,
     String? error,
 
     /// Why a failed check failed, for the one honest sentence the UI shows.

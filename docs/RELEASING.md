@@ -118,7 +118,7 @@ controlled) is gone. See `docs/mushaf-reader.md`.
   `If-None-Match`) → GitHub Atom feed when the API fails (e.g. rate limited).
   Only `https` APK URLs are accepted.
 - **application/update_controller.dart** — Riverpod controller: 60-minute
-  cooldown, ETag persistence, skip-version, forced manual check.
+  cooldown, ETag persistence, forced manual check.
 - **presentation/** — `UpdateGate` runs a silent check after first frame and on
   resume; `update_dialog.dart` shows the version, notes and actions.
 
@@ -129,7 +129,8 @@ Behaviour:
 - A manual check (from Settings, once added) bypasses the cooldown and reports
   failures honestly.
 - The dialog offers **Update now** (opens the APK URL in the browser; Android
-  shows the install confirmation), **Later**, and **Skip this version**.
+  shows the install confirmation) and **Later**. There is no "skip this
+  version": a newer release is always offered again on the next check.
 - Release notes are decoded as explicit UTF-8 so Arabic is never corrupted.
 
 ## 6. OTA patches (silent background updates)

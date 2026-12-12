@@ -52,7 +52,6 @@ UpdateRepository updateRepository(Ref ref) => UpdateRepository(
 @riverpod
 class UpdateController extends _$UpdateController {
   static const String lastCheckKey = 'update_last_check_ms';
-  static const String skippedKey = 'update_skipped_version_code';
 
   /// Background checks are gated on this; a manual check bypasses it.
   static const Duration cooldown = Duration(minutes: 60);
@@ -60,10 +59,7 @@ class UpdateController extends _$UpdateController {
   Future<void>? _inFlight;
 
   @override
-  UpdateState build() {
-    final prefs = ref.watch(sharedPreferencesProvider);
-    return UpdateState(skippedVersionCode: prefs.getInt(skippedKey));
-  }
+  UpdateState build() => const UpdateState();
 
   /// Runs a background check unless one succeeded within [cooldown].
   Future<void> maybeCheck() async {
@@ -89,25 +85,6 @@ class UpdateController extends _$UpdateController {
     } finally {
       if (identical(_inFlight, run)) _inFlight = null;
     }
-  }
-
-  /// Remembers that the user skipped the current release.
-  Future<void> skip() async {
-    final manifest = state.manifest;
-    if (manifest == null) return;
-    // A release without a build number cannot be skipped safely: the code would
-    // hide every later build too.
-    final code = manifest.versionCode > 0 ? manifest.versionCode : 0;
-    if (code > 0) {
-      await ref.read(sharedPreferencesProvider).setInt(skippedKey, code);
-    }
-    state = state.copyWith(
-      status: UpdateStatus.upToDate,
-      manifest: null,
-      error: null,
-      errorKind: null,
-      skippedVersionCode: code > 0 ? code : null,
-    );
   }
 
   /// Opens the APK in the browser. Android handles the install confirmation;
@@ -143,20 +120,6 @@ class UpdateController extends _$UpdateController {
         state = UpdateState(
           status: UpdateStatus.upToDate,
           lastChecked: now,
-          skippedVersionCode: previous.skippedVersionCode,
-          requestId: requestId,
-        );
-        await _rememberCheck(now);
-        return;
-      }
-
-      if (!force &&
-          found.manifest.versionCode > 0 &&
-          previous.skippedVersionCode == found.manifest.versionCode) {
-        state = UpdateState(
-          status: UpdateStatus.upToDate,
-          lastChecked: now,
-          skippedVersionCode: previous.skippedVersionCode,
           requestId: requestId,
         );
         await _rememberCheck(now);
@@ -168,7 +131,6 @@ class UpdateController extends _$UpdateController {
         manifest: found.manifest,
         source: found.source,
         lastChecked: now,
-        skippedVersionCode: previous.skippedVersionCode,
         requestId: requestId,
       );
       await _rememberCheck(now);

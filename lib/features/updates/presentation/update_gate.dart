@@ -187,7 +187,6 @@ class _UpdateGateState extends ConsumerState<UpdateGate>
         whatsNew: (release.notes ?? '').trim(),
         onUpdate: () =>
             ref.read(updateControllerProvider.notifier).openDownload(release),
-        onSkip: () => ref.read(updateControllerProvider.notifier).skip(),
       );
     } finally {
       _dialogOpen = false;

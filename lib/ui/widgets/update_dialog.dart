@@ -11,7 +11,7 @@ import 'package:material_ui/material_ui.dart';
 /// * available — sparkles medallion, "وصل تحديث جديد لخطوة", the
 ///   version route (current → new in one bordered box), the
 ///   "ما الجديد" box (grouped notes, scrollable, max 240px), then
-///   "لاحقاً" / "حدّث الآن" (with an optional "تخطَّ" link below).
+///   "لاحقاً" / "حدّث الآن".
 /// * latest — badge-check medallion, "أنت على أحدث إصدار", a single
 ///   "تم" button.
 ///
@@ -27,7 +27,6 @@ class UpdateDialog {
     required String newVersion,
     required String whatsNew,
     required Future<bool> Function() onUpdate,
-    Future<void> Function()? onSkip,
   }) {
     final l10n = AppLocalizations.of(context);
     return _showBlurredDialog(
@@ -80,15 +79,6 @@ class UpdateDialog {
             ),
           ),
         ],
-        footer: onSkip == null
-            ? null
-            : TextButton(
-                onPressed: () async {
-                  Navigator.of(context).pop();
-                  await onSkip();
-                },
-                child: Text(l10n.skipVersion),
-              ),
       ),
     );
   }
@@ -175,7 +165,6 @@ class _UpdateShell extends StatelessWidget {
     required this.sub,
     required this.actions,
     this.body,
-    this.footer,
   });
 
   final IconData icon;
@@ -183,7 +172,6 @@ class _UpdateShell extends StatelessWidget {
   final String sub;
   final Widget? body;
   final List<Widget> actions;
-  final Widget? footer;
 
   @override
   Widget build(BuildContext context) {
@@ -247,7 +235,6 @@ class _UpdateShell extends StatelessWidget {
             if (body != null) ...<Widget>[const SizedBox(height: 4), body!],
             const SizedBox(height: 14),
             Row(children: actions),
-            if (footer != null) ...<Widget>[footer!],
           ],
         ),
       ),
