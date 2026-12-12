@@ -424,10 +424,10 @@ List<UiMember> uiMembersWithBids(List<UiMember> members, List<GroupBid> bids) {
 /// and never carries a data-layer type around (the same reason every other
 /// screen goes through a mapper).
 ///
-/// [pages] is the day's total (every session, open or confirmed) and [counted]
-/// the part that has scored; [pending] is what «أنهيت مزايدتي» still has to
-/// confirm, and [id] names the open session when there is one (the only one a
-/// cancel or a confirmation may touch).
+/// `pages` is the day's total (every session, open or confirmed) and
+/// `counted` the part that has scored; `pending` is what «أنهيت مزايدتي» still
+/// has to confirm, and `id` names the open session when there is one — the only
+/// one a cancel or a confirmation may touch.
 ({String id, int pages, int counted, int pending, int startPage})? uiMyBid(
   Iterable<GroupBid> bids,
 ) {

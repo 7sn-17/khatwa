@@ -14,9 +14,9 @@ import 'package:khatwa/features/mushaf/presentation/open_mushaf_reader.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
-import 'package:khatwa/logic/providers/mazayada_provider.dart';
 import 'package:khatwa/logic/providers/invalidation.dart';
 import 'package:khatwa/logic/providers/khatmah_celebration_provider.dart';
+import 'package:khatwa/logic/providers/mazayada_provider.dart';
 import 'package:khatwa/logic/providers/points_provider.dart';
 import 'package:khatwa/logic/providers/wird_provider.dart';
 import 'package:khatwa/logic/services/khatmah_celebration_store.dart';
@@ -32,8 +32,8 @@ import 'package:khatwa/ui/widgets/design/encourage_heart.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_celebration.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
 import 'package:khatwa/ui/widgets/design/points_message.dart';
-import 'package:khatwa/ui/widgets/hero_arc.dart';
 import 'package:khatwa/ui/widgets/design/wird_message.dart';
+import 'package:khatwa/ui/widgets/hero_arc.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:khatwa/ui/widgets/wird_actions.dart';
@@ -560,12 +560,26 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
     );
   }
 
+  /// Where «اقرأ الآن» opens: an open mazayada session is resumed where it left
+  /// off (the same rule اليوم follows), and otherwise the day's own first page.
+  int _readerStartPage(TodayWirdView today) {
+    final assignmentId = ref
+        .read(todayWirdProvider(widget.group.id))
+        .value
+        ?.assignment
+        ?.id;
+    if (assignmentId == null) return today.fromPage;
+    final open = ref.read(mazayadaSessionControllerProvider(assignmentId));
+    if (open == null || open.pages.isEmpty) return today.fromPage;
+    return open.pages.last;
+  }
+
   void _readNow() {
     final today = _today;
     unawaited(
       openMushafReader(
         context,
-        initialPage: today.fromPage,
+        initialPage: _readerStartPage(today),
         wirdPages: <int>[
           for (var page = today.fromPage; page <= today.toPage; page++) page,
         ],

@@ -18,18 +18,16 @@ void main() {
   });
 
   test('a jump past the wird is not reading it', () {
-    final reading = WirdReading(pages: wird, openedAt: 5);
-    reading.saw(600);
-    reading.saw(601);
+    final reading = WirdReading(pages: wird, openedAt: 5)
+      ..saw(600)
+      ..saw(601);
     expect(reading.seen, 1);
     expect(reading.isComplete, isFalse);
   });
 
   test('reading back and forth never counts a page twice', () {
     final reading = WirdReading(pages: wird, openedAt: 5);
-    for (final page in <int>[6, 7, 6, 8, 5, 7, 8]) {
-      reading.saw(page);
-    }
+    <int>[6, 7, 6, 8, 5, 7, 8].forEach(reading.saw);
     expect(reading.seen, 4);
     expect(reading.isComplete, isTrue);
   });
@@ -38,8 +36,7 @@ void main() {
     // Closed after page 6, opened again at 7.
     final first = WirdReading(pages: wird, openedAt: 5)..saw(6);
     expect(first.isComplete, isFalse);
-    final second = WirdReading(pages: wird, openedAt: 7);
-    second.saw(8);
+    final second = WirdReading(pages: wird, openedAt: 7)..saw(8);
     expect(second.isComplete, isTrue);
   });
 
@@ -49,8 +46,7 @@ void main() {
   });
 
   test('no wird, nothing to complete', () {
-    final reading = WirdReading(pages: const <int>[], openedAt: 12);
-    reading.saw(12);
+    final reading = WirdReading(pages: const <int>[], openedAt: 12)..saw(12);
     expect(reading.isComplete, isFalse);
   });
 }

@@ -302,9 +302,11 @@ begin
   execute 'set local role authenticated';
   perform public.place_bid(a_c, 4);
   execute 'reset role';
+  -- `seq` is insertion order, so "the newest open session" is a fact even
+  -- when two rows were written in the same transaction (as they are here).
   select extra_pages into x from public.bids
     where assignment_id = a_c and status = 'active'
-    order by created_at desc
+    order by seq desc
     limit 1;
   insert into t_check (name, ok, detail)
   values ('5.3 after undo, the open session takes a new number', x = 4,

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:khatwa/logic/services/mazayada_session_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -106,9 +108,12 @@ void main() {
       );
       await preferences.setStringList('mazayada_pending_sessions', <String>[
         'nonsense',
-        '{"session":{"assignmentId":"a1","groupId":"g1","startedAt":"'
-            '${DateTime.now().toIso8601String()}","pages":[4]},'
-            '"idempotencyKey":"a1:9"}',
+        jsonEncode(
+          PendingMazayada(
+            session: session(pages: const <int>[4]),
+            idempotencyKey: 'a1:9',
+          ).toJson(),
+        ),
       ]);
       final waiting = store.readPending();
       expect(waiting, hasLength(1));

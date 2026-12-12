@@ -52,7 +52,7 @@ void main() {
     return () => choice;
   }
 
-  testWidgets('the card says the owner\'s words, with the pages done', (
+  testWidgets("the card says the owner's words, with the pages done", (
     tester,
   ) async {
     await openCard(tester);

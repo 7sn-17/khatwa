@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:khatwa/core/time/damascus_time.dart';
@@ -132,11 +133,11 @@ class MazayadaSessionStore {
       );
     } on Object {
       // A corrupted entry is dropped rather than wedging the reader.
-      _preferences.remove(_openKey);
+      unawaited(_preferences.remove(_openKey));
       return null;
     }
     if (!session.isToday) {
-      _preferences.remove(_openKey);
+      unawaited(_preferences.remove(_openKey));
       return null;
     }
     return session;

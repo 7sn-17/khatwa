@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:khatwa/core/errors/wird_exception.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/features/mushaf/application/mushaf_providers.dart';
@@ -10,13 +11,12 @@ import 'package:khatwa/features/mushaf/data/mushaf_downloader.dart';
 import 'package:khatwa/features/mushaf/data/mushaf_metadata.dart';
 import 'package:khatwa/features/mushaf/data/mushaf_page_store.dart';
 import 'package:khatwa/features/mushaf/data/reading_direction.dart';
+import 'package:khatwa/features/mushaf/presentation/mushaf_done_card.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_names.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_night.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_share_image.dart';
-import 'package:khatwa/features/mushaf/presentation/mushaf_done_card.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_sheets.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
-import 'package:khatwa/core/errors/wird_exception.dart';
 import 'package:khatwa/logic/providers/mazayada_provider.dart';
 import 'package:khatwa/logic/providers/mushaf_reader_provider.dart';
 import 'package:khatwa/logic/providers/wird_provider.dart';
@@ -663,9 +663,9 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
     final groupId = widget.groupId;
     // The wird's own state, from the same provider اليوم reads: finished on
     // either screen, this reader knows at once.
-    final wirdCompleted = groupId == null
-        ? false
-        : (ref.watch(todayWirdProvider(groupId)).value?.isCompleted ?? false);
+    final wirdCompleted =
+        groupId != null &&
+        (ref.watch(todayWirdProvider(groupId)).value?.isCompleted ?? false);
     // The open session (this reader's own, or one started from اليوم): the page
     // is inset by its bar, so the bar can never cover the text.
     final session = assignmentId == null
