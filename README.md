@@ -1,127 +1,246 @@
-# Khatwa — خطوة
+<div align="center">
 
-A daily **group Quran wird** app: a group chooses a daily number of pages, the
-app hands out the wird, members mark it done, and personal + group streaks keep
-everyone going.
+[**English**](README.md) · [العربية](README.ar.md)
 
-Read the requirements in [`PRD.md`](PRD.md) (product + backend), the phase plan in
-[`tasks.md`](tasks.md) (finished work is marked `[x]`), and the repo/agent rules
-in [`AGENTS.md`](AGENTS.md).
+<br/>
 
-- Platform: **Android only** for launch.
-- Language: **Arabic only** now, English-ready i18n from day one.
-- Backend: **Supabase** (single source of truth); **Firebase** for FCM /
-  Analytics / Crashlytics only. Free tier only. No Cloudflare, no domain.
+<img src="assets/icon/app_icon.png" alt="Khatwa app icon" width="120" height="120">
 
-## Status
+<h1>خطوة · Khatwa</h1>
 
-Phase 1 is complete (backend and app). This works today on a signed APK:
+<p>
+  <b>A daily group Quran wird — pick a goal with your group, read together,<br/>
+  and let the streak carry you.</b>
+</p>
 
-- **Accounts** (1.1) — Google sign-in, profile, account deletion.
-- **Groups** (1.2) — create or join by 6-digit code, invite code, members,
-  transfer admin, leave, end.
-- **Daily wird** (1.3) — the 06:00 `Asia/Damascus` distribution, today's pages,
-  "I finished my wird" (idempotent), undo before midnight, and an offline finish
-  that is queued and synced later with its real time.
-- **Streaks** (1.4) — personal and group streaks with the new logic, the 00:00
-  `Asia/Damascus` job (idempotent and catch-up safe), who finished today, and
-  the group-streak freeze day.
-- **Notifications, Realtime, offline** (1.5) — the four real notifications
-  (06:00 wird, afternoon reminder, 22:00 warning, "a friend finished") over FCM,
-  one Realtime channel per group, a local cache of today's wird and member
-  status, free-plan usage monitoring (alert at 70%, auto-pause at 90%), and a
-  weekly `pg_dump` backup with a restore check.
-- **Hardening** (1.6–1.8) — real group/account deletion that leaves no storage
-  husks, self-catching-up jobs and safe limits, and a locked client trust
-  surface (RPC-only writes; `anon` gets nothing). The backend is verified by the
-  committed SQL suites in `supabase/tests/`.
-- **Mushaf** — one reader for the whole mushaf, showing the printed page images
-  (604 of them, ~70 MB) that the app downloads once and keeps forever, so the
-  APK carries no mushaf payload at all. Browsing by surah, juz or any of the 604
-  thumbnails, a reading direction of your own, and night mode that inverts the
-  page without touching the cached file. See `docs/mushaf-reader.md`.
-- **Updates** — a signed in-app APK updater, plus **OTA patches**
-  (`flutter_patcher`): signed Dart/asset hotfixes downloaded in the background,
-  applied on the next launch, with automatic rollback and a "what's new" card.
-  See [`docs/OTA.md`](docs/OTA.md).
-- **Images** — the avatar is uploaded from the gallery straight to ImageKit with
-  a short-lived signature minted by the `imagekit-auth` Edge Function (the
-  private key stays server-side). Every remote image is cached on disk for a
-  year, and avatars use one fixed 240×240 face crop, so nothing waits on the
-  network after the first load. See [`docs/SETUP.md`](docs/SETUP.md) §9.
+<p><sub>رفيقك في ورد القرآن اليومي · Arabic-first · Android</sub></p>
 
-Not connected yet: points / bidding / freeze (4) and public groups (5) — the
-1.1.0 design renders them on the approved sample data.
+<a href="https://github.com/7sn-17/khatwa/releases/latest"><img alt="Latest version" src="https://img.shields.io/github/v/release/7sn-17/khatwa?label=version&style=flat-square&color=0E5A4F"></a>
+<a href="https://github.com/7sn-17/khatwa/actions/workflows/ci.yml"><img alt="Build status" src="https://img.shields.io/github/actions/workflow/status/7sn-17/khatwa/ci.yml?label=build&style=flat-square&logo=github"></a>
+<img alt="Platform: Android" src="https://img.shields.io/badge/platform-Android-3DDC84?style=flat-square&logo=android&logoColor=white">
+<img alt="Made with Flutter" src="https://img.shields.io/badge/Made%20with-Flutter-02569B?style=flat-square&logo=flutter&logoColor=white">
+<img alt="Backend: Supabase" src="https://img.shields.io/badge/Backend-Supabase-3ECF8E?style=flat-square&logo=supabase&logoColor=white">
+<img alt="License: Proprietary" src="https://img.shields.io/badge/license-Proprietary-6B7280?style=flat-square">
 
-Remaining manual verification (needs a device or the PostgreSQL client tools) is
-tracked at the end of Phase 1 in `tasks.md`: the on-device day cycle and
-realtime, the four notifications, and one real `pg_dump`/restore.
+</div>
 
-## Layout
+---
 
-```
+## About the Project
+
+**Khatwa (خطوة — “a step”)** turns reading the Quran into a shared daily habit. A
+group agrees on a number of pages, Khatwa hands each member their *wird* every
+morning, and the app keeps everyone going with personal and group streaks, points
+and a friendly leaderboard.
+
+It is **Arabic-first**, **Android-only** and built to run on a free tier: the
+phone owns the reading (a 604-page mushaf it downloads once), while Supabase is
+the single source of truth for groups, assignments and rankings.
+
+> **Why it exists** — reading alone is easy to drop. Reading together, with a
+> streak on the line and a place on the board, is not.
+
+| | |
+| --- | --- |
+| 🎯 **What** | A daily *group* Quran wird with streaks, points and ranking |
+| 📱 **Platform** | Android 7.0+ (arm64) |
+| 🗣️ **Language** | Arabic (English-ready i18n) |
+| 💸 **Cost** | Free — no ads, no tracking, nothing to buy |
+| 🧱 **Stack** | Flutter · Supabase · Firebase (FCM) · ImageKit |
+
+---
+
+## Screenshots
+
+<div align="center">
+
+<table>
+  <tr>
+    <td><img src="docs/screenshots/01-today.svg" width="170" alt="Today"></td>
+    <td><img src="docs/screenshots/02-groups.svg" width="170" alt="My groups"></td>
+    <td><img src="docs/screenshots/03-mushaf.svg" width="170" alt="Mushaf"></td>
+    <td><img src="docs/screenshots/04-ranking.svg" width="170" alt="Ranking"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub><b>Today</b></sub></td>
+    <td align="center"><sub><b>My groups</b></sub></td>
+    <td align="center"><sub><b>Mushaf</b></sub></td>
+    <td align="center"><sub><b>Ranking</b></sub></td>
+  </tr>
+</table>
+
+</div>
+
+> 📸 The four tiles above are **placeholders**. Add real captures to
+> [`docs/screenshots/`](docs/screenshots) — the folder’s README lists the
+> filenames — then point the table at the new images.
+
+---
+
+## Key Features
+
+| | Feature | What it does |
+| --- | --- | --- |
+| 📖 | **Quran reader (page images)** | The full 604-page mushaf as printed page images. Downloaded once and kept forever, so it reads fully offline. Browse by surah, juz or thumbnail, pick your own reading direction, and use night mode that inverts the page without touching the cache. |
+| 👥 | **Group wirds** | Create a group or join one with a 6-digit code. Khatwa splits the daily pages for the group and tells each member exactly what to read today. |
+| ✅ | **Finish, undo, offline** | “I finished my wird” is idempotent and can be undone before midnight. If the network is down, the finish is queued and synced later with its real time. |
+| 🔥 | **Streaks** | A personal streak that breaks on any missed day, and a group streak that *freezes* (not breaks) on a single miss. |
+| 🏆 | **Points & leaderboard** | 10 points a page, a bonus for finishing before noon, and 50 for a completed bid — ranked daily, by period and all-time from precomputed tables. |
+| ⏩ | **Bids (reading ahead)** | Ahead of your wird? Take tomorrow’s pages today and keep going. A bid moves only the bidder, never anyone else’s portion. |
+| 🔔 | **Notifications** | The morning wird, encouragement nudges, group announcements and achievement milestones — each with its own switch. |
+| ⚡ | **Realtime** | Finishes and nudge states appear for the rest of the group instantly, over one Supabase Realtime channel per group that is torn down when you leave the screen. |
+| 🕌 | **Khatmah rounds** | Run a full khatmah together, with a per-member share and a record of every completed round. |
+| 💡 | **Suggestions board (رأيك مسموع)** | An anonymous in-app board — post an idea, upvote others, and watch what ships. |
+| 🔄 | **OTA updates** | A signed in-app APK updater **and** background hotfixes via `flutter_patcher`, applied on the next launch with automatic rollback. |
+| 🌙 | **Day & night** | A full light/dark theme built from a single token set, plus a reduced-effects mode for weaker devices. |
+
+---
+
+## Tech Stack
+
+| Area | Technology |
+| --- | --- |
+| **App** | <img alt="Flutter" src="https://img.shields.io/badge/Flutter-02569B?style=flat-square&logo=flutter&logoColor=white"> <img alt="Dart" src="https://img.shields.io/badge/Dart-0175C2?style=flat-square&logo=dart&logoColor=white"> <img alt="Riverpod" src="https://img.shields.io/badge/Riverpod-0E5A4F?style=flat-square"> <img alt="freezed" src="https://img.shields.io/badge/freezed-2D3748?style=flat-square"> |
+| **Backend** | <img alt="Supabase" src="https://img.shields.io/badge/Supabase-3ECF8E?style=flat-square&logo=supabase&logoColor=white"> <img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white"> <img alt="pg_cron" src="https://img.shields.io/badge/pg__cron-336791?style=flat-square&logo=postgresql&logoColor=white"> |
+| **Push** | <img alt="Firebase Cloud Messaging" src="https://img.shields.io/badge/Firebase%20FCM-FFCA28?style=flat-square&logo=firebase&logoColor=black"> |
+| **Images** | <img alt="ImageKit" src="https://img.shields.io/badge/ImageKit-0E5A4F?style=flat-square"> |
+| **Updates** | <img alt="GitHub Releases" src="https://img.shields.io/badge/GitHub%20Releases-181717?style=flat-square&logo=github&logoColor=white"> <img alt="flutter_patcher" src="https://img.shields.io/badge/flutter__patcher-0E5A4F?style=flat-square"> |
+| **CI/CD** | <img alt="GitHub Actions" src="https://img.shields.io/badge/GitHub%20Actions-2088FF?style=flat-square&logo=githubactions&logoColor=white"> |
+
+- **Supabase** is the single source of truth: Postgres, Google sign-in, Realtime,
+  Edge Functions and `pg_cron` — protected by Row Level Security, with every
+  trusted write behind a `SECURITY DEFINER` RPC.
+- **Firebase** is used for FCM / Analytics / Crashlytics **only** — never
+  Firestore, never Firebase Auth.
+- **ImageKit** receives avatar uploads signed by an Edge Function; the private
+  key never leaves the server.
+
+---
+
+## Architecture
+
+Khatwa is layered with a strict **downward** dependency — `ui → logic → data` —
+so a screen can be redesigned or replaced without touching the backend.
+
+```text
 lib/
-  core/      cross-cutting: bootstrap, config, constants, models, theme, router
-  data/      DATA layer  — Supabase client, models, repositories
-  logic/     LOGIC layer — providers/controllers, services
-  ui/        INTERFACE layer — screens & widgets (no backend calls)
-  features/  self-contained features (in-app APK update + OTA patches)
-  l10n/      .arb sources (generated Dart is gitignored)
-assets/icon/ source artwork for the launcher/notification icons
-assets/fonts/ibm_plex_sans_arabic/  the UI font, committed
-assets/fonts/lucide/               the icon font + its ISC licence, committed
-tool/        bootstrap, brand/mushaf fetch, release patch, backups
+├── ui/        Screens & widgets — never import data/ or supabase_flutter
+├── logic/     Riverpod providers, controllers & services
+├── data/      Models, repositories, the only SupabaseClient
+├── core/      Config, constants, theme, router
+├── features/  Self-contained features (in-app APK updater + OTA patches)
+└── l10n/      .arb string sources (Arabic-first)
 ```
 
-A screen can be replaced without touching `data/` or `logic/` (see `AGENTS.md`).
+> **Design system** — a single token set per brightness (`design_tokens.dart`)
+> drives both `ThemeData`s, so light and dark can never drift apart. IBM Plex
+> Sans Arabic and a vendored Lucide icon font are bundled; nothing is fetched at
+> runtime.
 
-### Design system
+More in [`AGENTS.md`](AGENTS.md), [`PRD.md`](PRD.md) and [`tasks.md`](tasks.md).
 
-The approved design lives in `design_reference/` (prototype + handoff). It is
-transcribed into `lib/core/theme/design_tokens.dart` — one token set per
-brightness, read through `KhatwaTokens.of(context)` — and built into both
-`ThemeData`s by `app_theme.dart`. IBM Plex Sans Arabic is bundled (no runtime
-font download), and Lucide icons are vendored as one font and addressed by
-codepoint in `lib/ui/widgets/design/lu_icons.dart`.
+---
 
-`0.9.0` ships the first screens of the overhaul: **Login** and the
-**Profile/Settings** screen, including a new day/night switch, with the OTA
-strip, the update dialog and "ما الجديد" restyled to the same system.
+## Download & Install
 
-## Development
+<div align="center">
 
-The `android/` platform folder is generated, not committed. On a machine with
-the Flutter SDK:
+<a href="https://github.com/7sn-17/khatwa/releases/latest">
+  <img alt="Download the v1.0.0 APK" src="https://img.shields.io/badge/⬇%20Download-APK%20·%20v1.0.0-0E5A4F?style=for-the-badge&logo=android&logoColor=white">
+</a>
+
+<br/><br/>
+
+**Latest release:** [**v1.0.0**](https://github.com/7sn-17/khatwa/releases/latest) · `Khatwa.apk`
+
+</div>
+
+1. Download `Khatwa.apk` from the [latest release](https://github.com/7sn-17/khatwa/releases/latest).
+2. When Android asks, allow **“Install unknown apps”** for your browser or file manager.
+3. Open the APK and install.
+
+> **Android 7.0 (API 24)+, arm64 devices.** Khatwa keeps itself current: it
+> checks for a newer APK and for signed OTA hotfixes, and never installs anything
+> without your tap.
+
+---
+
+## How to Build
+
+> The `android/` platform folder is **generated, not committed**. See
+> [`docs/SETUP.md`](docs/SETUP.md) for the `.env` values and
+> `google-services.json` a build needs.
 
 ```bash
-./tool/bootstrap.sh      # android/, icons, mushaf fonts, .env, pub get
+# 1. Clone
+git clone https://github.com/7sn-17/khatwa.git
+cd khatwa
+
+# 2. Dependencies + code generation
+flutter pub get
 dart run build_runner build --delete-conflicting-outputs
-flutter run
+
+# 3. Build a signed release APK (arm64)
+flutter build apk --release --split-per-abi --target-platform android-arm64
 ```
 
-The mushaf is the app's own download: 604 printed page images, fetched from
-their published URLs the first time a page is needed and kept in a versioned
-folder under the app's support directory, so a page is downloaded once for the
-life of the install. Nothing of the Quran is bundled and there is no build-time
-fetch step any more — see `docs/mushaf-reader.md`.
-
-## Checks (same as CI)
+Run it in development with `flutter run`, and reproduce CI locally with:
 
 ```bash
 dart format lib test
-dart run build_runner build --delete-conflicting-outputs
 flutter analyze
 flutter test
 ```
 
-## Docs
+---
 
-- [`docs/SETUP.md`](docs/SETUP.md) — cloud projects, Google sign-in, Firebase/FCM,
-  release signing, and on-device startup diagnostics.
-- [`docs/RELEASING.md`](docs/RELEASING.md) — the automated signed-APK release and
-  the in-app update flow.
-- [`docs/OTA.md`](docs/OTA.md) — over-the-air patches: how they coexist with the
-  APK updater, the patch runbook, baselines and signing keys.
-- [`supabase/README.md`](supabase/README.md) — the database schema and the two
-  scheduled jobs.
-- [`CONTRIBUTING.md`](CONTRIBUTING.md) · [`SECURITY.md`](SECURITY.md)
+## Documentation
+
+| Document | Contents |
+| --- | --- |
+| [`PRD.md`](PRD.md) | Product requirements — the authority for behaviour |
+| [`tasks.md`](tasks.md) | The build sequence and phase status |
+| [`AGENTS.md`](AGENTS.md) | Repository, architecture and design-system rules |
+| [`docs/SETUP.md`](docs/SETUP.md) | Cloud projects, Google sign-in, Firebase/FCM, signing |
+| [`docs/RELEASING.md`](docs/RELEASING.md) | The automated signed-APK release pipeline |
+| [`docs/OTA.md`](docs/OTA.md) | Over-the-air patches: baselines, runbook, signing |
+| [`docs/mushaf-reader.md`](docs/mushaf-reader.md) | The page-image mushaf reader |
+| [`supabase/README.md`](supabase/README.md) | Database schema, RPCs and scheduled jobs |
+
+---
+
+## Contributing & Support
+
+Contributions, bug reports and feature ideas are welcome.
+
+- **Read first:** [`CONTRIBUTING.md`](CONTRIBUTING.md) and [`AGENTS.md`](AGENTS.md).
+- **Bugs & ideas:** open an [issue](https://github.com/7sn-17/khatwa/issues) — or
+  send it from the app itself through **«رأيك مسموع»**.
+- **Security:** report privately, never in a public issue — see [`SECURITY.md`](SECURITY.md).
+- **Workflow:** branch from `main`, keep the `ui → logic → data` layering, and
+  open a PR.
+
+---
+
+## License
+
+**Proprietary — © 2026 Hasan ([@7sn-17](https://github.com/7sn-17)). All rights reserved.**
+
+Khatwa is a free, non-commercial app. The source is published for transparency
+and distribution; **no rights to reuse, modify or redistribute are granted**
+without written permission.
+
+---
+
+<div align="center">
+
+<a href="https://github.com/7sn-17"><img alt="GitHub profile" src="https://img.shields.io/badge/GitHub-@7sn--17-181717?style=flat-square&logo=github&logoColor=white"></a>
+<a href="https://github.com/7sn-17/khatwa/issues"><img alt="Open an issue" src="https://img.shields.io/badge/Issues-open%20one-0E5A4F?style=flat-square&logo=github&logoColor=white"></a>
+
+<br/><br/>
+
+Made with ❤️ for the Quran community.
+
+<sub>﴿ وَرَتِّلِ الْقُرْآنَ تَرْتِيلًا ﴾</sub>
+
+</div>

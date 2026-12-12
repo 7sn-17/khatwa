@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="600" viewBox="0 0 300 600" role="img" aria-label="Khatwa — Leaderboard screen (placeholder)">
+  <defs>
+    <linearGradient id="k" x1="0" y1="0" x2="0.4" y2="1">
+      <stop offset="0" stop-color="#0E5A4F"/>
+      <stop offset="1" stop-color="#0A3A33"/>
+    </linearGradient>
+  </defs>
+  <rect width="300" height="600" rx="30" fill="url(#k)"/>
+  <rect x="13" y="13" width="274" height="574" rx="21" fill="none" stroke="#FFFFFF" stroke-opacity="0.18"/>
+  <circle cx="150" cy="150" r="30" fill="#C08A2E" fill-opacity="0.22"/>
+  <g fill="none" stroke="#F0CF86" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M137 136h26v9a13 13 0 0 1-26 0z"/>
+    <path d="M137 139h-5a5 5 0 0 0 5 5M163 139h5a5 5 0 0 1-5 5"/>
+    <path d="M150 158v6M143 167h14"/>
+  </g>
+  <text x="150" y="330" text-anchor="middle" font-family="Segoe UI, Tahoma, Arial, sans-serif" font-size="24" font-weight="600" fill="#FFFFFF">Ranking</text>
+  <text x="150" y="358" text-anchor="middle" font-family="Segoe UI, Tahoma, Arial, sans-serif" font-size="13" fill="#FFFFFF" fill-opacity="0.60">الترتيب · Khatwa</text>
+</svg>

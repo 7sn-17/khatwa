@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="600" viewBox="0 0 300 600" role="img" aria-label="Khatwa — Mushaf reader (placeholder)">
+  <defs>
+    <linearGradient id="k" x1="0" y1="0" x2="0.4" y2="1">
+      <stop offset="0" stop-color="#0E4F45"/>
+      <stop offset="1" stop-color="#082B26"/>
+    </linearGradient>
+  </defs>
+  <rect width="300" height="600" rx="30" fill="url(#k)"/>
+  <rect x="13" y="13" width="274" height="574" rx="21" fill="none" stroke="#FFFFFF" stroke-opacity="0.18"/>
+  <circle cx="150" cy="150" r="30" fill="#FFFFFF" fill-opacity="0.10"/>
+  <path d="M150 133c-6-5-16-6-23-4v34c7-2 17-1 23 4 6-5 16-6 23-4v-34c-7-2-17-1-23 4z" fill="none" stroke="#FFFFFF" stroke-opacity="0.85" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M150 133v34" stroke="#FFFFFF" stroke-opacity="0.55" stroke-width="1.5"/>
+  <text x="150" y="330" text-anchor="middle" font-family="Segoe UI, Tahoma, Arial, sans-serif" font-size="24" font-weight="600" fill="#FFFFFF">Mushaf</text>
+  <text x="150" y="358" text-anchor="middle" font-family="Segoe UI, Tahoma, Arial, sans-serif" font-size="13" fill="#FFFFFF" fill-opacity="0.60">المصحف · Khatwa</text>
+</svg>
