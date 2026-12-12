@@ -87,21 +87,6 @@ class _MushafScreenState extends ConsumerState<MushafScreen>
     super.dispose();
   }
 
-  Color _soft(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark
-      ? KhatwaColors.darkSoft
-      : KhatwaColors.lightSoft;
-
-  Color _muted(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark
-      ? KhatwaColors.darkMuted
-      : KhatwaColors.lightMuted;
-
-  Color _line(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark
-      ? KhatwaColors.darkLine
-      : KhatwaColors.lightLine;
-
   Future<void> _openPage(int page) async {
     await openMushafReader(context, initialPage: page);
     // The reader persisted the last page through its notifier — refresh
