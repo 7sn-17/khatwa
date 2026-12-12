@@ -2183,3 +2183,10 @@ Deployed: migration `notification_delivery_and_bid_push`, `send-notifications`
   completion back (bid → active, day recomputed), and the sheet's stepper offers
   the whole remaining khatmah instead of an arbitrary 20. One bid per day, so the
   notice, the points and the pointer keep one source. Two suite checks added.
+- [x] **Account deletion would have failed on the all-time totals.** The live
+  `global_totals` trigger recomputed a member's row when their points rows were
+  deleted — including the cascade of a deleted account, whose profile is gone by
+  then, so the foreign key refused the row and the deletion aborted. The recompute
+  now returns quietly when the member no longer exists. (Caught by the phase-4
+  suite's own cleanup, and fixed in the same pass as the freeze CHECK that still
+  demanded exactly 70.)
