@@ -119,7 +119,6 @@ class KhatwaAvatar extends StatelessWidget {
     // its own size under loose constraints and centres the fixed circle under
     // tight ones, so no caller has to remember this.
     return Align(
-      alignment: Alignment.center,
       widthFactor: 1,
       heightFactor: 1,
       child: Container(

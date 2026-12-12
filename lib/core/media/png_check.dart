@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 /// The PNG signature every real image starts with.
 const List<int> kPngSignature = <int>[
   0x89,
