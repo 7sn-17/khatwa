@@ -2,9 +2,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:khatwa/logic/services/mazayada_session_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// A mazayada session, as the device holds it while it is open: the pages it has
-/// seen (once each), the day it belongs to, and the queue that keeps a session
-/// read offline until it lands.
+/// A mazayada session, as the device holds it while it is open: the pages it
+/// has seen (once each), the day it belongs to, and the queue that keeps a
+/// session read offline until it lands.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
