@@ -6,12 +6,13 @@
 --
 --   * `admin_delete_account(target)` — the `forbidden` guard first, then
 --     `cannot_delete_self` / `cannot_delete_app_admin` / `user_not_found`;
---   * the target's **memberships are removed first**, so the existing
---     owner-succession trigger hands each group to its oldest remaining member
---     (the rule `leave_group` has always used). Nothing here juggles roles by
---     hand: one owner, and `groups.admin_id` follows the trigger;
---   * a group that lost its last member is a husk and is removed, exactly like
---     `delete_my_account` did;
+--   * each group the target is in is left **exactly the way `leave_group`
+--     leaves one**: today's pending assignment for that group is dropped (so
+--     the removal is not a miss), the membership and the streak row go, a group
+--     left with nobody is deleted, and a group the target owned is handed to
+--     its oldest remaining member before the pointer moves — never a group
+--     left without an owner, because the succession trigger only runs when the
+--     group row changes;
 --   * one row is appended to the insert-only `app_admin_actions` (`user_deleted`)
 --     before anything is removed, so the decision is never lost;
 --   * the profile delete cascades the rest (assignments, completions, streaks).
@@ -45,6 +46,10 @@ set search_path = ''
 as $fn$
 declare
   me uuid := auth.uid();
+  today date := (now() at time zone 'Asia/Damascus')::date;
+  g record;
+  successor uuid;
+  remaining integer;
 begin
   if not public.is_app_admin(me) then
     raise exception 'forbidden' using errcode = '42501';
@@ -76,16 +81,50 @@ begin
     jsonb_build_object('reason', 'admin_delete_account')
   );
 
-  -- Membership removal runs the owner-succession trigger for every group the
-  -- target owned, so no role is written here by hand.
-  delete from public.group_members where user_id = p_user;
+  -- Leave every group the way `leave_group` leaves one. The succession trigger
+  -- only runs when the *group* row changes, so a membership delete alone would
+  -- leave a group whose `admin_id` names nobody — the hand-over is explicit.
+  for g in
+    select gm.group_id
+    from public.group_members gm
+    where gm.user_id = p_user
+  loop
+    -- A pending wird for today must not become a "miss" for the group (§6.6).
+    delete from public.daily_assignments
+      where group_id = g.group_id and user_id = p_user
+        and assignment_date = today and status = 'pending';
 
-  -- A group with no members left is a husk: remove it rather than leave an
-  -- empty shell counting against the free plan.
-  delete from public.groups g
-   where not exists (
-     select 1 from public.group_members m where m.group_id = g.id
-   );
+    delete from public.group_members
+      where group_id = g.group_id and user_id = p_user;
+    delete from public.streaks
+      where group_id = g.group_id and user_id = p_user;
+
+    select count(*) into remaining
+    from public.group_members m
+    where m.group_id = g.group_id and not m.is_banned;
+
+    -- Nobody is left: the group is a husk, so it goes with them.
+    if remaining = 0 then
+      delete from public.groups where id = g.group_id;
+    elsif exists (
+      select 1 from public.groups gr
+      where gr.id = g.group_id and gr.admin_id = p_user
+    ) then
+      -- They owned it: the oldest remaining member takes it, promoted before
+      -- the pointer moves so the one-owner index never sees two.
+      select m.user_id into successor
+      from public.group_members m
+      where m.group_id = g.group_id and not m.is_banned
+      order by m.joined_at asc, m.user_id asc
+      limit 1;
+
+      if successor is not null then
+        update public.group_members set role = 'admin'
+          where group_id = g.group_id and user_id = successor;
+        update public.groups set admin_id = successor where id = g.group_id;
+      end if;
+    end if;
+  end loop;
 
   -- Cascades remove assignments, completions, streaks and the rest.
   delete from public.profiles where id = p_user;
@@ -100,9 +139,10 @@ comment on function public.admin_delete_account(uuid) is
 Deletes one account on the app admin's order: the `forbidden` guard first, then
 refusals for self (`cannot_delete_self`), another app admin
 (`cannot_delete_app_admin`) and an unknown id (`user_not_found`). It appends one
-`app_admin_actions` row, removes the target's memberships (so the existing
-owner-succession trigger hands each group to its oldest remaining member),
-removes any group left with no members, and deletes the profile — which cascades
-everything else. The auth user is deleted by the `delete-account` Edge Function,
-the only holder of the service role.
+`app_admin_actions` row, then leaves every group the target was in the way
+`leave_group` leaves one — today's pending assignment dropped, membership and
+streak removed, a group left with nobody deleted, and a group the target owned
+handed to its oldest remaining member before the pointer moves — and finally
+deletes the profile, which cascades everything else. The auth user is deleted by
+the `delete-account` Edge Function, the only holder of the service role.
   $c$;
