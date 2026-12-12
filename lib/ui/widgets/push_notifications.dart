@@ -7,6 +7,8 @@ import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/notifications_provider.dart';
 import 'package:khatwa/logic/providers/open_today_provider.dart';
 import 'package:khatwa/logic/providers/push_provider.dart';
+import 'package:khatwa/ui/models/ui_mappers.dart';
+import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// App-wide notification handling (PRD §12).
@@ -74,13 +76,21 @@ class _PushNotificationsState extends ConsumerState<PushNotifications> {
     ref
       ..invalidate(unreadNotificationsProvider)
       ..invalidate(myNotificationsProvider);
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    if (messenger == null) return;
-    final text = message.text.isEmpty
-        ? AppLocalizations.of(context).pushMessageReceived
-        : message.text;
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
+
+    // While the app is open the system shows nothing, so the news is delivered
+    // as the app's own banner: the same icon the bell will show, the server's
+    // words, and «عرض» to open that group's wird. A bare `SnackBar` used to be
+    // the whole of it, which is why a live bid could pass unnoticed.
+    final l10n = AppLocalizations.of(context);
+    final title = message.title;
+    final body = message.body;
+    KhatwaToast.show(
+      context,
+      title: title == null || title.isEmpty ? l10n.pushMessageReceived : title,
+      detail: body == null || body.isEmpty ? null : body,
+      icon: notificationIcon(message.type, l10n),
+      actionLabel: l10n.notifications,
+      onAction: () => _open(message),
+    );
   }
 }

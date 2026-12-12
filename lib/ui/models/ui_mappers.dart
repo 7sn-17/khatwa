@@ -501,6 +501,14 @@ UiNotification uiNotification(AppNotification n, AppLocalizations l10n) {
   );
 }
 
+/// The icon the bell shows for [type].
+///
+/// One mapping for the inbox and the live banner, so the same news never wears
+/// two different faces depending on whether the app happened to be open when it
+/// arrived.
+IconData notificationIcon(String? type, AppLocalizations l10n) =>
+    _notifStyle(type ?? '', l10n).icon;
+
 /// One notification tile: the design's light tint and its dark counterpart.
 typedef _NotifTile = ({Color bg, Color fg, Color bgDark, Color fgDark});
 

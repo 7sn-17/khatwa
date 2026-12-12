@@ -387,7 +387,19 @@ async function sendOne(
           fid,
           notification: { title, body },
           data,
-          android: { priority: "high" },
+          android: {
+            priority: "high",
+            notification: {
+              // The app creates this channel at startup («أخبار المجموعة»):
+              // high importance is what gives a heads-up notification, and its
+              // Arabic name is what the member reads in Android's settings
+              // instead of the SDK's generic "Miscellaneous" channel.
+              channel_id: "khatwa_activity",
+              default_sound: true,
+              default_vibrate_timings: true,
+              notification_priority: "PRIORITY_HIGH",
+            },
+          },
         },
       }),
     },

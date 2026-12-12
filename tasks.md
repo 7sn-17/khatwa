@@ -2032,6 +2032,40 @@ button, switch tabs, and open a member's profile from a group.
 
 ---
 
+## Notification delivery: the phone, not just the bell (2026-12-12)
+
+The owner's report: a friend bid, the phone stayed quiet, and the news was only
+in the bell (plus a white card). Traced to the queue and the presentation, not
+to Firebase:
+
+- [x] **A bid/join waited for the quarter-hour dispatcher.** Those rows are one
+  bulk `insert … select` (`place_bid`, the join path), and no caller poked the
+  sender — observed live: queued 17:21, sent 17:23 by an unrelated nudge's poke.
+  A statement-level trigger on `notifications_log` now pokes once per
+  transaction (coalesced with a transaction-local setting, fail-soft), so every
+  kind — present and future — leaves at once. Verified live: a join row with no
+  explicit poke was pushed in **1 s**.
+- [x] **Every bid was pushed; the rule is the first three.** `push_allowed`
+  pushed every bid in a group of ≤10. It now returns `p_ordinal < 3` at every
+  group size; from the fourth bid the row is inbox-only (`push_enabled =
+  false`).
+- [x] **The phone's channel was the SDK's generic one.** `send-notifications`
+  now sends `channel_id = khatwa_activity`, and the app creates that channel at
+  startup («أخبار المجموعة», high importance), so a push is a heads-up carrying
+  the app's own name instead of "Miscellaneous".
+- [x] **A live message was a bare snackbar.** While the app is open the system
+  shows nothing, so the message is now the app's own banner — the inbox's icon,
+  the server's words, and «عرض» to open the group's wird — instead of a line of
+  grey text that is easy to miss.
+- [x] **The in-app card.** The white announcement popup is now the app's emerald
+  hero surface (gold seal, cream text, gold button), so a broadcast reads as the
+  app speaking rather than a system dialog.
+
+Deployed: migration `notification_delivery_and_bid_push`, `send-notifications`
+**v16**. The client half ships in the same OTA patch as the interaction fixes.
+
+---
+
 ## Key files
 
 | File | What it is |

@@ -119,14 +119,21 @@ class _AnnouncementCard extends StatelessWidget {
     return Center(
       child: Container(
         margin: const EdgeInsets.symmetric(horizontal: 26),
-        padding: const EdgeInsets.fromLTRB(22, 24, 22, 18),
+        padding: const EdgeInsets.fromLTRB(22, 26, 22, 18),
         decoration: BoxDecoration(
-          color: t.card,
+          // The app's own hero surface, in both modes: an announcement is the
+          // app talking, so it wears the brand's emerald rather than a plain
+          // white card that reads like a system dialog.
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: <Color>[t.hero, KhatwaColors.heroDeep],
+          ),
           borderRadius: BorderRadius.circular(26),
-          border: Border.all(color: t.line),
+          border: Border.all(color: t.gold.withValues(alpha: 0.7)),
           boxShadow: const <BoxShadow>[
             BoxShadow(
-              color: Color(0x4D05140F),
+              color: Color(0x6605140F),
               blurRadius: 60,
               offset: Offset(0, 26),
             ),
@@ -138,44 +145,49 @@ class _AnnouncementCard extends StatelessWidget {
           children: <Widget>[
             Center(
               child: Container(
-                width: 46,
-                height: 46,
+                width: 52,
+                height: 52,
                 decoration: BoxDecoration(
-                  color: t.goldSoft,
+                  color: Colors.white.withValues(alpha: 0.10),
                   shape: BoxShape.circle,
+                  border: Border.all(color: t.gold.withValues(alpha: 0.55)),
                 ),
-                child: Icon(LucideIcons.bell, size: 21, color: t.goldText),
+                child: Icon(LucideIcons.bell, size: 23, color: t.gold),
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 16),
             Text(
               title,
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontFamily: AppTheme.fontFamily,
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-                color: t.ink,
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                height: 1.6,
+                color: KhatwaColors.darkInk,
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
             Text(
               body,
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontFamily: AppTheme.fontFamily,
                 fontSize: 13,
-                height: 1.9,
-                color: t.muted,
+                height: 1.95,
+                color: KhatwaColors.darkInk.withValues(alpha: 0.78),
               ),
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 20),
             SizedBox(
               height: 48,
-              child: TextButton(
+              child: ElevatedButton(
                 onPressed: onClose,
-                style: TextButton.styleFrom(
-                  backgroundColor: t.soft,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: t.gold,
+                  foregroundColor: const Color(0xFF1B1405),
+                  elevation: 0,
+                  shadowColor: Colors.transparent,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(KhatwaRadii.button.r),
                   ),
@@ -185,8 +197,8 @@ class _AnnouncementCard extends StatelessWidget {
                   style: TextStyle(
                     fontFamily: AppTheme.fontFamily,
                     fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: t.pri,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF1B1405),
                   ),
                 ),
               ),

@@ -577,12 +577,29 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
 - **The push tiers are a function of the group's size, and they live in one
   place** (`push_tier` on the server, `kRealtimeMaxMembers` in the app — both 30
   for Realtime, 10 and 30 for pushes). «صديقك أنهى» is pushed to the day's first
-  three finishers in a group of 1–30 and to nobody at 31+; a bid is pushed to
-  everyone in a group of 1–10, to the day's first three bids above that, and to
-  nobody from the fourth bid on; a group above 30 members carries no Realtime
+  three finishers in a group of 1–30 and to nobody at 31+; a bid is pushed for
+  the day's **first three bids at every group size** (owner's rule,
+  2026-12-12) and only into the inbox from the fourth on; a group above 30
+  members carries no Realtime
   stream at all (the ranking and the day view refresh by hand). Kinds a member
   must not miss — a nudge, a warning, an announcement, a join/report, a khatmah
   finishing, an app broadcast — are never tiered: they always push.
+- **Every queued notification leaves at once, whoever wrote it.** A
+  statement-level trigger on `notifications_log` (`notify_after_insert`) pokes
+  the sender **once per transaction** — everything the transaction wrote is
+  visible after the commit, so a bulk `insert … select` costs one HTTP call, not
+  one per member — and a poke that cannot be made never rolls the row back.
+  Before it, `place_bid`, the join and the kick/ban paths queued rows and forgot
+  to poke, so a bid reached the phones two to fifteen minutes late (or waited
+  for an unrelated nudge to flush it). A statement-level trigger is the rule:
+  never add a per-row one, and never rely on a caller remembering `poke_notifier`.
+- **The phone side has one channel and one live surface.** `send-notifications`
+  addresses Android's `khatwa_activity` channel — created at startup by
+  `ensureActivityChannel` («أخبار المجموعة», high importance) — so a push is a
+  heads-up carrying the app's own name in Android's settings instead of the
+  SDK's "Miscellaneous". While the app is open the system shows nothing, so the
+  same news is shown as the app's own banner (`KhatwaToast` with the inbox's
+  icon and «عرض»), never a bare snackbar.
 - **Group size is 10 by default and 300 at the ceiling.** A group admin
   self-serves 2–10 members (`update_group`); anything above 10 is an app-admin
   decision through a `member_limit_request` **with a written reason**

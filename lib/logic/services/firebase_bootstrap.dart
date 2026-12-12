@@ -2,6 +2,7 @@ import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:khatwa/firebase_options.dart';
+import 'package:khatwa/logic/services/push_channel.dart';
 
 /// Initializes Firebase for notifications, analytics and crash reporting only
 /// (PRD §4). Never add Firestore or Firebase Auth here.
@@ -28,6 +29,11 @@ class FirebaseBootstrap {
     await Firebase.initializeApp(options: options);
     await FirebaseAnalytics.instance.setAnalyticsCollectionEnabled(true);
     await FirebaseCrashlytics.instance.setCrashlyticsCollectionEnabled(true);
+
+    // The channel a pushed message lands in — named, high-importance and
+    // created before the first message can arrive, so Android never falls back
+    // to the SDK's generic "Miscellaneous" channel.
+    await ensureActivityChannel();
 
     // The notification permission is deliberately **not** requested here: a
     // system dialog with no explanation is how a permission is refused. The

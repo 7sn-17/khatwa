@@ -111,6 +111,35 @@ on purpose.
    `client_ip`, and the capture runs in its own block so a failure in the ban
    bookkeeping can never cost a device its registration again.
 
+## When it reaches the phone, and when it only reaches the bell
+
+- **Immediately.** An `after insert … for each statement` trigger on
+  `notifications_log` (`notify_after_insert`) pokes the sender once per
+  transaction, coalesced with the transaction-local `khatwa.notification_poked`
+  setting. A bulk `insert … select` — a bid to the whole group, a join — is one
+  statement, so it costs one HTTP call, not one per member; and a poke that
+  cannot be made is swallowed, because the dispatcher is the safety net and the
+  row must never be rolled back. Before it, `place_bid` and the join paths
+  queued their rows and forgot to poke, so a bid reached the phones 2–15
+  minutes late (observed on 2026-12-12: queued 17:21, sent 17:23 by an
+  unrelated nudge's poke).
+- **The bid rule (owner, 2026-12-12).** A bid is pushed for the day's **first
+  three** at **every** group size, then only into the inbox — `push_allowed`
+  returns `p_ordinal < 3` for `friend_bid`. A finished wird keeps its tiered
+  rule (the first three in a group of up to 30, nobody at 31+). Everything else
+  — nudge, join, decision, warning, announcement, khatmah, app broadcast — is
+  never tiered.
+- **A real channel.** `send-notifications` sets
+  `android.notification.channel_id = khatwa_activity`, and
+  `ensureActivityChannel()` creates it at startup («أخبار المجموعة», high
+  importance), so a push is a heads-up with the app's name in Android's settings
+  instead of the SDK's generic "Miscellaneous". Changing one side without the
+  other silently falls back to that generic channel.
+- **While the app is open** the system shows nothing, so the message is shown as
+  the app's own banner (`KhatwaToast`, using the same icon the bell will show,
+  with «عرض» to open that group's wird) — not a bare `SnackBar`, which is how a
+  live bid used to pass unnoticed.
+
 ## Verified
 
 - **SQL, live, self-cleaning**: four new suites, **49 checks** —
