@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -32,6 +33,12 @@ class CropGeometry {
     this.quarterTurns = 0,
   });
 
+  /// The starting geometry: the picture covers the window, centred.
+  factory CropGeometry.initial(Size image, double viewport) => CropGeometry(
+    scale: minScale(image, viewport),
+    centre: Offset(viewport / 2, viewport / 2),
+  ).clamped(image, viewport);
+
   /// Viewport pixels per source pixel.
   final double scale;
 
@@ -50,12 +57,6 @@ class CropGeometry {
 
   /// How far in the member may zoom (8× the cover scale).
   static const double maxZoom = 8;
-
-  /// The starting geometry: the picture covers the window, centred.
-  static CropGeometry initial(Size image, double viewport) => CropGeometry(
-    scale: minScale(image, viewport),
-    centre: Offset(viewport / 2, viewport / 2),
-  ).clamped(image, viewport);
 
   /// The same geometry rotated by [turns] quarter turns.
   CropGeometry turned(int turns) => CropGeometry(
@@ -77,7 +78,7 @@ class CropGeometry {
     double viewport,
   ) {
     final min = minScale(image, viewport);
-    final next = (scale * factor).clamp(min, min * maxZoom).toDouble();
+    final next = (scale * factor).clamp(min, min * maxZoom);
     final k = next / scale;
     final moved = focal + (centre - startFocal) * k;
     return CropGeometry(
@@ -91,7 +92,7 @@ class CropGeometry {
   /// captured, and the zoom stays inside its range.
   CropGeometry clamped(Size image, double viewport) {
     final min = minScale(image, viewport);
-    final zoom = scale.clamp(min, min * maxZoom).toDouble();
+    final zoom = scale.clamp(min, min * maxZoom);
     final odd = quarterTurns.isOdd;
     final halfWidth = (odd ? image.height : image.width) * zoom / 2;
     final halfHeight = (odd ? image.width : image.height) * zoom / 2;
@@ -131,16 +132,16 @@ class CropGeometry {
     final xs = corners.map((point) => point.dx);
     final ys = corners.map((point) => point.dy);
     return Rect.fromLTRB(
-      xs.reduce(math.min).clamp(0.0, image.width).toDouble(),
-      ys.reduce(math.min).clamp(0.0, image.height).toDouble(),
-      xs.reduce(math.max).clamp(0.0, image.width).toDouble(),
-      ys.reduce(math.max).clamp(0.0, image.height).toDouble(),
+      xs.reduce(math.min).clamp(0.0, image.width),
+      ys.reduce(math.min).clamp(0.0, image.height),
+      xs.reduce(math.max).clamp(0.0, image.width),
+      ys.reduce(math.max).clamp(0.0, image.height),
     );
   }
 
   static double _clampAxis(double value, double half, double viewport) {
     if (half <= viewport / 2) return viewport / 2;
-    return value.clamp(viewport - half, half).toDouble();
+    return value.clamp(viewport - half, half);
   }
 
   @override
@@ -202,7 +203,7 @@ class _ImageCropperScreenState extends State<_ImageCropperScreen> {
   @override
   void initState() {
     super.initState();
-    _decode();
+    unawaited(_decode());
   }
 
   @override
@@ -287,15 +288,15 @@ class _ImageCropperScreenState extends State<_ImageCropperScreen> {
         .sourceRect(_imageSize, side);
     if (source.width <= 0 || source.height <= 0) return null;
     final recorder = ui.PictureRecorder();
-    final canvas = ui.Canvas(recorder)
-      ..drawImageRect(
-        image,
-        source,
-        const ui.Rect.fromLTWH(0, 0, _outputSide, _outputSide),
-        ui.Paint()
-          ..filterQuality = ui.FilterQuality.high
-          ..isAntiAlias = true,
-      );
+    final canvas = ui.Canvas(recorder);
+    canvas.drawImageRect(
+      image,
+      source,
+      const ui.Rect.fromLTWH(0, 0, _outputSide, _outputSide),
+      ui.Paint()
+        ..filterQuality = ui.FilterQuality.high
+        ..isAntiAlias = true,
+    );
     final picture = recorder.endRecording();
     final cropped = await picture.toImage(
       _outputSide.toInt(),
@@ -367,7 +368,7 @@ class _ImageCropperScreenState extends State<_ImageCropperScreen> {
     }
     final image = _image;
     if (image == null) {
-      return Center(child: KhatwaSpinner(color: Colors.white, size: 24));
+      return const Center(child: KhatwaSpinner(color: Colors.white, size: 24));
     }
     return LayoutBuilder(
       builder: (context, constraints) {

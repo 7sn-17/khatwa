@@ -2049,6 +2049,10 @@ All five were traced to a specific line, not adjusted by eye.
 - [x] **The ranking tab opens on «الترتيب العام».** The scope started on the
   member's group; it now starts app-wide (the board that exists even with no
   group), and the group roster is only read when a group board is shown.
+- [x] **The bottom bar's third tab reads «مجموعات».** It shared the string
+  Today's own groups section uses («مجموعاتي»), so the tab and the section looked
+  like the same place; the tab now has its own label (`groupsTitle`) while the
+  section keeps `myGroups`.
 
 Verification: `dart format` + `./tool/preflight.sh` clean; CI is the build
 verifier (no Flutter SDK here). The device pass needs the four gestures —

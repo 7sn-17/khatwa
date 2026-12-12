@@ -304,6 +304,11 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
   `assets/fonts/ibm_plex_sans_arabic/` — never fetched at runtime (the app is
   offline-first). Amiri is for surah names / headings only: a mushaf page is a
   printed image, drawn with no font at all.
+- **The bottom bar's third destination is «مجموعات», not «مجموعاتي».** The two
+  used to share one string, so the tab and Today's own groups section read as the
+  same thing. The tab now takes `l10n.groupsTitle` and the section keeps
+  `l10n.myGroups` — a label is not a heading (owner, 2026-12-12). The tab's own
+  screen still titles itself «المجموعات».
 - **Icons:** Lucide everywhere except the **bottom bar**, which draws Hugeicons
   stroke-rounded glyphs (`HugeIcons.strokeRoundedHome01/Quran01/UserGroup/
   Trophy` in `navigation_and_feedback.dart`). The single Lucide font is

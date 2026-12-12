@@ -491,7 +491,7 @@ class _AppShellState extends ConsumerState<AppShell>
                 labels: <String>[
                   l10n.today,
                   l10n.mushaf,
-                  l10n.myGroups,
+                  l10n.groupsTitle,
                   l10n.ranking,
                 ],
               ),
