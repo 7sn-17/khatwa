@@ -401,10 +401,12 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
   real drag hands the pages over (`ScrollStartNotification.dragDetails`), and
   only the pager's own notifications count (`depth == 0`), so a list inside a
   tab — vertical today, horizontal if one ever appears — can never move the bar.
-  And **only a finger changes the selected tab**: `goTo` slides *through* the
-  tabs in between, so its in-between pages are not reported — the shell has
-  already moved its own index to the tab it aimed at, and the circle must not be
-  pulled back on the way.
+  And **a move the shell started is not reported back to it**:
+  `KhatwaTabController.goTo` slides *through* the tabs in between while the
+  shell has already moved its own index to the tab it aimed at, so those
+  in-between pages are not news and the circle must not be pulled back on the
+  way. The check is `shellDriving` — not "did a finger do this" — because an
+  accessibility scroll moves the pages too, and that one *is* news.
   RTL is left to the ambient `Directionality` (never pinned LTR, and never
   `reverse`): tab 0 sits at the right, exactly where the bar mirrors it, so a
   left swipe lands on the tab whose icon is on the right.

@@ -134,32 +134,39 @@ void main() {
         _host(controller: controller, onChanged: settled.add),
       );
 
-      await tester.drag(find.byType(PageView), const Offset(600, 0));
+      // Hold the finger part-way and look while it still owns the pages: tab 0
+      // has moved *right* with the finger and tab 1 is arriving from the left.
+      // (Asserted mid-drag on purpose — at rest the tab that left is culled by
+      // the viewport, and a finder cannot see a page that is not painted.)
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byType(PageView)),
+      );
+      await gesture.moveBy(const Offset(300, 0));
+      await tester.pump();
+      // (Tolerances, not exact pixels: the gesture's touch slop is spent before
+      // the scroll starts, and how much of it counts is Flutter's business. The
+      // point is the direction: tab 0 moved right, tab 1 sits to its left.)
+      expect(
+        tester.getCenter(find.byKey(const ValueKey('page-today'))).dx,
+        closeTo(700, 30),
+      );
+      expect(
+        tester.getCenter(find.byKey(const ValueKey('page-mushaf'))).dx,
+        closeTo(-100, 30),
+      );
+      // And the bar is being told where the finger is, which is how its circle
+      // rides along instead of springing on its own.
+      expect(controller.fingerPage.value, closeTo(0.375, 0.05));
+
+      await gesture.moveBy(const Offset(300, 0));
+      await gesture.up();
       await tester.pumpAndSettle();
 
       // Tab 1, which the bar draws to the left of tab 0.
       expect(settled, <int>[1]);
       expect(controller.pageController.page, 1);
-      // And the geometry says the same thing: tab 0 left the screen through the
-      // right edge, so tab 1 arrived from the left — the content followed the
-      // finger. (The culled page is offstage to the finder, not gone: the pager
-      // builds its neighbour on purpose, so it is still laid out.)
-      expect(
-        tester
-            .getCenter(
-              find.byKey(const ValueKey('page-today'), skipOffstage: false),
-            )
-            .dx,
-        1200,
-      );
-      expect(
-        tester
-            .getCenter(
-              find.byKey(const ValueKey('page-mushaf'), skipOffstage: false),
-            )
-            .dx,
-        400,
-      );
+      // The finger is gone, so the bar is back on its own spring.
+      expect(controller.fingerPage.value, isNull);
     },
   );
 

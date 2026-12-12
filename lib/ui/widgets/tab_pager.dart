@@ -39,12 +39,18 @@ class KhatwaTabController {
   /// The pages' controller. Nothing outside this file builds a `PageView`.
   final PageController pageController;
 
-  /// Where a finger has dragged the pages, as a fraction (1.4 = 40 % of the
-  /// way from tab 1 to tab 2); `null` whenever no finger owns them (idle,
-  /// or the shell animated to a tab itself). The bottom bar follows this
-  /// directly while it is set, and springs onto the settled tab when it
-  /// clears.
+  /// The pager's page as a fraction (e.g. 1.4 between tabs 1 and 2) while a
+  /// finger is dragging it; `null` otherwise (a tap, an idle bar).
   final ValueNotifier<double?> fingerPage = ValueNotifier<double?>(null);
+
+  /// True while [goTo] is animating the pages.
+  ///
+  /// The pager asks this before reporting a settled tab: a shell-driven move
+  /// slides *through* the tabs in between, and the shell has already moved its
+  /// own idea of the index to the one it aimed at, so those in-between pages
+  /// are not news. A finger, or an accessibility scroll, is.
+  bool get shellDriving => _driving > 0;
+  int _driving = 0;
 
   /// Moves to [index] the way a tap on the bar does: the pages slide, the bar's
   /// circle springs, and both arrive together.
@@ -54,11 +60,10 @@ class KhatwaTabController {
       // controller's `initialPage` already decides what is shown.
       return Future<void>.value();
     }
-    return pageController.animateToPage(
-      index,
-      duration: duration,
-      curve: Curves.easeOutCubic,
-    );
+    _driving++;
+    return pageController
+        .animateToPage(index, duration: duration, curve: Curves.easeOutCubic)
+        .whenComplete(() => _driving--);
   }
 
   /// Releases the controller and the notifier.
@@ -169,13 +174,14 @@ class _KhatwaTabPagerState extends State<KhatwaTabPager> {
 
   /// A swipe — or the fling after it — settled on another tab.
   ///
-  /// Only a **finger** changes the member's tab. A shell-driven animation
-  /// ([KhatwaTabController.goTo], a bar tap, a tapped notification asking for
-  /// Today) slides *through* the tabs in between, and the shell has already
-  /// moved its own idea of the index to the one it aimed at; reporting the
-  /// in-between ones would yank the bar's circle back and forth on the way.
+  /// Only a move the shell did **not** start is news:
+  /// [KhatwaTabController.goTo] slides *through* the tabs in between and the
+  /// shell has already moved its own idea of the index to the one it aimed at,
+  /// so reporting those would yank the bar's circle back and forth on the way.
+  /// A finger — or an accessibility scroll, which is why this is not keyed on
+  /// the finger — is reported.
   void _onPageChanged(int index) {
-    if (!_fingerOwnsPages) return;
+    if (widget.controller.shellDriving) return;
     widget.onPageChanged(index);
   }
 
