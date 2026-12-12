@@ -514,7 +514,19 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
     final l10n = AppLocalizations.of(context);
     setState(() => _finishingBid = true);
     try {
-      await ref.read(pointsRepositoryProvider).completeMazayada(assignmentId);
+      final confirmed = await ref
+          .read(pointsRepositoryProvider)
+          .completeMazayada(assignmentId);
+      if (confirmed == 0) {
+        // Nothing was open after all (a stale read): refresh, claim nothing.
+        KhatwaInvalidation.afterPoints(
+          ref.invalidate,
+          groupId: widget.group.id,
+        );
+        if (!mounted) return;
+        setState(() => _finishingBid = false);
+        return;
+      }
     } on PointsException catch (error) {
       if (!mounted) return;
       setState(() => _finishingBid = false);

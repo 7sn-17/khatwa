@@ -349,7 +349,17 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
     final group = today.group;
     setState(() => _finishingBid = true);
     try {
-      await ref.read(pointsRepositoryProvider).completeMazayada(assignmentId);
+      final confirmed = await ref
+          .read(pointsRepositoryProvider)
+          .completeMazayada(assignmentId);
+      if (confirmed == 0) {
+        // Nothing was open after all (a stale read): refresh, and claim
+        // nothing. The card's own state follows the fresh numbers.
+        KhatwaInvalidation.afterPoints(ref.invalidate, groupId: groupId);
+        if (!mounted) return;
+        setState(() => _finishingBid = false);
+        return;
+      }
     } on PointsException catch (error) {
       if (!mounted) return;
       setState(() => _finishingBid = false);
