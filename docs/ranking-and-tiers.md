@@ -52,6 +52,15 @@ Three separate sorts, all precomputed:
 a place it did not receive. The place is the true global place even for one page:
 the window function runs before `LIMIT`.
 
+`global_totals` is **live, not nightly.** It used to be reconciled only by the
+`khatwa_global_totals` cron at 00:25 Damascus, so points earned during the day did
+not reach النقاط الكلية until midnight — after the launch wipe the tab showed
+**nobody** while the groups showed points (reported 2026-12-12). The row is now
+maintained where the numbers change: an `after` trigger on `global_points_days`
+(a member's day across every group) and on `khatmah_members` re-sums just that
+member (`refresh_global_total_for`) after each insert, update or delete. The
+nightly job stays as the reconciler for everything else.
+
 Tapping a row opens a read-only profile: the numbers the board already showed,
 plus the member's khatmah count. The **«شجّعه» button is drawn only inside a group
 the caller belongs to**; on the app-wide board it is not drawn at all, because a

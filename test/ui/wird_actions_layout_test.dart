@@ -1,3 +1,7 @@
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show GlobalCupertinoLocalizations;
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/ui/models/ui_models.dart';
@@ -35,7 +39,6 @@ TodayWirdView _bidPendingView() => const TodayWirdView(
   notFinished: <UiMember>[],
   bidders: <UiBidder>[],
   bidPages: 3,
-  bidAwarded: 0,
 );
 
 Widget _harness(
