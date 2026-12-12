@@ -33,6 +33,7 @@ declare
   a_c uuid;
   a_d uuid;
   bid_c public.bids;
+  bid_next public.bids;
   ledger public.points_ledger;
   run public.group_day_results;
   res integer;
@@ -233,21 +234,31 @@ begin
   values ('3.4 the pointer advanced to the bid end (5), so tomorrow is 6',
           ptr = 5, 'pointer=' || ptr);
 
-  -- A bid that already counts is a fact: editing it would rewrite what was read.
-  -- (Caught a real loophole: read 5, complete, re-bid 15, complete again.)
+  -- A session that already counts is a fact, and stays one: a new bid opens the
+  -- *next* session instead of rewriting what was read (owner, 2026-12-13). The
+  -- day's points do not move — the new session has not been read yet.
   perform set_config('request.jwt.claims',
                      json_build_object('sub', uc)::text, true);
   execute 'set local role authenticated';
   raised := null;
   begin
-    perform public.place_bid(a_c, 10);
+    bid_next := public.place_bid(a_c, 10);
   exception when others then
     raised := sqlerrm;
   end;
   execute 'reset role';
+  select count(*) into x from public.bids where assignment_id = a_c;
+  select extra_pages, status into y, st from public.bids where id = bid_c.id;
+  select total_points into z from public.points_ledger
+    where group_id = g and user_id = uc and day = today and source = 'daily';
   insert into t_check (name, ok, detail)
-  values ('3.5 a completed bid cannot be re-bid (undo the wird first)',
-          raised = 'bid_already_completed', coalesce(raised, 'allowed'));
+  values ('3.5 a completed session is never rewritten; the new bid opens the next one',
+          raised is null and x = 2 and y = 3 and st = 'completed'
+            and bid_next.bid_start_page = 6 and bid_next.bid_end_page = 15
+            and z = 21,
+          format('error=%s rows=%s held=%s new=%s–%s pts=%s',
+                 coalesce(raised, 'none'), x, y,
+                 bid_next.bid_start_page, bid_next.bid_end_page, z));
 
   -- ===== 4. Ranking uses the period only (§11.2) ======================
   perform set_config('request.jwt.claims',
@@ -284,16 +295,20 @@ begin
   insert into t_check (name, ok, detail)
   values ('5.2 undo removes the day''s points row', x = 0, 'rows=' || x);
 
-  -- …and the bid is editable again, which is the honest way to change a bid
-  -- that had already counted.
+  -- …and the open session is editable again, which is the honest way to change a
+  -- bid that had already counted.
   perform set_config('request.jwt.claims',
                      json_build_object('sub', uc)::text, true);
   execute 'set local role authenticated';
   perform public.place_bid(a_c, 4);
   execute 'reset role';
-  select extra_pages into x from public.bids where assignment_id = a_c;
+  select extra_pages into x from public.bids
+    where assignment_id = a_c and status = 'active'
+    order by created_at desc
+    limit 1;
   insert into t_check (name, ok, detail)
-  values ('5.3 after undo, the bid takes a new number', x = 4, 'extra=' || x);
+  values ('5.3 after undo, the open session takes a new number', x = 4,
+          'extra=' || x);
 
   -- ===== 6. Freeze: 100 points, once a month, stands the streak still ===
   -- D earns 100 on a previous day (so today's recalc cannot touch it).
