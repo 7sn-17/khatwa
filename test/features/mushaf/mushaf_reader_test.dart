@@ -169,6 +169,35 @@ void main() {
     await settleOverlay(tester);
   });
 
+  testWidgets('the overlay stays while the scrubber is being held', (
+    tester,
+  ) async {
+    await tester.pumpWidget(reader());
+    await tester.pump();
+
+    final slider = find.byType(Slider);
+    expect(slider, findsOneWidget);
+
+    // Hold the scrubber: the four-second auto-hide must not run while a finger
+    // is on it, however long the drag lasts.
+    final gesture = await tester.startGesture(tester.getCenter(slider));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 3));
+    await gesture.moveBy(const Offset(36, 0));
+    await tester.pump(const Duration(seconds: 3));
+    expect(
+      find.byType(Slider),
+      findsOneWidget,
+      reason: 'the bar vanished under a finger that was still dragging it',
+    );
+
+    // Released: the idle timer starts again and the chrome hides on its own.
+    await gesture.up();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 5));
+    expect(find.byType(Slider), findsNothing);
+  });
+
   testWidgets('the reader adds nothing on the page and follows the app mode', (
     tester,
   ) async {

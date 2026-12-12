@@ -229,8 +229,8 @@ class _AppShellState extends ConsumerState<AppShell>
   /// How long the new tab's screen takes to arrive after a tap.
   ///
   /// Matched to the bottom bar's spring: with `_stiffness = 175` and its
-  /// 0.96-damped spring the circle settles in roughly a third of a second for
-  /// a one-tab move (a longer move takes proportionally longer). 340 ms puts
+  /// 0.96-damped spring the circle is visually on the new tab after roughly a
+  /// third of a second (a longer move takes proportionally longer). 340 ms puts
   /// the screen's arrival on the same beat, so the content no longer snaps in
   /// while the indicator is still travelling — the two read as one gesture.
   static const Duration _tabArrival = Duration(milliseconds: 340);

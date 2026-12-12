@@ -370,9 +370,10 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
 - **Panel transitions move the screen and the bar as one gesture.** A tab tap
   both moves the bar's indicator and fades/rises the new screen in over
   **340 ms** (`_AppShellState._tabArrival`), matched to the bar's spring
-  (stiffness 175, 0.96 damping → it settles in about a third of a second for a
-  one-tab move). The content used to swap instantly, so it "arrived" while the
-  circle was still travelling. The fade rests at 1.0, which opens no layer.
+  (stiffness 175, 0.96 damping → the circle is visually on the new tab in about
+  a third of a second). The content used to swap instantly, so it "arrived"
+  while the circle was still travelling. The fade rests at 1.0, which opens no
+  layer.
 - **A shared image proves itself before it leaves the phone.** Every export
   waits for a painted frame, checks the result (the exact size, and a complete
   PNG with its `IEND` chunk) and retries smaller if the GPU clamped it; the
