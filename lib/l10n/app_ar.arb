@@ -122,6 +122,12 @@
   "readingSection": "القراءة",
   "scrollDirection": "اتجاه التمرير",
   "scrollDirectionSub": "كيف تنتقل إلى الصفحة التالية.",
+  "readerMore": "المزيد",
+  "readerQuickSettings": "إعدادات القراءة",
+  "readerSharePage": "مشاركة الصفحة كصورة",
+  "readerShareNotReady": "الصفحة لم تُحفظ على جهازك بعد.",
+  "readerShareFailed": "تعذّرت مشاركة الصفحة.",
+  "readerResetZoom": "إعادة الصفحة إلى حجمها",
   "scrollDown": "تمرير إلى الأسفل",
   "scrollDownHint": "اسحب لأعلى لتنتقل إلى الصفحة التالية.",
   "scrollRight": "تمرير إلى اليمين",
@@ -313,7 +319,7 @@
   "bookmarkRemoved": "أُزيلت العلامة",
   "bookmarksEmpty": "لا صفحات محفوظة بعد. افتح صفحة واحفظها من شريط القارئ.",
   "mushafBookmarksTab": "العلامات",
-  "mushafDownloaded": "تم تحميل {pages} من {total}",
+  "mushafDownloaded": "تم تحميل صور المصحف {pages} من {total}",
   "@mushafDownloaded": {
     "placeholders": {
       "pages": {
@@ -2481,6 +2487,20 @@
   "adminDashUnbanConfirm": "نعم، ألغِ الحظر",
   "adminDashUnbannedToast": "رُفع الحظر",
   "adminDashAppAdminBadge": "مشرف التطبيق",
+  "adminDashDeleteUser": "حذف الحساب",
+  "adminDashDeleteUserTitle": "حذف حساب {name}؟",
+  "@adminDashDeleteUserTitle": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminDashDeleteUserBody": "سيُحذف الحساب وبياناته نهائيًا، وتُسلَّم مجموعاته إلى أقدم عضو فيها. لا يمكن التراجع عن هذا الإجراء.",
+  "adminDashDeleteUserConfirm": "نعم، احذف الحساب",
+  "adminDashDeleteUserDone": "حُذف الحساب",
+  "adminDashCannotDeleteSelf": "لا يمكنك أن تحذف حسابك من هنا؛ استخدم «حذف الحساب» في الإعدادات.",
+  "adminDashCannotDeleteAppAdmin": "لا يمكنك حذف حساب مشرف تطبيق آخر.",
   "adminDashViewProfile": "عرض الملف",
   "adminDashSendWarning": "إرسال تحذير",
   "adminDashProfileTitle": "ملف {name}",

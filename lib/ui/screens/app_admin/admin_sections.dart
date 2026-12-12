@@ -50,6 +50,8 @@ String adminErrorText(AppLocalizations l10n, GroupError error) =>
       GroupError.cannotWarnSelf => l10n.adminDashWarnSelf,
       GroupError.cannotWarnAppAdmin => l10n.adminDashWarnAppAdmin,
       GroupError.offline => l10n.errorOffline,
+      GroupError.cannotDeleteSelf => l10n.adminDashCannotDeleteSelf,
+      GroupError.cannotDeleteAppAdmin => l10n.adminDashCannotDeleteAppAdmin,
       GroupError.reasonRequired => l10n.appAdminErrorReason,
       GroupError.requestNotPending => l10n.adminDashDecidedStale,
       GroupError.requestNotFound => l10n.appAdminErrorNotFound,
@@ -1076,6 +1078,56 @@ class _AdminUsersSectionState extends ConsumerState<AdminUsersSection> {
     );
   }
 
+  /// Deletes this account for good, after the strongest confirmation the panel
+  /// has.
+  ///
+  /// The card goes quiet while the server answers — data first, then the auth
+  /// user, both behind the app-admin guard — and the row is dropped from the
+  /// list on success. Nothing is claimed before the server has answered.
+  Future<void> _deleteAccount(AdminUserRow user) async {
+    final l10n = AppLocalizations.of(context);
+    final confirmed = await showKhatwaConfirm(
+      context,
+      icon: LucideIcons.trash2,
+      title: l10n.adminDashDeleteUserTitle(user.displayName),
+      message: l10n.adminDashDeleteUserBody,
+      confirmLabel: l10n.adminDashDeleteUserConfirm,
+      cancelLabel: MaterialLocalizations.of(context).cancelButtonLabel,
+      danger: true,
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _busyId = user.id);
+    try {
+      await ref.read(appAdminRepositoryProvider).deleteUser(user.id);
+    } on GroupException catch (error) {
+      if (!mounted) return;
+      setState(() => _busyId = null);
+      KhatwaToast.show(
+        context,
+        title: adminErrorText(l10n, error.error),
+        type: ToastType.error,
+      );
+      return;
+    } on Object {
+      if (!mounted) return;
+      setState(() => _busyId = null);
+      KhatwaToast.show(
+        context,
+        title: l10n.errorGeneric,
+        type: ToastType.error,
+      );
+      return;
+    }
+    if (!mounted) return;
+    ref.read(appAdminUsersProvider.notifier).markDeleted(user.id);
+    setState(() => _busyId = null);
+    KhatwaToast.show(
+      context,
+      title: l10n.adminDashDeleteUserDone,
+      type: ToastType.success,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -1144,6 +1196,7 @@ class _AdminUsersSectionState extends ConsumerState<AdminUsersSection> {
                       isMe: user.id == myId,
                       busy: _busyId == user.id,
                       onToggleBan: () => _toggleBan(user),
+                      onDelete: () => _deleteAccount(user),
                       onViewProfile: () => _viewProfile(user),
                       onWarn: user.id == myId || user.isAppAdmin
                           ? null
@@ -1179,6 +1232,7 @@ class _AdminUsersSectionState extends ConsumerState<AdminUsersSection> {
                     busy: _busyId == user.id,
                     compact: true,
                     onToggleBan: () => _toggleBan(user),
+                    onDelete: () => _deleteAccount(user),
                     onViewProfile: () => _viewProfile(user),
                     onWarn: user.id == myId || user.isAppAdmin
                         ? null
@@ -1200,6 +1254,7 @@ class _UserCard extends StatelessWidget {
     required this.isMe,
     required this.busy,
     required this.onToggleBan,
+    required this.onDelete,
     this.onViewProfile,
     this.onWarn,
     this.compact = false,
@@ -1209,6 +1264,10 @@ class _UserCard extends StatelessWidget {
   final bool isMe;
   final bool busy;
   final VoidCallback onToggleBan;
+
+  /// Deletes this account, permanently. Never offered for the caller or another
+  /// app admin: the server refuses both, so the control is not drawn either.
+  final VoidCallback onDelete;
 
   /// Opens the read-only profile of this user. Null never happens (every row
   /// can be viewed), but the parameter is optional so the card stays usable
@@ -1330,6 +1389,14 @@ class _UserCard extends StatelessWidget {
                     danger: !user.isBanned,
                     busy: busy,
                     onPressed: onToggleBan,
+                  ),
+                if (canToggle)
+                  AdminCardAction(
+                    label: l10n.adminDashDeleteUser,
+                    icon: LucideIcons.trash2,
+                    danger: true,
+                    busy: busy,
+                    onPressed: onDelete,
                   ),
               ],
             )

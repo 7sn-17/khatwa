@@ -222,6 +222,22 @@ class AppAdminUsers extends _$AppAdminUsers {
       current.copyWith(items: next),
     );
   }
+
+  /// Drops a user whose account was just deleted — no reload, no phantom row.
+  ///
+  /// The row is gone from the server, so re-reading the page would silently
+  /// shift everything up; removing it in place is what the admin just did.
+  void markDeleted(String userId) {
+    final current = state.value;
+    if (current == null) return;
+    final next = <AdminUserRow>[
+      for (final user in current.items)
+        if (user.id != userId) user,
+    ];
+    state = AsyncValue<AdminListState<AdminUserRow>>.data(
+      current.copyWith(items: next),
+    );
+  }
 }
 
 /// The member-limit queue with **every** state, read once and filtered on the

@@ -121,6 +121,47 @@ class AppAdminRepository {
     });
   }
 
+  /// Deletes one account, permanently.
+  ///
+  /// The data removal is the `admin_delete_account` RPC (its own `forbidden`
+  /// guard); the auth user is removed by the `delete-account` Edge Function,
+  /// which is the only holder of the service role. The function refuses a
+  /// non-admin, the admin themselves and another app admin, so this method
+  /// carries the answer rather than deciding anything.
+  Future<void> deleteUser(String userId) async {
+    try {
+      final response = await SupabaseService.client.functions.invoke(
+        'delete-account',
+        body: <String, Object?>{'user_id': userId},
+      );
+      final data = response.data;
+      if (data is Map && data['error'] != null) {
+        throw GroupException(_mapError('${data['error']}'));
+      }
+    } on GroupException {
+      rethrow;
+    } on Object catch (error) {
+      // A non-2xx answer carries the server's own code inside the exception,
+      // and a dropped connection carries none — both are read here, so this
+      // stays correct whatever the functions client throws.
+      throw GroupException(_mapTransportError(error));
+    }
+  }
+
+  /// The server's code inside a thrown functions error, or `offline` when the
+  /// device never reached the server at all.
+  static GroupError _mapTransportError(Object error) {
+    final text = error.toString();
+    final mapped = _mapError(text);
+    if (mapped != GroupError.unknown) return mapped;
+    if (text.contains('SocketException') ||
+        text.contains('TimeoutException') ||
+        text.contains('ClientException')) {
+      return GroupError.offline;
+    }
+    return GroupError.unknown;
+  }
+
   /// Sends one message to every existing user, on the chosen channel only.
   Future<void> broadcast({
     required AdminChannel channel,
@@ -194,6 +235,8 @@ class AppAdminRepository {
     ('cannot_ban_app_admin', GroupError.cannotBanAppAdmin),
     ('cannot_warn_self', GroupError.cannotWarnSelf),
     ('cannot_warn_app_admin', GroupError.cannotWarnAppAdmin),
+    ('cannot_delete_self', GroupError.cannotDeleteSelf),
+    ('cannot_delete_app_admin', GroupError.cannotDeleteAppAdmin),
     ('invalid_channel', GroupError.invalidChannel),
     ('title_required', GroupError.titleRequired),
     ('title_too_long', GroupError.textTooLong),

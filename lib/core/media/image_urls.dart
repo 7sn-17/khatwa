@@ -37,10 +37,22 @@ class ImageUrls {
         .toString();
   }
 
-  /// The single canonical avatar URL (square, face-aware, 240 px).
-  static String? avatar(String? url) =>
-      sized(url, width: avatarSize, height: avatarSize, face: true);
+  /// The single canonical **square** transform: the member avatar and the
+  /// group tile are both square, so both ask ImageKit for a square.
+  ///
+  /// This is the whole fix for the group picture that "looked zoomed in": the
+  /// tile used to request the wide `cover` crop (1200×600) and then let
+  /// `BoxFit.cover` squeeze that 2:1 image into a 1:1 box, which crops the
+  /// middle **half** of the photo a second time. Asking for a square makes the
+  /// tile behave exactly like the profile avatar — one crop, at the size the
+  /// screen draws.
+  static String? tile(String? url, {bool face = true}) =>
+      sized(url, width: avatarSize, height: avatarSize, face: face);
 
-  /// The canonical group-cover URL (wide, high quality).
-  static String? cover(String? url) => sized(url, width: 1200, height: 600);
+  /// The single canonical avatar URL (square, face-aware, 240 px).
+  ///
+  /// 240 px covers every tile the app draws (the largest is a 78 px avatar and
+  /// a 66 px group tile, so 3× is inside it), which is why one size serves
+  /// both.
+  static String? avatar(String? url) => tile(url);
 }

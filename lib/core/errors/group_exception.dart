@@ -90,6 +90,12 @@ enum GroupError {
   /// اتصال بالإنترنت» instead of blaming the server or the member.
   offline,
 
+  /// The app admin tried to delete their own account from the panel.
+  cannotDeleteSelf,
+
+  /// An app admin's account is never deleted from the panel.
+  cannotDeleteAppAdmin,
+
   /// The broadcast channel was neither in-app nor push.
   invalidChannel,
 

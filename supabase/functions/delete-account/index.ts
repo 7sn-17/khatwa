@@ -38,11 +38,38 @@ Deno.serve(async (req: Request) => {
   const { data: { user }, error: userError } = await caller.auth.getUser();
   if (userError || !user) return json({ error: "unauthorized" }, 401);
 
-  // 2. Transfer admin + delete profile/memberships as the user (RLS-safe RPC).
+  // 1b. The app admin may name a target. The body is optional, so an empty one
+  // (the self-delete path) is not an error.
+  const body = await req.json().catch(() => null) as { user_id?: unknown } | null;
+  const target = typeof body?.user_id === "string" ? body.user_id : null;
+  const deletingOther = target !== null && target !== user.id;
+
+  if (deletingOther) {
+    // 2a. The data removal, as the app admin: the RPC's own guard refuses
+    // anyone who is not one (`forbidden`), so this function never decides.
+    const { error: rpcError } = await caller.rpc("admin_delete_account", {
+      p_user: target,
+    });
+    if (rpcError) return json({ error: rpcError.message }, 403);
+
+    // 3a. The auth user (requires the service role, the only place that holds
+    // it). If this step fails the data is already gone, so say so honestly
+    // rather than claim success.
+    const admin = createClient(url, serviceKey, {
+      auth: { persistSession: false },
+    });
+    const { error: deleteError } = await admin.auth.admin.deleteUser(target);
+    if (deleteError) return json({ error: deleteError.message }, 500);
+
+    return json({ ok: true });
+  }
+
+  // 2b. The self path: transfer admin + delete profile/memberships as the user
+  // (RLS-safe RPC).
   const { error: rpcError } = await caller.rpc("delete_my_account");
   if (rpcError) return json({ error: rpcError.message }, 400);
 
-  // 3. Delete the auth user (requires the service role).
+  // 3b. Delete the auth user (requires the service role).
   const admin = createClient(url, serviceKey, {
     auth: { persistSession: false },
   });

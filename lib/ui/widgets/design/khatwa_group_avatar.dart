@@ -60,9 +60,11 @@ class KhatwaGroupAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    // The same ImageKit cover transform the rest of the app uses, so the photo
-    // is fetched once, cached on disk for a year and decoded at this size.
-    final photo = busy ? null : ImageUrls.cover(pictureUrl);
+    // Exactly what the member avatar asks for — one square, at 3× the drawn
+    // size — so a group picture and a profile photo are cropped and scaled the
+    // same way. (It used to ask for the wide cover transform and then crop it
+    // to a square here, which zoomed the photo to its middle half.)
+    final photo = busy ? null : ImageUrls.tile(pictureUrl);
     final radiusValue = BorderRadius.circular(radius);
     final tile = SizedBox(
       width: size,

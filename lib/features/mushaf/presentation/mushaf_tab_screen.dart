@@ -9,6 +9,7 @@ import 'package:khatwa/features/mushaf/data/mushaf_downloader.dart';
 import 'package:khatwa/features/mushaf/data/mushaf_metadata.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_names.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_night.dart';
+import 'package:khatwa/features/mushaf/presentation/mushaf_sheets.dart';
 import 'package:khatwa/features/mushaf/presentation/open_mushaf_reader.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/mushaf_reader_provider.dart';
@@ -56,7 +57,7 @@ enum _SurahFilter { all, makki, madani }
 /// Which browsing list the tab is showing: the surahs, the 30 ajza', or all
 /// 604 pages. All three are navigation — every one of them opens the app's one
 /// reader at the page it names.
-enum _BrowseSection { surahs, ajza, pages, bookmarks }
+enum _BrowseSection { surahs, ajza, pages }
 
 class _MushafScreenState extends ConsumerState<MushafScreen>
     with SingleTickerProviderStateMixin {
@@ -68,7 +69,6 @@ class _MushafScreenState extends ConsumerState<MushafScreen>
   _BrowseSection _section = _BrowseSection.surahs;
   _SurahFilter _filter = _SurahFilter.all;
   final TextEditingController _searchController = TextEditingController();
-  final TextEditingController _goToPageController = TextEditingController();
   late final AnimationController _entrance;
 
   @override
@@ -84,7 +84,6 @@ class _MushafScreenState extends ConsumerState<MushafScreen>
   void dispose() {
     _entrance.dispose();
     _searchController.dispose();
-    _goToPageController.dispose();
     super.dispose();
   }
 
@@ -218,7 +217,6 @@ class _MushafScreenState extends ConsumerState<MushafScreen>
                       l10n.surahs,
                       l10n.mushafAjza,
                       l10n.mushafPages,
-                      l10n.mushafBookmarksTab,
                     ],
                     index: _section.index,
                     onChanged: (index) =>
@@ -279,8 +277,11 @@ class _MushafScreenState extends ConsumerState<MushafScreen>
                           animation: _entrance,
                           interval: const Interval(0.3, 0.8),
                           child: _QuickToolsBar(
-                            onBookmark: () => setState(
-                              () => _section = _BrowseSection.bookmarks,
+                            onBookmark: () => unawaited(
+                              showMushafBookmarksSheet(
+                                context,
+                                onOpenPage: _openPage,
+                              ),
                             ),
                             onLastReading: () => _openPage(currentPage),
                             onSpecificPage: _showGoToSheet,
@@ -289,8 +290,6 @@ class _MushafScreenState extends ConsumerState<MushafScreen>
                         const SizedBox(height: 10),
                         if (_section == _BrowseSection.ajza)
                           _JuzSection(currentJuz: currentJuz, onTap: _openJuz),
-                        if (_section == _BrowseSection.bookmarks)
-                          _BookmarksSection(onTap: _openPage),
                         if (_section == _BrowseSection.surahs) ...<Widget>[
                           _Entrance(
                             animation: _entrance,
@@ -575,124 +574,11 @@ class _MushafScreenState extends ConsumerState<MushafScreen>
     );
   }
 
-  Future<void> _showGoToSheet() async {
-    _goToPageController.clear();
-    await showKhatwaModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Theme.of(context).cardColor,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (context) {
-        final l10n = AppLocalizations.of(context);
-        return SafeArea(
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              20,
-              12,
-              20,
-              24 + MediaQuery.of(context).viewInsets.bottom,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Center(
-                  child: Container(
-                    width: 44,
-                    height: 5,
-                    decoration: BoxDecoration(
-                      color: _line(context),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  l10n.goToPage,
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  // HTML #gotoSheet .ssub.
-                  l10n.goToPageHint,
-                  style: Theme.of(context).textTheme.bodyMedium
-                      ?.copyWith(color: _muted(context)),
-                ),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: _goToPageController,
-                  keyboardType: TextInputType.number,
-                  autofocus: true,
-                  textAlign: TextAlign.center,
-                  // HTML .code-input: centred, 17px, letter-spacing 3.
-                  style: const TextStyle(fontSize: 17, letterSpacing: 3),
-                  onSubmitted: (_) => _confirmGoTo(context),
-                  decoration: InputDecoration(
-                    // HTML #gotoPage placeholder: "293".
-                    hintText: '293',
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(vertical: 15),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                // HTML #gotoConfirm: .btn primary wide, min-height 54.
-                // Flat emerald button, white text (dark: #07332B).
-                SizedBox(
-                  height: 54,
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: () => _confirmGoTo(context),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor:
-                          Theme.of(context).brightness == Brightness.dark
-                          ? KhatwaColors.emeraldDark
-                          : KhatwaColors.emerald,
-                      foregroundColor:
-                          Theme.of(context).brightness == Brightness.dark
-                          ? const Color(0xFF07332B)
-                          : Colors.white,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      textStyle: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    child: Text(l10n.openPage),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  void _confirmGoTo(BuildContext sheetContext) {
-    final page = int.tryParse(_goToPageController.text.trim());
-    if (page == null || page < 1 || page > AppConstants.totalMushafPages) {
-      // HTML: error toast "رقم صفحة غير صحيح" /
-      // "اكتب رقم صفحة بين 1 و604." with the book icon.
-      KhatwaToast.show(
-        context,
-        title: l10n.invalidPageTitle,
-        detail: l10n.invalidPageDetail,
-        type: ToastType.error,
-        icon: LucideIcons.book,
-      );
-      return;
-    }
-    Navigator.of(sheetContext).pop();
-    // HTML: openReaderPage("المصحف", page).
-    unawaited(_openPage(page));
-  }
+  Future<void> _showGoToSheet() => showMushafGoToPageSheet(
+    context,
+    currentPage: ref.read(mushafReadingPositionProvider) ?? 1,
+    onGoTo: (page) => unawaited(_openPage(page)),
+  );
 }
 
 /// Staggered entrance: fades + slides the top sections in once,
@@ -1972,101 +1858,6 @@ class _PagesGridState extends State<_PagesGrid> {
 /// The pages saved on this device, newest first.
 ///
 /// The same list the reader's bookmark button writes to (device-local, shared
-/// preferences), so a page saved while reading is one tap away from anywhere.
-class _BookmarksSection extends ConsumerWidget {
-  const _BookmarksSection({required this.onTap});
-
-  final ValueChanged<int> onTap;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context);
-    final tokens = KhatwaTokens.of(context);
-    final pages = ref.watch(mushafBookmarksProvider).reversed.toList();
-    if (pages.isEmpty) {
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(20, 28, 20, 0),
-        child: Column(
-          children: <Widget>[
-            Icon(Lu.bookmark, size: 30, color: tokens.muted),
-            const SizedBox(height: 10),
-            Text(
-              l10n.bookmarksEmpty,
-              textAlign: TextAlign.center,
-              style: KhatwaText.body(tokens.muted),
-            ),
-          ],
-        ),
-      );
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        SetLabel(l10n.mushafBookmarksTab),
-        const SizedBox(height: 10),
-        for (final page in pages)
-          _BookmarkRow(page: page, onTap: () => onTap(page)),
-      ],
-    );
-  }
-}
-
-/// One saved page: its number, the surah it belongs to, and a way back to it.
-class _BookmarkRow extends StatelessWidget {
-  const _BookmarkRow({required this.page, required this.onTap});
-
-  final int page;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final tokens = KhatwaTokens.of(context);
-    final name = mushafSurahNames(l10n)[mushafSurahOfPage(page) - 1];
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: _Pressable(
-        onTap: onTap,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: tokens.card,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: tokens.line),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            child: Row(
-              children: <Widget>[
-                const Icon(Lu.bookMarked, size: 18, color: KhatwaColors.gold),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(
-                        l10n.mushafSurahName(name),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: KhatwaText.rowTitle(tokens.ink),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        l10n.readerPageOf(l10n.page, page, kMushafPageCount),
-                        style: KhatwaText.rowSub(tokens.muted),
-                      ),
-                    ],
-                  ),
-                ),
-                Icon(Lu.chevronLeft, size: 16, color: tokens.muted),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// One page thumbnail in the grid.
 class _PageThumb extends ConsumerWidget {
   const _PageThumb({required this.page, required this.onTap});

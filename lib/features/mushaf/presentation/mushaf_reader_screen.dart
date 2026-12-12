@@ -10,12 +10,14 @@ import 'package:khatwa/features/mushaf/data/mushaf_page_store.dart';
 import 'package:khatwa/features/mushaf/data/reading_direction.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_names.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_night.dart';
+import 'package:khatwa/features/mushaf/presentation/mushaf_sheets.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/mushaf_reader_provider.dart';
 import 'package:khatwa/ui/widgets/design/lu_icons.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The one Quran reader of the app.
@@ -279,6 +281,104 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
     );
   }
 
+  /// Opens the saved bookmarks **over** the page, never as a second screen.
+  void _openBookmarks() =>
+      unawaited(showMushafBookmarksSheet(context, onOpenPage: _goTo));
+
+  /// The next of the three directions, persisted on tap, with one quiet toast
+  /// so the change is visible without leaving the reader.
+  void _cycleDirection() {
+    final l10n = AppLocalizations.of(context);
+    final current = ref.read(readingDirectionControllerProvider);
+    final next =
+        ReadingDirection.values[(ReadingDirection.values.indexOf(current) + 1) %
+            ReadingDirection.values.length];
+    unawaited(ref.read(readingDirectionControllerProvider.notifier).set(next));
+    KhatwaToast.show(
+      context,
+      title: l10n.scrollDirection,
+      detail: switch (next) {
+        ReadingDirection.down => l10n.scrollDown,
+        ReadingDirection.right => l10n.scrollRight,
+        ReadingDirection.left => l10n.scrollLeft,
+      },
+      icon: next.icon,
+    );
+  }
+
+  /// Picks one direction outright (the quick-settings sheet).
+  Future<void> _setDirection(ReadingDirection direction) async {
+    await ref.read(readingDirectionControllerProvider.notifier).set(direction);
+  }
+
+  /// Shares the page as an image — the file this device already holds, so
+  /// nothing is downloaded again and nothing is re-rendered.
+  Future<void> _sharePage() async {
+    final l10n = AppLocalizations.of(context);
+    final file = ref.read(mushafPageFileProvider(_page));
+    if (file == null) {
+      // An honest answer instead of an empty share sheet.
+      KhatwaToast.show(context, title: l10n.readerShareNotReady);
+      return;
+    }
+    try {
+      await SharePlus.instance.share(
+        ShareParams(
+          files: <XFile>[XFile(file.path)],
+          subject: l10n.readerPageOf(l10n.page, _page, kMushafPageCount),
+        ),
+      );
+    } on Object {
+      if (!mounted) return;
+      KhatwaToast.show(
+        context,
+        title: l10n.readerShareFailed,
+        type: ToastType.error,
+      );
+    }
+  }
+
+  /// Back to the page's own size after a pinch or a double tap.
+  void _resetZoom() {
+    _transform.value = Matrix4.identity();
+    _zoomed = false;
+  }
+
+  /// Jump to a page (the same sheet the tab uses).
+  Future<void> _openGoTo() =>
+      showMushafGoToPageSheet(context, currentPage: _page, onGoTo: _goTo);
+
+  /// «المزيد» — the two things worth reaching from inside the mushaf without
+  /// leaving it: a jump, a share, and the bookmark list.
+  Future<void> _openMenu() => showKhatwaModalBottomSheet<void>(
+    context: context,
+    backgroundColor: Theme.of(context).cardColor,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    ),
+    builder: (_) => _ReaderMenuSheet(
+      onGoTo: () => unawaited(_openGoTo()),
+      onShare: () => unawaited(_sharePage()),
+      onBookmarks: _openBookmarks,
+    ),
+  );
+
+  /// The bottom bar's own button: the three directions, a zoom reset, and the
+  /// bookmark list — the settings a reader actually changes mid-page.
+  Future<void> _openQuickSettings() => showKhatwaModalBottomSheet<void>(
+    context: context,
+    backgroundColor: Theme.of(context).cardColor,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    ),
+    builder: (_) => _ReaderSettingsSheet(
+      direction: ref.read(readingDirectionControllerProvider),
+      onDirection: (direction) => unawaited(_setDirection(direction)),
+      onResetZoom: _resetZoom,
+      onBookmarks: _openBookmarks,
+    ),
+  );
+
   Future<void> _finishWird() async {
     final finish = widget.onFinishWird;
     if (finish == null) return;
@@ -343,7 +443,11 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
                   bookmarked: ref
                       .watch(mushafBookmarksProvider)
                       .contains(_page),
+                  direction: direction,
                   onToggleBookmark: _toggleBookmark,
+                  onShowBookmarks: _openBookmarks,
+                  onCycleDirection: _cycleDirection,
+                  onOpenMenu: () => unawaited(_openMenu()),
                   onClose: () => Navigator.of(context).maybePop(),
                 ),
               ),
@@ -354,6 +458,7 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
                 child: _ReaderBottomBar(
                   page: _page,
                   onSeek: _goTo,
+                  onQuickSettings: () => unawaited(_openQuickSettings()),
                   onFinish: _page >= lastWirdPage && widget.onFinishWird != null
                       ? () => unawaited(_finishWird())
                       : null,
@@ -483,7 +588,11 @@ class _ReaderTopBar extends StatelessWidget {
   const _ReaderTopBar({
     required this.page,
     required this.bookmarked,
+    required this.direction,
     required this.onToggleBookmark,
+    required this.onShowBookmarks,
+    required this.onCycleDirection,
+    required this.onOpenMenu,
     required this.onClose,
   });
 
@@ -492,7 +601,16 @@ class _ReaderTopBar extends StatelessWidget {
   /// Whether this page is already saved — the action's own settled state.
   final bool bookmarked;
 
+  /// The current page-turn direction, drawn on its own button.
+  final ReadingDirection direction;
+
   final VoidCallback onToggleBookmark;
+
+  /// A long press on the bookmark opens the saved list; a tap only saves.
+  final VoidCallback onShowBookmarks;
+
+  final VoidCallback onCycleDirection;
+  final VoidCallback onOpenMenu;
   final VoidCallback onClose;
 
   @override
@@ -508,7 +626,7 @@ class _ReaderTopBar extends StatelessWidget {
           SafeArea(
             bottom: false,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(6, 2, 10, 2),
+              padding: const EdgeInsets.fromLTRB(6, 2, 6, 2),
               child: Row(
                 children: <Widget>[
                   IconButton(
@@ -529,7 +647,10 @@ class _ReaderTopBar extends StatelessWidget {
                       style: KhatwaText.rowSub(tokens.ink),
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 4),
+                  // The three controls, on the inline-end side (the physical
+                  // LEFT in the Arabic layout): save this page, change how it
+                  // turns, and reach the rest without leaving the mushaf.
                   _ChromeIconButton(
                     icon: bookmarked ? Lu.bookMarked : Lu.bookmark,
                     color: bookmarked ? KhatwaColors.gold : tokens.ink,
@@ -537,6 +658,19 @@ class _ReaderTopBar extends StatelessWidget {
                         ? l10n.bookmarkRemove
                         : l10n.bookmarkAdd,
                     onPressed: onToggleBookmark,
+                    onLongPress: onShowBookmarks,
+                  ),
+                  _ChromeIconButton(
+                    icon: direction.icon,
+                    color: tokens.ink,
+                    tooltip: l10n.scrollDirection,
+                    onPressed: onCycleDirection,
+                  ),
+                  _ChromeIconButton(
+                    icon: LucideIcons.moreVertical,
+                    color: tokens.ink,
+                    tooltip: l10n.readerMore,
+                    onPressed: onOpenMenu,
                   ),
                 ],
               ),
@@ -564,6 +698,7 @@ class _ChromeIconButton extends StatelessWidget {
     required this.color,
     required this.tooltip,
     required this.onPressed,
+    this.onLongPress,
   });
 
   final IconData icon;
@@ -571,9 +706,13 @@ class _ChromeIconButton extends StatelessWidget {
   final String tooltip;
   final VoidCallback onPressed;
 
+  /// A second, quieter action (the bookmark button's saved list).
+  final VoidCallback? onLongPress;
+
   @override
   Widget build(BuildContext context) => IconButton(
     onPressed: onPressed,
+    onLongPress: onLongPress,
     iconSize: 21,
     color: color,
     tooltip: tooltip,
@@ -586,11 +725,13 @@ class _ReaderBottomBar extends StatefulWidget {
   const _ReaderBottomBar({
     required this.page,
     required this.onSeek,
+    required this.onQuickSettings,
     required this.onFinish,
   });
 
   final int page;
   final ValueChanged<int> onSeek;
+  final VoidCallback onQuickSettings;
   final VoidCallback? onFinish;
 
   @override
@@ -619,35 +760,51 @@ class _ReaderBottomBarState extends State<_ReaderBottomBar> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              SliderTheme(
-                data: SliderTheme.of(context).copyWith(
-                  trackHeight: 2,
-                  thumbShape: const RoundSliderThumbShape(
-                    enabledThumbRadius: 7,
+              // The scrubber no longer spans the bar: the free end belongs to
+              // the reader's own quick settings, which is what makes the bar
+              // useful rather than just a ruler.
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: SliderTheme(
+                      data: SliderTheme.of(context).copyWith(
+                        trackHeight: 2,
+                        thumbShape: const RoundSliderThumbShape(
+                          enabledThumbRadius: 7,
+                        ),
+                        overlayShape: const RoundSliderOverlayShape(
+                          overlayRadius: 16,
+                        ),
+                        activeTrackColor: tokens.pri,
+                        inactiveTrackColor: tokens.line,
+                        thumbColor: tokens.pri,
+                      ),
+                      child: Slider(
+                        value: value,
+                        min: 1,
+                        max: kMushafPageCount.toDouble(),
+                        divisions: kMushafPageCount - 1,
+                        label: l10n.readerPageOf(
+                          l10n.page,
+                          value.round(),
+                          kMushafPageCount,
+                        ),
+                        onChanged: (next) => setState(() => _seeking = next),
+                        onChangeEnd: (next) {
+                          setState(() => _seeking = null);
+                          widget.onSeek(next.round());
+                        },
+                      ),
+                    ),
                   ),
-                  overlayShape: const RoundSliderOverlayShape(
-                    overlayRadius: 16,
+                  const SizedBox(width: 4),
+                  _ChromeIconButton(
+                    icon: Lu.slidersHorizontal,
+                    color: tokens.ink,
+                    tooltip: l10n.readerQuickSettings,
+                    onPressed: widget.onQuickSettings,
                   ),
-                  activeTrackColor: tokens.pri,
-                  inactiveTrackColor: tokens.line,
-                  thumbColor: tokens.pri,
-                ),
-                child: Slider(
-                  value: value,
-                  min: 1,
-                  max: kMushafPageCount.toDouble(),
-                  divisions: kMushafPageCount - 1,
-                  label: l10n.readerPageOf(
-                    l10n.page,
-                    value.round(),
-                    kMushafPageCount,
-                  ),
-                  onChanged: (next) => setState(() => _seeking = next),
-                  onChangeEnd: (next) {
-                    setState(() => _seeking = null);
-                    widget.onSeek(next.round());
-                  },
-                ),
+                ],
               ),
               if (widget.onFinish != null)
                 Padding(
@@ -685,6 +842,207 @@ class _ChromeSurface extends StatelessWidget {
         border: border,
       ),
       child: child,
+    );
+  }
+}
+
+/// «المزيد» — the two things worth reaching from inside a page without
+/// leaving it: a jump, and the page itself as a shareable image. The bookmark
+/// list rides along, because that is the other thing a reader comes back for.
+class _ReaderMenuSheet extends StatelessWidget {
+  const _ReaderMenuSheet({
+    required this.onGoTo,
+    required this.onShare,
+    required this.onBookmarks,
+  });
+
+  final VoidCallback onGoTo;
+  final VoidCallback onShare;
+  final VoidCallback onBookmarks;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final tokens = KhatwaTokens.of(context);
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 18),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Center(
+              child: Container(
+                width: 44,
+                height: 5,
+                decoration: BoxDecoration(
+                  color: tokens.line,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            _ReaderMenuRow(
+              icon: Lu.bookOpen,
+              label: l10n.goToPage,
+              onTap: () {
+                Navigator.of(context).pop();
+                onGoTo();
+              },
+            ),
+            _ReaderMenuRow(
+              icon: Lu.share2,
+              label: l10n.readerSharePage,
+              onTap: () {
+                Navigator.of(context).pop();
+                onShare();
+              },
+            ),
+            _ReaderMenuRow(
+              icon: Lu.bookMarked,
+              label: l10n.mushafBookmarksTab,
+              onTap: () {
+                Navigator.of(context).pop();
+                onBookmarks();
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The reader's quick settings: the three directions, a zoom reset, and the
+/// bookmark list. The current direction is checked, so the sheet always says
+/// where the reader stands.
+class _ReaderSettingsSheet extends StatelessWidget {
+  const _ReaderSettingsSheet({
+    required this.direction,
+    required this.onDirection,
+    required this.onResetZoom,
+    required this.onBookmarks,
+  });
+
+  final ReadingDirection direction;
+  final ValueChanged<ReadingDirection> onDirection;
+  final VoidCallback onResetZoom;
+  final VoidCallback onBookmarks;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final tokens = KhatwaTokens.of(context);
+    final labels = <ReadingDirection, String>{
+      ReadingDirection.down: l10n.scrollDown,
+      ReadingDirection.right: l10n.scrollRight,
+      ReadingDirection.left: l10n.scrollLeft,
+    };
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 18),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Center(
+              child: Container(
+                width: 44,
+                height: 5,
+                decoration: BoxDecoration(
+                  color: tokens.line,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              l10n.readerQuickSettings,
+              style: KhatwaText.rowTitle(tokens.ink),
+            ),
+            const SizedBox(height: 2),
+            Text(l10n.scrollDirectionSub, style: KhatwaText.body(tokens.muted)),
+            const SizedBox(height: 8),
+            for (final entry in labels.entries)
+              _ReaderMenuRow(
+                icon: entry.key.icon,
+                label: entry.value,
+                trailing: entry.key == direction
+                    ? Icon(Lu.check, size: 18, color: tokens.pri)
+                    : null,
+                onTap: () {
+                  // The direction is persisted the moment it is picked, so it
+                  // survives a relaunch and the pager follows it at once.
+                  onDirection(entry.key);
+                  Navigator.of(context).pop();
+                },
+              ),
+            const SizedBox(height: 4),
+            _ReaderMenuRow(
+              icon: Lu.bookMarked,
+              label: l10n.mushafBookmarksTab,
+              onTap: () {
+                Navigator.of(context).pop();
+                onBookmarks();
+              },
+            ),
+            _ReaderMenuRow(
+              icon: Lu.refreshCw,
+              label: l10n.readerResetZoom,
+              onTap: () {
+                Navigator.of(context).pop();
+                onResetZoom();
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One row in either reader sheet: a glyph, a name, and an optional trailing
+/// mark (the chosen direction).
+class _ReaderMenuRow extends StatelessWidget {
+  const _ReaderMenuRow({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.trailing,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = KhatwaTokens.of(context);
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
+          child: Row(
+            children: <Widget>[
+              Icon(icon, size: 20, color: tokens.muted),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: KhatwaText.rowTitle(tokens.ink),
+                ),
+              ),
+              if (trailing != null) trailing!,
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

@@ -511,7 +511,7 @@ class _GroupListSkeleton extends StatelessWidget {
             ),
             child: const Row(
               children: <Widget>[
-                KhatwaSkeleton(width: 56, height: 56, radius: 17),
+                KhatwaSkeleton(width: 66, height: 66, radius: 20),
                 SizedBox(width: 14),
                 Expanded(
                   child: Column(
@@ -746,9 +746,11 @@ class _PublicGroupCardState extends State<_PublicGroupCard> {
                     color: group.color,
                     colorEnd: group.colorEnd,
                     iconName: group.iconName,
-                    size: 56,
-                    radius: 17,
-                    iconSize: 27,
+                    // 66 rather than 56: the card's leading square is the
+                    // group's face, and it should lead the card.
+                    size: 66,
+                    radius: 20,
+                    iconSize: 32,
                   ),
                   const SizedBox(width: 14),
                   Expanded(

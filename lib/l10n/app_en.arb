@@ -217,6 +217,12 @@
   "readingSection": "Reading",
   "scrollDirection": "Scrolling direction",
   "scrollDirectionSub": "How you move on to the next page.",
+  "readerMore": "More",
+  "readerQuickSettings": "Reading settings",
+  "readerSharePage": "Share the page as an image",
+  "readerShareNotReady": "This page is not saved on your device yet.",
+  "readerShareFailed": "The page could not be shared.",
+  "readerResetZoom": "Reset the page size",
   "scrollDown": "Scroll down",
   "scrollDownHint": "Swipe up to move on to the next page.",
   "scrollRight": "Swipe right",
@@ -436,7 +442,7 @@
   "bookmarkRemoved": "Bookmark removed",
   "bookmarksEmpty": "No saved pages yet. Open a page and save it from the reader bar.",
   "mushafBookmarksTab": "Bookmarks",
-  "mushafDownloaded": "Downloaded {pages} of {total}",
+  "mushafDownloaded": "Downloaded mushaf page images {pages} of {total}",
   "@mushafDownloaded": {
     "placeholders": {
       "pages": {
@@ -2604,6 +2610,20 @@
   "adminDashUnbanConfirm": "نعم، ألغِ الحظر",
   "adminDashUnbannedToast": "رُفع الحظر",
   "adminDashAppAdminBadge": "مشرف التطبيق",
+  "adminDashDeleteUser": "Delete account",
+  "adminDashDeleteUserTitle": "Delete {name}'s account?",
+  "@adminDashDeleteUserTitle": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminDashDeleteUserBody": "The account and its data are removed for good, and any group it owns passes to its oldest member. This cannot be undone.",
+  "adminDashDeleteUserConfirm": "Yes, delete the account",
+  "adminDashDeleteUserDone": "Account deleted",
+  "adminDashCannotDeleteSelf": "You cannot delete your own account here; use «Delete account» in Settings.",
+  "adminDashCannotDeleteAppAdmin": "Another app admin's account cannot be deleted.",
   "adminDashViewProfile": "عرض الملف",
   "adminDashSendWarning": "إرسال تحذير",
   "adminDashProfileTitle": "ملف {name}",

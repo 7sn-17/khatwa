@@ -4038,6 +4038,9 @@ class _GroupRowState extends State<_GroupRow> {
                 colorEnd: group.colorEnd,
                 iconName: group.iconName,
                 pictureUrl: group.pictureUrl,
+                // 46 rather than the 34 default: the group's picture is the
+                // one thing that tells the rows apart, so it reads at a glance.
+                size: 46,
               ),
               const SizedBox(width: 12),
               Expanded(
