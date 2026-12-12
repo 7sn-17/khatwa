@@ -30,10 +30,11 @@ total = 10                     -- you finished the day's wird  (attendance)
       + 3 / 2 / 1              -- the day's first / second / third finisher
 ```
 
-A day is worth **10–28** (usually ~15–26), a perfect 30-day month is about
-**700**, and the four components keep their existing columns —
-`bonus_points` (attendance), `pages_points`, `speed_points` — so every board,
-chart and screen that reads them stays true without a schema change.
+A day is worth **10–38** (usually ~15–26: a full wird plus a small bid), a
+perfect 30-day month is about **800**, and the four components keep their
+existing columns — `bonus_points` (attendance), `pages_points`, `speed_points` —
+so every board, chart and screen that reads them stays true without a schema
+change.
 
 ## The decisions, and why
 

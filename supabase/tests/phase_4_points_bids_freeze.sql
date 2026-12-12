@@ -8,7 +8,7 @@
 --
 -- It proves the load-bearing rules of PRD §9–§11: the exact points formula,
 -- bidding is future pages only (never a day off), a failed bid disappears
--- without punishment, freeze costs 70 and is once per month, a freeze day makes
+-- without punishment, freeze costs 100 and is once per month, a freeze day makes
 -- the group streak stand still, the nudge limit is one a day per sender, and
 -- the ranking uses the period's points rather than any lifetime total.
 
@@ -175,7 +175,8 @@ begin
     where id = a_c;
   perform public.recompute_day_points(g, today);
 
-  -- C finishes the extra pages at 11:00 (before noon).
+  -- C finishes the extra pages at 11:00. The bid's own time must not change
+  -- the early bonus or the order: both are read from the wird (10:30).
   perform set_config('request.jwt.claims',
                      json_build_object('sub', uc)::text, true);
   execute 'set local role authenticated';
@@ -191,8 +192,8 @@ begin
     from public.points_ledger
     where group_id = g and user_id = ua and day = today and source = 'daily';
   insert into t_check (name, ok, detail)
-  values ('3.1 first place, before noon: 2 pages + 40 + 20 = 80',
-          x = 80 and y = 2 and z = 40 and res = 20 and ptr = 1,
+  values ('3.1 first, before noon: 10 + 2 pages + 5 + 3 = 20',
+          x = 20 and y = 2 and z = 8 and res = 10 and ptr = 1,
           format('total=%s pages=%s speed=%s bonus=%s rank=%s',
                  x, y, z, res, ptr));
 
@@ -200,15 +201,15 @@ begin
     from public.points_ledger
     where group_id = g and user_id = ub and day = today and source = 'daily';
   insert into t_check (name, ok, detail)
-  values ('3.2 second place: 2 pages + 30 + 20 = 70', x = 70 and ptr = 2,
+  values ('3.2 second, before noon: 10 + 2 + 5 + 2 = 19', x = 19 and ptr = 2,
           'total=' || x || ' rank=' || ptr);
 
   select total_points, pages_read, finish_rank into x, y, ptr
     from public.points_ledger
     where group_id = g and user_id = uc and day = today and source = 'daily';
   insert into t_check (name, ok, detail)
-  values ('3.3 the bid pages count: 5 pages, third place = 90',
-          x = 90 and y = 5 and ptr = 3,
+  values ('3.3 a bid page counts once: 10 + 5 + 5 + 1 = 21',
+          x = 21 and y = 5 and ptr = 3,
           'total=' || x || ' pages=' || y || ' rank=' || ptr);
 
   select personal_page_pointer into ptr from public.group_members
@@ -228,10 +229,10 @@ begin
     from public.group_leaderboard(g, 'week', today) l;
   execute 'reset role';
   insert into t_check (name, ok, detail)
-  values ('4.1 the bidder leads the day with 90', x = 1 and y = 90,
+  values ('4.1 the bidder leads the day with 21', x = 1 and y = 21,
           'place=' || x || ' total=' || y);
   insert into t_check (name, ok, detail)
-  values ('4.2 the week total is the sum of the days (240)', z = 240,
+  values ('4.2 the week total is the sum of the days (60)', z = 60,
           'week=' || z);
 
   -- ===== 5. Undo puts the bid back and removes the points ==============
@@ -252,12 +253,12 @@ begin
   insert into t_check (name, ok, detail)
   values ('5.2 undo removes the day''s points row', x = 0, 'rows=' || x);
 
-  -- ===== 6. Freeze: 70 points, once a month, stands the streak still ===
-  -- D earns 70 on a previous day (so today's recalc cannot touch it).
+  -- ===== 6. Freeze: 100 points, once a month, stands the streak still ===
+  -- D earns 100 on a previous day (so today's recalc cannot touch it).
   insert into public.points_ledger (
     user_id, group_id, day, pages_read, pages_points, total_points, source
   )
-  values (ud, g, today - 1, 7, 70, 70, 'daily');
+  values (ud, g, today - 1, 10, 100, 100, 'daily');
 
   perform set_config('request.jwt.claims',
                      json_build_object('sub', ud)::text, true);
@@ -281,7 +282,7 @@ begin
   select coalesce(sum(total_points), 0) into x
     from public.points_ledger where user_id = ud;
   insert into t_check (name, ok, detail)
-  values ('6.3 the freeze cost exactly 70 points', x = 0, 'balance=' || x);
+  values ('6.3 the freeze cost exactly 100 points', x = 0, 'balance=' || x);
 
   -- ===== 7. Midnight: a freeze day makes the group streak stand still ===
   -- C finishes again so nobody missed (only D is frozen).
