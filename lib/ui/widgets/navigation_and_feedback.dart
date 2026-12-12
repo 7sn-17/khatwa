@@ -9,6 +9,7 @@ import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/effects_controller.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
+import 'package:khatwa/ui/widgets/design/khatwa_megaphone.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -772,6 +773,7 @@ class KhatwaTopBar extends StatelessWidget {
     this.avatarUrl,
     this.greeting,
     this.unreadCount = 0,
+    this.onMegaphoneTap,
   });
 
   final String? avatarUrl;
@@ -780,6 +782,11 @@ class KhatwaTopBar extends StatelessWidget {
   final int unreadCount;
   final VoidCallback onAvatarTap;
   final VoidCallback onBellTap;
+
+  /// Opens «رأيك مسموع». When null the megaphone is not drawn at all — the
+  /// builder still places it beside the bell, so a caller that has the screen
+  /// always shows it.
+  final VoidCallback? onMegaphoneTap;
 
   @override
   Widget build(BuildContext context) {
@@ -838,6 +845,29 @@ class KhatwaTopBar extends StatelessWidget {
               ],
             ),
           ),
+          // «رأيك مسموع» sits beside the bell, on its own visual line: same
+          // 48dp touch area, same ink, lifted 2dp inside it, and a quick 0.92
+          // shrink on press — no disc, no badge, no glow.
+          if (onMegaphoneTap != null)
+            KhatwaPressScale(
+              pressedScale: 0.92,
+              child: Semantics(
+                button: true,
+                label: l10n.suggestionsEntryLabel,
+                child: SizedBox(
+                  width: 48,
+                  height: 48,
+                  child: Transform.translate(
+                    offset: const Offset(0, -2),
+                    child: IconButton(
+                      onPressed: onMegaphoneTap,
+                      padding: EdgeInsets.zero,
+                      icon: KhatwaMegaphone(color: ink, size: 26),
+                    ),
+                  ),
+                ),
+              ),
+            ),
           SizedBox(
             width: 48,
             height: 48,

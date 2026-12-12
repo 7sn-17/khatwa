@@ -18,6 +18,7 @@ import 'package:khatwa/ui/screens/notifications/notifications_screen.dart';
 import 'package:khatwa/ui/screens/onboarding/onboarding_screen.dart';
 import 'package:khatwa/ui/screens/profile/profile_screen.dart';
 import 'package:khatwa/ui/screens/ranking/ranking_screen.dart';
+import 'package:khatwa/ui/screens/suggestions/suggestions_screen.dart';
 import 'package:khatwa/ui/screens/wird/wird_screen.dart';
 import 'package:khatwa/ui/widgets/announcement_popup.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
@@ -377,6 +378,7 @@ class _AppShellState extends ConsumerState<AppShell> {
       scrollController: _scrollControllers[0],
       onOpenProfile: () => _openProfile(context),
       onOpenNotifications: () => _openNotifications(context),
+      onOpenSuggestions: () => _openSuggestions(context),
       initialGroups: widget.showEmptyToday ? const [] : null,
       onSwitchToGroups: () => _onTap(2),
     ),
@@ -459,6 +461,13 @@ class _AppShellState extends ConsumerState<AppShell> {
         builder: (_) => ProfileScreen(themeNotifier: _themeNotifier),
       ),
     );
+  }
+
+  /// «رأيك مسموع» is a pushed sub-screen, exactly like the profile: the bottom
+  /// nav stays out of it, and back returns to Today where it was.
+  void _openSuggestions(BuildContext context) {
+    Navigator.of(context)
+        .push(KhatwaSubRoute<void>(builder: (_) => const SuggestionsScreen()));
   }
 
   void _openNotifications(BuildContext context) {

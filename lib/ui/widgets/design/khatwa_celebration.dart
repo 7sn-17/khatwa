@@ -27,6 +27,7 @@ class KhatwaCelebration extends StatefulWidget {
     required this.title,
     required this.detail,
     this.icon = LucideIcons.users,
+    this.iconWidget,
     this.onTap,
   });
 
@@ -40,6 +41,11 @@ class KhatwaCelebration extends StatefulWidget {
   /// artwork so that screen is unchanged; a celebration that celebrates
   /// something else passes its own (the khatmah passes a mushaf).
   final IconData icon;
+
+  /// A glyph widget for a moment that has an approved mark of its own which is
+  /// not in the icon fonts (the suggestions board passes the Megaphone 02).
+  /// When given it replaces [icon] inside the ring.
+  final Widget? iconWidget;
 
   /// When given, tapping the overlay dismisses it. When null the
   /// overlay only absorbs pointers, which is how the create screen uses
@@ -277,13 +283,15 @@ class _KhatwaCelebrationState extends State<KhatwaCelebration>
                                     ),
                                   );
                                 },
-                                child: Icon(
-                                  widget.icon,
-                                  size: 44,
-                                  color: isDark
-                                      ? KhatwaColors.successBright
-                                      : KhatwaColors.success,
-                                ),
+                                child:
+                                    widget.iconWidget ??
+                                    Icon(
+                                      widget.icon,
+                                      size: 44,
+                                      color: isDark
+                                          ? KhatwaColors.successBright
+                                          : KhatwaColors.success,
+                                    ),
                               ),
                             ],
                           ),

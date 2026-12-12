@@ -1458,6 +1458,66 @@ PRD Appendix B: share a page as an image, share an ayah as image/text, copy an a
 
 ---
 
+## Batch 7 — «رأيك مسموع»: the suggestions board (2026-12-12)
+
+The product owner's full specification, built end to end: a migration proven
+live, the data/logic layers, the screen, the admin tools and their undo.
+
+- [x] **The server.** `suggestions` (no author column at all) and
+  `suggestion_likes` (one per member, enforced by the primary key), three
+  partial indexes, a trigger that owns `likes_count`, and seven RPCs. Both
+  tables are revoked from `anon`/`authenticated`, so the server — not a hidden
+  button — refuses a member who is not the app admin. Delete is soft and the undo
+  restores state and likes; delete and undo are appended to the insert-only
+  `app_admin_actions`. The creation cap (ten a Damascus day) is a counter keyed
+  by `md5(member || day)` and pruned daily, so it names nobody.
+  **Live proof: 29 checks** (`supabase/tests/batch_7_suggestions.sql`).
+- [x] **No identity, no clock.** The display model is id, title, body, category,
+  status, `likesCount`, `likedByMe` — no author, no avatar, no `isMine`, no
+  date; a test asserts the table has no sender column and the shape has no
+  `created_at`.
+- [x] **The data + logic layers.** `Suggestion` + the three enums, the stats
+  model, one-RPC-per-method repository with the server's names mapped to
+  `SuggestionError`, and a `SuggestionsBoard` notifier: both lists, paging in
+  batches of 30, an optimistic like settled by the server's own row (rolled back
+  on refusal), the local re-sort the screen asks for after ~520 ms, the state
+  move between lists, and delete/restore with the remembered position.
+- [x] **The screen.** Hugeicons Megaphone 02 beside the bell (plain, lifted 2dp,
+  48dp target) opening a pushed sub-screen: header, the deep-green hero with the
+  three **server** counts, the admin panel (app admin only), «الترتيب», the
+  cards, and «تم تنفيذها» closed by default.
+- [x] **The card.** Rank circle + category (+ «الأكثر طلباً» for first place in
+  like order only) at the top, the status badge opposite, title, body, and the
+  like alone and centred between two hairlines. No name, no photo, no date.
+- [x] **The send sheet.** Four kinds, 60/300 counters, the 8-character floor, an
+  inline readiness line, and a button that blocks repeats and closes only after
+  the server confirms; a refusal keeps every letter typed. Success shows the
+  celebration with the megaphone, scrolls to the card and rings it in gold for
+  1.6 s.
+- [x] **Admin mode.** Built only for `my_app_admin` and only while the panel's
+  switch is on: the work list (all / new / in progress), the per-card state
+  control and the red delete. Every change is announced with «تراجع»; a delete
+  asks first in the centred confirmation (title only — there is no author).
+- [x] **Motion + accessibility + dark mode**: 250 ms entry, 380 ms elastic
+  floating button, a 0.6→1.35→1 heart pulse, the 6.5 s calm gold bar, a 300 ms
+  chevron, all skipped under reduce-motion; the like announces its state and
+  count, the implemented bar announces expanded/collapsed, and sort/state options
+  announce the selected one.
+- [ ] Device pass for this batch.
+
+#### Status
+
+| Item | Done | Remaining |
+| --- | --- | --- |
+| Server (2 tables, trigger, 7 RPCs) + 29 live checks | 100% | — |
+| Data + logic layers | 100% | — |
+| Screen, card, send sheet, done section | 100% | — |
+| Admin mode + undo (state and delete) | 100% | — |
+| Motion, a11y, dark mode | 100% | — |
+| Device pass | 0% | **a device** |
+
+---
+
 ## Batch 6 — the wird settings that apply, empty states, refresh, battery and invite share (2026-12-12)
 
 The device report, plus a follow-up on the reader. The server half is a

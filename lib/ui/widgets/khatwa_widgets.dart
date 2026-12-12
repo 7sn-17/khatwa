@@ -358,16 +358,21 @@ class KhatwaEmptyState extends StatelessWidget {
     required this.detail,
     this.icon,
     this.illustration,
+    this.glyph,
     this.actionLabel,
     this.onAction,
     this.compact = false,
   }) : assert(
-         icon != null || illustration != null,
+         icon != null || illustration != null || glyph != null,
          'an empty state needs a drawing or a glyph',
        );
 
   /// A glyph, when there is no illustration.
   final IconData? icon;
+
+  /// A ready-made mark for a feature whose approved icon is not in the fonts
+  /// (the suggestions board passes the Megaphone 02). Wins over [icon].
+  final Widget? glyph;
 
   /// An asset under `assets/illustrations/` (drawn with `flutter_svg`).
   final String? illustration;
@@ -410,7 +415,8 @@ class KhatwaEmptyState extends StatelessWidget {
             CircleAvatar(
               radius: compact ? 30 : 36,
               backgroundColor: accent.withValues(alpha: isDark ? 0.16 : 0.12),
-              child: Icon(icon, size: compact ? 26 : 32, color: accent),
+              child:
+                  glyph ?? Icon(icon, size: compact ? 26 : 32, color: accent),
             ),
           SizedBox(height: compact ? 12 : 16),
           Text(

@@ -778,3 +778,44 @@ The video teaches **only the local layer**: how to draw a Madani mushaf page wit
 - Bidding is future reading, and does not give days off, and the winner is calculated by proportion between pages and speed.
 - Points are for daily, weekly, and monthly ranking, not for the lifetime total.
 - The Back End must be very strong, with cache, and Realtime only on events, and without extra consumption, and taking into account all scenarios, edge cases, and weak internet.
+
+## 21. «رأيك مسموع» — the suggestions board
+
+A public, in-app board where any signed-in member proposes an idea, everyone
+votes by liking, and the app admin moves a suggestion between «قيد التنفيذ» and
+«تم تنفيذها» — or deletes it, with an undo. The screen is specified in
+`docs/suggestions-board.md`; these are the rules the back end owns.
+
+### 21.1 No sender, no clock
+- A suggestion carries **no author**: `suggestions` has no `author_id`, no
+  `user_id` and no `is_anonymous`, and no read returns a name, a photo or an
+  «مجهول» label. There is therefore no «اقتراحك» badge and no member-side delete.
+- Likes **do** know their member — one row per member per suggestion, enforced by
+  the composite primary key — because a vote is not an authorship.
+- A card shows **no date and no relative time**. `created_at` and
+  `completed_at` exist for ordering only and are never returned by a read.
+- The creation counter stores no identity either: it is keyed by
+  `md5(member || Damascus day)` and pruned daily, so yesterday's key can never be
+  matched to today's.
+
+### 21.2 States
+| State | Badge | Placement |
+| --- | --- | --- |
+| `open` | none | active list |
+| `in_progress` | gold «قيد التنفيذ» + a calm 6.5 s bar | active list |
+| `done` | soft green «تم تنفيذها» | «تم تنفيذها», at the bottom |
+
+### 21.3 The server
+Two tables (`suggestions`, `suggestion_likes`), three partial indexes, and RPCs
+only: both tables are revoked from `anon`/`authenticated`, so the server is the
+guard and not a hidden button. `likes_count` is moved by a trigger, never by the
+app. A delete is soft, so the undo returns the row with its state and its likes;
+both the delete and the undo append a row to the insert-only
+`app_admin_actions`.
+
+### 21.4 Rules the server owns
+- A title of 8..60 characters after trimming, a body of at most 300, and one of
+  four categories (`new_feature`, `improvement`, `problem`, `other`).
+- At most **ten** suggestions per member per Damascus day.
+- Only the app admin (`is_app_admin`) may change a state, delete or restore.
+- Moving to `done` sets `completed_at`; leaving `done` clears it.

@@ -336,6 +336,30 @@ speak:
   (**9 checks**, see the suite table); `send-notifications` v14 carries the
   `app_warning` copy.
 
+## Batch 7 — «رأيك مسموع»: the suggestions board
+
+Migration `*_batch_7_suggestions.sql`, applied and proven live
+(`supabase/tests/batch_7_suggestions.sql`, 29 checks).
+
+- **Two tables and one counter.** `suggestions` holds the text, the category,
+  the state and a **denormalised** `likes_count`; `suggestion_likes` holds one
+  row per member per suggestion, and a trigger moves the counter. Three partial
+  indexes cover the four reads the board makes.
+- **No sender anywhere.** There is no `author_id`, `user_id`,
+  `created_by`, `sender_id` or `is_anonymous` column, and no read returns a
+  name, a photo or a date: `created_at`/`completed_at` are for ordering only.
+- **RPC-only, so the server is the guard.** Both tables are revoked from
+  `anon`/`authenticated` with RLS on. `list_suggestions`, `get_suggestion_stats`,
+  `create_suggestion` and `toggle_suggestion_like` are for any signed-in member;
+  `admin_set_suggestion_status`, `admin_delete_suggestion` and
+  `admin_restore_suggestion` open with the `forbidden` guard.
+- **Delete is soft and undoable.** `deleted_at`/`deleted_by` hide the row from
+  every public read while the undo still has its state and its likes; the delete
+  and the undo each append a row to the insert-only `app_admin_actions`.
+- **The creation limit stores no identity.** `suggestion_sends` is keyed by
+  `md5(member || Damascus day)`, pruned on every create, and ten a day is the
+  cap — no row names a person and an old key cannot be matched to a new one.
+
 ## Batch 6 — the wird settings reach the wird
 
 Migration `*_batch_6_wird_settings.sql`, applied and proven live
@@ -1252,6 +1276,7 @@ in a production database.
 | `tests/batch_3_4_app_admin_warning.sql` | the app admin's written warning: a non-admin refused (`forbidden`), the admin unable to warn themselves or another app admin, an empty body refused, the warning stored sanitised with **no group**, the `warning_sent` trail row, exactly one `app_warning` reaching that member with the verbatim text, and no switch owning the kind |
 | `tests/batch_5_admin_delete_account.sql` | the app-admin account deletion: a non-admin refused (`forbidden`), self and another app admin refused, an unknown id refused, **no** trail row on a refusal, an owner's group handed to its oldest remaining member (`role = owner` and `groups.admin_id`), the deleted owner gone from the roster, the profile gone while the auth row stays for the function, a group owned alone removed, and exactly one `user_deleted` row per deletion |
 | `tests/batch_6_wird_settings.sql` | the group’s wird settings: a new page count rewrites today’s **pending** range in the same call, the effect read says it is live today, the start page moves the pointer and the due range, a **completed** day keeps its range and the effect says "from tomorrow", finalizing lands on the day’s own due end (no skipped pages), and an out-of-range start page / a non-admin are refused |
+| `tests/batch_7_suggestions.sql` | the suggestions board: a created suggestion carries no sender and no date, the four text refusals hold, the eleventh suggestion of the day is refused (`rate_limited`) and the counter holds only a daily hash, a like moves the server's counter and the caller's own flag and the second tap removes it, the active list orders by likes with the newest tie-break (and by newest), a member is refused on all three admin calls (`forbidden`) and a signed-out caller on the reads (`not_authenticated`), «قيد التنفيذ» keeps the card active and the stats count it, «تم تنفيذها» moves it to its own scope and re-opening empties it, and a delete vanishes from every read, cannot be liked, and the undo restores it with its likes — with both decisions in the trail |
 
 The scripts are self-cleaning: they create throwaway users/groups, exercise the
 paths, and remove everything they made.

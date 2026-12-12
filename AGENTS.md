@@ -299,11 +299,14 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
   The `lucide_icons_flutter` package is also bundled and approved by the
   product owner (2026-12-10); use it for the design screens. Never use emoji
   as icons.
-  > **One confirmed exception:** the Onboarding slides keep two Material glyphs
-  > (`Icons.favorite`, `Icons.local_fire_department`) because the approved design
-  > draws those two as filled shapes and the product owner chose to keep them
-  > (2026-12-11). Do not "correct" them to Lucide — and do not generalise the
-  > exception to anything else.
+  > **Two confirmed exceptions, both "a filled shape the fonts do not have":**
+  > the Onboarding slides keep two Material glyphs (`Icons.favorite`,
+  > `Icons.local_fire_department`) because the approved design draws those two as
+  > filled shapes and the product owner chose to keep them (2026-12-11); the
+  > «رأيك مسموع» like button uses the same pair (`Icons.favorite` /
+  > `Icons.favorite_border`) because that design asks for an outline heart that
+  > fills, and every icon family the app ships is stroke-only (2026-12-12). Do
+  > not "correct" either to Lucide — and do not extend the exception further.
 - **The router decides every entry, in one place.** `appRouter` is a
   `@Riverpod(keepAlive: true)` provider whose `redirect` runs **before any route
   is built**, so no wrong screen can ever flash: signed in → `/` (the first-run
@@ -531,6 +534,18 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
   (`group_admin_ids`), and **members are never told**: they do not know a request
   was made and simply see the limit. A rejection must carry a reason
   (`reason_required`), and that reason is what the admins read, verbatim.
+- **«رأيك مسموع» has no author and no clock.** A suggestion carries **no sender**
+  — `suggestions` has no `author_id`/`user_id`/`is_anonymous` column and no read
+  returns a name, a photo or a date — so there is no «اقتراحك» badge and no
+  member-side delete; likes do know their member (one per member), because a vote
+  is not an authorship. `created_at`/`completed_at` are for ordering only and are
+  never displayed. Both tables are revoked from `anon`/`authenticated`, so the
+  **server** refuses a non-admin: the admin panel and its per-card tools are not
+  built at all for anyone else, and every admin RPC opens with the `forbidden`
+  guard and appends its decision (delete, restore) to `app_admin_actions`. The
+  ten-a-day creation cap is a counter keyed by `md5(member || Damascus day)`,
+  pruned on every create, so no row names a sender. See
+  `docs/suggestions-board.md`.
 - **A report never leaves its group.** `report_member` → `group_reports` →
   `review_report` (`dismissed` / `reviewed` / `actioned`). There is no
   escalation status, no app-admin report queue, and no second channel: the ONLY

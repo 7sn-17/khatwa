@@ -78,6 +78,7 @@ class WirdScreen extends ConsumerStatefulWidget {
     required this.scrollController,
     required this.onOpenProfile,
     required this.onOpenNotifications,
+    required this.onOpenSuggestions,
     this.initialGroups,
     this.onSwitchToGroups,
   });
@@ -85,6 +86,9 @@ class WirdScreen extends ConsumerStatefulWidget {
   final ScrollController scrollController;
   final VoidCallback onOpenProfile;
   final VoidCallback onOpenNotifications;
+
+  /// Opens «رأيك مسموع» from the megaphone beside the bell.
+  final VoidCallback onOpenSuggestions;
 
   /// Preview override: groups to show instead of the provider list. Pass an
   /// empty list to render the new-user empty state inside the shell (with
@@ -839,6 +843,7 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
                   avatarUrl: myAvatar,
                   onAvatarTap: widget.onOpenProfile,
                   onBellTap: widget.onOpenNotifications,
+                  onMegaphoneTap: widget.onOpenSuggestions,
                 ),
               ),
               const SizedBox(height: 9),
