@@ -944,48 +944,57 @@ class _MazayadaBar extends StatelessWidget {
       border: Border(top: BorderSide(color: tokens.line)),
       child: SafeArea(
         top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
-          child: Row(
-            children: <Widget>[
-              const Icon(LucideIcons.gavel, size: 18, color: KhatwaColors.gold),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    Text(
-                      l10n.mazayadaActive,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: KhatwaText.rowTitle(tokens.ink)
-                          .copyWith(fontSize: 13.5),
-                    ),
-                    Text(
-                      starting
-                          ? l10n.mazayadaStarting
-                          : l10n.mazayadaMore(pages),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: KhatwaText.body(tokens.muted)
-                          .copyWith(fontSize: 12),
-                    ),
-                  ],
+        // Exactly the height the pager is inset by, so the two can never
+        // leave a strip of background between the page and the bar.
+        child: SizedBox(
+          height: height,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Row(
+              children: <Widget>[
+                const Icon(
+                  LucideIcons.gavel,
+                  size: 18,
+                  color: KhatwaColors.gold,
                 ),
-              ),
-              const SizedBox(width: 10),
-              SizedBox(
-                width: 150,
-                child: KhatwaGoldButton(
-                  label: l10n.mazayadaEnd,
-                  busy: waiting,
-                  busyLabel: l10n.mazayadaEnding,
-                  height: 44,
-                  onPressed: onEnd,
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Text(
+                        l10n.mazayadaActive,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: KhatwaText.rowTitle(tokens.ink)
+                            .copyWith(fontSize: 13.5),
+                      ),
+                      Text(
+                        starting
+                            ? l10n.mazayadaStarting
+                            : l10n.mazayadaMore(pages),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: KhatwaText.body(tokens.muted)
+                            .copyWith(fontSize: 12),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+                const SizedBox(width: 10),
+                SizedBox(
+                  width: 150,
+                  child: KhatwaGoldButton(
+                    label: l10n.mazayadaEnd,
+                    busy: waiting,
+                    busyLabel: l10n.mazayadaEnding,
+                    height: 44,
+                    onPressed: onEnd,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
