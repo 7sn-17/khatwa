@@ -55,7 +55,10 @@ other half.
 
 **One deliberate exception:** «أنهيت وردي». Finishing is queued offline on
 purpose (PRD §15.4), so it is *not* a wait on the server: the card shows its
-optimistic state and «سيُزامَن» instead of a spinner. Nothing else changes.
+optimistic state and «سيُزامَن» instead of a spinner. Nothing else changes. The
+queue is drained on the next load, and the server accepts a claimed finish for
+**today or yesterday** only (PRD §16.15): an older entry is refused with
+`wrong_day` and dropped, because a closed day is never reopened.
 
 ## 4. The caching policy (hybrid, and deliberately split)
 

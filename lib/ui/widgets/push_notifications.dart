@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khatwa/core/models/push_message.dart';
 import 'package:khatwa/core/router/app_router.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
+import 'package:khatwa/logic/providers/notifications_provider.dart';
 import 'package:khatwa/logic/providers/open_today_provider.dart';
 import 'package:khatwa/logic/providers/push_provider.dart';
 import 'package:material_ui/material_ui.dart';
@@ -66,6 +67,12 @@ class _PushNotificationsState extends ConsumerState<PushNotifications> {
   }
 
   void _show(PushMessage message) {
+    // A live message also moves the bell. The badge is the server's own unread
+    // count, so it is re-read here instead of lying until the next pull — and
+    // an inbox that happens to be open re-reads with it. Both are one small
+    // read, and a push is rare: one request per message, never per screen.
+    ref.invalidate(unreadNotificationsProvider);
+    ref.invalidate(myNotificationsProvider);
     final messenger = ScaffoldMessenger.maybeOf(context);
     if (messenger == null) return;
     final text = message.text.isEmpty

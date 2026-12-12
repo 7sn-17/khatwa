@@ -19,8 +19,9 @@ PointsRepository pointsRepository(Ref ref) => PointsRepository();
 /// the leaderboard cannot express (it only counts completed bids). The read is
 /// members-only server-side.
 ///
-/// Finishing the wird completes the member's own bid server-side, so a screen
-/// never calls `complete_bid`; it only invalidates this.
+/// Finishing the wird does not complete a bid by itself: the screen confirms it
+/// with `completeBid` (in the same press when a bid is pending), and whichever
+/// write lands invalidates this, so the row and every badge are the server's.
 @riverpod
 Future<List<GroupBid>> groupBids(Ref ref, String groupId) =>
     ref.watch(pointsRepositoryProvider).fetchGroupBids(groupId);

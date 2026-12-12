@@ -336,6 +336,32 @@ speak:
   (**9 checks**, see the suite table); `send-notifications` v14 carries the
   `app_warning` copy.
 
+## Pre-launch audit — the closed-day guard and the delete-path indexes (2026-12-12)
+
+Migrations `*_audit_launch_hardening.sql` and `*_audit_launch_indexes.sql`,
+applied and proven live (`supabase/tests/audit_launch.sql`, **25 checks**).
+
+- **A closed day cannot be reopened.** `complete_wird` trusted any
+  `p_client_time` that fell on the assignment's own day, so a client could send
+  a backdated time for an assignment from days ago and take that day's points
+  and streak. It now refuses an assignment older than **yesterday** (Damascus)
+  with `wrong_day` — the sentence the app already shows for a day that has
+  ended. Yesterday stays reachable because the offline queue legitimately syncs
+  a finish claimed before midnight (PRD §16.15); the app's `_sync` drops an
+  entry the server refuses, so a stale queue item is discarded, never retried
+  forever.
+- **The nightly prune can use an index.** `prune_group_events` deletes
+  `order by created_at limit 5000`, but the log's only index led with
+  `group_id`, so every run seq-scanned and sorted the whole table.
+  `group_events_created_idx` fixes it; `group_log` keeps using the existing
+  `(group_id, created_at desc, id desc)` index.
+- **Three cascade deletes were unindexed.** `group_events.actor_id` (set null),
+  `leaderboard_days.user_id` and `suggestion_likes.user_id` (cascade) each
+  seq-scanned their child table when an account was deleted. All three now have
+  a leading index. The remaining unindexed foreign keys point from tables that
+  hold a handful of rows per group (warnings, announcements, freezes,
+  member-limit requests), where an index costs more in writes than it saves.
+
 ## Batch 7 — «رأيك مسموع»: the suggestions board
 
 Migration `*_batch_7_suggestions.sql`, applied and proven live
@@ -1277,6 +1303,7 @@ in a production database.
 | `tests/batch_5_admin_delete_account.sql` | the app-admin account deletion: a non-admin refused (`forbidden`), self and another app admin refused, an unknown id refused, **no** trail row on a refusal, an owner's group handed to its oldest remaining member (`role = owner` and `groups.admin_id`), the deleted owner gone from the roster, the profile gone while the auth row stays for the function, a group owned alone removed, and exactly one `user_deleted` row per deletion |
 | `tests/batch_6_wird_settings.sql` | the group’s wird settings: a new page count rewrites today’s **pending** range in the same call, the effect read says it is live today, the start page moves the pointer and the due range, a **completed** day keeps its range and the effect says "from tomorrow", finalizing lands on the day’s own due end (no skipped pages), and an out-of-range start page / a non-admin are refused |
 | `tests/batch_7_suggestions.sql` | the suggestions board: a created suggestion carries no sender and no date, the four text refusals hold, the eleventh suggestion of the day is refused (`rate_limited`) and the counter holds only a daily hash, a like moves the server's counter and the caller's own flag and the second tap removes it, the active list orders by likes with the newest tie-break (and by newest), a member is refused on all three admin calls (`forbidden`) and a signed-out caller on the reads (`not_authenticated`), «قيد التنفيذ» keeps the card active and the stats count it, «تم تنفيذها» moves it to its own scope and re-opening empties it, and a delete vanishes from every read, cannot be liked, and the undo restores it with its likes — with both decisions in the trail |
+| `tests/audit_launch.sql` | the pre-launch guarantees: `join_group_core` deciding the cap under a row lock (the source assertion, a full-group refusal, a discovery join refused, and a raised cap working on the very next call); the rollover (`complete_wird` refusing yesterday on the server clock, still accepting a pre-midnight offline claim, **refusing a finish backdated to an old day**, and clamping a future claim so the day scores on the server clock); the bid guards (someone else's assignment, the khatmah clamp at 599 and at 1, a day that is not today, cancelling another member's bid); the private tables refusing direct writes (ledger, bids, completions, lifetime points, the app-admin flag); and the client role's own view (anon refused on profiles, a member blind to another group, a non-member reading no day-view rows, a non-admin refused `forbidden` on an app-admin RPC) |
 
 The scripts are self-cleaning: they create throwaway users/groups, exercise the
 paths, and remove everything they made.

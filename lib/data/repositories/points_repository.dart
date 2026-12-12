@@ -17,9 +17,11 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 /// every read and write here is a named function, and a refusal comes back as a
 /// [PointsError] the sheet can state in one sentence.
 ///
-/// **Finishing the wird completes the member's own bid server-side**
-/// (`complete_wird` calls `complete_bid`), so nothing here calls
-/// `complete_bid`: a bid that counts must not depend on a second request.
+/// **A bid that counts takes its own second request.** Finishing the wird does
+/// not complete a bid: the screen confirms it with [completeBid] right after
+/// (the wird screen does it in the same press, «أنهيت وردي ومزايدتي»), and the
+/// server refuses until the wird is finished. Keeping it a separate RPC is what
+/// lets the bid pages score on their own `completed_at`.
 class PointsRepository {
   /// The app-wide ranking, by one of three sorts:
   ///

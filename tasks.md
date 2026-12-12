@@ -1518,6 +1518,46 @@ live, the data/logic layers, the screen, the admin tools and their undo.
 
 ---
 
+## Pre-launch audit (2026-12-12) — before the v1.0.0 Clean Slate
+
+A read-everything audit (QA and DBA) ahead of launch, with the fixes it found.
+Two migrations, applied and proven live by `supabase/tests/audit_launch.sql`
+(**25 checks**).
+
+- [x] **The closed-day hole is shut.** `complete_wird` accepted any
+  `p_client_time` that fell on the assignment's own day, so a tampered client
+  could reopen a day from a week ago and take its points and streak. It now
+  refuses an assignment older than **yesterday** (Damascus) with `wrong_day`;
+  the offline queue's pre-midnight path still works, and an entry the server
+  refuses is dropped by `_sync` instead of retried forever.
+- [x] **The nightly prune index.** `prune_group_events` orders by `created_at`
+  while the only index led with `group_id` — a full scan and sort every night.
+- [x] **The unindexed cascade deletes:** `group_events.actor_id`,
+  `leaderboard_days.user_id`, `suggestion_likes.user_id`.
+- [x] **The bell no longer lags a live push:** a foreground message re-reads the
+  unread count (and an open inbox) instead of waiting for the next pull.
+- [x] **Two stale comments corrected:** `points_repository` and
+  `points_provider` claimed `complete_wird` calls `complete_bid` — it does not,
+  and the screen's own second request is the real path.
+- [x] **Audited and clean:** the group cap under `for update` (no over-limit
+  join), the discovery read agreeing with it, `place_bid`/`complete_bid`/
+  `cancel_bid` using the server clock and clamping pages, every private table
+  revoked from the client, every app-admin RPC behind `forbidden`, `anon`
+  executing nothing, the Realtime channel removed with its last listener, both
+  crawls watermarked and bounded (`job_state`), and the 15-minute dispatcher
+  pruning before *and* after its enqueues.
+- [ ] Device pass for the UI points (empty states, the bell on a live push).
+
+#### Status
+
+| Item | Done | Remaining |
+| --- | --- | --- |
+| Server hardening + indexes + 25 live checks | 100% | — |
+| Client fixes (bell, comments) | 100% | — |
+| Device pass | 0% | **a device** |
+
+---
+
 ## Batch 6 — the wird settings that apply, empty states, refresh, battery and invite share (2026-12-12)
 
 The device report, plus a follow-up on the reader. The server half is a
