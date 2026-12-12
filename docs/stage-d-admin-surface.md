@@ -110,6 +110,12 @@ these notifications are delivered, not merely queued — there is no blocker.
 | `admin_users_list(search, limit, offset)` | the users section, once per search/page | ≤50 rows, with the group counts and page totals for that page only |
 | `admin_group_members(group)` | only when a group is opened | one group's roster, ≤50 rows |
 | `admin_set_group_limit(group, limit)` | a limit override | one update + one audit row, returning the settled numbers so the card updates **in place** |
+
+The two member lists carry the person's **photo** as well as their name:
+`group_join_requests` already returned `avatar_url`, and `group_reports` now
+returns `reporter_avatar_url` / `reported_avatar_url`, so a request or a report
+shows the same face the roster does. A row that drops the URL is the reason the
+admin screen once showed initials where every other screen showed the photo.
 | `admin_delete_group(group)` | a delete | one audit row + one notification per member + one detach of that group's ledger rows |
 | `admin_ban_phone_ip` / `admin_unban_phone_ip` | one ban, one lift | the account row, its addresses, its memberships, the audit row |
 | `admin_broadcast(channel, title, body)` | one send | **one** `insert … select` for the whole audience |

@@ -350,6 +350,10 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
   pair. Every read that feeds it (the group row, the Today chooser, My Groups
   **and** `public_groups_list` for Discover) must carry all three, or the same
   group wears different faces on different tabs;
+  a **member** follows the same rule: every row that draws a `KhatwaAvatar`
+  carries the name and `avatar_url` (roster, join requests, reports) — the
+  admin's request and report lists once dropped the URL and showed initials
+  where the roster showed the photo;
   `encourage_heart.dart` — `KhatwaHeart.burst`, the
   heart that flies out of **every** «شجّعه» button once the nudge is accepted.
   It rides the overlay on purpose: the button is replaced by its «شجّعته» state

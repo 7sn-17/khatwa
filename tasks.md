@@ -2031,6 +2031,12 @@ All five were traced to a specific line, not adjusted by eye.
   labels with the member's own `TextScaler` plus the real chrome); otherwise the
   completion keeps the full row and the step moves underneath. Nothing shrinks,
   nothing is hidden, both actions unchanged.
+- [x] **The admin's requests and reports showed initials, not photos.** The
+  roster passed `avatar_url` to `KhatwaAvatar`, but the join-request row threw
+  away the URL its RPC already returned, and `group_reports` returned no avatar
+  at all. The report RPC now returns `reporter_avatar_url` /
+  `reported_avatar_url`, `ReportEntry`/`GroupReport` carry the reported
+  member's photo, and both cards pass it through.
 
 Verification: `dart format` + `./tool/preflight.sh` clean; CI is the build
 verifier (no Flutter SDK here). The device pass needs the four gestures —
