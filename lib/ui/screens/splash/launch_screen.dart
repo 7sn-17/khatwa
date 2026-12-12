@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 import 'dart:typed_data' show Float64List;
-import 'dart:ui' show ImageFilter;
 
 import 'package:cupertino_ui/cupertino_ui.dart'
     show GlobalCupertinoLocalizations;
@@ -310,27 +309,21 @@ class _LaunchScreenState extends State<LaunchScreen>
 
   Widget _beat(String text, double start) {
     final p = _step(start, 0.6, _pop);
-    final blur = 4 * (1 - p);
+    // A fade and a rise, never a blur: a per-frame `ImageFilter` opens a layer
+    // every frame and some GPUs paint it as a black rectangle (owner's report,
+    // 2026-12-12).
     return Opacity(
       opacity: p,
       child: Transform.translate(
         offset: Offset(0, 8 * (1 - p)),
-        child: ImageFiltered(
-          enabled: blur > 0.05,
-          imageFilter: ImageFilter.blur(
-            sigmaX: blur,
-            sigmaY: blur,
-            tileMode: TileMode.decal,
-          ),
-          child: Text(
-            text,
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontSize: 17.sp,
-              fontWeight: FontWeight.w500,
-              height: 1.4,
-              color: _gold,
-            ),
+        child: Text(
+          text,
+          style: TextStyle(
+            fontFamily: AppTheme.fontFamily,
+            fontSize: 17.sp,
+            fontWeight: FontWeight.w500,
+            height: 1.4,
+            color: _gold,
           ),
         ),
       ),
@@ -392,25 +385,19 @@ class _NamePainter extends CustomPainter {
     if (arrival <= 0) return;
 
     final layer = (Offset.zero & size).inflate(24);
-    final blur = 4 * (1 - arrival);
+    // No `ImageFilter.blur` here: a blurred layer repainted every frame is what
+    // some GPUs draw as a black box on the splash (owner's report,
+    // 2026-12-12). The arrival is a fade and a rise, which need no filter.
     final arrivalPaint = Paint()
       ..color = Colors.white.withValues(alpha: arrival);
-    if (blur > 0.05) {
-      arrivalPaint.imageFilter = ImageFilter.blur(
-        sigmaX: blur,
-        sigmaY: blur,
-        tileMode: TileMode.decal,
-      );
-    }
     final edge = _PaintedName.softness * name.scale;
     final span = size.width + edge;
     final left = size.width - name.reveal * span;
 
-    // One cascade, in one order: rise by a few pixels while arriving, fade and
-    // sharpen the whole name out of a light blur (the outer saveLayer), then
-    // show the letters through a very soft edge that moves right to left (the
-    // inner one, closed by this restore). The two saveLayers stack
-    // outermost-first.
+    // One cascade, in one order: rise by a few pixels while arriving, fade the
+    // whole name (the outer saveLayer), then show the letters through a very
+    // soft edge that moves right to left (the inner one, closed by this
+    // restore). The two saveLayers stack outermost-first.
     canvas
       ..translate(0, 8 * (1 - arrival))
       ..saveLayer(layer, arrivalPaint)

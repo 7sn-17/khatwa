@@ -3,13 +3,17 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'effects_controller.g.dart';
 
-/// Whether the soft backdrop blur is drawn behind sheets, dialogs and the
-/// toast.
+/// Whether the app's overlay effects are drawn: today the toast's drop shadow
+/// and its spring.
 ///
-/// On by default (a light, reduced blur), because the design uses it to lift
-/// the overlay off the page. A user on a weak device can turn it off from
-/// Appearance, which removes every `BackdropFilter` — and the per-frame
-/// `saveLayer` that comes with it — from the app.
+/// On by default. A user on a weak device can turn it off from Appearance →
+/// «تقليل التأثيرات», and the toast then draws flat and enters with a plain
+/// fade — no blurred shadow re-rasterised per frame.
+///
+/// The app draws **no** `BackdropFilter` anywhere: the toast's old sigma-5 blur
+/// sat under an opaque card (invisible) and only cost a layer on every frame of
+/// its entrance. This flag no longer gates a blur; it gates the shadow, and the
+/// key keeps its old name so an existing preference survives.
 @riverpod
 class BlurEffects extends _$BlurEffects {
   /// Shared-preferences key holding the blur preference.

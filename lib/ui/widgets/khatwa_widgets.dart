@@ -56,6 +56,41 @@ class _KhatwaPressScaleState extends State<KhatwaPressScale> {
   }
 }
 
+/// The body of a dialog or a busy card: never taller than the screen, always
+/// scrollable.
+///
+/// A dialog that cannot fit its own text does not clip — it paints Flutter's
+/// yellow-and-black **overflow stripes** at the bottom edge, which is exactly
+/// the «two yellow lines under the text» the owner reported in the leave
+/// window (owner, 2026-12-12), and it happens at a large text scale or on a
+/// short screen even when it looks fine on the developer's phone. Capping the
+/// body at [fraction] of the screen and scrolling inside that cap makes the
+/// overflow impossible: nothing is clipped and nothing is hidden.
+class KhatwaDialogBody extends StatelessWidget {
+  /// Creates a capped, scrollable dialog body.
+  const KhatwaDialogBody({
+    required this.child,
+    this.fraction = 0.85,
+    super.key,
+  });
+
+  /// The dialog's content.
+  final Widget child;
+
+  /// The most of the screen's height the body may take (0–1).
+  final double fraction;
+
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * fraction,
+      ),
+      child: SingleChildScrollView(child: child),
+    );
+  }
+}
+
 /// The small spinner a control shows while it waits for the server.
 ///
 /// One widget on purpose: every action that must wait for the server disables
@@ -124,32 +159,42 @@ class KhatwaGoldButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: height,
-      width: double.infinity,
-      child: ElevatedButton.icon(
-        onPressed: busy ? null : onPressed,
-        // Flat like the HTML: the theme's ElevatedButton has the
-        // default elevation 2, whose shadow bled onto the buttons
-        // below. Elevation 0 + transparent shadow removes it.
-        style: ElevatedButton.styleFrom(
-          backgroundColor: KhatwaColors.gold,
-          foregroundColor: const Color(0xFF1B1405),
-          elevation: 0,
-          shadowColor: Colors.transparent,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
+    // A **minimum**, not a fixed height: a long label (a busy label, a large
+    // text scale) wraps and the button grows instead of overflowing — an
+    // overflow paints Flutter's yellow stripes under the text, which is the
+    // «two yellow lines» the owner saw under «جارٍ المغادرة…» (2026-12-12).
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: height),
+      child: SizedBox(
+        width: double.infinity,
+        child: ElevatedButton.icon(
+          onPressed: busy ? null : onPressed,
+          // Flat like the HTML: the theme's ElevatedButton has the
+          // default elevation 2, whose shadow bled onto the buttons
+          // below. Elevation 0 + transparent shadow removes it.
+          style: ElevatedButton.styleFrom(
+            backgroundColor: KhatwaColors.gold,
+            foregroundColor: const Color(0xFF1B1405),
+            elevation: 0,
+            shadowColor: Colors.transparent,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+            textStyle: const TextStyle(
+              fontFamily: AppTheme.fontFamily,
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+            ),
           ),
-          textStyle: const TextStyle(
-            fontFamily: AppTheme.fontFamily,
-            fontSize: 16,
-            fontWeight: FontWeight.w700,
+          icon: busy
+              ? const KhatwaSpinner(size: 20, color: Color(0xFF1B1405))
+              : (icon == null ? const SizedBox.shrink() : Icon(icon, size: 20)),
+          label: Text(
+            busy ? (busyLabel ?? label) : label,
+            maxLines: 2,
+            textAlign: TextAlign.center,
           ),
         ),
-        icon: busy
-            ? const KhatwaSpinner(size: 20, color: Color(0xFF1B1405))
-            : (icon == null ? const SizedBox.shrink() : Icon(icon, size: 20)),
-        label: Text(busy ? (busyLabel ?? label) : label),
       ),
     );
   }
@@ -175,25 +220,29 @@ class KhatwaOutlineButton extends StatelessWidget {
     // Dark mode: the value is bright --pri (#4CC5A5) — dark
     // emerald (#0E5A4F) on a dark card is nearly invisible.
     final accent = isDark ? KhatwaColors.emeraldDark : KhatwaColors.emerald;
-    return SizedBox(
-      height: 52,
-      width: double.infinity,
-      child: OutlinedButton.icon(
-        onPressed: onPressed,
-        icon: icon == null
-            ? const SizedBox.shrink()
-            : Icon(icon, size: 20, color: accent),
-        label: Text(
-          label,
-          style: TextStyle(
-            color: isDark ? Colors.white : KhatwaColors.emerald,
-            fontWeight: FontWeight.w700,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 52),
+      child: SizedBox(
+        width: double.infinity,
+        child: OutlinedButton.icon(
+          onPressed: onPressed,
+          icon: icon == null
+              ? const SizedBox.shrink()
+              : Icon(icon, size: 20, color: accent),
+          label: Text(
+            label,
+            maxLines: 2,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: isDark ? Colors.white : KhatwaColors.emerald,
+              fontWeight: FontWeight.w700,
+            ),
           ),
-        ),
-        style: OutlinedButton.styleFrom(
-          side: BorderSide(color: accent, width: 1.5),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+          style: OutlinedButton.styleFrom(
+            side: BorderSide(color: accent, width: 1.5),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
           ),
         ),
       ),

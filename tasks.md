@@ -2136,3 +2136,26 @@ Deployed: migration `notification_delivery_and_bid_push`, `send-notifications`
 | `docs/onboarding-and-login.md` | The onboarding + login design pass |
 | `docs/splash-and-launch.md` | The splash, the native launch frame and the tagline |
 | `design_reference/khatwa-design-handoff.md` | The design spec for the Flutter screens |
+- [x] **Black squares: the scan, and the two blur layers that were left.** The
+  ink splash was fixed earlier; the scan found three more offscreen layers that
+  a weak GPU can paint as a black rectangle — the **splash name** painted through
+  an `ImageFilter.blur` on every frame (plus the tagline's blurred
+  `ImageFiltered`), the **login word** blurring itself in frame by frame, and the
+  **toast's `BackdropFilter`**, which sat under an *opaque* card: invisible, and
+  a layer per frame. All three are gone (fade/rise/scale instead; the toast is
+  flat under «تقليل التأثيرات»). The app now draws **no** `BackdropFilter`, no
+  `ImageFiltered`, and no `InkSparkle` anywhere.
+- [x] **The reader's scrubber felt sluggish.** It was a Material 3 slider with
+  603 divisions, and the M3 slider paints one tick mark per division — 603 draw
+  calls a frame on a 604-page mushaf — while every pointer move rebuilt the whole
+  bottom bar (settings button and «إنهاء الورد») and re-formatted the page label.
+  The scrubber is now its own widget (one `Slider` per frame), the theme and the
+  label are cached, and the tick marks are switched off.
+- [x] **The «two yellow lines» under «جارٍ المغادرة…» were Flutter's overflow
+  stripes**, not a decoration: a dialog/button whose content cannot fit paints a
+  yellow-and-black band at the overflowing edge (invisible on the developer's
+  phone, guaranteed on a short screen or at a large text scale). `KhatwaDialogBody`
+  now caps every dialog body at 85% of the screen and scrolls it, `KhatwaGoldButton`/
+  `KhatwaOutlineButton` take their height as a **minimum** (a wrapped label grows
+  the button), and the leave confirm, the busy card and the announcement popup
+  all use the cap.

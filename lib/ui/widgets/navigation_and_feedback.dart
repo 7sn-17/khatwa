@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -49,29 +48,33 @@ void Function() showKhatwaBusy(BuildContext context, String message) {
               color: isDark ? KhatwaColors.darkLine : KhatwaColors.lightLine,
             ),
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              KhatwaSpinner(
-                color: isDark ? KhatwaColors.emeraldDark : KhatwaColors.emerald,
-              ),
-              const SizedBox(width: 14),
-              Flexible(
-                child: Text(
-                  message,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: isDark
-                        ? KhatwaColors.darkInk
-                        : KhatwaColors.lightInk,
-                    fontFamily: AppTheme.fontFamily,
+          child: KhatwaDialogBody(
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                KhatwaSpinner(
+                  color: isDark
+                      ? KhatwaColors.emeraldDark
+                      : KhatwaColors.emerald,
+                ),
+                const SizedBox(width: 14),
+                Flexible(
+                  child: Text(
+                    message,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: isDark
+                          ? KhatwaColors.darkInk
+                          : KhatwaColors.lightInk,
+                      fontFamily: AppTheme.fontFamily,
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -1735,8 +1738,11 @@ class _TopToastState extends State<_TopToast>
     final scheme = Theme.of(context).colorScheme;
     final isDark = scheme.brightness == Brightness.dark;
     // HTML `prefers-reduced-motion: reduce` disables the toast
-    // animations; Flutter's equivalent is disableAnimations.
+    // animations; Flutter's equivalent is disableAnimations. «تقليل
+    // التأثيرات» does the same for the shadow and the spring.
     final reduceMotion = MediaQuery.of(context).disableAnimations;
+    final effectsOn = _effectsEnabled(context);
+    final reduced = reduceMotion || !effectsOn;
     final ink = isDark ? KhatwaColors.darkInk : KhatwaColors.lightInk;
     final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
     final cardColor = isDark ? KhatwaColors.darkCard : Colors.white;
@@ -1756,10 +1762,8 @@ class _TopToastState extends State<_TopToast>
             : widget.title,
         child: TweenAnimationBuilder<double>(
           tween: Tween<double>(begin: 0, end: 1),
-          duration: reduceMotion
-              ? Duration.zero
-              : const Duration(milliseconds: 460),
-          curve: const Cubic(0.34, 1.38, 0.64, 1),
+          duration: reduced ? Duration.zero : const Duration(milliseconds: 460),
+          curve: reduced ? Curves.easeOut : const Cubic(0.34, 1.38, 0.64, 1),
           builder: (context, t, child) {
             // The entrance curve (Cubic .34,1.38,.64,1) overshoots
             // above 1 for the bounce — fine for translate/scale,
@@ -1782,293 +1786,289 @@ class _TopToastState extends State<_TopToast>
             child: ClipRRect(
               borderRadius: BorderRadius.circular(22),
               child: RepaintBoundary(
-                // A light blur behind the card, unless the user turned effects
-                // off (Appearance). It used to be sigma 20 — a heavy
-                // `saveLayer` every frame; 5 keeps the lift and stays cheap.
-                child: _KhatwaBlur(
-                  enabled: _blurEnabled(context),
-                  sigma: 5,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      // Opaque: a `gradient` overrides a `color` in a
-                      // `BoxDecoration`, so the old translucent white gradient
-                      // was the whole background and the toast showed the page
-                      // through it. This is a solid card with a faint sheen.
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: <Color>[
-                          cardColor,
-                          if (isDark)
-                            const Color(0xFF101C19)
-                          else
-                            const Color(0xFFF6FAF8),
-                        ],
-                      ),
-                      borderRadius: BorderRadius.circular(22),
-                      border: Border.all(
-                        color: Colors.white.withValues(
-                          alpha: isDark ? 0.16 : 0.7,
-                        ),
-                      ),
-                      boxShadow: <BoxShadow>[
-                        BoxShadow(
-                          color: isDark
-                              ? Colors.black.withValues(alpha: 0.55)
-                              : const Color(0x3D0A281E),
-                          blurRadius: 48,
-                          offset: const Offset(0, 24),
-                        ),
-                        // HTML light: a second, smaller shadow
-                        // `0 4px 14px rgba(10,40,30,.10)` under the big one.
-                        // (The HTML inset top highlight has no Flutter
-                        // BoxShadow equivalent.)
-                        if (!isDark)
-                          const BoxShadow(
-                            color: Color(0x1A0A281E),
-                            blurRadius: 14,
-                            offset: Offset(0, 4),
-                          ),
+                child: Container(
+                  decoration: BoxDecoration(
+                    // Opaque: a `gradient` overrides a `color` in a
+                    // `BoxDecoration`, so the old translucent white gradient
+                    // was the whole background and the toast showed the page
+                    // through it. This is a solid card with a faint sheen.
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: <Color>[
+                        cardColor,
+                        if (isDark)
+                          const Color(0xFF101C19)
+                        else
+                          const Color(0xFFF6FAF8),
                       ],
                     ),
-                    child: Stack(
-                      children: <Widget>[
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(14, 13, 14, 15),
-                          child: Row(
-                            children: <Widget>[
-                              // Coloured icon tile (42px, radius 14).
-                              TweenAnimationBuilder<double>(
-                                tween: Tween<double>(begin: 0, end: 1),
-                                duration: reduceMotion
-                                    ? Duration.zero
-                                    : const Duration(milliseconds: 500),
-                                curve: const Cubic(0.34, 1.56, 0.64, 1),
-                                builder: (context, t, child) {
-                                  // HTML toastIcPop (.5s, .05s delay):
-                                  // scale .5 rotate -12° → 1.14 rotate
-                                  // 3° → 1.
-                                  final delayed = ((t * 500 - 50) / 500).clamp(
-                                    0.0,
-                                    1.0,
-                                  );
-                                  final scale = delayed < 0.6
-                                      ? 0.5 +
-                                            0.64 *
-                                                Curves.easeOut.transform(
-                                                  delayed / 0.6,
-                                                )
-                                      : 1.14 -
-                                            0.14 *
-                                                Curves.easeInOut.transform(
-                                                  (delayed - 0.6) / 0.4,
-                                                );
-                                  final rotation =
-                                      (delayed < 0.6
-                                          ? -12 +
-                                                15 *
-                                                    Curves.easeOut.transform(
-                                                      delayed / 0.6,
-                                                    )
-                                          : 3 -
-                                                3 *
-                                                    Curves.easeInOut.transform(
-                                                      (delayed - 0.6) / 0.4,
-                                                    )) *
-                                      3.14159 /
-                                      180;
-                                  return Opacity(
-                                    opacity: delayed,
-                                    child: Transform.rotate(
-                                      angle: rotation,
-                                      child: Transform.scale(
-                                        scale: scale,
-                                        child: child,
-                                      ),
-                                    ),
-                                  );
-                                },
-                                child: Container(
-                                  width: 42,
-                                  height: 42,
-                                  decoration: BoxDecoration(
-                                    gradient: LinearGradient(
-                                      begin: Alignment.topLeft,
-                                      end: Alignment.bottomRight,
-                                      colors: <Color>[
-                                        style.accent,
-                                        style.accent2,
-                                      ],
-                                    ),
-                                    borderRadius: BorderRadius.circular(14),
-                                    boxShadow: <BoxShadow>[
-                                      BoxShadow(
-                                        color: style.accent.withValues(
-                                          alpha: 0.45,
-                                        ),
-                                        blurRadius: 18,
-                                        offset: const Offset(0, 8),
-                                      ),
-                                    ],
-                                  ),
-                                  child: Icon(
-                                    style.icon,
-                                    size: 21,
-                                    color: Colors.white,
-                                  ),
-                                ),
+                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(
+                      color: Colors.white.withValues(
+                        alpha: isDark ? 0.16 : 0.7,
+                      ),
+                    ),
+                    // «تقليل التأثيرات» drops the blurred shadow as well as
+                    // the spring: a 48px shadow re-rasterised on every frame of
+                    // the entrance is the expensive half of the card.
+                    boxShadow: effectsOn
+                        ? <BoxShadow>[
+                            BoxShadow(
+                              color: isDark
+                                  ? Colors.black.withValues(alpha: 0.55)
+                                  : const Color(0x3D0A281E),
+                              blurRadius: 48,
+                              offset: const Offset(0, 24),
+                            ),
+                            // HTML light: a second, smaller shadow under the
+                            // big one (`0 4px 14px rgba(10,40,30,.10)`). The
+                            // HTML inset top highlight has no Flutter
+                            // BoxShadow equivalent.
+                            if (!isDark)
+                              const BoxShadow(
+                                color: Color(0x1A0A281E),
+                                blurRadius: 14,
+                                offset: Offset(0, 4),
                               ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: <Widget>[
-                                    Text(
-                                      widget.title,
-                                      style: TextStyle(
-                                        fontSize: 14.5,
-                                        fontWeight: FontWeight.w800,
-                                        height: 1.45,
-                                        color: ink,
-                                        fontFamily: AppTheme.fontFamily,
-                                        // Raw OverlayEntry: no Material
-                                        // ancestor, so the fallback text
-                                        // style's yellow underline would
-                                        // leak through without this —
-                                        // same fix as the fx overlay.
-                                        decoration: TextDecoration.none,
-                                      ),
-                                    ),
-                                    // HTML hides the detail line when
-                                    // the message is empty.
-                                    if (widget.detail != null &&
-                                        widget.detail!.isNotEmpty)
-                                      Text(
-                                        widget.detail!,
-                                        style: TextStyle(
-                                          fontSize: 12.5,
-                                          height: 1.65,
-                                          color: muted,
-                                          fontFamily: AppTheme.fontFamily,
-                                          decoration: TextDecoration.none,
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                              ),
-                              if (widget.actionLabel != null) ...<Widget>[
-                                const SizedBox(width: 8),
-                                TextButton.icon(
-                                  key: _actionKey,
-                                  onPressed: _actionUndoing
-                                      ? null
-                                      : _onActionTap,
-                                  icon: TweenAnimationBuilder<double>(
-                                    tween: Tween<double>(
-                                      begin: 0,
-                                      end: _actionUndoing ? -1 : 0,
-                                    ),
-                                    duration: const Duration(milliseconds: 450),
-                                    curve: const Cubic(0.34, 1.4, 0.64, 1),
-                                    builder: (context, turns, child) =>
-                                        Transform.rotate(
-                                          angle: turns * 6.28318,
-                                          child: child,
-                                        ),
-                                    child: const Icon(
-                                      LucideIcons.undo2,
-                                      size: 15,
-                                    ),
-                                  ),
-                                  label: Text(widget.actionLabel!),
-                                  style: TextButton.styleFrom(
-                                    backgroundColor: isDark
-                                        ? KhatwaColors.darkSoft
-                                        : KhatwaColors.lightSoft,
-                                    foregroundColor: isDark
-                                        ? KhatwaColors.emeraldDark
-                                        : KhatwaColors.emerald,
-                                    minimumSize: const Size(0, 40),
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 15,
-                                      vertical: 9,
-                                    ),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(999),
-                                    ),
-                                    textStyle: const TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w800,
-                                      fontFamily: AppTheme.fontFamily,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                              const SizedBox(width: 8),
-                              SizedBox(
-                                key: _closeKey,
-                                width: 34,
-                                height: 34,
-                                child: Material(
-                                  color:
-                                      (isDark
-                                              ? KhatwaColors.darkSoft
-                                              : KhatwaColors.lightSoft)
-                                          .withValues(alpha: 0.7),
-                                  shape: const CircleBorder(),
-                                  clipBehavior: Clip.antiAlias,
-                                  child: InkWell(
-                                    onTap: _hide,
-                                    customBorder: const CircleBorder(),
-                                    child: Icon(
-                                      LucideIcons.x,
-                                      size: 16,
-                                      color: muted,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        // Progress bar: 3.5px, shrinking 100% → 0.
-                        Positioned(
-                          left: 0,
-                          right: 0,
-                          bottom: 0,
-                          child: Container(
-                            height: 3.5,
-                            color: style.accent.withValues(alpha: 0.16),
-                            child: AnimatedBuilder(
-                              animation: _progress,
-                              builder: (context, child) {
-                                return Align(
-                                  alignment: AlignmentDirectional.centerStart,
-                                  child: FractionallySizedBox(
-                                    widthFactor: (1 - _progress.value).clamp(
-                                      0.0,
-                                      1.0,
-                                    ),
-                                    child: Container(
-                                      decoration: BoxDecoration(
-                                        gradient: LinearGradient(
-                                          colors: <Color>[
-                                            style.accent2,
-                                            style.accent,
-                                          ],
-                                        ),
-                                        borderRadius: BorderRadius.circular(99),
-                                      ),
+                          ]
+                        : const <BoxShadow>[],
+                  ),
+                  child: Stack(
+                    children: <Widget>[
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(14, 13, 14, 15),
+                        child: Row(
+                          children: <Widget>[
+                            // Coloured icon tile (42px, radius 14).
+                            TweenAnimationBuilder<double>(
+                              tween: Tween<double>(begin: 0, end: 1),
+                              duration: reduceMotion
+                                  ? Duration.zero
+                                  : const Duration(milliseconds: 500),
+                              curve: const Cubic(0.34, 1.56, 0.64, 1),
+                              builder: (context, t, child) {
+                                // HTML toastIcPop (.5s, .05s delay):
+                                // scale .5 rotate -12° → 1.14 rotate
+                                // 3° → 1.
+                                final delayed = ((t * 500 - 50) / 500).clamp(
+                                  0.0,
+                                  1.0,
+                                );
+                                final scale = delayed < 0.6
+                                    ? 0.5 +
+                                          0.64 *
+                                              Curves.easeOut.transform(
+                                                delayed / 0.6,
+                                              )
+                                    : 1.14 -
+                                          0.14 *
+                                              Curves.easeInOut.transform(
+                                                (delayed - 0.6) / 0.4,
+                                              );
+                                final rotation =
+                                    (delayed < 0.6
+                                        ? -12 +
+                                              15 *
+                                                  Curves.easeOut.transform(
+                                                    delayed / 0.6,
+                                                  )
+                                        : 3 -
+                                              3 *
+                                                  Curves.easeInOut.transform(
+                                                    (delayed - 0.6) / 0.4,
+                                                  )) *
+                                    3.14159 /
+                                    180;
+                                return Opacity(
+                                  opacity: delayed,
+                                  child: Transform.rotate(
+                                    angle: rotation,
+                                    child: Transform.scale(
+                                      scale: scale,
+                                      child: child,
                                     ),
                                   ),
                                 );
                               },
+                              child: Container(
+                                width: 42,
+                                height: 42,
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                    colors: <Color>[
+                                      style.accent,
+                                      style.accent2,
+                                    ],
+                                  ),
+                                  borderRadius: BorderRadius.circular(14),
+                                  boxShadow: <BoxShadow>[
+                                    BoxShadow(
+                                      color: style.accent.withValues(
+                                        alpha: 0.45,
+                                      ),
+                                      blurRadius: 18,
+                                      offset: const Offset(0, 8),
+                                    ),
+                                  ],
+                                ),
+                                child: Icon(
+                                  style.icon,
+                                  size: 21,
+                                  color: Colors.white,
+                                ),
+                              ),
                             ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: <Widget>[
+                                  Text(
+                                    widget.title,
+                                    style: TextStyle(
+                                      fontSize: 14.5,
+                                      fontWeight: FontWeight.w800,
+                                      height: 1.45,
+                                      color: ink,
+                                      fontFamily: AppTheme.fontFamily,
+                                      // Raw OverlayEntry: no Material
+                                      // ancestor, so the fallback text
+                                      // style's yellow underline would
+                                      // leak through without this —
+                                      // same fix as the fx overlay.
+                                      decoration: TextDecoration.none,
+                                    ),
+                                  ),
+                                  // HTML hides the detail line when
+                                  // the message is empty.
+                                  if (widget.detail != null &&
+                                      widget.detail!.isNotEmpty)
+                                    Text(
+                                      widget.detail!,
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        height: 1.65,
+                                        color: muted,
+                                        fontFamily: AppTheme.fontFamily,
+                                        decoration: TextDecoration.none,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                            if (widget.actionLabel != null) ...<Widget>[
+                              const SizedBox(width: 8),
+                              TextButton.icon(
+                                key: _actionKey,
+                                onPressed: _actionUndoing ? null : _onActionTap,
+                                icon: TweenAnimationBuilder<double>(
+                                  tween: Tween<double>(
+                                    begin: 0,
+                                    end: _actionUndoing ? -1 : 0,
+                                  ),
+                                  duration: const Duration(milliseconds: 450),
+                                  curve: const Cubic(0.34, 1.4, 0.64, 1),
+                                  builder: (context, turns, child) =>
+                                      Transform.rotate(
+                                        angle: turns * 6.28318,
+                                        child: child,
+                                      ),
+                                  child: const Icon(
+                                    LucideIcons.undo2,
+                                    size: 15,
+                                  ),
+                                ),
+                                label: Text(widget.actionLabel!),
+                                style: TextButton.styleFrom(
+                                  backgroundColor: isDark
+                                      ? KhatwaColors.darkSoft
+                                      : KhatwaColors.lightSoft,
+                                  foregroundColor: isDark
+                                      ? KhatwaColors.emeraldDark
+                                      : KhatwaColors.emerald,
+                                  minimumSize: const Size(0, 40),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 15,
+                                    vertical: 9,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  textStyle: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w800,
+                                    fontFamily: AppTheme.fontFamily,
+                                  ),
+                                ),
+                              ),
+                            ],
+                            const SizedBox(width: 8),
+                            SizedBox(
+                              key: _closeKey,
+                              width: 34,
+                              height: 34,
+                              child: Material(
+                                color:
+                                    (isDark
+                                            ? KhatwaColors.darkSoft
+                                            : KhatwaColors.lightSoft)
+                                        .withValues(alpha: 0.7),
+                                shape: const CircleBorder(),
+                                clipBehavior: Clip.antiAlias,
+                                child: InkWell(
+                                  onTap: _hide,
+                                  customBorder: const CircleBorder(),
+                                  child: Icon(
+                                    LucideIcons.x,
+                                    size: 16,
+                                    color: muted,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      // Progress bar: 3.5px, shrinking 100% → 0.
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        child: Container(
+                          height: 3.5,
+                          color: style.accent.withValues(alpha: 0.16),
+                          child: AnimatedBuilder(
+                            animation: _progress,
+                            builder: (context, child) {
+                              return Align(
+                                alignment: AlignmentDirectional.centerStart,
+                                child: FractionallySizedBox(
+                                  widthFactor: (1 - _progress.value).clamp(
+                                    0.0,
+                                    1.0,
+                                  ),
+                                  child: Container(
+                                    decoration: BoxDecoration(
+                                      gradient: LinearGradient(
+                                        colors: <Color>[
+                                          style.accent2,
+                                          style.accent,
+                                        ],
+                                      ),
+                                      borderRadius: BorderRadius.circular(99),
+                                    ),
+                                  ),
+                                ),
+                              );
+                            },
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -2558,41 +2558,24 @@ class _FxRingPainter extends CustomPainter {
       oldDelegate.progress != progress;
 }
 
-/// Whether the app's overlay blur is on for [context]'s provider scope.
+/// Whether the app's overlay effects are on for [context]'s provider scope.
 ///
-/// The Appearance screen's "reduce effects" switch flips [blurEffectsProvider];
-/// every overlay asks here first, so turning it off removes every
-/// `BackdropFilter` from the tree. Falls back to `true` when there is no
-/// `ProviderScope` above (the startup and error screens).
-bool _blurEnabled(BuildContext context) {
+/// The Appearance screen's «تقليل التأثيرات» switch flips
+/// [blurEffectsProvider]. With effects off the toast draws **flat** — no drop
+/// shadow, and a plain short fade instead of the spring — which is what a weak
+/// device needs. Falls back to `true` when there is no `ProviderScope` above
+/// (the startup and error screens).
+///
+/// The app draws **no** `BackdropFilter` anywhere. The toast used to carry a
+/// reduced sigma-5 blur under an **opaque** card: invisible, and a layer on
+/// every frame of its entrance — one of the places a GPU painted a black
+/// rectangle (owner's report, 2026-12-12).
+bool _effectsEnabled(BuildContext context) {
   try {
     final container = ProviderScope.containerOf(context, listen: false);
     return container.read(blurEffectsProvider);
   } on Object {
     return true;
-  }
-}
-
-/// The reduced backdrop blur behind an overlay, or just [child] when the user
-/// turned effects off. No `BackdropFilter` reaches the tree in that case.
-class _KhatwaBlur extends StatelessWidget {
-  const _KhatwaBlur({
-    required this.enabled,
-    required this.sigma,
-    required this.child,
-  });
-
-  final bool enabled;
-  final double sigma;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    if (!enabled) return child;
-    return BackdropFilter(
-      filter: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-      child: child,
-    );
   }
 }
 
@@ -2677,120 +2660,122 @@ Future<bool?> showKhatwaConfirm(
                       ),
                     ],
                   ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      Container(
-                        width: 58,
-                        height: 58,
-                        // HTML: a circle medallion — danger #fdecea,
-                        // primary soft.
-                        decoration: BoxDecoration(
-                          color: danger
-                              ? (isDark
-                                    ? KhatwaColors.danger.withValues(
-                                        alpha: 0.18,
-                                      )
-                                    : const Color(0xFFFDECEA))
-                              : soft,
-                          shape: BoxShape.circle,
+                  child: KhatwaDialogBody(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Container(
+                          width: 58,
+                          height: 58,
+                          // HTML: a circle medallion — danger #fdecea,
+                          // primary soft.
+                          decoration: BoxDecoration(
+                            color: danger
+                                ? (isDark
+                                      ? KhatwaColors.danger.withValues(
+                                          alpha: 0.18,
+                                        )
+                                      : const Color(0xFFFDECEA))
+                                : soft,
+                            shape: BoxShape.circle,
+                          ),
+                          alignment: Alignment.center,
+                          child: Icon(icon, size: 27, color: accent),
                         ),
-                        alignment: Alignment.center,
-                        child: Icon(icon, size: 27, color: accent),
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        title,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 19,
-                          fontWeight: FontWeight.w700,
-                          fontFamily: AppTheme.fontFamily,
-                          decoration: TextDecoration.none,
-                        ),
-                      ),
-                      const SizedBox(height: 7),
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 300),
-                        child: Text(
-                          message,
+                        const SizedBox(height: 12),
+                        Text(
+                          title,
                           textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            height: 1.9,
-                            color: Theme.of(context)
-                                .textTheme
-                                .bodyMedium
-                                ?.color,
+                          style: const TextStyle(
+                            fontSize: 19,
+                            fontWeight: FontWeight.w700,
                             fontFamily: AppTheme.fontFamily,
                             decoration: TextDecoration.none,
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 20),
-                      Row(
-                        children: <Widget>[
-                          Expanded(
-                            child: SizedBox(
-                              height: 54,
-                              child: TextButton(
-                                onPressed: () =>
-                                    Navigator.of(context).pop(false),
-                                style: TextButton.styleFrom(
-                                  backgroundColor: soft,
-                                  foregroundColor: ink,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(16),
-                                  ),
-                                  textStyle: const TextStyle(
-                                    fontSize: 15.5,
-                                    fontWeight: FontWeight.w700,
-                                    fontFamily: AppTheme.fontFamily,
-                                  ),
-                                ),
-                                child: Text(cancelLabel),
-                              ),
+                        const SizedBox(height: 7),
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 300),
+                          child: Text(
+                            message,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              height: 1.9,
+                              color: Theme.of(context)
+                                  .textTheme
+                                  .bodyMedium
+                                  ?.color,
+                              fontFamily: AppTheme.fontFamily,
+                              decoration: TextDecoration.none,
                             ),
                           ),
-                          const SizedBox(width: 9),
-                          Expanded(
-                            child: SizedBox(
-                              height: 54,
-                              child: ElevatedButton(
-                                onPressed: () =>
-                                    Navigator.of(context).pop(true),
-                                // Flat: no elevation shadow bleeding below.
-                                // HTML: the confirm is emerald (primary)
-                                // or red (danger) — never the theme's
-                                // gold-with-white-text.
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: danger
-                                      ? KhatwaColors.danger
-                                      : (isDark
-                                            ? KhatwaColors.emeraldDark
-                                            : KhatwaColors.emerald),
-                                  foregroundColor: danger
-                                      ? Colors.white
-                                      : (isDark
-                                            ? const Color(0xFF07332B)
-                                            : Colors.white),
-                                  elevation: 0,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(16),
+                        ),
+                        const SizedBox(height: 20),
+                        Row(
+                          children: <Widget>[
+                            Expanded(
+                              child: SizedBox(
+                                height: 54,
+                                child: TextButton(
+                                  onPressed: () =>
+                                      Navigator.of(context).pop(false),
+                                  style: TextButton.styleFrom(
+                                    backgroundColor: soft,
+                                    foregroundColor: ink,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(16),
+                                    ),
+                                    textStyle: const TextStyle(
+                                      fontSize: 15.5,
+                                      fontWeight: FontWeight.w700,
+                                      fontFamily: AppTheme.fontFamily,
+                                    ),
                                   ),
-                                  textStyle: const TextStyle(
-                                    fontSize: 15.5,
-                                    fontWeight: FontWeight.w700,
-                                    fontFamily: AppTheme.fontFamily,
-                                  ),
+                                  child: Text(cancelLabel),
                                 ),
-                                child: Text(confirmLabel),
                               ),
                             ),
-                          ),
-                        ],
-                      ),
-                    ],
+                            const SizedBox(width: 9),
+                            Expanded(
+                              child: SizedBox(
+                                height: 54,
+                                child: ElevatedButton(
+                                  onPressed: () =>
+                                      Navigator.of(context).pop(true),
+                                  // Flat: no elevation shadow bleeding below.
+                                  // HTML: the confirm is emerald (primary)
+                                  // or red (danger) — never the theme's
+                                  // gold-with-white-text.
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: danger
+                                        ? KhatwaColors.danger
+                                        : (isDark
+                                              ? KhatwaColors.emeraldDark
+                                              : KhatwaColors.emerald),
+                                    foregroundColor: danger
+                                        ? Colors.white
+                                        : (isDark
+                                              ? const Color(0xFF07332B)
+                                              : Colors.white),
+                                    elevation: 0,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(16),
+                                    ),
+                                    textStyle: const TextStyle(
+                                      fontSize: 15.5,
+                                      fontWeight: FontWeight.w700,
+                                      fontFamily: AppTheme.fontFamily,
+                                    ),
+                                  ),
+                                  child: Text(confirmLabel),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),

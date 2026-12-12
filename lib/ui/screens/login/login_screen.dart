@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -252,14 +251,13 @@ class _LoginScreenState extends State<LoginScreen>
               AnimatedBuilder(
                 animation: _word,
                 builder: (context, child) {
-                  final sigma = 8 * (1 - _word.value).clamp(0.0, 1.0);
-                  return ImageFiltered(
-                    enabled: sigma > 0.05,
-                    imageFilter: ui.ImageFilter.blur(
-                      sigmaX: sigma,
-                      sigmaY: sigma,
-                      tileMode: TileMode.decal,
-                    ),
+                  // The word settles in with a small scale, not a blur: a
+                  // per-frame `ImageFilter` opens a layer on every frame, and
+                  // some GPUs paint those as a black box (owner's report,
+                  // 2026-12-12).
+                  final t = Curves.easeOut.transform(_word.value);
+                  return Transform.scale(
+                    scale: 1 + 0.06 * (1 - t),
                     child: child,
                   );
                 },

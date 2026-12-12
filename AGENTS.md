@@ -478,17 +478,29 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
   dialog. `firebase_bootstrap` never prompts silently, and the reminders
   sub-screen and the profile card only *report* the state — a system dialog in
   the middle of a settings screen is how a permission gets refused.
-- **Overlay blur / effects:** `lib/logic/providers/effects_controller.dart`
-  (`blurEffectsProvider`, **on** by default) gates the toast's *reduced*
-  `BackdropFilter` (sigma 5, inside a card-sized `ClipRRect`). Appearance →
-  «تقليل التأثيرات» turns it off for weak devices, and then **no**
-  `BackdropFilter` reaches the tree at all. **Dialog and sheet barriers are a
-  plain dim, never a blur:** wrapping a route's full-screen barrier in a
-  `BackdropFilter` blurs an *animating* scrim — on the opening frames the
-  barrier is still transparent, the filter samples an empty backdrop, and it
-  paints a black rectangle (the "black box" flash) — and it forces a `saveLayer`
-  every frame. Never restore a full-strength blur (the old toast used sigma 20),
-  and never put any blur on a barrier.
+- **Overlay effects, and no blur anywhere:** `lib/logic/providers/effects_controller.dart`
+  (`blurEffectsProvider`, **on** by default) is what Appearance →
+  «تقليل التأثيرات» flips for weak devices. It used to gate the toast's reduced
+  `BackdropFilter`; that filter is **gone**, because it sat under an **opaque**
+  card (invisible) and cost a layer on every frame of the toast's entrance — one
+  of the places a GPU painted a black rectangle. The switch now removes the
+  toast's blurred drop shadow and its spring, which is a real effect and a real
+  saving. **The app draws no `BackdropFilter` at all, and must not grow one
+  back:** a blur is an offscreen layer, and blurring an *animating* scrim paints a
+  black rectangle on the opening frames (the barrier is still transparent, the
+  filter samples an empty backdrop) and forces a `saveLayer` every frame.
+  **Dialog and sheet barriers are a plain dim, never a blur.**
+- **Nothing may overflow, ever.** An overflowing `Column`/`Row`/`Text` paints
+  Flutter's yellow-and-black **overflow stripes** — which is exactly the «two
+  yellow lines under the text» the owner reported in the leave window (owner,
+  2026-12-12), and it only shows on a short screen or at a large text scale, so
+  a developer's phone never sees it. Two rules, both mechanical:
+  **a dialog body is `KhatwaDialogBody`** (capped at 85% of the screen and
+  scrollable, see `khatwa_widgets.dart`), and **a button's height is a minimum**
+  (`ConstrainedBox(minHeight:)`, label `maxLines: 2`) so a long label — a busy
+  label, a big text scale — grows the control instead of spilling out of it.
+  Never re-introduce a fixed height around text that comes from the server, a
+  member's name, or a busy label.
 - **A dialog's dim lives on the ROUTE's barrier, never inside its page.** Draw it
   with `barrierColor:` (or via `_KhatwaDialogRoute` in
   `navigation_and_feedback.dart`). A full-screen `ColoredBox` painted inside the

@@ -813,7 +813,7 @@ class _ChromeIconButton extends StatelessWidget {
 }
 
 /// The temporary bottom bar: a slim scrubber, and «إنهاء الورد» in a wird.
-class _ReaderBottomBar extends StatefulWidget {
+class _ReaderBottomBar extends StatelessWidget {
   const _ReaderBottomBar({
     required this.page,
     required this.onSeek,
@@ -837,22 +837,9 @@ class _ReaderBottomBar extends StatefulWidget {
   final VoidCallback? onFinish;
 
   @override
-  State<_ReaderBottomBar> createState() => _ReaderBottomBarState();
-}
-
-class _ReaderBottomBarState extends State<_ReaderBottomBar> {
-  /// The page the finger is on while the scrubber is being dragged; null when
-  /// nothing is being dragged. Committing only on release means one jump, one
-  /// download request and one saved position per seek — not one per pixel.
-  double? _seeking;
-
-  @override
   Widget build(BuildContext context) {
     final tokens = KhatwaTokens.of(context);
     final l10n = AppLocalizations.of(context);
-    final value = (_seeking ?? widget.page.toDouble())
-        .clamp(1, kMushafPageCount.toDouble())
-        .toDouble();
     return _ChromeSurface(
       border: Border(top: BorderSide(color: tokens.line)),
       child: SafeArea(
@@ -868,42 +855,11 @@ class _ReaderBottomBarState extends State<_ReaderBottomBar> {
               Row(
                 children: <Widget>[
                   Expanded(
-                    child: SliderTheme(
-                      data: SliderTheme.of(context).copyWith(
-                        trackHeight: 2,
-                        thumbShape: const RoundSliderThumbShape(
-                          enabledThumbRadius: 7,
-                        ),
-                        overlayShape: const RoundSliderOverlayShape(
-                          overlayRadius: 16,
-                        ),
-                        activeTrackColor: tokens.pri,
-                        inactiveTrackColor: tokens.line,
-                        thumbColor: tokens.pri,
-                      ),
-                      child: Slider(
-                        value: value,
-                        min: 1,
-                        max: kMushafPageCount.toDouble(),
-                        divisions: kMushafPageCount - 1,
-                        label: l10n.readerPageOf(
-                          l10n.page,
-                          value.round(),
-                          kMushafPageCount,
-                        ),
-                        onChanged: (next) => setState(() => _seeking = next),
-                        // The bar must never disappear under a finger that is
-                        // still holding or dragging it: the first touch stops
-                        // the auto-hide timer, and only the release restarts
-                        // it. `onChanged` stays pure (it only moves the
-                        // preview) so a long drag costs no extra work.
-                        onChangeStart: (_) => widget.onSeekStart(),
-                        onChangeEnd: (next) {
-                          setState(() => _seeking = null);
-                          widget.onSeek(next.round());
-                          widget.onSeekEnd();
-                        },
-                      ),
+                    child: _PageScrubber(
+                      page: page,
+                      onSeek: onSeek,
+                      onSeekStart: onSeekStart,
+                      onSeekEnd: onSeekEnd,
                     ),
                   ),
                   const SizedBox(width: 4),
@@ -911,21 +867,117 @@ class _ReaderBottomBarState extends State<_ReaderBottomBar> {
                     icon: Lu.slidersHorizontal,
                     color: tokens.ink,
                     tooltip: l10n.readerQuickSettings,
-                    onPressed: widget.onQuickSettings,
+                    onPressed: onQuickSettings,
                   ),
                 ],
               ),
-              if (widget.onFinish != null)
+              if (onFinish != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 2),
                   child: KhatwaGoldButton(
                     label: l10n.finishWirdFromReader,
                     icon: LucideIcons.circleCheck,
-                    onPressed: widget.onFinish,
+                    onPressed: onFinish,
                   ),
                 ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The page scrubber — a 604-page slider that has to feel like a finger, not a
+/// form control.
+///
+/// Three things keep it light, because it was the slowest touch in the app:
+///
+/// * the drag state lives **here**, not in the bar, so a moving finger rebuilds
+///   one `Slider` — not the quick-settings button and «إنهاء الورد» with it;
+/// * the `SliderThemeData` is built once per theme, instead of a `copyWith` on
+///   every frame, and the page bubble is one cached string per page instead of
+///   an ICU format on every frame;
+/// * the Material 3 slider paints **one tick mark per division** — 603 of them
+///   on a 604-page mushaf — so they are switched off. On a weak GPU that was
+///   the whole jank: the thumb lagged behind the finger.
+///
+/// Only the release jumps: `onChanged` moves the preview, one page per seek.
+class _PageScrubber extends StatefulWidget {
+  const _PageScrubber({
+    required this.page,
+    required this.onSeek,
+    required this.onSeekStart,
+    required this.onSeekEnd,
+  });
+
+  final int page;
+  final ValueChanged<int> onSeek;
+  final VoidCallback onSeekStart;
+  final VoidCallback onSeekEnd;
+
+  @override
+  State<_PageScrubber> createState() => _PageScrubberState();
+}
+
+class _PageScrubberState extends State<_PageScrubber> {
+  /// The page the finger is on while dragging; null when idle.
+  double? _seeking;
+
+  /// The bubble's text, rebuilt only when the page under the finger changes.
+  int _labelPage = 0;
+  String? _label;
+
+  SliderThemeData? _theme;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final tokens = KhatwaTokens.of(context);
+    _theme = SliderTheme.of(context).copyWith(
+      trackHeight: 2,
+      thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
+      overlayShape: const RoundSliderOverlayShape(overlayRadius: 16),
+      activeTrackColor: tokens.pri,
+      inactiveTrackColor: tokens.line,
+      thumbColor: tokens.pri,
+      tickMarkShape: SliderTickMarkShape.noTickMark,
+    );
+  }
+
+  String _labelFor(int page) {
+    final cached = _label;
+    if (cached != null && _labelPage == page) return cached;
+    final l10n = AppLocalizations.of(context);
+    _labelPage = page;
+    return _label = l10n.readerPageOf(l10n.page, page, kMushafPageCount);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final value = (_seeking ?? widget.page.toDouble()).clamp(
+      1,
+      kMushafPageCount.toDouble(),
+    );
+    return RepaintBoundary(
+      child: SliderTheme(
+        data: _theme ?? const SliderThemeData(),
+        child: Slider(
+          value: value,
+          min: 1,
+          max: kMushafPageCount.toDouble(),
+          divisions: kMushafPageCount - 1,
+          label: _labelFor(value.round()),
+          onChanged: (next) => setState(() => _seeking = next),
+          // The bar must never disappear under a finger that is still holding
+          // or dragging it: the first touch stops the auto-hide timer, and only
+          // the release restarts it.
+          onChangeStart: (_) => widget.onSeekStart(),
+          onChangeEnd: (next) {
+            setState(() => _seeking = null);
+            widget.onSeek(next.round());
+            widget.onSeekEnd();
+          },
         ),
       ),
     );

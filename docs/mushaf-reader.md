@@ -66,6 +66,15 @@ reading pages from the Mushaf tab.
   the scrubber cancels the timer (`onChangeStart`), and it starts again only
   after the finger is lifted (`onChangeEnd`). A long, precise drag therefore
   never loses the bar under the finger that is holding it.
+- **The scrubber is cheap by construction, because it is the app's slowest
+  touch.** `_PageScrubber` owns the drag state (so a moving finger rebuilds one
+  `Slider`, not the settings button and «إنهاء الورد» with it), caches the
+  `SliderThemeData` and the page bubble (one string per page, not an ICU format
+  per frame), and switches the Material 3 slider's **tick marks off**
+  (`SliderTickMarkShape.noTickMark`): a 604-page slider would otherwise paint 603
+  of them on every frame, which is what made the thumb lag behind the finger on
+  a weak GPU. Only the release jumps — one page, one download, one saved
+  position per seek.
 - **Sharing is the page, not a screenshot.** The share action sends the stored
   PNG — the original full-resolution scan from the mushaf's own published
   source — so the dark-mode `ColorFilter`, the chrome and every overlay are
