@@ -21,8 +21,12 @@ Future<void> showWhatsNewDialog(
     barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
     barrierColor: Colors.black.withValues(alpha: 0.45),
     transitionDuration: const Duration(milliseconds: 320),
-    pageBuilder: (context, animation, secondaryAnimation) =>
-        _WhatsNewDialog(announcement: announcement),
+    // A transparency Material: without one, every Text on this page inherits
+    // Flutter's yellow, double-underlined error style (see showKhatwaBusy).
+    pageBuilder: (context, animation, secondaryAnimation) => Material(
+      type: MaterialType.transparency,
+      child: _WhatsNewDialog(announcement: announcement),
+    ),
     transitionBuilder: (context, animation, secondaryAnimation, child) {
       final curved = CurvedAnimation(
         parent: animation,

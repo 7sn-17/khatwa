@@ -2159,3 +2159,12 @@ Deployed: migration `notification_delivery_and_bid_push`, `send-notifications`
   `KhatwaOutlineButton` take their height as a **minimum** (a wrapped label grows
   the button), and the leave confirm, the busy card and the announcement popup
   all use the cap.
+- [x] **«جارٍ المغادرة…» was drawn in Flutter's error style.** A dialog page
+  that draws no `Material` hands every `Text` `WidgetsApp._errorTextStyle` —
+  yellow, monospace and **double-underlined** — so the busy card's message wore
+  the famous yellow double underline (the owner's «two yellow lines»). Every
+  dialog page now gets a transparency `Material`: `_KhatwaDialogRoute` wraps its
+  own `pageBuilder` (so every dialog route is covered at once), and the busy
+  card, the admin confirm, the announcement popup, the what's-new dialog and the
+  update dialog each wrap theirs. The scattered per-`Text`
+  `decoration: TextDecoration.none` band-aids are no longer load-bearing.

@@ -956,7 +956,7 @@ class _PageScrubberState extends State<_PageScrubber> {
   @override
   Widget build(BuildContext context) {
     final value = (_seeking ?? widget.page.toDouble()).clamp(
-      1,
+      1.0,
       kMushafPageCount.toDouble(),
     );
     return RepaintBoundary(

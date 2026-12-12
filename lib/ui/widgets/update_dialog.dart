@@ -138,9 +138,15 @@ class UpdateDialog {
               ),
             ),
             Center(
-              child: ScaleTransition(
-                scale: Tween<double>(begin: 0.96, end: 1).animate(curved),
-                child: child,
+              // A transparency Material: without one, every Text in the
+              // dialog inherits Flutter's yellow, double-underlined error
+              // style (see showKhatwaBusy).
+              child: Material(
+                type: MaterialType.transparency,
+                child: ScaleTransition(
+                  scale: Tween<double>(begin: 0.96, end: 1).animate(curved),
+                  child: child,
+                ),
               ),
             ),
           ],

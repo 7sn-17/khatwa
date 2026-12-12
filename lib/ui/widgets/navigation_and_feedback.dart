@@ -31,49 +31,57 @@ void Function() showKhatwaBusy(BuildContext context, String message) {
     barrierColor: isDark ? const Color(0x9905140F) : const Color(0x5905140F),
     builder: (_) => PopScope(
       canPop: false,
-      child: Center(
-        child: Container(
-          margin: const EdgeInsets.symmetric(horizontal: 48),
-          // A bounded card: the message is Arabic and can be long, so the text
-          // is given a real width to wrap inside and is capped at two lines
-          // with an ellipsis. Without this the min-size Row fed the message an
-          // unbounded width and Flutter painted its overflow stripes under the
-          // text (the «جارٍ المغادرة…» report).
-          constraints: const BoxConstraints(maxWidth: 300),
-          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 20),
-          decoration: BoxDecoration(
-            color: isDark ? KhatwaColors.darkCard : Colors.white,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-              color: isDark ? KhatwaColors.darkLine : KhatwaColors.lightLine,
+      // A dialog page that draws no `Material` hands every `Text` the app's
+      // *error* style — Flutter's `WidgetsApp._errorTextStyle`, a yellow
+      // **double underline** — which is the «two yellow lines under the text»
+      // the owner saw under «جارٍ المغادرة…» (2026-12-12). The transparency
+      // Material gives the page a real default text style and paints nothing.
+      child: Material(
+        type: MaterialType.transparency,
+        child: Center(
+          child: Container(
+            margin: const EdgeInsets.symmetric(horizontal: 48),
+            // A bounded card: the message is Arabic and can be long, so it
+            // gets a real width to wrap inside, capped at two lines with an
+            // ellipsis. Without this the min-size Row fed the message an
+            // unbounded width and Flutter painted overflow stripes under the
+            // text.
+            constraints: const BoxConstraints(maxWidth: 300),
+            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 20),
+            decoration: BoxDecoration(
+              color: isDark ? KhatwaColors.darkCard : Colors.white,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: isDark ? KhatwaColors.darkLine : KhatwaColors.lightLine,
+              ),
             ),
-          ),
-          child: KhatwaDialogBody(
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                KhatwaSpinner(
-                  color: isDark
-                      ? KhatwaColors.emeraldDark
-                      : KhatwaColors.emerald,
-                ),
-                const SizedBox(width: 14),
-                Flexible(
-                  child: Text(
-                    message,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: isDark
-                          ? KhatwaColors.darkInk
-                          : KhatwaColors.lightInk,
-                      fontFamily: AppTheme.fontFamily,
+            child: KhatwaDialogBody(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  KhatwaSpinner(
+                    color: isDark
+                        ? KhatwaColors.emeraldDark
+                        : KhatwaColors.emerald,
+                  ),
+                  const SizedBox(width: 14),
+                  Flexible(
+                    child: Text(
+                      message,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: isDark
+                            ? KhatwaColors.darkInk
+                            : KhatwaColors.lightInk,
+                        fontFamily: AppTheme.fontFamily,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -2585,11 +2593,21 @@ bool _effectsEnabled(BuildContext context) {
 /// black dim "shrank inside" the screen.
 class _KhatwaDialogRoute<T> extends RawDialogRoute<T> {
   _KhatwaDialogRoute({
-    required super.pageBuilder,
+    required RoutePageBuilder pageBuilder,
     required Color barrierColor,
     required String barrierLabel,
     super.transitionBuilder,
   }) : super(
+         // Every dialog page gets a transparency `Material`. Without one a
+         // `Text` inherits Flutter's `WidgetsApp._errorTextStyle` — yellow,
+         // monospace, and **double-underlined** — which is exactly the «two
+         // yellow lines under the text» the owner reported (2026-12-12). The
+         // transparency Material also gives the page a real default text style
+         // and paints nothing of its own.
+         pageBuilder: (context, animation, secondaryAnimation) => Material(
+           type: MaterialType.transparency,
+           child: pageBuilder(context, animation, secondaryAnimation),
+         ),
          barrierDismissible: true,
          barrierColor: barrierColor,
          barrierLabel: barrierLabel,

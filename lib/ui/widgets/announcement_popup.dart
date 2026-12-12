@@ -78,10 +78,15 @@ Future<void> showAnnouncementPopup(
     transitionDuration: reduce
         ? Duration.zero
         : const Duration(milliseconds: 240),
-    pageBuilder: (context, _, _) => _AnnouncementCard(
-      title: announcement.title,
-      body: announcement.body,
-      onClose: () => Navigator.of(context).pop(),
+    // A transparency Material: without one, every Text on this page inherits
+    // Flutter's yellow, double-underlined error style (see showKhatwaBusy).
+    pageBuilder: (context, _, _) => Material(
+      type: MaterialType.transparency,
+      child: _AnnouncementCard(
+        title: announcement.title,
+        body: announcement.body,
+        onClose: () => Navigator.of(context).pop(),
+      ),
     ),
     transitionBuilder: (context, animation, _, child) {
       final curved = CurvedAnimation(

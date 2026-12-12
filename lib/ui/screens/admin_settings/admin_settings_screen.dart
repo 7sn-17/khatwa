@@ -4639,110 +4639,116 @@ class _ConfirmDialog extends StatelessWidget {
     final confirmFg = primary && isDark
         ? const Color(0xFF07332B)
         : Colors.white;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 22),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(22, 26, 22, 20),
-        decoration: BoxDecoration(
-          color: card,
-          border: Border.all(color: line),
-          borderRadius: BorderRadius.circular(28),
-          boxShadow: const <BoxShadow>[
-            BoxShadow(
-              color: Color(0x59051912),
-              blurRadius: 70,
-              offset: Offset(0, 30),
-            ),
-          ],
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Container(
-              width: 58,
-              height: 58,
-              decoration: BoxDecoration(
-                color: primary ? soft : dangerTile,
-                shape: BoxShape.circle,
+    // The dialog page draws no Material, so without this every Text would fall
+    // back to Flutter's yellow **double-underlined** error style (the «two
+    // yellow lines» report — see showKhatwaBusy).
+    return Material(
+      type: MaterialType.transparency,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 22),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(22, 26, 22, 20),
+          decoration: BoxDecoration(
+            color: card,
+            border: Border.all(color: line),
+            borderRadius: BorderRadius.circular(28),
+            boxShadow: const <BoxShadow>[
+              BoxShadow(
+                color: Color(0x59051912),
+                blurRadius: 70,
+                offset: Offset(0, 30),
               ),
-              child: Icon(
-                primary ? LucideIcons.shield : LucideIcons.trash2,
-                size: 26,
-                color: primary ? pri : dangerFg,
+            ],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Container(
+                width: 58,
+                height: 58,
+                decoration: BoxDecoration(
+                  color: primary ? soft : dangerTile,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  primary ? LucideIcons.shield : LucideIcons.trash2,
+                  size: 26,
+                  color: primary ? pri : dangerFg,
+                ),
               ),
-            ),
-            const SizedBox(height: 14),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 19,
-                fontWeight: FontWeight.w800,
-                height: 1.55,
-                color: ink,
-                fontFamily: AppTheme.fontFamily,
-                // No Material ancestor inside showGeneralDialog's
-                // pageBuilder: without this the text falls back to the
-                // default yellow-underlined style.
-                decoration: TextDecoration.none,
-              ),
-            ),
-            const SizedBox(height: 7),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 300),
-              child: Text(
-                message,
+              const SizedBox(height: 14),
+              Text(
+                title,
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  fontSize: 13.5,
-                  height: 1.9,
-                  color: muted,
+                  fontSize: 19,
+                  fontWeight: FontWeight.w800,
+                  height: 1.55,
+                  color: ink,
                   fontFamily: AppTheme.fontFamily,
+                  // No Material ancestor inside showGeneralDialog's
+                  // pageBuilder: without this the text falls back to the
+                  // default yellow-underlined style.
                   decoration: TextDecoration.none,
                 ),
               ),
-            ),
-            const SizedBox(height: 20),
-            Row(
-              children: <Widget>[
-                Expanded(
-                  flex: 4,
-                  child: _GsGhostButton(
-                    label: cancelLabel,
-                    onPressed: () => Navigator.of(context).pop(false),
+              const SizedBox(height: 7),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 300),
+                child: Text(
+                  message,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    height: 1.9,
+                    color: muted,
+                    fontFamily: AppTheme.fontFamily,
+                    decoration: TextDecoration.none,
                   ),
                 ),
-                const SizedBox(width: 9),
-                Expanded(
-                  flex: 5,
-                  child: KhatwaPressScale(
-                    child: Material(
-                      color: confirmBg,
-                      borderRadius: BorderRadius.circular(16),
-                      clipBehavior: Clip.antiAlias,
-                      child: InkWell(
-                        onTap: () => Navigator.of(context).pop(true),
-                        child: Container(
-                          height: 54,
-                          alignment: Alignment.center,
-                          child: Text(
-                            confirmLabel,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 14.5,
-                              fontWeight: FontWeight.w700,
-                              color: confirmFg,
-                              fontFamily: AppTheme.fontFamily,
+              ),
+              const SizedBox(height: 20),
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    flex: 4,
+                    child: _GsGhostButton(
+                      label: cancelLabel,
+                      onPressed: () => Navigator.of(context).pop(false),
+                    ),
+                  ),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    flex: 5,
+                    child: KhatwaPressScale(
+                      child: Material(
+                        color: confirmBg,
+                        borderRadius: BorderRadius.circular(16),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: () => Navigator.of(context).pop(true),
+                          child: Container(
+                            height: 54,
+                            alignment: Alignment.center,
+                            child: Text(
+                              confirmLabel,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w700,
+                                color: confirmFg,
+                                fontFamily: AppTheme.fontFamily,
+                              ),
                             ),
                           ),
                         ),
                       ),
                     ),
                   ),
-                ),
-              ],
-            ),
-          ],
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

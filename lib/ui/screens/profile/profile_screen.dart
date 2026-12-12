@@ -1728,139 +1728,141 @@ class _NameEditDialogState extends State<_NameEditDialog> {
               ),
             ],
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Text(
-                l10n.edit,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 19,
-                  fontWeight: FontWeight.w700,
-                  color: ink,
-                  fontFamily: AppTheme.fontFamily,
-                  decoration: TextDecoration.none,
-                ),
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: _controller,
-                autofocus: true,
-                enabled: !_saving,
-                textAlign: TextAlign.center,
-                cursorColor: accent,
-                textInputAction: TextInputAction.done,
-                onSubmitted: (_) => unawaited(_save()),
-                style: TextStyle(
-                  fontSize: 15.5,
-                  fontWeight: FontWeight.w600,
-                  color: ink,
-                  fontFamily: AppTheme.fontFamily,
-                ),
-                decoration: InputDecoration(
-                  hintText: l10n.displayName,
-                  hintStyle: TextStyle(
-                    color: muted,
-                    fontFamily: AppTheme.fontFamily,
-                  ),
-                  filled: true,
-                  fillColor: soft,
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 14,
-                  ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(15),
-                    borderSide: BorderSide.none,
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(15),
-                    borderSide: BorderSide.none,
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(15),
-                    borderSide: BorderSide(color: accent, width: 1.5),
-                  ),
-                ),
-              ),
-              if (_error != null) ...<Widget>[
-                const SizedBox(height: 10),
+          child: KhatwaDialogBody(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
                 Text(
-                  _error!,
+                  l10n.edit,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    height: 1.7,
-                    color: KhatwaColors.danger,
+                  style: TextStyle(
+                    fontSize: 19,
+                    fontWeight: FontWeight.w700,
+                    color: ink,
                     fontFamily: AppTheme.fontFamily,
+                    decoration: TextDecoration.none,
                   ),
                 ),
-              ],
-              const SizedBox(height: 18),
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    child: SizedBox(
-                      height: 54,
-                      child: TextButton(
-                        onPressed: _saving
-                            ? null
-                            : () => Navigator.of(context).pop(),
-                        style: TextButton.styleFrom(
-                          backgroundColor: soft,
-                          foregroundColor: ink,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          textStyle: const TextStyle(
-                            fontSize: 15.5,
-                            fontWeight: FontWeight.w700,
-                            fontFamily: AppTheme.fontFamily,
-                          ),
-                        ),
-                        child: Text(l10n.cancel),
-                      ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: _controller,
+                  autofocus: true,
+                  enabled: !_saving,
+                  textAlign: TextAlign.center,
+                  cursorColor: accent,
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => unawaited(_save()),
+                  style: TextStyle(
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w600,
+                    color: ink,
+                    fontFamily: AppTheme.fontFamily,
+                  ),
+                  decoration: InputDecoration(
+                    hintText: l10n.displayName,
+                    hintStyle: TextStyle(
+                      color: muted,
+                      fontFamily: AppTheme.fontFamily,
+                    ),
+                    filled: true,
+                    fillColor: soft,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 14,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(15),
+                      borderSide: BorderSide.none,
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(15),
+                      borderSide: BorderSide.none,
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(15),
+                      borderSide: BorderSide(color: accent, width: 1.5),
                     ),
                   ),
-                  const SizedBox(width: 9),
-                  Expanded(
-                    child: SizedBox(
-                      height: 54,
-                      child: ElevatedButton(
-                        onPressed: canSave ? () => unawaited(_save()) : null,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: accent,
-                          foregroundColor: onAccent,
-                          disabledBackgroundColor: accent.withValues(
-                            alpha: 0.6,
-                          ),
-                          disabledForegroundColor: onAccent,
-                          elevation: 0,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          textStyle: const TextStyle(
-                            fontSize: 15.5,
-                            fontWeight: FontWeight.w700,
-                            fontFamily: AppTheme.fontFamily,
-                          ),
-                        ),
-                        child: _saving
-                            ? Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: <Widget>[
-                                  KhatwaSpinner(size: 16, color: onAccent),
-                                  const SizedBox(width: 8),
-                                  Text(l10n.saving),
-                                ],
-                              )
-                            : Text(l10n.save),
-                      ),
+                ),
+                if (_error != null) ...<Widget>[
+                  const SizedBox(height: 10),
+                  Text(
+                    _error!,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      height: 1.7,
+                      color: KhatwaColors.danger,
+                      fontFamily: AppTheme.fontFamily,
                     ),
                   ),
                 ],
-              ),
-            ],
+                const SizedBox(height: 18),
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: SizedBox(
+                        height: 54,
+                        child: TextButton(
+                          onPressed: _saving
+                              ? null
+                              : () => Navigator.of(context).pop(),
+                          style: TextButton.styleFrom(
+                            backgroundColor: soft,
+                            foregroundColor: ink,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            textStyle: const TextStyle(
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w700,
+                              fontFamily: AppTheme.fontFamily,
+                            ),
+                          ),
+                          child: Text(l10n.cancel),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 9),
+                    Expanded(
+                      child: SizedBox(
+                        height: 54,
+                        child: ElevatedButton(
+                          onPressed: canSave ? () => unawaited(_save()) : null,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: accent,
+                            foregroundColor: onAccent,
+                            disabledBackgroundColor: accent.withValues(
+                              alpha: 0.6,
+                            ),
+                            disabledForegroundColor: onAccent,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            textStyle: const TextStyle(
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w700,
+                              fontFamily: AppTheme.fontFamily,
+                            ),
+                          ),
+                          child: _saving
+                              ? Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: <Widget>[
+                                    KhatwaSpinner(size: 16, color: onAccent),
+                                    const SizedBox(width: 8),
+                                    Text(l10n.saving),
+                                  ],
+                                )
+                              : Text(l10n.save),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
