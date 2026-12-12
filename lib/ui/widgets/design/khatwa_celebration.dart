@@ -64,6 +64,7 @@ class KhatwaCelebration extends StatefulWidget {
     required String title,
     required String detail,
     IconData icon = LucideIcons.users,
+    Widget? iconWidget,
     Duration duration = const Duration(milliseconds: 2000),
   }) {
     final overlay = Overlay.of(context);
@@ -86,6 +87,7 @@ class KhatwaCelebration extends StatefulWidget {
         title: title,
         detail: detail,
         icon: icon,
+        iconWidget: iconWidget,
         onTap: close,
       ),
     );

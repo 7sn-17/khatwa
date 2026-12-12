@@ -71,7 +71,7 @@ class AdminModePanel extends StatelessWidget {
       decoration: BoxDecoration(
         color: enabled ? wash : t.card,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: enabled ? KhatwaColors.gold2 : t.line),
+        border: Border.all(color: enabled ? t.gold2 : t.line),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

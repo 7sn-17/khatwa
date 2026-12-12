@@ -51,7 +51,7 @@ class AdminSuggestionControls extends StatelessWidget {
         decoration: BoxDecoration(
           color: wash,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: KhatwaColors.gold2.withValues(alpha: 0.6)),
+          border: Border.all(color: t.gold2.withValues(alpha: 0.6)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -250,7 +250,6 @@ class KhatwaDeleteButton extends StatelessWidget {
     return Opacity(
       opacity: live ? 1 : 0.5,
       child: KhatwaPressScale(
-        pressedScale: 0.97,
         child: GestureDetector(
           onTap: onPressed,
           behavior: HitTestBehavior.opaque,

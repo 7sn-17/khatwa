@@ -6,7 +6,7 @@ import 'package:khatwa/data/repositories/suggestions_repository.dart';
 import 'package:khatwa/logic/providers/suggestions_provider.dart';
 import 'package:mocktail/mocktail.dart';
 
-class _MockSuggestions extends Mock implements SuggestionsRepository {}
+class _MockSuggestions extends Mock implements SuggestionsRepository;
 
 Suggestion _suggestion(
   String id, {
@@ -101,8 +101,8 @@ void main() {
         .thenAnswer((_) async => _suggestion('a', likes: 3, liked: true));
 
     final container = makeContainer();
-    await container.read(suggestionsBoardProvider.future);
     final notifier = container.read(suggestionsBoardProvider.notifier);
+    await notifier.future;
     final card = container.read(suggestionsBoardProvider).value!.active.single;
 
     final pending = notifier.like(card);
@@ -123,8 +123,8 @@ void main() {
         .thenThrow(const SuggestionException(SuggestionError.notFound));
 
     final container = makeContainer();
-    await container.read(suggestionsBoardProvider.future);
     final notifier = container.read(suggestionsBoardProvider.notifier);
+    await notifier.future;
     final card = container.read(suggestionsBoardProvider).value!.active.single;
 
     await expectLater(notifier.like(card), throwsA(isA<SuggestionException>()));
@@ -142,8 +142,8 @@ void main() {
         .thenAnswer((_) async => _suggestion('b', likes: 5, liked: true));
 
     final container = makeContainer();
-    await container.read(suggestionsBoardProvider.future);
     final notifier = container.read(suggestionsBoardProvider.notifier);
+    await notifier.future;
     final card = container
         .read(suggestionsBoardProvider)
         .value!
@@ -171,8 +171,8 @@ void main() {
     );
 
     final container = makeContainer();
-    await container.read(suggestionsBoardProvider.future);
     final notifier = container.read(suggestionsBoardProvider.notifier);
+    await notifier.future;
     final card = container.read(suggestionsBoardProvider).value!.active.first;
 
     final updated = await notifier.setStatus(card, SuggestionStatus.done);
@@ -202,8 +202,8 @@ void main() {
         .thenAnswer((_) async => _suggestion('a', likes: 2));
 
     final container = makeContainer();
-    await container.read(suggestionsBoardProvider.future);
     final notifier = container.read(suggestionsBoardProvider.notifier);
+    await notifier.future;
     final card = container.read(suggestionsBoardProvider).value!.active.first;
 
     final where = await notifier.delete(card);
@@ -224,8 +224,8 @@ void main() {
   test('a fresh suggestion goes where the like order would put it', () async {
     stubActive(<Suggestion>[_suggestion('a', likes: 3), _suggestion('b')]);
     final container = makeContainer();
-    await container.read(suggestionsBoardProvider.future);
     final notifier = container.read(suggestionsBoardProvider.notifier);
+    await notifier.future;
 
     notifier.insert(_suggestion('new'));
     // Zero likes: after the liked card, and first among the zero-like ones

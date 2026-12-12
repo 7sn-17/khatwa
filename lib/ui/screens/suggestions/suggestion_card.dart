@@ -51,7 +51,7 @@ class SuggestionCard extends StatelessWidget {
     final rank = this.rank;
     final first = rank == 1;
 
-    final border = inProgress ? KhatwaColors.gold2 : t.line;
+    final border = inProgress ? t.gold2 : t.line;
 
     // «قيد التنفيذ»: a soft gold wash that melts into the card at just under
     // half its height (46%). In dark mode the gold is quieter (16%).
@@ -505,8 +505,8 @@ class _MotionBarState extends State<_MotionBar>
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final gold = isDark ? KhatwaColors.gold2 : KhatwaColors.gold;
+    final t = KhatwaTokens.of(context);
+    final gold = t.isDark ? t.gold2 : t.gold;
     final animated = _controller.isAnimating;
     return SizedBox(
       height: 3,
@@ -516,9 +516,14 @@ class _MotionBarState extends State<_MotionBar>
           final raw = _controller.value;
           final travel = const Cubic(0.45, 0, 0.55, 1).transform(raw);
           // Fades in over the first half and out at the far edge.
-          final opacity = animated
-              ? math.min(1.0, math.max(0.0, math.sin(raw * math.pi) * 1.6))
-              : 1.0;
+          final wave = math.sin(raw * math.pi) * 1.6;
+          final opacity = !animated
+              ? 1.0
+              : wave < 0
+              ? 0.0
+              : wave > 1
+              ? 1.0
+              : wave;
           return LayoutBuilder(
             builder: (context, constraints) {
               final width = constraints.maxWidth * 0.32;

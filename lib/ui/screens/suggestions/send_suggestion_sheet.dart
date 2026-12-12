@@ -20,15 +20,15 @@ import 'package:material_ui/material_ui.dart';
 /// confirms, handing the created suggestion back so the board can show it
 /// without a reload.
 class SendSuggestionSheet extends ConsumerStatefulWidget {
+  /// Creates the sheet's state.
+  const SendSuggestionSheet({super.key});
+
   /// Opens the sheet and returns what was created, or null if it was closed.
   static Future<Suggestion?> show(BuildContext context) =>
       showKhatwaSheet<Suggestion>(
         context,
         builder: (_) => const SendSuggestionSheet(),
       );
-
-  /// Creates the sheet's state.
-  const SendSuggestionSheet({super.key});
 
   @override
   ConsumerState<SendSuggestionSheet> createState() =>

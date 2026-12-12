@@ -80,10 +80,13 @@ class _SuggestionsScreenState extends ConsumerState<SuggestionsScreen>
   void _onScroll() {
     if (!_scroll.hasClients) return;
     final position = _scroll.position;
-    if (position.pixels < position.maxScrollExtent - 320) return;
-    final state = ref.read(suggestionsBoardProvider).value;
-    if (state == null || !state.hasMoreActive || state.loadingMoreActive)
+    if (position.pixels < position.maxScrollExtent - 320) {
       return;
+    }
+    final state = ref.read(suggestionsBoardProvider).value;
+    if (state == null || !state.hasMoreActive || state.loadingMoreActive) {
+      return;
+    }
     unawaited(_loadMoreActive());
   }
 
@@ -199,7 +202,8 @@ class _SuggestionsScreenState extends ConsumerState<SuggestionsScreen>
       cancelLabel: l10n.cancel,
       danger: true,
     );
-    if (confirmed != true || !mounted) return;
+    if (confirmed != true) return;
+    if (!mounted) return;
     try {
       final where = await ref
           .read(suggestionsBoardProvider.notifier)
@@ -245,7 +249,8 @@ class _SuggestionsScreenState extends ConsumerState<SuggestionsScreen>
   /// to — with no reload between the sheet closing and the card appearing.
   Future<void> _compose() async {
     final created = await SendSuggestionSheet.show(context);
-    if (created == null || !mounted) return;
+    if (created == null) return;
+    if (!mounted) return;
     ref.read(suggestionsBoardProvider.notifier).insert(created);
     setState(() => _freshId = created.id);
     final l10n = AppLocalizations.of(context);
@@ -498,8 +503,8 @@ class _SuggestionsScreenState extends ConsumerState<SuggestionsScreen>
   /// post) and keyed so a re-sort moves the card it already has.
   Widget _item(
     Suggestion suggestion, {
-    int? rank,
     required bool isAdmin,
+    int? rank,
     bool highlight = false,
   }) {
     final saving =

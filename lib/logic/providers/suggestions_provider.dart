@@ -317,9 +317,7 @@ class SuggestionsBoard extends _$SuggestionsBoard {
   /// Soft-deletes a suggestion (the app admin only) and returns where it was,
   /// so the undo can put it back in the same place.
   Future<SuggestionLocation> delete(Suggestion target) async {
-    final deleted = await ref
-        .read(suggestionsRepositoryProvider)
-        .delete(target.id);
+    await ref.read(suggestionsRepositoryProvider).delete(target.id);
     final current = state.value;
     var location = const SuggestionLocation(done: false, index: 0);
     if (current != null) {

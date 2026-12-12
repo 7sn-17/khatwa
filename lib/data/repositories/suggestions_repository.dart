@@ -22,8 +22,8 @@ class SuggestionsRepository {
     SuggestionSort sort = SuggestionSort.likes,
     int limit = 30,
     int offset = 0,
-  }) => _rows(
-    _rpc('list_suggestions', <String, Object?>{
+  }) async => _rows(
+    await _rpc('list_suggestions', <String, Object?>{
       'p_sort': sort.wire,
       'p_scope': 'active',
       'p_limit': limit,
@@ -32,14 +32,15 @@ class SuggestionsRepository {
   );
 
   /// One page of «تم تنفيذها», newest completion first.
-  Future<List<Suggestion>> fetchDone({int limit = 30, int offset = 0}) => _rows(
-    _rpc('list_suggestions', <String, Object?>{
-      'p_sort': 'likes',
-      'p_scope': 'done',
-      'p_limit': limit,
-      'p_offset': offset,
-    }),
-  );
+  Future<List<Suggestion>> fetchDone({int limit = 30, int offset = 0}) async =>
+      _rows(
+        await _rpc('list_suggestions', <String, Object?>{
+          'p_sort': 'likes',
+          'p_scope': 'done',
+          'p_limit': limit,
+          'p_offset': offset,
+        }),
+      );
 
   /// The three headline numbers.
   Future<SuggestionStats> fetchStats() async {

@@ -2739,6 +2739,7 @@
   "suggestionsAdminPanelBodyOff": "القائمة كما يراها المستخدمون — فعّل الوضع لإظهار أدوات الإدارة.",
   "suggestionsAdminFilterAll": "الكل",
   "suggestionsAdminFilterNew": "جديدة",
+  "suggestionsAdminFilterInProgress": "قيد التنفيذ",
   "suggestionsAdminEmptyNewTitle": "لا شيء بانتظار القرار",
   "suggestionsAdminEmptyNewBody": "كل الاقتراحات النشطة قيد التنفيذ الآن.",
   "suggestionsAdminEmptyWorkingTitle": "لا شيء قيد التنفيذ الآن",

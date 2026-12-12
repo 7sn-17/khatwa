@@ -87,7 +87,7 @@ enum SuggestionCategory {
   /// Anything else.
   other('other');
 
-  const SuggestionCategory(this.wire);
+  SuggestionCategory(this.wire);
 
   /// The value the server stores and validates.
   final String wire;
@@ -112,7 +112,7 @@ enum SuggestionStatus {
   /// Implemented: it lives in the section at the bottom.
   done('done');
 
-  const SuggestionStatus(this.wire);
+  SuggestionStatus(this.wire);
 
   /// The value the server stores and validates.
   final String wire;
@@ -134,7 +134,7 @@ enum SuggestionSort {
   /// Most recent first.
   newest('newest');
 
-  const SuggestionSort(this.wire);
+  SuggestionSort(this.wire);
 
   /// The value the server orders by.
   final String wire;

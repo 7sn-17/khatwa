@@ -2862,6 +2862,7 @@
   "suggestionsAdminPanelBodyOff": "The list as users see it — turn the mode on to show the management tools.",
   "suggestionsAdminFilterAll": "All",
   "suggestionsAdminFilterNew": "New",
+  "suggestionsAdminFilterInProgress": "In progress",
   "suggestionsAdminEmptyNewTitle": "Nothing awaiting a decision",
   "suggestionsAdminEmptyNewBody": "All active suggestions are in progress now.",
   "suggestionsAdminEmptyWorkingTitle": "Nothing in progress now",
