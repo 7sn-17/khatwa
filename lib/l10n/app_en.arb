@@ -737,6 +737,23 @@
   "selected": "المختارة",
   "wirdDoneShort": "أنهيت وردك",
   "wirdDoneWithBid": "تقبّل الله، أنهيت وردك ومزايدتك",
+  "pointsBreakdownTitle": "تفصيل نقاط اليوم",
+  "pointsBreakdownToday": "اليوم",
+  "pointsRowWird": "نقاط الورد اليومي",
+  "pointsRowSpeed": "نقاط السرعة",
+  "pointsRowMazayada": "نقاط المزايدة",
+  "pointsRowAttendance": "حضور اليوم",
+  "pointsRowTotal": "المجموع",
+  "pointsAmount": "{count, plural, one{+ نقطة واحدة} two{+ نقطتان} few{+ {count} نقاط} many{+ {count} نقطة} other{+ {count} نقطة}}",
+  "@pointsAmount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pointsFromReading": "من القراءة",
+  "pointsEmpty": "لم تكسب أي نقاط اليوم بعد. ابدأ بقراءة وردك!",
   "wirdDoneTitle": "ما شاء الله! أحسنت، لقد أتممت وردك اليومي.",
   "wirdDoneBody": "تقبّل الله منك وجعل القرآن نوراً لقلبك.",
   "wirdDoneBadge": "أُنجز ورد اليوم",

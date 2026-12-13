@@ -493,3 +493,43 @@ class UiNotification {
   /// The group it is about, when it is about one.
   final String? groupId;
 }
+
+/// What one day's points were made of, as «تفصيل نقاط اليوم» shows them.
+///
+/// Every number is the server's own (`my_stats`), including [total] — which is
+/// why it is a field and not a sum computed here: the card must never claim a
+/// total the ledger does not hold. The four parts are the ledger's own split of
+/// a scored day.
+class UiPointsBreakdown {
+  /// Creates a breakdown.
+  const UiPointsBreakdown({
+    required this.wird,
+    required this.speed,
+    required this.mazayada,
+    required this.attendance,
+    required this.total,
+  });
+
+  /// The wird's own page points (1 a page, capped at 20).
+  final int wird;
+
+  /// The speed bonus: before 12:00 Damascus, and the day's first three.
+  final int speed;
+
+  /// The mazayada's own points (1 a page, no cap).
+  final int mazayada;
+
+  /// The flat 10 for finishing the day's wird.
+  final int attendance;
+
+  /// The day's total, as the ledger holds it.
+  final int total;
+
+  /// How much of the day came from reading — the wird's pages and the
+  /// mazayada — as a fraction of the four parts (0 when there is nothing).
+  double get readingShare {
+    final parts = wird + speed + mazayada + attendance;
+    if (parts <= 0) return 0;
+    return (wird + mazayada) / parts;
+  }
+}

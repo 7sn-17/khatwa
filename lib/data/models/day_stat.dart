@@ -36,6 +36,20 @@ abstract class DayStat with _$DayStat {
     /// Whether a freeze protected the caller that day: it earns nothing and
     /// breaks nothing.
     @Default(false) bool froze,
+
+    /// The wird's own page points that day (1 a page, capped at 20). A part of
+    /// [points], never a total of its own.
+    @Default(0) int wirdPoints,
+
+    /// The day's speed bonus: finished before 12:00 Damascus, and the day's
+    /// first three finishers.
+    @Default(0) int speedPoints,
+
+    /// The mazayada's own points that day (1 a page, no cap).
+    @Default(0) int bidPoints,
+
+    /// The flat 10 for finishing the day's wird.
+    @Default(0) int bonusPoints,
   }) = _DayStat;
 
   /// Decodes one `my_stats` row.

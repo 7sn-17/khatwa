@@ -11,6 +11,7 @@ import 'package:khatwa/logic/providers/selected_group_provider.dart';
 import 'package:khatwa/ui/models/ui_mappers.dart';
 import 'package:khatwa/ui/models/ui_models.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
+import 'package:khatwa/ui/widgets/design/points_breakdown.dart';
 import 'package:khatwa/ui/widgets/hero_arc.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
@@ -386,6 +387,12 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
               mutedColor: muted,
               inkColor: ink,
             ),
+          )
+          // «تفصيل نقاط اليوم»: the read the screen already makes carries the
+          // parts of every day, and its last row is today — so the breakdown
+          // costs no request of its own.
+          ..add(
+            PointsBreakdownCard(breakdown: uiPointsBreakdown(statList.last)),
           )
           ..add(const SizedBox(height: 12))
           ..add(

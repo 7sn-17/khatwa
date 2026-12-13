@@ -14,6 +14,7 @@ import 'package:khatwa/data/models/admin_member.dart';
 import 'package:khatwa/data/models/admin_requests.dart';
 import 'package:khatwa/data/models/app_notification.dart';
 import 'package:khatwa/data/models/daily_assignment.dart';
+import 'package:khatwa/data/models/day_stat.dart';
 import 'package:khatwa/data/models/group.dart';
 import 'package:khatwa/data/models/group_bid.dart';
 import 'package:khatwa/data/models/group_member_day.dart';
@@ -705,3 +706,17 @@ GroupReport uiReport(ReportEntry r, AppLocalizations l10n) => GroupReport(
 /// The avatar colour a member's id maps to — the same one the day view uses,
 /// so a person looks the same on the roster, in a join request and in a report.
 Color uiMemberColor(String userId) => _gradient(userId).$1;
+
+/// One day's points breakdown, from the day the server scored.
+///
+/// The total is the server's own `points`, never a sum computed in the UI —
+/// the same rule the wird card follows for the points it shows. `wirdPoints` is
+/// the wird's own part, which the server derives as `pages_points -
+/// bid_points` (the ledger keeps the whole page part together).
+UiPointsBreakdown uiPointsBreakdown(DayStat day) => UiPointsBreakdown(
+  wird: day.wirdPoints,
+  speed: day.speedPoints,
+  mazayada: day.bidPoints,
+  attendance: day.bonusPoints,
+  total: day.points,
+);
