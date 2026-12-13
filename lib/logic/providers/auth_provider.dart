@@ -4,12 +4,23 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 part 'auth_provider.g.dart';
 
+// The three primitives below are kept alive for the **session**: the router
+// rebuilds the whole app on a sign-in or a sign-out, and the long-lived
+// providers that must follow the account (the reading position, which is held
+// against the signed-in member and must reload on a switch) can only depend on
+// other `keepAlive` providers. Each of these is a stream subscription or a pure
+// read, so keeping it costs nothing the app does not already hold — the
+// router's own listener was already alive for the whole session.
+//
+// The views built on top (`session`, `accountUser`) stay auto-dispose: they are
+// per-screen reads and may watch a `keepAlive` provider freely.
+
 /// The auth repository (Google sign-in only — PRD §5.1).
-@riverpod
+@Riverpod(keepAlive: true)
 AuthRepository authRepository(Ref ref) => AuthRepository();
 
 /// Reactive auth state (sign-in / sign-out / refresh).
-@riverpod
+@Riverpod(keepAlive: true)
 Stream<AuthState> authStateChanges(Ref ref) =>
     ref.watch(authRepositoryProvider).authStateChanges;
 
@@ -33,8 +44,9 @@ Session? session(Ref ref) {
 /// The signed-in Supabase user, or null.
 ///
 /// Exposes a Supabase type; widgets should watch [accountUserProvider] instead
-/// so the UI never depends on the backend.
-@riverpod
+/// so the UI never depends on the backend. Kept alive so a long-lived provider
+/// (the reading position) can follow an account switch.
+@Riverpod(keepAlive: true)
 User? currentUser(Ref ref) =>
     ref.watch(authStateChangesProvider).value?.session?.user;
 
