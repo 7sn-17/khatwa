@@ -189,6 +189,9 @@ void main() {
         'account-a',
         StoredReadingPosition(page: 22, updatedAt: at),
       );
+      // The account already holds exactly this: the reconcile has nothing to
+      // hand over, so anything saved after this can only come from setPage.
+      repository.account = AccountReadingPosition(page: 22, updatedAt: at);
       container = build();
       expect(container.read(mushafReadingPositionProvider), 22);
       await container.read(mushafReadingPositionProvider.notifier).setPage(22);
