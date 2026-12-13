@@ -138,18 +138,21 @@ begin
           page_out = 604, 'page=' || page_out);
 
   -- A clock that runs fast cannot claim the future, so it can never block the
-  -- position for every other device.
+  -- position for every other device: the moment it claims is stored as the
+  -- server's own now. (The suite is one transaction, so every claim in it lands
+  -- on that same now; in real life each statement has its own, which is what
+  -- lets the next real navigation win — the checks above show a newer moment
+  -- taking the position every time.)
   perform set_config('request.jwt.claims',
                      json_build_object('sub', ua)::text, true);
   execute 'set local role authenticated';
-  perform public.set_reading_position(300, now() + interval '1 day');
-  select r.updated_at into stored_at from public.my_reading_position() r;
   select s.page into page_out from public.set_reading_position(
-    301, base + interval '4 minutes') s;
+    300, now() + interval '1 day') s;
   execute 'reset role';
+  select r.updated_at into stored_at from public.my_reading_position() r;
   insert into t_check (name, ok, detail)
-  values ('a fast clock is capped at the server''s now, and a real navigation still wins',
-          stored_at <= now() and page_out = 301,
+  values ('a fast clock is capped at the server''s now',
+          stored_at <= now() and page_out = 300,
           format('stored_at=%s page=%s', stored_at, page_out));
 
   insert into t_check (name, ok, detail)
