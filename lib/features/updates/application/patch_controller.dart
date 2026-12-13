@@ -10,6 +10,7 @@ import 'package:khatwa/features/updates/application/update_controller.dart';
 import 'package:khatwa/features/updates/application/whats_new.dart';
 import 'package:khatwa/features/updates/data/patch_downloader.dart';
 import 'package:khatwa/features/updates/data/patch_repository.dart';
+import 'package:khatwa/features/updates/domain/android_abi.dart';
 import 'package:khatwa/features/updates/domain/patch_manifest.dart';
 import 'package:khatwa/features/updates/domain/update_failure.dart';
 import 'package:path_provider/path_provider.dart';
@@ -118,13 +119,17 @@ class PatchController extends _$PatchController {
 
     var target = const PatchTargetInfo();
     var available = false;
-    try {
-      available = await engine.isAvailable().timeout(_engineTimeout);
-      if (available) {
-        target = await engine.target().timeout(_engineTimeout);
+    // A 32-bit install is not a patch host at all (see [_run]): do not even ask
+    // the engine about it.
+    if (_isPatchHost) {
+      try {
+        available = await engine.isAvailable().timeout(_engineTimeout);
+        if (available) {
+          target = await engine.target().timeout(_engineTimeout);
+        }
+      } on Object {
+        available = false;
       }
-    } on Object {
-      available = false;
     }
     state = state.copyWith(
       supported: available,
@@ -205,6 +210,15 @@ class PatchController extends _$PatchController {
   /// Asks a running download to stop (used when the app goes to background).
   void cancel() => _cancelled = true;
 
+  /// Whether this install can ever take a patch.
+  ///
+  /// Only the **arm64** build is a patch host: `flutter_patcher` builds a host
+  /// for a single architecture, and its patch files are named after it
+  /// (`<versionCode>-arm64-v8a.fptc`). A 32-bit install therefore has no patch
+  /// that could ever apply, and must never download one — this is the rule, in
+  /// one place, for both the boot report and every check.
+  bool get _isPatchHost => ref.read(androidAbiProvider) == AndroidAbi.arm64;
+
   Future<void> _execute({
     required bool force,
     required bool ignoreCooldown,
@@ -227,6 +241,21 @@ class PatchController extends _$PatchController {
     _cancelled = false;
     final prefs = ref.read(sharedPreferencesProvider);
     final engine = ref.read(patchEngineProvider);
+
+    // Only the 64-bit build is an OTA host. `flutter_patcher` builds a single
+    // ABI (arm64-v8a) and names every patch file after it, so a 32-bit install
+    // has no patch that could ever apply to it — it must never look for one,
+    // and must never be handed the arm64 one. The engine would refuse anyway;
+    // saying so here, first, is what makes the rule provable instead of
+    // incidental.
+    if (!_isPatchHost) {
+      state = state.copyWith(supported: false);
+      await _finish(
+        'هذه النسخة لا تدعم التحديثات السريعة.',
+        scheduleNext: false,
+      );
+      return;
+    }
 
     if (!ignoreCooldown && _isRecent(prefs.getInt(lastCheckKey), cooldown)) {
       return;

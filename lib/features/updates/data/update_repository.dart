@@ -1,6 +1,7 @@
 import 'package:http/http.dart' as http;
 import 'package:khatwa/features/updates/data/mirrored_json.dart';
 import 'package:khatwa/features/updates/data/update_mirrors.dart';
+import 'package:khatwa/features/updates/domain/android_abi.dart';
 import 'package:khatwa/features/updates/domain/update_failure.dart';
 import 'package:khatwa/features/updates/domain/update_manifest.dart';
 
@@ -12,6 +13,10 @@ import 'package:khatwa/features/updates/domain/update_manifest.dart';
 /// silent, and only a complete exhaustion of every mirror surfaces, as a single
 /// [UpdateFailure].
 ///
+/// A release now publishes one APK per architecture, so the manifest is read
+/// **for this device's [abi]**: [UpdateManifest.apkUrl] comes out already
+/// pointing at the APK this phone can actually install.
+///
 /// No GitHub API is used, so a check costs **zero** of the 60 anonymous
 /// requests/hour: release asset downloads and CDNs are not rate-limited that
 /// way.
@@ -19,12 +24,14 @@ class UpdateRepository {
   /// Creates a repository around a client it never closes.
   UpdateRepository(
     http.Client client, {
+    AndroidAbi? abi,
     this.mirrors = const UpdateMirrors(),
     this.timeout = const Duration(seconds: 10),
     this.attemptsPerTier = 2,
     this.deadline = const Duration(seconds: 40),
     Future<void> Function(Duration)? delay,
-  }) : _fetcher = MirroredJsonFetcher(
+  }) : abi = abi ?? AndroidAbi.current(),
+       _fetcher = MirroredJsonFetcher(
          client,
          timeout: timeout,
          attemptsPerTier: attemptsPerTier,
@@ -34,6 +41,9 @@ class UpdateRepository {
 
   /// The repository that hosts the releases.
   static const String defaultGithubRepo = UpdateMirrors.defaultGithubRepo;
+
+  /// The architecture this device's APK was built for; drives APK selection.
+  final AndroidAbi abi;
 
   final MirroredJsonFetcher _fetcher;
 
@@ -61,13 +71,19 @@ class UpdateRepository {
 
     final UpdateManifest manifest;
     try {
-      manifest = UpdateManifest.fromJson(hit.document);
+      manifest = UpdateManifest.fromJson(hit.document, abi: abi);
     } on Object catch (error) {
       throw UpdateFailure(
         UpdateFailureKind.malformed,
         detail: '${hit.tier}: $error',
       );
     }
+
+    // The catalog was readable, but it advertises no APK this architecture can
+    // install (a 32-bit device and a catalog without its build). There is
+    // nothing to offer it — and offering the 64-bit APK would be a promise the
+    // installer would refuse to keep. Read as "up to date", never as a failure.
+    if (manifest.apkUrl.isEmpty) return const UpdateCheckResult();
 
     final uri = Uri.tryParse(manifest.apkUrl);
     if (uri == null || uri.scheme != 'https') {

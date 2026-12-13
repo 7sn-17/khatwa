@@ -136,6 +136,28 @@ show the per-app «allow unrestricted background work» dialog that the reminder
 screen asks for in one tap (without it the screen falls back to the battery
 settings list).
 
+### The display fix («إصلاح التشوهات البصرية»)
+
+Some GPUs draw the app's press ripples and toasts as black rectangles under
+Impeller. The Appearance screen therefore carries one switch that starts the app
+**without Impeller**, and it takes effect on the next launch: the renderer is
+chosen once, when the engine is created.
+
+It cannot be a manifest entry — `<meta-data>` is baked into the APK, while the
+choice is made on the phone — and the launcher cannot read Flutter's
+preferences. So the setting is a **marker file**
+(`<support>/display_fix.marker`, which on Android is `filesDir`) written by
+`DisplayFix` (`lib/logic/providers/display_fix_controller.dart`), and
+`tool/patch_android_release.py` rewrites `MainActivity.kt` to check that file in
+`onCreate` and, when it exists, add the engine's own `enable-impeller=false`
+extra before `super.onCreate` — the moment the engine's flags are built.
+
+Both sides name the file: `displayFixMarkerName` in
+`lib/core/storage/display_fix_marker.dart` and `DISPLAY_FIX_MARKER` in the
+script. Changing one without the other stops the switch silently, so change them
+together. Turning it **on** asks first (it costs the faster renderer); turning it
+off never asks.
+
 > **`compileSdk` 37 is raised for you** (a real failure on 1.2.3, 2026-12-11).
 > `flutter_local_notifications` 23, through `androidx.core` 1.19, requires
 > **AGP 9.1.1+ and `compileSdk` 37**, while Flutter's own default is still 36.
@@ -218,8 +240,10 @@ of a rebuild). `release` runs only when `verify` is green and `detect` agrees (o
 a `v*` tag, a version bump on `main`, or a manual dispatch). It writes `.env` and
 validates its keys, generates `android/`, writes `google-services.json` from a
 secret and cross-checks it with `.env`, patches `android/` (see §2), restores the
-OTA baselines, builds a patchable host with `flutter_patcher` (falling back to a
-plain APK), signs it and verifies the certificate, then publishes `Khatwa.apk` +
+OTA baselines, builds the arm64 APK with `flutter_patcher` (falling back to a
+plain APK when the patcher toolchain fails) **and** the 32-bit APK with a plain
+`flutter build`, signs both and verifies each certificate fingerprint, then
+publishes `Khatwa.apk` (arm64, the patch host), `Khatwa-armeabi-v7a.apk` and
 `update.json` to a GitHub Release.
 
 A second workflow, `.github/workflows/patch.yml` (**OTA patch**), publishes a

@@ -4,6 +4,8 @@
 /// or Android. The repository only ever hands a validated manifest to the app.
 library;
 
+import 'package:khatwa/features/updates/domain/android_abi.dart';
+
 /// Raised when every update source failed to answer.
 class UpdateException implements Exception {
   /// Creates an [UpdateException] with a human-readable [message].
@@ -91,6 +93,7 @@ class UpdateManifest {
     required this.versionName,
     required this.versionCode,
     required this.apkUrl,
+    this.apkUrls = const <String, String>{},
     this.notes,
     this.pageUrl,
     this.publishedAt,
@@ -99,8 +102,15 @@ class UpdateManifest {
 
   /// Builds a manifest from any of the known JSON shapes (our `update.json`,
   /// a GitHub release object, or a future manifest table).
+  ///
+  /// [abi] is the architecture of the device this manifest is being read for:
+  /// [apkUrl] comes out already resolved to the APK that device can install
+  /// (see [apkFor]). It defaults to the running process's own architecture, and
+  /// is a parameter purely so the rules can be tested for both a 64-bit and a
+  /// 32-bit device.
   factory UpdateManifest.fromJson(
     Map<String, dynamic> json, {
+    AndroidAbi? abi,
     String? fallbackApkUrl,
     String? fallbackPageUrl,
   }) {
@@ -116,7 +126,7 @@ class UpdateManifest {
       throw const UpdateException('manifest has no version name');
     }
 
-    final apkUrl =
+    final genericApkUrl =
         _firstString(json, const [
           'apkUrl',
           'apk_url',
@@ -126,9 +136,26 @@ class UpdateManifest {
         ]) ??
         fallbackApkUrl ??
         '';
-    if (apkUrl.isEmpty) {
+    final apkUrls = _firstStringMap(json, const [
+      'apkUrls',
+      'apk_urls',
+      'apks',
+    ]);
+    if (genericApkUrl.isEmpty && apkUrls.isEmpty) {
       throw const UpdateException('manifest has no APK url');
     }
+
+    // Resolved here, once, for this device: everything downstream — the dialog,
+    // the download, the Profile row — then simply opens `apkUrl`. An empty
+    // result means the release has no build for *this device*, which is not the
+    // same thing as a broken document (the repository answers "up to date").
+    final apkUrl =
+        apkFor(
+          genericUrl: genericApkUrl,
+          urls: apkUrls,
+          abi: abi ?? AndroidAbi.current(),
+        ) ??
+        '';
 
     final published = _firstString(json, const [
       'publishedAt',
@@ -147,6 +174,7 @@ class UpdateManifest {
           ]) ??
           0,
       apkUrl: apkUrl,
+      apkUrls: apkUrls,
       notes: _firstString(json, const [
         'notes',
         'notes_ar',
@@ -168,24 +196,30 @@ class UpdateManifest {
   }
 
   /// Builds a manifest from a GitHub `releases` API object.
+  ///
+  /// [abi] selects which APK asset belongs to this device, exactly as
+  /// [fromJson] does for the catalog (see [apkFor] and [_rankAsset]).
   factory UpdateManifest.fromGitHubRelease(
     Map<String, dynamic> release, {
+    AndroidAbi? abi,
     String? updateManifestApkUrl,
     String? updateManifestVersionName,
   }) {
     final tag = _firstString(release, const ['tag_name', 'name']) ?? '';
     final assets = listOfMaps(release['assets']);
+    final target = abi ?? AndroidAbi.current();
 
-    String? apkUrl;
+    String? best;
+    var bestRank = -1;
     for (final asset in assets) {
       final name = _firstString(asset, const ['name']);
       final url = _firstString(asset, const ['browser_download_url', 'url']);
       if (name == null || url == null) continue;
-      if (name.endsWith('.apk') && name.contains('arm64-v8a')) {
-        apkUrl = url;
-        break;
+      final rank = _rankAsset(name, target);
+      if (rank > bestRank) {
+        bestRank = rank;
+        best = url;
       }
-      if (name.endsWith('.apk')) apkUrl ??= url;
     }
 
     final published = _firstString(release, const [
@@ -199,11 +233,43 @@ class UpdateManifest {
         '',
       ),
       versionCode: 0,
-      apkUrl: updateManifestApkUrl ?? apkUrl ?? '',
+      apkUrl: updateManifestApkUrl ?? best ?? '',
       notes: _firstString(release, const ['body', 'name']),
       pageUrl: _firstString(release, const ['html_url']),
       publishedAt: published == null ? null : DateTime.tryParse(published),
     );
+  }
+
+  /// The APK a device of [abi] should install, or null when the release has
+  /// none for it.
+  ///
+  /// [genericUrl] is the catalog's single-APK URL (`apkUrl`) — the 64-bit
+  /// build — and [urls] is the per-architecture map CI writes (`apkUrls`). An
+  /// explicit entry for [abi] always wins. Failing that, only a **64-bit**
+  /// device may fall back to [genericUrl]: Android refuses to install an APK
+  /// without the device's own native libraries, so handing a 32-bit device the
+  /// 64-bit one would promise an update that can never install. "No APK" is the
+  /// honest answer there, and the repository reads it as "nothing for you".
+  static String? apkFor({
+    required String genericUrl,
+    required Map<String, String> urls,
+    required AndroidAbi abi,
+  }) {
+    final direct = urls[abi.catalogKey]?.trim();
+    if (direct != null && direct.isNotEmpty) return direct;
+    return abi.is64Bit && genericUrl.isNotEmpty ? genericUrl : null;
+  }
+
+  /// How well an APK asset [name] fits a device of [abi]: 2 for the device's
+  /// own architecture, 1 for the 64-bit build the generic URL names, 0 for any
+  /// other APK — and -1 for anything no device of this architecture can
+  /// install, including every asset offered to a 32-bit device that is not
+  /// itself 32-bit.
+  static int _rankAsset(String name, AndroidAbi abi) {
+    if (!name.endsWith('.apk')) return -1;
+    if (abi.catalogKey.isNotEmpty && name.contains(abi.catalogKey)) return 2;
+    if (!abi.is64Bit) return -1;
+    return name.contains(AndroidAbi.arm64.catalogKey) ? 1 : 0;
   }
 
   /// Marketing version, e.g. `0.1.0`.
@@ -214,6 +280,14 @@ class UpdateManifest {
 
   /// Direct HTTPS link to the APK.
   final String apkUrl;
+
+  /// The APKs this release publishes, keyed like [AndroidAbi.catalogKey]
+  /// (`arm64-v8a`, `armeabi-v7a`). Empty when a release carries one APK.
+  ///
+  /// [apkUrl] is already resolved for the running device out of this map, so
+  /// nothing downstream has to look here; it is kept so the choice can be
+  /// re-made (a diagnostics view, a future in-app installer) and tested.
+  final Map<String, String> apkUrls;
 
   /// Release notes shown in the dialog.
   final String? notes;
@@ -305,6 +379,28 @@ int? _firstInt(Map<String, dynamic> map, List<String> keys) {
     }
   }
   return null;
+}
+
+/// Reads a `{"<architecture>": "<url>"}` object, keeping only non-empty string
+/// pairs. An older catalog has no such object at all, which is the empty map.
+Map<String, String> _firstStringMap(
+  Map<String, dynamic> map,
+  List<String> keys,
+) {
+  for (final key in keys) {
+    final Object? value = map[key];
+    if (value is! Map) continue;
+    final out = <String, String>{};
+    for (final entry in value.entries) {
+      final String? key0 = entry.key is String ? entry.key as String : null;
+      final Object? value0 = entry.value;
+      if (key0 == null || value0 is! String) continue;
+      if (key0.trim().isEmpty || value0.trim().isEmpty) continue;
+      out[key0.trim()] = value0.trim();
+    }
+    if (out.isNotEmpty) return out;
+  }
+  return const <String, String>{};
 }
 
 bool? _firstBool(Map<String, dynamic> map, List<String> keys) {

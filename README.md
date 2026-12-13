@@ -43,7 +43,7 @@ the single source of truth for groups, assignments and rankings.
 | | |
 | --- | --- |
 | 🎯 **What** | A daily *group* Quran wird with streaks, points and ranking |
-| 📱 **Platform** | Android 7.0+ (arm64) |
+| 📱 **Platform** | Android 7.0+ (arm64 and armeabi-v7a) |
 | 🗣️ **Language** | Arabic (English-ready i18n) |
 | 💸 **Cost** | Free — no ads, no tracking, nothing to buy |
 | 🧱 **Stack** | Flutter · Supabase · Firebase (FCM) · ImageKit |
@@ -142,22 +142,28 @@ More in [`AGENTS.md`](AGENTS.md), [`PRD.md`](PRD.md) and [`tasks.md`](tasks.md).
 <div align="center">
 
 <a href="https://github.com/7sn-17/khatwa/releases/latest">
-  <img alt="Download the v1.0.0 APK" src="https://img.shields.io/badge/⬇%20Download-APK%20·%20v1.0.0-0E5A4F?style=for-the-badge&logo=android&logoColor=white">
+  <img alt="Download the v1.0.2 APK" src="https://img.shields.io/badge/⬇%20Download-APK%20·%20v1.0.2-0E5A4F?style=for-the-badge&logo=android&logoColor=white">
 </a>
 
 <br/><br/>
 
-**Latest release:** [**v1.0.0**](https://github.com/7sn-17/khatwa/releases/latest) · `Khatwa.apk`
+**Latest release:** [**v1.0.2**](https://github.com/7sn-17/khatwa/releases/latest)
 
 </div>
 
-1. Download `Khatwa.apk` from the [latest release](https://github.com/7sn-17/khatwa/releases/latest).
-2. When Android asks, allow **“Install unknown apps”** for your browser or file manager.
-3. Open the APK and install.
+1. Open the [latest release](https://github.com/7sn-17/khatwa/releases/latest).
+2. Download the APK for your phone:
+   - **`Khatwa.apk`** — 64-bit phones (arm64-v8a). This is almost certainly
+     yours, and the only build that receives silent OTA hotfixes.
+   - **`Khatwa-armeabi-v7a.apk`** — older 32-bit phones (armeabi-v7a).
+3. When Android asks, allow **“Install unknown apps”** for your browser or file
+   manager, then open the APK and install.
 
-> **Android 7.0 (API 24)+, arm64 devices.** Khatwa keeps itself current: it
-> checks for a newer APK and for signed OTA hotfixes, and never installs anything
-> without your tap.
+> **Android 7.0 (API 24)+.** Both builds are the same app: the 32-bit one exists
+> so an older device can install it at all. Khatwa keeps itself current — it
+> checks for a newer APK (the right one for your phone's architecture) and, on
+> the 64-bit build, for signed OTA hotfixes — and never installs anything without
+> your tap.
 
 ---
 
@@ -176,8 +182,9 @@ cd khatwa
 flutter pub get
 dart run build_runner build --delete-conflicting-outputs
 
-# 3. Build a signed release APK (arm64)
+# 3. Build signed release APKs (one per architecture)
 flutter build apk --release --split-per-abi --target-platform android-arm64
+flutter build apk --release --split-per-abi --target-platform android-arm
 ```
 
 Run it in development with `flutter run`, and reproduce CI locally with:

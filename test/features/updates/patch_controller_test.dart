@@ -11,6 +11,7 @@ import 'package:khatwa/features/updates/application/patch_controller.dart';
 import 'package:khatwa/features/updates/application/patch_engine.dart';
 import 'package:khatwa/features/updates/application/patch_state.dart';
 import 'package:khatwa/features/updates/application/update_controller.dart';
+import 'package:khatwa/features/updates/domain/android_abi.dart';
 import 'package:khatwa/features/updates/domain/update_failure.dart';
 import 'package:khatwa/features/updates/domain/update_manifest.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -32,8 +33,15 @@ class _FakeEngine implements PatchEngine {
   String? appliedPath;
   int installs = 0;
 
+  /// How many times the controller asked the engine whether this build can be
+  /// patched at all. A 32-bit device must never get this far.
+  int availabilityChecks = 0;
+
   @override
-  Future<bool> isAvailable() async => available;
+  Future<bool> isAvailable() async {
+    availabilityChecks++;
+    return available;
+  }
 
   @override
   Future<PatchTargetInfo> target() async => targetInfo;
@@ -103,6 +111,7 @@ void main() {
     required PatchEngine engine,
     required Directory directory,
     String version = '0.6.0+18',
+    AndroidAbi abi = AndroidAbi.arm64,
   }) {
     final container = ProviderContainer(
       overrides: [
@@ -113,6 +122,7 @@ void main() {
         updateHttpClientProvider.overrideWithValue(client),
         patchEngineProvider.overrideWithValue(engine),
         patchDirectoryProvider.overrideWith((ref) async => directory),
+        androidAbiProvider.overrideWithValue(abi),
       ],
     );
     addTearDown(container.dispose);
@@ -129,6 +139,7 @@ void main() {
     bool applyOk = true,
     Map<String, Object> prefs = const <String, Object>{},
     http.Client? client,
+    AndroidAbi abi = AndroidAbi.arm64,
   }) async {
     SharedPreferences.setMockInitialValues(prefs);
     final sharedPrefs = await SharedPreferences.getInstance();
@@ -147,6 +158,7 @@ void main() {
       client: client ?? patchServer(seq: seq),
       engine: engine,
       directory: dir,
+      abi: abi,
     );
     final sub = container.listen(patchControllerProvider, (p, n) {});
     addTearDown(sub.close);
@@ -213,6 +225,40 @@ void main() {
     expect(mounted.container.read(patchControllerProvider).supported, isFalse);
     expect(summary, contains('لا تدعم'));
     expect(mounted.engine.installs, 0);
+  });
+
+  test('a 32-bit device never looks for, or gets, a patch', () async {
+    // flutter_patcher hosts are arm64-v8a only, so a 32-bit install has no
+    // patch that could ever apply to it. It must not even read the catalog:
+    // being handed the arm64 file is precisely what this rules out.
+    var requests = 0;
+    final client = MockClient((request) async {
+      requests++;
+      return http.Response('{}', 404);
+    });
+    final mounted = await mount(abi: AndroidAbi.arm32, client: client);
+
+    final summary = await mounted.container
+        .read(patchControllerProvider.notifier)
+        .checkNow();
+
+    expect(summary, contains('لا تدعم'));
+    expect(mounted.container.read(patchControllerProvider).supported, isFalse);
+    expect(requests, 0, reason: 'the catalog is never read on this ABI');
+    expect(mounted.engine.availabilityChecks, 0);
+    expect(mounted.engine.installs, 0);
+  });
+
+  test('a 32-bit cold start reports its truth without the engine', () async {
+    final mounted = await mount(abi: AndroidAbi.arm32);
+
+    final whatsNew = await mounted.container
+        .read(patchControllerProvider.notifier)
+        .boot();
+
+    expect(whatsNew, isNull);
+    expect(mounted.container.read(patchControllerProvider).supported, isFalse);
+    expect(mounted.engine.availabilityChecks, 0);
   });
 
   test('a cold start inside the floor skips the check', () async {

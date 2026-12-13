@@ -239,10 +239,38 @@ the normal traffic.
 
 ## Device requirements
 
-- Android 9 (API 28) or later, `arm64-v8a`. On older devices the app runs as
-  built, without patches (the host refuses to load them).
+- **Patches:** Android 9 (API 28) or later **on the 64-bit build**
+  (`arm64-v8a`). A `flutter_patcher` host carries a single ABI, so a 32-bit
+  install can never take a patch — it is updated by full APK only, and
+  `PatchController` refuses to look for one (`_isPatchHost`). On a device the
+  host refuses, the app runs as built and simply never patches.
 - A build produced by `dart run flutter_patcher build android` — CI does this
-  automatically, with a plain-APK fallback.
+  automatically, for the arm64 APK, with a plain-APK fallback.
+
+### Which APK, and which patch
+
+Since `1.0.2` a release publishes **two APKs**, because Android only installs an
+APK whose native libraries include the device's own architecture:
+
+| Asset | Architecture | OTA patches |
+|---|---|---|
+| `Khatwa.apk` | `arm64-v8a` | **yes** — the patch host |
+| `Khatwa-armeabi-v7a.apk` | `armeabi-v7a` (32-bit) | never |
+
+`update.json` names both in `apkUrls` (`{"arm64-v8a": …, "armeabi-v7a": …}`) and
+keeps `apkUrl` pointing at the arm64 build. That field is the compatibility one:
+an install old enough to read only `apkUrl` is necessarily arm64, because no
+32-bit build existed before `1.0.2`.
+
+The app reads its own architecture once (`AndroidAbi.current()`, over
+`dart:ffi`) and `UpdateManifest.apkFor` resolves the URL **when the catalog is
+parsed**, so everything downstream just opens `apkUrl`. A 32-bit device is never
+handed the 64-bit APK — the install would be refused — and a catalog with no
+build for the device reads as *up to date*, never as an error.
+
+`patch.json` stays keyed by `versionCode` alone, deliberately: there is exactly
+**one** patchable architecture, so one patch per host. A per-ABI patch catalog
+would advertise patches that could never apply.
 
 ## Publishing a patch (operator runbook)
 

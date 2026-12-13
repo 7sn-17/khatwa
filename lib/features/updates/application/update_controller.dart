@@ -5,6 +5,7 @@ import 'package:khatwa/features/updates/application/installed_app.dart';
 import 'package:khatwa/features/updates/application/update_state.dart';
 import 'package:khatwa/features/updates/data/update_mirrors.dart';
 import 'package:khatwa/features/updates/data/update_repository.dart';
+import 'package:khatwa/features/updates/domain/android_abi.dart';
 import 'package:khatwa/features/updates/domain/update_failure.dart';
 import 'package:khatwa/features/updates/domain/update_manifest.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -30,10 +31,21 @@ UpdateMirrors updateMirrors(Ref ref) => UpdateMirrors(
   supabaseAnonKey: AppConfig.supabaseAnonKey,
 );
 
+/// The CPU architecture this APK was built for.
+///
+/// Read once from the process itself (`dart:ffi`) and kept alive: it decides
+/// which APK the release notes offer (a 32-bit phone must never be sent to the
+/// 64-bit build, which Android would refuse to install) and whether an OTA
+/// patch is even possible (only the arm64 build is a patch host). A provider so
+/// both rules can be exercised for a 64-bit *and* a 32-bit device in tests.
+@Riverpod(keepAlive: true)
+AndroidAbi androidAbi(Ref ref) => AndroidAbi.current();
+
 /// The update repository: `update.json` through the mirror waterfall.
 @Riverpod(keepAlive: true)
 UpdateRepository updateRepository(Ref ref) => UpdateRepository(
   ref.watch(updateHttpClientProvider),
+  abi: ref.watch(androidAbiProvider),
   mirrors: ref.watch(updateMirrorsProvider),
 );
 

@@ -28,10 +28,11 @@ import 'package:khatwa/ui/screens/notifications/notification_prefs_card.dart';
 import 'package:khatwa/ui/screens/statistics/statistics_screen.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_load_gate.dart';
-import 'package:khatwa/ui/widgets/design/khatwa_skeleton.dart';
+import 'package:khatwa/ui/widgets/display_fix_row.dart';
 import 'package:khatwa/ui/widgets/image_cropper.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
+import 'package:khatwa/ui/widgets/profile_stats_section.dart';
 import 'package:khatwa/ui/widgets/referral_card.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -63,10 +64,12 @@ String _appShareText() =>
 ///
 /// Layout (HTML v17): subhead with back button + title/subtitle;
 /// compact one-line profile (avatar letter, name, email, streak
-/// chip); quick-stats strip (pages / lifetime points / freezes, a
-/// button opening Statistics); labelled card groups — المظهر
-/// (sun/moon switch), نشاطي (statistics), التطبيق (updates, about,
-/// share), الحساب (sign out, delete account).
+/// chip); the points card **with «إحصائياتي» directly beneath it** (owner,
+/// 2026-12-13) and the invitation hub; then the labelled card groups — المظهر
+/// (sun/moon switch, reduce effects, the visual-glitch fix), القراءة,
+/// التنبيهات, التطبيق (updates, about, share), الحساب (sign out, delete
+/// account). There is no «نشاطي» heading: the statistics button belongs to the
+/// numbers, not to a section of the settings list.
 ///
 /// Every row works like the HTML: the theme switch changes the
 /// theme instantly while only its knob slides; the update row
@@ -163,10 +166,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         profileData?.avatarUrl ??
         ref.watch(avatarCacheProvider) ??
         account?.avatarUrl;
-    // The member's own numbers, from the ledger and the freeze counter — null
-    // until those reads land, so the card shows «—» rather than a 0 nobody
-    // took.
-    final totals = ref.watch(myTotalsProvider).value;
+    // The freeze counter — null until that read lands, so the card shows «—»
+    // rather than a 0 nobody took. (Pages, points and khatmahs come through the
+    // load gate below, which owns their "not measured yet" state.)
     final freeze = ref.watch(myFreezeProvider).value;
     // The personal streak is a **per-group** fact (PRD §5), so the badge shows
     // the streak in the group the app is currently showing; with no group there
@@ -214,11 +216,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 // cache on frame 1 (this screen is cache-first by design), so
                 // only the ledger-backed numbers need the gate: nothing for
                 // 300 ms, then the stat skeleton — never a card full of «—».
+                //
+                // The block carries «إحصائياتي» directly under the numbers it
+                // explains (owner, 2026-12-13): reading a figure and asking for
+                // the rest of it are one gesture apart.
                 KhatwaLoadGate(
                   value: ref.watch(myTotalsProvider),
-                  skeleton: const _StatsSkeleton(),
+                  skeleton: const ProfileStatsSkeleton(),
                   onRetry: () => ref.invalidate(myTotalsProvider),
-                  builder: (context, totals) => _QuickStats(
+                  builder: (context, totals) => ProfileStatsSection(
                     pages: totals.pagesRead,
                     points: totals.points,
                     freezes: freeze?.activeFreezes,
@@ -232,7 +238,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     pagesLabel: l10n.pagesReadLabel,
                     pointsLabel: l10n.totalPointsLabel,
                     freezesLabel: l10n.freezeAvailableLabel,
-                    onTap: () => Navigator.of(context).push(
+                    onOpenStatistics: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
                         builder: (_) => const StatisticsScreen(),
                       ),
@@ -291,27 +297,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 // No hint under it: the switches below say what they do.
                 _SectionLabel(label: l10n.notifications),
                 const NotificationPrefsCard(),
-                _SectionLabel(label: l10n.activitySection),
-                _RowsCard(
-                  cardColor: card,
-                  lineColor: line,
-                  children: <Widget>[
-                    _SettingsRow(
-                      icon: LucideIcons.trendingUp,
-                      tile: _TileTone.gold,
-                      title: l10n.myStatistics,
-                      subtitle: l10n.myStatisticsSub,
-                      value: totals == null
-                          ? '—'
-                          : l10n.pagesCount(totals.pagesRead),
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const StatisticsScreen(),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+                // «نشاطي» used to sit here as a section of its own, holding the
+                // one row that opens the statistics. The row is gone from this
+                // list on purpose: it lives directly under the points card at
+                // the top of the screen now (owner, 2026-12-13), where the
+                // numbers it explains are.
                 _SectionLabel(label: l10n.appSection),
                 _RowsCard(
                   cardColor: card,
@@ -922,145 +912,6 @@ class _AvatarUploadScrim extends StatelessWidget {
   }
 }
 
-/// Quick-stats strip: three numbers with dividers, a button that
-/// opens Statistics — the HTML `.quick-stats`.
-class _QuickStats extends StatefulWidget {
-  const _QuickStats({
-    required this.pages,
-    required this.points,
-    required this.freezes,
-    required this.pagesLabel,
-    required this.pointsLabel,
-    required this.freezesLabel,
-    required this.onTap,
-    this.khatmahs,
-  });
-
-  /// Null means **not measured yet**: the cell shows a dash, never a 0 that
-  /// nothing read.
-  final int? pages;
-  final int? points;
-  final int? freezes;
-
-  /// Finished khatmahs — an achievement, never points.
-  final int? khatmahs;
-  final String pagesLabel;
-  final String pointsLabel;
-  final String freezesLabel;
-  final VoidCallback onTap;
-
-  @override
-  State<_QuickStats> createState() => _QuickStatsState();
-}
-
-class _QuickStatsState extends State<_QuickStats> {
-  bool _pressed = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final soft = isDark ? KhatwaColors.darkSoft : KhatwaColors.lightSoft;
-    final line = isDark ? KhatwaColors.darkLine : KhatwaColors.lightLine;
-    final ink = isDark ? KhatwaColors.darkInk : KhatwaColors.lightInk;
-    final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
-    String show(int? value) => value == null ? '—' : '$value';
-    final cells = <({String value, String label})>[
-      (value: show(widget.pages), label: widget.pagesLabel),
-      (value: show(widget.points), label: widget.pointsLabel),
-      (value: show(widget.freezes), label: widget.freezesLabel),
-      (value: show(widget.khatmahs), label: l10n.completedKhatmahsLabel),
-    ];
-    return AnimatedScale(
-      scale: _pressed ? 0.985 : 1.0,
-      duration: const Duration(milliseconds: 130),
-      child: Material(
-        color: soft,
-        borderRadius: BorderRadius.circular(18),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: widget.onTap,
-          onHighlightChanged: (value) => setState(() => _pressed = value),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 4),
-            child: Row(
-              children: <Widget>[
-                for (int i = 0; i < cells.length; i++) ...<Widget>[
-                  if (i > 0) Container(width: 1, height: 32, color: line),
-                  Expanded(
-                    child: Column(
-                      children: <Widget>[
-                        Text(
-                          cells[i].value,
-                          style: TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w700,
-                            color: ink,
-                            fontFamily: AppTheme.fontFamily,
-                          ),
-                        ),
-                        const SizedBox(height: 1),
-                        Text(
-                          cells[i].label,
-                          textAlign: TextAlign.center,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            height: 1.3,
-                            color: muted,
-                            fontFamily: AppTheme.fontFamily,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The stats card's placeholder: the same soft card — radius 18, the row's
-/// 11/4 padding, four cells split by 1px hairlines — with a value line and a
-/// label line where the numbers go, at the heights they occupy.
-class _StatsSkeleton extends StatelessWidget {
-  const _StatsSkeleton();
-
-  @override
-  Widget build(BuildContext context) {
-    final t = KhatwaTokens.of(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 4),
-      decoration: BoxDecoration(
-        color: t.card,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: t.line),
-      ),
-      child: Row(
-        children: <Widget>[
-          for (int i = 0; i < 4; i++) ...<Widget>[
-            if (i > 0) Container(width: 1, height: 32, color: t.line),
-            const Expanded(
-              child: Column(
-                children: <Widget>[
-                  KhatwaSkeleton.line(width: 28, height: 17),
-                  SizedBox(height: 5),
-                  KhatwaSkeleton.line(width: 46, height: 10),
-                ],
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
 /// Endlessly spinning wrapper (HTML `spinGo .8s linear infinite`).
 class _Spin extends StatefulWidget {
   const _Spin({required this.child});
@@ -1410,6 +1261,14 @@ class _AppearanceCard extends StatelessWidget {
           const Padding(
             padding: EdgeInsets.fromLTRB(16, 14, 16, 14),
             child: _ReduceEffectsRow(),
+          ),
+          // The one appearance choice that needs a restart: it decides which
+          // renderer the *engine* starts with, so it is written to the marker
+          // Android's MainActivity reads before the engine exists.
+          Divider(height: 1, color: line),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 14, 16, 14),
+            child: DisplayFixRow(),
           ),
         ],
       ),

@@ -2381,3 +2381,28 @@ Deployed: migration `notification_delivery_and_bid_push`, `send-notifications`
   the **undo** path assigns `start_page - 1` outright, which can jump the pointer
   back past pages read afterwards and is the most likely cause of the re-read
   report. Carried forward as the next change.
+- [x] **1.0.2: 32-bit support, the display fix, and «إحصائياتي» where it
+  belongs** (owner, 2026-12-13). A **native** release — the manifest, the
+  Android entry point and a second ABI — so it ships as an APK, never as a
+  patch:
+  - **`armeabi-v7a`**: the release job now builds and signs two APKs — the arm64
+    `Khatwa.apk` (the `flutter_patcher` host) and `Khatwa-armeabi-v7a.apk`.
+    `update.json` carries `apkUrls` for both while `apkUrl` stays the arm64
+    build for clients too old to read the map, and the app resolves its own
+    architecture once (`AndroidAbi` over `dart:ffi`) **when it parses the
+    catalog**, so a 32-bit phone is never offered an APK it cannot install (the
+    installer would refuse it, and "no build for you" reads as *up to date*).
+    A patch host is arm64-only by construction, so `PatchController` refuses to
+    look for a patch on any other ABI. Proven by
+    `test/features/updates/android_abi_test.dart`, six new manifest-selection
+    cases, and two patch-controller tests (a 32-bit device reads no catalog and
+    asks the engine nothing).
+  - **«إصلاح التشوهات البصرية»**: an Appearance switch that starts the app
+    without Impeller for the devices where it paints black squares. Turning it
+    on asks first («تنبيه هام»; «إلغاء» stays off), turning it off never asks,
+    and it works through a marker file that Android's `MainActivity` reads
+    before the engine is created — hence the restart. Proven by
+    `test/ui/display_fix_row_test.dart`.
+  - **Profile**: the «نشاطي» heading is gone, and «إحصائياتي» now sits directly
+    under the points card on the card's own soft surface. Proven by
+    `test/ui/profile_stats_section_test.dart`.

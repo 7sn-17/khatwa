@@ -10,6 +10,9 @@
     cannot reach Supabase at all),
   * add the FCM installation-id meta-data the release build needs,
   * register the Google OAuth deep link and the Arabic app label,
+  * wire the «إصلاح التشوهات البصرية» switch: MainActivity asks the engine to
+    start without Impeller when the member's marker file exists (see
+    `patch_main_activity`),
   * enable Android predictive back (`enableOnBackInvokedCallback`), so the
     system back gesture animates and Flutter's PopScope drives it,
   * add the local-reminder plumbing the release needs: the
@@ -361,6 +364,75 @@ def patch_manifest() -> None:
         print(f"added receivers: {', '.join(added_receivers)}")
 
 
+# --- MainActivity: the «إصلاح التشوهات البصرية» switch ----------------------
+#
+# Why this is Kotlin and not a manifest entry: a `<meta-data>` value is baked
+# into the APK at build time, while the member's choice is made on the phone,
+# and the launcher cannot read Flutter's preferences. Impeller is chosen once,
+# when the engine is created — before any Dart runs — so the only place that can
+# still decide is the Activity that creates the engine, and the first thing it
+# can read is its own Intent. `enable-impeller=false` is one of the engine flags
+# the Android embedding already understands
+# (`FlutterEngineFlags.ENABLE_IMPELLER`) and it is allowed in release builds.
+#
+# The marker is written by Dart (`lib/core/storage/display_fix_marker.dart`)
+# into the app's *support* directory, which on Android is `filesDir` — the
+# directory `filesDir` names here. Keep the two names in step;
+# DISPLAY_FIX_MARKER below is also how this script recognises its own work.
+
+DISPLAY_FIX_MARKER = "display_fix.marker"
+
+MAIN_ACTIVITY_TEMPLATE = '''{package}
+
+import android.os.Bundle
+import io.flutter.embedding.android.FlutterActivity
+
+class MainActivity : FlutterActivity() {{
+    override fun onCreate(savedInstanceState: Bundle?) {{
+        // «إصلاح التشوهات البصرية»: when the member turned the fix on, the
+        // marker exists and the engine must start without Impeller. This runs
+        // before super.onCreate, which is what builds the engine's flags.
+        try {{
+            val marker = java.io.File(filesDir, "{marker}")
+            if (marker.exists()) intent?.putExtra("enable-impeller", false)
+        }} catch (_: Exception) {{
+            // A marker we cannot read is a fix we do not apply: never let this
+            // stop the app from opening.
+        }}
+        super.onCreate(savedInstanceState)
+    }}
+}}
+'''
+
+
+def patch_main_activity() -> None:
+    """Rewrite MainActivity so the display-fix marker reaches the engine.
+
+    The generated template is a one-line class, so the file is replaced rather
+    than edited, and its package declaration is preserved. Idempotent: a file
+    that already mentions the marker is left alone.
+    """
+    candidates = sorted(ANDROID.glob("app/src/main/kotlin/**/MainActivity.kt"))
+    if not candidates:
+        fail("MainActivity.kt not found; cannot wire the display-fix flag")
+    activity = candidates[0]
+    original = activity.read_text(encoding="utf-8")
+    if DISPLAY_FIX_MARKER in original:
+        print("MainActivity already carries the display-fix flag")
+        return
+    match = re.search(r"(?m)^\s*package\s+([\w.]+)", original)
+    if match is None:
+        fail("MainActivity.kt has no package declaration")
+    activity.write_text(
+        MAIN_ACTIVITY_TEMPLATE.format(
+            package=f"package {match.group(1)}",
+            marker=DISPLAY_FIX_MARKER,
+        ),
+        encoding="utf-8",
+    )
+    print("patched MainActivity.kt (display-fix engine flag)")
+
+
 def _insert_before_block_close(text: str, block: str, line: str) -> str:
     """Insert `line` just before the closing brace of the first `block` matched.
 
@@ -454,6 +526,7 @@ def main() -> None:
         write_keystore_and_properties()
     patch_gradle()
     patch_manifest()
+    patch_main_activity()
     patch_google_services(require=not args.skip_keystore)
     print("android configuration ready")
 

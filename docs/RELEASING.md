@@ -83,11 +83,16 @@ Everything lives in the single workflow `.github/workflows/ci.yml`:
    host**. If the patcher toolchain fails it falls back to a plain
    `flutter build apk --release --split-per-abi --target-platform android-arm64`
    and ships anyway (that build simply cannot receive OTA patches). After a good
-   host build it archives the new baseline back onto the `patches` release,
-7. zipaligns and re-signs the APK with `apksigner` using the upload keystore,
-   then verifies the certificate fingerprint,
-8. writes `update.json` (including an `ota` flag), uploads the build artifact,
-   and publishes the GitHub Release with `Khatwa.apk` + `update.json`,
+   host build it archives the new baseline back onto the `patches` release. It
+   then builds the **32-bit** APK with a plain
+   `flutter build apk --release --split-per-abi --target-platform android-arm`
+   (`armeabi-v7a`): a patch host is arm64-only, so this one is always a plain
+   build and is updated by APK alone,
+7. zipaligns and re-signs **both** APKs with `apksigner` using the upload
+   keystore, then verifies each certificate fingerprint,
+8. writes `update.json` — `apkUrl` for the arm64 build, `apkUrls` for both, and
+   the `ota` flag — uploads the build artifact, and publishes the GitHub Release
+   with `Khatwa.apk`, `Khatwa-armeabi-v7a.apk` and `update.json`,
 9. mirrors the catalog, so the in-app fallback stays truthful: it commits
    `updates/update.json` (served by jsDelivr and `raw.githubusercontent.com`,
    pushed with `[skip ci]`) and upserts one `app_catalogs` row in Supabase when
@@ -113,7 +118,9 @@ controlled) is gone. See `docs/mushaf-reader.md`.
 `lib/features/updates/`:
 
 - **domain/update_manifest.dart** — `AppVersion` (semantic + build), tolerant
-  `UpdateManifest` parsing.
+  `UpdateManifest` parsing, and the **ABI selection rule** (`apkFor`): the
+  catalog's per-architecture URL wins, and a 32-bit device is never sent to the
+  64-bit APK. `AndroidAbi.current()` (`dart:ffi`) says which one this phone is.
 - **data/update_repository.dart** — waterfall: GitHub Releases API (conditional
   `If-None-Match`) → GitHub Atom feed when the API fails (e.g. rate limited).
   Only `https` APK URLs are accepted.

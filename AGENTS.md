@@ -128,12 +128,25 @@ after changing models or `@riverpod` providers. CI =
   build_runner → analyze → test), `detect` (skip a `main` push whose
   `versionCode` is already released — it is a hotfix; also step aside when a
   `vX.Y.Z` tag is pushed alongside), and `release`, which starts **only if
-  `verify` passes and `detect` agrees**, builds and signs the arm64 `Khatwa.apk`
-  as a **patchable OTA host** (`flutter_patcher`, with a plain-APK fallback),
-  writes `update.json`, and publishes a GitHub Release. Trigger a release with a
-  `vX.Y.Z` tag, a version bump on `main`, or `gh workflow run ci.yml`. Needs the
-  `ENV_FILE`, `GOOGLE_SERVICES_JSON`, `ANDROID_*` and `FLUTTER_PATCHER_KEYS`
-  secrets (already configured).
+  `verify` passes and `detect` agrees**, builds and signs **both APKs** — the
+  arm64 `Khatwa.apk` as a **patchable OTA host** (`flutter_patcher`, with a
+  plain-APK fallback) and the 32-bit `Khatwa-armeabi-v7a.apk` as a plain build —
+  writes `update.json` (with `apkUrls` for both), and publishes a GitHub Release.
+  Trigger a release with a `vX.Y.Z` tag, a version bump on `main`, or
+  `gh workflow run ci.yml`. Needs the `ENV_FILE`, `GOOGLE_SERVICES_JSON`,
+  `ANDROID_*` and `FLUTTER_PATCHER_KEYS` secrets (already configured).
+- **Two architectures, and only one of them can be patched.** A release ships
+  `Khatwa.apk` (arm64-v8a) and `Khatwa-armeabi-v7a.apk` (32-bit), and
+  `update.json` names both under `apkUrls` while `apkUrl` stays the arm64 one
+  (every install old enough to read only that field is arm64, from before the
+  32-bit build existed). The app reads its own ABI once (`AndroidAbi.current()`
+  over `dart:ffi`, behind `androidAbiProvider`) and `UpdateManifest.apkFor`
+  resolves the URL **at parse time** — a 32-bit device is never handed the
+  64-bit APK, because Android would refuse to install it; "no build for you" is
+  answered as *up to date*, never as an error. A `flutter_patcher` host is
+  arm64-only by construction, so `PatchController` refuses to look for a patch on
+  any other ABI (`_isPatchHost`): the 32-bit build is updated by APK and nothing
+  else. Never add a per-ABI patch catalog — there is only ever one patchable ABI.
 - In-app APK updater lives in `lib/features/updates/` (domain → data →
   application → presentation). Waterfall: GitHub Releases API → Atom feed;
   60-minute cooldown + ETag; compares semantic version then Android `versionCode`;
@@ -527,6 +540,20 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
   black rectangle on the opening frames (the barrier is still transparent, the
   filter samples an empty backdrop) and forces a `saveLayer` every frame.
   **Dialog and sheet barriers are a plain dim, never a blur.**
+- **«إصلاح التشوهات البصرية» is the one setting that must reach the engine, and
+  it cannot live in the manifest.** It is a toggle in Appearance that starts the
+  app **without Impeller** on the devices where Impeller paints black squares or
+  smeared controls, and it takes effect on the next launch because Impeller is
+  chosen once, when the engine is created. A `<meta-data>` entry is baked into
+  the APK at build time, so it cannot follow the member's choice; instead the
+  setting is a **marker file** (`<support>/display_fix.marker`, which on Android
+  is `filesDir`) written by `DisplayFix` and read by the `MainActivity` that
+  `tool/patch_android_release.py` generates, which sets the engine's own
+  `enable-impeller=false` extra before `super.onCreate`. Turning it **on asks
+  first** («تنبيه هام»; «إلغاء» leaves it off) — it costs the faster renderer, so
+  nobody should enable it by accident — and turning it off never asks. Never make
+  it a visual-only control, never move it into the manifest, and never change one
+  side of the marker contract without the other.
 - **Nothing may overflow, ever.** An overflowing `Column`/`Row`/`Text` paints
   Flutter's yellow-and-black **overflow stripes** — which is exactly the «two
   yellow lines under the text» the owner reported in the leave window (owner,
