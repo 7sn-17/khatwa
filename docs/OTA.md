@@ -287,9 +287,20 @@ carries the 32-bit build.
 > created before the 32-bit build existed. Every later run restored a cache with
 > no `armeabi_v7a_release` in it and could never save a better one, so the arm32
 > build went to Maven Central — and met its `429` — every single time. The key
-> now carries a `v2` epoch with the old key as a `restore-keys` fallback, so a
+> now carries a `v3` epoch with the old keys as a `restore-keys` fallback, so a
 > warm start still happens and the improved cache (both ABIs) is actually
 > written. Bump the epoch if the set of architectures ever changes again.
+>
+> Waiting alone was never going to be enough, so the job also stops asking Maven
+> Central for the engine at all: an init script (`~/.gradle/init.gradle`) puts
+> Flutter's own bucket — `https://storage.googleapis.com/download.flutter.io`,
+> which serves the same `io.flutter:<abi>_release` coordinates as a pom + jar and
+> is not rate-limited — **first** in every project's repositories. Gradle tries
+> repositories in order, so the engine comes from the bucket and everything else
+> still comes from Google/Central; a coordinate the bucket does not carry simply
+> falls through. It is an init script on purpose: it lives outside `android/`, so
+> `flutter_patcher`'s native fingerprint (and therefore every OTA baseline) is
+> untouched by it.
 
 ### Dual-track releases
 

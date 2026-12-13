@@ -77,8 +77,11 @@ Everything lives in the single workflow `.github/workflows/ci.yml`:
 - **`detect`** — decides whether this run should release. A `main` push whose
   `versionCode` is already released is a hotfix: it ships as an **OTA patch**
   (the `OTA patch` workflow), not as a rebuild — rebuilding a released version
-  would collide with its host baseline. A pushed `vX.Y.Z` tag makes the `main`
-  run step aside, so a main+tag push never publishes twice.
+  would collide with its host baseline. A `vX.Y.Z` tag **that names this same
+  commit** makes the `main` run step aside, so a main+tag push never publishes
+  twice; a tag left on an older commit is a previous release of the same
+  marketing version, so the newer `versionCode` still publishes (that is what a
+  rebuilt binary under one version is).
 - **`release`** — `needs: [verify, detect]`, and runs only when `detect` says
   so. It:
 

@@ -97,11 +97,15 @@ jobs:
             echo "should_release=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          # A tag pushed alongside the commit publishes the release; this run
-          # steps aside so a main+tag push never builds twice.
-          if git ls-remote --exit-code --tags origin \
-               "refs/tags/v${VERSION_NAME}" >/dev/null 2>&1; then
-            echo "Tag v${VERSION_NAME} exists; its run publishes."
+          # A tag pushed alongside **this commit** publishes the release; this
+          # run steps aside so a main+tag push never builds twice. A tag that
+          # already exists on an *older* commit is a previous release of the same
+          # marketing version — i.e. a rebuild, which is exactly what
+          # `versionCode` is for — and must not block the newer build.
+          tag_sha="$(git ls-remote --tags origin "refs/tags/v${VERSION_NAME}" \
+            | awk '{print $1}' | head -n 1)"
+          if [ -n "$tag_sha" ] && [ "$tag_sha" = "$(git rev-parse HEAD)" ]; then
+            echo "Tag v${VERSION_NAME} names this commit; its run publishes."
             echo "should_release=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -291,6 +295,33 @@ jobs:
       # Warming Gradle matters more here than anywhere: a transient Maven
       # failure would otherwise fall through to the plain-APK branch and ship a
       # host that can never be patched.
+      - name: Point Gradle at Flutter's engine bucket
+        # `io.flutter:<abi>_release` lives on Maven Central, which throttles a
+        # shared runner's IP with HTTP 429 — two releases in a row shipped
+        # without their 32-bit APK because of it, and waiting longer did not
+        # help. Flutter's own bucket serves the same coordinates (pom + jar) and
+        # is not rate-limited, so it is declared **first**: Gradle tries
+        # repositories in order, resolves the engine there, and everything else
+        # still comes from Google/Central. A coordinate the bucket lacks simply
+        # falls through to the next repository.
+        #
+        # It is an init script, deliberately: it lives outside `android/`, so the
+        # native inputs `flutter_patcher` fingerprints stay byte-identical and an
+        # OTA baseline can never drift because of it.
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.gradle"
+          # printf, not a heredoc: a heredoc's closing marker cannot be indented
+          # inside a YAML `run: |` block, and an unindented one would break the
+          # block's own indentation.
+          printf '%s\n' \
+            'allprojects {' \
+            '    repositories {' \
+            "        maven { url 'https://storage.googleapis.com/download.flutter.io' }" \
+            '    }' \
+            '}' > "$HOME/.gradle/init.gradle"
+          cat "$HOME/.gradle/init.gradle"
+
       - name: Cache Gradle artifacts
         uses: actions/cache@v4
         with:
@@ -303,9 +334,9 @@ jobs:
           # save a better one — which is why the arm32 build kept fetching from
           # Maven Central and kept meeting its 429. A new epoch writes a fresh
           # cache (warmed from the old one) that now holds both ABIs.
-          key: gradle-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-v2-${{ hashFiles('pubspec.lock') }}
+          key: gradle-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-v3-${{ hashFiles('pubspec.lock') }}
           restore-keys: |
-            gradle-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-v2-
+            gradle-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-v3-
             gradle-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-
 
       - name: Build the arm64 APK (an OTA host when possible)

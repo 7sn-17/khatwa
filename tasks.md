@@ -2494,3 +2494,16 @@ Deployed: migration `notification_delivery_and_bid_push`, `send-notifications`
   itself, and the modal says so, while a disabled button would refuse a member
   behind a captive portal or a wrong connectivity guess. Recorded here rather
   than silently skipped.
+- [x] **The 32-bit build fetches its engine from Flutter's bucket, not Maven
+  Central** (owner, 2026-12-13 — after two releases shipped without the 32-bit
+  APK). `io.flutter:armeabi_v7a_release` is published to Maven Central, which
+  throttles a shared runner's IP with HTTP 429; six attempts with waits up to
+  240s still failed, and the documented fallback then published the release
+  arm64-only. An init script (`~/.gradle/init.gradle`, written by both `ci.yml`
+  and `patch.yml`) declares `https://storage.googleapis.com/download.flutter.io`
+  **first** in every project's repositories — same coordinates (pom + jar),
+  no rate limit — so the engine never asks Central and everything else still
+  resolves from Google/Central. It is an init script deliberately: outside
+  `android/`, so `flutter_patcher`'s native fingerprint and every OTA baseline
+  stay untouched. The Gradle cache epoch also moved to `v3`, because an existing
+  key is never rewritten and the old cache could never hold the arm32 engine.
