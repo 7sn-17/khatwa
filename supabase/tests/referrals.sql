@@ -53,8 +53,8 @@ begin
   select
     u.id, '00000000-0000-0000-0000-000000000000', 'authenticated',
     'authenticated', u.mail, 'x', now(), now(),
-    '{"provider":"google"}',
-    jsonb_build_object('full_name', u.nm)::text, now(), now()
+    '{"provider":"google"}'::jsonb,
+    jsonb_build_object('full_name', u.nm), now(), now()
   from (values
     (inviter, 'ref-inviter@khatwa.test', 'الداعي'),
     (invitee, 'ref-invitee@khatwa.test', 'المدعو'),
