@@ -584,16 +584,30 @@ def main() -> None:
             "(local debug builds)"
         ),
     )
+    parser.add_argument(
+        "--engine-bucket",
+        action="store_true",
+        help=(
+            "only add Flutter's engine bucket to the repositories, then stop "
+            "(for a plain build that must not meet Maven Central's 429). Never "
+            "use it for a flutter_patcher host — see docs/OTA.md."
+        ),
+    )
     args = parser.parse_args()
 
     if not ANDROID.exists():
         fail("android/ does not exist; run `flutter create` first")
+    if args.engine_bucket:
+        # The bucket's engine is *not* byte-identical to Central's, and the
+        # patcher verifies the .so against the engine manifest before injecting
+        # (ENGINE_INJECTION_FAILED). So this is opt-in, for a plain build only.
+        patch_engine_repository()
+        return
     if not args.skip_keystore:
         write_keystore_and_properties()
     patch_gradle()
     patch_manifest()
     patch_main_activity()
-    patch_engine_repository()
     patch_google_services(require=not args.skip_keystore)
     print("android configuration ready")
 

@@ -291,27 +291,25 @@ carries the 32-bit build.
 > warm start still happens and the improved cache (both ABIs) is actually
 > written. Bump the epoch if the set of architectures ever changes again.
 >
-> **Shipped in 1.0.4.** The build no longer asks Maven Central for the engine at
-> all: `tool/patch_android_release.py` inserts Flutter's own bucket
-> (`https://storage.googleapis.com/download.flutter.io`, which serves the same
-> `io.flutter:<abi>_release` coordinates as a pom + jar and is not rate-limited)
-> **first** in whichever `repositories { }` block the template uses —
-> `allprojects` in `android/build.gradle.kts` for Flutter 3.50, or
-> `dependencyResolutionManagement` in `settings.gradle.kts` if a newer template
-> moves it there. Gradle asks repositories in the order they are declared, so the
-> engine comes from the bucket and everything else still resolves from
-> Google/Central; an artifact the bucket lacks simply falls through.
+> **Shipped in 1.0.4 — for the 32-bit build only.** Maven Central throttles a
+> shared runner's IP with `429` on `io.flutter:armeabi_v7a_release`, which cost
+> four consecutive releases their 32-bit APK. Flutter's own bucket
+> (`https://storage.googleapis.com/download.flutter.io`) serves the same
+> coordinates and is not rate-limited, so `tool/patch_android_release.py
+> --engine-bucket` inserts it **first** in the project's `repositories { }` —
+> and the 32-bit build runs with it.
 >
-> Two traps, both hit on the way here: a Gradle **init script** cannot add this
-> (with `PREFER_SETTINGS`, a repository added from settings context is rejected —
-> "repository 'maven' was added by settings file"), and the settings file has no
-> `dependencyResolutionManagement` block in this template at all, so the project's
-> own `allprojects` block is where it belongs.
+> **The host must not use it.** The bucket's `libflutter.so` is not
+> byte-identical to Central's, and `flutter_patcher` verifies that binary against
+> the engine manifest before injecting, so a bucket-built host dies with
+> `ENGINE_INJECTION_FAILED` and ships as a plain APK (`ota: false`) — learned the
+> hard way, three releases in a row. The step is therefore opt-in, runs **after**
+> the OTA health check (so the health check and the baseline both see the pristine
+> `android/`), and touches nothing the patcher fingerprints.
 >
-> Because this touches `android/`, it changed the host's identity: a patch built
-> against a host from **before** it (1.0.3+7) is now refused with
-> `PATCH_NATIVE_CHANGE`. That is expected — the earlier host keeps the patch it
-> already has, and 1.0.4 records a fresh baseline for everything after it.
+> When the 32-bit build cannot reach the engine at all, the release still ships
+> arm64 only: `apkUrls` then carries no `armeabi-v7a` entry and a 32-bit device is
+> answered *up to date*, never a 404.
 
 ### One update row, and it is silent (owner, 2026-12-13)
 

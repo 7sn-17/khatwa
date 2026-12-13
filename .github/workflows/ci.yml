@@ -406,77 +406,6 @@ jobs:
           cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk \
             build/release-input/
 
-      # The 32-bit build, for phones that still run `armeabi-v7a`.
-      #
-      # It is a plain `flutter build` on purpose: a `flutter_patcher` host is
-      # **arm64-v8a only** (the patcher builds a single ABI, and names its patch
-      # files after it), so a 32-bit build can never take an OTA patch. It gets
-      # full APK updates and nothing else — which is exactly what the app
-      # enforces on its side (`AndroidAbi` + the patch controller's arm64 gate).
-      #
-      # Same patched `android/` folder as the host, so the manifest, deep link,
-      # permissions and signing configuration are byte-identical.
-      - name: Build the 32-bit APK (armeabi-v7a)
-        env:
-          GRADLE_OPTS: >-
-            -Dorg.gradle.internal.repository.max.retries=8
-            -Dorg.gradle.internal.repository.initial.backoff=2000
-        run: |
-          set -euo pipefail
-          built=false
-          attempt=1
-          delay=60
-          while [ "$attempt" -le 6 ]; do
-            if flutter build apk --release --split-per-abi \
-                 --target-platform android-arm > /tmp/arm32-build.log 2>&1; then
-              built=true
-              break
-            fi
-            # The engine artifacts come from Maven Central, which rate-limits a
-            # shared runner's IP (HTTP 429) for minutes at a time. That is an
-            # outage on the mirror, not a fault in the build, so it is worth
-            # waiting for — and on a release that promises this APK, it is worth
-            # waiting a lot.
-            if [ "$attempt" -lt 6 ] && grep -qiE \
-              "downloading artifacts|could not (resolve|get)|timed out|429|network" \
-              /tmp/arm32-build.log; then
-              echo "::warning::Gradle could not fetch the 32-bit engine (attempt $attempt of 6); retrying in ${delay}s."
-              sleep "$delay"
-              attempt=$((attempt + 1))
-              delay=$(( delay * 2 > 240 ? 240 : delay * 2 ))
-              continue
-            fi
-            break
-          done
-          if [ "$built" != true ]; then
-            cat /tmp/arm32-build.log || true
-            # A mirror outage must not cost the whole release: the arm64 APK and
-            # the catalog still ship. `update.json` then advertises no
-            # `armeabi-v7a` URL, and a 32-bit device reads that as "up to date" —
-            # never a link to a file that is not there. On a 32-bit-only run
-            # there is nothing left to publish, and the signing step says so.
-            echo "::warning title=No 32-bit APK this release::The armeabi-v7a build failed (log above). Publishing arm64 only; update.json advertises no 32-bit build, so a 32-bit device is told it is up to date."
-            {
-              echo "## 32-bit APK: NOT BUILT"
-              echo ""
-              echo "The \`armeabi-v7a\` build failed, so this release ships"
-              echo "**arm64 only**. \`update.json\` carries no \`armeabi-v7a\` URL"
-              echo "and a 32-bit device is answered *up to date* — never a 404."
-            } >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          apk=build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
-          test -f "$apk" || { echo "::error::the 32-bit APK was not produced"; exit 1; }
-          # Stage it beside the arm64 APK, outside `flutter-apk/`: that folder
-          # belongs to the Flutter tool, and the signing step must not depend on
-          # what a later build does to it.
-          mkdir -p build/release-input
-          cp "$apk" build/release-input/
-          echo "Built the 32-bit APK ($(stat -c%s "$apk") bytes)."
-
-      # The rolling baseline archive and the patch catalog live on a
-      # non-`v*`, prerelease `patches` release, so the in-app APK updater (which
-      # only reads semantic version tags) never sees them.
       - name: Save OTA baselines
         if: env.OTA_HOST == 'true'
         env:
@@ -539,6 +468,86 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
           fi
 
+      # The 32-bit build, for phones that still run `armeabi-v7a`.
+      #
+      # It is a plain `flutter build` on purpose: a `flutter_patcher` host is
+      # **arm64-v8a only** (the patcher builds a single ABI, and names its patch
+      # files after it), so a 32-bit build can never take an OTA patch. It gets
+      # full APK updates and nothing else — which is exactly what the app
+      # enforces on its side (`AndroidAbi` + the patch controller's arm64 gate).
+      #
+      # Same patched `android/` folder as the host, so the manifest, deep link,
+      # permissions and signing configuration are byte-identical.
+      # The 32-bit build is a **plain** build: no patcher touches it, so it may take
+      # its engine from Flutter's bucket — which is exactly what keeps it alive
+      # when Maven Central answers 429 (four releases in a row died there). The
+      # host above must NOT use the bucket: its `libflutter.so` is not
+      # byte-identical to Central's, and `flutter_patcher` verifies that binary
+      # against the engine manifest before injecting (ENGINE_INJECTION_FAILED).
+      - name: Let the 32-bit build use Flutter's engine bucket
+        run: python3 tool/patch_android_release.py --engine-bucket
+
+      - name: Build the 32-bit APK (armeabi-v7a)
+        env:
+          GRADLE_OPTS: >-
+            -Dorg.gradle.internal.repository.max.retries=8
+            -Dorg.gradle.internal.repository.initial.backoff=2000
+        run: |
+          set -euo pipefail
+          built=false
+          attempt=1
+          delay=60
+          while [ "$attempt" -le 6 ]; do
+            if flutter build apk --release --split-per-abi \
+                 --target-platform android-arm > /tmp/arm32-build.log 2>&1; then
+              built=true
+              break
+            fi
+            # The engine artifacts come from Maven Central, which rate-limits a
+            # shared runner's IP (HTTP 429) for minutes at a time. That is an
+            # outage on the mirror, not a fault in the build, so it is worth
+            # waiting for — and on a release that promises this APK, it is worth
+            # waiting a lot.
+            if [ "$attempt" -lt 6 ] && grep -qiE \
+              "downloading artifacts|could not (resolve|get)|timed out|429|network" \
+              /tmp/arm32-build.log; then
+              echo "::warning::Gradle could not fetch the 32-bit engine (attempt $attempt of 6); retrying in ${delay}s."
+              sleep "$delay"
+              attempt=$((attempt + 1))
+              delay=$(( delay * 2 > 240 ? 240 : delay * 2 ))
+              continue
+            fi
+            break
+          done
+          if [ "$built" != true ]; then
+            cat /tmp/arm32-build.log || true
+            # A mirror outage must not cost the whole release: the arm64 APK and
+            # the catalog still ship. `update.json` then advertises no
+            # `armeabi-v7a` URL, and a 32-bit device reads that as "up to date" —
+            # never a link to a file that is not there. On a 32-bit-only run
+            # there is nothing left to publish, and the signing step says so.
+            echo "::warning title=No 32-bit APK this release::The armeabi-v7a build failed (log above). Publishing arm64 only; update.json advertises no 32-bit build, so a 32-bit device is told it is up to date."
+            {
+              echo "## 32-bit APK: NOT BUILT"
+              echo ""
+              echo "The \`armeabi-v7a\` build failed, so this release ships"
+              echo "**arm64 only**. \`update.json\` carries no \`armeabi-v7a\` URL"
+              echo "and a 32-bit device is answered *up to date* — never a 404."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          apk=build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
+          test -f "$apk" || { echo "::error::the 32-bit APK was not produced"; exit 1; }
+          # Stage it beside the arm64 APK, outside `flutter-apk/`: that folder
+          # belongs to the Flutter tool, and the signing step must not depend on
+          # what a later build does to it.
+          mkdir -p build/release-input
+          cp "$apk" build/release-input/
+          echo "Built the 32-bit APK ($(stat -c%s "$apk") bytes)."
+
+      # The rolling baseline archive and the patch catalog live on a
+      # non-`v*`, prerelease `patches` release, so the in-app APK updater (which
+      # only reads semantic version tags) never sees them.
       - name: Sign the APKs and verify their certificates
         env:
           ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}

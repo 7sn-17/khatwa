@@ -2649,3 +2649,14 @@ Owner's second pass over the invitation work, in the same session.
   Wi-Fi and no internet). `shouldAnnounceOffline` is pure and tested: staying
   offline is never re-announced, and a recovery re-arms the next drop.
   `test/logic/connectivity_test.dart`.
+- [x] **The host was unpatchable because of the engine bucket** (found, fixed,
+  1.0.4+10). `flutter_patcher` injects its runtime into `libflutter.so` and
+  verifies that binary against the engine manifest first; Flutter's bucket serves
+  the same *coordinates* with a **byte-different** `.so`, so three releases in a
+  row died with `ENGINE_INJECTION_FAILED` and fell back to a plain APK
+  (`ota: false`). The bucket is now **opt-in** (`--engine-bucket`) and is used
+  only by the **32-bit** build, which no patcher touches; the step runs after the
+  OTA health check so both the health check and the recorded baseline see the
+  pristine `android/`. The failure was invisible until the fallback started
+  printing the patcher's own report — that printing is what turned "network"
+  into a named cause.
