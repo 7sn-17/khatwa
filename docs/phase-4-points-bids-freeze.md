@@ -30,9 +30,11 @@ them from the assignments, completions and bids the server already has:
 
 ```
 attendance = 10 (the wird was finished)
-pages      = least(billable, 10) + completed bid pages
-             -- the mazayada part lost its cap on 2026-12-13
-             -- (20261213003000_mazayada_uncapped_points.sql)
+pages      = least(billable, 20) + completed bid pages
+             -- the mazayada part lost its cap on 2026-12-13, and the
+             -- wird's own cap moved 10 → 20 the same day
+             -- (20261213003000_mazayada_uncapped_points.sql,
+             --  20261213004000_wird_cap_20.sql)
 speed      = 5 when the wird was finished before 12:00 Damascus
              + 3 / 2 / 1 for the day's first / second / third finisher
 total      = attendance + pages + speed

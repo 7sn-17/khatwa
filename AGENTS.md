@@ -797,11 +797,12 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
   state is the server's (`nudges_today`), and `can_nudge` says whether the member
   is taking encouragement at all.
 - **Points: showing up first, volume second** (`docs/points-economy.md`). A day
-  is `10` for finishing the wird **+ `least(billable,10)` + `bid_pages`** — the
-  *wird's* own pages 1 a page and capped at 10 (so a 20-page group cannot
-  out-score a 5-page one for the day's reading), and **every** mazayada page 1 a
-  page with **no cap** (owner, 2026-12-13: extra reading is the member's own
-  choice and every page of it is recorded and paid) — **+ 5** before 12:00
+  is `10` for finishing the wird **+ `least(billable,20)` + `bid_pages`** — the
+  *wird's* own pages 1 a page, paid in full up to **20** and clamped above it (a
+  25-page wird pays what a 20-page one pays, so one group's heavy daily load
+  cannot run away with the board), and **every** mazayada page 1 a page with **no
+  cap at all** (owner, 2026-12-13: extra reading is the member's own choice and
+  every page of it is recorded and paid) — **+ 5** before 12:00
   Damascus **+ 3/2/1** for the day's first three. Backlog pages
   earn 0 page by page — the flat 10 is still paid, because catching up is still
   showing up. A bid is never paid twice, and the early bonus and the order come

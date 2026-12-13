@@ -334,7 +334,7 @@ This section is the most important change in this document, based on the product
   key) is the same session, never a second one.
 - **Every mazayada page is paid, without a cap** (owner, 2026-12-13): the
   day's sessions are summed and paid 1 a page, however many pages they hold.
-  Only the *wird's own* pages keep the cap of 10 (see Section 10.4).
+  Only the *wird's own* pages carry a cap, and it is 20 (Section 10.4).
 - The wird still comes first (`finish_wird_first`), a session cannot cross
   midnight (Damascus), and undoing the wird cancels a measured session while
   returning a commitment to open. See `docs/mazayada-sessions.md`.
@@ -346,17 +346,19 @@ Three things earn points, in this order of weight:
 **The formula (owner, 2026-12-12):**
 ```
 Daily points = 10                          (you finished the day's wird)
-             + least(billable, 10)         (the wird's own pages, 1 a page, capped)
+             + least(billable, 20)         (the wird's own pages, 1 a page, capped at 20)
              + bid pages                   (every mazayada page, 1 a page, no cap)
              + 5                           (your wird was finished before 12:00)
              + 3 / 2 / 1                   (the day's first, second, third finisher)
 ```
 
-**Why the wird's page part is capped at 10.** The wird's page count is chosen by
-each group, so an uncapped reward for it makes a member of a 20-page group worth
-four members of a 5-page group on the app-wide board. The cap keeps the *day's*
-reading worth something while making groups comparable, and nothing is worth
-thousands for a wird alone.
+**Why the wird's page part is capped at 20 (owner, 2026-12-13).** A usual
+portion is paid in full — a 15-page wird is 15 points, a 20-page one is 20 — so
+reading more is always worth more. The cap is a ceiling for a *very heavy* daily
+load: a 25-page wird pays what a 20-page one pays, so one group's choice of a big
+portion cannot run away with the board on its own. (It applies to the billable
+pages, as it always has: a catch-up day still pays the flat 10 of showing up,
+but its owed pages earn nothing page by page.)
 
 **Why a mazayada is not capped (owner, 2026-12-13).** A mazayada is not the
 wird: it is reading the member chose to do *beyond* the day, page after page, and

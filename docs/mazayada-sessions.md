@@ -72,7 +72,7 @@ without forbidding a second session.
 - **Every page is paid.** The day's points are the day's sessions **summed**,
   at 1 a page with **no cap** (owner, 2026-12-13) — so splitting the reading into
   five sessions pays exactly what reading it in one pays, and reading more is
-  worth more. Only the wird's own pages keep the cap of 10 (see
+  worth more. Only the wird's own pages carry a cap — 20 (see
   `docs/points-economy.md`).
 - **A day owns its sessions.** The device drops an open session that began
   before midnight (Damascus), and the server refuses a session that is not

@@ -364,8 +364,8 @@ begin
           x = 8 and y = 8 and st = 'completed',
           format('extra=%s counted=%s status=%s', x, y, st));
 
-  -- C reads twelve extra pages in two sessions of six: the day still pays the
-  -- ten-page cap, never twelve.
+  -- C reads twelve extra pages in two sessions of six: a mazayada has no cap,
+  -- so the day pays all twelve.
   perform set_config('request.jwt.claims',
                      json_build_object('sub', uc)::text, true);
   execute 'set local role authenticated';

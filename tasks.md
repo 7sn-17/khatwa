@@ -2067,9 +2067,10 @@ All five were traced to a specific line, not adjusted by eye.
 - [x] **The points economy was rebalanced** (`docs/points-economy.md`). Pages were
   worth ×10 with no cap, so a group that chose 20 pages out-scored one that chose
   5 on the app-wide board, and a day ran to ~140 points and a month to thousands.
-  A day is now: **10 for finishing the wird** + 1 a page (capped at 10) + 1 a
-  completed bid page (capped at 10 at the time; the mazayada cap was removed on
-  2026-12-13 — see the last entry) + 5 before noon + 3/2/1 for the first three — 10–38
+  A day is now: **10 for finishing the wird** + 1 a page (capped at 10 at the
+  time) + 1 a completed bid page (capped at 10 at the time; both caps moved on
+  2026-12-13 — the mazayada's was removed and the wird's raised to 20, see the
+  last two entries) + 5 before noon + 3/2/1 for the first three — 10–38
   a day (usually ~15–26), ~800 a month. A bid is no longer paid twice (the flat
   50 is gone), the early bonus and the order come from the wird's own completion,
   and the freeze price moved to 100 in one function (`freeze_price()`). History
@@ -2255,3 +2256,15 @@ Deployed: migration `notification_delivery_and_bid_push`, `send-notifications`
   6+6 = 12 pages → 12 points, 30 for the day) and `points_economy.sql` (1.1: a
   15-page bid → 43). See `docs/points-economy.md` and
   `docs/mazayada-sessions.md`.
+
+- [x] **The wird's own page cap moved from 10 to 20** (owner, 2026-12-13).
+  `pages_points = least(billable, 20) + bid_pages` — a usual daily portion is
+  paid a page a point in full (a 15-page wird is 15, a 20-page one is 20), and the
+  cap is now only a ceiling for a very heavy load (a 25-page wird pays what a
+  20-page one pays). One number in one function
+  (`20261213004000_wird_cap_20.sql`), with the groups that have an assignment
+  today recomputed inside the migration; finished days keep the numbers they were
+  scored with. The mazayada stays uncapped on top. Proven live by
+  `points_economy.sql`'s new section 6 (a 25-page portion → 20 points and 38 for
+  the day, a 15-page one → 15 and 32, and a 30-page mazayada on top → 50 and 68),
+  with sections 1–5 updated for a 20-page group that now pays in full.

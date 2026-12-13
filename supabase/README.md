@@ -54,10 +54,12 @@ and makes a measured session shrink an open pledge past what was read.
 `complete_bid(uuid)` is untouched: the released app calls it.
 `20261213003000_mazayada_uncapped_points.sql` then removed the mazayada's
 daily cap (owner, 2026-12-13): `pages_points` is `least(the wird's own pages,
-10) + bid_pages`, every session page paid, and the migration recomputes the
-groups that have an assignment today so the rule in force scores the day. The
-wird's own cap stays, and finished days are not re-scored.
-Proven by `tests/mazayada_sessions.sql` (20 checks) and the updated
+20) + bid_pages`, every session page paid, and the migration recomputes the
+groups that have an assignment today so the rule in force scores the day.
+`20261213004000_wird_cap_20.sql` raised the *wird's* own cap from 10 to 20 the
+same day, so a usual portion (a page a point) is paid in full and only a very
+heavy one is clamped. Finished days are never re-scored by either.
+Proven by `tests/mazayada_sessions.sql` (21 checks) and the updated
 `tests/phase_4_points_bids_freeze.sql`; see `docs/mazayada-sessions.md`.
 
 ## Applying changes

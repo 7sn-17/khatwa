@@ -91,7 +91,8 @@ begin
      'authenticated', 'pe-h@khatwa.test', 'x', now(), now(),
      '{"provider":"google"}', '{"full_name":"حاء"}', now(), now());
 
-  -- A 20-page group: wide enough to hit the page cap.
+  -- A 20-page group: wide enough to *reach* the wird's cap exactly (section 6
+  -- is the one that goes past it).
   perform set_config('request.jwt.claims',
                      json_build_object('sub', ua)::text, true);
   execute 'set local role authenticated';

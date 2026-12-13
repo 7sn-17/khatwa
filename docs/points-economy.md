@@ -24,15 +24,16 @@ stronger, smaller and fairer:
 
 ```
 total = 10                     -- you finished the day's wird  (attendance)
-      + least(billable, 10)    -- the wird's own pages, 1 a page, capped
+      + least(billable, 20)    -- the wird's own pages, 1 a page, capped at 20
       + bid_pages              -- every mazayada page, 1 a page, NO cap
       + 5                      -- your wird was done before 12:00 Damascus
       + 3 / 2 / 1              -- the day's first / second / third finisher
 ```
 
-A day is worth **10–38** for an ordinary wird plus a small bid (usually ~15–26),
-and more only when the member actually reads more — a perfect 30-day month is
-about **800** on the wird alone. The four components keep their existing columns — `bonus_points` (attendance), `pages_points`, `speed_points` —
+A day is worth **10–38** for the wird and the bonuses alone (a 5-page group's
+day is about 23, a 20-page one 38), and **every mazayada page adds one more on
+top of that, without a cap**. A perfect 30-day month is about **800** on the wird
+alone. The four components keep their existing columns — `bonus_points` (attendance), `pages_points`, `speed_points` —
 so every board, chart and screen that reads them stays true without a schema
 change.
 
@@ -43,9 +44,15 @@ change.
   pages still earn nothing page by page (missing a day must never pay), but a
   member who spends the day paying off a backlog did show up, and being told
   they earned nothing for it is how an app loses them.
-- **The wird's pages are capped, not removed.** 1 a page up to 10 keeps the
-  *day's* reading meaningful without letting a big group dominate the boards —
-  the wird's page count is chosen by the group, so it must not decide the score.
+- **The wird's pages are capped at 20 (owner, 2026-12-13).** A usual portion is
+  paid in full, a page a point — 15 pages are 15 points, 20 are 20 — so reading
+  more is always worth more. The cap is a ceiling for a very heavy daily load
+  (25 pages pay what 20 pay): the wird's page count is chosen by the group, so it
+  must not run away with the board on its own.
+  > It was 10 until 2026-12-13, when the owner raised it to 20
+  > (`20261213004000_wird_cap_20.sql`), so a real daily portion is paid in full.
+  > The mazayada's own cap was removed the same day (see below), and history is
+  > never re-scored: each day keeps the numbers it was scored with.
 - **A mazayada is paid in full, with no cap (owner, 2026-12-13).** Reading beyond
   the day is the member's own choice, page after page, so every page of it is
   recorded and paid 1. This is the part of a score a member can grow; the wird's
@@ -96,7 +103,8 @@ a separate "+10 freeze points" that never existed.
 ## Verification
 
 - `supabase/tests/points_economy.sql` drives the real RPCs and asserts every
-  component: attendance on a catch-up day, the page cap, the bid cap, the early
+  component: attendance on a catch-up day, the wird's cap, the uncapped
+  mazayada, the early
   bonus, the podium, idempotency, the freeze price, and the tie-break.
 - History was recomputed once in the new scale by the migration's backfill (the
   function is idempotent, so the backfill is safe to re-run).
