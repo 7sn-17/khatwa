@@ -6,6 +6,7 @@ import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/permission_prompt_provider.dart';
 import 'package:khatwa/logic/providers/referral_provider.dart';
 import 'package:khatwa/ui/widgets/code_input.dart';
+import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -224,7 +225,7 @@ class _ReferralPromptDialogState extends ConsumerState<_ReferralPromptDialog> {
                     const SizedBox(height: 6),
                     Text(
                       _error!,
-                      style: TextStyle(
+                      style: const TextStyle(
                         fontSize: 12.5,
                         height: 1.6,
                         color: KhatwaColors.danger,

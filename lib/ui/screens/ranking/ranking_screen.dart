@@ -1751,7 +1751,7 @@ class _GlobalPod extends StatelessWidget {
     };
     final size = place == 1 ? 72.0 : 56.0;
     final name = row.isMe
-        ? row.displayName + ' (' + l10n.you + ')'
+        ? '${row.displayName} (${l10n.you})'
         : row.displayName;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -1838,7 +1838,7 @@ class _GlobalCard extends StatelessWidget {
       invitations: row.invitations,
     );
     final name = row.isMe
-        ? row.displayName + ' (' + l10n.you + ')'
+        ? '${row.displayName} (${l10n.you})'
         : row.displayName;
     return Material(
       color: row.isMe

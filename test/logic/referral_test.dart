@@ -73,7 +73,7 @@ void main() {
   });
 
   group('the invitation message', () {
-    test('carries the member\'s own code where the reader can use it', () {
+    test("carries the member's own code where the reader can use it", () {
       final text = AppConstants.referralShareAr(referralCode: 'HASAN5');
       expect(text, contains('*HASAN5*'));
       expect(text, contains('تطبيق خطوة - رفيقك لقراءة القرآن'));
@@ -92,7 +92,7 @@ void main() {
   });
 
   group('the stats row', () {
-    test('decodes the server\'s own numbers', () {
+    test("decodes the server's own numbers", () {
       final stats = ReferralStats.fromJson(<String, Object?>{
         'code': 'HASAN5',
         'joined': 4,
