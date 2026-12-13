@@ -2596,3 +2596,13 @@ Owner's second pass over the invitation work, in the same session.
   nothing once a suggestion ships. Proven by a new case in
   `test/logic/suggestions_board_test.dart` (optimistic count, the server's row,
   one call, the active list untouched).
+- [x] **The OTA host is deterministic again** (1.0.4 rebuild). `flutter_patcher
+  build` runs its own Gradle build **first** in the job, on a cold cache, so it
+  fetched the engine from Maven Central and met the 429 — four releases in a row
+  lost their host that way, while the *plain* builds after it succeeded because
+  the artifacts were cached by then. A warm-up step now builds the plain arm64
+  APK **before** the patcher, through the project's patched `android/` (where the
+  engine bucket is declared), so the patcher finds everything locally; and that
+  same warm-up APK is the fallback, so a failure costs nothing extra. The
+  patcher's own report is printed on failure (it used to leave a bare "network"
+  sentence with no evidence).

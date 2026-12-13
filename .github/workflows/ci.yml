@@ -312,6 +312,30 @@ jobs:
             gradle-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-v4-
             gradle-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-
 
+      # `flutter_patcher build` runs its own Gradle build of the project, and on a
+      # cold cache that build fetched the engine from Maven Central and met its
+      # 429 — four releases in a row lost their OTA host that way, while the
+      # *plain* builds that run after it succeeded, because by then the artifacts
+      # were cached. So the cache is warmed first, through the project's own
+      # (patched) `android/` — where the engine bucket is declared — and the
+      # patcher then finds everything locally. The throwaway APK it leaves is
+      # overwritten by the host.
+      - name: Warm the engine artifacts through the bucket
+        if: ${{ inputs.platforms != 'arm32-only' }}
+        env:
+          GRADLE_OPTS: >-
+            -Dorg.gradle.internal.repository.max.retries=8
+            -Dorg.gradle.internal.repository.initial.backoff=2000
+        run: |
+          set -euo pipefail
+          flutter build apk --release --target-platform android-arm64 \
+            > /tmp/warm-up.log 2>&1 || {
+              tail -60 /tmp/warm-up.log
+              echo "::error::the warm-up build failed; the host would be unpatchable."
+              exit 1
+            }
+          echo "Engine artifacts are in the Gradle cache."
+
       - name: Build the arm64 APK (an OTA host when possible)
         # `arm32-only` is the second half of a dual-track release: the 64-bit
         # build was already hot-fixed in place, so this run publishes the
@@ -362,8 +386,18 @@ jobs:
             echo "Built a patchable OTA host."
           else
             echo "::warning::flutter_patcher build failed; shipping a plain APK (no OTA this release)."
-            sed -n '1,120p' /tmp/fp-build.err || true
-            flutter build apk --release --split-per-abi --target-platform android-arm64
+            # The patcher's own report, so the next failure has evidence
+            # instead of a bare "network" sentence.
+            cat /tmp/fp-build.json || true
+            sed -n '1,160p' /tmp/fp-build.err || true
+            # The warm-up already built a plain arm64 APK, so the fallback
+            # costs nothing: reuse it instead of building a second time.
+            test -f build/app/outputs/flutter-apk/app-release.apk || {
+              echo "::error::no plain arm64 APK to fall back to"
+              exit 1
+            }
+            cp build/app/outputs/flutter-apk/app-release.apk \
+               build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
             echo "OTA_HOST=false" >> "$GITHUB_ENV"
           fi
           # Both branches leave the arm64 APK here; stage it outside the Flutter
