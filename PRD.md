@@ -591,8 +591,9 @@ This is a logical schema, not final SQL code. Table and field names may change s
 - `groups.khatmah_number` and `khatmahs` (Phase 6): the khatmah closes the
   night `current_group_page` reaches 604, and the archive keeps the day, the
   members and a certificate payload the app renders.
-- `notifications_log` keeps 60 days (Phase 6), the one table that would
-  otherwise grow without bound.
+- `notifications_log` keeps **ten days** (owner, 2026-12-13; Phase 6 made it
+  bounded), pruned in bounded batches — the one table that would otherwise grow
+  without bound.
 - `groups.khatmah_started_at` and the `khatmahs.certificate` payload (Phase 6):
   the khatmah's date range, the pages per day, and every reader with the pages
   they read, so the app can draw the certificate without a migration.

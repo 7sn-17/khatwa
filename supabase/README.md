@@ -890,7 +890,7 @@ inbox needed exposing, not building:
   `my_unread_notifications()` is the number behind the bell badge.
 - **Bounded on purpose.** `limit` is clamped to 1–100 (default 30), the read is
   covered by `notifications_log (user_id, sent_at desc, id desc) where status =
-  'sent'`, and the existing retention job still prunes older than 60 days.
+  'sent'`, and the retention job still prunes older than ten days.
 
 Verification: `tests/stage_c_notifications.sql` — 16 checks, all true on the
 live project: only sent rows · pending and skipped stay out · every row has a
@@ -1019,9 +1019,16 @@ khatmah has finished) puts the group and every member back on page 1 and
 increments the number; `group_khatmahs` reads the archive for members.
 `settle_khatmah` is server-only.
 
-`notifications_log` keeps 60 days: `prune_notifications` deletes older rows
-once a day (marker-guarded) and `notifications_log_day_idx` keeps it cheap.
-See `docs/phase-6-khatmah-archive.md`.
+`notifications_log` keeps **ten days** (owner, 2026-12-13):
+`notification_retention_days()` is where the number lives (the way
+`freeze_price()` holds the freeze's), and `prune_notifications` deletes older
+rows in **bounded batches** — at most `p_limit` (5000) a call, oldest first —
+with every dispatch instead of once a day behind a marker. A window that shrinks
+therefore drains over the next few runs instead of in one statement, an empty one
+is an index probe, and `notifications_log_day_idx` keeps it cheap.
+`20261213006000_notification_retention_10.sql`; the boundary is the same as
+before (a row goes when its day is older than ten days). See
+`docs/phase-6-khatmah-archive.md`.
 
 ## Phase 5b — join by approval
 

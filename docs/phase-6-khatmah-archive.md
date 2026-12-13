@@ -17,7 +17,7 @@ project · **PRD refs:** §6.5, §7.1, §7.2, §12.3.9, §14
 | `group_khatmahs()` | Any member reads the archive (banned members excluded) |
 | `groups.khatmah_number` | Which khatmah the group is on (starts at 1) |
 | notification kinds | `khatmah_approaching`, `khatmah_finished` |
-| retention | `notifications_log` keeps 60 days, purged once a day |
+| retention | `notifications_log` keeps **ten days** (owner, 2026-12-13; 60 when this phase shipped), pruned in bounded batches with every dispatch |
 
 ### The khatmah is the schedule
 
@@ -112,7 +112,8 @@ app owns the design.
 
 See `docs/free-plan-exit-plan.md`. Headline: the database is at **15.9 MB of
 500 MB (3%)**, MAU 5 of 50,000, and the only table that grew without bound was
-`notifications_log` — now capped at 60 days. Two schema changes came out of the
+`notifications_log` — now capped at ten days (60 when this phase shipped; see
+`20261213006000_notification_retention_10.sql`). Two schema changes came out of the
 review: that retention rule and its day index.
 
 ## Verification

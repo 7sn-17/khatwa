@@ -36,7 +36,7 @@ notifications while leaving today's wird and the last warning.
 | `daily_assignments` | 1 row per member per day | ~36 KB / user / year |
 | `completions` | ≤1 row per member per day | ~60 KB / user / year |
 | `points_ledger` | 1 row per member per day | ~60 KB / user / year |
-| `notifications_log` | 2–4 rows per member per day | **now capped at 60 days** |
+| `notifications_log` | 2–4 rows per member per day | **now capped at ten days** |
 | `khatmahs` | 1 row per group per completed khatmah | negligible |
 | `usage_daily` | 1 row per day | negligible |
 
@@ -47,7 +47,9 @@ tens of thousands of users — well inside the free plan.
 The retention rule and the day index it needs were added in
 `20261209200000_phase_6_khatmah_archive.sql` (§9): the only table that previously
 grew without bound was `notifications_log`, because `prune_notifications` only
-marked rows skipped.
+marked rows skipped. The window is **ten days** since 2026-12-13, pruned in
+bounded batches (5000 a call) with every dispatch:
+`20261213006000_notification_retention_10.sql`.
 
 ## Keeping it that way (already in force)
 

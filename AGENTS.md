@@ -585,7 +585,11 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
 
 ## Hard product constraints (easy to violate)
 - **Free tier by design:** cache aggressively, no polling, batch jobs, no
-  `SELECT *`, paginate lists, precomputed leaderboards. Alerts at 70%/90% usage.
+  `SELECT *`, paginate lists, precomputed leaderboards. Alerts at 70%/90% usage
+  — **one per metric per day**, carrying the measurement itself (the metric in
+  Arabic, the size in MB next to the limit), and the log keeps **ten days**,
+  pruned in bounded batches with every dispatch
+  (`notification_retention_days()` is the one place the number lives).
   **Never route heavy binaries (APK, `.fptc`) through Supabase** — catalogs and
   metadata only. Anything a user can scroll is bounded on purpose: one paged
   read, filtering on what is already loaded, and a scheduled prune rather than an
