@@ -2551,3 +2551,15 @@ Owner's second pass over the invitation work, in the same session.
   OTA patch for 1.0.3+7 — a patch built with it would be refused
   (`PATCH_NATIVE_CHANGE`). It lands with the next full APK, which then records a
   new baseline. Reported as planned, not silently dropped.
+- [x] **The member roster's clock is twelve-hour too** (owner's report,
+  2026-12-13: the roster still showed `17:45`). The rule had been applied to the
+  two screens that were named — the reminders screen and the group log — and the
+  roster was never audited, so four call sites passed the server's raw `HH:mm`
+  straight into `finishedAtLabel`: the roster row, the member sheet, the day-view
+  card and the group-day list. The conversion now lives **with the label**
+  (`finishedAtText(hhmm, l10n)` in `lib/core/time/clock_label.dart`), so a caller
+  hands over the server clock and gets the app's sentence; all four sites go
+  through it, `test/core/clock_label_test.dart` pins the sentence, and
+  `test/ui/raw_clock_guard_test.dart` fails the build if any screen under
+  `lib/ui` ever calls the label directly again. The server keeps sending `HH:mm`
+  — that shape is what is stored, compared and scheduled.

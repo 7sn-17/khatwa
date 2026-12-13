@@ -9,6 +9,7 @@ import 'package:khatwa/core/errors/points_exception.dart';
 import 'package:khatwa/core/errors/wird_exception.dart';
 import 'package:khatwa/core/models/group_role.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
+import 'package:khatwa/core/time/clock_label.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_names.dart';
 import 'package:khatwa/features/mushaf/presentation/open_mushaf_reader.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
@@ -1190,7 +1191,7 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
                           _CalcRow(
                             label: l10n.lastActivityLabel,
                             value: member.status == MemberStatus.finished
-                                ? l10n.finishedAtLabel(member.finishedAt ?? '')
+                                ? finishedAtText(member.finishedAt ?? '', l10n)
                                 : l10n.notFinishedToday,
                           ),
                         ],
@@ -4480,7 +4481,7 @@ class _MemberRow extends StatelessWidget {
     final statusText = isFinished
         ? (member.finishedAt == null
               ? l10n.finished
-              : l10n.finishedAtLabel(member.finishedAt!))
+              : finishedAtText(member.finishedAt!, l10n))
         : l10n.notFinishedToday;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 13),
@@ -4847,7 +4848,7 @@ class _ReadOnlyProfileSheet extends ConsumerWidget {
                     _CalcRow(
                       label: l10n.lastActivityLabel,
                       value: member.status == MemberStatus.finished
-                          ? l10n.finishedAtLabel(member.finishedAt ?? '')
+                          ? finishedAtText(member.finishedAt ?? '', l10n)
                           : l10n.notFinishedToday,
                     ),
                   ],
@@ -5271,7 +5272,7 @@ class _GroupRankRow extends StatelessWidget {
                   if (done)
                     _GrankChip(
                       icon: LucideIcons.check,
-                      label: l10n.finishedAtLabel(entry.finishedAt ?? ''),
+                      label: finishedAtText(entry.finishedAt ?? '', l10n),
                       variant: _GrankChipVariant.ok,
                       // Light first place is a light gold card, so
                       // the white-on-dark chip treatment only

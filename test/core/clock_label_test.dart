@@ -44,4 +44,20 @@ void main() {
     expect(clockLabel('24:00', ar), '24:00');
     expect(clockLabel('12:60', ar), '12:60');
   });
+
+  // The finish-time sentence is the one the member roster prints, and it is the
+  // one that kept showing `17:45` (owner's report): the label took the server's
+  // clock, so the conversion has to happen inside `finishedAtText`.
+  test('a finish time is the app\'s sentence, in twelve-hour form', () {
+    expect(
+      finishedAtText('17:45', ar),
+      ar.finishedAtLabel('5:45 ${ar.timePm}'),
+    );
+    expect(
+      finishedAtText('07:05', ar),
+      ar.finishedAtLabel('7:05 ${ar.timeAm}'),
+    );
+    // A value that is not a clock is still shown as itself, not as 12:00.
+    expect(finishedAtText('—', ar), ar.finishedAtLabel('—'));
+  });
 }

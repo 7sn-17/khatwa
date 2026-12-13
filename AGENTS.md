@@ -278,6 +278,12 @@ Strict downward dependency: **ui → logic → data**. Do not skip layers.
   compared and scheduled (reminder values, Damascus columns, the day logic), and
   a countdown (`02:14:00` left) is a duration, not a clock, so it keeps its own
   shape. The group log and the reminders screen both call the one helper.
+  **A finish time is the helper's job too**: `finishedAtText(hhmm, l10n)` is the
+  one way a screen says *when* a member finished, because the server's `HH:mm`
+  was once passed straight into the label and the member roster kept printing
+  `17:45` after the twelve-hour rule landed (owner's report, 2026-12-13). Never
+  call `finishedAtLabel` directly outside it — `test/ui/raw_clock_guard_test.dart`
+  fails the build if any screen under `lib/ui` does.
   **Tone:** buttons, labels and
   settings copy are clear Modern Standard Arabic (negation is «لا يمكنك…», never
   «ما يمكنك…»), while a warm, human message — a notification, a congratulation, a

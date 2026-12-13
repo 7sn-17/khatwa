@@ -2,6 +2,7 @@ import 'package:cupertino_ui/cupertino_ui.dart'
     show GlobalCupertinoLocalizations;
 import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
+import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
@@ -18,21 +19,27 @@ void main() {
   Widget app({
     required ThemeData theme,
     TextScaler textScaler = TextScaler.noScaling,
-  }) => MaterialApp(
-    theme: theme,
-    locale: const Locale('ar'),
-    supportedLocales: AppLocalizations.supportedLocales,
-    localizationsDelegates: const <LocalizationsDelegate<Object>>[
-      AppLocalizations.delegate,
-      GlobalMaterialLocalizations.delegate,
-      GlobalWidgetsLocalizations.delegate,
-      GlobalCupertinoLocalizations.delegate,
-    ],
-    builder: (context, child) => MediaQuery(
-      data: MediaQuery.of(context).copyWith(textScaler: textScaler),
-      child: child!,
+  }) => ScreenUtilInit(
+    // The window's primary button is `KhatwaButton`, which scales through
+    // `ScreenUtil`; without this wrapper it throws a LateInitializationError.
+    designSize: const Size(392.73, 800.73),
+    splitScreenMode: true,
+    builder: (context, _) => MaterialApp(
+      theme: theme,
+      locale: const Locale('ar'),
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: const <LocalizationsDelegate<Object>>[
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+        child: child!,
+      ),
+      home: const Scaffold(body: Center(child: RankingHelpDialog())),
     ),
-    home: const Scaffold(body: Center(child: RankingHelpDialog())),
   );
 
   testWidgets('it names all five boards, each with its own sentence', (

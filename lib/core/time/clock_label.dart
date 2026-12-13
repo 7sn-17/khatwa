@@ -1,5 +1,20 @@
 import 'package:khatwa/l10n/app_localizations.dart';
 
+/// «أنهى ٥:٤٥ مساءً» — the one way a screen says **when** a member finished.
+///
+/// The server sends the finish time as `HH:mm` (its own Damascus column, which
+/// must stay machine-shaped), so every surface that prints it has to convert.
+/// The member roster, the day view and the member sheet each used to pass the
+/// raw value into the label, which is why `17:45` survived the twelve-hour
+/// change on those screens (owner's report, 2026-12-13): it was applied to
+/// the two screens that were named, and this one was never audited.
+///
+/// The conversion therefore lives **with the label**: a caller hands over the
+/// server's clock and gets the app's sentence, so there is no argument to pass
+/// raw and nothing to remember. The guard test keeps it that way.
+String finishedAtText(String hhmm, AppLocalizations l10n) =>
+    l10n.finishedAtLabel(clockLabel(hhmm, l10n));
+
 /// The app's **one** wall-clock label: `HH:mm` in, a 12-hour time out.
 ///
 /// The owner's rule (2026-12-13): a time the member *reads* is a twelve-hour
