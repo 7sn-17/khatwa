@@ -4,7 +4,6 @@ import 'package:khatwa/features/updates/application/patch_controller.dart';
 import 'package:khatwa/features/updates/application/patch_state.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
-import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -32,7 +31,6 @@ class OtaStatusRow extends ConsumerWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
     final ink = isDark ? KhatwaColors.darkInk : KhatwaColors.lightInk;
-    final line = isDark ? KhatwaColors.darkLine : KhatwaColors.lightLine;
     final patch = ref.watch(patchControllerProvider);
 
     return Material(
