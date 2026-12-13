@@ -178,18 +178,23 @@ class MushafReadingPosition extends _$MushafReadingPosition {
         return;
       }
       if (local == null) return;
-      // Ours is newer, or the account knew nothing: it should hold ours. A
-      // value with no moment of its own (the old device-only page, a restored
-      // backup) gets one now, because this is its first chance to travel.
-      if (local.pending || !local.isDated) {
-        await _push(
-          userId,
-          StoredReadingPosition(
-            page: local.page,
-            updatedAt: local.updatedAt ?? DateTime.now(),
-          ),
-        );
-      }
+      // Ours wins, or the account knows nothing: the account should hold it.
+      // Nothing is sent when it already holds exactly this page — the common
+      // case — and a value with no moment of its own (the old device-only page,
+      // a restored backup) gets one now, because this is its first chance to
+      // travel. A settled value the account *disagrees* with is handed over
+      // too: the account may have been rolled back to an older row, and the
+      // member's page is the one on this phone.
+      final accountHoldsThis =
+          account != null && account.page == local.page && !local.pending;
+      if (accountHoldsThis) return;
+      await _push(
+        userId,
+        StoredReadingPosition(
+          page: local.page,
+          updatedAt: local.updatedAt ?? DateTime.now(),
+        ),
+      );
     } on Object {
       // Offline: the device's value stands, and the queue waits for the next
       // navigation or the next session.
