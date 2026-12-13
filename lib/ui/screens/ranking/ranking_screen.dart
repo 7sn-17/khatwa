@@ -1281,12 +1281,12 @@ class _RankingSkeleton extends StatelessWidget {
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.end,
-              children: <Widget>[
-                const Expanded(child: _PodSkeleton(avatar: 58, block: 68)),
-                const SizedBox(width: 10),
-                const Expanded(child: _PodSkeleton(avatar: 72, block: 96)),
-                const SizedBox(width: 10),
-                const Expanded(child: _PodSkeleton(avatar: 58, block: 50)),
+              children: const <Widget>[
+                Expanded(child: _PodSkeleton(avatar: 58, block: 68)),
+                SizedBox(width: 10),
+                Expanded(child: _PodSkeleton(avatar: 72, block: 96)),
+                SizedBox(width: 10),
+                Expanded(child: _PodSkeleton(avatar: 58, block: 50)),
               ],
             ),
           ),
@@ -1334,7 +1334,7 @@ class _PodSkeleton extends StatelessWidget {
     children: <Widget>[
       KhatwaSkeleton.circle(size: avatar),
       const SizedBox(height: 9),
-      const KhatwaSkeleton.line(width: 58, height: 12),
+      const KhatwaSkeleton.line(width: 58),
       const SizedBox(height: 5),
       const KhatwaSkeleton.line(width: 36, height: 10),
       const SizedBox(height: 12),

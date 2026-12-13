@@ -2639,3 +2639,13 @@ Owner's second pass over the invitation work, in the same session.
   colours, **appended** because a stored cover is an index; the label→icons gap
   that read as a stray space is 6px like the rest of the page. No migration: the
   column only checks `length <= 40`.
+- [x] **One sentence when the connection goes** (owner, 2026-12-14). The app now
+  says «لا يوجد اتصال بالإنترنت — بعض الأزرار والمزايا لن تعمل حتى يعود الاتصال»
+  **once per episode**: on the first frame of a session opened offline, and on a
+  resume that finds the network gone. `ConnectivityWatch` (wrapping the shell)
+  probes with a **DNS lookup of the backend's own host** — no request, no payload,
+  and deliberately **no connectivity plugin**, because a native plugin cannot ride
+  an OTA patch and because "is Wi-Fi on" is not the question (a captive portal has
+  Wi-Fi and no internet). `shouldAnnounceOffline` is pure and tested: staying
+  offline is never re-announced, and a recovery re-arms the next drop.
+  `test/logic/connectivity_test.dart`.

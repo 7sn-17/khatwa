@@ -884,6 +884,8 @@
   "wirdNotifications": "إشعارات الورد",
   "wirdNotificationsSub": "6 صباحًا، وتذكير العصر، وتحذير 10 مساءً",
   "appSection": "التطبيق",
+  "offlineTitle": "لا يوجد اتصال بالإنترنت",
+  "offlineBody": "بعض الأزرار والمزايا لن تعمل حتى يعود الاتصال.",
   "appUpdates": "تحديثات التطبيق",
   "appUpdatesSub": "اضغط للتحقق من أحدث إصدار",
   "updateNewBadge": "جديد",

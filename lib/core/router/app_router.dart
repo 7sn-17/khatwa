@@ -22,6 +22,7 @@ import 'package:khatwa/ui/screens/suggestions/suggestions_screen.dart';
 import 'package:khatwa/ui/screens/wird/wird_screen.dart';
 import 'package:khatwa/ui/widgets/announcement_popup.dart';
 import 'package:khatwa/ui/widgets/first_run_prompts.dart';
+import 'package:khatwa/ui/widgets/connectivity_watch.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:khatwa/ui/widgets/referral_prompt.dart';
 import 'package:khatwa/ui/widgets/tab_pager.dart';
@@ -464,47 +465,49 @@ class _AppShellState extends ConsumerState<AppShell> {
           child: child!,
         );
       },
-      child: Scaffold(
-        body: Stack(
-          children: <Widget>[
-            // The swipeable pages. The shell is the root route, so this
-            // only ever moves while it is the route on top: the reader, a
-            // sheet, a dialog or any pushed screen takes the gesture away on
-            // its own (see [KhatwaTabPager]). `blocking` adds the app's own
-            // overlays — a toast, the success card — so a swipe cannot change
-            // the tab under one of them.
-            ValueListenableBuilder<bool>(
-              valueListenable: KhatwaOverlays.blockingVisible,
-              builder: (context, blocking, _) => KhatwaTabPager(
-                controller: _pager,
-                pages: _tabViews,
-                onPageChanged: _onPageChanged,
-                blocking: blocking,
+      child: ConnectivityWatch(
+        child: Scaffold(
+          body: Stack(
+            children: <Widget>[
+              // The swipeable pages. The shell is the root route, so this
+              // only ever moves while it is the route on top: the reader, a
+              // sheet, a dialog or any pushed screen takes the gesture away on
+              // its own (see [KhatwaTabPager]). `blocking` adds the app's own
+              // overlays — a toast, the success card — so a swipe cannot change
+              // the tab under one of them.
+              ValueListenableBuilder<bool>(
+                valueListenable: KhatwaOverlays.blockingVisible,
+                builder: (context, blocking, _) => KhatwaTabPager(
+                  controller: _pager,
+                  pages: _tabViews,
+                  onPageChanged: _onPageChanged,
+                  blocking: blocking,
+                ),
               ),
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: KhatwaBottomNav(
-                currentIndex: _index,
-                onTap: _onTap,
-                // While a finger is dragging the pages the circle is placed
-                // where the pages are, instead of springing on its own.
-                dragFraction: _pager.fingerPage,
-                // HTML `.ndot`: the red dot on the Today tab while
-                // any group still has members who have not finished
-                // (see `todayDotVisible` above).
-                todayDotVisible: todayDotVisible,
-                labels: <String>[
-                  l10n.today,
-                  l10n.mushaf,
-                  l10n.groupsTitle,
-                  l10n.ranking,
-                ],
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: KhatwaBottomNav(
+                  currentIndex: _index,
+                  onTap: _onTap,
+                  // While a finger is dragging the pages the circle is placed
+                  // where the pages are, instead of springing on its own.
+                  dragFraction: _pager.fingerPage,
+                  // HTML `.ndot`: the red dot on the Today tab while
+                  // any group still has members who have not finished
+                  // (see `todayDotVisible` above).
+                  todayDotVisible: todayDotVisible,
+                  labels: <String>[
+                    l10n.today,
+                    l10n.mushaf,
+                    l10n.groupsTitle,
+                    l10n.ranking,
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
