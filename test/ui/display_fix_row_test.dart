@@ -61,7 +61,7 @@ void main() {
   AppLocalizations l10nOf(WidgetTester tester) =>
       AppLocalizations.of(tester.element(find.byType(DisplayFixRow)));
 
-  bool switchValue(WidgetTester tester) =>
+  bool? switchValue(WidgetTester tester) =>
       tester.widget<Switch>(find.byType(Switch)).value;
 
   testWidgets('turning it ON asks first, and «إلغاء» keeps it OFF', (

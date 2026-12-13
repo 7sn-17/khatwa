@@ -79,7 +79,7 @@ class DisplayFixRow extends ConsumerWidget {
     final messenger = ScaffoldMessenger.maybeOf(context);
     if (wanted && await confirmDisplayFix(context) != true) return;
 
-    final saved = await ref.read(displayFixProvider.notifier).set(wanted);
+    final saved = ref.read(displayFixProvider.notifier).set(wanted);
     if (messenger == null) return;
     final String message;
     if (!saved) {

@@ -30,16 +30,21 @@ class DisplayFix extends _$DisplayFix {
 
   /// Records [enabled] for the next launch.
   ///
+  /// Written **synchronously**: the marker is one empty file, and the switch
+  /// must show the member's answer in the frame they tapped it — an awaited
+  /// write leaves the control on the old value for a frame, and inside a widget
+  /// test (a `FakeAsync` zone) a real `dart:io` future never completes at all.
+  ///
   /// Returns whether the setting was written. A storage failure leaves the
   /// state untouched and reports `false`, so the switch never claims a change
   /// the next launch will not see.
-  Future<bool> set(bool enabled) async {
+  bool set(bool enabled) {
     final marker = ref.read(displayFixMarkerProvider);
     try {
       if (enabled) {
-        await marker.create(recursive: true);
+        marker.createSync(recursive: true);
       } else if (marker.existsSync()) {
-        await marker.delete();
+        marker.deleteSync();
       }
     } on Object {
       return false;
