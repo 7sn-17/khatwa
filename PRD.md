@@ -332,8 +332,9 @@ This section is the most important change in this document, based on the product
   counted, or the wird's own, can never be counted again. A measured session also
   shrinks an open pledge past what was read, and a retry (the same idempotency
   key) is the same session, never a second one.
-- **The cap holds however many sessions there are:** the day's sessions are
-  summed and paid `least(bid_pages, 10)`.
+- **Every mazayada page is paid, without a cap** (owner, 2026-12-13): the
+  day's sessions are summed and paid 1 a page, however many pages they hold.
+  Only the *wird's own* pages keep the cap of 10 (see Section 10.4).
 - The wird still comes first (`finish_wird_first`), a session cannot cross
   midnight (Damascus), and undoing the wird cancels a measured session while
   returning a commitment to open. See `docs/mazayada-sessions.md`.
@@ -345,16 +346,23 @@ Three things earn points, in this order of weight:
 **The formula (owner, 2026-12-12):**
 ```
 Daily points = 10                          (you finished the day's wird)
-             + least(billable, 10)         (1 a page, capped at 10)
-             + least(bid pages, 10)        (1 a page, capped at 10)
+             + least(billable, 10)         (the wird's own pages, 1 a page, capped)
+             + bid pages                   (every mazayada page, 1 a page, no cap)
              + 5                           (your wird was finished before 12:00)
              + 3 / 2 / 1                   (the day's first, second, third finisher)
 ```
 
-**Why the page part is capped at 10.** The number of pages is chosen by each
-group, so an uncapped page reward makes a member of a 20-page group worth four
-members of a 5-page group on the app-wide board. The cap keeps reading worth
-something while making groups comparable. Nothing is ever worth thousands.
+**Why the wird's page part is capped at 10.** The wird's page count is chosen by
+each group, so an uncapped reward for it makes a member of a 20-page group worth
+four members of a 5-page group on the app-wide board. The cap keeps the *day's*
+reading worth something while making groups comparable, and nothing is worth
+thousands for a wird alone.
+
+**Why a mazayada is not capped (owner, 2026-12-13).** A mazayada is not the
+wird: it is reading the member chose to do *beyond* the day, page after page, and
+every one of those pages is recorded and paid 1. So a score can grow with extra
+reading — that is the part of the competition a member can push — while the day's
+own reading stays comparable between groups.
 
 **Why showing up is flat.** The one thing the app exists for is the daily wird.
 Finishing it pays 10 whether the group reads 5 pages or 20, and it is paid even
@@ -362,10 +370,10 @@ on a catch-up day — a member who spends the day paying off owed pages still
 showed up, and that deserves the attendance reward. (Owed pages still earn
 nothing page by page, so missing a day never pays.)
 
-**Why a bid is not paid twice.** A completed bid's pages earn 1 each, under the
-same cap, and nothing else. The old flat +50 on top of the page price is gone:
-it was the largest single line in the economy, and it made bidding the fastest
-way to the top.
+**Why a bid is not paid twice.** A completed bid's pages earn 1 each and
+nothing else. The old flat +50 on top of the page price is gone: it was the
+largest single line in the economy, and it made bidding the fastest way to the
+top.
 
 **Why the early bonus and the finish order belong to the wird.** They are read
 from the wird's own completion, never from a bid's. A bid is extra reading; it

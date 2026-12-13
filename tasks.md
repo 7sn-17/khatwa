@@ -2068,7 +2068,8 @@ All five were traced to a specific line, not adjusted by eye.
   worth ×10 with no cap, so a group that chose 20 pages out-scored one that chose
   5 on the app-wide board, and a day ran to ~140 points and a month to thousands.
   A day is now: **10 for finishing the wird** + 1 a page (capped at 10) + 1 a
-  completed bid page (capped) + 5 before noon + 3/2/1 for the first three — 10–38
+  completed bid page (capped at 10 at the time; the mazayada cap was removed on
+  2026-12-13 — see the last entry) + 5 before noon + 3/2/1 for the first three — 10–38
   a day (usually ~15–26), ~800 a month. A bid is no longer paid twice (the flat
   50 is gone), the early bonus and the order come from the wird's own completion,
   and the freeze price moved to 100 in one function (`freeze_price()`). History
@@ -2237,3 +2238,20 @@ Deployed: migration `notification_delivery_and_bid_push`, `send-notifications`
   `test/features/mushaf/wird_reading_test.dart`,
   `test/logic/mazayada_session_test.dart` and
   `test/ui/mushaf_done_card_test.dart`. See `docs/mazayada-sessions.md`.
+
+- [x] **The mazayada's daily cap of 10 was removed** (owner, 2026-12-13). The
+  2026-12-12 rebalance paid a completed bid 1 a page *up to ten*; a mazayada is
+  reading the member chose to do beyond the day, so every page of it is now
+  recorded and paid: `pages_points = least(the wird's own pages, 10) +
+  bid_pages` — one line of `recompute_day_points`
+  (`20261213003000_mazayada_uncapped_points.sql`), with the groups that have an
+  assignment today recomputed inside the migration so the day in progress is
+  scored by the rule in force. The *wird's* own cap stays (that part is chosen by
+  the group, so it must not decide the score), `pages_read` never had a cap so
+  the stored page counts are unchanged, and finished days are deliberately not
+  re-scored — the ledger describes the day that was. Client: the bid FX's
+  `pending × 10` (the old economy's page reward) is now `pending`, so it claims
+  exactly the points confirmed. Proven live by `mazayada_sessions.sql` (5.2:
+  6+6 = 12 pages → 12 points, 30 for the day) and `points_economy.sql` (1.1: a
+  15-page bid → 43). See `docs/points-economy.md` and
+  `docs/mazayada-sessions.md`.

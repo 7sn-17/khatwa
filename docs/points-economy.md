@@ -24,15 +24,15 @@ stronger, smaller and fairer:
 
 ```
 total = 10                     -- you finished the day's wird  (attendance)
-      + least(billable, 10)    -- 1 a page, capped
-      + least(bid_pages, 10)   -- 1 a completed bid page, capped
+      + least(billable, 10)    -- the wird's own pages, 1 a page, capped
+      + bid_pages              -- every mazayada page, 1 a page, NO cap
       + 5                      -- your wird was done before 12:00 Damascus
       + 3 / 2 / 1              -- the day's first / second / third finisher
 ```
 
-A day is worth **10–38** (usually ~15–26: a full wird plus a small bid), a
-perfect 30-day month is about **800**, and the four components keep their
-existing columns — `bonus_points` (attendance), `pages_points`, `speed_points` —
+A day is worth **10–38** for an ordinary wird plus a small bid (usually ~15–26),
+and more only when the member actually reads more — a perfect 30-day month is
+about **800** on the wird alone. The four components keep their existing columns — `bonus_points` (attendance), `pages_points`, `speed_points` —
 so every board, chart and screen that reads them stays true without a schema
 change.
 
@@ -43,10 +43,20 @@ change.
   pages still earn nothing page by page (missing a day must never pay), but a
   member who spends the day paying off a backlog did show up, and being told
   they earned nothing for it is how an app loses them.
-- **Pages are capped, not removed.** 1 a page up to 10 keeps effort meaningful
-  without letting a big group dominate the boards.
-- **A bid is paid once, at the same capped rate.** No flat bonus: the bid is
-  extra reading, not a second salary.
+- **The wird's pages are capped, not removed.** 1 a page up to 10 keeps the
+  *day's* reading meaningful without letting a big group dominate the boards —
+  the wird's page count is chosen by the group, so it must not decide the score.
+- **A mazayada is paid in full, with no cap (owner, 2026-12-13).** Reading beyond
+  the day is the member's own choice, page after page, so every page of it is
+  recorded and paid 1. This is the part of a score a member can grow; the wird's
+  own part stays comparable between groups.
+  > The 2026-12-12 rebalance had capped it at ten as well. The owner removed that
+  > cap on 2026-12-13: it is his product, and the mazayada is where the
+  > competition should reward effort. `recompute_day_points` is the only place
+  > that changed (`20261213003000_mazayada_uncapped_points.sql`); the stored page
+  > counts never had a cap, so nothing else moved.
+- **A bid is paid once.** No flat bonus: the bid is extra reading, not a second
+  salary.
 - **The early bonus and the finish order are the wird's own** (`completed_at`),
   never a bid's. A bid must not cost the place you earned at 10:00, and a late
   bidder must not steal it. `finished_at` in the ledger is the wird's.
