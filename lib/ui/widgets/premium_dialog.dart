@@ -19,12 +19,6 @@ abstract final class PremiumTones {
   /// [KhatwaColors.gold], which is too dark to be legible on green).
   static const Color gold = Color(0xFFE7C26E);
 
-  /// The ink the gold buttons carry.
-  static const Color goldInk = Color(0xFF1B1405);
-
-  /// The ink the gold buttons carry.
-  static const Color goldInk = Color(0xFF1B1405);
-
   /// Body copy on the ground.
   static const Color body = Color(0xFFB9D8CE);
 
@@ -41,9 +35,10 @@ abstract final class PremiumTones {
 /// A premium modal: the gold medallion, the title, the sentence that explains
 /// it, then whatever the modal is for.
 ///
-/// The body is a [KhatwaDialogBody] — capped at 85% of the screen and
-/// scrollable — so a small phone, a large text scale or an open keyboard grows
-/// the modal's scrolling instead of painting overflow stripes.
+/// The body is capped against the height that is **left** on the screen — the
+/// screen minus an open keyboard — and scrolls inside itself, so a small phone,
+/// a large text scale or an open keyboard grows its scrolling instead of
+/// painting overflow stripes.
 class KhatwaPremiumModal extends StatelessWidget {
   /// Creates a premium modal.
   const KhatwaPremiumModal({
