@@ -3,9 +3,9 @@ import 'package:khatwa/core/time/clock_label.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// A time the member reads is **twelve-hour** (owner, 2026-12-13): `1:05 مساءً`,
-/// never `13:05` — while the stored value keeps its `HH:mm` shape, so the day
-/// logic, the reminder bands and the server's Damascus columns are untouched.
+/// A time the member reads is **twelve-hour** (owner, 2026-12-13):
+/// `1:05 مساءً`, never `13:05`. The stored value keeps its `HH:mm` shape,
+/// so the day logic, the reminder bands and the Damascus columns are untouched.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
