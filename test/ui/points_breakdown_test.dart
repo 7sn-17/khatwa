@@ -40,9 +40,7 @@ void main() {
     );
   }
 
-  testWidgets('names the four parts and each one\'s own number', (
-    tester,
-  ) async {
+  testWidgets("names the four parts and each one's own number", (tester) async {
     final l10n = await pump(
       tester,
       const UiPointsBreakdown(
@@ -65,9 +63,7 @@ void main() {
     expect(find.text(l10n.pointsAmount(10)), findsOneWidget);
   });
 
-  testWidgets('shows the reading share and the ledger\'s total', (
-    tester,
-  ) async {
+  testWidgets("shows the reading share and the ledger's total", (tester) async {
     final l10n = await pump(
       tester,
       const UiPointsBreakdown(
@@ -85,7 +81,7 @@ void main() {
     expect(find.text(l10n.pointsAmount(53)), findsOneWidget);
   });
 
-  testWidgets('the total is the server\'s, never a sum of the card\'s own', (
+  testWidgets("the total is the server's, never a sum of the card's own", (
     tester,
   ) async {
     final l10n = await pump(
@@ -102,7 +98,7 @@ void main() {
     expect(find.text(l10n.pointsAmount(25)), findsNothing);
   });
 
-  testWidgets('a day with nothing yet gets the owner\'s sentence', (
+  testWidgets("a day with nothing yet gets the owner's sentence", (
     tester,
   ) async {
     final l10n = await pump(

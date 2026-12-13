@@ -224,8 +224,8 @@ class _TotalRow extends StatelessWidget {
           begin: Alignment.centerRight,
           end: Alignment.centerLeft,
           colors: <Color>[
-            isDark ? KhatwaColors.darkSoft : KhatwaColors.lightSoft,
-            isDark ? KhatwaColors.goldSoftDark : KhatwaColors.goldSoft,
+            if (isDark) KhatwaColors.darkSoft else KhatwaColors.lightSoft,
+            if (isDark) KhatwaColors.goldSoftDark else KhatwaColors.goldSoft,
           ],
         ),
         borderRadius: BorderRadius.circular(14),
