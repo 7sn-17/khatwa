@@ -503,7 +503,9 @@ begin
                 -- Mazayada sessions and the points breakdown
                 'record_mazayada_session', 'complete_mazayada',
                 -- The account's reading position (20261213010000)
-                'my_reading_position', 'set_reading_position'
+                'my_reading_position', 'set_reading_position',
+                -- Referrals (20261213012000)
+                'my_referral_stats', 'enter_referral_code', 'referral_points'
               )
           ),
           'only the client API is exposed');
