@@ -602,6 +602,11 @@ _NotifStyle _notifStyle(String type, AppLocalizations l10n) => switch (type) {
     tile: _emeraldTile,
     kind: l10n.notifKindMembers,
   ),
+  'referral_joined' => (
+    icon: LucideIcons.gift,
+    tile: _goldTile,
+    kind: l10n.notifKindReferral,
+  ),
   'member_kicked' || 'member_banned' || 'report_new' || 'join_request' => (
     icon: LucideIcons.shield,
     tile: _blueTile,

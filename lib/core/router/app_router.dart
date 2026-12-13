@@ -23,6 +23,7 @@ import 'package:khatwa/ui/screens/wird/wird_screen.dart';
 import 'package:khatwa/ui/widgets/announcement_popup.dart';
 import 'package:khatwa/ui/widgets/first_run_prompts.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
+import 'package:khatwa/ui/widgets/referral_prompt.dart';
 import 'package:khatwa/ui/widgets/tab_pager.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -278,9 +279,12 @@ class _AppShellState extends ConsumerState<AppShell> {
       if (!mounted) return;
       // The first session asks for the two device permissions — each behind the
       // app's own reason — before anything else is put on screen, and never
-      // again after that. Then the waiting announcements, so two dialogs can
+      // again after that. **Then** the invitation question, in that order on
+      // purpose: a code is asked for once the member is through the door, not
+      // in the way of it. Then the waiting announcements, so two dialogs can
       // never fight over the same frame.
       await presentFirstRunPermissionPrompts(context, ref);
+      if (mounted) await presentReferralPrompt(context, ref);
       if (mounted) unawaited(presentWaitingAnnouncements(context, ref));
     });
     // A tap can be handled before the shell exists (a cold start), so a request

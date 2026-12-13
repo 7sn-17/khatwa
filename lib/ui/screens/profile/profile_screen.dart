@@ -32,6 +32,7 @@ import 'package:khatwa/ui/widgets/design/khatwa_skeleton.dart';
 import 'package:khatwa/ui/widgets/image_cropper.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
+import 'package:khatwa/ui/widgets/referral_card.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
@@ -238,6 +239,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     ),
                   ),
                 ),
+                // The invitation hub: the member's own code, who joined with
+                // it, and the two things they can do with it. The very same
+                // card the leaderboard's «؟» shows, so the two can never
+                // disagree about the code or the count.
+                const SizedBox(height: 4),
+                const ReferralCard(),
                 // The platform app admin's own panel — and only theirs. The
                 // flag comes from the server (`my_app_admin`), so the row can
                 // never appear from local state; when it cannot be read, no row

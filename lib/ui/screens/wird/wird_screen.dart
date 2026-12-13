@@ -33,6 +33,7 @@ import 'package:khatwa/ui/screens/group/group_screen.dart';
 import 'package:khatwa/ui/screens/groups/groups_screen.dart';
 import 'package:khatwa/ui/widgets/design/encourage_heart.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
+import 'package:khatwa/ui/widgets/code_input.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_load_gate.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_skeleton.dart';
 import 'package:khatwa/ui/widgets/design/points_message.dart';
@@ -4403,15 +4404,17 @@ class _JoinByCodeSheetState extends ConsumerState<_JoinByCodeSheet> {
           ),
           const SizedBox(height: 18),
           // HTML .code-input: radius 13, 17px, letter-spacing 3,
-          // centred, LTR, min-height 56, placeholder KHATWA-0000.
-          // The code itself stays 6 digits (AppConstants).
+          // centred, LTR, min-height 56. The code itself is four uppercase
+          // letters/digits (AppConstants), and the field does the normalising:
+          // uppercase, no spaces, alphanumeric only.
           Directionality(
             textDirection: TextDirection.ltr,
             child: SizedBox(
               height: 56,
               child: TextField(
                 controller: _codeController,
-                keyboardType: TextInputType.number,
+                keyboardType: TextInputType.text,
+                textCapitalization: TextCapitalization.characters,
                 // Typing again clears the last refusal.
                 onChanged: (_) {
                   if (_invalid || _error != null) {
@@ -4423,7 +4426,7 @@ class _JoinByCodeSheetState extends ConsumerState<_JoinByCodeSheet> {
                 },
                 maxLength: AppConstants.inviteCodeLength,
                 inputFormatters: <TextInputFormatter>[
-                  FilteringTextInputFormatter.digitsOnly,
+                  CodeTextInputFormatter(length: AppConstants.inviteCodeLength),
                 ],
                 textAlign: TextAlign.center,
                 style: const TextStyle(
@@ -4432,7 +4435,7 @@ class _JoinByCodeSheetState extends ConsumerState<_JoinByCodeSheet> {
                   fontFamily: AppTheme.fontFamily,
                 ),
                 decoration: InputDecoration(
-                  hintText: 'KHATWA-0000',
+                  hintText: l10n.joinCodeFieldHint,
                   filled: true,
                   fillColor: soft,
                   border: OutlineInputBorder(

@@ -12,6 +12,8 @@ class GlobalRankRow {
     required this.points,
     required this.pages,
     required this.khatmahs,
+    required this.streak,
+    required this.invitations,
     this.avatarUrl,
     this.isMe = false,
   });
@@ -25,6 +27,8 @@ class GlobalRankRow {
     points: (json['points'] as num?)?.toInt() ?? 0,
     pages: (json['pages'] as num?)?.toInt() ?? 0,
     khatmahs: (json['khatmahs'] as num?)?.toInt() ?? 0,
+    streak: (json['streak'] as num?)?.toInt() ?? 0,
+    invitations: (json['invitations'] as num?)?.toInt() ?? 0,
     isMe: (json['is_me'] as bool?) ?? false,
   );
 
@@ -49,6 +53,12 @@ class GlobalRankRow {
   /// Khatmahs this member finished as part of a group, all-time.
   final int khatmahs;
 
+  /// Their best current personal streak, across their groups.
+  final int streak;
+
+  /// Invitations that turned into readers (confirmed referrals).
+  final int invitations;
+
   /// Whether this row is the caller.
   final bool isMe;
 }
@@ -65,6 +75,8 @@ class MyGlobalRank {
     required this.pages,
     required this.participants,
     required this.khatmahs,
+    required this.streak,
+    required this.invitations,
   });
 
   /// Decodes one `my_global_rank` row.
@@ -74,6 +86,8 @@ class MyGlobalRank {
     pages: (json['pages'] as num?)?.toInt() ?? 0,
     participants: (json['participants'] as num?)?.toInt() ?? 0,
     khatmahs: (json['khatmahs'] as num?)?.toInt() ?? 0,
+    streak: (json['streak'] as num?)?.toInt() ?? 0,
+    invitations: (json['invitations'] as num?)?.toInt() ?? 0,
   );
 
   /// The caller's place (1 = top).
@@ -90,4 +104,11 @@ class MyGlobalRank {
 
   /// Their all-time khatmah count.
   final int khatmahs;
+
+  /// Their best current personal streak, across their groups.
+  final int streak;
+
+  /// Invitations that turned into readers (confirmed referrals) — what the
+  /// invitations board ranks.
+  final int invitations;
 }

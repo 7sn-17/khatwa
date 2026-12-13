@@ -39,6 +39,26 @@ class AppConstants {
       'لتحميل التطبيق:\n'
       '> $directDownloadUrl';
 
+  /// The invitation a member shares **for the app itself**, carrying their own
+  /// referral code (owner, 2026-12-13).
+  ///
+  /// Off the l10n pipeline like the two above, and for a stronger reason: this
+  /// is the message that leaves the app and lands in WhatsApp, so it must read
+  /// the same whoever sends it — the sharer's own language has nothing to do
+  /// with the reader's. The code is the sharer's and is never empty: the caller
+  /// waits for it rather than sending a broken invitation.
+  static String referralShareAr({required String referralCode}) =>
+      '🌿 *تطبيق خطوة - رفيقك لقراءة القرآن* 🌿\n'
+      '\n'
+      'تطبيق يساعدك على بناء عادة يومية لقراءة القرآن الكريم مع أصدقائك '
+      'في مجموعات تفاعلية.\n'
+      '\n'
+      '✨ *انضم إليّ وابدأ رحلتك:*\n'
+      'استخدم كود الدعوة الخاص بي: *$referralCode*\n'
+      '\n'
+      '📥 *حمل التطبيق الآن:*\n'
+      '$directDownloadUrl\n';
+
   /// Contact rows shown on the About screen (the only contact info).
   static const String whatsappNumber = '+963 984 623 461';
   static const String whatsappUrl = 'https://wa.me/963984623461';
@@ -51,7 +71,18 @@ class AppConstants {
   static const int maxGroupsAsAdmin = 3;
   static const int maxGroupsAsMember = 5;
   static const int totalMushafPages = 604;
-  static const int inviteCodeLength = 6;
+
+  /// A group invite code is exactly four uppercase letters or digits (owner,
+  /// 2026-12-13): short enough to read off a screen and type on a phone.
+  static const int inviteCodeLength = 4;
+
+  /// A personal invitation code is six characters, from an alphabet with no
+  /// confusables, so it can be read aloud (owner, 2026-12-13).
+  static const int referralCodeLength = 6;
+
+  /// What one successful invitation pays each side. The server owns the number
+  /// (`referral_points()`); this is the app's display copy of it.
+  static const int referralPointsEach = 5;
 
   /// Kept for the repo's existing callers/tests (same values as the
   /// previous constants file, different names).

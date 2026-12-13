@@ -13,6 +13,7 @@ import 'package:khatwa/ui/models/ui_mappers.dart';
 import 'package:khatwa/ui/models/ui_models.dart';
 import 'package:khatwa/ui/screens/create_group/create_group_screen.dart';
 import 'package:khatwa/ui/screens/group/group_screen.dart';
+import 'package:khatwa/ui/widgets/code_input.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_load_gate.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_skeleton.dart';
 import 'package:khatwa/ui/widgets/khatwa_search_field.dart';
@@ -1248,11 +1249,14 @@ class _JoinByCodeSheetState extends ConsumerState<_JoinByCodeSheet> {
               onChanged: (_) {
                 if (_error != null) setState(() => _error = null);
               },
-              // The real code is six digits, so the field takes digits only
-              // and caps at that length — the same field Today's join has.
-              keyboardType: TextInputType.number,
+              // The code is four uppercase letters/digits. The field does the
+              // normalising a member would otherwise have to: uppercase, no
+              // spaces, letters and digits only — and the server uppercases and
+              // trims too, so `abc1`, `ABC1` and ` abc1 ` are one code.
+              keyboardType: TextInputType.text,
+              textCapitalization: TextCapitalization.characters,
               inputFormatters: <TextInputFormatter>[
-                FilteringTextInputFormatter.digitsOnly,
+                CodeTextInputFormatter(length: AppConstants.inviteCodeLength),
               ],
               // HTML caret-color is var(--emerald-2): the seed
               // primary (#0E5A4F) caret is nearly invisible in
@@ -1263,7 +1267,7 @@ class _JoinByCodeSheetState extends ConsumerState<_JoinByCodeSheet> {
               textDirection: TextDirection.ltr,
               onSubmitted: (_) => _submit(),
               decoration: InputDecoration(
-                hintText: 'KHATWA-0000',
+                hintText: l10n.joinCodeFieldHint,
                 counterText: '',
                 filled: true,
                 // HTML .code-input background is var(--card):

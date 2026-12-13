@@ -18,6 +18,7 @@ class PermissionPromptStore {
 
   static const String _notificationsKey = 'prompt_notifications_shown';
   static const String _alarmsKey = 'prompt_alarms_shown';
+  static const String _referralKey = 'prompt_referral_shown';
 
   /// Whether the notification explanation has already been shown.
   bool notificationsShown() => _preferences.getBool(_notificationsKey) ?? false;
@@ -32,4 +33,16 @@ class PermissionPromptStore {
   /// Records that the exact-alarm explanation was shown.
   Future<void> setAlarmsShown(bool shown) =>
       _preferences.setBool(_alarmsKey, shown);
+
+  /// Whether the «هل لديك كود دعوة؟» question has already been asked.
+  ///
+  /// Asked **after** the two permissions, once, and answered for good: «تخطي»
+  /// is a real answer, so the member is never asked again — and a member who
+  /// was invited can still enter a code from their Profile or the invitations
+  /// board.
+  bool referralShown() => _preferences.getBool(_referralKey) ?? false;
+
+  /// Records that the invitation question was asked, whatever was chosen.
+  Future<void> setReferralShown(bool shown) =>
+      _preferences.setBool(_referralKey, shown);
 }
