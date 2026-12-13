@@ -2345,3 +2345,25 @@ Deployed: migration `notification_delivery_and_bid_push`, `send-notifications`
   surah/juz/search entries name an exact page (`resumeFromSaved: false`). Proven
   live by `supabase/tests/reading_position.sql` (11 checks) and
   `test/logic/reading_position_test.dart`.
+- [x] **Referrals, and five boards to rank them** (owner, 2026-12-13). Every
+  account carries its own six-character code (no confusables, assigned by a
+  trigger); a member is referred **once** because `referrals` is keyed by
+  `invitee_id`; self-referral is refused by the RPC *and* by a CHECK; +5/+5 is a
+  ledger row of its own `source`, recomputed from the table so a replay cannot
+  pay twice; and only a referral the invitee **read** into being (their first
+  finished wird) counts on the invitations board. `global_totals` gained indexed
+  `streak` and `invitations` columns moved live by triggers, so
+  `get_global_leaderboard` / `my_global_rank` sort an index for all five boards.
+  Client: the first-run «هل لديك كود دعوة؟» after the permission prompts (a skip
+  is final, an offline code is kept and landed by itself), the Profile invitation
+  hub, the exact invitation message with the member's own code, the five-board
+  ranking with a podium and premium cards, and a «؟» sheet that explains
+  invitations without leaving the board. Group invite codes became **four**
+  characters, normalised on both sides. Live: `supabase/tests/referrals.sql`,
+  with phase 1.5, points-economy and mazayada suites still green.
+- [ ] **Wird & Mazayada engine audit** (owner, 2026-12-13, second request):
+  the deep root-cause audit of `personal_page_pointer` vs `current_group_page`
+  vs the mazayada sessions, the engine rebuild, and the
+  `audit_wird_mazayada_integrity.sql` suite are **not started** — the referral
+  work was already in flight and was carried to a verified state first. Carried
+  forward as the next change.

@@ -683,7 +683,7 @@
   "@invitationsCountShort": {
     "placeholders": {
       "count": {
-        "type": "Object"
+        "type": "num"
       }
     }
   },
@@ -3025,7 +3025,7 @@
   "@pointsCountShort": {
     "placeholders": {
       "count": {
-        "type": "Object"
+        "type": "num"
       }
     }
   },
@@ -3033,7 +3033,7 @@
   "@streakCountShort": {
     "placeholders": {
       "count": {
-        "type": "Object"
+        "type": "num"
       }
     }
   },

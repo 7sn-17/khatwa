@@ -492,7 +492,9 @@ This is a logical schema, not final SQL code. Table and field names may change s
 - `id`
 - `name`
 - `type`: `private` or `public`
-- `invite_code` (6 digits, regenerable)
+- `invite_code` (4 characters, uppercase letters and digits, regenerable — owner,
+  2026-12-13; the column's CHECK is the rule, and the join trims and uppercases
+  what it is given)
 - `pages_per_day` (number)
 - `current_group_page` (from 1 to 604): the **last page already handed out**, so
   the page the next wird starts from is `current_group_page + 1`. The group
@@ -915,3 +917,46 @@ answer is always the row that won. The app asks the device first and the account
 behind the first frame, and a fresh install adopts the account's page instead of
 starting at page one. Reading *statistics* are untouched: the wird, the mazayada
 sessions and every history stay exactly where they were.
+
+### 21.6 Invitations and referrals (owner, 2026-12-13)
+
+**Every account has its own code** — six characters, uppercase, from an alphabet
+with no confusables (`generate_referral_code()`, assigned by a trigger on
+`profiles`) — and a group's invite code is four characters (`generate_invite_code()`
+is the one generator, and the column's `CHECK` is the rule). Both are normalised
+on both sides: the field uppercases and strips as the member types, and the
+server does `upper(btrim(...))` before it validates, so `abc1`, `ABC1` and
+` abc1 ` are one code.
+
+**A member is referred once, and the table is what says so.** `referrals` is
+keyed by `invitee_id`: a second link is not merely refused, it is impossible.
+Self-referral is refused twice — the RPC answers `own_code` and the table carries
+`inviter <> invitee` — and the RPC's refusals keep their own names
+(`invalid_code`, `own_code`, `already_referred`) so the app answers each with one
+clean sentence.
+
+**Both sides are paid five points, once, at linking.** The credit is a
+`points_ledger` row of its own source (`referral`), **recomputed from the
+referrals table** rather than incremented, so a replay, a retry or a repair lands
+on the same number instead of paying again. It is its own part of the day
+(`referral_points`), so the breakdown card still adds up to the day's total, and
+it reaches the lifetime total and the periodic board through the day's global
+row. Each side is told in its own notification (`referral_joined`), the inviter's
+sentence naming the friend.
+
+**The invitations board counts readers, not codes.** A referral stays `pending`
+until the invitee **finishes their first wird** — a trigger on `completions`
+confirms it — and only confirmed referrals move `global_totals.invitations`, so a
+farm of empty Google accounts moves nothing.
+
+**Nothing new is scanned.** `streak` (the member's best current personal streak
+across their groups) and `invitations` are indexed columns on `global_totals`,
+moved live by triggers on the events that change them and reconciled nightly by
+`refresh_global_totals()`. `get_global_leaderboard` and `my_global_rank` accept
+`streak` and `invitations` beside the three sorts they had, so all five boards
+are an indexed read.
+
+**Deleting an inviter breaks nothing for the invitee**: the link keeps its row
+and loses its inviter (`on delete set null`), and the counter sync is a quiet
+no-op for a member who is no longer there — the path an account deletion takes.
+

@@ -39,6 +39,37 @@ Crashlytics only; never Firestore, never Firebase Auth.
   > change must be made **with** the deploy, never by editing the repo file
   > alone, or the repo and the live function disagree.
 
+## Referrals (2026-12-13)
+
+`profiles.referral_code` (six characters, unique, assigned by a trigger),
+`referrals` (keyed by `invitee_id`, so a member is referred once by construction;
+`inviter_id` is `on delete set null`, so a deleted inviter never takes the
+invitee's history with it), and two client RPCs: `my_referral_stats()` answers the
+caller's code, how many friends joined and how many became readers;
+`enter_referral_code(code)` links, pays **both** sides `referral_points()` (5)
+through a `points_ledger` row of source `referral` (recomputed from the table, so
+a replay pays once) and tells both members — all in one transaction. It refuses
+`invalid_code`, `own_code` and `already_referred`.
+
+A referral is confirmed by the invitee's **first finished wird** (a trigger on
+`completions`), and only confirmed referrals move `global_totals.invitations`:
+the invitations board ranks readers, not codes. `streak` (best current personal
+streak across the member's groups) and `invitations` are indexed columns on
+`global_totals`, so `get_global_leaderboard` and `my_global_rank` take all five
+sorts and every row carries both numbers.
+
+`20261213012000_referrals.sql`, `20261213014000_referral_counter_guards.sql`,
+`20261213015000_referral_trigger_privileges.sql`; proven live by
+`tests/referrals.sql`.
+
+## Group invite codes are four characters (2026-12-13)
+
+`generate_invite_code()` mints **four** uppercase letters/digits — the one
+generator `create_group`, `regenerate_invite_code` and the admin restore paths
+all call — the column's CHECK is the rule, the six-digit codes that already
+existed were re-minted once, and `join_group_by_code` trims and uppercases what
+it is given. `20261213013000_group_codes_4.sql`.
+
 ## The reading position (2026-12-13)
 
 `reading_positions` (one row per account: `page`, the moment the member turned

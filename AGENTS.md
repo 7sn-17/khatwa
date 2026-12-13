@@ -593,6 +593,24 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
   service-account JSON.
 
 ## Hard product constraints (easy to violate)
+- **Codes are short, uppercase, and normalised on both sides.** A group invite
+  code is **four** characters (letters and digits) and a member's personal
+  referral code is **six** (from an alphabet with no `O/0` or `I/1/L`, so it can
+  be read aloud) — the server's own CHECK and generator are the rule, and every
+  field that takes one uppercases and strips it as it is typed
+  (`CodeTextInputFormatter`), with the same normalising on the server
+  (`join_group_by_code`, `enter_referral_code`), so `abc1` and ` abc1 ` are the
+  code they look like. Never let a code's shape be decided by a client.
+- **A member is referred once, paid once, and counted only as a reader.** The
+  `referrals` table is keyed by `invitee_id` (a second link is impossible, not
+  merely refused), self-referral is refused by the RPC *and* by a CHECK, and the
+  +5/+5 is a `points_ledger` row of its own `source` recomputed from the table,
+  so a retry cannot pay twice. The **invitations board counts confirmed referrals
+  only** — an invitee who finished their first wird, stamped by a trigger on
+  `completions` — which is what keeps a farm of empty accounts off it. One
+  widget draws the invitation everywhere (`ReferralCard`), the first-run
+  question comes **after** the two permission prompts, and its «تخطي» is final.
+  See `docs/referrals.md`.
 - **Free tier by design:** cache aggressively, no polling, batch jobs, no
   `SELECT *`, paginate lists, precomputed leaderboards. Alerts at 70%/90% usage
   — **one per metric per day**, carrying the measurement itself (the metric in
