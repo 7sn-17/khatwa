@@ -28,9 +28,12 @@ reader.
 
 `wirdPages` is what the download sweep fetches right after the page on screen,
 and it is what makes «إنهاء الورد» appear in the overlay once its last page is
-reached. `onFinishWird` is the calling screen's own finish action, so finishing
-stays part of the existing wird flow and is **never** triggered by merely
-reading pages from the Mushaf tab.
+reached. **Reaching the last page is not finishing the wird**: the overlay's
+manual button finishes it there, and the congratulation card is raised only when
+the member turns the page **past** it (`WirdReading.completionDue`, owner
+2026-12-13). `onFinishWird` is the calling screen's own finish action, so
+finishing stays part of the existing wird flow and is **never** triggered by
+merely reading pages from the Mushaf tab.
 
 ## The reader
 

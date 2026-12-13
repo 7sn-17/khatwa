@@ -20,9 +20,14 @@ points, the same boards, the same notices.
 2. `WirdReading` (`lib/features/mushaf/application/wird_reading.dart`) collects
    the pages that have been on screen, **seeded with the position the reader
    opened on** — the position the app already treats as read.
-3. When every page of the wird has been shown *and* the wird is still open, the
-   completion card is raised (once per opening). It carries the owner's exact
-   words, the pages done, and exactly two actions:
+3. When the member turns the page **past** the wird's last page *and* the wird
+   is still open, the completion card is raised (once per opening). Landing on
+   the last page is **not** the trigger: they are still reading it, and the card
+   over it rushes them (owner, 2026-12-13). The rule lives in one place —
+   `WirdReading.completionDue`, which is `saw(lastPage + 1)` — so while they sit
+   on the last page the ordinary «أنهيت وردي» button in the overlay is the way to
+   finish, and the card belongs to the swipe that carries them beyond it. It
+   carries the owner's exact words, the pages done, and exactly two actions:
    - **«إنهاء الورد»** — the wird is finished through the ancient flow
      (`onFinishWird`), and the reader closes;
    - **«مزايدة»** — the wird is finished **first** (the very same provider write

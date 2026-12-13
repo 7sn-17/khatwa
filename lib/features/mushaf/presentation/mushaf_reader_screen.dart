@@ -568,16 +568,21 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
     }
   }
 
-  /// Today's wird is complete the moment every page of it has been on screen
-  /// and the wird is still open. Nothing is claimed by reaching the end alone:
-  /// the card is the member's own answer, and it is shown once.
+  /// Today's wird is finished the moment the member turns the page **past** its
+  /// last page and the wird is still open (owner, 2026-12-13).
+  ///
+  /// Landing on the last page is not finishing it: they are still reading that
+  /// page, and the card over it would rush them. So the gate is
+  /// [_wirdReading.completionDue] — `saw(lastPage + 1)` — and sitting on the
+  /// last page leaves the ordinary «أنهيت وردي» button as the way to finish.
+  /// Nothing is claimed by a jump: a jump to page 600 is not reading a wird.
   void _maybePromptCompletion() {
     if (_wirdPrompted) return;
     final assignmentId = widget.assignmentId;
     final groupId = widget.groupId;
     if (assignmentId == null || groupId == null) return;
     if (widget.wirdPages.isEmpty) return;
-    if (!_wirdReading.isComplete) return;
+    if (!_wirdReading.completionDue) return;
     final view = ref.read(todayWirdProvider(groupId)).value;
     if (view == null || view.isCompleted) return;
     _wirdPrompted = true;
@@ -708,14 +713,15 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
     // A session that ended without a connection lands as soon as there is one.
     if (assignmentId != null) ref.watch(pendingMazayadaProvider);
     // The completion card is raised after the frame it was decided in, never
-    // during a build, and only when it is genuinely due.
+    // during a build, and only when the member has turned past the wird (see
+    // `WirdReading.completionDue`).
     if (assignmentId != null &&
         groupId != null &&
         !_wirdPrompted &&
         !_promptScheduled &&
         !wirdCompleted &&
         widget.wirdPages.isNotEmpty &&
-        _wirdReading.isComplete) {
+        _wirdReading.completionDue) {
       _promptScheduled = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _promptScheduled = false;

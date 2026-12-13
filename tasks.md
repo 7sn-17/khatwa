@@ -2361,9 +2361,23 @@ Deployed: migration `notification_delivery_and_bid_push`, `send-notifications`
   invitations without leaving the board. Group invite codes became **four**
   characters, normalised on both sides. Live: `supabase/tests/referrals.sql`,
   with phase 1.5, points-economy and mazayada suites still green.
-- [ ] **Wird & Mazayada engine audit** (owner, 2026-12-13, second request):
-  the deep root-cause audit of `personal_page_pointer` vs `current_group_page`
-  vs the mazayada sessions, the engine rebuild, and the
-  `audit_wird_mazayada_integrity.sql` suite are **not started** — the referral
-  work was already in flight and was carried to a verified state first. Carried
-  forward as the next change.
+- [x] **The completion card waits for the page turn *past* the wird** (owner,
+  2026-12-13, reported on the reader). Landing on the wird's last page no longer
+  raises «أنهيت وردك»: the member is still reading that page, so the overlay's
+  ordinary «أنهيت وردي» is the manual way to finish there, and the card is raised
+  on the one fact that means the wird is behind them —
+  `WirdReading.completionDue`, i.e. `saw(lastPage + 1)`. A jump past the wird (a
+  slider, a bookmark) is still not a page turn and claims nothing, and opening
+  *on* the last page seeds nothing. Proven by
+  `test/features/mushaf/wird_reading_test.dart` (landing does not raise it,
+  turning past does). First item of the audit below.
+- [ ] **Wird & Mazayada engine audit** (owner, 2026-12-13, second request): the
+  deep root-cause audit of `personal_page_pointer` vs `current_group_page` vs the
+  mazayada sessions, the engine rebuild, and the
+  `audit_wird_mazayada_integrity.sql` suite. **Not started** beyond the card fix
+  above — the referral work was in flight and was carried to a verified state
+  first. The lead established from the code: advancing is already monotonic
+  (`greatest(...)`) and the next assignment already starts at `pointer + 1`, but
+  the **undo** path assigns `start_page - 1` outright, which can jump the pointer
+  back past pages read afterwards and is the most likely cause of the re-read
+  report. Carried forward as the next change.

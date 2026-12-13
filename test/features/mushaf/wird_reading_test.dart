@@ -3,9 +3,15 @@ import 'package:khatwa/features/mushaf/application/wird_reading.dart';
 
 /// Today's wird, as the reader reads it: a **position** rule, held down.
 ///
-/// The completion card may only be raised when the member has really been
-/// through the wird — not when they arrived somewhere, and not twice for the
-/// same page.
+/// Two different facts live here, and the whole point of the class is that they
+/// are not the same one:
+///
+/// * [WirdReading.isComplete] — every page of the wird has been on screen;
+/// * [WirdReading.completionDue] — the member has turned the page **past** the
+///   wird, which is when the congratulation card belongs (owner, 2026-12-13).
+///
+/// Landing on the last page is *reading* that page. The card over it rushes the
+/// member, so it is not raised until they try to go on.
 void main() {
   const wird = <int>[5, 6, 7, 8];
 
@@ -23,6 +29,10 @@ void main() {
       ..saw(601);
     expect(reading.seen, 1);
     expect(reading.isComplete, isFalse);
+    // A jump is not a page turn: it says nothing about the wird being behind
+    // the member, so it must not raise the card either.
+    expect(reading.passedTheEnd, isFalse);
+    expect(reading.completionDue, isFalse);
   });
 
   test('reading back and forth never counts a page twice', () {
@@ -40,13 +50,55 @@ void main() {
     expect(second.isComplete, isTrue);
   });
 
-  test('opening past the whole wird counts as read through', () {
+  // ---------------------------------------------------------------------
+  // The owner's rule (2026-12-13): the last page is read, not finished.
+  // ---------------------------------------------------------------------
+  test('landing on the last page does NOT raise the card', () {
+    // A 5–8 wird, read straight through to the last page.
+    final reading = WirdReading(pages: wird, openedAt: 5);
+    <int>[6, 7, 8].forEach(reading.saw);
+    expect(reading.isComplete, isTrue, reason: 'every page was on screen');
+    expect(reading.passedTheEnd, isFalse, reason: 'page 8 is still being read');
+    expect(
+      reading.completionDue,
+      isFalse,
+      reason: 'the member is reading the last page, not finished with it',
+    );
+  });
+
+  test('turning the page PAST the last page raises the card', () {
+    // …and then they swipe on to page 9.
+    final reading = WirdReading(pages: wird, openedAt: 5);
+    <int>[6, 7, 8, 9].forEach(reading.saw);
+    expect(reading.passedTheEnd, isTrue);
+    expect(reading.completionDue, isTrue);
+  });
+
+  test('opening exactly on the last page is not a completion', () {
+    // The seeded position must not claim what the member has not done.
+    final reading = WirdReading(pages: wird, openedAt: 8);
+    expect(reading.isComplete, isTrue);
+    expect(reading.completionDue, isFalse);
+  });
+
+  test('opening past the whole wird is having turned past it', () {
     final reading = WirdReading(pages: wird, openedAt: 30);
     expect(reading.isComplete, isTrue);
+    expect(reading.completionDue, isTrue);
+  });
+
+  test('turning back after going past keeps the card due', () {
+    // Once the wird is behind them it stays behind them, whichever way they
+    // read next — the card is shown once, on the way past.
+    final reading = WirdReading(pages: wird, openedAt: 5);
+    <int>[6, 7, 8, 9, 8, 7].forEach(reading.saw);
+    expect(reading.completionDue, isTrue);
   });
 
   test('no wird, nothing to complete', () {
     final reading = WirdReading(pages: const <int>[], openedAt: 12)..saw(12);
     expect(reading.isComplete, isFalse);
+    expect(reading.completionDue, isFalse);
+    expect(reading.lastPage, 0);
   });
 }
