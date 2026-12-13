@@ -39,6 +39,22 @@ Crashlytics only; never Firestore, never Firebase Auth.
   > change must be made **with** the deploy, never by editing the repo file
   > alone, or the repo and the live function disagree.
 
+## The reading position (2026-12-13)
+
+`reading_positions` (one row per account: `page`, the moment the member turned
+to it, and when the server heard) is **private** — RLS on, revoked from `anon`
+and `authenticated` — and two RPCs are the only way in:
+`my_reading_position()` answers the caller's page (or no row), and
+`set_reading_position(page, when)` keeps a navigation only when it is newer than
+what is stored, capping the claimed moment at the server's `now()` so a fast
+clock cannot claim the future, and always answers the row that won so a device
+that had fallen behind can adopt it. It does not live on `profiles` on purpose:
+that row is readable by everyone who shares a group, and a reading position is
+nobody else's business.
+`20261213010000_reading_position.sql` and
+`20261213011000_reading_position_clock_clamp.sql`; proven live by
+`tests/reading_position.sql` (11 checks).
+
 ## Mazayada sessions (2026-12-13)
 
 `bids` is the session store: one row per session, several a day.

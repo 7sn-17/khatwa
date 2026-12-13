@@ -226,7 +226,16 @@ Strict downward dependency: **ui → logic → data**. Do not skip layers.
   the whole feature (see `docs/mushaf-reader.md`), and every entry point —
   اقرأ الآن, the Mushaf tab, a bid, a deep link — goes through
   `openMushafReader`, the single way in. Never add a second reader, a WebView,
-  or an image viewer for mushaf pages, and never draw app text on a page. The
+  or an image viewer for mushaf pages, and never draw app text on a page.
+  **The position is one, and it belongs to the account**: the page the member was
+  *last shown* — wird, mazayada, a surah jump, plain navigation, backward turns
+  included — is saved the moment it changes (never on an open, never on a daily
+  reset) and held against `profiles.id` in the private `reading_positions` table,
+  so `openMushafReader` resumes it on any device (`resumeFromSaved: true`, the
+  default; only a caller that means one exact page — the tab's surah/juz/search
+  entries — passes false). The device answers first and the account is asked
+  behind the first frame; a stale value never overwrites a newer one. Never add a
+  second position, per-activity positions, or a device-wide one. The
   tab's **الأجزاء** section is the only road to the ajza' (never a second entry
   card), its three quick tools are three separate cards, and a page leaves the
   phone only flattened onto its paper (`presentation/mushaf_share_image.dart`):

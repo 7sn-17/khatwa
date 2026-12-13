@@ -64,10 +64,15 @@ void main() {
   });
 
   group('the device record', () {
-    test('keeps one position per account, never a device-wide one', () {
-      store
-        ..writePosition('account-a', const StoredReadingPosition(page: 40))
-        ..writePosition('account-b', const StoredReadingPosition(page: 12));
+    test('keeps one position per account, never a device-wide one', () async {
+      await store.writePosition(
+        'account-a',
+        const StoredReadingPosition(page: 40),
+      );
+      await store.writePosition(
+        'account-b',
+        const StoredReadingPosition(page: 12),
+      );
       expect(store.readPosition('account-a')!.page, 40);
       expect(store.readPosition('account-b')!.page, 12);
       // A third account has none: nothing is inherited from the others.
@@ -86,19 +91,22 @@ void main() {
       expect(read.isDated, isTrue);
     });
 
-    test('hands the pre-account page to the first account only, undated', () {
-      // The old device-only note.
-      preferences.setInt('mushaf_last_page_v1', 35);
+    test(
+      'hands the pre-account page to the first account only, undated',
+      () async {
+        // The old device-only note.
+        await preferences.setInt('mushaf_last_page_v1', 35);
 
-      final first = store.readPosition('account-a')!;
-      expect(first.page, 35);
-      // Undated: the account wins whenever it knows a page (a new phone
-      // must not overwrite a real position with a restored one).
-      expect(first.isDated, isFalse);
+        final first = store.readPosition('account-a')!;
+        expect(first.page, 35);
+        // Undated: the account wins whenever it knows a page (a new phone
+        // must not overwrite a real position with a restored one).
+        expect(first.isDated, isFalse);
 
-      // …and the second account on this phone inherits nothing.
-      expect(store.readPosition('account-b'), isNull);
-    });
+        // …and the second account on this phone inherits nothing.
+        expect(store.readPosition('account-b'), isNull);
+      },
+    );
 
     test('a corrupted record is dropped, not fatal', () async {
       await preferences.setString('mushaf_position_v1:account-a', 'not json');
@@ -120,7 +128,7 @@ void main() {
       'app_metadata': <String, dynamic>{'provider': 'google'},
       'user_metadata': <String, dynamic>{'full_name': 'قارئ'},
       'created_at': '2026-12-13T08:00:00.000Z',
-    });
+    })!;
 
     ProviderContainer build({String account = 'account-a'}) {
       final c = ProviderContainer(
@@ -218,7 +226,7 @@ void main() {
       expect(store.readPosition('account-a')!.pending, isFalse);
     });
 
-    test('switching accounts loads the other member\'s page', () async {
+    test("switching accounts loads the other member's page", () async {
       repository.account = AccountReadingPosition(page: 40, updatedAt: later);
       container = build();
       await container.read(mushafReadingPositionProvider.notifier).reconciled();
@@ -256,7 +264,6 @@ class _FakePositionRepository extends ReadingPositionRepository {
   }) async {
     if (offline) throw const ReadingPositionException(offline: true);
     saves.add((page: page, at: at));
-    account = AccountReadingPosition(page: page, updatedAt: at);
-    return account;
+    return account = AccountReadingPosition(page: page, updatedAt: at);
   }
 }

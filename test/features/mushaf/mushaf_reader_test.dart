@@ -16,8 +16,8 @@ import 'package:khatwa/features/mushaf/data/mushaf_downloader.dart';
 import 'package:khatwa/features/mushaf/data/mushaf_page_store.dart';
 import 'package:khatwa/features/mushaf/data/reading_direction.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_reader_screen.dart';
-import 'package:khatwa/logic/providers/auth_provider.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
+import 'package:khatwa/logic/providers/auth_provider.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

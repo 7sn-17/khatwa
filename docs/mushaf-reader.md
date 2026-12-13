@@ -127,6 +127,34 @@ entries, covered by a unit test — and the **names** come from `lib/l10n`
 (`mushaf*` keys), so the tab stays i18n-ready. This also fixed a real error the
 old hand-typed table carried: سورة الجن starts on page **572**, not 571.
 
+## The reading position
+
+The reader keeps **one** position for the member, and it is the page they were
+**last shown** — the wird, a mazayada session, a surah jump, plain navigation,
+backward turns included. It is saved the moment the page changes, never when the
+reader is opened (reopening on the page already saved writes nothing, so the
+moment cannot drift), and never reset by a new day.
+
+It is an **account** fact, not the device's: the row lives in the private
+`reading_positions` table (one per `profiles.id`, revoked from both client roles)
+and the client reaches it through `my_reading_position` / `set_reading_position`.
+`set_reading_position` keeps a navigation only when it is *newer* than what is
+stored — and the claimed moment is capped at the server's `now()`, so a device
+with a fast clock can never claim the future and block the others — then answers
+the row that won, so a device that had fallen behind adopts it.
+
+On the phone, `MushafPrefsStore` keeps the position **per account** (page, the
+moment, and whether the account has heard about it) so two accounts on one device
+never see each other's page, and the pre-account device-only value is handed to
+the *first* account that asks — undated, so a real account position always beats a
+restored backup. `MushafReadingPosition` answers from the device first
+(cache-first: no first frame ever waits for a request) and asks the account once
+behind it: a newer page there is adopted, a newer page here is handed over. Each
+turn writes locally at once and pushes in the background; a failure leaves the
+value marked pending for the next navigation or the next session. A device that
+has none of its own follows the account's answer, which is what makes a fresh
+install open where the member stopped rather than on page one.
+
 ## Downloads and the cache
 
 `MushafPageStore` keeps one file per page (`1.png` … `604.png`) in a

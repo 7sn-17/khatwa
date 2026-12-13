@@ -2324,3 +2324,24 @@ Deployed: migration `notification_delivery_and_bid_push`, `send-notifications`
   `stage_b_group_log.sql` 13/13, and `phase_1_core_mvp.sql` 30/30 (whose two
   remaining failures were pre-owner-role wordings: the successor of a deleted
   owner, and the taker of a hand-over, are the **owner** now).
+
+- [x] **One reading position, held against the account** (owner, 2026-12-13).
+  «اقرأ الآن» everywhere — the wird card, a mazayada session, the Mushaf tab's
+  continue card — opens on the page the member was **last shown**, on any device:
+  one position, no per-activity copy, no daily reset, saved the moment the page
+  changes and never merely because the reader was opened. Server:
+  `reading_positions` (private, one row per account) with
+  `my_reading_position` / `set_reading_position`, which keeps a navigation only
+  when it is newer than what is stored — the claimed moment capped at the
+  server's `now()` — and always answers the row that won
+  (`20261213010000`, `20261213011000`). Client: the position is kept **per
+  account** on the device (page, moment, pending) with the pre-account device-only
+  page handed to the first account that asks; the device answers first and the
+  account is asked once behind the first frame (adopt a newer page, hand over a
+  newer one); a failed push leaves the value pending for the next navigation or
+  session; a device with none of its own follows the account's answer, so a fresh
+  install opens where the member stopped. Statistics are untouched — the wird, the
+  mazayada sessions and every history stay exactly as they were. Only the tab's
+  surah/juz/search entries name an exact page (`resumeFromSaved: false`). Proven
+  live by `supabase/tests/reading_position.sql` (11 checks) and
+  `test/logic/reading_position_test.dart`.

@@ -902,3 +902,16 @@ both the delete and the undo append a row to the insert-only
 - At most **ten** suggestions per member per Damascus day.
 - Only the app admin (`is_app_admin`) may change a state, delete or restore.
 - Moving to `done` sets `completed_at`; leaving `done` clears it.
+
+### 21.5 The reading position (owner, 2026-12-13)
+One position per member, and it is the page they were **last shown** — from the
+daily wird, a mazayada session, a surah jump or plain navigation, backward turns
+included. It is written when the page changes (never on opening the reader, never
+on a new day) and it is held against the authenticated account in
+`reading_positions`, a private table the two RPCs `my_reading_position` and
+`set_reading_position` are the only way into. A write is kept only when it is
+newer than what is stored, so nothing can move the position backwards, and the
+answer is always the row that won. The app asks the device first and the account
+behind the first frame, and a fresh install adopts the account's page instead of
+starting at page one. Reading *statistics* are untouched: the wird, the mazayada
+sessions and every history stay exactly where they were.

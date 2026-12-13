@@ -1,9 +1,9 @@
 import 'dart:async';
 
 import 'package:khatwa/core/constants/app_constants.dart';
+import 'package:khatwa/core/storage/shared_preferences_provider.dart';
 import 'package:khatwa/data/repositories/reading_position_repository.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
-import 'package:khatwa/core/storage/shared_preferences_provider.dart';
 import 'package:khatwa/logic/services/mushaf_prefs_store.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -80,11 +80,10 @@ class MushafReadingPosition extends _$MushafReadingPosition {
   @override
   int? build() {
     ref.onDispose(() => _disposed = true);
-    // Watching the **id** is what makes a switch load the right page: the
-    // provider rebuilds for the new member only, reads their own local record
-    // and asks their own position. A token refresh (a new `User` object for the
-    // same account) does not rebuild anything.
-    final userId = ref.watch(currentUserProvider.select((user) => user?.id));
+    // Watching the account is what makes a switch load the right page: the
+    // provider rebuilds for the new member, reads their own local record and
+    // asks their own position.
+    final userId = ref.watch(currentUserProvider)?.id;
     _userId = userId;
     if (userId == null) return null;
     final stored = ref.watch(mushafPrefsStoreProvider).readPosition(userId);
