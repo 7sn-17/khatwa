@@ -31,7 +31,11 @@ declare
   ub uuid := gen_random_uuid();
   page_out integer;
   at_out timestamptz;
+  stored_at timestamptz;
   rows_out integer;
+  -- The suite is one transaction, so `now()` is a single moment: every write
+  -- below carries an explicit, strictly increasing moment in the recent past.
+  base timestamptz := now() - interval '20 minutes';
 begin
   insert into auth.users (
     id, instance_id, aud, role, email, encrypted_password,
@@ -57,7 +61,7 @@ begin
                      json_build_object('sub', ua)::text, true);
   execute 'set local role authenticated';
   select s.page, s.updated_at into page_out, at_out
-  from public.set_reading_position(10, now() - interval '30 minutes') s;
+  from public.set_reading_position(10, base) s;
   execute 'reset role';
   insert into t_check (name, ok, detail)
   values ('a navigation is saved and answered',
@@ -73,7 +77,7 @@ begin
                      json_build_object('sub', ua)::text, true);
   execute 'set local role authenticated';
   select s.page into page_out
-  from public.set_reading_position(5, now() - interval '2 hours') s;
+  from public.set_reading_position(5, base - interval '1 hour') s;
   execute 'reset role';
   insert into t_check (name, ok, detail)
   values ('an older write cannot move the position backwards, and the answer is the winner',
@@ -83,7 +87,7 @@ begin
   perform set_config('request.jwt.claims',
                      json_build_object('sub', ua)::text, true);
   execute 'set local role authenticated';
-  select count(*) into rows_out from public.set_reading_position(10, now() - interval '30 minutes');
+  select count(*) into rows_out from public.set_reading_position(10, base);
   execute 'reset role';
   insert into t_check (name, ok, detail)
   values ('a retry of the same navigation is a read',
@@ -95,7 +99,7 @@ begin
   perform set_config('request.jwt.claims',
                      json_build_object('sub', ua)::text, true);
   execute 'set local role authenticated';
-  perform public.set_reading_position(8, now());
+  perform public.set_reading_position(8, base + interval '1 minute');
   execute 'reset role';
   select r.page into page_out from public.my_reading_position() r;
   insert into t_check (name, ok, detail)
@@ -106,7 +110,7 @@ begin
   perform set_config('request.jwt.claims',
                      json_build_object('sub', ub)::text, true);
   execute 'set local role authenticated';
-  perform public.set_reading_position(40, now());
+  perform public.set_reading_position(40, base + interval '2 minutes');
   select r.page into page_out from public.my_reading_position() r;
   execute 'reset role';
   insert into t_check (name, ok, detail)
@@ -126,11 +130,27 @@ begin
   perform set_config('request.jwt.claims',
                      json_build_object('sub', ua)::text, true);
   execute 'set local role authenticated';
-  select s.page into page_out from public.set_reading_position(9999, now()) s;
+  select s.page into page_out from public.set_reading_position(
+    9999, base + interval '3 minutes') s;
   execute 'reset role';
   insert into t_check (name, ok, detail)
   values ('a page past the mushaf is clamped to 604',
           page_out = 604, 'page=' || page_out);
+
+  -- A clock that runs fast cannot claim the future, so it can never block the
+  -- position for every other device.
+  perform set_config('request.jwt.claims',
+                     json_build_object('sub', ua)::text, true);
+  execute 'set local role authenticated';
+  perform public.set_reading_position(300, now() + interval '1 day');
+  select r.updated_at into stored_at from public.my_reading_position() r;
+  select s.page into page_out from public.set_reading_position(
+    301, base + interval '4 minutes') s;
+  execute 'reset role';
+  insert into t_check (name, ok, detail)
+  values ('a fast clock is capped at the server''s now, and a real navigation still wins',
+          stored_at <= now() and page_out = 301,
+          format('stored_at=%s page=%s', stored_at, page_out));
 
   insert into t_check (name, ok, detail)
   values ('the table is not client-readable, and the RPCs are the way in',
