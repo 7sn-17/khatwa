@@ -287,6 +287,15 @@ Sometimes the two architectures need **different deliveries at the same time**
 patch — no download, no reinstall — while the 32-bit build cannot be patched at
 all and therefore needs a full APK under a new version.
 
+> **1.0.3 did not go out that way.** The patch for `1.0.2+4` was started and then
+> cancelled before it published, and the release was built for **both**
+> architectures instead (owner's decision): with a full release for everyone, a
+> patch for the previous build would only ever be superseded by it —
+> `PatchController` steps aside for a newer full release — so publishing it
+> would have left a `.fptc` and a catalog entry that nothing can apply. The
+> mechanism below stays, documented and available, for a change that is genuinely
+> 32-bit-only.
+
 The 64-bit track:
 
 1. commit the change to `main` **without** bumping `version`;

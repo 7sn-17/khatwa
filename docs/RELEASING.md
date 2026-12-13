@@ -46,10 +46,14 @@ and publishes `vX.Y.Z`. You can also push a `vX.Y.Z` tag, or run it manually
 gh workflow run ci.yml --repo 7sn-17/khatwa
 ```
 
-A **dual-track release** (owner, 2026-12-13) patches the 64-bit build in place
-and ships a full APK for the 32-bit one. The patch comes first; then the 32-bit
-track goes out from a short-lived branch, because a `main` push cannot carry the
-platform selector and would publish both APKs:
+A **dual-track release** patches the 64-bit build in place and ships a full APK
+for the 32-bit one. It was **not used for 1.0.3** (owner's decision, 2026-12-13):
+that release was built for both architectures, because a full release for
+everyone leaves a patch for the previous build with nothing to do — the app
+steps aside for a newer full release. The mechanism below stays available for a
+change that is genuinely 32-bit-only. When it is used, the 32-bit track goes out
+from a short-lived branch, because a `main` push cannot carry the platform
+selector and would publish both APKs anyway:
 
 ```bash
 git checkout -b release/1.0.3          # bump `version` in pubspec.yaml, commit

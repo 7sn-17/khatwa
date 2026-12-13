@@ -2469,22 +2469,22 @@ Deployed: migration `notification_delivery_and_bid_push`, `send-notifications`
   refused `already_referred` with nothing more paid, a self-redeem `own_code`, an
   unknown code `invalid_code` leaving the member unredeemed, and the flag
   un-writable from a client.
-- [x] **Dual-track release** (owner, 2026-12-13): 1.0.2+4 is hot-fixed in place
-  on arm64 by an OTA patch, while the 32-bit build — which cannot be patched —
-  gets a full APK as 1.0.3. `ci.yml` gained a `platforms: arm32-only` dispatch
-  input, used from a short-lived branch (`gh workflow run ci.yml --ref <branch>
-  -f platforms=arm32-only`; a branch push starts no run, and merging it to `main`
-  afterwards steps aside as a hotfix). That run skips the arm64 build and the OTA
-  health steps, publishes
-  `Khatwa-armeabi-v7a.apk`, and writes a catalog whose `apkUrls` carries **only**
-  `armeabi-v7a`. `UpdateManifest.apkFor` now treats a present `apkUrls` map as
-  authoritative (a missing entry means "no build for this architecture", and only
-  a legacy single-APK catalog falls back to `apkUrl`), so a 64-bit phone on the
-  patched build reads *up to date* and never downloads an APK over itself, while
-  a pre-1.0.2 client still installs the arm64 build `apkUrl` names. Proven by
-  `test/features/updates/update_manifest_test.dart` (a 32-bit-only catalog offers
-  a 64-bit device nothing; a legacy catalog still updates it) and by the release
-  run itself.
+- [x] **1.0.3 ships for every architecture** (owner, 2026-12-13). A normal
+  release — `Khatwa.apk` (arm64) and `Khatwa-armeabi-v7a.apk` — with `update.json`
+  naming both under `apkUrls`. The **dual-track** route was started and then
+  cancelled: nothing was published for build 4, no `.fptc` and no catalog entry,
+  because a full release for everyone leaves a patch for the previous build with
+  nothing to do (`PatchController` steps aside for a newer full release). The
+  mechanism stays documented and available (`platforms: arm32-only`
+  + `apkFor`'s authoritative map) for a change that is genuinely 32-bit-only.
+  The `apkFor` rule it left behind is still load-bearing either way: a partial
+  map must mean "no build for this architecture", never a silent fallback.
+- [x] **The patch catalog can no longer ship an empty card.** `patch.yml` fell
+  back to `release_notes/patch_ar.txt`, and an *empty* file — which is what the
+  repository held — would have been `cat`-ed into the catalog as empty notes:
+  the "what's new" card would have appeared with nothing in it. The fallback now
+  treats a missing **or** blank file as absent and uses its own sentence, and the
+  file itself carries that generic line instead of being empty.
 - [ ] **Offline pre-check on «تفعيل»**: the brief asked for the button to be
   disabled when offline. **Not done, deliberately**: the app has no connectivity
   package, and adding one is a *native* change that would make this release

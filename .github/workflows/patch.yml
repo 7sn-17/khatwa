@@ -235,8 +235,14 @@ jobs:
           size="$(stat -c%s "$PATCH_FILE")"
           sha="$(sha256sum "$PATCH_FILE" | awk '{print $1}')"
           notes="${NOTES_INPUT:-}"
-          if [ -z "$notes" ]; then
-            notes="$(cat release_notes/patch_ar.txt 2>/dev/null || echo 'إصلاحات وتحسينات سريعة.')"
+          if [ -z "${notes//[[:space:]]/}" ]; then
+            # A missing *or blank* file is no notes: `cat`-ing an empty
+            # `patch_ar.txt` into the catalog would show the "what's new" card
+            # with nothing in it.
+            notes="$(cat release_notes/patch_ar.txt 2>/dev/null || true)"
+          fi
+          if [ -z "${notes//[[:space:]]/}" ]; then
+            notes='إصلاحات وتحسينات سريعة.'
           fi
           version_name="$(grep -m1 '^version:' pubspec.yaml | awk '{print $2}' | cut -d+ -f1)"
 
