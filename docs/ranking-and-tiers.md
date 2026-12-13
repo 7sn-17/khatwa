@@ -50,13 +50,27 @@ to a group's board, and that choice is not persisted: every visit starts
 general again. Nothing extra is read for the default: the group roster is only
 fetched once a group board is actually shown.
 
-Three separate sorts, all precomputed:
+**Five separate sorts, all precomputed:**
 
 1. **النقاط الكلية** — all-time points across every group (`global_totals`).
 2. **الختمات** — all-time finished khatmahs across every group
    (`global_totals.khatmahs`, moved by the archive trigger).
 3. **النشاط الدوري** — points in a period; the day/week/month sub-filter appears
-   **only** for this sort (`global_points_days`).
+   **only** for this sort (`global_points_days`). The metric under a name reads
+   **«نشاط اليوم»** — the words, never a bare «N نقاط», which looked like the
+   member's lifetime total (owner, 2026-12-13). The number itself is on the
+   «ترتيبك» card.
+4. **السلسلة** — the member's best current personal streak across their groups
+   (`global_totals.streak`).
+5. **الدعوات** — confirmed referrals (`global_totals.invitations`): the friends
+   who joined with the member's code **and** finished their first wird.
+
+The **«؟»** beside the filter at the top of the screen explains all five
+(`RankingHelpDialog`, owner, 2026-12-13): it belongs to the ranking, not to one
+board's chips, and it names each board with a sentence and the tie rule. A podium
+name is drawn **alone** and ellipsised, with a small gold «أنت» pill underneath —
+the old `( أنت )` suffix took the width the name needed and cut long names in
+half.
 
 `get_global_leaderboard(sort_by, period, limit, offset)` answers all three, and
 `my_global_rank` answers the caller's own line so the «ترتيبك» card never claims
@@ -88,13 +102,19 @@ refuse is a dead control.
 
 1. Open الترتيب → the scope chip «الترتيب العام» shows the real board (names,
    places, points), not a "coming soon" note.
-2. Switch to «الختمات»: the list re-orders by khatmah count and its values read
-   «N ختمة». Switch to «النشاط الدوري»: the day/week/month sub-filter appears;
-   switching back to the other two hides it.
-3. Tap a row on the app-wide board: the profile opens with no «شجّعه».
-4. Switch the scope to your group and tap a member who has not finished: the
+2. The **«؟»** sits beside the filter at the top, and opens the five-board help
+   (scrollable, readable in both themes). Switch to «النشاط الدوري»: the
+   day/week/month sub-filter appears and every row's metric reads
+   **«نشاط اليوم»**; the other four hide the sub-filter.
+3. Switch to «الختمات»: the list re-orders by khatmah count and its values read
+   «N ختمة». Switch to «السلسلة» and «الدعوات»: each re-orders and shows its own
+   metric.
+4. A long name on the podium shows its own ellipsis, with the gold «أنت» pill
+   underneath your own name — never a name cut short by a bracket.
+5. Tap a row on the app-wide board: the profile opens with no «شجّعه».
+6. Switch the scope to your group and tap a member who has not finished: the
    profile shows «شجّعه», and sending it settles to «شجّعته».
-5. Pull the board down: it refreshes by hand (no live ticking).
-6. Your own profile shows «الختمات المكتملة» beside pages, points and freezes.
-7. In a group above 30 members, a member finishing does not update the roster by
+7. Pull the board down: it refreshes by hand (no live ticking).
+8. Your own profile shows «الختمات المكتملة» beside pages, points and freezes.
+9. In a group above 30 members, a member finishing does not update the roster by
    itself; a pull does.
