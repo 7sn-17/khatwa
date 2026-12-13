@@ -877,44 +877,79 @@ begin
     raise exception 'invalid_sort' using errcode = '22023';
   end if;
 
-  if p_sort_by in ('total_points', 'khatmahs', 'streak', 'invitations') then
+  -- One counted board at a time, each written out: the tie-break is the same
+  -- rule everywhere — the metric, then points, then a stable id — and the
+  -- participants count is the members who are actually on that board.
+  if p_sort_by <> 'periodic_points' then
     select * into mine from public.global_totals t where t.user_id = me;
+
+    if p_sort_by = 'khatmahs' then
+      select count(*)::int + 1 into my_place
+      from public.global_totals t
+      where not exists (
+          select 1 from public.blocked_users b where b.user_id = t.user_id
+        )
+        and (t.khatmahs > coalesce(mine.khatmahs, 0)
+             or (t.khatmahs = coalesce(mine.khatmahs, 0) and t.user_id < me));
+      select count(*)::int into participants
+      from public.global_totals t
+      where t.khatmahs > 0
+        and not exists (
+          select 1 from public.blocked_users b where b.user_id = t.user_id
+        );
+    elsif p_sort_by = 'streak' then
+      select count(*)::int + 1 into my_place
+      from public.global_totals t
+      where not exists (
+          select 1 from public.blocked_users b where b.user_id = t.user_id
+        )
+        and (t.streak > coalesce(mine.streak, 0)
+             or (t.streak = coalesce(mine.streak, 0) and t.user_id < me));
+      select count(*)::int into participants
+      from public.global_totals t
+      where t.streak > 0
+        and not exists (
+          select 1 from public.blocked_users b where b.user_id = t.user_id
+        );
+    elsif p_sort_by = 'invitations' then
+      select count(*)::int + 1 into my_place
+      from public.global_totals t
+      where not exists (
+          select 1 from public.blocked_users b where b.user_id = t.user_id
+        )
+        and (t.invitations > coalesce(mine.invitations, 0)
+             or (t.invitations = coalesce(mine.invitations, 0)
+                 and t.user_id < me));
+      select count(*)::int into participants
+      from public.global_totals t
+      where t.invitations > 0
+        and not exists (
+          select 1 from public.blocked_users b where b.user_id = t.user_id
+        );
+    else
+      select count(*)::int + 1 into my_place
+      from public.global_totals t
+      where not exists (
+          select 1 from public.blocked_users b where b.user_id = t.user_id
+        )
+        and (t.points > coalesce(mine.points, 0)
+             or (t.points = coalesce(mine.points, 0) and t.user_id < me));
+      select count(*)::int into participants
+      from public.global_totals t
+      where t.points > 0
+        and not exists (
+          select 1 from public.blocked_users b where b.user_id = t.user_id
+        );
+    end if;
+
     return query
-    select (
-             count(*) filter (
-               where case p_sort_by
-                 when 'khatmahs' then
-                   t.khatmahs > coalesce(mine.khatmahs, 0)
-                   or (t.khatmahs = coalesce(mine.khatmahs, 0) and t.user_id < me)
-                 when 'streak' then
-                   t.streak > coalesce(mine.streak, 0)
-                   or (t.streak = coalesce(mine.streak, 0) and t.user_id < me)
-                 when 'invitations' then
-                   t.invitations > coalesce(mine.invitations, 0)
-                   or (t.invitations = coalesce(mine.invitations, 0)
-                       and t.user_id < me)
-                 else
-                   t.points > coalesce(mine.points, 0)
-                   or (t.points = coalesce(mine.points, 0) and t.user_id < me)
-               end
-             )::int + 1,
+    select my_place,
            coalesce(mine.points, 0),
            coalesce(mine.pages, 0),
            coalesce(mine.khatmahs, 0),
            coalesce(mine.streak, 0),
            coalesce(mine.invitations, 0),
-           (count(*) filter (
-              where case p_sort_by
-                when 'khatmahs' then t.khatmahs > 0
-                when 'streak' then t.streak > 0
-                when 'invitations' then t.invitations > 0
-                else t.points > 0
-              end
-            )::int)
-    from public.global_totals t
-    where not exists (
-      select 1 from public.blocked_users b where b.user_id = t.user_id
-    );
+           participants;
     return;
   end if;
 
