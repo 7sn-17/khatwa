@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:khatwa/core/constants/app_constants.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
+import 'package:khatwa/core/time/clock_label.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
 import 'package:khatwa/logic/providers/reminder_provider.dart';
@@ -315,7 +316,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
             SettingRow(
               icon: _slotIcon(slot),
               title: _slotLabel(l10n, slot),
-              value: store.time(selectedId, slot),
+              value: clockLabel(store.time(selectedId, slot), l10n),
               showChevron: true,
               onTap: () => unawaited(_pickTime(selectedId, slot)),
             ),
@@ -660,6 +661,7 @@ class _TimePickerDialogState extends State<_TimePickerDialog> {
   }
 
   Widget _wheel(KhatwaTokens t) {
+    final l10n = AppLocalizations.of(context);
     return Stack(
       children: <Widget>[
         Positioned.fill(
@@ -688,7 +690,7 @@ class _TimePickerDialogState extends State<_TimePickerDialog> {
                 final on = index == _index;
                 return Center(
                   child: Text(
-                    _times[index],
+                    clockLabel(_times[index], l10n),
                     style: TextStyle(
                       fontSize: (on ? 20 : 17).sp,
                       fontWeight: on ? FontWeight.w700 : FontWeight.w500,

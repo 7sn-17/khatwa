@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
+import 'package:khatwa/core/time/clock_label.dart';
 import 'package:khatwa/data/models/group_event.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
@@ -120,16 +121,11 @@ String _dayHeader(GroupEvent event, AppLocalizations l10n) {
 }
 
 /// The Damascus wall clock ("HH:MM" from the server) as a 12-hour chip.
-String _clockLabel(String clock, AppLocalizations l10n) {
-  final parts = clock.split(':');
-  if (parts.length != 2) return clock;
-  final hour24 = int.tryParse(parts[0]);
-  final minute = int.tryParse(parts[1]);
-  if (hour24 == null || minute == null) return clock;
-  final hour = hour24 % 12 == 0 ? 12 : hour24 % 12;
-  final mm = minute.toString().padLeft(2, '0');
-  return '$hour:$mm ${hour24 < 12 ? l10n.timeAm : l10n.timePm}';
-}
+///
+/// The rule lives in [clockLabel]; this is the group log's own call into it, so
+/// a log entry and a reminder read the same way.
+String _clockLabel(String clock, AppLocalizations l10n) =>
+    clockLabel(clock, l10n);
 
 /// Group Log (سجل المجموعة), faithful to the HTML prototype sheet
 /// (`#groupLogSheet`, v19): subtitle naming the group, a search box,

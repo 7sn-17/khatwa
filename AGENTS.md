@@ -254,7 +254,14 @@ Strict downward dependency: **ui → logic → data**. Do not skip layers.
   phone only flattened onto its paper (`presentation/mushaf_share_image.dart`):
   the source PNG paints its ground with a transparent palette entry, so a raw
   copy has no background and vanishes on a dark theme.
-- Strings live in `lib/l10n/*.arb` (Arabic-first). **Tone:** buttons, labels and
+- Strings live in `lib/l10n/*.arb` (Arabic-first). **A time the member reads is
+  a twelve-hour clock** (`clockLabel`, `lib/core/time/clock_label.dart`): `1:05
+  مساءً`, never `13:05`, with the ARB's own «صباحًا»/«مساءً» words. Only the
+  *display* is twelve-hour — `HH:mm` stays the shape that is stored, sent,
+  compared and scheduled (reminder values, Damascus columns, the day logic), and
+  a countdown (`02:14:00` left) is a duration, not a clock, so it keeps its own
+  shape. The group log and the reminders screen both call the one helper.
+  **Tone:** buttons, labels and
   settings copy are clear Modern Standard Arabic (negation is «لا يمكنك…», never
   «ما يمكنك…»), while a warm, human message — a notification, a congratulation, a
   nudge — may be Levantine, because that is how the app talks to a friend. Do not

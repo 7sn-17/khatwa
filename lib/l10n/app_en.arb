@@ -1954,8 +1954,8 @@
   "groupNameBlalHsn": "بلال حسن",
   "groupNameSamyRamy": "سامي رامي",
   "groupFinishedAtAsra": "3:15 عصرًا",
-  "timeAm": "صباحًا",
-  "timePm": "مساءً",
+  "timeAm": "AM",
+  "timePm": "PM",
   "logFinishedWird": "أنهى ⁨{name}⁩ ورده",
   "@logFinishedWird": {
     "placeholders": {

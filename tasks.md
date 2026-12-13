@@ -2406,3 +2406,13 @@ Deployed: migration `notification_delivery_and_bid_push`, `send-notifications`
   - **Profile**: the «نشاطي» heading is gone, and «إحصائياتي» now sits directly
     under the points card on the card's own soft surface. Proven by
     `test/ui/profile_stats_section_test.dart`.
+- [x] **A time the member reads is a twelve-hour clock** (owner, 2026-12-13).
+  The reminders screen showed the stored value raw (`13:05`, `21:00`) and the
+  group log had its own private copy of the same conversion. One helper now
+  (`clockLabel`, `lib/core/time/clock_label.dart`) turns `HH:mm` into
+  `1:05 مساءً`, both screens call it, noon and midnight both read `12`, and a
+  value that is not a time is shown as itself instead of becoming `12:00`.
+  Only the **display** changed: `HH:mm` is still what is stored, scheduled,
+  sent and compared, and a countdown stays a duration. Proven by
+  `test/core/clock_label_test.dart` (afternoon, morning, noon/midnight, minutes
+  padding, and the not-a-time cases).
