@@ -276,9 +276,20 @@ If the 32-bit build fails — Maven Central answers `429` while fetching
 `io.flutter:armeabi_v7a_release` often enough on a shared runner — the release
 **still ships**: the arm64 APK and the catalog are published, `apkUrls` simply
 carries no `armeabi-v7a` entry, and a 32-bit device is answered *up to date*
-rather than sent to a file that is not there. The job retries the fetch four
-times with a doubling wait first, and says so in its run summary. The next
-release carries the 32-bit build.
+rather than sent to a file that is not there. The job retries the fetch six
+times with a growing wait (60s → 240s cap) first, and says so in its run
+summary; the arm64 host build retries five times the same way, because a host
+lost to a throttle costs the release its whole OTA channel. The next release
+carries the 32-bit build.
+
+> The Gradle cache deserves its own note, because it hid this for two releases:
+> the cache key is written **once** and then only read, and the first key was
+> created before the 32-bit build existed. Every later run restored a cache with
+> no `armeabi_v7a_release` in it and could never save a better one, so the arm32
+> build went to Maven Central — and met its `429` — every single time. The key
+> now carries a `v2` epoch with the old key as a `restore-keys` fallback, so a
+> warm start still happens and the improved cache (both ABIs) is actually
+> written. Bump the epoch if the set of architectures ever changes again.
 
 ### Dual-track releases
 

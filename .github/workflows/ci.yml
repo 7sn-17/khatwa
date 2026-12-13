@@ -297,8 +297,15 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-${{ hashFiles('pubspec.lock') }}
+          # The key is written once and then only read. The *first* run created
+          # it before the 32-bit build existed, so every later run restored a
+          # cache with no `armeabi_v7a_release` engine in it and could never
+          # save a better one — which is why the arm32 build kept fetching from
+          # Maven Central and kept meeting its 429. A new epoch writes a fresh
+          # cache (warmed from the old one) that now holds both ABIs.
+          key: gradle-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-v2-${{ hashFiles('pubspec.lock') }}
           restore-keys: |
+            gradle-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-v2-
             gradle-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-
 
       - name: Build the arm64 APK (an OTA host when possible)
@@ -316,7 +323,8 @@ jobs:
           out="$RUNNER_TEMP/fp-host"
           built=false
           attempt=1
-          while [ "$attempt" -le 3 ]; do
+          delay=30
+          while [ "$attempt" -le 5 ]; do
             if dart run flutter_patcher build android \
                  --strategy so \
                  --out "$out" \
@@ -326,13 +334,17 @@ jobs:
               break
             fi
             # Only a Gradle network fetch is worth another attempt; a real
-            # build failure fails the same way three times.
-            if [ "$attempt" -lt 3 ] && grep -qiE \
+            # build failure fails the same way every time. Maven Central
+            # throttles a shared runner's IP (HTTP 429) for minutes at a time,
+            # and a lost host costs the whole release its OTA channel — so the
+            # waits grow instead of staying at 20s.
+            if [ "$attempt" -lt 5 ] && grep -qiE \
               "downloading artifacts|could not (resolve|get)|timed out|429|network" \
               /tmp/fp-build.err /tmp/fp-build.json; then
+              echo "::warning::Gradle could not fetch the engine (attempt $attempt of 5); retrying in ${delay}s."
+              sleep "$delay"
               attempt=$((attempt + 1))
-              echo "::warning::Gradle failed on a network fetch; retrying (attempt $attempt of 3) in 20s."
-              sleep 20
+              delay=$((delay * 2))
               continue
             fi
             break
@@ -375,23 +387,25 @@ jobs:
           set -euo pipefail
           built=false
           attempt=1
-          delay=30
-          while [ "$attempt" -le 4 ]; do
+          delay=60
+          while [ "$attempt" -le 6 ]; do
             if flutter build apk --release --split-per-abi \
                  --target-platform android-arm > /tmp/arm32-build.log 2>&1; then
               built=true
               break
             fi
             # The engine artifacts come from Maven Central, which rate-limits a
-            # shared runner's IP often enough to answer 429. That is an outage on
-            # the mirror, not a fault in the build, so it is worth waiting for.
-            if [ "$attempt" -lt 4 ] && grep -qiE \
+            # shared runner's IP (HTTP 429) for minutes at a time. That is an
+            # outage on the mirror, not a fault in the build, so it is worth
+            # waiting for — and on a release that promises this APK, it is worth
+            # waiting a lot.
+            if [ "$attempt" -lt 6 ] && grep -qiE \
               "downloading artifacts|could not (resolve|get)|timed out|429|network" \
               /tmp/arm32-build.log; then
-              echo "::warning::Gradle could not fetch the 32-bit engine (attempt $attempt of 4); retrying in ${delay}s."
+              echo "::warning::Gradle could not fetch the 32-bit engine (attempt $attempt of 6); retrying in ${delay}s."
               sleep "$delay"
               attempt=$((attempt + 1))
-              delay=$((delay * 2))
+              delay=$(( delay * 2 > 240 ? 240 : delay * 2 ))
               continue
             fi
             break

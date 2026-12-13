@@ -164,8 +164,12 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-${{ hashFiles('pubspec.lock') }}
+          # Same epoch bump as the release job: the old key was created before
+          # the 32-bit build existed, so it could never hold the armeabi-v7a
+          # engine. See ci.yml for the full note.
+          key: gradle-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-v2-${{ hashFiles('pubspec.lock') }}
           restore-keys: |
+            gradle-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-v2-
             gradle-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-
 
       - name: Build the patch
