@@ -69,7 +69,9 @@ void main() {
   }
 
   AppLocalizations l10nOf(WidgetTester tester) =>
-      AppLocalizations.of(tester.element(find.byType(MaterialApp)));
+      // The Scaffold is *inside* the MaterialApp's Localizations (its own
+      // element sits above them), so it is what can resolve a string.
+      AppLocalizations.of(tester.element(find.byType(Scaffold).first));
 
   setUp(() {
     entry = _FakeEntry(
