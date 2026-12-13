@@ -935,6 +935,16 @@ Self-referral is refused twice — the RPC answers `own_code` and the table carr
 (`invalid_code`, `own_code`, `already_referred`) so the app answers each with one
 clean sentence.
 
+**The app can see that it happened, and nothing more can.** Every profile carries
+`has_redeemed_invite` (owner, 2026-12-13): true once, monotonic, written by
+`enter_referral_code` in the same transaction as the link, and returned by
+`my_referral_stats()` — so Settings draws the invitation as a gold gift before
+and a checkmark for ever after, and never opens a form the server would refuse. It
+is a **second witness, not the guard**: the RPC asks the flag *and* the row, and
+the key is the third lock, so a wrong flag could never pay a member twice. A
+client cannot write it (a `before update of has_redeemed_invite` trigger plus the
+table's grants), so clearing it to redeem again is not a path.
+
 **Both sides are paid five points, once, at linking.** The credit is a
 `points_ledger` row of its own source (`referral`), **recomputed from the
 referrals table** rather than incremented, so a replay, a retry or a repair lands

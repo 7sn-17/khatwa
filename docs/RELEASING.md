@@ -46,6 +46,18 @@ and publishes `vX.Y.Z`. You can also push a `vX.Y.Z` tag, or run it manually
 gh workflow run ci.yml --repo 7sn-17/khatwa
 ```
 
+A **dual-track release** (owner, 2026-12-13) patches the 64-bit build in place
+and ships a full APK for the 32-bit one. The patch comes first, then:
+
+```bash
+gh workflow run ci.yml -f platforms=arm32-only
+```
+
+That run publishes **only** `Khatwa-armeabi-v7a.apk` under the new version, and
+writes a catalog whose `apkUrls` carries only `armeabi-v7a` — so a 64-bit phone
+on the patched build is answered *up to date* instead of downloading an APK over
+itself. `docs/OTA.md` → *Dual-track releases* explains the whole rule.
+
 ## 4. What CI does
 
 Everything lives in the single workflow `.github/workflows/ci.yml`:
@@ -121,8 +133,12 @@ controlled) is gone. See `docs/mushaf-reader.md`.
 
 - **domain/update_manifest.dart** — `AppVersion` (semantic + build), tolerant
   `UpdateManifest` parsing, and the **ABI selection rule** (`apkFor`): the
-  catalog's per-architecture URL wins, and a 32-bit device is never sent to the
-  64-bit APK. `AndroidAbi.current()` (`dart:ffi`) says which one this phone is.
+  catalog's per-architecture URL wins, and when the catalog carries that map at
+  all it is authoritative — a missing entry means "no build for this
+  architecture", so a 64-bit device is *not* offered the 64-bit `apkUrl` by a
+  32-bit-only release (that field is for pre-1.0.2 clients, and it always names
+  an arm64 build). A 32-bit device is never sent to the 64-bit APK.
+  `AndroidAbi.current()` (`dart:ffi`) says which one this phone is.
 - **data/update_repository.dart** — waterfall: GitHub Releases API (conditional
   `If-None-Match`) → GitHub Atom feed when the API fails (e.g. rate limited).
   Only `https` APK URLs are accepted.

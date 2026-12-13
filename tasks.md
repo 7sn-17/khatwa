@@ -2355,12 +2355,15 @@ Deployed: migration `notification_delivery_and_bid_push`, `send-notifications`
   `streak` and `invitations` columns moved live by triggers, so
   `get_global_leaderboard` / `my_global_rank` sort an index for all five boards.
   Client: the first-run «هل لديك كود دعوة؟» after the permission prompts (a skip
-  is final, an offline code is kept and landed by itself), the Profile invitation
-  hub, the exact invitation message with the member's own code, the five-board
-  ranking with a podium and premium cards, and a «؟» sheet that explains
-  invitations without leaving the board. Group invite codes became **four**
+  is final, an offline code is kept and landed by itself), the exact invitation
+  message with the member's own code, the five-board ranking with a podium and
+  premium cards. Group invite codes became **four**
   characters, normalised on both sides. Live: `supabase/tests/referrals.sql`,
   with phase 1.5, points-economy and mazayada suites still green.
+  > Superseded in part by the **later 2026-12-13 batch** (Batch 8, below): the
+  > Profile invitation hub and the «؟» invitation sheet are gone (a Settings
+  > gift and a board help modal took their places), and `has_redeemed_invite`
+  > now records the fact.
 - [x] **The completion card waits for the page turn *past* the wird** (owner,
   2026-12-13, reported on the reader). Landing on the wird's last page no longer
   raises «أنهيت وردك»: the member is still reading that page, so the overlay's
@@ -2416,3 +2419,75 @@ Deployed: migration `notification_delivery_and_bid_push`, `send-notifications`
   sent and compared, and a countdown stays a duration. Proven by
   `test/core/clock_label_test.dart` (afternoon, morning, noon/midnight, minutes
   padding, and the not-a-time cases).
+
+## Batch 8 — 1.0.3: the invitation modal, the board help, and the dual-track release (2026-12-13, later that day)
+
+- [x] **Redeeming a code is one premium modal** (`RedeemInviteDialog`). The
+  first-run question and the Settings gift open the **same** widget, so the
+  field, the refusals, the success state and the server call cannot differ. The
+  field uppercases and keeps letters/digits as they are typed
+  (`CodeTextInputFormatter`), «تفعيل» dies and spins while the server thinks
+  (`KhatwaGoldButton`), a refusal states one clean sentence **in place** and
+  keeps what was typed, and a success turns the medallion into a check and names
+  the points inside the modal. One tap sends one request; the server is
+  idempotent behind it (the `referrals` key is the invitee). Proven by
+  `test/ui/redeem_invite_dialog_test.dart` (uppercasing, a double tap sending
+  one call, a refusal keeping the field, the celebration, dark mode on a small
+  screen).
+- [x] **The ranking explains itself** (owner, 2026-12-13). The «؟» moved out of
+  the board chips and up to the screen's header, beside the filter, and it now
+  opens `RankingHelpDialog`: the five boards, each with its glyph and one plain
+  sentence, plus the tie rule — scrollable, on the premium surface, in both
+  themes. The **periodic** board's metric reads «نشاط اليوم» instead of a bare
+  «N نقاط» that looked like the member's lifetime total. A podium name is drawn
+  alone and ellipsised, with a small gold «أنت» pill underneath: the bracketed
+  `(أنت)` suffix was eating the width long names needed. Proven by
+  `test/ui/ranking_help_dialog_test.dart` (all five named, the body scrolls, dark
+  mode at a 1.7 text scale on a 320-px screen).
+- [x] **Settings carries the invitation as an action, not a card.** The large
+  invitation card is gone; the header's gold **gift** opens the redeem modal and
+  becomes a **checkmark for ever** once `has_redeemed_invite` is true (tapping it
+  then answers «لقد قمت بتفعيل كود دعوة مسبقاً» instead of opening a form the
+  server would refuse). «مشاركة التطبيق» now sends the **same** message as the
+  invitation system — one constant, `AppConstants.referralShareAr`, and the old
+  `_appShareText()` is deleted — and the row spins while it waits for the
+  member's code rather than opening a sheet with a hole in it. Proven by
+  `test/ui/invite_gift_button_test.dart` and the share-message test in
+  `test/logic/referral_test.dart`.
+- [x] **Anti-cheat: `profiles.has_redeemed_invite`** (owner, 2026-12-13).
+  Monotonic, written by `enter_referral_code` in the **same transaction** as the
+  link, reported by `my_referral_stats()`, and protected by a SECURITY INVOKER
+  trigger of its own (the `is_app_admin` pattern) on top of the table's grants —
+  a member cannot clear it and redeem again. It is a **second witness, never the
+  guard**: the RPC asks the flag *and* the `referrals` row, and the primary key
+  is the third lock, so no path can pay twice. `enter_referral_code` keeps its
+  name — 1.0.2 already calls it, and renaming the redeem RPC would break
+  installed clients for nothing. Migration
+  `supabase/migrations/20261213016000_invite_redemption.sql`; live proof
+  `supabase/tests/stage_e_invite_redeem.sql` (16 checks, 0 failed): a valid code
+  pays +5/+5 and sets the flag (only the invitee's), a **second** code is
+  refused `already_referred` with nothing more paid, a self-redeem `own_code`, an
+  unknown code `invalid_code` leaving the member unredeemed, and the flag
+  un-writable from a client.
+- [x] **Dual-track release** (owner, 2026-12-13): 1.0.2+4 is hot-fixed in place
+  on arm64 by an OTA patch, while the 32-bit build — which cannot be patched —
+  gets a full APK as 1.0.3. `ci.yml` gained a `platforms: arm32-only` dispatch
+  input: that run skips the arm64 build and the OTA health steps, publishes
+  `Khatwa-armeabi-v7a.apk`, and writes a catalog whose `apkUrls` carries **only**
+  `armeabi-v7a`. `UpdateManifest.apkFor` now treats a present `apkUrls` map as
+  authoritative (a missing entry means "no build for this architecture", and only
+  a legacy single-APK catalog falls back to `apkUrl`), so a 64-bit phone on the
+  patched build reads *up to date* and never downloads an APK over itself, while
+  a pre-1.0.2 client still installs the arm64 build `apkUrl` names. Proven by
+  `test/features/updates/update_manifest_test.dart` (a 32-bit-only catalog offers
+  a 64-bit device nothing; a legacy catalog still updates it) and by the release
+  run itself.
+- [ ] **Offline pre-check on «تفعيل»**: the brief asked for the button to be
+  disabled when offline. **Not done, deliberately**: the app has no connectivity
+  package, and adding one is a *native* change that would make this release
+  unpatchable (`PATCH_NATIVE_CHANGE`) — the exact opposite of what this
+  dual-track release exists to do. The design already answers offline better than
+  a gate could: the code is **kept** (`PendingReferralStore`) and landed by
+  itself, and the modal says so, while a disabled button would refuse a member
+  behind a captive portal or a wrong connectivity guess. Recorded here rather
+  than silently skipped.

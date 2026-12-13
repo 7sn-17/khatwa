@@ -17,16 +17,12 @@ class AppConstants {
   static const String directDownloadUrl =
       'https://github.com/7sn-17/khatwa/releases/latest/download/Khatwa.apk';
 
-  static const String shareTextAr =
-      'خطوة صغيرة.. تبني عادة عظيمة — وردك اليومي مع أصحابك\n'
-      'حمّل التطبيق: $directDownloadUrl';
-
   /// The invitation a member shares from the group sheet.
   ///
   /// One fixed message, off the l10n pipeline for the same reason as
-  /// [shareTextAr]: it is read by someone who does not have the app yet, so it
-  /// names the group, the code and where to get it — and it must read the same
-  /// whatever language the sharer's app is in.
+  /// [referralShareAr]: it is read by someone who does not have the app yet, so
+  /// it names the group, the code and where to get it — and it must read the
+  /// same whatever language the sharer's app is in.
   static String shareInviteAr({
     required String groupName,
     required String inviteCode,
@@ -39,14 +35,15 @@ class AppConstants {
       'لتحميل التطبيق:\n'
       '> $directDownloadUrl';
 
-  /// The invitation a member shares **for the app itself**, carrying their own
-  /// referral code (owner, 2026-12-13).
+  /// The **one** invitation message the app shares — from Settings' «مشاركة
+  /// التطبيق», from the invitation card and from the first-run question alike
+  /// (owner, 2026-12-13: one message, one constant, no copy that drifts).
   ///
-  /// Off the l10n pipeline like the two above, and for a stronger reason: this
-  /// is the message that leaves the app and lands in WhatsApp, so it must read
-  /// the same whoever sends it — the sharer's own language has nothing to do
-  /// with the reader's. The code is the sharer's and is never empty: the caller
-  /// waits for it rather than sending a broken invitation.
+  /// Off the l10n pipeline on purpose: this is the message that leaves the app
+  /// and lands in WhatsApp, so it must read the same whoever sends it — the
+  /// sharer's own language has nothing to do with the reader's. The code is the
+  /// sharer's and is never empty: the caller waits for it rather than sending a
+  /// broken invitation (`AppConstants.referralShareAr`).
   static String referralShareAr({required String referralCode}) =>
       '🌿 *تطبيق خطوة - رفيقك لقراءة القرآن* 🌿\n'
       '\n'

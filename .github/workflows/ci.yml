@@ -7,6 +7,18 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      platforms:
+        description: >-
+          Which APK(s) this release publishes. `arm32-only` is the second half
+          of a dual-track release: a 32-bit phone cannot take an OTA patch, so
+          it gets a full APK under a new version while the 64-bit build is
+          hot-fixed in place (see docs/OTA.md → Dual-track releases).
+        type: choice
+        default: both
+        options:
+          - both
+          - arm32-only
 
 permissions:
   contents: read
@@ -290,6 +302,10 @@ jobs:
             gradle-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-
 
       - name: Build the arm64 APK (an OTA host when possible)
+        # `arm32-only` is the second half of a dual-track release: the 64-bit
+        # build was already hot-fixed in place, so this run publishes the
+        # 32-bit APK alone (see docs/OTA.md → Dual-track releases).
+        if: ${{ inputs.platforms != 'arm32-only' }}
         env:
           GRADLE_OPTS: >-
             -Dorg.gradle.internal.repository.max.retries=8
@@ -385,8 +401,8 @@ jobs:
             # A mirror outage must not cost the whole release: the arm64 APK and
             # the catalog still ship. `update.json` then advertises no
             # `armeabi-v7a` URL, and a 32-bit device reads that as "up to date" —
-            # never a link to a file that is not there.
-            echo "ARM32_BUILT=false" >> "$GITHUB_ENV"
+            # never a link to a file that is not there. On a 32-bit-only run
+            # there is nothing left to publish, and the signing step says so.
             echo "::warning title=No 32-bit APK this release::The armeabi-v7a build failed (log above). Publishing arm64 only; update.json advertises no 32-bit build, so a 32-bit device is told it is up to date."
             {
               echo "## 32-bit APK: NOT BUILT"
@@ -404,7 +420,6 @@ jobs:
           # what a later build does to it.
           mkdir -p build/release-input
           cp "$apk" build/release-input/
-          echo "ARM32_BUILT=true" >> "$GITHUB_ENV"
           echo "Built the 32-bit APK ($(stat -c%s "$apk") bytes)."
 
       # The rolling baseline archive and the patch catalog live on a
@@ -472,7 +487,7 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
           fi
 
-      - name: Sign both APKs and verify their certificates
+      - name: Sign the APKs and verify their certificates
         env:
           ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
@@ -502,13 +517,14 @@ jobs:
 
           # One release, one APK per architecture: arm64 (the OTA host) and
           # armeabi-v7a (older phones). Both are signed with the same upload key,
-          # and each fingerprint is proved before anything is published. The
-          # arm64 APK is the one that must exist; a missing 32-bit build is a
-          # warning, because the release still serves every 64-bit phone.
-          test -f build/release-input/app-arm64-v8a-release.apk || {
-            echo "::error::the arm64 APK is missing; there is nothing to publish."
+          # and each fingerprint is proved before anything is published. One of
+          # them must exist — a dual-track release ships only the 32-bit build —
+          # and a missing one is a warning, named in the summary.
+          if [ ! -f build/release-input/app-arm64-v8a-release.apk ] \
+             && [ ! -f build/release-input/app-armeabi-v7a-release.apk ]; then
+            echo "::error::no APK was built; there is nothing to publish."
             exit 1
-          }
+          fi
           for entry in "app-arm64-v8a-release.apk:Khatwa.apk" \
                        "app-armeabi-v7a-release.apk:Khatwa-armeabi-v7a.apk"; do
             IN="build/release-input/${entry%%:*}"
@@ -574,31 +590,53 @@ jobs:
         env:
           LC_ALL: C.UTF-8
           LANG: C.UTF-8
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           release="https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}"
-          APK_URL="${release}/Khatwa.apk"
-          APK_URL_ARM32="${release}/Khatwa-armeabi-v7a.apk"
           PAGE_URL="https://github.com/${GITHUB_REPOSITORY}/releases/tag/${RELEASE_TAG}"
-          # `apkUrl` stays the arm64 build: every install that can be running an
-          # older client is arm64 (1.0.1 never shipped a 32-bit APK), so an old
-          # app reading only this field still gets the APK it can install. New
-          # clients read `apkUrls` and pick their own architecture.
-          #
-          # `armeabi-v7a` is advertised only when this run actually produced it:
-          # naming a URL that does not exist would send a 32-bit device to a 404,
-          # while omitting it makes the app answer "up to date".
+          arm64=false
+          arm32=false
+          if [ -f release-assets/Khatwa.apk ]; then arm64=true; fi
+          if [ -f release-assets/Khatwa-armeabi-v7a.apk ]; then arm32=true; fi
+
+          # `apkUrl` is the **legacy** field. The only clients that read it
+          # without `apkUrls` are older than 1.0.2, and every one of them is
+          # arm64 (1.0.2 was the first 32-bit build) — so it must always name an
+          # arm64 APK. On a 32-bit-only release that is the newest arm64 build
+          # already published, and an old client installs it, then reads this
+          # same catalog as "up to date" for its architecture.
+          if [ "$arm64" = true ]; then
+            APK_URL="${release}/Khatwa.apk"
+          else
+            APK_URL="$(gh api \
+              "repos/${GITHUB_REPOSITORY}/releases?per_page=40" --jq \
+              '[.[] | select(.draft == false and ([.assets[].name] | index("Khatwa.apk")))][0] | .assets[] | select(.name == "Khatwa.apk") | .browser_download_url' \
+              | head -n 1)"
+            test -n "$APK_URL" || {
+              echo "::error::no earlier arm64 APK to point apkUrl at."
+              exit 1
+            }
+            echo "::notice::32-bit-only release: apkUrl keeps naming the newest arm64 build."
+          fi
+          APK_URL_ARM32="${release}/Khatwa-armeabi-v7a.apk"
+
+          # Each architecture is advertised only when this run produced it:
+          # naming a URL that does not exist would send a device to a 404, while
+          # omitting it makes the app answer "up to date" for that architecture.
+          # The map being present is what makes it authoritative (apkFor).
           jq -n \
             --arg versionName "$VERSION_NAME" \
             --argjson versionCode "$VERSION_CODE" \
             --rawfile notes release_notes/ar.txt \
             --arg apkUrl "$APK_URL" \
             --arg apkUrlArm32 "$APK_URL_ARM32" \
-            --arg arm32 "${ARM32_BUILT:-false}" \
+            --arg arm64 "$arm64" \
+            --arg arm32 "$arm32" \
             --arg pageUrl "$PAGE_URL" \
             --argjson ota "${OTA_HOST:-false}" \
             --arg publishedAt "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-            '{versionName:$versionName,versionCode:$versionCode,notes:($notes | rtrimstr("\n")),apkUrl:$apkUrl,apkUrls:({"arm64-v8a":$apkUrl} + (if $arm32 == "true" then {"armeabi-v7a":$apkUrlArm32} else {} end)),pageUrl:$pageUrl,ota:$ota,publishedAt:$publishedAt}' \
+            '{versionName:$versionName,versionCode:$versionCode,notes:($notes | rtrimstr("\n")),apkUrl:$apkUrl,apkUrls:((if $arm64 == "true" then {"arm64-v8a":$apkUrl} else {} end) + (if $arm32 == "true" then {"armeabi-v7a":$apkUrlArm32} else {} end)),pageUrl:$pageUrl,ota:$ota,publishedAt:$publishedAt}' \
             > build/app/outputs/flutter-apk/update.json
           cat build/app/outputs/flutter-apk/update.json
 

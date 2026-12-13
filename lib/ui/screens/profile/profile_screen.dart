@@ -21,6 +21,7 @@ import 'package:khatwa/logic/providers/image_providers.dart';
 import 'package:khatwa/logic/providers/name_cache.dart';
 import 'package:khatwa/logic/providers/points_provider.dart';
 import 'package:khatwa/logic/providers/profile_controller.dart';
+import 'package:khatwa/logic/providers/referral_provider.dart';
 import 'package:khatwa/logic/providers/selected_group_provider.dart';
 import 'package:khatwa/ui/screens/about/about_screen.dart';
 import 'package:khatwa/ui/screens/app_admin/admin_dashboard_screen.dart';
@@ -30,10 +31,11 @@ import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_load_gate.dart';
 import 'package:khatwa/ui/widgets/display_fix_row.dart';
 import 'package:khatwa/ui/widgets/image_cropper.dart';
+import 'package:khatwa/ui/widgets/invite_gift_button.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:khatwa/ui/widgets/profile_stats_section.dart';
-import 'package:khatwa/ui/widgets/referral_card.dart';
+import 'package:khatwa/ui/widgets/redeem_invite_dialog.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
@@ -47,29 +49,19 @@ import 'package:share_plus/share_plus.dart';
 // screen was deleted entirely (user decision 2026-12-09), so the
 // subtitle must not promise it.
 
-/// App share text, from the HTML prototype's `appShareText()`: title,
-/// description, then "تحميل التطبيق:" and the direct APK download link — no
-/// intermediate Release page. The title carries the app's current tagline
-/// («خطوة صغيرة.. تبني عادة عظيمة»), which the product owner replaced on
-/// 2026-12-11; the rest is the prototype's text verbatim.
-/// (AppConstants.shareTextAr is shorter; the HTML text is used here.)
-String _appShareText() =>
-    'خطوة — خطوة صغيرة.. تبني عادة عظيمة\n\n'
-    'ورد قرآني يومي تقرأه مع رفقتك: صفحات كل يوم، سلسلة ثبات تحافظ عليها، '
-    'وتشجيع متبادل على كتاب الله.\n\n'
-    'تحميل التطبيق:\n${AppConstants.directDownloadUrl}';
-
 /// Profile / Settings — faithful rebuild of the HTML prototype's
 /// `#view-settings`, calmer and uncluttered.
 ///
-/// Layout (HTML v17): subhead with back button + title/subtitle;
-/// compact one-line profile (avatar letter, name, email, streak
-/// chip); the points card **with «إحصائياتي» directly beneath it** (owner,
-/// 2026-12-13) and the invitation hub; then the labelled card groups — المظهر
-/// (sun/moon switch, reduce effects, the visual-glitch fix), القراءة,
-/// التنبيهات, التطبيق (updates, about, share), الحساب (sign out, delete
-/// account). There is no «نشاطي» heading: the statistics button belongs to the
-/// numbers, not to a section of the settings list.
+/// Layout (HTML v17): subhead with back button + title/subtitle + the gold
+/// **invitation** gift (redeem a code; a checkmark once redeemed); compact
+/// one-line profile (avatar letter, name, email, streak chip); the points card
+/// **with «إحصائياتي» directly beneath it** (owner, 2026-12-13); then the
+/// labelled card groups — المظهر (sun/moon switch, reduce effects, the
+/// visual-glitch fix), القراءة, التنبيهات, التطبيق (updates, about, share),
+/// الحساب (sign out, delete account). There is no «نشاطي» heading: the
+/// statistics button belongs to the numbers, not to a section of the settings
+/// list, and there is no invitation card: the gift in the header replaced it
+/// (owner, 2026-12-13).
 ///
 /// Every row works like the HTML: the theme switch changes the
 /// theme instantly while only its knob slides; the update row
@@ -104,6 +96,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   bool _signingOut = false;
   bool _deletingAccount = false;
 
+  /// True while «مشاركة التطبيق» is fetching the member's own code and opening
+  /// the share sheet. The row goes dead and spins, so a second tap cannot open
+  /// two sheets.
+  bool _sharing = false;
+
   /// Pull-to-refresh: the profile card, the streak, the points and the group
   /// are re-read; nothing on this screen is painted stale.
   Future<void> _refresh() async {
@@ -111,7 +108,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       ..invalidate(profileControllerProvider)
       ..invalidate(myTotalsProvider)
       ..invalidate(myFreezeProvider)
-      ..invalidate(myGroupsProvider);
+      ..invalidate(myGroupsProvider)
+      // The invitation facts are the member's own too: the gift's
+      // gift-or-checkmark state comes from them, so a pull re-reads it with the
+      // rest of the profile.
+      ..invalidate(referralStatsProvider);
     final groupId = ref.read(currentGroupProvider).value?.id;
     if (groupId != null) ref.invalidate(groupDayProvider(groupId));
     try {
@@ -120,6 +121,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         ref.read(myTotalsProvider.future),
         ref.read(myFreezeProvider.future),
         ref.read(myGroupsProvider.future),
+        ref.read(referralStatsProvider.future),
         if (groupId != null) ref.read(groupDayProvider(groupId).future),
       ]);
     } on Object {
@@ -174,6 +176,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     // the streak in the group the app is currently showing; with no group there
     // is no streak, and 0 is the truth rather than a guess.
     final current = ref.watch(currentGroupProvider).value;
+    // The invitation facts: the header's gift draws as a checkmark once the
+    // member has redeemed a code, and «مشاركة التطبيق» sends their own code.
+    // One source for both (owner, 2026-12-13).
+    final referral = ref.watch(referralStatsProvider).value;
+    final hasRedeemed = referral?.hasRedeemed ?? false;
     var streak = 0;
     if (current != null) {
       final rows = ref.watch(groupDayProvider(current.id)).value ?? const [];
@@ -199,6 +206,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   title: l10n.settings,
                   subtitle: l10n.settingsSubtitle,
                   onBack: () => Navigator.of(context).maybePop(),
+                  trailing: InviteGiftButton(
+                    redeemed: hasRedeemed,
+                    onTap: () => unawaited(_redeemInvite(hasRedeemed)),
+                  ),
                 ),
                 const SizedBox(height: 8),
                 _ProfileCard(
@@ -245,12 +256,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     ),
                   ),
                 ),
-                // The invitation hub: the member's own code, who joined with
-                // it, and the two things they can do with it. The very same
-                // card the leaderboard's «؟» shows, so the two can never
-                // disagree about the code or the count.
-                const SizedBox(height: 4),
-                const ReferralCard(),
+                // The invitation hub used to sit here as a large card. It is a
+                // single gold gift in the header now (owner, 2026-12-13):
+                // redeeming a code and sharing the app were the only two things
+                // the card did, and both are one tap away — the gift opens the
+                // redeem modal, and «مشاركة التطبيق» below sends the same
+                // invitation message.
                 // The platform app admin's own panel — and only theirs. The
                 // flag comes from the server (`my_app_admin`), so the row can
                 // never appear from local state; when it cannot be read, no row
@@ -345,11 +356,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       title: l10n.shareApp,
                       subtitle: l10n.shareAppSub,
                       showChevron: false,
-                      onTap: () => unawaited(
-                        SharePlus.instance.share(
-                          ShareParams(text: _appShareText()),
-                        ),
-                      ),
+                      trailing: _sharing
+                          ? KhatwaSpinner(color: muted, size: 18)
+                          : null,
+                      // The **same** invitation the invitation system sends:
+                      // one message, one constant, carrying this member's own
+                      // code (owner, 2026-12-13).
+                      onTap: _sharing ? null : _shareApp,
                     ),
                   ],
                 ),
@@ -403,6 +416,63 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     if (!mounted) return;
     if (ref.read(updateControllerProvider).hasUpdate) return;
     unawaited(ref.read(patchControllerProvider.notifier).checkNow());
+  }
+
+  /// The header's gift: redeem a friend's code — or, once one has been
+  /// redeemed, say so plainly instead of opening a field that can never work
+  /// (a member redeems once, ever; the server refuses the rest).
+  Future<void> _redeemInvite(bool hasRedeemed) async {
+    if (hasRedeemed) {
+      KhatwaToast.show(
+        context,
+        title: l10n.referralAlreadyRedeemed,
+        icon: LucideIcons.badgeCheck,
+      );
+      return;
+    }
+    final linked = await showRedeemInviteDialog(context);
+    if (!mounted || !linked) return;
+    // Both moved on the server: the flag behind the gift, and the points the
+    // card above counts.
+    ref
+      ..invalidate(referralStatsProvider)
+      ..invalidate(myTotalsProvider);
+  }
+
+  /// «مشاركة التطبيق»: the invitation itself, with the member's own code.
+  ///
+  /// The message is [AppConstants.referralShareAr] — the one copy in the app —
+  /// so what a friend receives from Settings is exactly what the invitation
+  /// system sends. The row waits (and spins) for the code instead of sharing a
+  /// message with a hole in it.
+  Future<void> _shareApp() async {
+    if (_sharing) return;
+    setState(() => _sharing = true);
+    String? code;
+    try {
+      final stats = await ref.read(referralStatsProvider.future);
+      code = stats.hasCode ? stats.code : null;
+    } on Object {
+      code = null;
+    }
+    if (!mounted) return;
+    if (code == null) {
+      setState(() => _sharing = false);
+      KhatwaToast.show(
+        context,
+        title: l10n.errorGeneric,
+        type: ToastType.error,
+      );
+      return;
+    }
+    try {
+      await SharePlus.instance.share(
+        ShareParams(text: AppConstants.referralShareAr(referralCode: code)),
+      );
+    } on Object {
+      // Closing the sheet without picking an app is not a failure.
+    }
+    if (mounted) setState(() => _sharing = false);
   }
 
   /// Opens the name-edit dialog and saves through the profile controller.
@@ -602,11 +672,16 @@ class _Subhead extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.onBack,
+    this.trailing,
   });
 
   final String title;
   final String subtitle;
   final VoidCallback onBack;
+
+  /// An action belonging to the screen itself, at the far inline end — the
+  /// invitation gift lives here (owner, 2026-12-13).
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -658,6 +733,10 @@ class _Subhead extends StatelessWidget {
               ],
             ),
           ),
+          if (trailing != null) ...<Widget>[
+            const SizedBox(width: 8),
+            trailing!,
+          ],
         ],
       ),
     );

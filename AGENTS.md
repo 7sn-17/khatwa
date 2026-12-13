@@ -143,7 +143,15 @@ after changing models or `@riverpod` providers. CI =
   over `dart:ffi`, behind `androidAbiProvider`) and `UpdateManifest.apkFor`
   resolves the URL **at parse time** — a 32-bit device is never handed the
   64-bit APK, because Android would refuse to install it; "no build for you" is
-  answered as *up to date*, never as an error. A `flutter_patcher` host is
+  answered as *up to date*, never as an error. **`apkUrls` is authoritative when
+  present**: a missing entry means the release has no build for that
+  architecture, and only a legacy single-APK catalog (no map at all) may fall
+  back to `apkUrl` for a 64-bit device. That is what makes a **dual-track
+  release** possible — patch the 64-bit build in place, then `gh workflow run
+  ci.yml -f platforms=arm32-only` to publish the 32-bit APK under a new version:
+  the 64-bit phone finds no arm64 entry and stays put, the 32-bit one updates,
+  and a pre-1.0.2 client still installs the arm64 build `apkUrl` names. A
+  `flutter_patcher` host is
   arm64-only by construction, so `PatchController` refuses to look for a patch on
   any other ABI (`_isPatchHost`): the 32-bit build is updated by APK and nothing
   else. Never add a per-ABI patch catalog — there is only ever one patchable ABI.
@@ -408,6 +416,32 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
   squares" seen on the bar and inside screens, on some devices only. Never put
   an `Opacity` on a per-frame animation either (the nav's travelling icon did):
   fade the ink's own alpha instead, so no `saveLayer` opens on every frame.
+- **A premium modal is one surface, and the app has two of them.**
+  `lib/ui/widgets/premium_dialog.dart` draws the «warm mushaf» ground — the hero
+  emerald with gold light on it, a gold medallion, a real drop shadow (never a
+  blur filter), a 28px radius — and it is **deliberately theme-independent**, so
+  one surface is correct in light and dark (a token-coloured version would
+  change identity at the brightness midpoint). Its body is capped against the
+  height that is *left* after an open keyboard and scrolls inside itself, so a
+  small screen or a large text scale grows the scroll instead of overflowing.
+  The two modals are `RedeemInviteDialog` (the one redeem surface, opened by the
+  first-run question **and** the Settings gift) and `RankingHelpDialog` (the five
+  boards). Never re-implement either inline in a screen.
+- **The ranking screen's own controls live in its header.** The «؟» that
+  explains the boards sits beside the filter at the top — the question belongs to
+  the screen, not to one board's chips — and the periodic board's metric reads
+  «نشاط اليوم», never a bare «N نقاط» that looks like the member's lifetime total
+  (owner, 2026-12-13). A podium name is drawn **alone**, ellipsised; the
+  member's own marker is a small gold «أنت» pill underneath, never a bracket
+  inside the name, which ate the width the name needed and cut it in half.
+- **Settings carries the invitation as an action, not as a card.** The gold
+  **gift** beside the «حسابك ونشاطك» subtitle opens the redeem modal, and turns
+  into a **checkmark for ever** once `has_redeemed_invite` is true (tapping it
+  then says «لقد قمت بتفعيل كود دعوة مسبقاً» — never a form the server would
+  refuse). The large invitation card is gone; its other job is «مشاركة التطبيق»,
+  which sends the **same** message as the invitation system
+  (`AppConstants.referralShareAr`, the one copy in the app) and waits for the
+  member's code before opening the share sheet.
 - **The four tabs are one swipeable `PageView`, and the swipe can never fight
   another screen.** `lib/ui/widgets/tab_pager.dart` holds the whole mechanism
   (`KhatwaTabPager` + `KhatwaTabController`): the shell hands it the four
@@ -642,11 +676,18 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
   `referrals` table is keyed by `invitee_id` (a second link is impossible, not
   merely refused), self-referral is refused by the RPC *and* by a CHECK, and the
   +5/+5 is a `points_ledger` row of its own `source` recomputed from the table,
-  so a retry cannot pay twice. The **invitations board counts confirmed referrals
-  only** — an invitee who finished their first wird, stamped by a trigger on
+  so a retry cannot pay twice. `profiles.has_redeemed_invite` is the app's copy
+  of the fact (monotonic, written in the link's own transaction, read from
+  `my_referral_stats()`, un-writable from a client) — it decides the gift vs the
+  checkmark and is a **second witness, never the guard**: the RPC asks the flag
+  *and* the row, and the primary key is the third lock. The **invitations board
+  counts confirmed referrals only** — an invitee who finished their first wird,
+  stamped by a trigger on
   `completions` — which is what keeps a farm of empty accounts off it. One
-  widget draws the invitation everywhere (`ReferralCard`), the first-run
-  question comes **after** the two permission prompts, and its «تخطي» is final.
+  modal redeems a code everywhere (`RedeemInviteDialog`: the first-run question
+  comes **after** the two permission prompts, its «تخطي» is final, and the
+  Settings gift opens the same widget), and **one message is shared**
+  (`AppConstants.referralShareAr`, used by «مشاركة التطبيق» too).
   See `docs/referrals.md`.
 - **Free tier by design:** cache aggressively, no polling, batch jobs, no
   `SELECT *`, paginate lists, precomputed leaderboards. Alerts at 70%/90% usage

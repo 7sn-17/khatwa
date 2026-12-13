@@ -17,7 +17,7 @@ import 'package:khatwa/ui/widgets/design/khatwa_skeleton.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
-import 'package:khatwa/ui/widgets/referral_card.dart';
+import 'package:khatwa/ui/widgets/ranking_help_dialog.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -90,7 +90,6 @@ class _RankingScreenState extends ConsumerState<RankingScreen> {
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     final isDark = scheme.brightness == Brightness.dark;
-    final line = isDark ? KhatwaColors.darkLine : KhatwaColors.lightLine;
     // The scope and the period are the server's inputs; the app never scores
     // or sorts. The app-wide board is the default (see `_generalScope`).
     final groups = ref.watch(myGroupsProvider).value ?? const [];
@@ -154,8 +153,10 @@ class _RankingScreenState extends ConsumerState<RankingScreen> {
             // for the floating nav bar).
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 122),
             children: <Widget>[
-              // .subhead: title 24px, filter icon button at the
-              // far inline-end (top-left in RTL). Nothing else.
+              // .subhead: title 24px, then the two round controls at the far
+              // inline-end (top-left in RTL): the «؟» that explains the five
+              // boards, and the filter. Both belong to the screen, so they are
+              // here — not beside one board's chips (owner, 2026-12-13).
               Padding(
                 padding: const EdgeInsets.only(top: 2, bottom: 8),
                 child: Row(
@@ -170,23 +171,16 @@ class _RankingScreenState extends ConsumerState<RankingScreen> {
                         ),
                       ),
                     ),
-                    SizedBox(
-                      width: 42,
-                      height: 42,
-                      child: Material(
-                        color: isDark ? KhatwaColors.darkCard : Colors.white,
-                        shape: CircleBorder(side: BorderSide(color: line)),
-                        clipBehavior: Clip.antiAlias,
-                        child: InkWell(
-                          key: const ValueKey<String>('rankFilter'),
-                          onTap: _openFilterSheet,
-                          customBorder: const CircleBorder(),
-                          child: const Icon(
-                            LucideIcons.slidersHorizontal,
-                            size: 22,
-                          ),
-                        ),
-                      ),
+                    _HeaderButton(
+                      keyId: 'rankHelp',
+                      icon: LucideIcons.helpCircle,
+                      onTap: () => unawaited(showRankingHelpDialog(context)),
+                    ),
+                    const SizedBox(width: 8),
+                    _HeaderButton(
+                      keyId: 'rankFilter',
+                      icon: LucideIcons.slidersHorizontal,
+                      onTap: _openFilterSheet,
                     ),
                   ],
                 ),
@@ -233,7 +227,6 @@ class _RankingScreenState extends ConsumerState<RankingScreen> {
                 _GlobalSortTabs(
                   index: _globalSortIndex,
                   onChanged: (i) => setState(() => _globalSortIndex = i),
-                  onHelp: () => unawaited(showReferralHelpSheet(context)),
                 ),
                 // The sub-filter appears only for periodic activity.
                 if (globalSort == 'periodic_points') ...<Widget>[
@@ -879,8 +872,7 @@ class _Pod extends StatelessWidget {
               ),
               const SizedBox(height: 9),
               Text(
-                entry.member.name +
-                    (entry.isCurrentUser ? ' (${l10n.you})' : ''),
+                entry.member.name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
@@ -891,6 +883,10 @@ class _Pod extends StatelessWidget {
                   fontFamily: AppTheme.fontFamily,
                 ),
               ),
+              if (entry.isCurrentUser) ...<Widget>[
+                const SizedBox(height: 3),
+                const _YouPill(),
+              ],
               const SizedBox(height: 2),
               Row(
                 mainAxisSize: MainAxisSize.min,
@@ -1084,8 +1080,7 @@ class _RankRow extends StatelessWidget {
                   children: <Widget>[
                     Flexible(
                       child: Text(
-                        entry.member.name +
-                            (entry.isCurrentUser ? ' (${l10n.you})' : ''),
+                        entry.member.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -1096,6 +1091,10 @@ class _RankRow extends StatelessWidget {
                         ),
                       ),
                     ),
+                    if (entry.isCurrentUser) ...<Widget>[
+                      const SizedBox(width: 6),
+                      const _YouPill(compact: true),
+                    ],
                     if ((entry.member.bidPages ?? 0) > 0) ...<Widget>[
                       const SizedBox(width: 6),
                       KhatwaBidBadge(entry: entry, compact: true),
@@ -1481,6 +1480,16 @@ class _SheetStat extends StatelessWidget {
   final emerald = isDark ? KhatwaColors.emeraldDark : KhatwaColors.emerald;
   final gold = isDark ? KhatwaColors.goldTextDark : KhatwaColors.goldText;
   switch (sort) {
+    // Today's (or the week's, the month's) activity is **not** the member's
+    // total: the same number under a bare «نقاط» read as lifetime points and
+    // invited the wrong comparison (owner, 2026-12-13). The board says what it
+    // is measuring instead, and the number itself is on the «ترتيبك» card.
+    case 'periodic_points':
+      return (
+        icon: LucideIcons.activity,
+        color: emerald,
+        value: l10n.activityToday,
+      );
     case 'khatmahs':
       return (
         icon: LucideIcons.bookOpen,
@@ -1526,21 +1535,14 @@ String _sortLabel(AppLocalizations l10n, String sort) => switch (sort) {
 /// the «؟» that explains invitations sits at its inline end: the member's own
 /// code is one tap away from the board that ranks it.
 class _GlobalSortTabs extends StatelessWidget {
-  const _GlobalSortTabs({
-    required this.index,
-    required this.onChanged,
-    required this.onHelp,
-  });
+  const _GlobalSortTabs({required this.index, required this.onChanged});
 
   final int index;
   final ValueChanged<int> onChanged;
-  final VoidCallback onHelp;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final line = isDark ? KhatwaColors.darkLine : KhatwaColors.lightLine;
     final labels = <String>[
       l10n.globalSortTotalPoints,
       l10n.globalSortKhatmahs,
@@ -1548,42 +1550,61 @@ class _GlobalSortTabs extends StatelessWidget {
       l10n.streak,
       l10n.globalSortInvitations,
     ];
-    return Row(
-      children: <Widget>[
-        Expanded(
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: <Widget>[
-                for (var i = 0; i < labels.length; i++) ...<Widget>[
-                  if (i > 0) const SizedBox(width: 8),
-                  _FilterChip(
-                    label: labels[i],
-                    selected: i == index,
-                    onTap: () => onChanged(i),
-                  ),
-                ],
-              ],
+    // The chips scroll; the «؟» that used to sit at their inline end
+    // moved up to the screen's header (owner, 2026-12-13), where it
+    // explains all five boards rather than only the invitation one.
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: <Widget>[
+          for (var i = 0; i < labels.length; i++) ...<Widget>[
+            if (i > 0) const SizedBox(width: 8),
+            _FilterChip(
+              label: labels[i],
+              selected: i == index,
+              onTap: () => onChanged(i),
             ),
-          ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// One round control in a screen's header: a bordered circle with a glyph.
+///
+/// 42px, which is a comfortable touch target without shouting; the surface is
+/// the card colour so it reads as a control and not as an icon on the page.
+class _HeaderButton extends StatelessWidget {
+  const _HeaderButton({
+    required this.keyId,
+    required this.icon,
+    required this.onTap,
+  });
+
+  /// The widget key the screen's tests tap.
+  final String keyId;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final line = isDark ? KhatwaColors.darkLine : KhatwaColors.lightLine;
+    return SizedBox(
+      width: 42,
+      height: 42,
+      child: Material(
+        color: isDark ? KhatwaColors.darkCard : Colors.white,
+        shape: CircleBorder(side: BorderSide(color: line)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: ValueKey<String>(keyId),
+          onTap: onTap,
+          customBorder: const CircleBorder(),
+          child: Icon(icon, size: 21),
         ),
-        const SizedBox(width: 8),
-        SizedBox(
-          width: 40,
-          height: 40,
-          child: Material(
-            color: isDark ? KhatwaColors.darkCard : Colors.white,
-            shape: CircleBorder(side: BorderSide(color: line)),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              key: const ValueKey<String>('rankReferralHelp'),
-              onTap: onHelp,
-              customBorder: const CircleBorder(),
-              child: const Icon(LucideIcons.helpCircle, size: 19),
-            ),
-          ),
-        ),
-      ],
+      ),
     );
   }
 }
@@ -1732,7 +1753,6 @@ class _GlobalPod extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final ink = isDark ? KhatwaColors.darkInk : KhatwaColors.lightInk;
     final metric = _metricFor(
@@ -1750,9 +1770,6 @@ class _GlobalPod extends StatelessWidget {
       _ => const Color(0xFFC68B58),
     };
     final size = place == 1 ? 72.0 : 56.0;
-    final name = row.isMe
-        ? '${row.displayName} (${l10n.you})'
-        : row.displayName;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => onTap(row),
@@ -1789,8 +1806,11 @@ class _GlobalPod extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
+          // The name alone, ellipsised when it is long — never "name (أنت)",
+          // which ate the width the name needed and cut real names in half
+          // (owner, 2026-12-13). «أنت» is its own small pill underneath.
           Text(
-            name,
+            row.displayName,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
@@ -1801,6 +1821,10 @@ class _GlobalPod extends StatelessWidget {
               fontFamily: AppTheme.fontFamily,
             ),
           ),
+          if (row.isMe) ...<Widget>[
+            const SizedBox(height: 4),
+            const _YouPill(),
+          ],
           const SizedBox(height: 4),
           _MetricPill(metric: metric),
         ],
@@ -1837,9 +1861,7 @@ class _GlobalCard extends StatelessWidget {
       streak: row.streak,
       invitations: row.invitations,
     );
-    final name = row.isMe
-        ? '${row.displayName} (${l10n.you})'
-        : row.displayName;
+    final name = row.displayName;
     return Material(
       color: row.isMe
           ? (isDark ? KhatwaColors.darkSoft : KhatwaColors.lightSoft)
@@ -1888,10 +1910,52 @@ class _GlobalCard extends StatelessWidget {
                   ),
                 ),
               ),
+              if (row.isMe) ...<Widget>[
+                const SizedBox(width: 6),
+                const _YouPill(compact: true),
+              ],
               const SizedBox(width: 8),
               _MetricPill(metric: metric),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// «أنت» as a small gold pill: the caller's own marker.
+///
+/// It is a pill, never a bracket inside the name. `'' (أنت)` needed width the
+/// name did not have, so on a podium a long name was cut in half to make room
+/// for it (owner, 2026-12-13) — and the name is the thing being read.
+class _YouPill extends StatelessWidget {
+  const _YouPill({this.compact = false});
+
+  /// A tighter pill for a list row, where the line is shorter.
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: compact ? 6 : 7,
+        vertical: compact ? 1 : 2,
+      ),
+      decoration: BoxDecoration(
+        color: isDark ? KhatwaColors.goldSoftDark : KhatwaColors.goldSoft,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        AppLocalizations.of(context).you,
+        maxLines: 1,
+        style: TextStyle(
+          fontSize: compact ? 9.5 : 10,
+          fontWeight: FontWeight.w800,
+          height: 1.2,
+          color: isDark ? KhatwaColors.goldTextDark : KhatwaColors.goldText,
+          fontFamily: AppTheme.fontFamily,
         ),
       ),
     );

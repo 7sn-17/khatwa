@@ -38,6 +38,27 @@ referrals (
   counter sync is a quiet no-op for a member who is no longer there, which is the
   path an account deletion takes.
 
+### The flag the app reads (`profiles.has_redeemed_invite`, 2026-12-13)
+
+The app has to know whether a member has already redeemed, to draw the Settings
+gift as a checkmark rather than a form the server will only refuse. That fact
+lives on the profile: `has_redeemed_invite`, set by `enter_referral_code` in the
+**same transaction** as the link, monotonic, and reported by
+`my_referral_stats()`.
+
+It is a convenience and a **second witness**, never the guard. The RPC asks the
+flag *and* `exists (select 1 from referrals where invitee_id = me)` before it
+writes anything, and the primary key is the third lock — so a flag that was ever
+wrong could not pay a member twice. A `before update of has_redeemed_invite`
+trigger (`protect_redeemed_invite_flag`, SECURITY INVOKER, the `is_app_admin`
+pattern) refuses a client that tries to clear it, on top of the table's own
+grants.
+
+`tests/stage_e_invite_redeem.sql` is the live proof: a valid code pays +5/+5 and
+sets the flag (only the invitee's), a second code is refused with nothing more
+paid, a self-redeem and an unknown code are refused, and the flag is un-writable
+from a client.
+
 ## The payment
 
 `enter_referral_code(code)` links, pays **both** sides `referral_points()` (5),
@@ -84,12 +105,25 @@ per-row subquery — and the app never sorts: it asks for a board and draws it.
   «تأكيد» and «تخطي». A skip is a real answer and is never asked again; a valid
   code ends in the celebration; a refused one states one sentence in place and
   keeps what was typed.
-* **The Profile hub** (`ReferralCard`): the code in large copyable letters,
-  «أصدقاء انضموا: N», «نسخ الكود» and «مشاركة الدعوة».
-* **The leaderboard's «؟»**: how invitations work, what they pay, and the same
-  card — so a member never leaves the board to find their code. One widget for
-  both, so the two can never disagree.
-* **The share message** is fixed Arabic, off the l10n pipeline (it lands in
-  WhatsApp, and the reader's language has nothing to do with the sharer's). The
-  share button stays dead until the code has really arrived: a broken invitation
-  is the one outcome that is never allowed.
+* **The redeem modal** (`RedeemInviteDialog`, `showRedeemInviteDialog`) is the
+  **one** redeem surface: the first-run question and the Settings gift both open
+  it, so the field, the refusals, the success state and the server call cannot
+  differ. Deep-green «warm mushaf» ground with gold light, an auto-uppercasing
+  field, a gold «تفعيل» that dies and spins while the server thinks, and a
+  celebration inside the modal (the gift becomes a check, the points are named).
+  One tap sends one request — the button is dead while in flight and the server
+  is idempotent behind it.
+* **Settings** (owner, 2026-12-13): the gold **gift** in the header, beside the
+  «حسابك ونشاطك» subtitle. It opens the modal; once a code has been redeemed it
+  is a **checkmark** for ever, and tapping it says «لقد قمت بتفعيل كود دعوة
+  مسبقاً» instead of opening a field that cannot work. The large invitation card
+  is gone — its two jobs are the gift and «مشاركة التطبيق».
+* **The ranking's «؟»** sits in the screen's header beside the filter and
+  explains **all five boards** (`RankingHelpDialog`) — invitations included —
+  because the question belongs to the screen, not to one board.
+* **The share message** is `AppConstants.referralShareAr` — the **one** copy in
+  the app, used by «مشاركة التطبيق» and by the invitation alike (owner,
+  2026-12-13). It is fixed Arabic, off the l10n pipeline (it lands in WhatsApp,
+  and the reader's language has nothing to do with the sharer's), and the share
+  control waits for the code before it opens the sheet: a broken invitation is
+  the one outcome that is never allowed.

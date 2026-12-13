@@ -11,6 +11,7 @@ class ReferralStats {
     required this.joined,
     required this.confirmed,
     required this.pointsEach,
+    this.hasRedeemed = false,
   });
 
   /// Decodes a `my_referral_stats` row. Missing keys, or no row at all, answer
@@ -20,6 +21,7 @@ class ReferralStats {
     joined: (json['joined'] as num?)?.toInt() ?? 0,
     confirmed: (json['confirmed'] as num?)?.toInt() ?? 0,
     pointsEach: (json['points_each'] as num?)?.toInt() ?? 0,
+    hasRedeemed: (json['has_redeemed'] as bool?) ?? false,
   );
 
   /// Nothing known yet: no code to show, so nothing is shared either.
@@ -41,6 +43,13 @@ class ReferralStats {
 
   /// What one invitation pays each side (the server's own number).
   final int pointsEach;
+
+  /// Whether the member has already redeemed **someone else's** code.
+  ///
+  /// The server's own fact (`profiles.has_redeemed_invite`, set in the same
+  /// transaction as the link), never something the app infers. It is what turns
+  /// the Settings gift into a checkmark — and a member may redeem once, ever.
+  final bool hasRedeemed;
 
   /// Whether there is a code to share. Sharing waits for this, so a broken
   /// invitation can never leave the app.

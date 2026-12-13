@@ -105,6 +105,48 @@ void main() {
     expect(manifest.versionCode, 3);
   });
 
+  // The dual-track release (owner, 2026-12-13): 1.0.2+4 was hot-fixed over the
+  // air on arm64, while the 32-bit build went out as a full APK under a new
+  // version. One catalog has to say both things at once, and it does: the map
+  // is authoritative, so a 64-bit phone on the patched build is "up to date"
+  // (the patch already delivered the change) and never downloads an APK over
+  // itself, while a 32-bit phone — which cannot be patched — is handed 1.0.3.
+  test('a 32-bit-only release offers a 64-bit device nothing', () {
+    const dualTrack = <String, dynamic>{
+      'versionName': '1.0.3',
+      'versionCode': 5,
+      // The legacy field still names the newest arm64 build: a client too old
+      // to read `apkUrls` must never be handed a 32-bit file.
+      'apkUrl': 'https://e/v1.0.2/Khatwa.apk',
+      'apkUrls': <String, String>{
+        'armeabi-v7a': 'https://e/v1.0.3/Khatwa-armeabi-v7a.apk',
+      },
+    };
+
+    final arm64 = UpdateManifest.fromJson(dualTrack, abi: AndroidAbi.arm64);
+    expect(arm64.apkUrl, isEmpty);
+    final arm32 = UpdateManifest.fromJson(dualTrack, abi: AndroidAbi.arm32);
+    expect(arm32.apkUrl, 'https://e/v1.0.3/Khatwa-armeabi-v7a.apk');
+  });
+
+  test('a legacy single-APK catalog still updates a 64-bit device', () {
+    const legacy = <String, dynamic>{
+      'versionName': '0.9.0',
+      'versionCode': 1,
+      'apkUrl': 'https://e/Khatwa.apk',
+    };
+
+    expect(
+      UpdateManifest.fromJson(legacy, abi: AndroidAbi.arm64).apkUrl,
+      'https://e/Khatwa.apk',
+    );
+    // A 32-bit phone was never published that build, and is told so.
+    expect(
+      UpdateManifest.fromJson(legacy, abi: AndroidAbi.arm32).apkUrl,
+      isEmpty,
+    );
+  });
+
   test('the GitHub fallback gives a 32-bit device its own asset', () {
     final manifest = UpdateManifest.fromGitHubRelease(const {
       'tag_name': 'v1.0.2',

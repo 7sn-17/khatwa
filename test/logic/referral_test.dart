@@ -111,6 +111,22 @@ void main() {
       final stats = ReferralStats.fromJson(const <String, Object?>{});
       expect(stats.hasCode, isFalse);
       expect(stats.joined, 0);
+      // Nothing read yet is not "already redeemed": the gift is drawn, and the
+      // server is what refuses a second code.
+      expect(stats.hasRedeemed, isFalse);
+    });
+
+    test('the redeemed flag is the server\'s, and it is read as a bool', () {
+      final redeemed = ReferralStats.fromJson(<String, Object?>{
+        'code': 'HASAN5',
+        'has_redeemed': true,
+      });
+      expect(redeemed.hasRedeemed, isTrue);
+
+      // A catalogue from a server that has not been migrated yet cannot turn
+      // the gift into a checkmark — and must not crash on the missing key.
+      final older = ReferralStats.fromJson(<String, Object?>{'code': 'HASAN5'});
+      expect(older.hasRedeemed, isFalse);
     });
   });
 

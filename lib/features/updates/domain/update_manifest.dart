@@ -246,11 +246,16 @@ class UpdateManifest {
   ///
   /// [genericUrl] is the catalog's single-APK URL (`apkUrl`) — the 64-bit
   /// build — and [urls] is the per-architecture map CI writes (`apkUrls`). An
-  /// explicit entry for [abi] always wins. Failing that, only a **64-bit**
-  /// device may fall back to [genericUrl]: Android refuses to install an APK
-  /// without the device's own native libraries, so handing a 32-bit device the
-  /// 64-bit one would promise an update that can never install. "No APK" is the
-  /// honest answer there, and the repository reads it as "nothing for you".
+  /// explicit entry for [abi] always wins. A catalog that carries that map at
+  /// all is **authoritative**: the release is describing its builds per
+  /// architecture, so a missing entry means it has none for this device, and
+  /// only a legacy single-APK catalog (no map) may fall back to [genericUrl]
+  /// for a 64-bit device. Android refuses to install an APK without the
+  /// device's own native libraries, so guessing would promise an update that
+  /// can never install. "No APK" is the honest answer, and the repository reads
+  /// it as "nothing for you" — which is exactly what lets a 32-bit-only release
+  /// exist without offering 64-bit phones a file they would install over
+  /// themselves.
   static String? apkFor({
     required String genericUrl,
     required Map<String, String> urls,
@@ -258,6 +263,7 @@ class UpdateManifest {
   }) {
     final direct = urls[abi.catalogKey]?.trim();
     if (direct != null && direct.isNotEmpty) return direct;
+    if (urls.isNotEmpty) return null;
     return abi.is64Bit && genericUrl.isNotEmpty ? genericUrl : null;
   }
 

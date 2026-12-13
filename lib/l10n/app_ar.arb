@@ -243,6 +243,7 @@
   },
   "aboutApp": "حول التطبيق",
   "aboutDescription": "خطوة — وردك اليومي من القرآن مع أصحابك، تقرؤون معاً كل يوم، وتشجعون بعضكم حتى الختمة.",
+  "activityToday": "نشاط اليوم",
   "addGroupPicture": "إضافة صورة للمجموعة",
   "admin": "المشرف",
   "adminOnly": "هذه الصفحة للمشرف فقط",
@@ -564,6 +565,25 @@
       }
     }
   },
+  "rankingHelpTitle": "كيف يُحسب الترتيب؟",
+  "rankingHelpIntro": "خمسة ترتيبات، ولكلٍّ منها معناه. بدّل بينها من الشريط أعلى القائمة.",
+  "rankingHelpTotalDetail": "مجموع نقاطك من كل يوم قرأت فيه، منذ أول يوم إلى اليوم.",
+  "rankingHelpKhatmahsDetail": "عدد الختمات التي أتممتها من المصحف كاملاً.",
+  "rankingHelpPeriodicDetail": "نقاطك في اليوم أو الأسبوع أو الشهر، بحسب ما تختار من الشريط.",
+  "rankingHelpStreakDetail": "أيام متتالية لم تفوّت فيها وردك.",
+  "rankingHelpInvitesDetail": "من انضمّ بكودك وأتمّ أول ورد له، لا مجرد من سجّل.",
+  "rankingHelpFootnote": "الترتيب بالنقاط، ثم بالصفحات، ثم بالأسبق إلى الإنهاء. ومن تساوت أرقامهم تساوت مراتبهم، فلا يسبق أحدٌ صاحبَه بحرف اسمه.",
+  "redeemInviteBody": "أدخل كود صديقك، فتحصل أنت وهو على {points} نقاط.",
+  "@redeemInviteBody": {
+    "placeholders": {
+      "points": {
+        "type": "Object"
+      }
+    }
+  },
+  "redeemInviteAction": "تفعيل",
+  "redeemInviteBusy": "جارٍ التفعيل…",
+  "referralAlreadyRedeemed": "لقد قمت بتفعيل كود دعوة مسبقاً",
   "referralInviteFriends": "دعوة الأصدقاء",
   "referralInviteSub": "شارك كودك، وتكسبا أنت وصديقك {points} نقاط",
   "@referralInviteSub": {

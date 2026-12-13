@@ -366,6 +366,7 @@
   },
   "aboutApp": "حول التطبيق",
   "aboutDescription": "خطوة — وردك اليومي من القرآن مع أصحابك، تقرؤون معاً كل يوم، وتشجعون بعضكم حتى الختمة.",
+  "activityToday": "Today's activity",
   "addGroupPicture": "إضافة صورة للمجموعة",
   "admin": "المشرف",
   "adminOnly": "هذه الصفحة للمشرف فقط",
@@ -687,6 +688,25 @@
       }
     }
   },
+  "rankingHelpTitle": "How is the ranking worked out?",
+  "rankingHelpIntro": "Five boards, each with its own meaning. Switch between them from the row at the top.",
+  "rankingHelpTotalDetail": "Every point you have earned on the days you read, from your first day to today.",
+  "rankingHelpKhatmahsDetail": "How many complete readings of the whole mushaf you have finished.",
+  "rankingHelpPeriodicDetail": "Your points for today, this week or this month — whichever you pick.",
+  "rankingHelpStreakDetail": "Consecutive days on which you did not miss your wird.",
+  "rankingHelpInvitesDetail": "Friends who joined with your code and finished their first wird — not merely signed up.",
+  "rankingHelpFootnote": "Points first, then pages, then the earlier finish. Equal numbers share the place, so no one is ranked above another by the letters of their name.",
+  "redeemInviteBody": "Enter your friend's code — you both get {points} points.",
+  "@redeemInviteBody": {
+    "placeholders": {
+      "points": {
+        "type": "Object"
+      }
+    }
+  },
+  "redeemInviteAction": "Activate",
+  "redeemInviteBusy": "Activating…",
+  "referralAlreadyRedeemed": "You have already activated an invite code.",
   "referralInviteFriends": "Invite friends",
   "referralInviteSub": "Share your code — you and your friend each get {points} points",
   "@referralInviteSub": {

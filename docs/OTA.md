@@ -280,6 +280,50 @@ rather than sent to a file that is not there. The job retries the fetch four
 times with a doubling wait first, and says so in its run summary. The next
 release carries the 32-bit build.
 
+### Dual-track releases
+
+Sometimes the two architectures need **different deliveries at the same time**
+(owner, 2026-12-13): the change is a Dart one that arm64 can take as an OTA
+patch — no download, no reinstall — while the 32-bit build cannot be patched at
+all and therefore needs a full APK under a new version.
+
+The 64-bit track:
+
+1. commit the change to `main` **without** bumping `version`;
+2. run **OTA patch** (`.github/workflows/patch.yml`) — it publishes
+   `<versionCode>-arm64-v8a.fptc` and the `patch.json` entry for that build.
+
+The 32-bit track:
+
+3. bump `version` (a new `versionCode`), push, and run **CI** with
+   `platforms: arm32-only` (`gh workflow run ci.yml -f platforms=arm32-only`).
+
+That run skips the arm64 build and the OTA baseline/health steps (it publishes
+no host), signs and releases the 32-bit APK, and writes a catalog whose
+`apkUrls` carries **only** `armeabi-v7a`.
+
+The catalog is what makes the two tracks safe, and `apkFor` is why:
+
+* a **64-bit** device on the patched build reads the new `versionCode`, finds no
+  `arm64-v8a` entry in a catalog that *does* carry the map, and is answered
+  **up to date** — it never downloads a 30 MB APK over itself for a change the
+  patch already delivered;
+* a **32-bit** device gets `Khatwa-armeabi-v7a.apk` under the new version;
+* a client **older than `1.0.2`** (which cannot read `apkUrls`) still reads
+  `apkUrl`, and that field keeps naming the newest **arm64** APK — the one it
+  can actually install. It installs that build and then reads this same catalog
+  as up to date, so it neither loops nor lands on a 32-bit file;
+* the **patch catalog is untouched**, so the 64-bit device still finds its
+  patch by `versionCode`.
+
+For that to work, `apkUrls` must be **authoritative when present**: a missing
+entry means "no build for this architecture", never "use the 64-bit one". Only a
+legacy single-APK catalog (no map at all) falls back to `apkUrl` for a 64-bit
+device. `test/features/updates/update_manifest_test.dart` holds both rules down.
+
+The next ordinary release builds both APKs again, and from then on every device
+is on the same version.
+
 ## Publishing a patch (operator runbook)
 
 Use this when a fix under `lib/` or an asset must reach installed builds **without

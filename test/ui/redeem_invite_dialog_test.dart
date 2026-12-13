@@ -1,0 +1,227 @@
+import 'dart:async';
+
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show GlobalCupertinoLocalizations;
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:khatwa/core/theme/app_theme.dart';
+import 'package:khatwa/l10n/app_localizations.dart';
+import 'package:khatwa/logic/providers/referral_provider.dart';
+import 'package:khatwa/ui/widgets/redeem_invite_dialog.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// «تفعيل كود الدعوة» (owner, 2026-12-13).
+///
+/// The modal is the only redeem surface in the app, so these are the rules that
+/// matter: what the field accepts, that one tap sends one request, that a
+/// refusal keeps what was typed, and that a success is the app's own
+/// celebration — in light and in dark.
+
+/// A stand-in for the network: it answers whatever the test needs and counts
+/// how many times it was asked.
+class _FakeEntry extends ReferralEntry {
+  _FakeEntry(this._answer);
+
+  final Future<ReferralEntryResult> Function(String code) _answer;
+
+  /// Every code that reached the "server".
+  final List<String> calls = <String>[];
+
+  @override
+  Future<ReferralEntryResult> enter(String rawCode) {
+    calls.add(rawCode);
+    return _answer(rawCode);
+  }
+}
+
+void main() {
+  late _FakeEntry entry;
+
+  Widget app({
+    required ThemeData theme,
+    TextScaler textScaler = TextScaler.noScaling,
+  }) {
+    final container = ProviderContainer(
+      overrides: [referralEntryProvider.overrideWith(() => entry)],
+    );
+    addTearDown(container.dispose);
+    return UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp(
+        theme: theme,
+        locale: const Locale('ar'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: const <LocalizationsDelegate<Object>>[
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+          child: child!,
+        ),
+        home: const _Opener(),
+      ),
+    );
+  }
+
+  AppLocalizations l10nOf(WidgetTester tester) =>
+      AppLocalizations.of(tester.element(find.byType(MaterialApp)));
+
+  setUp(() {
+    entry = _FakeEntry(
+      (_) async =>
+          (status: ReferralEntryStatus.invalid, inviterName: '', points: 0),
+    );
+  });
+
+  testWidgets(
+    'the field uppercases what is typed and keeps letters and digits',
+    (tester) async {
+      await tester.pumpWidget(app(theme: AppTheme.light));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(const ValueKey<String>('redeemInviteField')),
+        'ab c1-2',
+      );
+      await tester.pump();
+
+      final field = tester.widget<TextField>(
+        find.byKey(const ValueKey<String>('redeemInviteField')),
+      );
+      expect(field.controller!.text, 'ABC12');
+    },
+  );
+
+  testWidgets('a double tap on «تفعيل» sends one request, not two', (
+    tester,
+  ) async {
+    // The first attempt is held open, exactly like a slow network: the second
+    // tap arrives while the first is still in flight.
+    final gate = Completer<ReferralEntryResult>();
+    entry = _FakeEntry((_) => gate.future);
+
+    await tester.pumpWidget(app(theme: AppTheme.light));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('redeemInviteField')),
+      'ABC123',
+    );
+    await tester.pump();
+
+    final activate = find.byKey(const ValueKey<String>('redeemInviteAction'));
+    await tester.tap(activate);
+    await tester.tap(activate);
+    await tester.pump();
+
+    expect(entry.calls, hasLength(1));
+
+    gate.complete((
+      status: ReferralEntryStatus.invalid,
+      inviterName: '',
+      points: 0,
+    ));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('a refusal states one sentence and keeps what was typed', (
+    tester,
+  ) async {
+    await tester.pumpWidget(app(theme: AppTheme.light));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('redeemInviteField')),
+      'ABC123',
+    );
+    await tester.pump();
+
+    await tester.tap(find.byKey(const ValueKey<String>('redeemInviteAction')));
+    await tester.pumpAndSettle();
+
+    final l10n = l10nOf(tester);
+    expect(find.text(l10n.referralErrorInvalid), findsOneWidget);
+    final field = tester.widget<TextField>(
+      find.byKey(const ValueKey<String>('redeemInviteField')),
+    );
+    expect(field.controller!.text, 'ABC123');
+    // Still open: a typo is one edit away, not a re-open.
+    expect(
+      find.byKey(const ValueKey<String>('redeemInviteAction')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a linked code becomes the celebration, and «تم» closes it', (
+    tester,
+  ) async {
+    entry = _FakeEntry(
+      (_) async =>
+          (status: ReferralEntryStatus.linked, inviterName: 'أ', points: 5),
+    );
+    await tester.pumpWidget(app(theme: AppTheme.light));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('redeemInviteField')),
+      'ABC123',
+    );
+    await tester.pump();
+
+    await tester.tap(find.byKey(const ValueKey<String>('redeemInviteAction')));
+    await tester.pumpAndSettle();
+
+    final l10n = l10nOf(tester);
+    expect(find.text(l10n.referralSuccessTitle), findsOneWidget);
+    expect(find.text(l10n.referralSuccessBody(5)), findsOneWidget);
+    expect(find.text(l10n.done), findsOneWidget);
+
+    await tester.tap(find.text(l10n.done));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.referralSuccessTitle), findsNothing);
+  });
+
+  testWidgets('it draws in dark mode on a small screen without overflowing', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(320, 568)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(app(theme: AppTheme.dark));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(
+      find.byKey(const ValueKey<String>('redeemInviteAction')),
+      findsOneWidget,
+    );
+  });
+}
+
+/// A screen with one button that opens the modal — the real entry point.
+class _Opener extends StatefulWidget {
+  const _Opener();
+
+  @override
+  State<_Opener> createState() => _OpenerState();
+}
+
+class _OpenerState extends State<_Opener> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _open());
+  }
+
+  Future<void> _open() async {
+    if (!mounted) return;
+    await showRedeemInviteDialog(context);
+  }
+
+  @override
+  Widget build(BuildContext context) => const Scaffold(body: SizedBox.shrink());
+}
