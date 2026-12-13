@@ -2507,3 +2507,47 @@ Deployed: migration `notification_delivery_and_bid_push`, `send-notifications`
   `android/`, so `flutter_patcher`'s native fingerprint and every OTA baseline
   stay untouched. The Gradle cache epoch also moved to `v3`, because an existing
   key is never rewritten and the old cache could never hold the arm32 engine.
+
+## Batch 9 — an OTA patch: a quieter gift, your own code, four-character codes (2026-12-13)
+
+Owner's second pass over the invitation work, in the same session.
+
+- [x] **The Settings gift is quiet.** It was a gold-filled chip in the header and
+  competed with the screen's own title; it is now the same card-coloured circle
+  as the control opposite it, with only the glyph in gold, and the redeemed state
+  is a plain muted check. `test/ui/invite_gift_button_test.dart` still holds both
+  states.
+- [x] **The modal has a «كودك» face.** A link under the field — «ليس لديك كود؟
+  اعرض كودك وشاركه» — turns the window into the member's **own** code: big,
+  tappable to copy, with «نسخ الكود» and «مشاركة الدعوة» (the one ready message),
+  and a link back to entering a friend's. `copyReferralCode`/`shareReferralInvite`
+  live in `lib/ui/widgets/referral_share.dart`, so the modal and
+  «مشاركة التطبيق» send the same message and say the same confirmation. Proven by
+  the new case in `test/ui/redeem_invite_dialog_test.dart`.
+- [x] **An invitation code is four characters** (owner, 2026-12-13): the same
+  shape as a group's, so it can be read aloud in one breath.
+  `20261213017000_referral_code_4.sql` re-mints the generator (4), re-mints every
+  code already handed out in one pass, adds the column's own `CHECK` (the shape
+  is the column's rule, not the RPC's memory) and tightens the RPC's validation.
+  **A previously shared code stops working** — said plainly in the release notes
+  rather than discovered later. Client: `referralCodeLength` is 4, the field's
+  hint says four, and the formatter caps at four.
+- [x] **«مشاركة التطبيق» says what it is for:** its subtitle now reads «ادعُ
+  رفقتك إلى خطوة — أعطهم كود دعوتك لتكسب نقاطاً», the existing sentence plus the
+  owner's phrase.
+- [x] **The ranking help window belongs to the app.** The first version put five
+  boxes inside a box on the premium ground, with one row tinted differently to the
+  rest — cluttered and inconsistent. It is now the app's own dialog surface
+  (`showKhatwaDialog`, the same card/radius/shadow as every other window), one
+  tint for all five rows, hairlines instead of nested boxes, the tie rule in its
+  own soft strip, and a single emerald «تم».
+  `test/ui/ranking_help_dialog_test.dart` still proves all five are named, the body
+  scrolls, and it reads at 1.7× text on a 320-px screen.
+- [ ] **The engine repository fix is ready but not shipped** — it changes
+  `tool/patch_android_release.py` so `settings.gradle.kts` lists Flutter's own
+  bucket before Central (the template's `PREFER_SETTINGS` rejects a project-level
+  repository, which is how the first attempt failed). It is **deliberately held
+  back**: it edits `android/`, which is the host's identity, so it cannot ride an
+  OTA patch for 1.0.3+7 — a patch built with it would be refused
+  (`PATCH_NATIVE_CHANGE`). It lands with the next full APK, which then records a
+  new baseline. Reported as planned, not silently dropped.

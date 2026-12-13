@@ -2669,6 +2669,44 @@ class _KhatwaDialogRoute<T> extends RawDialogRoute<T> {
   Duration get reverseTransitionDuration => const Duration(milliseconds: 160);
 }
 
+/// Opens a centred card dialog — the app's one way to raise a plain window.
+///
+/// The same route the confirmation uses, minus the confirmation: a
+/// transparency `Material` around the page (without one every `Text` inherits
+/// Flutter's yellow double-underlined error style), centred, lifted clear of an
+/// open keyboard, over the route's own plain dim — so `barrierDismissible`
+/// works and the dim never flashes (see [showKhatwaConfirm]).
+///
+/// [barrierLabel] is what a screen reader calls the way out when the window is
+/// dismissible.
+Future<T?> showKhatwaDialog<T>(
+  BuildContext context, {
+  required WidgetBuilder builder,
+  String? barrierLabel,
+  bool barrierDismissible = true,
+}) {
+  final isDark = Theme.of(context).brightness == Brightness.dark;
+  return showDialog<T>(
+    context: context,
+    barrierDismissible: barrierDismissible,
+    barrierLabel: barrierLabel,
+    // Light mode gets a clearly lighter dim than dark: a heavy black scrim over
+    // a light page reads as a black screen.
+    barrierColor: isDark ? const Color(0x9905140F) : const Color(0x5905140F),
+    builder: (dialogContext) => Material(
+      type: MaterialType.transparency,
+      child: AnimatedPadding(
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOut,
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(dialogContext).bottom,
+        ),
+        child: Center(child: builder(dialogContext)),
+      ),
+    ),
+  );
+}
+
 /// Confirmation: only where actually needed. A square popup in the
 /// CENTRE of the screen, with an icon by action type — never a
 /// bottom sheet rising from below.

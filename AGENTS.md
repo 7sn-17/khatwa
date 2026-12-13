@@ -422,17 +422,22 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
   squares" seen on the bar and inside screens, on some devices only. Never put
   an `Opacity` on a per-frame animation either (the nav's travelling icon did):
   fade the ink's own alpha instead, so no `saveLayer` opens on every frame.
-- **A premium modal is one surface, and the app has two of them.**
-  `lib/ui/widgets/premium_dialog.dart` draws the «warm mushaf» ground — the hero
+- **Two dialog surfaces, and each has its job.** The app's plain windows use the
+  card surface through `showKhatwaDialog` (`navigation_and_feedback.dart`: theme
+  card, 26 radius, the route's own plain dim, a transparency `Material` so no
+  `Text` ever inherits Flutter's error style, and the keyboard lifting the page).
+  The **invitation** modal is the one place with a surface of its own:
+  `lib/ui/widgets/premium_dialog.dart` draws the «warm mushaf» ground — hero
   emerald with gold light on it, a gold medallion, a real drop shadow (never a
-  blur filter), a 28px radius — and it is **deliberately theme-independent**, so
-  one surface is correct in light and dark (a token-coloured version would
-  change identity at the brightness midpoint). Its body is capped against the
-  height that is *left* after an open keyboard and scrolls inside itself, so a
-  small screen or a large text scale grows the scroll instead of overflowing.
-  The two modals are `RedeemInviteDialog` (the one redeem surface, opened by the
-  first-run question **and** the Settings gift) and `RankingHelpDialog` (the five
-  boards). Never re-implement either inline in a screen.
+  blur filter), a 28px radius — **deliberately theme-independent**, so one
+  surface is correct in light and dark (a token-coloured version would change
+  identity at the brightness midpoint). Its body is capped against the height
+  that is *left* after an open keyboard and scrolls inside itself.
+  `RedeemInviteDialog` is that surface, opened by the first-run question **and**
+  the Settings gift, with three faces (enter a code, your own code, the
+  celebration). A help window is **not** a special place in the app: the five
+  boards are explained by `RankingHelpDialog` on the card surface, with the
+  tokens' ink and muted tones. Never re-implement either inline in a screen.
 - **The ranking screen's own controls live in its header.** The «؟» that
   explains the boards sits beside the filter at the top — the question belongs to
   the screen, not to one board's chips — and the periodic board's metric reads
@@ -671,9 +676,10 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
 
 ## Hard product constraints (easy to violate)
 - **Codes are short, uppercase, and normalised on both sides.** A group invite
-  code is **four** characters (letters and digits) and a member's personal
-  referral code is **six** (from an alphabet with no `O/0` or `I/1/L`, so it can
-  be read aloud) — the server's own CHECK and generator are the rule, and every
+  code is **four** characters (letters and digits), and a member's personal
+  referral code is **four** too (from an alphabet with no `O/0` or `I/1/L`, so it
+  can be read aloud — the two are the same length on purpose, owner
+  2026-12-13) — the server's own CHECK and generator are the rule, and every
   field that takes one uppercases and strips it as it is typed
   (`CodeTextInputFormatter`), with the same normalising on the server
   (`join_group_by_code`, `enter_referral_code`), so `abc1` and ` abc1 ` are the

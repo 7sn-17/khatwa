@@ -53,8 +53,9 @@ begin
   select p.referral_code into code_c from public.profiles p where p.id = uc;
 
   insert into t_check (name, ok, detail)
-  values ('every profile is given a code of its own',
-          code_a is not null and code_c is not null and code_a <> code_c,
+  values ('every profile is given a four-character code of its own',
+          code_a ~ '^[A-Z0-9]{4}$' and code_c ~ '^[A-Z0-9]{4}$'
+            and code_a <> code_c,
           coalesce(code_a, 'null') || '/' || coalesce(code_c, 'null'));
 
   -- --- A valid code: links, pays both, sets the flag -----------------------
@@ -144,6 +145,19 @@ begin
   select p.has_redeemed_invite into flag from public.profiles p where p.id = ud;
   insert into t_check (name, ok, detail)
   values ('a refused code leaves the member unredeemed', flag is false, 'flag=' || coalesce(flag::text,'null'));
+
+  -- --- The shape the RPC accepts is exactly four ---------------------------
+  -- A six-character code was the old shape; it is refused now, so the two
+  -- cannot quietly coexist while somebody still has an old invitation.
+  begin
+    perform public.enter_referral_code('ZZZZZZ');
+    insert into t_check (name, ok, detail)
+    values ('a six-character code is refused', false, 'accepted');
+  exception when others then
+    msg := sqlerrm;
+    insert into t_check (name, ok, detail)
+    values ('a six-character code is refused', msg = 'invalid_code', msg);
+  end;
 
   -- --- The flag is not a client's to write --------------------------------
   -- Two guards answer, and either is a refusal: the column's trigger, and the

@@ -158,21 +158,6 @@ jobs:
       # enough that this job has already died twice on «Gradle threw an error
       # while downloading artifacts from the network». A warm cache turns those
       # fetches into a local hit.
-      - name: Point Gradle at Flutter's engine bucket
-        # Same init script as the release job (see ci.yml): `io.flutter:*` is
-        # resolved from Flutter's own bucket first, so a Maven Central 429 can
-        # never cost a hotfix its build. Outside `android/` on purpose, so the
-        # patch's native identity is untouched.
-        run: |
-          set -euo pipefail
-          mkdir -p "$HOME/.gradle"
-          printf '%s\n' \
-            'allprojects {' \
-            '    repositories {' \
-            "        maven { url 'https://storage.googleapis.com/download.flutter.io' }" \
-            '    }' \
-            '}' > "$HOME/.gradle/init.gradle"
-
       - name: Cache Gradle artifacts
         uses: actions/cache@v4
         with:
@@ -182,9 +167,9 @@ jobs:
           # Same epoch bump as the release job: the old key was created before
           # the 32-bit build existed, so it could never hold the armeabi-v7a
           # engine. See ci.yml for the full note.
-          key: gradle-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-v3-${{ hashFiles('pubspec.lock') }}
+          key: gradle-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-v4-${{ hashFiles('pubspec.lock') }}
           restore-keys: |
-            gradle-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-v3-
+            gradle-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-v4-
             gradle-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-
 
       - name: Build the patch

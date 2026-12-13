@@ -920,9 +920,10 @@ sessions and every history stay exactly where they were.
 
 ### 21.6 Invitations and referrals (owner, 2026-12-13)
 
-**Every account has its own code** — six characters, uppercase, from an alphabet
+**Every account has its own code** — four characters, uppercase, from an alphabet
 with no confusables (`generate_referral_code()`, assigned by a trigger on
-`profiles`) — and a group's invite code is four characters (`generate_invite_code()`
+`profiles`, and the column's `CHECK` is the rule) — and a group's invite code is
+four characters too (`generate_invite_code()`
 is the one generator, and the column's `CHECK` is the rule). Both are normalised
 on both sides: the field uppercases and strips as the member types, and the
 server does `upper(btrim(...))` before it validates, so `abc1`, `ABC1` and

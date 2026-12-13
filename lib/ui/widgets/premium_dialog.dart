@@ -3,16 +3,16 @@ import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The one surface every premium modal is drawn on: the app's deep-green
-/// «warm mushaf» ground with gold light on it (owner, 2026-12-13).
+/// The premium ground and its tones: the app's deep-green «warm mushaf» surface
+/// with gold light on it (owner, 2026-12-13).
 ///
 /// It is **deliberately theme-independent**: the ground is the hero emerald and
 /// the ink on it is warm white, so the same modal is correct in light and dark
-/// without a second palette (exactly like the invitation card and the wird
-/// card). That is also why it takes no `KhatwaTokens`: a token-coloured modal
-/// would change its whole identity at the brightness midpoint.
+/// without a second palette (exactly like the wird card). That is also why it
+/// takes no `KhatwaTokens`: a token-coloured version would change its whole
+/// identity at the brightness midpoint.
 ///
-/// No `BackdropFilter` and no per-frame `Opacity` anywhere here — the softness
+/// No `BackdropFilter` and no per-frame `Opacity` anywhere here: the softness
 /// is a real drop shadow, not a blur of what is behind it.
 abstract final class PremiumTones {
   /// The gold that reads on the deep ground (the card's own tone, not
@@ -149,41 +149,8 @@ class KhatwaPremiumModal extends StatelessWidget {
   }
 }
 
-/// Opens [builder] as a centred premium modal.
-///
-/// The page is wrapped in a transparency `Material` (without one every `Text`
-/// inherits Flutter's yellow double-underlined error style) and the barrier is
-/// a **plain dim**, never a blur — the dim lives on the route, so tapping away
-/// still reaches it.
-Future<T?> showKhatwaPremiumDialog<T>(
-  BuildContext context, {
-  required WidgetBuilder builder,
-  bool barrierDismissible = true,
-}) {
-  final isDark = Theme.of(context).brightness == Brightness.dark;
-  return showDialog<T>(
-    context: context,
-    barrierDismissible: barrierDismissible,
-    // Dark mode dims harder: a light page under a heavy black scrim reads as a
-    // black screen, and the same scrim over a dark one reads as nothing.
-    barrierColor: isDark ? const Color(0xAA05140F) : const Color(0x6605140F),
-    builder: (dialogContext) => Material(
-      type: MaterialType.transparency,
-      // The keyboard lifts the modal instead of covering its button.
-      child: AnimatedPadding(
-        duration: const Duration(milliseconds: 180),
-        curve: Curves.easeOut,
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.viewInsetsOf(dialogContext).bottom,
-        ),
-        child: Center(child: builder(dialogContext)),
-      ),
-    ),
-  );
-}
-
-/// The circular close control the premium modals carry when they offer no other
-/// way out: 40px, gold on the hairline, never a bare glyph.
+/// The circular close control the premium modal carries when it offers no other
+/// way out: 40px, on the hairline, never a bare glyph.
 class PremiumClose extends StatelessWidget {
   /// Creates the close control.
   const PremiumClose({required this.label, this.onPressed, super.key});

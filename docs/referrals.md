@@ -8,7 +8,7 @@ brought readers in.
 
 | Code | Where | Shape | Who decides |
 |---|---|---|---|
-| A member's invitation code | `profiles.referral_code` | **6** characters, uppercase, alphabet `ABCDEFGHJKMNPQRSTUVWXYZ23456789` (no `O/0`, `I/1/L`) | `generate_referral_code()`, assigned by a trigger on `profiles` |
+| A member's invitation code | `profiles.referral_code` | **4** characters, uppercase, alphabet `ABCDEFGHJKMNPQRSTUVWXYZ23456789` (no `O/0`, `I/1/L`) | `generate_referral_code()`, assigned by a trigger on `profiles`, with the column's `CHECK` as the rule |
 | A group's invite code | `groups.invite_code` | **4** characters, uppercase letters/digits | `generate_invite_code()`, the one generator `create_group` / `regenerate_invite_code` call |
 
 Both are normalised on **both** sides: `CodeTextInputFormatter` uppercases,
@@ -113,11 +113,17 @@ per-row subquery — and the app never sorts: it asks for a board and draws it.
   celebration inside the modal (the gift becomes a check, the points are named).
   One tap sends one request — the button is dead while in flight and the server
   is idempotent behind it.
-* **Settings** (owner, 2026-12-13): the gold **gift** in the header, beside the
-  «حسابك ونشاطك» subtitle. It opens the modal; once a code has been redeemed it
-  is a **checkmark** for ever, and tapping it says «لقد قمت بتفعيل كود دعوة
-  مسبقاً» instead of opening a field that cannot work. The large invitation card
-  is gone — its two jobs are the gift and «مشاركة التطبيق».
+* **Settings** (owner, 2026-12-13): a quiet **gift** in the header, beside the
+  «حسابك ونشاطك» subtitle — the same card-coloured circle as the control opposite
+  it, with only the glyph in gold, because a gold-filled chip competed with the
+  screen's title. It opens the modal; once a code has been redeemed it is a
+  **checkmark** for ever, and tapping it says «لقد قمت بتفعيل كود دعوة مسبقاً»
+  instead of opening a field that cannot work.
+* **«كودك» is the modal's second face** (owner, 2026-12-13): a link under the
+  field turns the window into the member's **own** code — big and tappable to
+  copy, with «نسخ الكود» and «مشاركة الدعوة» (the one ready message) — and a link
+  under it returns to entering a friend's. The large invitation card is gone; its
+  two jobs are the gift and «مشاركة التطبيق».
 * **The ranking's «؟»** sits in the screen's header beside the filter and
   explains **all five boards** (`RankingHelpDialog`) — invitations included —
   because the question belongs to the screen, not to one board.

@@ -36,9 +36,9 @@ import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:khatwa/ui/widgets/profile_stats_section.dart';
 import 'package:khatwa/ui/widgets/redeem_invite_dialog.dart';
+import 'package:khatwa/ui/widgets/referral_share.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:share_plus/share_plus.dart';
 
 // The whole card is real now: the name and photo from
 // `profileControllerProvider` (and Google's meanwhile), the totals from the
@@ -466,9 +466,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       return;
     }
     try {
-      await SharePlus.instance.share(
-        ShareParams(text: AppConstants.referralShareAr(referralCode: code)),
-      );
+      await shareReferralInvite(context, code);
     } on Object {
       // Closing the sheet without picking an app is not a failure.
     }

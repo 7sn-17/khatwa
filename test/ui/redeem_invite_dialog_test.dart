@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
+import 'package:khatwa/data/models/referral_stats.dart';
 import 'package:khatwa/logic/providers/referral_provider.dart';
 import 'package:khatwa/ui/widgets/redeem_invite_dialog.dart';
 import 'package:material_ui/material_ui.dart';
@@ -44,7 +45,19 @@ void main() {
     TextScaler textScaler = TextScaler.noScaling,
   }) {
     final container = ProviderContainer(
-      overrides: [referralEntryProvider.overrideWith(() => entry)],
+      overrides: [
+        referralEntryProvider.overrideWith(() => entry),
+        // The member's own facts: the modal reads them for its «كودك» face, and
+        // the real provider would go to the network.
+        referralStatsProvider.overrideWith(
+          (ref) async => const ReferralStats(
+            code: 'HASA',
+            joined: 2,
+            confirmed: 1,
+            pointsEach: 5,
+          ),
+        ),
+      ],
     );
     addTearDown(container.dispose);
     return UncontrolledProviderScope(
@@ -95,7 +108,7 @@ void main() {
       final field = tester.widget<TextField>(
         find.byKey(const ValueKey<String>('redeemInviteField')),
       );
-      expect(field.controller!.text, 'ABC12');
+      expect(field.controller!.text, 'ABC1');
     },
   );
 
@@ -149,7 +162,7 @@ void main() {
     final field = tester.widget<TextField>(
       find.byKey(const ValueKey<String>('redeemInviteField')),
     );
-    expect(field.controller!.text, 'ABC123');
+    expect(field.controller!.text, 'ABC1');
     // Still open: a typo is one edit away, not a re-open.
     expect(
       find.byKey(const ValueKey<String>('redeemInviteAction')),
@@ -183,6 +196,35 @@ void main() {
     await tester.tap(find.text(l10n.done));
     await tester.pumpAndSettle();
     expect(find.text(l10n.referralSuccessTitle), findsNothing);
+  });
+
+  testWidgets('«اعرض كودك» turns the modal into the member\'s own code', (
+    tester,
+  ) async {
+    await tester.pumpWidget(app(theme: AppTheme.light));
+    await tester.pumpAndSettle();
+    final l10n = l10nOf(tester);
+
+    await tester.tap(find.text(l10n.redeemInviteShowMine));
+    await tester.pumpAndSettle();
+
+    // The code becomes the surface, with both things to do with it — and the
+    // field is gone, because there is nothing to type here.
+    expect(find.text('HASA'), findsOneWidget);
+    expect(find.text(l10n.referralCopyCode), findsOneWidget);
+    expect(find.text(l10n.referralShareInvite), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey<String>('redeemInviteField')),
+      findsNothing,
+    );
+
+    // And back to entering a friend's code.
+    await tester.tap(find.text(l10n.redeemInviteEnterCode));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey<String>('redeemInviteField')),
+      findsOneWidget,
+    );
   });
 
   testWidgets('it draws in dark mode on a small screen without overflowing', (

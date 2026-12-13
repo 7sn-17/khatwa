@@ -27,7 +27,10 @@ class InviteGiftButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final gold = isDark ? KhatwaColors.goldTextDark : KhatwaColors.goldText;
+    // Deliberately quiet (owner, 2026-12-13): a gold-filled chip in the header
+    // competed with the screen's own title, so the invitation is drawn exactly
+    // like the other header control beside it — a card-coloured circle with a
+    // hairline — and only the glyph carries the gold.
     return Semantics(
       button: true,
       label: redeemed
@@ -38,15 +41,13 @@ class InviteGiftButton extends StatelessWidget {
             ? l10n.referralAlreadyRedeemed
             : l10n.referralInviteFriends,
         child: SizedBox(
-          width: 44,
-          height: 44,
+          width: 40,
+          height: 40,
           child: Material(
-            color: isDark ? KhatwaColors.goldSoftDark : KhatwaColors.goldSoft,
+            color: isDark ? KhatwaColors.darkCard : Colors.white,
             shape: CircleBorder(
               side: BorderSide(
-                color: isDark
-                    ? KhatwaColors.goldTextDark.withValues(alpha: 0.28)
-                    : KhatwaColors.gold.withValues(alpha: 0.38),
+                color: isDark ? KhatwaColors.darkLine : KhatwaColors.lightLine,
               ),
             ),
             clipBehavior: Clip.antiAlias,
@@ -56,8 +57,16 @@ class InviteGiftButton extends StatelessWidget {
               customBorder: const CircleBorder(),
               child: Icon(
                 redeemed ? LucideIcons.check : LucideIcons.gift,
-                size: 21,
-                color: gold,
+                size: 20,
+                // Redeemed is a plain confirmation, so it drops the gold: the
+                // one thing the gold still means is "there is something here".
+                color: redeemed
+                    ? (isDark
+                          ? KhatwaColors.darkMuted
+                          : KhatwaColors.lightMuted)
+                    : (isDark
+                          ? KhatwaColors.goldTextDark
+                          : KhatwaColors.goldText),
               ),
             ),
           ),

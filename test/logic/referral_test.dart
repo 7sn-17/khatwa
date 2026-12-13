@@ -15,9 +15,9 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('code formats', () {
-    test('a group code is four characters, a personal one six', () {
+    test('both codes are four characters, so both are easy to say aloud', () {
       expect(AppConstants.inviteCodeLength, 4);
-      expect(AppConstants.referralCodeLength, 6);
+      expect(AppConstants.referralCodeLength, 4);
     });
   });
 
@@ -35,7 +35,7 @@ void main() {
         TextEditingValue.empty,
         type('hasan5'),
       );
-      expect(out.text, 'HASAN5');
+      expect(out.text, 'HASA');
     });
 
     test('strips spaces and symbols a paste brings along', () {
@@ -43,7 +43,7 @@ void main() {
         TextEditingValue.empty,
         type(' ab-c 12 '),
       );
-      expect(out.text, 'ABC12');
+      expect(out.text, 'ABC1');
     });
 
     test('caps the field at the code length', () {
@@ -51,7 +51,7 @@ void main() {
         TextEditingValue.empty,
         type('ABCDEFGHIJ'),
       );
-      expect(out.text, 'ABCDEF');
+      expect(out.text, 'ABCD');
     });
 
     test('drops Arabic-Indic digits rather than storing them', () {
@@ -74,8 +74,8 @@ void main() {
 
   group('the invitation message', () {
     test("carries the member's own code where the reader can use it", () {
-      final text = AppConstants.referralShareAr(referralCode: 'HASAN5');
-      expect(text, contains('*HASAN5*'));
+      final text = AppConstants.referralShareAr(referralCode: 'HASA');
+      expect(text, contains('*HASA*'));
       expect(text, contains('تطبيق خطوة - رفيقك لقراءة القرآن'));
       expect(text, contains('انضم إليّ وابدأ رحلتك'));
       expect(text, contains(AppConstants.directDownloadUrl));
@@ -94,12 +94,12 @@ void main() {
   group('the stats row', () {
     test("decodes the server's own numbers", () {
       final stats = ReferralStats.fromJson(<String, Object?>{
-        'code': 'HASAN5',
+        'code': 'HASA',
         'joined': 4,
         'confirmed': 2,
         'points_each': 5,
       });
-      expect(stats.code, 'HASAN5');
+      expect(stats.code, 'HASA');
       expect(stats.joined, 4);
       expect(stats.confirmed, 2);
       expect(stats.pointsEach, 5);
@@ -118,14 +118,14 @@ void main() {
 
     test("the redeemed flag is the server's, and it is read as a bool", () {
       final redeemed = ReferralStats.fromJson(<String, Object?>{
-        'code': 'HASAN5',
+        'code': 'HASA',
         'has_redeemed': true,
       });
       expect(redeemed.hasRedeemed, isTrue);
 
       // A catalogue from a server that has not been migrated yet cannot turn
       // the gift into a checkmark — and must not crash on the missing key.
-      final older = ReferralStats.fromJson(<String, Object?>{'code': 'HASAN5'});
+      final older = ReferralStats.fromJson(<String, Object?>{'code': 'HASA'});
       expect(older.hasRedeemed, isFalse);
     });
   });
@@ -136,11 +136,11 @@ void main() {
       final store = PendingReferralStore(await SharedPreferences.getInstance());
       expect(store.read(), isNull);
 
-      await store.write('hasan5');
-      expect(store.read(), 'HASAN5');
+      await store.write('hasa');
+      expect(store.read(), 'HASA');
 
-      await store.write('other1');
-      expect(store.read(), 'OTHER1');
+      await store.write('othe');
+      expect(store.read(), 'OTHE');
 
       await store.write(null);
       expect(store.read(), isNull);

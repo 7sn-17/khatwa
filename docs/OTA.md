@@ -291,16 +291,27 @@ carries the 32-bit build.
 > warm start still happens and the improved cache (both ABIs) is actually
 > written. Bump the epoch if the set of architectures ever changes again.
 >
-> Waiting alone was never going to be enough, so the job also stops asking Maven
-> Central for the engine at all: an init script (`~/.gradle/init.gradle`) puts
-> Flutter's own bucket — `https://storage.googleapis.com/download.flutter.io`,
-> which serves the same `io.flutter:<abi>_release` coordinates as a pom + jar and
-> is not rate-limited — **first** in every project's repositories. Gradle tries
-> repositories in order, so the engine comes from the bucket and everything else
-> still comes from Google/Central; a coordinate the bucket does not carry simply
-> falls through. It is an init script on purpose: it lives outside `android/`, so
-> `flutter_patcher`'s native fingerprint (and therefore every OTA baseline) is
-> untouched by it.
+> Waiting alone was never going to be enough. **Planned fix, and why it is not in
+> a patch:** the build should stop asking Maven Central for the engine at all —
+> `tool/patch_android_release.py` inserts Flutter's own bucket
+> (`https://storage.googleapis.com/download.flutter.io`, which serves the same
+> `io.flutter:<abi>_release` coordinates as a pom + jar and is not rate-limited)
+> **first** in `settings.gradle.kts`'s `dependencyResolutionManagement`
+> repositories. Gradle asks repositories in the order they are declared, so the
+> engine would come from the bucket and everything else would still resolve from
+> Google/Central; an artifact the bucket lacks simply falls through.
+>
+> It must be the **settings** file, not the projects: the template configures
+> `dependencyResolutionManagement` with `PREFER_SETTINGS`, and a repository added
+> to every project is rejected outright ("repository 'maven' was added by settings
+> file") — that is how the first attempt failed, with the 32-bit build dying
+> before it fetched anything.
+>
+> It ships with the **next full APK**, never as an OTA patch: it touches
+> `android/`, which is part of the host's identity, so a patch built with it
+> against a host built without it is refused with `PATCH_NATIVE_CHANGE`. The
+> first host that carries it starts a new baseline — which is exactly what the
+> release job records.
 
 ### Dual-track releases
 

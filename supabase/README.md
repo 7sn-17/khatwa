@@ -41,7 +41,8 @@ Crashlytics only; never Firestore, never Firebase Auth.
 
 ## Referrals (2026-12-13)
 
-`profiles.referral_code` (six characters, unique, assigned by a trigger),
+`profiles.referral_code` (four characters, unique, assigned by a trigger, with the
+column's `CHECK` as the rule),
 `referrals` (keyed by `invitee_id`, so a member is referred once by construction;
 `inviter_id` is `on delete set null`, so a deleted inviter never takes the
 invitee's history with it), and two client RPCs: `my_referral_stats()` answers the
@@ -70,7 +71,12 @@ a client that tries to clear it — on top of the table's own grants.
 
 `20261213012000_referrals.sql`, `20261213014000_referral_counter_guards.sql`,
 `20261213015000_referral_trigger_privileges.sql`,
-`20261213016000_invite_redemption.sql`; proven live by `tests/referrals.sql` and
+`20261213016000_invite_redemption.sql`,
+`20261213017000_referral_code_4.sql` (the code became **four** characters, like a
+group's: the generator, the column's CHECK, a one-pass re-mint of the codes
+already handed out, and the RPC's validation — a previously shared code stops
+working, which is the price of the shorter shape); proven live by
+`tests/referrals.sql` and
 `tests/stage_e_invite_redeem.sql` (a valid code, a second code refused, a
 self-redeem refused, an unknown code refused, and the flag un-writable from a
 client).
@@ -1426,7 +1432,7 @@ in a production database.
 | `tests/batch_5_admin_delete_account.sql` | the app-admin account deletion: a non-admin refused (`forbidden`), self and another app admin refused, an unknown id refused, **no** trail row on a refusal, an owner's group handed to its oldest remaining member (`role = owner` and `groups.admin_id`), the deleted owner gone from the roster, the profile gone while the auth row stays for the function, a group owned alone removed, and exactly one `user_deleted` row per deletion |
 | `tests/batch_6_wird_settings.sql` | the group’s wird settings: a new page count rewrites today’s **pending** range in the same call, the effect read says it is live today, the start page moves the pointer and the due range, a **completed** day keeps its range and the effect says "from tomorrow", finalizing lands on the day’s own due end (no skipped pages), and an out-of-range start page / a non-admin are refused |
 | `tests/batch_7_suggestions.sql` | the suggestions board: a created suggestion carries no sender and no date, the four text refusals hold, the eleventh suggestion of the day is refused (`rate_limited`) and the counter holds only a daily hash, a like moves the server's counter and the caller's own flag and the second tap removes it, the active list orders by likes with the newest tie-break (and by newest), a member is refused on all three admin calls (`forbidden`) and a signed-out caller on the reads (`not_authenticated`), «قيد التنفيذ» keeps the card active and the stats count it, «تم تنفيذها» moves it to its own scope and re-opening empties it, and a delete vanishes from every read, cannot be liked, and the undo restores it with its likes — with both decisions in the trail |
-| `tests/referrals.sql` | the invitation link: a generated six-character code, case/space-insensitive matching, both sides paid five points exactly once, both told, a retry and a second code and a self-referral refused with nothing paid again, the board counting only a referral the invitee read into being, and a deleted inviter leaving the invitee whole |
+| `tests/referrals.sql` | the invitation link: a generated four-character code, case/space-insensitive matching, both sides paid five points exactly once, both told, a retry and a second code and a self-referral refused with nothing paid again, the board counting only a referral the invitee read into being, and a deleted inviter leaving the invitee whole |
 | `tests/stage_e_invite_redeem.sql` | redeeming an invitation: a valid code links and pays +5/+5 while setting `has_redeemed_invite` (and only the invitee's), a **second** code refused `already_referred` with nothing more paid, a self-redeem `own_code`, an unknown code `invalid_code` leaving the member unredeemed, and the flag un-writable from a client (trigger + grants) |
 | `tests/audit_launch.sql` | the pre-launch guarantees: `join_group_core` deciding the cap under a row lock (the source assertion, a full-group refusal, a discovery join refused, and a raised cap working on the very next call); the rollover (`complete_wird` refusing yesterday on the server clock, still accepting a pre-midnight offline claim, **refusing a finish backdated to an old day**, and clamping a future claim so the day scores on the server clock); the bid guards (someone else's assignment, the khatmah clamp at 599 and at 1, a day that is not today, cancelling another member's bid); the private tables refusing direct writes (ledger, bids, completions, lifetime points, the app-admin flag); and the client role's own view (anon refused on profiles, a member blind to another group, a non-member reading no day-view rows, a non-admin refused `forbidden` on an app-admin RPC) |
 

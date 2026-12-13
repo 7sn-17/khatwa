@@ -73,9 +73,10 @@ class AppConstants {
   /// 2026-12-13): short enough to read off a screen and type on a phone.
   static const int inviteCodeLength = 4;
 
-  /// A personal invitation code is six characters, from an alphabet with no
-  /// confusables, so it can be read aloud (owner, 2026-12-13).
-  static const int referralCodeLength = 6;
+  /// A personal invitation code is **four** characters from an alphabet with no
+  /// confusables, so it can be read aloud — the same shape as a group's code
+  /// (owner, 2026-12-13).
+  static const int referralCodeLength = 4;
 
   /// What one successful invitation pays each side. The server owns the number
   /// (`referral_points()`); this is the app's display copy of it.

@@ -707,6 +707,8 @@
   "redeemInviteAction": "Activate",
   "redeemInviteBusy": "Activating…",
   "referralAlreadyRedeemed": "You have already activated an invite code.",
+  "redeemInviteShowMine": "No code to enter? Show your own and share it",
+  "redeemInviteEnterCode": "Enter a friend's code",
   "referralInviteFriends": "Invite friends",
   "referralInviteSub": "Share your code — you and your friend each get {points} points",
   "@referralInviteSub": {
@@ -748,7 +750,7 @@
   },
   "referralPromptConfirm": "Confirm",
   "referralPromptSkip": "Skip",
-  "referralCodeFieldHint": "Enter the 6-character invitation code",
+  "referralCodeFieldHint": "Enter the 4-character invitation code",
   "referralSuccessTitle": "Invitation applied!",
   "referralSuccessBody": "We added {points} points for you, and the same for your friend.",
   "@referralSuccessBody": {
@@ -1009,7 +1011,7 @@
   "appUpdatesSub": "اضغط للتحقق من أحدث إصدار",
   "updateNewBadge": "جديد",
   "aboutSub": "عن خطوة والتواصل مع المطوّر",
-  "shareAppSub": "ادعُ رفقتك إلى خطوة",
+  "shareAppSub": "ادعُ رفقتك إلى خطوة — أعطهم كود دعوتك لتكسب نقاطاً",
   "accountSection": "الحساب",
   "deleteAccountSub": "حذف حسابك وكل بياناتك نهائيًا",
   "pagesReadLabel": "صفحة قرأتها",
