@@ -147,8 +147,10 @@ after changing models or `@riverpod` providers. CI =
   present**: a missing entry means the release has no build for that
   architecture, and only a legacy single-APK catalog (no map at all) may fall
   back to `apkUrl` for a 64-bit device. That is what makes a **dual-track
-  release** possible — patch the 64-bit build in place, then `gh workflow run
-  ci.yml -f platforms=arm32-only` to publish the 32-bit APK under a new version:
+  release** possible — patch the 64-bit build in place, then bump `version` on a
+  short-lived branch and dispatch `gh workflow run ci.yml --ref <branch> -f
+  platforms=arm32-only` to publish the 32-bit APK alone (the branch push starts
+  no run; merging it to `main` afterwards steps aside as a hotfix):
   the 64-bit phone finds no arm64 entry and stays put, the 32-bit one updates,
   and a pre-1.0.2 client still installs the arm64 build `apkUrl` names. A
   `flutter_patcher` host is

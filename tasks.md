@@ -2472,7 +2472,10 @@ Deployed: migration `notification_delivery_and_bid_push`, `send-notifications`
 - [x] **Dual-track release** (owner, 2026-12-13): 1.0.2+4 is hot-fixed in place
   on arm64 by an OTA patch, while the 32-bit build — which cannot be patched —
   gets a full APK as 1.0.3. `ci.yml` gained a `platforms: arm32-only` dispatch
-  input: that run skips the arm64 build and the OTA health steps, publishes
+  input, used from a short-lived branch (`gh workflow run ci.yml --ref <branch>
+  -f platforms=arm32-only`; a branch push starts no run, and merging it to `main`
+  afterwards steps aside as a hotfix). That run skips the arm64 build and the OTA
+  health steps, publishes
   `Khatwa-armeabi-v7a.apk`, and writes a catalog whose `apkUrls` carries **only**
   `armeabi-v7a`. `UpdateManifest.apkFor` now treats a present `apkUrls` map as
   authoritative (a missing entry means "no build for this architecture", and only

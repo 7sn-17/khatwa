@@ -47,10 +47,16 @@ gh workflow run ci.yml --repo 7sn-17/khatwa
 ```
 
 A **dual-track release** (owner, 2026-12-13) patches the 64-bit build in place
-and ships a full APK for the 32-bit one. The patch comes first, then:
+and ships a full APK for the 32-bit one. The patch comes first; then the 32-bit
+track goes out from a short-lived branch, because a `main` push cannot carry the
+platform selector and would publish both APKs:
 
 ```bash
-gh workflow run ci.yml -f platforms=arm32-only
+git checkout -b release/1.0.3          # bump `version` in pubspec.yaml, commit
+git push -u origin release/1.0.3       # a branch push starts no run
+gh workflow run ci.yml --ref release/1.0.3 -f platforms=arm32-only
+# then merge the branch into main: that push finds the versionCode published
+# and steps aside, so nothing builds twice
 ```
 
 That run publishes **only** `Khatwa-armeabi-v7a.apk` under the new version, and

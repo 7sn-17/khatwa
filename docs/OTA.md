@@ -295,8 +295,23 @@ The 64-bit track:
 
 The 32-bit track:
 
-3. bump `version` (a new `versionCode`), push, and run **CI** with
-   `platforms: arm32-only` (`gh workflow run ci.yml -f platforms=arm32-only`).
+3. bump `version` (a new `versionCode`) on a short-lived branch and push **that
+   branch** — a branch push starts no run, so nothing has published yet;
+4. dispatch CI on it:
+
+   ```bash
+   gh workflow run ci.yml --ref <branch> -f platforms=arm32-only
+   ```
+
+   A manual run always releases (that is what `detect` says for a non-`main`
+   ref), and the flag is what keeps the arm64 build — and the OTA baseline and
+   health steps — out of it;
+5. merge the branch into `main`. That push finds its `versionCode` already
+   published and **steps aside** (the hotfix rule), so nothing builds twice.
+
+Why a branch and not a push straight to `main`: a `main` push cannot carry the
+`platforms` input, so it would publish both APKs — exactly what the patch made
+unnecessary for 64-bit.
 
 That run skips the arm64 build and the OTA baseline/health steps (it publishes
 no host), signs and releases the 32-bit APK, and writes a catalog whose
