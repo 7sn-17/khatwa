@@ -90,11 +90,14 @@ begin
   select * into created from public.create_group('مج-وحيد', 1); gLone := created.id;
   perform public.delete_my_account();
   insert into t_check (name, ok, detail)
-  values ('1.1 deleting an account hands the group to the oldest member',
+  -- The roles model (Stage D) makes the successor the *owner*:
+  -- `groups.admin_id` is kept equal to the owner row by the `groups_owner_sync`
+  -- trigger, so writing it promotes that member. See stage_d_group_roles.sql.
+  values ('1.1 deleting an owner hands the group to the oldest member',
           exists (select 1 from public.groups where id = gA and admin_id = ub)
           and exists (select 1 from public.group_members
-                      where group_id = gA and user_id = ub and role = 'admin'),
-          'admin = oldest member');
+                      where group_id = gA and user_id = ub and role = 'owner'),
+          'owner = oldest member');
   insert into t_check (name, ok, detail)
   values ('1.1 deleting an account removes a lone group',
           not exists (select 1 from public.groups where id = gLone),
@@ -153,12 +156,15 @@ begin
                      json_build_object('sub', ub)::text, true);
   perform public.transfer_admin(gB, uc);
   insert into t_check (name, ok, detail)
-  values ('1.2 the admin can hand the group over',
+  -- `transfer_admin` is the old name for handing the group over; it requires
+  -- the owner now, and the taker becomes the owner (the old owner keeps an
+  -- admin seat) — the roles model, not the single-admin one this predates.
+  values ('1.2 the owner can hand the group over (the taker becomes the owner)',
           exists (select 1 from public.groups where id = gB and admin_id = uc)
           and exists (select 1 from public.group_members
-                      where group_id = gB and user_id = uc and role = 'admin')
+                      where group_id = gB and user_id = uc and role = 'owner')
           and exists (select 1 from public.group_members
-                      where group_id = gB and user_id = ub and role = 'member'),
+                      where group_id = gB and user_id = ub and role = 'admin'),
           'handed over');
 
   perform set_config('request.jwt.claims',
