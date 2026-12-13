@@ -120,8 +120,8 @@ begin
   select coalesce(sum(pages_points),0) into pts from public.points_ledger
   where group_id = g and user_id = ub and day = d and source = 'daily';
   insert into t_check (name, ok, detail) values
-    ('a counted bid is scored with its pages (least(5,10) + least(3,10) = 8)',
-     pts = 8, 'pages_points=' || pts || ' (wird 5 + bid 3, capped)');
+    ('a counted bid is scored with its pages (least(5,10) + 3 = 8)',
+     pts = 8, 'pages_points=' || pts || ' (wird capped 10, bid 3 paid in full)');
 
   select personal_page_pointer into ptr
   from public.group_members where group_id = g and user_id = ub;

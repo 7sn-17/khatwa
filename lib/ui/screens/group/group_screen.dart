@@ -555,7 +555,8 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
         icon: LucideIcons.gavel,
         iconBackground: KhatwaColors.gold,
         title: l10n.fxFinishBidTitle,
-        sub: l10n.fxFinishBidSub(widget.group.name, pending, pending * 10),
+        // A mazayada page is a point, uncapped (see the Today screen's own FX).
+        sub: l10n.fxFinishBidSub(widget.group.name, pending, pending),
       ),
     );
   }

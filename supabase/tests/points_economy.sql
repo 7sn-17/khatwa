@@ -9,7 +9,8 @@
 --
 -- What it proves, one line at a time:
 --   * a 20-page wird is capped at 10 page points;
---   * a 15-page bid is capped at 10 too, and is paid **once** (no flat bonus);
+--   * a 15-page bid is paid 1 a page with **no cap** (owner, 2026-12-13) and is
+--     paid **once** (no flat bonus); the wird's own part keeps its cap of 10;
 --   * the early bonus and the finish order come from the **wird**, so a bid
 --     finished at 15:00 neither steals a place nor costs one;
 --   * a pure catch-up day still earns the 10 of showing up, and no page point;
@@ -223,8 +224,8 @@ begin
     from public.points_ledger
     where group_id = g and user_id = ua and day = today and source = 'daily';
   insert into t_check (name, ok, detail)
-  values ('1.1 A: 10 + (20→10) + (15→10) + 5 + 3 = 38; the bid''s 15:00 time did not cost the early bonus',
-          x = 38 and y = 35 and z = 20 and w = 8 and p1 = 1,
+  values ('1.1 A: 10 + (20→10) + 15 + 5 + 3 = 43; the bid''s 15:00 time did not cost the early bonus',
+          x = 43 and y = 35 and z = 25 and w = 8 and p1 = 1,
           format('total=%s pages=%s pages_pts=%s speed=%s rank=%s',
                  x, y, z, w, p1));
 
@@ -262,7 +263,7 @@ begin
     from public.points_ledger where group_id = g and day = today
       and source = 'daily';
   insert into t_check (name, ok, detail)
-  values ('1.5 the six days total 38+27+29+10+20+20 = 144', x = 144,
+  values ('1.5 the six days total 43+27+29+10+20+20 = 149', x = 149,
           'sum=' || x);
 
   -- ===== 2. Every row adds up =========================================
@@ -283,7 +284,7 @@ begin
     from public.global_points_days
     where user_id in (ua, ub, uc, ud, ue, uf) and day = today;
   insert into t_check (name, ok, detail)
-  values ('3.1 the recompute is idempotent (144 again)', y = 144 and z = 144,
+  values ('3.1 the recompute is idempotent (149 again)', y = 149 and z = 149,
           format('ledger=%s global=%s', y, z));
 
   -- ===== 4. The freeze costs 100 ======================================
@@ -303,7 +304,7 @@ begin
   end;
   execute 'reset role';
   insert into t_check (name, ok, detail)
-  values ('4.2 38 points cannot buy a 100-point freeze',
+  values ('4.2 43 points cannot buy a 100-point freeze',
           fr.price = 100 and fr.can_buy = false and raised = 'not_enough_points',
           format('price=%s can_buy=%s error=%s',
                  fr.price, fr.can_buy, coalesce(raised, 'none')));

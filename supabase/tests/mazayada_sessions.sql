@@ -378,9 +378,11 @@ begin
   select bid_pages, pages_read, pages_points, total_points into x, y, z, w
     from public.leaderboard_days
     where group_id = g and user_id = uc and day = today;
+  -- …and every page of them is paid: the mazayada has no daily cap (owner,
+  -- 2026-12-13), so twelve pages are twelve points, not ten.
   insert into t_check (name, ok, detail)
-  values ('5.2 two sessions of six pages pay the cap once (10 + 12 + 5 + 1 = 28)',
-          x = 12 and y = 14 and z = 12 and w = 28,
+  values ('5.2 two sessions of six pages pay every page (10 + 14 + 5 + 1 = 30)',
+          x = 12 and y = 14 and z = 14 and w = 30,
           format('bid=%s pages=%s pts=%s total=%s', x, y, z, w));
 
   perform set_config('request.jwt.claims',

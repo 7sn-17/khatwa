@@ -385,7 +385,10 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
     setState(() => _finishingBid = false);
     _showFinishFx(
       title: l10n.fxFinishBidTitle,
-      detail: l10n.fxFinishBidSub(group.name, pending, pending * 10),
+      // A mazayada page is worth a point, and every page counts (2026-12-13):
+      // the confirmed pages are the points, with no 10-per-page figure behind
+      // them (that was the old economy's page reward, not this one's).
+      detail: l10n.fxFinishBidSub(group.name, pending, pending),
       gold: true,
     );
   }
