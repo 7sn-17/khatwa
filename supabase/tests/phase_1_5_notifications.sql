@@ -490,7 +490,7 @@ begin
                 'promote_admin', 'demote_admin', 'transfer_ownership',
                 -- Stage D.2/D.4 (the app-admin dashboard) and the suggestions board
                 'admin_stats_get', 'admin_groups_list', 'admin_group_members',
-                'admin_users_list', 'admin_delete_group',
+                'admin_users_list', 'admin_warn_user', 'admin_delete_group',
                 'admin_set_group_limit', 'admin_ban_phone_ip',
                 'admin_unban_phone_ip', 'admin_broadcast',
                 'admin_delete_account', 'admin_delete_suggestion',
