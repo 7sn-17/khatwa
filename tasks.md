@@ -2572,15 +2572,27 @@ Owner's second pass over the invitation work, in the same session.
   it. Emerald is the emphasis — medallion, link, primary button — never the
   ground. The field, the code pane, the secondary button and the error line all
   read `dark*`/`light*` pairs, so the two windows are correct in both modes.
-- [x] **The OTA channel is visible, and 1.0.4 carries the engine fix** (owner's
-  report: a patch never arrived and nothing said why). `PatchState` had carried
-  every diagnostic field under a comment pointing at *Profile → OTA status*, but
-  the surface was never built — so a check that found nothing, or that was
-  skipped because a newer release existed, was indistinguishable from a broken
-  channel. `OtaStatusRow` (Settings → التطبيق) now states the outcome in one
-  sentence and forces a check on a tap; `otaStatusLine` is pure and tested
-  (`test/features/updates/ota_status_test.dart`), including «مُطبَّق على هذا
-  التشغيل» — the only way a phone can say a patch landed, since the version name
-  deliberately does not move. The engine bucket fix now ships with 1.0.4 (both
-  APKs), which also means patches for the 1.0.3+7 host are refused from here on
+- [x] **One update row, and 1.0.4 carries the engine fix** (owner, 2026-12-13). A
+  «التحديثات السريعة» status row was built to explain a patch that seemed never
+  to arrive, then **rejected by the owner in the same session**: it read like a
+  technical dashboard and cluttered Settings. It is gone — widget, strings, test
+  — and `test/ui/no_ota_status_row_test.dart` fails the build if it comes back.
+  The single «تحديثات التطبيق» row now runs both channels through
+  `checkEverything` (full release first, it wins; then the fast update), tested
+  by `test/features/updates/check_everything_test.dart`; the member sees exactly
+  what they saw before — the release dialog, the top progress strip, and «ما
+  الجديد» after the restart. `PatchState` keeps its diagnostics for the code, and
+  none of them are displayed. The engine bucket fix ships with 1.0.4 (both APKs),
+  which also means patches for the 1.0.3+7 host are refused from here on
   (`PATCH_NATIVE_CHANGE`) — 1.0.4 records its own baseline instead.
+- [x] **«رأيك مسموع»: a like now lands on an implemented suggestion too**
+  (owner's report, 2026-12-13). The server always allowed it (its only condition
+  is "not deleted"), and the card drew the pill — but `SuggestionsNotifier.like`
+  searched only the **active** list and returned early otherwise, so every tap in
+  «تم تنفيذها» did nothing at all: no heart, no count, no request. It now finds
+  the card in whichever list it lives in, updates that list optimistically,
+  applies the server's own row (the count it returns) and reverts exactly on a
+  refusal. The done list is never re-ordered — a position in like order means
+  nothing once a suggestion ships. Proven by a new case in
+  `test/logic/suggestions_board_test.dart` (optimistic count, the server's row,
+  one call, the active list untouched).

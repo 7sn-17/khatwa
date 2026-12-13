@@ -117,6 +117,49 @@ void main() {
     expect(settled.single.likedByMe, isTrue);
   });
 
+  // The reported bug (owner, 2026-12-13): the like handler searched only the
+  // active list and returned early otherwise, so a tap on an implemented card
+  // did nothing at all — no heart, no count, and no request.
+  test('an implemented suggestion takes a like, and its count moves', () async {
+    when(
+      () => repository.fetchDone(
+        limit: any(named: 'limit'),
+        offset: any(named: 'offset'),
+      ),
+    ).thenAnswer(
+      (_) async => <Suggestion>[
+        _suggestion('done', likes: 5, status: SuggestionStatus.done),
+      ],
+    );
+    when(() => repository.toggleLike('done')).thenAnswer(
+      (_) async => _suggestion(
+        'done',
+        likes: 6,
+        liked: true,
+        status: SuggestionStatus.done,
+      ),
+    );
+
+    final container = makeContainer();
+    final notifier = container.read(suggestionsBoardProvider.notifier);
+    await notifier.future;
+    final card = container.read(suggestionsBoardProvider).value!.done.single;
+
+    final pending = notifier.like(card);
+    // Before the server answers: the tap is never dropped.
+    final optimistic = container.read(suggestionsBoardProvider).value!.done;
+    expect(optimistic.single.likesCount, 6);
+    expect(optimistic.single.likedByMe, isTrue);
+
+    await pending;
+    final settled = container.read(suggestionsBoardProvider).value!.done;
+    expect(settled.single.likesCount, 6);
+    expect(settled.single.likedByMe, isTrue);
+    verify(() => repository.toggleLike('done')).called(1);
+    // «تم تنفيذها» keeps its own order, and the active list is untouched.
+    expect(container.read(suggestionsBoardProvider).value!.active, isEmpty);
+  });
+
   test('a refused like puts the card back exactly and rethrows', () async {
     stubActive(<Suggestion>[_suggestion('a', likes: 2)]);
     when(() => repository.toggleLike('a'))

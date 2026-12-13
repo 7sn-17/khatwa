@@ -215,45 +215,66 @@ class SuggestionsBoard extends _$SuggestionsBoard {
   /// own row replaces them a moment later, and a refusal puts the card back
   /// exactly as it was. The re-sort is **not** done here — the screen waits
   /// ~520 ms first, so the card does not jump out from under the finger.
+  ///
+  /// A like belongs to **any** suggestion the member can see, «تم تنفيذها»
+  /// included: the server allows it (its only condition is "not deleted"), the
+  /// card draws the pill there too, so this must not silently drop the tap. It
+  /// used to search only [SuggestionsState.active] and return early otherwise —
+  /// which made every implemented card's like do nothing at all (owner's
+  /// report, 2026-12-13). The card is updated in whichever list it lives in,
+  /// and the done list is never re-ordered: a position in like order means
+  /// nothing once a suggestion ships.
   Future<void> like(Suggestion target) async {
     final current = state.value;
     if (current == null) return;
-    final index = current.active.indexWhere((s) => s.id == target.id);
-    if (index < 0) return;
-    final before = current.active[index];
+    final inDone = current.done.any((s) => s.id == target.id);
+    final list = inDone ? current.done : current.active;
+    final at = list.indexWhere((s) => s.id == target.id);
+    // Not loaded at all (a stale tap after a refresh): nothing to do.
+    if (at < 0) return;
+    final before = list[at];
+
     final next = before.likedByMe
         ? (before.likesCount > 0 ? before.likesCount - 1 : 0)
         : before.likesCount + 1;
+    final flipped = before.copyWith(
+      likedByMe: !before.likedByMe,
+      likesCount: next,
+    );
     state = AsyncValue<SuggestionsState>.data(
-      current.copyWith(
-        active: _replace(
-          current.active,
-          index,
-          before.copyWith(likedByMe: !before.likedByMe, likesCount: next),
-        ),
-      ),
+      _place(current, before.id, flipped, inDone: inDone),
     );
     try {
       final settled = await ref
           .read(suggestionsRepositoryProvider)
           .toggleLike(before.id);
       final now = state.value ?? current;
-      final at = now.active.indexWhere((s) => s.id == settled.id);
-      if (at >= 0) {
-        state = AsyncValue<SuggestionsState>.data(
-          now.copyWith(active: _replace(now.active, at, settled)),
-        );
-      }
+      state = AsyncValue<SuggestionsState>.data(
+        _place(now, settled.id, settled, inDone: inDone),
+      );
     } on Object {
       final now = state.value ?? current;
-      final at = now.active.indexWhere((s) => s.id == before.id);
-      if (at >= 0) {
-        state = AsyncValue<SuggestionsState>.data(
-          now.copyWith(active: _replace(now.active, at, before)),
-        );
-      }
+      state = AsyncValue<SuggestionsState>.data(
+        _place(now, before.id, before, inDone: inDone),
+      );
       rethrow;
     }
+  }
+
+  /// The snapshot with one card replaced, in the list it belongs to.
+  static SuggestionsState _place(
+    SuggestionsState snapshot,
+    String id,
+    Suggestion card, {
+    required bool inDone,
+  }) {
+    final list = inDone ? snapshot.done : snapshot.active;
+    final at = list.indexWhere((s) => s.id == id);
+    if (at < 0) return snapshot;
+    final replaced = _replace(list, at, card);
+    return inDone
+        ? snapshot.copyWith(done: replaced)
+        : snapshot.copyWith(active: replaced);
   }
 
   /// Re-orders the loaded active list by likes after a like settles, keeping

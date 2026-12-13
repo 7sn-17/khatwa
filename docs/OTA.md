@@ -311,27 +311,30 @@ carries the 32-bit build.
 > `PATCH_NATIVE_CHANGE`. That is expected — the earlier host keeps the patch it
 > already has, and 1.0.4 records a fresh baseline for everything after it.
 
-### Seeing the OTA channel (and proving a patch landed)
+### One update row, and it is silent (owner, 2026-12-13)
 
-`PatchState` carried every fact from the start (`supported`, `result`,
-`checkedAt`, `acceptedSeq`, `runningSeq`, `phase`) under a comment that said
-*Profile → OTA status* — but **no such surface existed**, so a check that found
-nothing, or that was skipped because a newer full release was available, left no
-trace: "the patch never arrived" and "the patch was correctly declined" looked
-identical. `OtaStatusRow` (Settings → التطبيق, right under «تحديثات التطبيق») is
-that surface, and tapping it forces a check.
+There is **one** control — Settings → «تحديثات التطبيق» — and it checks both
+channels: the full release first (it wins), then the fast update. What the member
+sees is the same as before: the release dialog for a full build, the top progress
+strip while a patch downloads, and «ما الجديد» after the restart.
 
-A patch does **not** change the version name — that is the whole point of it — so
-the row is how a phone says which one it is:
+A status row for the OTA channel was tried on 2026-12-13 and **rejected**: it read
+like a technical dashboard and cluttered Settings. So `PatchState` keeps its
+diagnostics for the *code* (they are what a developer reads), and the app shows
+none of them. Two consequences worth knowing:
 
-| Row | Means |
-|---|---|
-| «التحديث السريع مُطبَّق على هذا التشغيل» | the running session booted a patch (`runningSeq`) |
-| «جاهز — أعد تشغيل التطبيق ليُطبَّق» | downloaded and installed, waiting for a restart |
-| «لا تحديث سريع الآن» | it looked and found nothing for this build |
-| «النسخة الحالية لا تقبل التحديثات السريعة» | not a host (32-bit, or the engine said no) |
-| «جارٍ التحقق…» / «جارٍ تنزيل…» / «جارٍ التثبيت…» | in flight |
-| «تعذّر التحقق الآن — اضغط للمحاولة» | the mirrors did not answer |
+* a patch landing is proven by **behaviour**, not by a version number (a patch
+  deliberately does not move it) — see the checklist below;
+* "nothing happened" can mean "the check was skipped because a newer full release
+  existed" (`PatchController` steps aside for a full release by design). That is
+  the intended behaviour, not a fault.
+
+To confirm a patch on a device without any dashboard:
+
+1. tap «تحديثات التطبيق» (the strip answers if a download starts);
+2. restart the app — «ما الجديد» appears once, quoting the patch's own notes;
+3. observe the change itself (for `7-arm64-v8a.fptc`: a four-character invite
+   code, «اعرض كودك وشاركه», and «أنهى ٥:٤٥ مساءً» in the roster).
 
 ### Dual-track releases
 

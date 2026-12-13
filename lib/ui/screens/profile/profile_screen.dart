@@ -8,6 +8,7 @@ import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/features/mushaf/application/mushaf_providers.dart';
 import 'package:khatwa/features/mushaf/data/mushaf_metadata.dart';
 import 'package:khatwa/features/mushaf/data/reading_direction.dart';
+import 'package:khatwa/features/updates/application/check_everything.dart';
 import 'package:khatwa/features/updates/application/installed_app.dart';
 import 'package:khatwa/features/updates/application/patch_controller.dart';
 import 'package:khatwa/features/updates/application/update_controller.dart';
@@ -34,7 +35,6 @@ import 'package:khatwa/ui/widgets/image_cropper.dart';
 import 'package:khatwa/ui/widgets/invite_gift_button.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
-import 'package:khatwa/ui/widgets/ota_status_row.dart';
 import 'package:khatwa/ui/widgets/profile_stats_section.dart';
 import 'package:khatwa/ui/widgets/redeem_invite_dialog.dart';
 import 'package:khatwa/ui/widgets/referral_share.dart';
@@ -340,12 +340,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       spinIcon: checkingUpdate,
                       onTap: checkingUpdate ? null : _checkForUpdates,
                     ),
-                    // The second update channel, said out loud (owner's
-                    // report, 2026-12-13): a full release and a fast update are
-                    // two different things, and until now only the release had
-                    // a row — so a patch that was applied, declined or skipped
-                    // left no trace anywhere in the app.
-                    const OtaStatusRow(),
                     _SettingsRow(
                       icon: LucideIcons.info,
                       tile: _TileTone.plain,
@@ -419,10 +413,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   /// steps aside by itself), otherwise a patch is downloaded and installed
   /// immediately, with its progress strip as the feedback.
   Future<void> _checkForUpdates() async {
-    await ref.read(updateControllerProvider.notifier).check(force: true);
-    if (!mounted) return;
-    if (ref.read(updateControllerProvider).hasUpdate) return;
-    unawaited(ref.read(patchControllerProvider.notifier).checkNow());
+    // One button, both channels, in the order that keeps them from doubling up
+    // on the member: the full release first (it wins), then the fast update.
+    // Nothing technical is shown either way — the release channel states its
+    // own one sentence and the patch channel is silent (owner, 2026-12-13).
+    await checkEverything(
+      updates: ref.read(updateControllerProvider.notifier),
+      patches: ref.read(patchControllerProvider.notifier),
+    );
   }
 
   /// The header's gift: redeem a friend's code — or, once one has been
