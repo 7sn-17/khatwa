@@ -1848,7 +1848,6 @@ class _GlobalCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
     final ink = isDark ? KhatwaColors.darkInk : KhatwaColors.lightInk;

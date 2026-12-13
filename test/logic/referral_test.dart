@@ -116,7 +116,7 @@ void main() {
       expect(stats.hasRedeemed, isFalse);
     });
 
-    test('the redeemed flag is the server\'s, and it is read as a bool', () {
+    test("the redeemed flag is the server's, and it is read as a bool", () {
       final redeemed = ReferralStats.fromJson(<String, Object?>{
         'code': 'HASAN5',
         'has_redeemed': true,
