@@ -1279,9 +1279,9 @@ class _RankingSkeleton extends StatelessWidget {
               borderRadius: BorderRadius.circular(24),
               border: Border.all(color: line),
             ),
-            child: Row(
+            child: const Row(
               crossAxisAlignment: CrossAxisAlignment.end,
-              children: const <Widget>[
+              children: <Widget>[
                 Expanded(child: _PodSkeleton(avatar: 58, block: 68)),
                 SizedBox(width: 10),
                 Expanded(child: _PodSkeleton(avatar: 72, block: 96)),
@@ -1330,7 +1330,6 @@ class _PodSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(
     mainAxisSize: MainAxisSize.min,
-    crossAxisAlignment: CrossAxisAlignment.center,
     children: <Widget>[
       KhatwaSkeleton.circle(size: avatar),
       const SizedBox(height: 9),
