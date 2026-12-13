@@ -42,7 +42,7 @@
 | | |
 | --- | --- |
 | 🎯 **ما هو** | وردُ قرآنٍ يوميٌّ **جماعيّ** مع سلاسل ونقاط وترتيب |
-| 📱 **المنصّة** | أندرويد 7.0 فأحدث (arm64) |
+| 📱 **المنصّة** | أندرويد 7.0 فأحدث (arm64 وarmeabi-v7a) |
 | 🗣️ **اللغة** | العربية (جاهز للتعريب لاحقاً) |
 | 💸 **التكلفة** | مجاني — بلا إعلانات، بلا تتبّع، بلا مشتريات |
 | 🧱 **التقنيات** | Flutter · Supabase · Firebase (FCM) · ImageKit |
@@ -138,21 +138,27 @@ lib/
 <div align="center">
 
 <a href="https://github.com/7sn-17/khatwa/releases/latest">
-  <img alt="نزّل تطبيق v1.0.0" src="https://img.shields.io/badge/⬇%20نزّل-التطبيق%20·%20v1.0.0-0E5A4F?style=for-the-badge&logo=android&logoColor=white">
+  <img alt="نزّل تطبيق v1.0.2" src="https://img.shields.io/badge/⬇%20نزّل-التطبيق%20·%20v1.0.2-0E5A4F?style=for-the-badge&logo=android&logoColor=white">
 </a>
 
 <br/><br/>
 
-**أحدث إصدار:** [**v1.0.0**](https://github.com/7sn-17/khatwa/releases/latest) · `Khatwa.apk`
+**أحدث إصدار:** [**v1.0.2**](https://github.com/7sn-17/khatwa/releases/latest)
 
 </div>
 
-1. نزّل ملف `Khatwa.apk` من [أحدث إصدار](https://github.com/7sn-17/khatwa/releases/latest).
-2. حين يطلب أندرويد ذلك، اسمح بـ**«تثبيت تطبيقات مجهولة المصدر»** لمتصفّحك أو مدير الملفات.
-3. افتح الملف وثبّته.
+1. افتح [أحدث إصدار](https://github.com/7sn-17/khatwa/releases/latest).
+2. نزّل الملف المناسب لجهازك:
+   - **`Khatwa.apk`** — أجهزة 64-بت (arm64-v8a)، وهي الغالبة، وهي وحدها التي
+     تتلقّى الإصلاحات السريعة.
+   - **`Khatwa-armeabi-v7a.apk`** — الأجهزة الأقدم 32-بت (armeabi-v7a).
+3. حين يطلب أندرويد ذلك، اسمح بـ**«تثبيت تطبيقات مجهولة المصدر»** لمتصفّحك أو
+   مدير الملفات، ثم افتح الملف وثبّته.
 
-> **أندرويد 7.0 (API 24) فأحدث، وأجهزة arm64.** يبقى «خطوة» محدَّثاً: يتحقّق من
-> إصدار APK أحدث ومن الإصلاحات السريعة الموقّعة، ولا يثبّت شيئاً دون لمسةٍ منك.
+> **أندرويد 7.0 (API 24) فأحدث.** النسختان التطبيق نفسه؛ وجود نسخة 32-بت هو ما
+> يجعل التثبيت ممكناً على جهاز أقدم. ويبقى «خطوة» محدَّثاً: يتحقّق من إصدار APK
+> أحدث (المناسب لمعمارية جهازك) ومن الإصلاحات السريعة على نسخة 64-بت، ولا يثبّت
+> شيئاً دون لمسةٍ منك.
 
 ---
 
@@ -171,8 +177,9 @@ cd khatwa
 flutter pub get
 dart run build_runner build --delete-conflicting-outputs
 
-# ٣. بناء نسخة إصدار موقّعة (arm64)
+# ٣. بناء نسختَي إصدار موقّعتين (واحدة لكل معمارية)
 flutter build apk --release --split-per-abi --target-platform android-arm64
+flutter build apk --release --split-per-abi --target-platform android-arm
 ```
 
 للتشغيل أثناء التطوير استخدم `flutter run`، ولإعادة ما يفحصه CI محليّاً:
