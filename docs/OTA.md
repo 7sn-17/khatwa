@@ -295,16 +295,18 @@ carries the 32-bit build.
 > all: `tool/patch_android_release.py` inserts Flutter's own bucket
 > (`https://storage.googleapis.com/download.flutter.io`, which serves the same
 > `io.flutter:<abi>_release` coordinates as a pom + jar and is not rate-limited)
-> **first** in `settings.gradle.kts`'s `dependencyResolutionManagement`
-> repositories. Gradle asks repositories in the order they are declared, so the
+> **first** in whichever `repositories { }` block the template uses —
+> `allprojects` in `android/build.gradle.kts` for Flutter 3.50, or
+> `dependencyResolutionManagement` in `settings.gradle.kts` if a newer template
+> moves it there. Gradle asks repositories in the order they are declared, so the
 > engine comes from the bucket and everything else still resolves from
 > Google/Central; an artifact the bucket lacks simply falls through.
 >
-> It must be the **settings** file, not the projects: the template configures
-> `dependencyResolutionManagement` with `PREFER_SETTINGS`, and a repository added
-> to every project is rejected outright ("repository 'maven' was added by settings
-> file") — that is how the first attempt failed, with the 32-bit build dying
-> before it fetched anything.
+> Two traps, both hit on the way here: a Gradle **init script** cannot add this
+> (with `PREFER_SETTINGS`, a repository added from settings context is rejected —
+> "repository 'maven' was added by settings file"), and the settings file has no
+> `dependencyResolutionManagement` block in this template at all, so the project's
+> own `allprojects` block is where it belongs.
 >
 > Because this touches `android/`, it changed the host's identity: a patch built
 > against a host from **before** it (1.0.3+7) is now refused with
