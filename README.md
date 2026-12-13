@@ -78,11 +78,12 @@ the single source of truth for groups, assignments and rankings.
 | | Feature | What it does |
 | --- | --- | --- |
 | 📖 | **Quran reader (page images)** | The full 604-page mushaf as printed page images. Downloaded once and kept forever, so it reads fully offline. Browse by surah, juz or thumbnail, pick your own reading direction, and use night mode that inverts the page without touching the cache. |
-| 👥 | **Group wirds** | Create a group or join one with a 6-digit code. Khatwa splits the daily pages for the group and tells each member exactly what to read today. |
+| 👥 | **Group wirds** | Create a group or join one with a four-character code. Khatwa splits the daily pages for the group and tells each member exactly what to read today. |
 | ✅ | **Finish, undo, offline** | “I finished my wird” is idempotent and can be undone before midnight. If the network is down, the finish is queued and synced later with its real time. |
 | 🔥 | **Streaks** | A personal streak that breaks on any missed day, and a group streak that *freezes* (not breaks) on a single miss. |
-| 🏆 | **Points & leaderboard** | 10 points a page, a bonus for finishing before noon, and 50 for a completed bid — ranked daily, by period and all-time from precomputed tables. |
-| ⏩ | **Bids (reading ahead)** | Ahead of your wird? Take tomorrow’s pages today and keep going. A bid moves only the bidder, never anyone else’s portion. |
+| 🏆 | **Points & leaderboard** | 10 for showing up, a point a page for the wird (capped at 20) and every mazayada page uncapped, +5 before noon and 3/2/1 for the day's first three — ranked on five boards (points, khatmahs, activity, streak, invitations) from precomputed tables. |
+| ⏩ | **Bids (reading ahead)** | Take pages past today's portion, from your own pointer: raise, lower or cancel it all day, and it moves only the bidder, never anyone else's share. |
+| 🎁 | **Invitations** | Every account carries its own six-character code. A friend who enters it earns you both 5 points, and the invitations board ranks the friends who joined *and* finished their first wird. |
 | 🔔 | **Notifications** | The morning wird, encouragement nudges, group announcements and achievement milestones — each with its own switch. |
 | ⚡ | **Realtime** | Finishes and nudge states appear for the rest of the group instantly, over one Supabase Realtime channel per group that is torn down when you leave the screen. |
 | 🕌 | **Khatmah rounds** | Run a full khatmah together, with a per-member share and a record of every completed round. |
