@@ -55,11 +55,14 @@ fetched once a group board is actually shown.
 1. **النقاط الكلية** — all-time points across every group (`global_totals`).
 2. **الختمات** — all-time finished khatmahs across every group
    (`global_totals.khatmahs`, moved by the archive trigger).
-3. **النشاط الدوري** — points in a period; the day/week/month sub-filter appears
-   **only** for this sort (`global_points_days`). The metric under a name reads
-   **«نشاط اليوم»** — the words, never a bare «N نقاط», which looked like the
-   member's lifetime total (owner, 2026-12-13). The number itself is on the
-   «ترتيبك» card.
+3. **النشاط الدوري** — points in a **rolling** window: today, the **last seven
+   days**, or the **last thirty** (owner, 2026-12-14). Deliberately not a calendar
+   week/month: `date_trunc('week')` restarts every Monday and `date_trunc('month')`
+   on the 1st, so on those mornings the board was empty until someone finished a
+   wird — which reads as broken, not as "a new week". The sub-filter's labels say
+   «آخر ٧ أيام» / «آخر ٣٠ يوماً» for the same reason, and the metric under a name
+   reads **«نشاط اليوم»** — the words, never a bare «N نقاط», which looked like the
+   member's lifetime total. The number itself is on the «ترتيبك» card.
 4. **السلسلة** — the member's best current personal streak across their groups
    (`global_totals.streak`).
 5. **الدعوات** — confirmed referrals (`global_totals.invitations`): the friends

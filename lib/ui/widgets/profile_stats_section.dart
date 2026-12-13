@@ -289,12 +289,22 @@ class ProfileStatsSkeleton extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 8),
+        // The statistics button that sits under the card: its label and its
+        // chevron, not an empty bar (owner's report, 2026-12-14).
         Container(
           height: 62,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
           decoration: BoxDecoration(
             color: t.card,
             borderRadius: BorderRadius.circular(18),
             border: Border.all(color: t.line),
+          ),
+          child: const Row(
+            children: <Widget>[
+              KhatwaSkeleton.line(width: 104, height: 12),
+              Spacer(),
+              KhatwaSkeleton.circle(size: 18),
+            ],
           ),
         ),
       ],

@@ -569,7 +569,7 @@
   "rankingHelpIntro": "خمسة ترتيبات، ولكلٍّ منها معناه. بدّل بينها من الشريط أعلى القائمة.",
   "rankingHelpTotalDetail": "مجموع نقاطك من كل يوم قرأت فيه، منذ أول يوم إلى اليوم.",
   "rankingHelpKhatmahsDetail": "عدد الختمات التي أتممتها من المصحف كاملاً.",
-  "rankingHelpPeriodicDetail": "نقاطك في اليوم أو الأسبوع أو الشهر، بحسب ما تختار من الشريط.",
+  "rankingHelpPeriodicDetail": "نقاط اليوم، أو آخر ٧ أيام، أو آخر ٣٠ يوماً — بحسب ما تختار من الشريط.",
   "rankingHelpStreakDetail": "أيام متتالية لم تفوّت فيها وردك.",
   "rankingHelpInvitesDetail": "من انضمّ بكودك وأتمّ أول ورد له، لا مجرد من سجّل.",
   "rankingHelpFootnote": "الترتيب بالنقاط، ثم بالصفحات، ثم بالأسبق إلى الإنهاء. ومن تساوت أرقامهم تساوت مراتبهم، فلا يسبق أحدٌ صاحبَه بحرف اسمه.",
@@ -584,8 +584,8 @@
   "redeemInviteAction": "تفعيل",
   "redeemInviteBusy": "جارٍ التفعيل…",
   "referralAlreadyRedeemed": "لقد قمت بتفعيل كود دعوة مسبقاً",
-  "redeemInviteShowMine": "ليس لديك كود؟ اعرض كودك وشاركه",
-  "redeemInviteEnterCode": "إدخال كود صديق",
+  "redeemInviteShowMine": "ليس معك كود؟ اعرض كودك وشاركه",
+  "redeemInviteEnterCode": "معك كود صديق؟ أدخِله هنا",
   "referralInviteFriends": "دعوة الأصدقاء",
   "referralInviteSub": "شارك كودك، وتكسبا أنت وصديقك {points} نقاط",
   "@referralInviteSub": {
@@ -627,7 +627,7 @@
   },
   "referralPromptConfirm": "تأكيد",
   "referralPromptSkip": "تخطي",
-  "referralCodeFieldHint": "أدخل كود الدعوة المكون من 4 خانات",
+  "referralCodeFieldHint": "كود صديقك — أربع خانات",
   "referralSuccessTitle": "تمّت الدعوة!",
   "referralSuccessBody": "أضفنا {points} نقاط إلى رصيدك، ومثلها لصديقك.",
   "@referralSuccessBody": {
@@ -810,8 +810,8 @@
   "myGroupsRanking": "ترتيب مجموعاتي",
   "rankPeriod": "الفترة",
   "rankPeriodHint": "اليوم وحده، أو الأسبوع، أو الشهر.",
-  "periodWeek": "الأسبوع",
-  "periodMonth": "الشهر",
+  "periodWeek": "آخر ٧ أيام",
+  "periodMonth": "آخر ٣٠ يوماً",
   "myRankLine": "ترتيبك: #{rank} من {total}",
   "@myRankLine": {
     "placeholders": {

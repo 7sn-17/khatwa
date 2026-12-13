@@ -692,7 +692,7 @@
   "rankingHelpIntro": "Five boards, each with its own meaning. Switch between them from the row at the top.",
   "rankingHelpTotalDetail": "Every point you have earned on the days you read, from your first day to today.",
   "rankingHelpKhatmahsDetail": "How many complete readings of the whole mushaf you have finished.",
-  "rankingHelpPeriodicDetail": "Your points for today, this week or this month — whichever you pick.",
+  "rankingHelpPeriodicDetail": "Your points for today, the last 7 days or the last 30 — whichever you pick.",
   "rankingHelpStreakDetail": "Consecutive days on which you did not miss your wird.",
   "rankingHelpInvitesDetail": "Friends who joined with your code and finished their first wird — not merely signed up.",
   "rankingHelpFootnote": "Points first, then pages, then the earlier finish. Equal numbers share the place, so no one is ranked above another by the letters of their name.",
@@ -707,8 +707,8 @@
   "redeemInviteAction": "Activate",
   "redeemInviteBusy": "Activating…",
   "referralAlreadyRedeemed": "You have already activated an invite code.",
-  "redeemInviteShowMine": "No code to enter? Show your own and share it",
-  "redeemInviteEnterCode": "Enter a friend's code",
+  "redeemInviteShowMine": "No code handy? Show your own and share it",
+  "redeemInviteEnterCode": "Have a friend.s code? Enter it here",
   "referralInviteFriends": "Invite friends",
   "referralInviteSub": "Share your code — you and your friend each get {points} points",
   "@referralInviteSub": {
@@ -750,7 +750,7 @@
   },
   "referralPromptConfirm": "Confirm",
   "referralPromptSkip": "Skip",
-  "referralCodeFieldHint": "Enter the 4-character invitation code",
+  "referralCodeFieldHint": "Your friend's code — four characters",
   "referralSuccessTitle": "Invitation applied!",
   "referralSuccessBody": "We added {points} points for you, and the same for your friend.",
   "@referralSuccessBody": {
@@ -933,8 +933,8 @@
   "myGroupsRanking": "ترتيب مجموعاتي",
   "rankPeriod": "الفترة",
   "rankPeriodHint": "اليوم وحده، أو الأسبوع، أو الشهر.",
-  "periodWeek": "الأسبوع",
-  "periodMonth": "الشهر",
+  "periodWeek": "Last 7 days",
+  "periodMonth": "Last 30 days",
   "myRankLine": "ترتيبك: #{rank} من {total}",
   "@myRankLine": {
     "placeholders": {

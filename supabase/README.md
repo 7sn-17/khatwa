@@ -1441,3 +1441,16 @@ paths, and remove everything they made.
 
 
 
+
+## The periodic boards roll (2026-12-14)
+
+`group_leaderboard`, `get_global_leaderboard` and `my_global_rank` used
+`date_trunc('week' | 'month', today)`, i.e. a **calendar** window. Every Monday
+morning (and on the 1st) the range collapsed to "today only", so the weekly board
+read as empty until somebody finished a wird — reported by the owner as "the
+weekly ranking shows nothing". The three functions now compute `today`, `today -
+6` and `today - 29`: today stays today, the week is the **last seven days**, the
+month the **last thirty**. `20261214000000_rolling_period_boards.sql` rewrites all
+three (the app-wide board and the caller's own rank must agree, or «ترتيبك»
+contradicts the list above it), and the client's labels say «آخر ٧ أيام» /
+«آخر ٣٠ يوماً».

@@ -332,10 +332,12 @@ class _RedeemInviteDialogState extends ConsumerState<RedeemInviteDialog> {
           decoration: InputDecoration(
             hintText: l10n.referralCodeFieldHint,
             hintStyle: TextStyle(
-              fontSize: 12.5,
+              fontSize: 13,
               letterSpacing: 0,
               fontWeight: FontWeight.w500,
-              color: _muted(context),
+              // Readable on the soft pane in both modes: the muted tone was a
+              // shade too close to it in dark (owner's report, 2026-12-14).
+              color: _ink(context).withValues(alpha: 0.62),
               fontFamily: AppTheme.fontFamily,
             ),
             counterText: '',
@@ -468,7 +470,14 @@ class _CodePane extends StatelessWidget {
   );
 }
 
-/// A quiet text action inside the modal — the two ways between its faces.
+/// A text action inside the modal — the two ways between its faces.
+///
+/// Underlined and in the theme's **primary** colour, on purpose: the first
+/// version used a fixed emerald that sat too close to the dark card (owner's
+/// report, 2026-12-14 — the two links read as disabled in dark mode, while they
+/// were fine in light). `colorScheme.primary` is the app's emerald pair, one
+/// per brightness, so its contrast is every other accent's, and
+/// the underline is what makes it look like something to press.
 class _Link extends StatelessWidget {
   const _Link({required this.label, this.onTap});
 
@@ -476,24 +485,34 @@ class _Link extends StatelessWidget {
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => TextButton(
-    onPressed: onTap,
-    style: TextButton.styleFrom(
-      // A minimum, never a fixed height: a wrapped label grows the control.
-      minimumSize: const Size.fromHeight(34),
-      padding: const EdgeInsets.symmetric(vertical: 6),
-    ),
-    child: Text(
-      label,
-      textAlign: TextAlign.center,
-      style: TextStyle(
-        fontSize: 12.5,
-        fontWeight: FontWeight.w700,
-        color: _accent(context),
-        fontFamily: AppTheme.fontFamily,
+  Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+    return TextButton(
+      onPressed: onTap,
+      style: TextButton.styleFrom(
+        // A minimum, never a fixed height: a wrapped label grows the control.
+        minimumSize: const Size.fromHeight(38),
+        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
+        foregroundColor: primary,
       ),
-    ),
-  );
+      child: Text(
+        label,
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w700,
+          color: onTap == null ? primary.withValues(alpha: 0.45) : primary,
+          decoration: TextDecoration.underline,
+          decorationColor: onTap == null
+              ? primary.withValues(alpha: 0.45)
+              : primary,
+          decorationThickness: 1.4,
+          height: 1.5,
+          fontFamily: AppTheme.fontFamily,
+        ),
+      ),
+    );
+  }
 }
 
 /// One refusal that is not the member's fault, with the way to try again.

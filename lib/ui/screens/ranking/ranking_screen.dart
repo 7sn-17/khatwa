@@ -1252,13 +1252,44 @@ class _RankingSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width - 32;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final line = isDark ? KhatwaColors.darkLine : KhatwaColors.lightLine;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
+        // The podium, drawn as the podium: the same card, the same three pods
+        // (second, first, third), each with its avatar, its two lines and its
+        // step block at the real height. A single 252px block stood in for all
+        // of that, which is what made the placeholder look like a grey slab
+        // (owner's report, 2026-12-14).
         Padding(
           padding: const EdgeInsets.only(top: 16, bottom: 12),
-          child: KhatwaSkeleton(width: width, height: 252, radius: 24),
+          child: Container(
+            height: 252,
+            padding: const EdgeInsets.fromLTRB(14, 34, 14, 0),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: <Color>[
+                  if (isDark) KhatwaColors.darkSoft else KhatwaColors.lightSoft,
+                  if (isDark) KhatwaColors.darkCard else Colors.white,
+                ],
+              ),
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: line),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: <Widget>[
+                const Expanded(child: _PodSkeleton(avatar: 58, block: 68)),
+                const SizedBox(width: 10),
+                const Expanded(child: _PodSkeleton(avatar: 72, block: 96)),
+                const SizedBox(width: 10),
+                const Expanded(child: _PodSkeleton(avatar: 58, block: 50)),
+              ],
+            ),
+          ),
         ),
         for (int i = 0; i < 6; i++)
           const Padding(
@@ -1285,6 +1316,31 @@ class _RankingSkeleton extends StatelessWidget {
       ],
     );
   }
+}
+
+/// One podium step in the placeholder: the avatar, the member's two lines, and
+/// the numbered block — at [_Pod]'s own heights, so the real board lands in the
+/// same frame.
+class _PodSkeleton extends StatelessWidget {
+  const _PodSkeleton({required this.avatar, required this.block});
+
+  final double avatar;
+  final double block;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.center,
+    children: <Widget>[
+      KhatwaSkeleton.circle(size: avatar),
+      const SizedBox(height: 9),
+      const KhatwaSkeleton.line(width: 58, height: 12),
+      const SizedBox(height: 5),
+      const KhatwaSkeleton.line(width: 36, height: 10),
+      const SizedBox(height: 12),
+      KhatwaSkeleton(width: double.infinity, height: block, radius: 15),
+    ],
+  );
 }
 
 /// One member's read-only profile: the numbers the board already showed, plus

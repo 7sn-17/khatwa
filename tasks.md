@@ -2613,3 +2613,29 @@ Owner's second pass over the invitation work, in the same session.
   exact sentence to copy), and 1.0.4 is the first release written that way. A
   patch card stays short on purpose: it is a card after a restart, not a release
   page.
+- [x] **The periodic boards are rolling, not calendar** (owner's report,
+  2026-12-14: the weekly board showed nothing, and «لها مشاكل كثيرة»). It was
+  empty because `date_trunc('week')` restarts on **Monday** — today — so the
+  range was "today only", and nobody had finished a wird yet. The month would
+  have done the same on the 1st. All three windows now roll: today, the **last
+  7 days**, the **last 30** — so a board is never blank because a calendar
+  turned over. `20261214000000_rolling_period_boards.sql` rewrites
+  `group_leaderboard`, `get_global_leaderboard` and `my_global_rank` (the last
+  two must agree, or «ترتيبك» contradicts the list it sits under); the labels now
+  say «آخر ٧ أيام» / «آخر ٣٠ يوماً» and the help text matches. Applied live and
+  verified: day/week/month answered 0/0/6 before, and week now returns the same
+  members as the month.
+- [x] **The invitation links look pressable** (owner's report, 2026-12-14): the
+  two — «ليس معك كود؟ اعرض كودك وشاركه» and «معك كود صديق؟ أدخِله هنا» — are
+  underlined, take `colorScheme.primary` (the app's own emerald **pair**, so dark
+  mode is no longer a near-invisible mint on the dark card), and the field's hint
+  is drawn in ink at 62% instead of the muted tone.
+- [x] **Loading shapes look like what they promise.** The podium was one 252px
+  slab; it is now the podium — three pods with their avatars, two lines and step
+  blocks at the real heights — and the profile card's statistics button is its
+  label plus chevron instead of an empty bar.
+- [x] **Create Group: a wider look.** Twelve more icons (trophy, award, target,
+  trending, timer, pencil, bell, gift, list, hash, key, lock) and four more cover
+  colours, **appended** because a stored cover is an index; the label→icons gap
+  that read as a stray space is 6px like the rest of the page. No migration: the
+  column only checks `length <= 40`.

@@ -26,36 +26,58 @@ class GroupLook {
     (Color(0xFFC0455E), Color(0xFF7E2438)),
     (Color(0xFF2E8B6E), Color(0xFF14532D)),
     (Color(0xFF475569), Color(0xFF1E293B)),
+    // Appended at the owner's request (2026-12-14) — never inserted: a stored
+    // cover is an index into this list.
+    (Color(0xFF0E7490), Color(0xFF155E75)),
+    (Color(0xFFBE185D), Color(0xFF831843)),
+    (Color(0xFF4D7C0F), Color(0xFF365314)),
+    (Color(0xFF4338CA), Color(0xFF312E81)),
   ];
 
   /// The icon vocabulary, in the approved design's order.
-  static const List<({String name, IconData icon})> icons =
-      <({String name, IconData icon})>[
-        (name: 'sunrise', icon: LucideIcons.sunrise),
-        (name: 'moon', icon: LucideIcons.moon),
-        (name: 'star', icon: LucideIcons.star),
-        (name: 'flame', icon: LucideIcons.flame),
-        (name: 'book-open', icon: LucideIcons.bookOpen),
-        (name: 'users-round', icon: LucideIcons.usersRound),
-        (name: 'house', icon: LucideIcons.house),
-        (name: 'shield', icon: LucideIcons.shield),
-        (name: 'crown', icon: LucideIcons.crown),
-        (name: 'footprints', icon: LucideIcons.footprints),
-        (name: 'bookmark', icon: LucideIcons.bookmark),
-        (name: 'sun', icon: LucideIcons.sun),
-        (name: 'globe', icon: LucideIcons.globe),
-        (name: 'heart', icon: LucideIcons.heart),
-        (name: 'leaf', icon: LucideIcons.leaf),
-        (name: 'sprout', icon: LucideIcons.sprout),
-        (name: 'waves', icon: LucideIcons.waves),
-        (name: 'mountain', icon: LucideIcons.mountain),
-        (name: 'feather', icon: LucideIcons.feather),
-        (name: 'gem', icon: LucideIcons.gem),
-        (name: 'compass', icon: LucideIcons.compass),
-        (name: 'sparkles', icon: LucideIcons.sparkles),
-        (name: 'flower', icon: LucideIcons.flower),
-        (name: 'bird', icon: LucideIcons.bird),
-      ];
+  static const List<({String name, IconData icon})>
+  icons = <({String name, IconData icon})>[
+    (name: 'sunrise', icon: LucideIcons.sunrise),
+    (name: 'moon', icon: LucideIcons.moon),
+    (name: 'star', icon: LucideIcons.star),
+    (name: 'flame', icon: LucideIcons.flame),
+    (name: 'book-open', icon: LucideIcons.bookOpen),
+    (name: 'users-round', icon: LucideIcons.usersRound),
+    (name: 'house', icon: LucideIcons.house),
+    (name: 'shield', icon: LucideIcons.shield),
+    (name: 'crown', icon: LucideIcons.crown),
+    (name: 'footprints', icon: LucideIcons.footprints),
+    (name: 'bookmark', icon: LucideIcons.bookmark),
+    (name: 'sun', icon: LucideIcons.sun),
+    (name: 'globe', icon: LucideIcons.globe),
+    (name: 'heart', icon: LucideIcons.heart),
+    (name: 'leaf', icon: LucideIcons.leaf),
+    (name: 'sprout', icon: LucideIcons.sprout),
+    (name: 'waves', icon: LucideIcons.waves),
+    (name: 'mountain', icon: LucideIcons.mountain),
+    (name: 'feather', icon: LucideIcons.feather),
+    (name: 'gem', icon: LucideIcons.gem),
+    (name: 'compass', icon: LucideIcons.compass),
+    (name: 'sparkles', icon: LucideIcons.sparkles),
+    (name: 'flower', icon: LucideIcons.flower),
+    (name: 'bird', icon: LucideIcons.bird),
+    // A wider vocabulary for the group's face (owner, 2026-12-14). Names are
+    // stored on `groups.icon_name`, whose only rule is `<= 40` characters, so
+    // adding entries needs no migration — and `iconFor` still falls back to
+    // the members glyph for anything it does not know.
+    (name: 'trophy', icon: LucideIcons.trophy),
+    (name: 'award', icon: LucideIcons.award),
+    (name: 'target', icon: LucideIcons.target),
+    (name: 'trending-up', icon: LucideIcons.trendingUp),
+    (name: 'timer', icon: LucideIcons.timer),
+    (name: 'pencil', icon: LucideIcons.pencil),
+    (name: 'bell', icon: LucideIcons.bell),
+    (name: 'gift', icon: LucideIcons.gift),
+    (name: 'list', icon: LucideIcons.list),
+    (name: 'hash', icon: LucideIcons.hash),
+    (name: 'key', icon: LucideIcons.key),
+    (name: 'lock', icon: LucideIcons.lock),
+  ];
 
   /// The default icon a group wears before the member picks one.
   static const String defaultIcon = 'sunrise';

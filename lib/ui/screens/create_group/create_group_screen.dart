@@ -795,7 +795,7 @@ class _IdentityCard extends StatelessWidget {
             pri: pri,
             ink: ink,
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 6),
           GridView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
@@ -881,7 +881,7 @@ class _IdentityCard extends StatelessWidget {
             pri: pri,
             ink: ink,
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 6),
           Wrap(
             spacing: 10,
             runSpacing: 10,
