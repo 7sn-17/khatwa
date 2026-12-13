@@ -7,8 +7,8 @@ import 'package:flutter_localizations/flutter_localizations.dart'
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
-import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/data/models/referral_stats.dart';
+import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/referral_provider.dart';
 import 'package:khatwa/ui/widgets/redeem_invite_dialog.dart';
 import 'package:material_ui/material_ui.dart';
@@ -198,7 +198,7 @@ void main() {
     expect(find.text(l10n.referralSuccessTitle), findsNothing);
   });
 
-  testWidgets('«اعرض كودك» turns the modal into the member\'s own code', (
+  testWidgets("«اعرض كودك» turns the modal into the member's own code", (
     tester,
   ) async {
     await tester.pumpWidget(app(theme: AppTheme.light));

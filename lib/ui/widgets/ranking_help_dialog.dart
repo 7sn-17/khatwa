@@ -1,5 +1,6 @@
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
+import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -14,7 +15,7 @@ import 'package:material_ui/material_ui.dart';
 Future<void> showRankingHelpDialog(BuildContext context) =>
     showKhatwaDialog<void>(
       context,
-      dismissLabel: AppLocalizations.of(context).close,
+      barrierLabel: AppLocalizations.of(context).close,
       builder: (_) => const RankingHelpDialog(),
     );
 
