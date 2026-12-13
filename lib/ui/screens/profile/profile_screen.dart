@@ -34,6 +34,7 @@ import 'package:khatwa/ui/widgets/image_cropper.dart';
 import 'package:khatwa/ui/widgets/invite_gift_button.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
+import 'package:khatwa/ui/widgets/ota_status_row.dart';
 import 'package:khatwa/ui/widgets/profile_stats_section.dart';
 import 'package:khatwa/ui/widgets/redeem_invite_dialog.dart';
 import 'package:khatwa/ui/widgets/referral_share.dart';
