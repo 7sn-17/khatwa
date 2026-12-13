@@ -349,6 +349,8 @@ each a real bug the app could reach:
   day's rows *after* it — so without the second pass a fresh `wird` row for a
   member who finished in between would sit `pending` and go out. The enqueue
   filter above is the first line of defence; the second prune is the belt.
+  Both passes also take their ten-day retention batch, which is what keeps the
+  window cheap to hold (*Notification retention*, below).
 
 One edge-function fix travels with it: `send-notifications` read a `attempts`
 that does not exist (the row field is `row.attempts`), so the retry branch could

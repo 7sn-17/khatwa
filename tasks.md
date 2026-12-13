@@ -2288,3 +2288,39 @@ Deployed: migration `notification_delivery_and_bid_push`, `send-notifications`
   the identities holding, `my_stats` answers the same numbers in one read, and a
   capped 25-page wird under a 30-page mazayada reads 20 + 30), with
   `stage_b1_my_stats.sql` still green (12/12).
+
+- [x] **Notification retention is ten days, pruned in bounded batches**
+  (owner, 2026-12-13). It was sixty days, deleted in one unbounded statement
+  behind a once-a-day marker. Now: `notification_retention_days()` is the one
+  place the number lives (ten), the delete takes at most `p_limit` rows a call,
+  oldest first, and it runs with every dispatch instead of once a day — so a
+  window that shrinks drains over the next few runs and an empty one is an index
+  probe. The boundary is unchanged (a row goes when its day is older than ten
+  days) and the stale `job_state` marker is gone. Proven live by
+  `supabase/tests/notification_retention.sql` (the value, the boundary, the
+  batching draining over calls, the stale/fresh pending behaviour, the grants).
+- [x] **The fake «db_bytes 9999.99%» alerts stopped** (owner's report,
+  2026-12-13). The number was never computed: the limit is 500 MB and the
+  database is 18 MB, and the phase 1.5 suite temporarily sets the limit to 1 byte
+  to exercise the threshold — `least(…, 9999.99)` then turned the honest 1.9
+  billion per cent into exactly what reached the phone, and the alert (addressed
+  to *every* app admin) had its cleanup scoped to the suite's fixture users, so
+  the real admin's copy survived and was pushed. Fixed: the suite takes back every
+  alert row it causes (its exception path too — one transaction, so nothing is
+  visible to the sender), the display cap is gone and the column can hold the
+  value (`numeric(14,2)`), the alert carries the **measurement** (the metric in
+  Arabic, the size in MB next to the limit — Edge Function v19), and it rings
+  **once per metric per day per admin**. `notify_after_insert` (the poke
+  trigger's function) lost its PUBLIC grant. Proven live:
+  `phase_1_5_notifications.sql` 36/36, and no alert row survives a full suite run.
+- [x] **Deleting your own account works when you belong to a group** (found while
+  verifying the alert, 2026-12-13). `group_events.actor_id` references
+  `profiles(id) on delete set null`, and the group log writes `member_left` from
+  the `group_members` AFTER DELETE trigger — during a profile delete the insert
+  ran after the profile row was gone in the same command, so the foreign key
+  aborted the whole transaction. `log_group_event` now drops an actor whose
+  profile no longer exists: the event stays, the member who left with their
+  account is not named. `batch_5_admin_delete_account.sql` 12/12,
+  `stage_b_group_log.sql` 13/13, and `phase_1_core_mvp.sql` 30/30 (whose two
+  remaining failures were pre-owner-role wordings: the successor of a deleted
+  owner, and the taker of a hand-over, are the **owner** now).
