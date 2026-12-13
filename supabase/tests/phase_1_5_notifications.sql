@@ -438,6 +438,9 @@ begin
             join pg_namespace n on n.oid = p.pronamespace
             where n.nspname = 'public'
               and has_function_privilege('anon', p.oid, 'EXECUTE')
+              -- One function is deliberately readable without a session: the
+              -- freeze price, a pure constant the client shows (20261212290000).
+              and p.proname <> 'freeze_price'
           ) and not exists (
             select 1
             from pg_proc p
