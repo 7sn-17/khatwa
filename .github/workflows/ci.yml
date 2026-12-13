@@ -345,6 +345,11 @@ jobs:
           GRADLE_OPTS: >-
             -Dorg.gradle.internal.repository.max.retries=8
             -Dorg.gradle.internal.repository.initial.backoff=2000
+          # The patcher runs its own Gradle build in a scratch project. Pinning
+          # the home explicitly is what lets it see the cache the warm-up filled
+          # — otherwise it resolves the engine from Maven Central on every run
+          # and meets the 429 (four releases lost their host that way).
+          GRADLE_USER_HOME: /home/runner/.gradle
         run: |
           set -euo pipefail
           mkdir -p .flutter_patcher/baselines build/app/outputs/flutter-apk
@@ -390,6 +395,19 @@ jobs:
             # instead of a bare "network" sentence.
             cat /tmp/fp-build.json || true
             sed -n '1,160p' /tmp/fp-build.err || true
+            # ...and whatever Gradle wrote inside its scratch build, which is
+            # where the artifact that could not be fetched is named.
+            for dir in "$HOME"/.flutter_patcher/builds/run.pending-*; do
+              [ -d "$dir" ] || continue
+              grep -rhoE "Could not (resolve|GET|get) [^ ]+|status code [0-9]+" \
+                "$dir" 2>/dev/null | sort -u | head -12 || true
+              find "$dir" -name '*.log' -maxdepth 3 2>/dev/null |
+                head -3 | while read -r log; do
+                  echo "--- $log"
+                  grep -E "Could not|status code|> Could" "$log" |
+                    head -8 || true
+                done
+            done
             # The warm-up already built a plain arm64 APK, so the fallback
             # costs nothing: reuse it instead of building a second time.
             test -f build/app/outputs/flutter-apk/app-release.apk || {
