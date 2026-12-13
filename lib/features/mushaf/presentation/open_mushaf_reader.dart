@@ -22,6 +22,12 @@ import 'package:material_ui/material_ui.dart';
 /// اليوم: the wird is watched through the group (finished on either screen,
 /// both know at once), and a mazayada session is held against the assignment —
 /// one session, one state, whichever side started it.
+///
+/// [resumeFromSaved] is the **one** rule for where a page opens: true (every
+/// "carry on reading" entry — the wird, a mazayada session, the tab's continue
+/// card) means the member's own last page, and [initialPage] is only the
+/// fallback for someone who has never turned a page. False is for a caller that
+/// means one exact page (the tab's surah/juz/search entries).
 Future<void> openMushafReader(
   BuildContext context, {
   required int initialPage,
@@ -29,6 +35,7 @@ Future<void> openMushafReader(
   Future<void> Function()? onFinishWird,
   String? assignmentId,
   String? groupId,
+  bool resumeFromSaved = true,
 }) {
   return Navigator.of(context).push(
     KhatwaSubRoute<void>(
@@ -38,6 +45,7 @@ Future<void> openMushafReader(
         onFinishWird: onFinishWird,
         assignmentId: assignmentId,
         groupId: groupId,
+        resumeFromSaved: resumeFromSaved,
       ),
     ),
   );

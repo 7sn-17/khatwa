@@ -1,0 +1,262 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:khatwa/core/storage/shared_preferences_provider.dart';
+import 'package:khatwa/data/repositories/reading_position_repository.dart';
+import 'package:khatwa/logic/providers/auth_provider.dart';
+import 'package:khatwa/logic/providers/mushaf_reader_provider.dart';
+import 'package:khatwa/logic/services/mushaf_prefs_store.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+/// The account's reading position, held down: which of the two values wins,
+/// that one account never reads another's page, and that a page turn reaches
+/// the account without ever waiting for it.
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  late SharedPreferences preferences;
+  late MushafPrefsStore store;
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    preferences = await SharedPreferences.getInstance();
+    store = MushafPrefsStore(preferences);
+  });
+
+  final at = DateTime(2026, 12, 13, 9);
+  final later = DateTime(2026, 12, 13, 10);
+
+  group('which value wins', () {
+    test('a later account position takes the device', () {
+      expect(
+        readingPositionTakesAccount(localAt: at, accountAt: later),
+        isTrue,
+      );
+    });
+
+    test('a later device position is kept', () {
+      expect(
+        readingPositionTakesAccount(localAt: later, accountAt: at),
+        isFalse,
+      );
+    });
+
+    test('an undated local value always yields to the account', () {
+      // The mushaf's old device-only note, or a backup restored onto a new
+      // phone: it cannot claim to be newer than a page that travelled.
+      expect(readingPositionTakesAccount(localAt: null, accountAt: at), isTrue);
+    });
+
+    test('a tie goes to the account, so a replay cannot flip the page', () {
+      expect(readingPositionTakesAccount(localAt: at, accountAt: at), isFalse);
+    });
+
+    test('nothing on the account leaves the device alone', () {
+      expect(
+        readingPositionTakesAccount(localAt: at, accountAt: null),
+        isFalse,
+      );
+      expect(
+        readingPositionTakesAccount(localAt: null, accountAt: null),
+        isFalse,
+      );
+    });
+  });
+
+  group('the device record', () {
+    test('keeps one position per account, never a device-wide one', () {
+      store
+        ..writePosition('account-a', const StoredReadingPosition(page: 40))
+        ..writePosition('account-b', const StoredReadingPosition(page: 12));
+      expect(store.readPosition('account-a')!.page, 40);
+      expect(store.readPosition('account-b')!.page, 12);
+      // A third account has none: nothing is inherited from the others.
+      expect(store.readPosition('account-c'), isNull);
+    });
+
+    test('round-trips the page, the moment and the pending flag', () async {
+      await store.writePosition(
+        'account-a',
+        StoredReadingPosition(page: 15, updatedAt: at, pending: true),
+      );
+      final read = store.readPosition('account-a')!;
+      expect(read.page, 15);
+      expect(read.updatedAt, at);
+      expect(read.pending, isTrue);
+      expect(read.isDated, isTrue);
+    });
+
+    test('hands the pre-account page to the first account only, undated', () {
+      // The old device-only note.
+      preferences.setInt('mushaf_last_page_v1', 35);
+
+      final first = store.readPosition('account-a')!;
+      expect(first.page, 35);
+      // Undated: the account wins whenever it knows a page (a new phone
+      // must not overwrite a real position with a restored one).
+      expect(first.isDated, isFalse);
+
+      // …and the second account on this phone inherits nothing.
+      expect(store.readPosition('account-b'), isNull);
+    });
+
+    test('a corrupted record is dropped, not fatal', () async {
+      await preferences.setString('mushaf_position_v1:account-a', 'not json');
+      expect(store.readPosition('account-a'), isNull);
+    });
+  });
+
+  group('the position notifier', () {
+    /// A repository that answers without a network, and counts what it was
+    /// asked.
+    late _FakePositionRepository repository;
+    late ProviderContainer container;
+
+    User user(String id) => User.fromJson(<String, dynamic>{
+      'id': id,
+      'aud': 'authenticated',
+      'role': 'authenticated',
+      'email': '$id@khatwa.test',
+      'app_metadata': <String, dynamic>{'provider': 'google'},
+      'user_metadata': <String, dynamic>{'full_name': 'قارئ'},
+      'created_at': '2026-12-13T08:00:00.000Z',
+    });
+
+    ProviderContainer build({String account = 'account-a'}) {
+      final c = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(preferences),
+          currentUserProvider.overrideWithValue(user(account)),
+          readingPositionRepositoryProvider.overrideWithValue(repository),
+        ],
+      );
+      addTearDown(c.dispose);
+      return c;
+    }
+
+    setUp(() {
+      repository = _FakePositionRepository();
+    });
+
+    test(
+      'adopts the account position when it is newer (a second phone)',
+      () async {
+        repository.account = AccountReadingPosition(page: 40, updatedAt: later);
+        container = build();
+        // The build answers from the device, and the reconcile follows it.
+        expect(container.read(mushafReadingPositionProvider), isNull);
+        await container
+            .read(mushafReadingPositionProvider.notifier)
+            .reconciled();
+        expect(container.read(mushafReadingPositionProvider), 40);
+        expect(store.readPosition('account-a')!.page, 40);
+        expect(repository.saves, isEmpty);
+      },
+    );
+
+    test('hands the device position over when it is newer', () async {
+      await store.writePosition(
+        'account-a',
+        StoredReadingPosition(page: 15, updatedAt: at),
+      );
+      repository.account = AccountReadingPosition(page: 8, updatedAt: at);
+      container = build();
+      expect(container.read(mushafReadingPositionProvider), 15);
+      await container.read(mushafReadingPositionProvider.notifier).reconciled();
+      expect(repository.saves.map((s) => s.page), <int>[15]);
+    });
+
+    test('a page turn is saved at once and sent', () async {
+      container = build();
+      await container.read(mushafReadingPositionProvider.notifier).setPage(22);
+      expect(container.read(mushafReadingPositionProvider), 22);
+      expect(store.readPosition('account-a')!.page, 22);
+      expect(repository.saves.map((s) => s.page), <int>[22]);
+      // The account heard about it: nothing is left pending.
+      expect(store.readPosition('account-a')!.pending, isFalse);
+    });
+
+    test('reopening on the same page is not a navigation', () async {
+      await store.writePosition(
+        'account-a',
+        StoredReadingPosition(page: 22, updatedAt: at),
+      );
+      container = build();
+      expect(container.read(mushafReadingPositionProvider), 22);
+      await container.read(mushafReadingPositionProvider.notifier).setPage(22);
+      // No write, no request: the moment can never drift because a reader was
+      // opened again.
+      expect(repository.saves, isEmpty);
+      expect(store.readPosition('account-a')!.updatedAt, at);
+    });
+
+    test(
+      'an offline turn keeps the page on the device, marked pending',
+      () async {
+        container = build();
+        repository.offline = true;
+        await container
+            .read(mushafReadingPositionProvider.notifier)
+            .setPage(50);
+        final kept = store.readPosition('account-a')!;
+        expect(kept.page, 50);
+        expect(kept.pending, isTrue);
+        expect(container.read(mushafReadingPositionProvider), 50);
+      },
+    );
+
+    test('the pending page goes up on the next session', () async {
+      container = build();
+      repository.offline = true;
+      await container.read(mushafReadingPositionProvider.notifier).setPage(50);
+      // Same device, next launch: the account is reachable again.
+      repository.offline = false;
+      container.dispose();
+      container = build();
+      await container.read(mushafReadingPositionProvider.notifier).reconciled();
+      expect(repository.saves.map((s) => s.page), <int>[50]);
+      expect(store.readPosition('account-a')!.pending, isFalse);
+    });
+
+    test('switching accounts loads the other member\'s page', () async {
+      repository.account = AccountReadingPosition(page: 40, updatedAt: later);
+      container = build();
+      await container.read(mushafReadingPositionProvider.notifier).reconciled();
+      expect(container.read(mushafReadingPositionProvider), 40);
+
+      repository.account = AccountReadingPosition(page: 12, updatedAt: later);
+      container.dispose();
+      container = build(account: 'account-b');
+      expect(container.read(mushafReadingPositionProvider), isNull);
+      await container.read(mushafReadingPositionProvider.notifier).reconciled();
+      expect(container.read(mushafReadingPositionProvider), 12);
+      // The first account's page is untouched.
+      expect(store.readPosition('account-a')!.page, 40);
+    });
+  });
+}
+
+/// A [ReadingPositionRepository] that answers from memory.
+class _FakePositionRepository extends ReadingPositionRepository {
+  AccountReadingPosition? account;
+  bool offline = false;
+  final List<({int page, DateTime at})> saves = [];
+
+  @override
+  Future<AccountReadingPosition?> fetch() async {
+    if (offline) throw const ReadingPositionException(offline: true);
+    return account;
+  }
+
+  @override
+  Future<AccountReadingPosition?> save({
+    required int page,
+    required DateTime at,
+    String? idempotencyKey,
+  }) async {
+    if (offline) throw const ReadingPositionException(offline: true);
+    saves.add((page: page, at: at));
+    account = AccountReadingPosition(page: page, updatedAt: at);
+    return account;
+  }
+}

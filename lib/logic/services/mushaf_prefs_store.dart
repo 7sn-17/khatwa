@@ -1,13 +1,62 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// The device's own mushaf state: the saved bookmarks and the last page
-/// the reader was on.
+/// The reading position as this device holds it.
 ///
-/// A reading position and a bookmark are the device's own convenience, not
-/// data the server owns: the mushaf is fully local and offline-first, so
-/// there is nothing to sync and no request to make.
+/// [updatedAt] is when the member turned to that page, and it is what decides
+/// between this device's value and the account's (see
+/// `readingPositionTakesAccount`). It is null for a value that predates the
+/// account position — the mushaf's own device-only note, or a backup restored
+/// onto a new phone — and an undated value always yields to the account: a page
+/// that never left the device cannot claim to be newer than one that did.
+class StoredReadingPosition {
+  /// Creates a stored position.
+  const StoredReadingPosition({
+    required this.page,
+    this.updatedAt,
+    this.pending = false,
+  });
+
+  /// Decodes a stored record.
+  factory StoredReadingPosition.fromJson(Map<String, Object?> json) =>
+      StoredReadingPosition(
+        page: (json['page']! as num).toInt(),
+        updatedAt: json['updatedAt'] == null
+            ? null
+            : DateTime.parse(json['updatedAt']! as String),
+        pending: (json['pending'] as bool?) ?? false,
+      );
+
+  /// The page the member was on.
+  final int page;
+
+  /// When they turned to it, or null for a value with no moment of its own.
+  final DateTime? updatedAt;
+
+  /// Whether the account has yet to hear about it.
+  final bool pending;
+
+  /// Whether this value carries a moment that can be compared.
+  bool get isDated => updatedAt != null;
+
+  /// Encodes the record for local storage.
+  Map<String, Object?> toJson() => <String, Object?>{
+    'page': page,
+    if (updatedAt != null) 'updatedAt': updatedAt!.toIso8601String(),
+    'pending': pending,
+  };
+}
+
+/// The device's own mushaf state: the saved bookmarks and the reading position.
+///
+/// The bookmarks are the device's own convenience and stay here. The **reading
+/// position** is the account's too (it is what «اقرأ الآن» opens on, on any
+/// device), so this is its local half: the page on this phone, the moment the
+/// member turned to it, and whether the account has heard about it yet. Every
+/// account gets its own record — a position is not a device-wide fact, and two
+/// accounts on one phone must never see each other's page.
 class MushafPrefsStore {
   /// Creates a store over the app's preferences.
   MushafPrefsStore(this._preferences);
@@ -15,7 +64,13 @@ class MushafPrefsStore {
   final SharedPreferences _preferences;
 
   static const String _bookmarksKey = 'mushaf_bookmarks_v1';
-  static const String _lastPageKey = 'mushaf_last_page_v1';
+
+  /// The device-only page kept before positions became per account (and before
+  /// they were synced at all).
+  static const String _legacyPageKey = 'mushaf_last_page_v1';
+
+  /// Whether the legacy value has already been handed to an account.
+  static const String _legacyMigratedKey = 'mushaf_position_migrated_v1';
 
   /// The bookmarked pages, ascending. Empty until the user saves one.
   List<int> loadBookmarks() {
@@ -40,12 +95,49 @@ class MushafPrefsStore {
   Future<void> removeBookmark(int page) =>
       _writeBookmarks(loadBookmarks()..remove(page));
 
-  /// The last page the reader was on, or null when it was never read here.
-  int? readLastPage() => _preferences.getInt(_lastPageKey);
+  /// The position this device holds for [userId], or null when it holds none.
+  ///
+  /// The **first** account to ask inherits the value this device kept before
+  /// positions were per account — that is where the member's page really was,
+  /// and dropping it would move them backwards on the upgrade. Only the first:
+  /// the old key was device-wide, and handing it to every account that ever
+  /// signs in here would be exactly the leak the per-account record removes.
+  StoredReadingPosition? readPosition(String userId) {
+    final raw = _preferences.getString(_positionKey(userId));
+    if (raw != null) {
+      try {
+        return StoredReadingPosition.fromJson(
+          jsonDecode(raw) as Map<String, Object?>,
+        );
+      } on Object {
+        // A corrupted record is dropped rather than wedging the reader; the
+        // account's own position still answers.
+        unawaited(_preferences.remove(_positionKey(userId)));
+        return null;
+      }
+    }
+    if (_preferences.getBool(_legacyMigratedKey) ?? false) return null;
+    final legacy = _preferences.getInt(_legacyPageKey);
+    if (legacy == null) return null;
+    // Undated on purpose: the member's page, but with no moment to defend —
+    // the account wins if it has one.
+    final inherited = StoredReadingPosition(page: legacy);
+    unawaited(_write(userId, inherited));
+    unawaited(_preferences.setBool(_legacyMigratedKey, true));
+    return inherited;
+  }
 
-  /// Persists [page] as the last page the reader was on.
-  Future<void> writeLastPage(int page) =>
-      _preferences.setInt(_lastPageKey, page);
+  /// Records [position] for [userId].
+  Future<void> writePosition(String userId, StoredReadingPosition position) =>
+      _write(userId, position);
+
+  Future<void> _write(String userId, StoredReadingPosition position) =>
+      _preferences.setString(
+        _positionKey(userId),
+        jsonEncode(position.toJson()),
+      );
+
+  static String _positionKey(String userId) => 'mushaf_position_v1:$userId';
 
   Future<void> _writeBookmarks(Iterable<int> pages) =>
       _preferences.setStringList(_bookmarksKey, [

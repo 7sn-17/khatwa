@@ -1,4 +1,8 @@
+import 'dart:async';
+
 import 'package:khatwa/core/constants/app_constants.dart';
+import 'package:khatwa/data/repositories/reading_position_repository.dart';
+import 'package:khatwa/logic/providers/auth_provider.dart';
 import 'package:khatwa/core/storage/shared_preferences_provider.dart';
 import 'package:khatwa/logic/services/mushaf_prefs_store.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -13,6 +17,11 @@ part 'mushaf_reader_provider.g.dart';
 @Riverpod(keepAlive: true)
 MushafPrefsStore mushafPrefsStore(Ref ref) =>
     MushafPrefsStore(ref.watch(sharedPreferencesProvider));
+
+/// The account's reading position (the two private RPCs).
+@Riverpod(keepAlive: true)
+ReadingPositionRepository readingPositionRepository(Ref ref) =>
+    ReadingPositionRepository();
 
 /// The pages the user has bookmarked on this device, ascending.
 ///
@@ -44,21 +53,147 @@ class MushafBookmarks extends _$MushafBookmarks {
       state.contains(page) ? remove(page) : add(page);
 }
 
-/// The last page the reader was on, or null when nothing was stored yet.
+/// The page the member was last shown — **one** position for every way into the
+/// reader: the wird, a mazayada session, a surah jump, plain navigation (owner,
+/// 2026-12-13).
 ///
-/// Null means no position has ever been stored, so the hero falls back to
-/// page 1 — a real page (سورة الفاتحة) — rather than claiming a position
-/// that was never read. A reading position is the device's own
-/// convenience, not data the server owns.
+/// The **device answers first** (cache-first): the page on this phone is what
+/// the reader opens on, with no waiting for anyone. The **account** is asked
+/// once, behind that first frame — a newer page there is adopted (another
+/// device got further), and a newer page here is handed over. Whatever the page
+/// is, it is the page the member is *looking at*: the last one displayed wins,
+/// backward navigation included, and nothing here is a daily reset.
+///
+/// Whenever the page actually changes, the local record is written at once and
+/// the account is told in the background: a request never delays a page turn,
+/// and a failure leaves the value on the device, marked pending, for the next
+/// navigation or the next session.
 @Riverpod(keepAlive: true)
 class MushafReadingPosition extends _$MushafReadingPosition {
-  @override
-  int? build() => ref.watch(mushafPrefsStoreProvider).readLastPage();
+  String? _userId;
+  bool _disposed = false;
 
-  /// Records [page] (clamped to a real page) as the last page read.
+  /// The reconcile that [build] started, so a caller can wait for the account's
+  /// answer without any of its own logic.
+  Future<void> _reconciling = Future<void>.value();
+
+  @override
+  int? build() {
+    ref.onDispose(() => _disposed = true);
+    // Watching the **id** is what makes a switch load the right page: the
+    // provider rebuilds for the new member only, reads their own local record
+    // and asks their own position. A token refresh (a new `User` object for the
+    // same account) does not rebuild anything.
+    final userId = ref.watch(currentUserProvider.select((user) => user?.id));
+    _userId = userId;
+    if (userId == null) return null;
+    final stored = ref.watch(mushafPrefsStoreProvider).readPosition(userId);
+    // Behind the first frame, never in front of it.
+    _reconciling = _reconcile();
+    return stored?.page;
+  }
+
+  /// The position once the account has answered (or could not be reached), for
+  /// the one case that needs it: a device that had **no** position of its own,
+  /// where the account's page is the truth and the caller should open on it.
+  Future<int?> reconciled() => _reconciling.then((_) => state);
+
+  /// Records the page the member is now looking at.
+  ///
+  /// Opening the reader on the page that is already saved is **not** a
+  /// navigation: nothing is written, so reopening can never move the moment (or
+  /// the position) around.
   Future<void> setPage(int page) async {
     final clamped = page.clamp(1, AppConstants.totalMushafPages);
+    final userId = _userId;
+    if (userId == null) {
+      // No account to hold it: the reader still works, and nothing is claimed.
+      state = clamped;
+      return;
+    }
+    if (state == clamped) return;
+    final at = DateTime.now();
     state = clamped;
-    await ref.read(mushafPrefsStoreProvider).writeLastPage(clamped);
+    final record = StoredReadingPosition(
+      page: clamped,
+      updatedAt: at,
+      pending: true,
+    );
+    await ref.read(mushafPrefsStoreProvider).writePosition(userId, record);
+    await _push(userId, record);
+  }
+
+  /// Hands [record] to the account, and adopts what the account holds when it
+  /// turns out to be newer.
+  Future<void> _push(String userId, StoredReadingPosition record) async {
+    final at = record.updatedAt;
+    if (at == null) return;
+    final store = ref.read(mushafPrefsStoreProvider);
+    try {
+      final saved = await ref
+          .read(readingPositionRepositoryProvider)
+          .save(page: record.page, at: at);
+      if (_disposed || userId != _userId) return;
+      if (readingPositionTakesAccount(
+        localAt: at,
+        accountAt: saved?.updatedAt,
+      )) {
+        // Another device was further along: the account's page wins.
+        final adopted = StoredReadingPosition(
+          page: saved!.page,
+          updatedAt: saved.updatedAt,
+        );
+        await store.writePosition(userId, adopted);
+        if (!_disposed) state = adopted.page;
+        return;
+      }
+      await store.writePosition(
+        userId,
+        StoredReadingPosition(page: record.page, updatedAt: at),
+      );
+    } on Object {
+      // Offline (or a refusal): the value stays on the device — marked pending
+      // by the write above — and goes up at the next navigation or session.
+    }
+  }
+
+  /// Asks the account once: adopt a newer page, or hand ours over.
+  Future<void> _reconcile() async {
+    final userId = _userId;
+    if (userId == null) return;
+    final store = ref.read(mushafPrefsStoreProvider);
+    final local = store.readPosition(userId);
+    try {
+      final account = await ref.read(readingPositionRepositoryProvider).fetch();
+      if (_disposed || userId != _userId) return;
+      if (readingPositionTakesAccount(
+        localAt: local?.updatedAt,
+        accountAt: account?.updatedAt,
+      )) {
+        final adopted = StoredReadingPosition(
+          page: account!.page,
+          updatedAt: account.updatedAt,
+        );
+        await store.writePosition(userId, adopted);
+        if (!_disposed) state = adopted.page;
+        return;
+      }
+      if (local == null) return;
+      // Ours is newer, or the account knew nothing: it should hold ours. A
+      // value with no moment of its own (the old device-only page, a restored
+      // backup) gets one now, because this is its first chance to travel.
+      if (local.pending || !local.isDated) {
+        await _push(
+          userId,
+          StoredReadingPosition(
+            page: local.page,
+            updatedAt: local.updatedAt ?? DateTime.now(),
+          ),
+        );
+      }
+    } on Object {
+      // Offline: the device's value stands, and the queue waits for the next
+      // navigation or the next session.
+    }
   }
 }

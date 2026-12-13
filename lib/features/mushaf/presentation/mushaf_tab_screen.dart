@@ -88,7 +88,10 @@ class _MushafScreenState extends ConsumerState<MushafScreen>
   }
 
   Future<void> _openPage(int page) async {
-    await openMushafReader(context, initialPage: page);
+    // This tab always names the page it means — a surah, a juz, a search hit,
+    // or the continue card (which passes the saved page itself) — so the
+    // reader opens exactly there instead of resuming.
+    await openMushafReader(context, initialPage: page, resumeFromSaved: false);
     // The reader persisted the last page through its notifier — refresh
     // the hero ("تابع من حيث وقفت") on return.
     if (mounted) setState(() {});

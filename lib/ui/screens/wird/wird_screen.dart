@@ -951,20 +951,17 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
                         .value
                         ?.assignment
                         ?.id;
-                    // An open session is resumed where it left off: opening at
-                    // the wird's first page would send the member backwards and
-                    // make the session's own bar look like it lost their pages.
-                    final open = assignmentId == null
-                        ? null
-                        : ref.read(
-                            mazayadaSessionControllerProvider(assignmentId),
-                          );
+                    // One rule for where the page opens: the member's own
+                    // position, whichever way they last read (the wird, a
+                    // mazayada session, plain navigation). The wird's first
+                    // page is only the fallback for someone who never turned
+                    // one — and an open session needs nothing special, because
+                    // its pages are navigations and its last one is the
+                    // position.
                     unawaited(
                       openMushafReader(
                         context,
-                        initialPage: open == null || open.pages.isEmpty
-                            ? display.fromPage
-                            : open.pages.last,
+                        initialPage: display.fromPage,
                         wirdPages: <int>[
                           for (
                             var page = display.fromPage;

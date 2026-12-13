@@ -16,7 +16,6 @@ import 'package:khatwa/logic/providers/auth_provider.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
 import 'package:khatwa/logic/providers/invalidation.dart';
 import 'package:khatwa/logic/providers/khatmah_celebration_provider.dart';
-import 'package:khatwa/logic/providers/mazayada_provider.dart';
 import 'package:khatwa/logic/providers/points_provider.dart';
 import 'package:khatwa/logic/providers/wird_provider.dart';
 import 'package:khatwa/logic/services/khatmah_celebration_store.dart';
@@ -561,26 +560,14 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
     );
   }
 
-  /// Where «اقرأ الآن» opens: an open mazayada session is resumed where it left
-  /// off (the same rule اليوم follows), and otherwise the day's own first page.
-  int _readerStartPage(TodayWirdView today) {
-    final assignmentId = ref
-        .read(todayWirdProvider(widget.group.id))
-        .value
-        ?.assignment
-        ?.id;
-    if (assignmentId == null) return today.fromPage;
-    final open = ref.read(mazayadaSessionControllerProvider(assignmentId));
-    if (open == null || open.pages.isEmpty) return today.fromPage;
-    return open.pages.last;
-  }
-
   void _readNow() {
     final today = _today;
     unawaited(
       openMushafReader(
         context,
-        initialPage: _readerStartPage(today),
+        // The reader resumes the member's own position itself (one rule for
+        // every entry point); this is the fallback for a first-time reader.
+        initialPage: today.fromPage,
         wirdPages: <int>[
           for (var page = today.fromPage; page <= today.toPage; page++) page,
         ],

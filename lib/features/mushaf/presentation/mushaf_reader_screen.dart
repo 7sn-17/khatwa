@@ -47,6 +47,7 @@ class MushafReaderScreen extends ConsumerStatefulWidget {
     this.onFinishWird,
     this.assignmentId,
     this.groupId,
+    this.resumeFromSaved = true,
     super.key,
   });
 
@@ -60,6 +61,16 @@ class MushafReaderScreen extends ConsumerStatefulWidget {
   /// reached. Empty when the reader was opened outside a wird — from the Mushaf
   /// tab, say — and then nothing is ever offered.
   final List<int> wirdPages;
+
+  /// Whether this opening resumes the member's own position.
+  ///
+  /// True for every entry point that means "carry on reading" — the wird, a
+  /// mazayada session, a plain open — and that is the rule: **one** position,
+  /// wherever the member was last shown a page, with [initialPage] used only
+  /// when there is nothing saved yet. False only for a caller that means one
+  /// exact page (the Mushaf tab's surah, juz and search entries), where the
+  /// member has already said which page they want.
+  final bool resumeFromSaved;
 
   /// Ends the wird in the flow that opened the reader, once the reader closes.
   ///
@@ -144,19 +155,28 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
   @override
   void initState() {
     super.initState();
-    _page = clampMushafPage(widget.initialPage);
+    // The member's own position first — the page on the phone, which is what
+    // «اقرأ الآن» means everywhere (wird, mazayada, plain navigation) — and the
+    // caller's page only when there is nothing saved yet.
+    final saved = widget.resumeFromSaved
+        ? ref.read(mushafReadingPositionProvider)
+        : null;
+    _page = clampMushafPage(saved ?? widget.initialPage);
     _pages = PageController(initialPage: _page - 1);
+    if (widget.resumeFromSaved && saved == null) {
+      // Nothing on this device (a fresh install, cleared data): the account
+      // may know the page, and it is the truth — follow it once it answers, so
+      // a new phone opens where the member really stopped, not page one.
+      unawaited(_followAccountPosition());
+    }
     _transform.addListener(_onTransform);
     // Mushaf pages are big scans: a handful in the cache is plenty, and capping
     // it is what keeps a long reading session flat in memory.
     PaintingBinding.instance.imageCache.maximumSizeBytes = 64 << 20;
     _warm(_page);
-    // The position is written once the first frame is done: Riverpod refuses a
-    // provider write inside a widget life cycle, and an open is not a reason to
-    // break the app in debug.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(_remember(_page));
-    });
+    // Opening the reader is **not** a navigation: the position is saved when a
+    // page is actually shown (see [_remember]), never by an open, so reopening
+    // can neither move the moment nor claim a page nobody turned to.
     _scheduleHide();
   }
 
@@ -215,6 +235,17 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
 
   Future<void> _remember(int page) =>
       ref.read(mushafReadingPositionProvider.notifier).setPage(page);
+
+  /// Follows the account's position when this device had none of its own: a
+  /// phone that has just been installed opens on the page the member really
+  /// stopped on, not on the default it was handed.
+  Future<void> _followAccountPosition() async {
+    final page = await ref
+        .read(mushafReadingPositionProvider.notifier)
+        .reconciled();
+    if (!mounted || page == null || page == _page) return;
+    _goTo(page);
+  }
 
   void _onTransform() {
     final zoomed = _transform.value.getMaxScaleOnAxis() > 1.01;
