@@ -70,9 +70,10 @@ begin
     id, name, type, invite_code, pages_per_day, current_group_page, admin_id
   )
   values (grp, 'مجموعة الاختبار', 'private', grp_code, 1, 1, other);
-  -- An open group, so a code takes the member straight in (an approval group
-  -- would only queue a request, which would not prove the code matched).
-  update public.groups set join_policy = 'open' where id = grp;
+  -- "A code takes you in" rather than "a code queues you" (the default for a
+  -- private group): an approval group would only create a request, which would
+  -- not prove the code itself matched.
+  update public.groups set join_policy = 'code' where id = grp;
 
   -- ===== 1. Codes exist, are unique, and look right =======================
   insert into t_check (name, ok, detail)
