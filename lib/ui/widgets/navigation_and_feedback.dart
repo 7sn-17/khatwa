@@ -2707,6 +2707,151 @@ Future<T?> showKhatwaDialog<T>(
   );
 }
 
+/// The app's dialog card: a medallion, a title, one warm sentence, the content,
+/// and an optional close control — the family every window shares.
+///
+/// It reads its tones from the **theme** (`cardColor`, `darkInk`/`lightInk`,
+/// `darkMuted`/`lightMuted`, `darkSoft`/`lightSoft`, the emerald pair), so a
+/// window is correct in day and night without a second palette. That is the
+/// point of it: the invitation modal used to carry a fixed deep-green ground,
+/// which made it the one screen that did not follow the app's own appearance
+/// (owner, 2026-12-13).
+///
+/// The body is a [KhatwaDialogBody] — capped against the height left after an
+/// open keyboard, scrolling inside itself — so a small screen or a large text
+/// scale grows the scroll instead of painting overflow stripes.
+class KhatwaDialogCard extends StatelessWidget {
+  /// Creates a dialog card.
+  const KhatwaDialogCard({
+    required this.icon,
+    required this.title,
+    required this.child,
+    this.subtitle,
+    this.onClose,
+    this.closeLabel,
+    super.key,
+  });
+
+  /// The glyph in the emerald medallion.
+  final IconData icon;
+
+  /// The window's title.
+  final String title;
+
+  /// One sentence under it, when the window needs one.
+  final String? subtitle;
+
+  /// Everything under the heading.
+  final Widget child;
+
+  /// Called by the close control; null leaves the window without one.
+  final VoidCallback? onClose;
+
+  /// What the close control does, for a screen reader.
+  final String? closeLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final ink = isDark ? KhatwaColors.darkInk : KhatwaColors.lightInk;
+    final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
+    final soft = isDark ? KhatwaColors.darkSoft : KhatwaColors.lightSoft;
+    final emerald = isDark ? KhatwaColors.emeraldDark : KhatwaColors.emerald;
+    // The height that is really **left**: the screen minus an open keyboard, so
+    // the primary button is never hidden behind the keys.
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    final maxHeight = (MediaQuery.sizeOf(context).height - keyboard) * 0.88;
+
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 22),
+      constraints: const BoxConstraints(maxWidth: 400),
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        borderRadius: BorderRadius.circular(26),
+        boxShadow: const <BoxShadow>[
+          BoxShadow(
+            color: Color(0x6105140F),
+            blurRadius: 70,
+            offset: Offset(0, 30),
+          ),
+        ],
+      ),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: maxHeight),
+        child: KhatwaDialogBody(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              if (onClose != null)
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: SizedBox(
+                    width: 34,
+                    height: 34,
+                    child: Material(
+                      color: soft,
+                      shape: const CircleBorder(),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: onClose,
+                        child: Semantics(
+                          button: true,
+                          label: closeLabel,
+                          child: Icon(LucideIcons.x, size: 17, color: muted),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              Center(
+                child: Container(
+                  width: 54,
+                  height: 54,
+                  decoration: BoxDecoration(
+                    color: soft,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(icon, size: 24, color: emerald),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w800,
+                  color: ink,
+                  height: 1.35,
+                  fontFamily: AppTheme.fontFamily,
+                ),
+              ),
+              if (subtitle != null) ...<Widget>[
+                const SizedBox(height: 5),
+                Text(
+                  subtitle!,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    height: 1.8,
+                    color: muted,
+                    fontFamily: AppTheme.fontFamily,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 16),
+              child,
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Confirmation: only where actually needed. A square popup in the
 /// CENTRE of the screen, with an icon by action type — never a
 /// bottom sheet rising from below.

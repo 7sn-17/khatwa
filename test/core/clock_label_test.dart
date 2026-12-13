@@ -48,7 +48,7 @@ void main() {
   // The finish-time sentence is the one the member roster prints, and it is the
   // one that kept showing `17:45` (owner's report): the label took the server's
   // clock, so the conversion has to happen inside `finishedAtText`.
-  test('a finish time is the app\'s sentence, in twelve-hour form', () {
+  test("a finish time is the app's sentence, in twelve-hour form", () {
     expect(
       finishedAtText('17:45', ar),
       ar.finishedAtLabel('5:45 ${ar.timePm}'),

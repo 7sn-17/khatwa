@@ -2563,3 +2563,12 @@ Owner's second pass over the invitation work, in the same session.
   `test/ui/raw_clock_guard_test.dart` fails the build if any screen under
   `lib/ui` ever calls the label directly again. The server keeps sending `HH:mm`
   — that shape is what is stored, compared and scheduled.
+- [x] **Both windows now follow the app's theme** (owner: the invitation screens
+  were emerald-only while the rest of the app has day and night, and neither the
+  code window nor the ranking help was liked). `premium_dialog.dart` is deleted:
+  there is **one** dialog surface, `KhatwaDialogCard` (theme card colour, 26
+  radius, the emerald medallion, ink/muted text, a close control, the keyboard
+  lifting it), and both `RedeemInviteDialog` and `RankingHelpDialog` are built on
+  it. Emerald is the emphasis — medallion, link, primary button — never the
+  ground. The field, the code pane, the secondary button and the error line all
+  read `dark*`/`light*` pairs, so the two windows are correct in both modes.

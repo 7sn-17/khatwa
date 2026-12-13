@@ -108,11 +108,14 @@ per-row subquery — and the app never sorts: it asks for a board and draws it.
 * **The redeem modal** (`RedeemInviteDialog`, `showRedeemInviteDialog`) is the
   **one** redeem surface: the first-run question and the Settings gift both open
   it, so the field, the refusals, the success state and the server call cannot
-  differ. Deep-green «warm mushaf» ground with gold light, an auto-uppercasing
-  field, a gold «تفعيل» that dies and spins while the server thinks, and a
-  celebration inside the modal (the gift becomes a check, the points are named).
-  One tap sends one request — the button is dead while in flight and the server
-  is idempotent behind it.
+  differ. It is a `KhatwaDialogCard` like every other window — the theme's card,
+  ink and muted tones, emerald for the medallion, the link and the primary
+  button — so it follows day and night (the first version had a fixed dark-green
+  ground, which the owner rejected: it was the only screen ignoring the
+  appearance setting). An auto-uppercasing field, a «تفعيل» that dies and spins
+  while the server thinks, and a celebration inside the modal (the gift becomes a
+  check, the points are named). One tap sends one request — the button is dead
+  while in flight and the server is idempotent behind it.
 * **Settings** (owner, 2026-12-13): a quiet **gift** in the header, beside the
   «حسابك ونشاطك» subtitle — the same card-coloured circle as the control opposite
   it, with only the glyph in gold, because a gold-filled chip competed with the

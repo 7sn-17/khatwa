@@ -1,7 +1,6 @@
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
-import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -11,7 +10,7 @@ import 'package:material_ui/material_ui.dart';
 ///
 /// One window for the whole ranking tab, opened from the «؟» beside the filter
 /// at the top: the boards' own meanings are a question about the *screen*, not
-/// about invitations, so they no longer hide behind the invitation help.
+/// about invitations.
 Future<void> showRankingHelpDialog(BuildContext context) =>
     showKhatwaDialog<void>(
       context,
@@ -21,12 +20,11 @@ Future<void> showRankingHelpDialog(BuildContext context) =>
 
 /// The five boards, each with its glyph, its name and one plain sentence.
 ///
-/// Drawn on the app's **own** dialog surface — the same card, radius and shadow
-/// every other window uses, with the tokens' ink and muted tones — because a
-/// help window is part of the app, not a special place in it (owner,
-/// 2026-12-13). The rows are a list with hairlines rather than five boxes
-/// inside a box, which is what made it read as clutter, and every row is tinted
-/// the same way.
+/// Drawn on `KhatwaDialogCard` — the same card, medallion, ink and muted tones
+/// as every other window — so it follows day and night like the rest of the
+/// app. The rows are one list with hairlines between them, not five boxes
+/// inside a box, and every tile is tinted the same way: the boards are peers,
+/// and the gold/emerald mix of the first version made one of them look chosen.
 class RankingHelpDialog extends StatelessWidget {
   /// Creates the window.
   const RankingHelpDialog({super.key});
@@ -38,10 +36,8 @@ class RankingHelpDialog extends StatelessWidget {
     final ink = isDark ? KhatwaColors.darkInk : KhatwaColors.lightInk;
     final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
     final line = isDark ? KhatwaColors.darkLine : KhatwaColors.lightLine;
+    final soft = isDark ? KhatwaColors.darkSoft : KhatwaColors.lightSoft;
     final emerald = isDark ? KhatwaColors.emeraldDark : KhatwaColors.emerald;
-    // One tint for every row: the boards are peers, and the gold/emerald mix in
-    // the first version made one of them look chosen.
-    final tint = emerald.withValues(alpha: isDark ? 0.16 : 0.10);
 
     final boards = <({IconData icon, String title, String detail})>[
       (
@@ -71,154 +67,97 @@ class RankingHelpDialog extends StatelessWidget {
       ),
     ];
 
-    return Center(
-      child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 22),
-        padding: const EdgeInsets.fromLTRB(20, 22, 20, 18),
-        constraints: const BoxConstraints(maxWidth: 400),
-        decoration: BoxDecoration(
-          color: isDark ? KhatwaColors.darkCard : Colors.white,
-          borderRadius: BorderRadius.circular(26),
-          boxShadow: const <BoxShadow>[
-            BoxShadow(
-              color: Color(0x6105140F),
-              blurRadius: 70,
-              offset: Offset(0, 30),
-            ),
-          ],
-        ),
-        child: KhatwaDialogBody(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              // The heading: a trophy over the title, then the one sentence
-              // that says what the window is for.
-              Center(
-                child: Container(
-                  width: 54,
-                  height: 54,
+    return KhatwaDialogCard(
+      icon: LucideIcons.trophy,
+      title: l10n.rankingHelpTitle,
+      subtitle: l10n.rankingHelpIntro,
+      closeLabel: l10n.close,
+      onClose: () => Navigator.of(context).maybePop(),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          for (var i = 0; i < boards.length; i++) ...<Widget>[
+            if (i > 0) Divider(height: 18, thickness: 1, color: line),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Container(
+                  width: 38,
+                  height: 38,
                   decoration: BoxDecoration(
-                    color: isDark
-                        ? KhatwaColors.goldSoftDark
-                        : KhatwaColors.goldSoft,
-                    shape: BoxShape.circle,
+                    color: soft,
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Icon(LucideIcons.trophy, size: 24, color: emerald),
+                  child: Icon(boards[i].icon, size: 19, color: emerald),
                 ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                l10n.rankingHelpTitle,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 18.5,
-                  fontWeight: FontWeight.w800,
-                  color: ink,
-                  fontFamily: AppTheme.fontFamily,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                l10n.rankingHelpIntro,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  height: 1.8,
-                  color: muted,
-                  fontFamily: AppTheme.fontFamily,
-                ),
-              ),
-              const SizedBox(height: 16),
-              // The five boards: a list, not five boxes.
-              for (var i = 0; i < boards.length; i++) ...<Widget>[
-                if (i > 0) Divider(height: 18, thickness: 1, color: line),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(
-                        color: tint,
-                        borderRadius: BorderRadius.circular(12),
+                const SizedBox(width: 11),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        boards[i].title,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w800,
+                          color: ink,
+                          fontFamily: AppTheme.fontFamily,
+                        ),
                       ),
-                      child: Icon(boards[i].icon, size: 19, color: emerald),
-                    ),
-                    const SizedBox(width: 11),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Text(
-                            boards[i].title,
-                            style: TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w800,
-                              color: ink,
-                              fontFamily: AppTheme.fontFamily,
-                            ),
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            boards[i].detail,
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              height: 1.7,
-                              color: muted,
-                              fontFamily: AppTheme.fontFamily,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-              const SizedBox(height: 16),
-              // The tie rule, in its own soft strip: it is about all five.
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 11,
-                ),
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? KhatwaColors.darkSoft
-                      : KhatwaColors.lightSoft,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Padding(
-                      padding: const EdgeInsets.only(top: 1),
-                      child: Icon(LucideIcons.scale, size: 15, color: muted),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        l10n.rankingHelpFootnote,
+                      const SizedBox(height: 3),
+                      Text(
+                        boards[i].detail,
                         style: TextStyle(
                           fontSize: 11.5,
-                          height: 1.75,
+                          height: 1.7,
                           color: muted,
                           fontFamily: AppTheme.fontFamily,
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 16),
-              KhatwaButton(
-                label: l10n.done,
-                expand: true,
-                onPressed: () => Navigator.of(context).maybePop(),
-              ),
-            ],
+              ],
+            ),
+          ],
+          const SizedBox(height: 14),
+          // The tie rule, in its own soft strip: it is about all five.
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+            decoration: BoxDecoration(
+              color: soft,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Padding(
+                  padding: const EdgeInsets.only(top: 1),
+                  child: Icon(LucideIcons.scale, size: 15, color: muted),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    l10n.rankingHelpFootnote,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      height: 1.75,
+                      color: muted,
+                      fontFamily: AppTheme.fontFamily,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
+          const SizedBox(height: 14),
+          KhatwaButton(
+            label: l10n.done,
+            expand: true,
+            onPressed: () => Navigator.of(context).maybePop(),
+          ),
+        ],
       ),
     );
   }

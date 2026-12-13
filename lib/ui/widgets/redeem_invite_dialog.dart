@@ -5,9 +5,9 @@ import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/referral_provider.dart';
 import 'package:khatwa/ui/widgets/code_input.dart';
+import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
-import 'package:khatwa/ui/widgets/premium_dialog.dart';
 import 'package:khatwa/ui/widgets/referral_share.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -23,8 +23,11 @@ import 'package:material_ui/material_ui.dart';
 ///   ready message to share and a copy shortcut;
 /// * the **celebration** once a code has been accepted.
 ///
-/// so the field, the refusals, the success state, the member's own code and the
-/// server call can never differ between surfaces.
+/// It is drawn on the app's **own** dialog surface — the same card, radius,
+/// shadow, ink and muted tones as every other window, so it follows day and
+/// night like the rest of the app and does not become a green island in a
+/// light-mode screen (owner, 2026-12-13). The emerald is the emphasis, not the
+/// ground.
 ///
 /// [skipLabel] draws a second way out under the button (the first-run question
 /// offers «تخطي»); without it the modal carries a close control instead, so it
@@ -39,6 +42,7 @@ Future<bool> showRedeemInviteDialog(
 }) async {
   final linked = await showKhatwaDialog<bool>(
     context,
+    barrierLabel: AppLocalizations.of(context).close,
     barrierDismissible: barrierDismissible,
     builder: (_) => RedeemInviteDialog(
       title: title,
@@ -70,7 +74,7 @@ class RedeemInviteDialog extends ConsumerStatefulWidget {
   /// The sentence under it, likewise.
   final String? subtitle;
 
-  /// A second way out, drawn under the gold button.
+  /// A second way out, drawn under the primary button.
   final String? skipLabel;
 
   /// Whether the system back gesture may close the modal.
@@ -186,15 +190,16 @@ class _RedeemInviteDialogState extends ConsumerState<RedeemInviteDialog> {
 
     return PopScope(
       canPop: widget.allowBack && !_busy,
-      child: KhatwaPremiumModal(
+      child: KhatwaDialogCard(
+        // A window with one exit is not a window: the close control appears
+        // whenever the stage has no other way back.
+        onClose: _stage == _Stage.enter && widget.skipLabel != null
+            ? null
+            : () => Navigator.of(context).pop(false),
+        closeLabel: l10n.close,
         icon: icon,
         title: title,
         subtitle: subtitle,
-        // A window with one exit is not a window: the close control appears
-        // whenever the stage has no other way back.
-        trailing: _stage == _Stage.enter && widget.skipLabel != null
-            ? null
-            : PremiumClose(label: l10n.close),
         child: switch (_stage) {
           _Stage.done => _success(l10n),
           _Stage.mine => _mine(l10n, stats: stats, code: code),
@@ -204,16 +209,12 @@ class _RedeemInviteDialogState extends ConsumerState<RedeemInviteDialog> {
     );
   }
 
-  /// The gold «تم» that closes a successful redemption.
-  Widget _success(AppLocalizations l10n) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: <Widget>[
-      KhatwaGoldButton(
-        label: l10n.done,
-        icon: LucideIcons.check,
-        onPressed: () => Navigator.of(context).pop(true),
-      ),
-    ],
+  /// The primary «تم» that closes a successful redemption.
+  Widget _success(AppLocalizations l10n) => KhatwaButton(
+    label: l10n.done,
+    icon: LucideIcons.check,
+    expand: true,
+    onPressed: () => Navigator.of(context).pop(true),
   );
 
   /// The member's **own** code: big, copyable, and the ready message to send.
@@ -226,47 +227,30 @@ class _RedeemInviteDialogState extends ConsumerState<RedeemInviteDialog> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        // The code itself: the one thing this face exists to hand over, so it
-        // is the biggest thing on it — and tapping copies, because that is
-        // what a member does with a code.
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: ready ? () => copyReferralCode(context, code) : null,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-            decoration: BoxDecoration(
-              color: PremiumTones.pane,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: PremiumTones.hairline),
-            ),
-            child: Row(
-              children: <Widget>[
-                Expanded(
-                  child: Text(
-                    ready ? code : '••••',
-                    textDirection: TextDirection.ltr,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 30,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 10,
-                      color: ready
-                          ? PremiumTones.gold
-                          : PremiumTones.gold.withValues(alpha: 0.45),
-                      fontFamily: AppTheme.fontFamily,
-                    ),
+        _CodePane(
+          child: Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  ready ? code : '••••',
+                  textDirection: TextDirection.ltr,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 30,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 10,
+                    color: ready
+                        ? _ink(context)
+                        : _ink(context).withValues(alpha: 0.35),
+                    fontFamily: AppTheme.fontFamily,
                   ),
                 ),
-                if (stats.isLoading && !ready)
-                  const KhatwaSpinner(color: PremiumTones.gold, size: 18)
-                else if (ready)
-                  const Icon(
-                    LucideIcons.copy,
-                    size: 19,
-                    color: PremiumTones.gold,
-                  ),
-              ],
-            ),
+              ),
+              if (stats.isLoading && !ready)
+                KhatwaSpinner(color: _accent(context), size: 18)
+              else if (ready)
+                Icon(LucideIcons.copy, size: 19, color: _accent(context)),
+            ],
           ),
         ),
         if (stats.hasError && !ready) ...<Widget>[
@@ -277,21 +261,24 @@ class _RedeemInviteDialogState extends ConsumerState<RedeemInviteDialog> {
             onAction: () => ref.invalidate(referralStatsProvider),
           ),
         ],
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
         Row(
           children: <Widget>[
             Expanded(
-              child: _SecondaryButton(
-                icon: LucideIcons.copy,
+              child: KhatwaButton(
                 label: l10n.referralCopyCode,
-                onTap: ready ? () => copyReferralCode(context, code) : null,
+                icon: LucideIcons.copy,
+                kind: KhatwaButtonKind.soft,
+                expand: true,
+                onPressed: ready ? () => copyReferralCode(context, code) : null,
               ),
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: KhatwaGoldButton(
+              child: KhatwaButton(
                 label: l10n.referralShareInvite,
                 icon: LucideIcons.share2,
+                expand: true,
                 onPressed: ready
                     ? () => shareReferralInvite(context, code)
                     : null,
@@ -299,7 +286,7 @@ class _RedeemInviteDialogState extends ConsumerState<RedeemInviteDialog> {
             ),
           ],
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 2),
         _Link(
           label: l10n.redeemInviteEnterCode,
           onTap: () => setState(() => _stage = _Stage.enter),
@@ -309,6 +296,8 @@ class _RedeemInviteDialogState extends ConsumerState<RedeemInviteDialog> {
   }
 
   Widget _form(AppLocalizations l10n) {
+    final line = _line(context);
+    final accent = _accent(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -332,34 +321,34 @@ class _RedeemInviteDialogState extends ConsumerState<RedeemInviteDialog> {
           maxLength: AppConstants.referralCodeLength,
           textAlign: TextAlign.center,
           textDirection: TextDirection.ltr,
-          cursorColor: PremiumTones.gold,
-          style: const TextStyle(
+          cursorColor: accent,
+          style: TextStyle(
             fontSize: 24,
             fontWeight: FontWeight.w900,
             letterSpacing: 10,
-            color: Colors.white,
+            color: _ink(context),
             fontFamily: AppTheme.fontFamily,
           ),
           decoration: InputDecoration(
             hintText: l10n.referralCodeFieldHint,
-            hintStyle: const TextStyle(
+            hintStyle: TextStyle(
               fontSize: 12.5,
               letterSpacing: 0,
               fontWeight: FontWeight.w500,
-              color: PremiumTones.body,
+              color: _muted(context),
               fontFamily: AppTheme.fontFamily,
             ),
             counterText: '',
             filled: true,
-            fillColor: PremiumTones.pane,
+            fillColor: _soft(context),
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 16,
               vertical: 16,
             ),
-            border: _border(PremiumTones.hairline),
-            enabledBorder: _border(PremiumTones.hairline),
-            disabledBorder: _border(PremiumTones.hairline),
-            focusedBorder: _border(PremiumTones.gold, width: 1.6),
+            border: _border(line),
+            enabledBorder: _border(line),
+            disabledBorder: _border(line),
+            focusedBorder: _border(accent, width: 1.6),
           ),
         ),
         if (_error != null) ...<Widget>[
@@ -370,7 +359,7 @@ class _RedeemInviteDialogState extends ConsumerState<RedeemInviteDialog> {
               const Icon(
                 LucideIcons.circleAlert,
                 size: 15,
-                color: PremiumTones.refusal,
+                color: KhatwaColors.danger,
               ),
               const SizedBox(width: 6),
               Expanded(
@@ -379,7 +368,7 @@ class _RedeemInviteDialogState extends ConsumerState<RedeemInviteDialog> {
                   style: const TextStyle(
                     fontSize: 12.5,
                     height: 1.65,
-                    color: PremiumTones.refusal,
+                    color: KhatwaColors.danger,
                     fontFamily: AppTheme.fontFamily,
                   ),
                 ),
@@ -394,10 +383,11 @@ class _RedeemInviteDialogState extends ConsumerState<RedeemInviteDialog> {
           onTap: _busy ? null : () => setState(() => _stage = _Stage.mine),
         ),
         const SizedBox(height: 4),
-        KhatwaGoldButton(
+        KhatwaButton(
           key: const ValueKey<String>('redeemInviteAction'),
           label: l10n.redeemInviteAction,
           icon: LucideIcons.sparkles,
+          expand: true,
           busy: _busy,
           busyLabel: l10n.redeemInviteBusy,
           onPressed: _submit,
@@ -411,10 +401,10 @@ class _RedeemInviteDialogState extends ConsumerState<RedeemInviteDialog> {
               child: Text(
                 widget.skipLabel!,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
-                  color: PremiumTones.body,
+                  color: _muted(context),
                   fontFamily: AppTheme.fontFamily,
                 ),
               ),
@@ -432,7 +422,53 @@ class _RedeemInviteDialogState extends ConsumerState<RedeemInviteDialog> {
       );
 }
 
-/// A quiet text action on the modal's ground — the two ways between its faces.
+/// The card's tones, read from the theme so day and night both work.
+Color _ink(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark
+    ? KhatwaColors.darkInk
+    : KhatwaColors.lightInk;
+
+Color _muted(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark
+    ? KhatwaColors.darkMuted
+    : KhatwaColors.lightMuted;
+
+Color _soft(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark
+    ? KhatwaColors.darkSoft
+    : KhatwaColors.lightSoft;
+
+Color _line(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark
+    ? KhatwaColors.darkLine
+    : KhatwaColors.lightLine;
+
+/// The emphasis colour: the bright emerald on a dark card, the deep one on a
+/// light card (the same pair every other screen uses).
+Color _accent(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark
+    ? KhatwaColors.emeraldDark
+    : KhatwaColors.emerald;
+
+/// The code's own pane: a soft surface with a hairline, on the card.
+class _CodePane extends StatelessWidget {
+  const _CodePane({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+    decoration: BoxDecoration(
+      color: _soft(context),
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: _line(context)),
+    ),
+    child: child,
+  );
+}
+
+/// A quiet text action inside the modal — the two ways between its faces.
 class _Link extends StatelessWidget {
   const _Link({required this.label, this.onTap});
 
@@ -450,58 +486,11 @@ class _Link extends StatelessWidget {
     child: Text(
       label,
       textAlign: TextAlign.center,
-      style: const TextStyle(
+      style: TextStyle(
         fontSize: 12.5,
         fontWeight: FontWeight.w700,
-        color: PremiumTones.gold,
+        color: _accent(context),
         fontFamily: AppTheme.fontFamily,
-      ),
-    ),
-  );
-}
-
-/// The modal's second button: translucent, so the gold one stays the action.
-class _SecondaryButton extends StatelessWidget {
-  const _SecondaryButton({required this.icon, required this.label, this.onTap});
-
-  final IconData icon;
-  final String label;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) => ConstrainedBox(
-    constraints: const BoxConstraints(minHeight: 52),
-    child: Material(
-      color: onTap == null
-          ? PremiumTones.pane.withValues(alpha: 0.5)
-          : PremiumTones.pane,
-      borderRadius: BorderRadius.circular(14),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: <Widget>[
-              Icon(icon, size: 18, color: Colors.white),
-              const SizedBox(width: 7),
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white,
-                    fontFamily: AppTheme.fontFamily,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
       ),
     ),
   );
@@ -525,9 +514,9 @@ class _Notice extends StatelessWidget {
       Expanded(
         child: Text(
           text,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 12.5,
-            color: PremiumTones.body,
+            color: _muted(context),
             fontFamily: AppTheme.fontFamily,
           ),
         ),
@@ -536,10 +525,10 @@ class _Notice extends StatelessWidget {
         onPressed: onAction,
         child: Text(
           action,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 12.5,
             fontWeight: FontWeight.w800,
-            color: PremiumTones.gold,
+            color: _accent(context),
             fontFamily: AppTheme.fontFamily,
           ),
         ),

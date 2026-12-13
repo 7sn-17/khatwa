@@ -428,22 +428,23 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
   squares" seen on the bar and inside screens, on some devices only. Never put
   an `Opacity` on a per-frame animation either (the nav's travelling icon did):
   fade the ink's own alpha instead, so no `saveLayer` opens on every frame.
-- **Two dialog surfaces, and each has its job.** The app's plain windows use the
-  card surface through `showKhatwaDialog` (`navigation_and_feedback.dart`: theme
-  card, 26 radius, the route's own plain dim, a transparency `Material` so no
+- **One dialog surface, and it follows the theme.** Every window is a
+  `KhatwaDialogCard` (`navigation_and_feedback.dart`): the theme's card colour,
+  26 radius, a real drop shadow, a 54px medallion in the **emerald pair**, the
+  title in ink, one sentence in muted, then the content — opened through
+  `showKhatwaDialog` (the route's own plain dim, a transparency `Material` so no
   `Text` ever inherits Flutter's error style, and the keyboard lifting the page).
-  The **invitation** modal is the one place with a surface of its own:
-  `lib/ui/widgets/premium_dialog.dart` draws the «warm mushaf» ground — hero
-  emerald with gold light on it, a gold medallion, a real drop shadow (never a
-  blur filter), a 28px radius — **deliberately theme-independent**, so one
-  surface is correct in light and dark (a token-coloured version would change
-  identity at the brightness midpoint). Its body is capped against the height
-  that is *left* after an open keyboard and scrolls inside itself.
-  `RedeemInviteDialog` is that surface, opened by the first-run question **and**
-  the Settings gift, with three faces (enter a code, your own code, the
-  celebration). A help window is **not** a special place in the app: the five
-  boards are explained by `RankingHelpDialog` on the card surface, with the
-  tokens' ink and muted tones. Never re-implement either inline in a screen.
+  Its body is capped against the height that is *left* after an open keyboard and
+  scrolls inside itself.
+  It is **not** a fixed palette: the invitation modal and the ranking help window
+  both used to carry a dark-green ground, which made them the only screens that
+  ignored day/night — the owner called that out (2026-12-13) and they now read
+  the same tokens as everything else. Emerald is the **emphasis** (medallion,
+  link, primary button), never the ground. `RedeemInviteDialog` is the one
+  invitation surface — opened by the first-run question **and** the Settings
+  gift, with three faces (enter a code, your own code, the celebration) — and
+  `RankingHelpDialog` explains the five boards on the same card. Never
+  re-implement either inline in a screen.
 - **The ranking screen's own controls live in its header.** The «؟» that
   explains the boards sits beside the filter at the top — the question belongs to
   the screen, not to one board's chips — and the periodic board's metric reads
