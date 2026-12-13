@@ -867,6 +867,8 @@ declare
   per text := coalesce(nullif(btrim(coalesce(p_period, '')), ''), 'day');
   start_day date;
   mine public.global_totals;
+  my_place integer;
+  participants integer;
 begin
   if me is null then
     raise exception 'not_authenticated' using errcode = '28000';
