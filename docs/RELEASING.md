@@ -36,6 +36,31 @@ Write the **body only**. The dialog renders its own
 «ما الجديد في هذا الإصدار؟» title above your text, so never put a
 "ما الجديد" heading in the notes file — it would appear twice.
 
+### The shape of every release's notes
+
+Three parts, in this order, and the third is fixed (owner, 2026-12-14 — the
+1.0.2 shape, which they liked and asked to keep):
+
+1. **A lead line** — one sentence in the app's voice, written fresh for this
+   version, saying what it changes. It is the version's own title, so it must
+   suit *this* release:
+
+   > إصدار كبير في «خطوة»: صار للدعوة مكان، وللورد إيقاعه الصحيح، وعلى الأجهزة
+   > الأقدم بابٌ يُفتح.
+
+2. **The bullets** — what changed, for the member, with no internal detail.
+
+3. **The closing du'a, verbatim, every single release:**
+
+   > نسأل الله أن يجعل «خطوة» عوناً لك على وردك، وأن يتقبّل منك.
+
+The lead line changes; the conclusion is a **signature** — copy it exactly, never
+reword it, never drop it, never swap it for a call to action.
+
+A **patch** card (`release_notes/patch_ar.txt`) is the deliberate exception: it
+stays short — a few lines, no lead line and no closing — because it is a card
+shown after a restart, not a release page.
+
 ## 3. Ship
 
 Commit the version bump and notes, then push to `main`; the pipeline verifies

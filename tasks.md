@@ -2606,3 +2606,10 @@ Owner's second pass over the invitation work, in the same session.
   same warm-up APK is the fallback, so a failure costs nothing extra. The
   patcher's own report is printed on failure (it used to leave a bare "network"
   sentence with no evidence).
+- [x] **The release notes have a signature** (owner, 2026-12-14). Every release
+  writes three parts: a **lead line** that changes with the version, the bullets,
+  and **the closing du'a, verbatim** — «نسأل الله أن يجعل «خطوة» عوناً لك على وردك،
+  وأن يتقبّل منك.» The rule lives in `AGENTS.md` and `docs/RELEASING.md` (with the
+  exact sentence to copy), and 1.0.4 is the first release written that way. A
+  patch card stays short on purpose: it is a card after a restart, not a release
+  page.

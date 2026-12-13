@@ -124,6 +124,18 @@ after changing models or `@riverpod` providers. CI =
   (no tiers, hosts, URLs or HTTP codes). They are the **body only**: the dialog
   renders the «ما الجديد في هذا الإصدار؟» title itself, so never repeat a
   "ما الجديد" heading inside the notes file.
+  **Every release's notes have three parts, and the last one is fixed** (owner,
+  2026-12-14 — the 1.0.2 shape, which they liked):
+  1. **a lead line**, in the app's voice, written fresh for this version and
+     naming what it changes (1.0.2's was «إصدار كبير في «خطوة»: صار للدعوة مكان،
+     وللورد إيقاعه الصحيح، وعلى الأجهزة الأقدم بابٌ يُفتح.»);
+  2. the bullets;
+  3. **the closing du'a, verbatim, in every release**:
+     «نسأل الله أن يجعل «خطوة» عوناً لك على وردك، وأن يتقبّل منك.»
+  The lead line changes with each version; the conclusion is a **signature** —
+  never reword it, never drop it, never replace it with a call to action. A
+  **patch** card stays short (no lead line, no closing): it is a card shown after
+  a restart, not a release page.
 - `.github/workflows/ci.yml` has three jobs: `verify` (format → pub get →
   build_runner → analyze → test), `detect` (skip a `main` push whose
   `versionCode` is already released — it is a hotfix; also step aside when a
