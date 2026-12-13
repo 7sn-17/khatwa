@@ -1,6 +1,3 @@
-import 'package:khatwa/features/updates/application/patch_controller.dart';
-import 'package:khatwa/features/updates/application/update_controller.dart';
-
 /// The **one** update action the member has: check the full APK, then the fast
 /// update — in that order, silently (owner, 2026-12-13).
 ///
@@ -17,14 +14,17 @@ import 'package:khatwa/features/updates/application/update_controller.dart';
 /// sentence, and the patch channel is silent by design — a failed background
 /// check must not become a dialog.
 ///
-/// It is a plain function over the two notifiers, so its order and its
-/// step-aside are testable without a screen.
+/// It takes plain callbacks rather than the two notifiers on purpose: a
+/// Riverpod `Notifier`'s `state` is protected (the app reads the *provider*
+/// instead), and callbacks make the order and the step-aside testable without a
+/// container, a mock or a network.
 Future<void> checkEverything({
-  required UpdateController updates,
-  required PatchController patches,
+  required Future<void> Function() checkRelease,
+  required bool Function() releaseAvailable,
+  required Future<void> Function() checkPatch,
 }) async {
-  await updates.check(force: true);
+  await checkRelease();
   // The full release wins: nothing else should download or prompt.
-  if (updates.state.hasUpdate) return;
-  await patches.checkNow();
+  if (releaseAvailable()) return;
+  await checkPatch();
 }

@@ -418,8 +418,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     // Nothing technical is shown either way — the release channel states its
     // own one sentence and the patch channel is silent (owner, 2026-12-13).
     await checkEverything(
-      updates: ref.read(updateControllerProvider.notifier),
-      patches: ref.read(patchControllerProvider.notifier),
+      checkRelease: () =>
+          ref.read(updateControllerProvider.notifier).check(force: true),
+      releaseAvailable: () => ref.read(updateControllerProvider).hasUpdate,
+      checkPatch: () async {
+        await ref.read(patchControllerProvider.notifier).checkNow();
+      },
     );
   }
 
