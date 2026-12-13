@@ -61,7 +61,9 @@ change.
   > cap on 2026-12-13: it is his product, and the mazayada is where the
   > competition should reward effort. `recompute_day_points` is the only place
   > that changed (`20261213003000_mazayada_uncapped_points.sql`); the stored page
-  > counts never had a cap, so nothing else moved.
+  > counts never had a cap, so nothing else moved. The ledger records that part
+  > separately (`bid_points`, `20261213005000_points_breakdown.sql`) so the
+  > member can see it in «تفصيل نقاط اليوم».
 - **A bid is paid once.** No flat bonus: the bid is extra reading, not a second
   salary.
 - **The early bonus and the finish order are the wird's own** (`completed_at`),
@@ -93,10 +95,27 @@ change.
   `global_totals`) and the dashboard still reads one row; no client change in
   how the boards are read.
 
+## The breakdown a member can see (owner, 2026-12-13)
+
+The Statistics screen's «تفصيل نقاط اليوم» card shows what the day was made of:
+the wird's own pages, the speed bonus, the mazayada, and the flat attendance,
+each with its own colour and glyph, a donut whose middle says how much of the day
+came from reading, and the day's total at the bottom. Every number is the
+server's own — `my_stats` answers the four parts of every day, so the card costs
+no request of its own, and the total it shows is the ledger's field, never a sum
+computed on the phone.
+
+That required the ledger to record the *mazayada's* part explicitly
+(`bid_points`), because `pages_points` has always held the two page parts
+together. A past day is backfilled with what it really paid, so the split is
+honest for old and new days alike, and the row's identities are untouched:
+`total = pages_points + speed_points + bonus_points` and
+`pages_points = the wird's own + bid_points`.
+
 ## What the client had to change
 
-Only copy — the price and the values come from the server (`my_freeze().price`,
-`pointsEarnedToday`, the leaderboard rows). The fixed strings that quoted 70 and
+Copy, and the breakdown — the price and the values come from the server
+(`my_freeze().price`, `pointsEarnedToday`, the leaderboard rows, `my_stats`). The fixed strings that quoted 70 and
 "a week" now quote the real economy, and the finish celebration no longer claims
 a separate "+10 freeze points" that never existed.
 
@@ -104,7 +123,8 @@ a separate "+10 freeze points" that never existed.
 
 - `supabase/tests/points_economy.sql` drives the real RPCs and asserts every
   component: attendance on a catch-up day, the wird's cap, the uncapped
-  mazayada, the early
-  bonus, the podium, idempotency, the freeze price, and the tie-break.
+  mazayada, the early bonus, the podium, idempotency, the freeze price, the
+  tie-break, and the breakdown (`my_stats`' four parts, and the row's own
+  identities).
 - History was recomputed once in the new scale by the migration's backfill (the
   function is idempotent, so the backfill is safe to re-run).

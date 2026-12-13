@@ -139,9 +139,18 @@ rather than after a refusal.
 The Statistics screen charts the member's own history: a week, four weeks or six
 months of pages and points, a 28-day heatmap, and a consistency figure.
 `my_stats(days)` returns one row per Damascus day, oldest first, `days` clamped
-to 1..366 (default 180), carrying that day's status, `pages_read`, `points` and
-whether a freeze protected it — for **every** group the caller belongs to, since
-Statistics is personal (`my_week_summary(group)` is the per-group one). It is
+to 1..366 (default 180), carrying that day's status, `pages_read`, `points`,
+whether a freeze protected it, and — since 2026-12-13 — the day's **breakdown**:
+`wird_points`, `speed_points`, `bid_points` and `bonus_points`, which is what
+the Statistics screen's «تفصيل نقاط اليوم» card shows. It is a breakdown of what
+was *paid*: the ledger's `pages_points` holds the whole page part (the wird's own
++ the mazayada's), so `bid_points` is stored on the row
+(`20261213005000_points_breakdown.sql`) and the wird's own part is
+`pages_points - bid_points`; rows written before the mazayada lost its cap were
+backfilled with what they really paid (`least(bid_pages, 10)`). The shape grows,
+so the function is dropped and recreated — a client that reads it by name is
+unaffected. It carries the same rows for **every** group the caller belongs to,
+since Statistics is personal (`my_week_summary(group)` is the per-group one). It is
 `SECURITY DEFINER` and filters on `auth.uid()` because `points_ledger` is
 private, and it excludes `source = 'freeze_purchase'` rows: a purchase is not
 reading. A day with no assignment reads `none / 0 / 0 / false`, never a gap.

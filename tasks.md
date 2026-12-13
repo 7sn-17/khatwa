@@ -2268,3 +2268,23 @@ Deployed: migration `notification_delivery_and_bid_push`, `send-notifications`
   `points_economy.sql`'s new section 6 (a 25-page portion → 20 points and 38 for
   the day, a 15-page one → 15 and 32, and a 30-page mazayada on top → 50 and 68),
   with sections 1–5 updated for a 20-page group that now pays in full.
+
+- [x] **«تفصيل نقاط اليوم» in the Statistics screen** (owner, 2026-12-13). The
+  card shows what the day's points were made of — the wird's own pages, the speed
+  bonus, the mazayada and the flat attendance — each with its own colour and
+  glyph, a donut whose middle carries the share that came from reading, and the
+  day's total at the bottom in the app's gold-on-emerald; a day with nothing yet
+  gets the owner's gentle sentence instead of a donut of zeros. Server: the ledger
+  now records the mazayada's own part (`bid_points`), because `pages_points`
+  holds the two page parts together, and `my_stats` answers the four parts of
+  every day (`20261213005000_points_breakdown.sql`) — so the card is a read of
+  what the screen already asks for, with no extra request. Past days are
+  backfilled with what they really paid, and the total shown is the ledger's own
+  field, never a sum computed on the phone. Client: `PointsBreakdownCard`
+  (`ui/widgets/design/points_breakdown.dart`), `UiPointsBreakdown` +
+  `uiPointsBreakdown(DayStat)`, `DayStat`'s four component fields, eleven
+  messages, and `test/ui/points_breakdown_test.dart`. Proven live by
+  `points_economy.sql` section 7 (19 checks: A splits 20 wird + 15 mazayada with
+  the identities holding, `my_stats` answers the same numbers in one read, and a
+  capped 25-page wird under a 30-page mazayada reads 20 + 30), with
+  `stage_b1_my_stats.sql` still green (12/12).
