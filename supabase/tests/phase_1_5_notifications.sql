@@ -269,8 +269,11 @@ begin
   select count(*) into v_count from public.notifications_log
   where type = 'wird' and day = today and group_id = v_group;
   insert into t_check (name, ok, detail)
-  values ('the dispatcher queues the 06:00 wird for everyone', v_count = 2,
-          'queued for the group=' || v_count);
+  -- A member who already finished the day is skipped by the enqueue
+  -- (batch_3_4), and this suite completes ua above — so "everyone" is the one
+  -- member who still owes the wird.
+  values ('the dispatcher queues the 06:00 wird for everyone still pending',
+          v_count = 1, 'queued for the group=' || v_count);
 
   select public.dispatch_notifications(
            (today + time '07:20') at time zone 'Asia/Damascus'
@@ -294,8 +297,8 @@ begin
   where type = 'wird' and day = today and (data ->> 'late')::boolean
     and group_id = v_group;
   insert into t_check (name, ok, detail)
-  values ('a catch-up run marks the wird as delayed', v_count = 2,
-          'late rows=' || v_count);
+  values ('a catch-up run marks the wird delayed for everyone still pending',
+          v_count = 1, 'late rows=' || v_count);
 
   -- The 16:00 and 22:00 reminders are the device's own schedule now: the
   -- dispatcher queues nothing of the kind, at any hour (Stage C).
@@ -367,16 +370,26 @@ begin
     update public.feature_flags set enabled = v_flag_was, note = v_note
     where key = 'notifications_paused';
     delete from public.usage_alerts where day = today;
+    -- Every recipient, not only the fixture users: the alert goes to *every*
+    -- app admin, and a real admin's copy would be a real push (owner's report,
+    -- 2026-12-13).
+    delete from public.notifications_log
+    where type = 'usage_alert' and dedupe_key like 'usage:%';
     raise;
   end;
 
-  -- Put the limits and the switch back exactly as they were.
+  -- Put the limits and the switch back exactly as they were, and take back
+  -- **every** alert row this exercise created — the alert is addressed to every
+  -- app admin, so scoping the delete to the fixture users left a real admin's
+  -- copy behind and pushed it to a real phone (owner's report, 2026-12-13). The
+  -- suite is one transaction, so a row deleted here is never visible to the
+  -- sender at all.
   update public.usage_limits set limit_value = 524288000
   where metric = 'db_bytes';
   update public.feature_flags set enabled = v_flag_was, note = v_note
   where key = 'notifications_paused';
   delete from public.notifications_log
-  where type = 'usage_alert' and day = today and user_id in (ua, ub, uc);
+  where type = 'usage_alert' and dedupe_key like 'usage:%';
   delete from public.usage_alerts where day = today;
 
   -- ============ 7. access ================================================
@@ -466,7 +479,26 @@ begin
                 'review_member_limit_request', 'warn_member',
                 'send_group_announcement', 'my_stats',
                 -- Stage C
-                'my_notification_prefs', 'set_notification_pref'
+                'my_notification_prefs', 'set_notification_pref',
+                -- Later stages, as they added their own client API. The list is
+                -- the client's surface, not a hiding place: a function that is
+                -- *not* here must not be executable by a client at all.
+                'freeze_price',
+                'get_global_leaderboard', 'my_global_rank',
+                'user_completed_khatmahs', 'group_wird_effect',
+                'my_popup_notifications', 'is_group_owner',
+                'promote_admin', 'demote_admin', 'transfer_ownership',
+                -- Stage D.2/D.4 (the app-admin dashboard) and the suggestions board
+                'admin_stats_get', 'admin_groups_list', 'admin_group_members',
+                'admin_users_list', 'admin_delete_group',
+                'admin_set_group_limit', 'admin_ban_phone_ip',
+                'admin_unban_phone_ip', 'admin_broadcast',
+                'admin_delete_account', 'admin_delete_suggestion',
+                'admin_restore_suggestion', 'admin_set_suggestion_status',
+                'create_suggestion', 'list_suggestions',
+                'get_suggestion_stats', 'toggle_suggestion_like',
+                -- Mazayada sessions and the points breakdown
+                'record_mazayada_session', 'complete_mazayada'
               )
           ),
           'only the client API is exposed');

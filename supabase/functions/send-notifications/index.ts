@@ -90,6 +90,34 @@ function fill(template: string, vars: Record<string, unknown>): string {
   });
 }
 
+/// The metric's own name, in the app's words: a usage alert must never make the
+/// admin read a column name.
+const USAGE_METRICS: Record<string, string> = {
+  db_bytes: "حجم قاعدة البيانات",
+  mau: "المستخدمون النشطون شهريًا",
+  edge_invocations: "استدعاءات الدوال",
+  realtime_messages: "رسائل اللحظية",
+  realtime_peak_connections: "أعلى اتصالات متزامنة",
+  egress_bytes: "حجم نقل البيانات",
+};
+
+/// A byte count in the unit a person reads — bytes, kB, MB or GB, one decimal at
+/// most. Digits stay Latin (the app's own convention); only the unit is Arabic.
+function humanBytes(value: unknown): string {
+  const bytes = Number(value);
+  if (!Number.isFinite(bytes) || bytes <= 0) return "غير معروف";
+  const mb = bytes / (1024 * 1024);
+  if (mb >= 1024) return `${one(mb / 1024)} جيجابايت`;
+  if (mb >= 1) return `${one(mb)} ميجابايت`;
+  const kb = bytes / 1024;
+  if (kb >= 1) return `${one(kb)} كيلوبايت`;
+  return `${bytes} بايت`;
+}
+
+function one(n: number): number {
+  return Math.round(n * 10) / 10;
+}
+
 function render(row: PendingRow): { title: string; body: string } {
   const d = row.data ?? {};
   switch (row.type) {
@@ -245,12 +273,14 @@ function render(row: PendingRow): { title: string; body: string } {
       };
     }
     case "usage_alert":
+      // The measurement itself, next to the limit it is compared with: a bare
+      // percentage tells an admin nothing about what to do, and a misconfigured
+      // limit reads at sight this way ("18 ميجابايت من حد 1 بايت").
       return {
-        title: fill("تنبيه استخدام الخطة المجانية", d),
-        body: fill(
-          "{metric} بلغ {percent}% من الحد المجاني ({limit}).",
-          d,
-        ),
+        title: "تنبيه استخدام الخطة المجانية",
+        body: `${USAGE_METRICS[String(d.metric)] ?? String(d.metric)} بلغ ` +
+          `${humanBytes(d.used)} من حد ${humanBytes(d.limit)} ` +
+          `(${d.percent}%).`,
       };
     case "member_limit_approved":
       return {
