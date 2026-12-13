@@ -445,6 +445,43 @@ begin
           x = 40 and y = 40 and z = 57,
           format('pages=%s pts=%s total=%s', x, y, z));
 
+  -- ===== 7. The breakdown the statistics screen reads =================
+  -- The ledger says what it paid, and the two identities hold: the wird's own
+  -- part plus the mazayada's is the page part, and the page part plus speed
+  -- plus attendance is the total.
+  select pages_points, bid_points, speed_points, bonus_points, total_points
+    into x, y, z, w, p1
+    from public.points_ledger
+    where group_id = g and user_id = ua and day = today and source = 'daily';
+  insert into t_check (name, ok, detail)
+  values ('7.1 a row splits into 20 wird + 15 mazayada, 8 speed, 10 attendance',
+          x = 35 and y = 15 and z = 8 and w = 10 and p1 = 53
+          and p1 = x + z + w and (x - y) = 20,
+          format('pages=%s bid=%s speed=%s bonus=%s total=%s',
+                 x, y, z, w, p1));
+
+  perform set_config('request.jwt.claims',
+                     json_build_object('sub', ua)::text, true);
+  execute 'set local role authenticated';
+  select * into fr from public.my_stats(1) s where s.day = today;
+  execute 'reset role';
+  insert into t_check (name, ok, detail)
+  values ('7.2 my_stats answers today''s breakdown in one read',
+          fr.pages_read = 35 and fr.points = 53 and fr.wird_points = 20
+          and fr.speed_points = 8 and fr.bid_points = 15
+          and fr.bonus_points = 10,
+          format('pages=%s total=%s wird=%s speed=%s bid=%s bonus=%s',
+                 fr.pages_read, fr.points, fr.wird_points, fr.speed_points,
+                 fr.bid_points, fr.bonus_points));
+
+  select pages_points, bid_points into x, y
+    from public.points_ledger
+    where group_id = g2 and user_id = uh and day = today and source = 'daily';
+  insert into t_check (name, ok, detail)
+  values ('7.3 a capped wird under a big mazayada reads 20 + 30',
+          x = 50 and y = 30 and (x - y) = 20,
+          format('pages=%s bid=%s wird=%s', x, y, x - y));
+
   -- ===== Cleanup ======================================================
   delete from public.notifications_log
     where group_id = g or user_id in (ua, ub, uc, ud, ue, uf);
