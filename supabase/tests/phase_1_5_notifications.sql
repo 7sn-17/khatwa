@@ -501,7 +501,9 @@ begin
                 'create_suggestion', 'list_suggestions',
                 'get_suggestion_stats', 'toggle_suggestion_like',
                 -- Mazayada sessions and the points breakdown
-                'record_mazayada_session', 'complete_mazayada'
+                'record_mazayada_session', 'complete_mazayada',
+                -- The account's reading position (20261213010000)
+                'my_reading_position', 'set_reading_position'
               )
           ),
           'only the client API is exposed');
