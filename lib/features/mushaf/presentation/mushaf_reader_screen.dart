@@ -573,7 +573,7 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
   ///
   /// Landing on the last page is not finishing it: they are still reading that
   /// page, and the card over it would rush them. So the gate is
-  /// [_wirdReading.completionDue] — `saw(lastPage + 1)` — and sitting on the
+  /// `WirdReading.completionDue` — `saw(lastPage + 1)` — and sitting on the
   /// last page leaves the ordinary «أنهيت وردي» button as the way to finish.
   /// Nothing is claimed by a jump: a jump to page 600 is not reading a wird.
   void _maybePromptCompletion() {
