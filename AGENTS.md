@@ -147,6 +147,9 @@ after changing models or `@riverpod` providers. CI =
   arm64-only by construction, so `PatchController` refuses to look for a patch on
   any other ABI (`_isPatchHost`): the 32-bit build is updated by APK and nothing
   else. Never add a per-ABI patch catalog — there is only ever one patchable ABI.
+  **A failed 32-bit build never sinks the release**: it retries the engine fetch
+  and then publishes arm64 only, with `apkUrls` carrying no `armeabi-v7a` entry
+  (so a 32-bit device reads "up to date", never a 404).
 - In-app APK updater lives in `lib/features/updates/` (domain → data →
   application → presentation). Waterfall: GitHub Releases API → Atom feed;
   60-minute cooldown + ETag; compares semantic version then Android `versionCode`;

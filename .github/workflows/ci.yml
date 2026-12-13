@@ -357,24 +357,46 @@ jobs:
             -Dorg.gradle.internal.repository.initial.backoff=2000
         run: |
           set -euo pipefail
+          built=false
           attempt=1
-          while [ "$attempt" -le 3 ]; do
+          delay=30
+          while [ "$attempt" -le 4 ]; do
             if flutter build apk --release --split-per-abi \
                  --target-platform android-arm > /tmp/arm32-build.log 2>&1; then
+              built=true
               break
             fi
-            if [ "$attempt" -lt 3 ] && grep -qiE \
+            # The engine artifacts come from Maven Central, which rate-limits a
+            # shared runner's IP often enough to answer 429. That is an outage on
+            # the mirror, not a fault in the build, so it is worth waiting for.
+            if [ "$attempt" -lt 4 ] && grep -qiE \
               "downloading artifacts|could not (resolve|get)|timed out|429|network" \
               /tmp/arm32-build.log; then
+              echo "::warning::Gradle could not fetch the 32-bit engine (attempt $attempt of 4); retrying in ${delay}s."
+              sleep "$delay"
               attempt=$((attempt + 1))
-              echo "::warning::Gradle failed on a network fetch; retrying (attempt $attempt of 3) in 20s."
-              sleep 20
+              delay=$((delay * 2))
               continue
             fi
-            cat /tmp/arm32-build.log
-            echo "::error::the 32-bit APK could not be built."
-            exit 1
+            break
           done
+          if [ "$built" != true ]; then
+            cat /tmp/arm32-build.log || true
+            # A mirror outage must not cost the whole release: the arm64 APK and
+            # the catalog still ship. `update.json` then advertises no
+            # `armeabi-v7a` URL, and a 32-bit device reads that as "up to date" —
+            # never a link to a file that is not there.
+            echo "ARM32_BUILT=false" >> "$GITHUB_ENV"
+            echo "::warning title=No 32-bit APK this release::The armeabi-v7a build failed (log above). Publishing arm64 only; update.json advertises no 32-bit build, so a 32-bit device is told it is up to date."
+            {
+              echo "## 32-bit APK: NOT BUILT"
+              echo ""
+              echo "The \`armeabi-v7a\` build failed, so this release ships"
+              echo "**arm64 only**. \`update.json\` carries no \`armeabi-v7a\` URL"
+              echo "and a 32-bit device is answered *up to date* — never a 404."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           apk=build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
           test -f "$apk" || { echo "::error::the 32-bit APK was not produced"; exit 1; }
           # Stage it beside the arm64 APK, outside `flutter-apk/`: that folder
@@ -382,6 +404,7 @@ jobs:
           # what a later build does to it.
           mkdir -p build/release-input
           cp "$apk" build/release-input/
+          echo "ARM32_BUILT=true" >> "$GITHUB_ENV"
           echo "Built the 32-bit APK ($(stat -c%s "$apk") bytes)."
 
       # The rolling baseline archive and the patch catalog live on a
@@ -479,13 +502,22 @@ jobs:
 
           # One release, one APK per architecture: arm64 (the OTA host) and
           # armeabi-v7a (older phones). Both are signed with the same upload key,
-          # and each fingerprint is proved before anything is published.
+          # and each fingerprint is proved before anything is published. The
+          # arm64 APK is the one that must exist; a missing 32-bit build is a
+          # warning, because the release still serves every 64-bit phone.
+          test -f build/release-input/app-arm64-v8a-release.apk || {
+            echo "::error::the arm64 APK is missing; there is nothing to publish."
+            exit 1
+          }
           for entry in "app-arm64-v8a-release.apk:Khatwa.apk" \
                        "app-armeabi-v7a-release.apk:Khatwa-armeabi-v7a.apk"; do
             IN="build/release-input/${entry%%:*}"
             OUT_NAME="${entry##*:}"
             OUT="$build/$OUT_NAME"
-            test -f "$IN" || { echo "::error::APK not found: $IN"; exit 1; }
+            if [ ! -f "$IN" ]; then
+              echo "::warning::$OUT_NAME is not part of this release."
+              continue
+            fi
 
             # The Gradle release build is debug-signed by the template; strip the
             # v1 signature, align, then sign with the upload key.
@@ -512,6 +544,13 @@ jobs:
             fi
             echo "Signed $OUT_NAME ($(stat -c%s "$OUT") bytes): $APK_FP"
           done
+
+          # The release assets in one folder, so publishing never names a file
+          # that this release did not produce: a missing 32-bit APK simply is not
+          # in it, and the glob still matches the arm64 one.
+          mkdir -p release-assets
+          cp build/app/outputs/flutter-apk/Khatwa*.apk release-assets/
+          ls -l release-assets
 
       - name: Determine version and release tag
         run: |
@@ -545,16 +584,21 @@ jobs:
           # older client is arm64 (1.0.1 never shipped a 32-bit APK), so an old
           # app reading only this field still gets the APK it can install. New
           # clients read `apkUrls` and pick their own architecture.
+          #
+          # `armeabi-v7a` is advertised only when this run actually produced it:
+          # naming a URL that does not exist would send a 32-bit device to a 404,
+          # while omitting it makes the app answer "up to date".
           jq -n \
             --arg versionName "$VERSION_NAME" \
             --argjson versionCode "$VERSION_CODE" \
             --rawfile notes release_notes/ar.txt \
             --arg apkUrl "$APK_URL" \
             --arg apkUrlArm32 "$APK_URL_ARM32" \
+            --arg arm32 "${ARM32_BUILT:-false}" \
             --arg pageUrl "$PAGE_URL" \
             --argjson ota "${OTA_HOST:-false}" \
             --arg publishedAt "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-            '{versionName:$versionName,versionCode:$versionCode,notes:($notes | rtrimstr("\n")),apkUrl:$apkUrl,apkUrls:{"arm64-v8a":$apkUrl,"armeabi-v7a":$apkUrlArm32},pageUrl:$pageUrl,ota:$ota,publishedAt:$publishedAt}' \
+            '{versionName:$versionName,versionCode:$versionCode,notes:($notes | rtrimstr("\n")),apkUrl:$apkUrl,apkUrls:({"arm64-v8a":$apkUrl} + (if $arm32 == "true" then {"armeabi-v7a":$apkUrlArm32} else {} end)),pageUrl:$pageUrl,ota:$ota,publishedAt:$publishedAt}' \
             > build/app/outputs/flutter-apk/update.json
           cat build/app/outputs/flutter-apk/update.json
 
@@ -563,8 +607,7 @@ jobs:
         with:
           name: khatwa-${{ env.RELEASE_TAG }}
           path: |
-            build/app/outputs/flutter-apk/Khatwa.apk
-            build/app/outputs/flutter-apk/Khatwa-armeabi-v7a.apk
+            release-assets/*.apk
             build/app/outputs/flutter-apk/update.json
             build/apk-signature-*.txt
           if-no-files-found: error
@@ -583,8 +626,7 @@ jobs:
           make_latest: true
           fail_on_unmatched_files: true
           files: |
-            build/app/outputs/flutter-apk/Khatwa.apk
-            build/app/outputs/flutter-apk/Khatwa-armeabi-v7a.apk
+            release-assets/*.apk
             build/app/outputs/flutter-apk/update.json
       # Keeps every fallback mirror truthful. The app reads update.json from
       # GitHub Releases first and only falls back to jsDelivr, then

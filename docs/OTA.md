@@ -272,6 +272,14 @@ build for the device reads as *up to date*, never as an error.
 **one** patchable architecture, so one patch per host. A per-ABI patch catalog
 would advertise patches that could never apply.
 
+If the 32-bit build fails — Maven Central answers `429` while fetching
+`io.flutter:armeabi_v7a_release` often enough on a shared runner — the release
+**still ships**: the arm64 APK and the catalog are published, `apkUrls` simply
+carries no `armeabi-v7a` entry, and a 32-bit device is answered *up to date*
+rather than sent to a file that is not there. The job retries the fetch four
+times with a doubling wait first, and says so in its run summary. The next
+release carries the 32-bit build.
+
 ## Publishing a patch (operator runbook)
 
 Use this when a fix under `lib/` or an asset must reach installed builds **without
