@@ -83,7 +83,13 @@ begin
      '{"provider":"google"}', '{"full_name":"هاء"}', now(), now()),
     (uf, '00000000-0000-0000-0000-000000000000', 'authenticated',
      'authenticated', 'pe-f@khatwa.test', 'x', now(), now(),
-     '{"provider":"google"}', '{"full_name":"واو"}', now(), now());
+     '{"provider":"google"}', '{"full_name":"واو"}', now(), now()),
+    (ug, '00000000-0000-0000-0000-000000000000', 'authenticated',
+     'authenticated', 'pe-g@khatwa.test', 'x', now(), now(),
+     '{"provider":"google"}', '{"full_name":"زاي"}', now(), now()),
+    (uh, '00000000-0000-0000-0000-000000000000', 'authenticated',
+     'authenticated', 'pe-h@khatwa.test', 'x', now(), now(),
+     '{"provider":"google"}', '{"full_name":"حاء"}', now(), now());
 
   -- A 20-page group: wide enough to hit the page cap.
   perform set_config('request.jwt.claims',
