@@ -339,6 +339,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       spinIcon: checkingUpdate,
                       onTap: checkingUpdate ? null : _checkForUpdates,
                     ),
+                    // The second update channel, said out loud (owner's
+                    // report, 2026-12-13): a full release and a fast update are
+                    // two different things, and until now only the release had
+                    // a row — so a patch that was applied, declined or skipped
+                    // left no trace anywhere in the app.
+                    const OtaStatusRow(),
                     _SettingsRow(
                       icon: LucideIcons.info,
                       tile: _TileTone.plain,

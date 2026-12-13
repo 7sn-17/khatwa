@@ -2572,3 +2572,15 @@ Owner's second pass over the invitation work, in the same session.
   it. Emerald is the emphasis — medallion, link, primary button — never the
   ground. The field, the code pane, the secondary button and the error line all
   read `dark*`/`light*` pairs, so the two windows are correct in both modes.
+- [x] **The OTA channel is visible, and 1.0.4 carries the engine fix** (owner's
+  report: a patch never arrived and nothing said why). `PatchState` had carried
+  every diagnostic field under a comment pointing at *Profile → OTA status*, but
+  the surface was never built — so a check that found nothing, or that was
+  skipped because a newer release existed, was indistinguishable from a broken
+  channel. `OtaStatusRow` (Settings → التطبيق) now states the outcome in one
+  sentence and forces a check on a tap; `otaStatusLine` is pure and tested
+  (`test/features/updates/ota_status_test.dart`), including «مُطبَّق على هذا
+  التشغيل» — the only way a phone can say a patch landed, since the version name
+  deliberately does not move. The engine bucket fix now ships with 1.0.4 (both
+  APKs), which also means patches for the 1.0.3+7 host are refused from here on
+  (`PATCH_NATIVE_CHANGE`) — 1.0.4 records its own baseline instead.

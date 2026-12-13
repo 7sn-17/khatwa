@@ -469,6 +469,58 @@ def _insert_into_plugins_block(text: str, line: str) -> str:
     return _insert_before_block_close(text, r"(?m)^plugins\s*\{", line)
 
 
+# The engine artifacts — `io.flutter:<abi>_release` — are published to Maven
+# Central, which throttles a shared runner's IP with HTTP 429 often enough that
+# three 1.0.3 builds came out without their 32-bit APK. Flutter's own bucket
+# serves the same coordinates (pom + jar) and is not rate-limited.
+ENGINE_MAVEN = (
+    'maven { url = uri("https://storage.googleapis.com/download.flutter.io") }'
+)
+
+
+def patch_engine_repository() -> None:
+    """Resolve the Flutter engine from Flutter's own bucket, before Central.
+
+    The template configures `dependencyResolutionManagement` with
+    `PREFER_SETTINGS`, so a repository added to the *projects* is ignored — and
+    worse, rejected outright ("repository 'maven' was added by settings file"),
+    which is how the first attempt failed with the 32-bit build dying before it
+    fetched anything. It has to go in the settings file, and it has to go
+    **first**, because Gradle asks repositories in the order they are declared
+    and a 429 from Central is exactly what we are avoiding.
+
+    Every other coordinate (AndroidX, Firebase, plugins) still resolves from
+    Google/Central: an artifact the bucket does not carry simply falls through.
+    """
+    settings = ANDROID / "settings.gradle.kts"
+    if not settings.exists():
+        fail("expected Kotlin Gradle files for the engine repository")
+    text = settings.read_text(encoding="utf-8")
+    if "download.flutter.io" in text:
+        return
+
+    block = re.search(r"(?m)^dependencyResolutionManagement\s*\{", text)
+    if block is None:
+        fail(
+            "settings.gradle.kts has no dependencyResolutionManagement block; "
+            "the Flutter Gradle template changed — see docs/OTA.md "
+            "(the engine repository)."
+        )
+    # The first `repositories {` inside that block (settings-level, not another
+    # project's).
+    repositories = re.search(r"\n([ \t]*)repositories\s*\{", text[block.end() :])
+    if repositories is None:
+        fail("no repositories block inside dependencyResolutionManagement")
+
+    indent = repositories.group(1)
+    insert_at = block.end() + repositories.end()
+    line = f"\n{indent}    {ENGINE_MAVEN}"
+    settings.write_text(
+        text[:insert_at] + line + text[insert_at:], encoding="utf-8"
+    )
+    print("pinned Flutter's engine bucket first in settings.gradle.kts")
+
+
 def patch_google_services(require: bool) -> None:
     services = ANDROID / "app" / "google-services.json"
     if not services.exists():
@@ -527,6 +579,7 @@ def main() -> None:
     patch_gradle()
     patch_manifest()
     patch_main_activity()
+    patch_engine_repository()
     patch_google_services(require=not args.skip_keystore)
     print("android configuration ready")
 

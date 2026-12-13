@@ -291,14 +291,13 @@ carries the 32-bit build.
 > warm start still happens and the improved cache (both ABIs) is actually
 > written. Bump the epoch if the set of architectures ever changes again.
 >
-> Waiting alone was never going to be enough. **Planned fix, and why it is not in
-> a patch:** the build should stop asking Maven Central for the engine at all —
-> `tool/patch_android_release.py` inserts Flutter's own bucket
+> **Shipped in 1.0.4.** The build no longer asks Maven Central for the engine at
+> all: `tool/patch_android_release.py` inserts Flutter's own bucket
 > (`https://storage.googleapis.com/download.flutter.io`, which serves the same
 > `io.flutter:<abi>_release` coordinates as a pom + jar and is not rate-limited)
 > **first** in `settings.gradle.kts`'s `dependencyResolutionManagement`
 > repositories. Gradle asks repositories in the order they are declared, so the
-> engine would come from the bucket and everything else would still resolve from
+> engine comes from the bucket and everything else still resolves from
 > Google/Central; an artifact the bucket lacks simply falls through.
 >
 > It must be the **settings** file, not the projects: the template configures
@@ -307,11 +306,32 @@ carries the 32-bit build.
 > file") — that is how the first attempt failed, with the 32-bit build dying
 > before it fetched anything.
 >
-> It ships with the **next full APK**, never as an OTA patch: it touches
-> `android/`, which is part of the host's identity, so a patch built with it
-> against a host built without it is refused with `PATCH_NATIVE_CHANGE`. The
-> first host that carries it starts a new baseline — which is exactly what the
-> release job records.
+> Because this touches `android/`, it changed the host's identity: a patch built
+> against a host from **before** it (1.0.3+7) is now refused with
+> `PATCH_NATIVE_CHANGE`. That is expected — the earlier host keeps the patch it
+> already has, and 1.0.4 records a fresh baseline for everything after it.
+
+### Seeing the OTA channel (and proving a patch landed)
+
+`PatchState` carried every fact from the start (`supported`, `result`,
+`checkedAt`, `acceptedSeq`, `runningSeq`, `phase`) under a comment that said
+*Profile → OTA status* — but **no such surface existed**, so a check that found
+nothing, or that was skipped because a newer full release was available, left no
+trace: "the patch never arrived" and "the patch was correctly declined" looked
+identical. `OtaStatusRow` (Settings → التطبيق, right under «تحديثات التطبيق») is
+that surface, and tapping it forces a check.
+
+A patch does **not** change the version name — that is the whole point of it — so
+the row is how a phone says which one it is:
+
+| Row | Means |
+|---|---|
+| «التحديث السريع مُطبَّق على هذا التشغيل» | the running session booted a patch (`runningSeq`) |
+| «جاهز — أعد تشغيل التطبيق ليُطبَّق» | downloaded and installed, waiting for a restart |
+| «لا تحديث سريع الآن» | it looked and found nothing for this build |
+| «النسخة الحالية لا تقبل التحديثات السريعة» | not a host (32-bit, or the engine said no) |
+| «جارٍ التحقق…» / «جارٍ تنزيل…» / «جارٍ التثبيت…» | in flight |
+| «تعذّر التحقق الآن — اضغط للمحاولة» | the mirrors did not answer |
 
 ### Dual-track releases
 
