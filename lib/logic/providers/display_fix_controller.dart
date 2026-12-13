@@ -38,7 +38,7 @@ class DisplayFix extends _$DisplayFix {
     try {
       if (enabled) {
         await marker.create(recursive: true);
-      } else if (await marker.exists()) {
+      } else if (marker.existsSync()) {
         await marker.delete();
       }
     } on Object {

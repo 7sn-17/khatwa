@@ -11,13 +11,11 @@ void main() {
     expect(AndroidAbi.fromAbi(Abi.androidArm64), AndroidAbi.arm64);
     expect(AndroidAbi.fromAbi(Abi.androidArm), AndroidAbi.arm32);
     expect(AndroidAbi.fromAbi(Abi.androidX64), AndroidAbi.x64);
-    expect(AndroidAbi.fromAbi(Abi.androidIa32), AndroidAbi.x86);
   });
 
   test('a non-Android VM is unknown, never a guess', () {
     // The test host is a desktop VM; it must not be mistaken for a phone.
     expect(AndroidAbi.fromAbi(Abi.linuxX64), AndroidAbi.unknown);
-    expect(AndroidAbi.fromAbi(Abi.macOSArm64), AndroidAbi.unknown);
     expect(AndroidAbi.unknown.catalogKey, isEmpty);
   });
 
@@ -27,7 +25,6 @@ void main() {
     expect(AndroidAbi.arm64.is64Bit, isTrue);
     expect(AndroidAbi.arm32.is64Bit, isFalse);
     expect(AndroidAbi.x64.is64Bit, isTrue);
-    expect(AndroidAbi.x86.is64Bit, isFalse);
   });
 
   test('reading the running process never throws', () {

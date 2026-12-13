@@ -30,17 +30,16 @@ void main() {
     ),
   );
 
-  ProfileStatsSection section({VoidCallback? onOpen, int? pages}) =>
-      ProfileStatsSection(
-        pages: pages ?? 120,
-        points: 640,
-        freezes: 2,
-        khatmahs: 1,
-        pagesLabel: 'صفحة',
-        pointsLabel: 'نقطة',
-        freezesLabel: 'تجميد',
-        onOpenStatistics: onOpen ?? () {},
-      );
+  ProfileStatsSection section({VoidCallback? onOpen}) => ProfileStatsSection(
+    pages: 120,
+    points: 640,
+    freezes: 2,
+    khatmahs: 1,
+    pagesLabel: 'صفحة',
+    pointsLabel: 'نقطة',
+    freezesLabel: 'تجميد',
+    onOpenStatistics: onOpen ?? () {},
+  );
 
   testWidgets('the button sits directly under the points card', (tester) async {
     await tester.pumpWidget(app(section()));
@@ -82,7 +81,20 @@ void main() {
   testWidgets('a number nothing has read yet is a dash, never a zero', (
     tester,
   ) async {
-    await tester.pumpWidget(app(section(pages: null)));
+    await tester.pumpWidget(
+      app(
+        ProfileStatsSection(
+          pages: null,
+          points: 640,
+          freezes: 2,
+          khatmahs: 1,
+          pagesLabel: 'صفحة',
+          pointsLabel: 'نقطة',
+          freezesLabel: 'تجميد',
+          onOpenStatistics: () {},
+        ),
+      ),
+    );
 
     expect(find.text('—'), findsOneWidget);
     expect(find.text('0'), findsNothing);

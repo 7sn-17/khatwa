@@ -30,27 +30,33 @@ void main() {
     });
   });
 
-  Widget app() => ProviderScope(
-    overrides: [displayFixMarkerProvider.overrideWithValue(marker)],
-    child: ScreenUtilInit(
-      designSize: const Size(392.73, 800.73),
-      splitScreenMode: true,
-      builder: (context, _) => MaterialApp(
-        theme: AppTheme.light,
-        locale: const Locale('ar'),
-        supportedLocales: AppLocalizations.supportedLocales,
-        localizationsDelegates: const <LocalizationsDelegate<Object>>[
-          AppLocalizations.delegate,
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-        ],
-        home: const Scaffold(
-          body: Padding(padding: EdgeInsets.all(16), child: DisplayFixRow()),
+  Widget app() {
+    final container = ProviderContainer(
+      overrides: [displayFixMarkerProvider.overrideWithValue(marker)],
+    );
+    addTearDown(container.dispose);
+    return UncontrolledProviderScope(
+      container: container,
+      child: ScreenUtilInit(
+        designSize: const Size(392.73, 800.73),
+        splitScreenMode: true,
+        builder: (context, _) => MaterialApp(
+          theme: AppTheme.light,
+          locale: const Locale('ar'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const <LocalizationsDelegate<Object>>[
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          home: const Scaffold(
+            body: Padding(padding: EdgeInsets.all(16), child: DisplayFixRow()),
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 
   AppLocalizations l10nOf(WidgetTester tester) =>
       AppLocalizations.of(tester.element(find.byType(DisplayFixRow)));

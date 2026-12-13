@@ -2,7 +2,7 @@ import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_skeleton.dart';
-import 'package:khatwa/ui/widgets/design/lu_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The member's own four numbers — pages, points, freezes, khatmahs — and the

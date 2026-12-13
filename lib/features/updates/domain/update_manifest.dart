@@ -198,7 +198,8 @@ class UpdateManifest {
   /// Builds a manifest from a GitHub `releases` API object.
   ///
   /// [abi] selects which APK asset belongs to this device, exactly as
-  /// [fromJson] does for the catalog (see [apkFor] and [_rankAsset]).
+  /// [UpdateManifest.fromJson] does for the catalog (see [apkFor] and
+  /// [_rankAsset]).
   factory UpdateManifest.fromGitHubRelease(
     Map<String, dynamic> release, {
     AndroidAbi? abi,
@@ -392,7 +393,7 @@ Map<String, String> _firstStringMap(
     if (value is! Map) continue;
     final out = <String, String>{};
     for (final entry in value.entries) {
-      final String? key0 = entry.key is String ? entry.key as String : null;
+      final key0 = entry.key is String ? entry.key as String : null;
       final Object? value0 = entry.value;
       if (key0 == null || value0 is! String) continue;
       if (key0.trim().isEmpty || value0.trim().isEmpty) continue;

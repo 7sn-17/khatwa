@@ -5,8 +5,8 @@ import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/display_fix_controller.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
-import 'package:khatwa/ui/widgets/design/lu_icons.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// «إصلاح التشوهات البصرية» — the Appearance row that trades Impeller for Skia
@@ -62,36 +62,37 @@ class DisplayFixRow extends ConsumerWidget {
         const SizedBox(width: 10),
         Switch(
           value: enabled,
-          onChanged: (wanted) => unawaited(_change(context, ref, wanted)),
+          onChanged: (wanted) =>
+              unawaited(_change(context, ref, wanted: wanted)),
         ),
       ],
     );
   }
 
   /// Asks (only when enabling), writes the marker, and says what happens next.
-  Future<void> _change(BuildContext context, WidgetRef ref, bool wanted) async {
+  Future<void> _change(
+    BuildContext context,
+    WidgetRef ref, {
+    required bool wanted,
+  }) async {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.maybeOf(context);
     if (wanted && await confirmDisplayFix(context) != true) return;
 
     final saved = await ref.read(displayFixProvider.notifier).set(wanted);
+    if (messenger == null) return;
+    final String message;
     if (!saved) {
-      messenger
-        ?..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(l10n.displayFixSaveFailed)));
-      return;
+      // The switch did not move, so saying "done" would be a lie.
+      message = l10n.displayFixSaveFailed;
+    } else if (wanted) {
+      message = l10n.displayFixRestartNeeded;
+    } else {
+      message = l10n.displayFixOffNextLaunch;
     }
     messenger
-      ?..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            wanted
-                ? l10n.displayFixRestartNeeded
-                : l10n.displayFixOffNextLaunch,
-          ),
-        ),
-      );
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 }
 
@@ -114,7 +115,6 @@ Future<bool?> confirmDisplayFix(BuildContext context) {
     context: context,
     // The dim lives on the route's barrier, never inside the page: a painted
     // backdrop would swallow the outside tap.
-    barrierDismissible: true,
     barrierColor: isDark ? const Color(0x9905140F) : const Color(0x5905140F),
     builder: (context) => Material(
       type: MaterialType.transparency,

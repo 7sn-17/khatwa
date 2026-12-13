@@ -23,15 +23,12 @@ enum AndroidAbi {
   /// `x86_64` — 64-bit Intel (emulators).
   x64('x86_64', is64Bit: true),
 
-  /// `x86` — 32-bit Intel (emulators).
-  x86('x86', is64Bit: false),
-
   /// An architecture this app does not publish for — a desktop Dart VM in
   /// tests, or a newer Android ABI. It counts as 64-bit for URL selection
   /// (the generic URL is the 64-bit build) and is never a patch host.
   unknown('', is64Bit: true);
 
-  const AndroidAbi(this.catalogKey, {required this.is64Bit});
+  AndroidAbi(this.catalogKey, {required this.is64Bit});
 
   /// The key this architecture is published under (`arm64-v8a`).
   final String catalogKey;
@@ -50,7 +47,6 @@ enum AndroidAbi {
     Abi.androidArm64 => AndroidAbi.arm64,
     Abi.androidArm => AndroidAbi.arm32,
     Abi.androidX64 => AndroidAbi.x64,
-    Abi.androidIa32 => AndroidAbi.x86,
     _ => AndroidAbi.unknown,
   };
 }

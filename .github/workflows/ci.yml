@@ -334,6 +334,11 @@ jobs:
             flutter build apk --release --split-per-abi --target-platform android-arm64
             echo "OTA_HOST=false" >> "$GITHUB_ENV"
           fi
+          # Both branches leave the arm64 APK here; stage it outside the Flutter
+          # tool's own output folder, which the 32-bit build comes next.
+          mkdir -p build/release-input
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk \
+            build/release-input/
 
       # The 32-bit build, for phones that still run `armeabi-v7a`.
       #
@@ -372,6 +377,11 @@ jobs:
           done
           apk=build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
           test -f "$apk" || { echo "::error::the 32-bit APK was not produced"; exit 1; }
+          # Stage it beside the arm64 APK, outside `flutter-apk/`: that folder
+          # belongs to the Flutter tool, and the signing step must not depend on
+          # what a later build does to it.
+          mkdir -p build/release-input
+          cp "$apk" build/release-input/
           echo "Built the 32-bit APK ($(stat -c%s "$apk") bytes)."
 
       # The rolling baseline archive and the patch catalog live on a
@@ -472,7 +482,7 @@ jobs:
           # and each fingerprint is proved before anything is published.
           for entry in "app-arm64-v8a-release.apk:Khatwa.apk" \
                        "app-armeabi-v7a-release.apk:Khatwa-armeabi-v7a.apk"; do
-            IN="$build/${entry%%:*}"
+            IN="build/release-input/${entry%%:*}"
             OUT_NAME="${entry##*:}"
             OUT="$build/$OUT_NAME"
             test -f "$IN" || { echo "::error::APK not found: $IN"; exit 1; }
