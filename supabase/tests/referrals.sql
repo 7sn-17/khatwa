@@ -35,6 +35,7 @@ declare
   inviter_code text;
   other_code text;
   grp uuid := gen_random_uuid();
+  bad_grp uuid := gen_random_uuid();
   grp_code text;
   asg uuid := gen_random_uuid();
   res record;
@@ -61,6 +62,14 @@ begin
     (other, 'ref-other@khatwa.test', 'ثالث'),
     (joiner, 'ref-joiner@khatwa.test', 'رابع')
   ) as u(id, mail, nm);
+
+  -- A real group, with a real four-character code: the completion below needs
+  -- one, and the join at the end proves the code is matched case-insensitively.
+  grp_code := public.generate_invite_code();
+  insert into public.groups (
+    id, name, type, invite_code, pages_per_day, current_group_page, admin_id
+  )
+  values (grp, 'مجموعة الاختبار', 'private', grp_code, 1, 1, other);
 
   -- ===== 1. Codes exist, are unique, and look right =======================
   insert into t_check (name, ok, detail)
@@ -312,7 +321,7 @@ begin
     insert into public.groups (
       id, name, type, invite_code, pages_per_day, current_group_page, admin_id
     )
-    values (grp, 'مجموعة الاختبار', 'private', 'abcdef', 1, 1, other);
+    values (bad_grp, 'مجموعة مرفوضة', 'private', 'abcdef', 1, 1, other);
     state := 'no refusal';
   exception when others then
     state := sqlerrm;
@@ -320,12 +329,6 @@ begin
   insert into t_check (name, ok, detail)
   values ('a too-long or lowercase group code cannot be stored',
           state <> 'no refusal', 'constraint said: ' || state);
-
-  grp_code := public.generate_invite_code();
-  insert into public.groups (
-    id, name, type, invite_code, pages_per_day, current_group_page, admin_id
-  )
-  values (grp, 'مجموعة الاختبار', 'private', grp_code, 1, 1, other);
 
   perform set_config('request.jwt.claims',
                      json_build_object('sub', joiner)::text, true);
