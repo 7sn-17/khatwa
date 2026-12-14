@@ -13,7 +13,7 @@ dependencies:
   # Damascus time here (flutter_local_notifications already pulls it in, but the
   # depend_on_referenced_packages lint wants it declared).
   android_intent_plus: ^6.1.0
-  cached_network_image: ^3.4.1
+  cached_network_image: ^4.1.1
   cupertino_icons: ^2.0.0
   cupertino_ui: ^1.1.7
   firebase_analytics: ^13.1.0
