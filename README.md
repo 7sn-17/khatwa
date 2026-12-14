@@ -204,6 +204,7 @@ flutter test
 | --- | --- |
 | [`PRD.md`](PRD.md) | Product requirements — the authority for behaviour |
 | [`tasks.md`](tasks.md) | The build sequence and phase status |
+| [`AGENT_PROMPT.md`](AGENT_PROMPT.md) | **The standing brief for a new agent**: what to read, in what order, and the rules |
 | [`AGENTS.md`](AGENTS.md) | Repository, architecture and design-system rules |
 | [`docs/SETUP.md`](docs/SETUP.md) | Cloud projects, Google sign-in, Firebase/FCM, signing |
 | [`docs/RELEASING.md`](docs/RELEASING.md) | The automated signed-APK release pipeline |

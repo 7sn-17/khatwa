@@ -2686,3 +2686,16 @@ Owner's second pass over the invitation work, in the same session.
   `BASELINE_RELEASE_CONFLICT` (rebuilding versionCode 11 with different bytes)
   rather than at the gate, which is why the gate was extracted and given its own
   deterministic test.
+- [x] **`AGENT_PROMPT.md` — the standing brief** (owner, 2026-12-14). A
+  paste-ready prompt for an agent that knows nothing about this project: the
+  read-order (`AGENTS.md` → `PRD.md` → `tasks.md` → README → CI → the server →
+  docs → design_reference → lib → test), the non-negotiables, the Termux reality
+  (no Flutter/Android SDK, `./tool/preflight.sh`, CI is the verifier), the work
+  loop, the release/patch law with the golden rule, a **docs index** answering
+  "which file answers which question" for every document in `docs/`, and a
+  *traps we have already paid for* list (analyzer-only findings, protected
+  `Notifier.state`, `ScreenUtilInit` in tests, gated Localizations, a YAML scalar
+  with two colons, ARB parity, the engine bucket vs the patcher,
+  `BASELINE_RELEASE_CONFLICT`). Linked from `AGENTS.md` (near the top) and both
+  READMEs, and itself under the same rule: it is updated in the same change when
+  the repo's shape changes.

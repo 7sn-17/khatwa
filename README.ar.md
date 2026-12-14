@@ -200,6 +200,7 @@ flutter test
 | [`PRD.md`](PRD.md) | متطلبات المنتج — المرجع في السلوك |
 | [`tasks.md`](tasks.md) | خطة البناء وحالة المراحل |
 | [`AGENTS.md`](AGENTS.md) | قواعد المستودع والبنية ونظام التصميم |
+| [`AGENT_PROMPT.md`](AGENT_PROMPT.md) | **البريف الجاهز لأيّ وكيل جديد**: ماذا يقرأ، وبأيّ ترتيب، وما لا يجوز خرقُه |
 | [`docs/SETUP.md`](docs/SETUP.md) | المشاريع السحابية، ودخول Google، وFirebase/FCM، والتوقيع |
 | [`docs/RELEASING.md`](docs/RELEASING.md) | خطّ الإصدار الآليّ الموقّع |
 | [`docs/OTA.md`](docs/OTA.md) | الإصلاحات السريعة: الأسس، ودليل التنفيذ، والتوقيع |
@@ -212,7 +213,9 @@ flutter test
 
 نرحّب بالمساهمات والتقارير والأفكار.
 
-- **اقرأ أولاً:** [`CONTRIBUTING.md`](CONTRIBUTING.md) و[`AGENTS.md`](AGENTS.md).
+- **اقرأ أولاً:** [`AGENT_PROMPT.md`](AGENT_PROMPT.md) — البريف الكامل لأيّ وكيل جديد
+  (ماذا يقرأ، وبأيّ ترتيب، وكيف يتحقّق ويُصدر) — ثم [`AGENTS.md`](AGENTS.md)
+  و[`CONTRIBUTING.md`](CONTRIBUTING.md).
 - **عثرت على خلل أو أردت ميزة؟** افتح [issue](https://github.com/7sn-17/khatwa/issues)
   — أو أرسلها من داخل التطبيق عبر **«رأيك مسموع»**.
 - **الأمان:** أبلغ عنه على انفراد، لا في issue عامّة — راجع [`SECURITY.md`](SECURITY.md).

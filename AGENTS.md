@@ -10,6 +10,14 @@ Flutter app scaffold + planning docs. Requirements: `PRD.md` (authority for
 behavior). Sequence: `tasks.md` (authority for order; mark done as `[x]`). Keep
 the two in sync when requirements change.
 
+**Starting fresh — a new agent, or a new session with no memory of this repo?**
+Read **`AGENT_PROMPT.md`**: it is the standing brief. It lists every file worth
+reading and in what order, the rules that must not be broken, how to verify
+without a Flutter SDK, how to release or patch, a docs index ("which file answers
+which question"), and the traps this project has already paid for. It is
+documentation like any other: when the repo changes shape, update it in the same
+change.
+
 **`tasks.md` is a plan, not a contract.** It was written before much of the work
 existed, so parts of it are stale, already superseded, or simply not what a
 professional app needs. Work the way a good engineer would for a product owner:
