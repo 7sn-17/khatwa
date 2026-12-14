@@ -213,3 +213,22 @@ The upload keystore lives outside the repo at `~/keys/khatwa/khatwa-upload.jks`;
 its base64 copy is the `ANDROID_KEYSTORE_BASE64` secret. If it is lost, users
 cannot install updates over the existing app without uninstalling first. Back it
 up off-device.
+## What's new is written for the member, not for us
+
+Both channels carry the same notes (`release_notes/ar.txt` for a release,
+`release_notes/patch_ar.txt` for a patch), and the rules are enforced, not
+trusted:
+
+* a **short friendly lead line** written fresh for that version, then **up to
+  six short bullets** — only what a member can see or feel;
+* **Arabic only**, no heavy emoji, about eight lines at most;
+* **no internal wording and no code terms** — no migration, RPC, CI, OTA, Edge
+  Function, database, admin or penalty detail, no developer names;
+* a **release** closes with the du'a verbatim («نسأل الله أن يجعل «خطوة» عوناً
+  لك على وردك، وأن يتقبّل منك.»); a **patch card** stays short, with no lead line
+  and no closing.
+
+`tool/check_release_notes.sh` is the single source of the rule: it fails on an
+empty note or on a forbidden word, and `ci.yml` runs it in `verify` before
+anything is built. `patch.yml` already refuses blank notes on its own. Keep the
+forbidden list inside that script — one file, one place to change it.

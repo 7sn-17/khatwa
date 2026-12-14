@@ -1447,15 +1447,6 @@ class _RankProfileSheetState extends ConsumerState<_RankProfileSheet> {
               ],
             ),
             const SizedBox(height: 10),
-            Text(
-              l10n.completedKhatmahsCount(khatmahs),
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 12.5,
-                color: muted,
-                fontFamily: AppTheme.fontFamily,
-              ),
-            ),
             // No group → no nudge button at all. Never a dead one. And never
             // for yourself: the server refuses «cannot nudge yourself», and a
             // button that cannot work is the dead control the design forbids.
