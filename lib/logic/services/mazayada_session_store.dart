@@ -158,6 +158,16 @@ class MazayadaSessionStore {
   Future<void> clearOpen(String assignmentId) =>
       _preferences.remove('$_openKeyPrefix$assignmentId');
 
+  /// Forgets every open session and every queued one — sign-out, where all of
+  /// it belongs to the account that just left.
+  Future<void> clearAll() async {
+    for (final key in _preferences.getKeys().toList()) {
+      if (key.startsWith(_openKeyPrefix) || key == _pendingKey) {
+        await _preferences.remove(key);
+      }
+    }
+  }
+
   /// Sessions that were read but not recorded, oldest first.
   List<PendingMazayada> readPending() {
     final raw = _preferences.getStringList(_pendingKey) ?? const <String>[];

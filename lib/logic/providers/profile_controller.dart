@@ -3,10 +3,13 @@ import 'package:khatwa/logic/providers/auth_provider.dart';
 import 'package:khatwa/logic/providers/avatar_cache.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
 import 'package:khatwa/logic/providers/invalidation.dart';
+import 'package:khatwa/logic/providers/mazayada_provider.dart';
 import 'package:khatwa/logic/providers/name_cache.dart';
 import 'package:khatwa/logic/providers/notification_provider.dart';
 import 'package:khatwa/logic/providers/profile_provider.dart';
 import 'package:khatwa/logic/providers/reminder_provider.dart';
+import 'package:khatwa/logic/providers/selected_group_provider.dart';
+import 'package:khatwa/logic/providers/wird_provider.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'profile_controller.g.dart';
@@ -116,6 +119,11 @@ class ProfileController extends _$ProfileController {
       await tokens.clear();
     }
     await ref.read(groupDayStoreProvider).clear();
+    // The queues and the shown group belong to the account that just left, so
+    // the next one must not inherit them (owner's report, 2026-12-15).
+    await ref.read(pendingWirdStoreProvider).clear();
+    await ref.read(mazayadaSessionStoreProvider).clearAll();
+    await ref.read(selectedGroupIdProvider.notifier).select(null);
     await _clearReminders();
     await ref.read(authRepositoryProvider).signOut();
     // Everything the server had already told this account is dropped with it,
@@ -131,6 +139,9 @@ class ProfileController extends _$ProfileController {
     await ref.read(authRepositoryProvider).deleteAccount();
     await ref.read(deviceTokenStoreProvider).clear();
     await ref.read(groupDayStoreProvider).clear();
+    await ref.read(pendingWirdStoreProvider).clear();
+    await ref.read(mazayadaSessionStoreProvider).clearAll();
+    await ref.read(selectedGroupIdProvider.notifier).select(null);
     await _clearReminders();
     KhatwaInvalidation.afterSignOut(ref.invalidate);
   }
