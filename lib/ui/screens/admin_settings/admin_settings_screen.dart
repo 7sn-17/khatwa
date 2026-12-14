@@ -81,6 +81,10 @@ const int kMinMembers = 2;
 /// The ceiling a group admin may set without the app admin.
 const int kSelfServeMemberCap = 10;
 
+/// The product ceiling for a group (AGENTS.md): the app admin may grant up to
+/// this, and the request/grant RPCs agree with it.
+const int kMemberCeiling = 300;
+
 /// Admin Group Settings.
 ///
 /// Tabs (not one long page): General, Wird, Members, Supervision.
@@ -305,10 +309,12 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
   /// its answer as the new state so nothing is refetched.
   Future<void> _openLimitRequest() async {
     final l10n = AppLocalizations.of(context);
-    final suggested = (_limitRequested ?? kSelfServeMemberCap + 1).clamp(
-      kSelfServeMemberCap + 1,
-      50,
-    );
+    // Suggest one more than the group already has — the granted number when
+    // there is one, otherwise the requested one, otherwise the cap.
+    final base = _limitApproved ?? _limitRequested ?? kSelfServeMemberCap;
+    final suggested = (base + 1)
+        .clamp(kSelfServeMemberCap + 1, kMemberCeiling)
+        .toInt();
     final requested = await showKhatwaModalBottomSheet<int>(
       context: context,
       isScrollControlled: true,
@@ -2046,9 +2052,10 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
                 // for it in writing instead of letting the stepper pretend.
                 // After a refusal the admin can ask again. Member mode never
                 // offers it: the server refuses anyone but the group's admin.
-                if (!_readOnly &&
-                    (_limitStatus == null ||
-                        _limitStatus == 'rejected')) ...<Widget>[
+                // A settled request never blocks the next one; only a pending
+                // one does (owner, 2026-12-15 — an approval used to hide
+                // this button for ever).
+                if (!_readOnly && _limitStatus != 'pending') ...<Widget>[
                   const SizedBox(height: 10),
                   Align(
                     alignment: AlignmentDirectional.centerStart,
@@ -5287,7 +5294,7 @@ class _LimitRequestSheetState extends ConsumerState<_LimitRequestSheet> {
                   if (_limit > kSelfServeMemberCap + 1) _limit--;
                 }),
                 onPlus: () => setState(() {
-                  if (_limit < 50) _limit++;
+                  if (_limit < kMemberCeiling) _limit++;
                 }),
               ),
             ),

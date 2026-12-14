@@ -67,7 +67,7 @@ void main() {
     test('two groups can each keep their own open session', () async {
       // One device-wide slot used to let a mazayada started in group B replace
       // group A's progress (owner's report, 2026-12-15).
-      await store.writeOpen(session(pages: const <int>[9]));
+      await store.writeOpen(session());
       await store.writeOpen(
         MazayadaSession(
           assignmentId: 'a2',

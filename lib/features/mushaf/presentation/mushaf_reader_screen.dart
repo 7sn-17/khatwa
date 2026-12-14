@@ -577,7 +577,6 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
           context,
           title: AppLocalizations.of(context).mushafJumpNotReading,
           icon: LucideIcons.info,
-          type: ToastType.info,
         );
       }
       _maybePromptCompletion();

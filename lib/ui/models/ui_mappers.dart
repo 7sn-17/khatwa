@@ -229,8 +229,8 @@ TodayWirdView uiTodayWird({
   // zero-width «15 ← 15» that reads like a one-page wird (owner's report,
   // 2026-12-15; the old fallback used the group's current page for *both*
   // ends, so a 5-page group looked like a 1-page group).
-  final fallbackStart = group.currentPage + 1;
-  final fallbackEnd = group.currentPage + group.pagesPerDay;
+  final fallbackStart = group.currentGroupPage + 1;
+  final fallbackEnd = group.currentGroupPage + group.pagesPerDay;
   final fromPage =
       wird?.startPage ?? (fallbackStart > 604 ? 604 : fallbackStart);
   final toPage = wird?.endPage ?? (fallbackEnd > 604 ? 604 : fallbackEnd);
