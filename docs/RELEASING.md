@@ -108,7 +108,9 @@ Everything lives in the single workflow `.github/workflows/ci.yml`:
   marketing version, so the newer `versionCode` still publishes (that is what a
   rebuilt binary under one version is).
 - **`release`** — `needs: [verify, detect]`, and runs only when `detect` says
-  so. It:
+  so. **It aborts before publishing anything if the built host cannot take an OTA
+  patch** (the strict golden rule: a release must always be `ota: true`; see
+  `AGENTS.md` → *Strict Golden Rules* and `docs/OTA.md`). It:
 
 1. writes `.env` from the `ENV_FILE` secret and fails if a required key is
    missing,

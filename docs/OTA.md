@@ -498,6 +498,20 @@ never published.
 
 ## Keeping OTA healthy
 
+> **Strict Golden Rule (owner, 2026-12-14): a release MUST ALWAYS be a patchable
+> OTA host (`ota: true`).** If CI cannot produce one, the release job **aborts**
+> and nothing is published — no plain-APK fallback exists any more, because a
+> build that can never be hot-fixed forces every member to download a full APK
+> for the next fix. CI enforces it in three places: the arm64 build step fails
+> when `flutter_patcher` cannot produce a host, the health check fails on
+> `PATCH_NATIVE_CHANGE`, and a final `Fail fast: the host must be patchable` step
+> reads `update.json` and aborts if `ota` is not `true`. The only exception is the
+> dual-track `platforms: arm32-only` run, which publishes no host by design.
+>
+> `gh workflow run ci.yml -f drill_ota_gate=true` **proves** the gate: it rewrites
+> `update.json` with `ota: false` just before the check, so the run must abort
+> without publishing anything.
+
 A patch is only possible while the current sources still match the baseline of
 the **installed** host. Three rules keep that true, and one check proves it on
 every release.

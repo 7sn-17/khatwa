@@ -19,6 +19,13 @@ on:
         options:
           - both
           - arm32-only
+      drill_ota_gate:
+        description: >-
+          Self-test for the strict golden rule: rewrites update.json with
+          `ota: false` just before the gate, so the run must abort without
+          publishing anything. Nothing is ever released by a drill.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -390,33 +397,29 @@ jobs:
             echo "OTA_HOST=true" >> "$GITHUB_ENV"
             echo "Built a patchable OTA host."
           else
-            echo "::warning::flutter_patcher build failed; shipping a plain APK (no OTA this release)."
-            # The patcher's own report, so the next failure has evidence
-            # instead of a bare "network" sentence.
+            # **The golden rule** (owner, 2026-12-14): a release must always be a
+            # patchable OTA host. There is deliberately **no plain-APK fallback**
+            # any more — a build that cannot be hot-fixed must not ship at all, so
+            # this fails loudly instead of publishing something the patch channel
+            # can never reach.
+            echo "::error title=Release aborted: Host is not OTA-patchable::flutter_patcher could not build a host for this commit, and a release must always be patchable. Nothing is signed or published. See 'Strict Golden Rules' in AGENTS.md."
             cat /tmp/fp-build.json || true
             sed -n '1,160p' /tmp/fp-build.err || true
-            # ...and whatever Gradle wrote inside its scratch build, which is
-            # where the artifact that could not be fetched is named.
+            # Whatever Gradle wrote inside its scratch build, which is where the
+            # artifact that could not be fetched is named.
             for dir in "$HOME"/.flutter_patcher/builds/run.pending-*; do
               [ -d "$dir" ] || continue
               grep -rhoE "Could not (resolve|GET|get) [^ ]+|status code [0-9]+" \
                 "$dir" 2>/dev/null | sort -u | head -12 || true
-              find "$dir" -name '*.log' -maxdepth 3 2>/dev/null |
-                head -3 | while read -r log; do
-                  echo "--- $log"
-                  grep -E "Could not|status code|> Could" "$log" |
-                    head -8 || true
-                done
             done
-            # The warm-up already built a plain arm64 APK, so the fallback
-            # costs nothing: reuse it instead of building a second time.
-            test -f build/app/outputs/flutter-apk/app-release.apk || {
-              echo "::error::no plain arm64 APK to fall back to"
-              exit 1
-            }
-            cp build/app/outputs/flutter-apk/app-release.apk \
-               build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
-            echo "OTA_HOST=false" >> "$GITHUB_ENV"
+            {
+              echo "## Release aborted: this host is not OTA-patchable"
+              echo ""
+              echo "\`flutter_patcher\` could not build a host, and a release must"
+              echo "always be patchable — see **Strict Golden Rules** in \`AGENTS.md\`."
+              echo "Nothing was signed, uploaded or published."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
           fi
           # Both branches leave the arm64 APK here; stage it outside the Flutter
           # tool's own output folder, which the 32-bit build comes next.
@@ -459,19 +462,23 @@ jobs:
           cat /tmp/fp-health.json /tmp/fp-health.err 2>/dev/null || true
           if grep -q 'PATCH_NATIVE_CHANGE' /tmp/fp-health.json \
             /tmp/fp-health.err 2>/dev/null; then
-            echo "::warning title=This host is not patchable::flutter_patcher answered PATCH_NATIVE_CHANGE, so this release cannot take OTA hotfixes. See 'Keeping OTA healthy' in docs/OTA.md."
+            # The second half of the golden rule: a host that exists but refuses
+            # a patch is not a patchable host, so the release is aborted here —
+            # before anything is signed or published.
+            echo "::error title=Release aborted: Host is not OTA-patchable::flutter_patcher answered PATCH_NATIVE_CHANGE for versionCode $code, so this build could never be hot-fixed. Nothing is signed or published. See 'Strict Golden Rules' in AGENTS.md."
             {
-              echo "## OTA health: FAILED — this host is not patchable"
+              echo "## Release aborted: this host is not OTA-patchable"
               echo ""
               echo "flutter_patcher answered \`PATCH_NATIVE_CHANGE\` for versionCode"
               echo "\`$code\`, so this release can never be hot-fixed by a patch."
-              echo "Read **Keeping OTA healthy** in \`docs/OTA.md\` before relying"
-              echo "on patches for it."
+              echo "Nothing was signed, uploaded or published. Read **Keeping OTA"
+              echo "healthy** in \`docs/OTA.md\`."
               echo ""
               echo '```json'
               cat /tmp/fp-health.json /tmp/fp-health.err 2>/dev/null || true
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
           else
             echo "OTA health: OK — the published host can take a patch."
             {
@@ -718,6 +725,42 @@ jobs:
             '{versionName:$versionName,versionCode:$versionCode,notes:($notes | rtrimstr("\n")),apkUrl:$apkUrl,apkUrls:((if $arm64 == "true" then {"arm64-v8a":$apkUrl} else {} end) + (if $arm32 == "true" then {"armeabi-v7a":$apkUrlArm32} else {} end)),pageUrl:$pageUrl,ota:$ota,publishedAt:$publishedAt}' \
             > build/app/outputs/flutter-apk/update.json
           cat build/app/outputs/flutter-apk/update.json
+
+      # The drill exists so the golden rule can be *proved* rather than trusted:
+      # it makes this run look exactly like the four that shipped ota:false, and
+      # the gate below must abort it. It never publishes anything.
+      - name: Drill — pretend the host was not patchable
+        if: inputs.drill_ota_gate
+        run: |
+          set -euo pipefail
+          jq '.ota = false' build/app/outputs/flutter-apk/update.json \
+            > /tmp/drill.json
+          mv /tmp/drill.json build/app/outputs/flutter-apk/update.json
+          echo "::warning::Drill: update.json was rewritten with ota:false — the gate must now abort this release."
+
+      # **Strict Golden Rule** (AGENTS.md): a release must always be a patchable
+      # OTA host. This is the last thing between a non-OTA build and GitHub
+      # Releases, and it is deliberately a separate step from the build checks —
+      # it reads the catalog the release would actually publish.
+      - name: Fail fast: the host must be patchable
+        if: ${{ inputs.platforms != 'arm32-only' }}
+        run: |
+          set -euo pipefail
+          catalog=build/app/outputs/flutter-apk/update.json
+          ota="$(jq -r '.ota // false' "$catalog")"
+          echo "update.json ota: $ota"
+          if [ "$ota" != "true" ]; then
+            echo "::error title=Release aborted: Host is not OTA-patchable::update.json says ota=$ota, and a release must ALWAYS be a patchable OTA host (AGENTS.md → Strict Golden Rules). Nothing was uploaded or published."
+            {
+              echo "## Release aborted: Host is not OTA-patchable"
+              echo ""
+              echo "\`update.json\` carries \`ota: $ota\`. A release that cannot be"
+              echo "hot-fixed must not ship — see **Strict Golden Rules** in"
+              echo "\`AGENTS.md\`. Nothing was uploaded or published."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "The host is patchable (ota: true) — the release may be published."
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v7

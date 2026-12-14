@@ -693,6 +693,24 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
   client-safe; **never** commit the Supabase `service_role` key or a Firebase
   service-account JSON.
 
+## Strict Golden Rules
+
+These are not preferences. A change that breaks one is a change that must not
+ship, and CI is expected to refuse it.
+
+- **A release MUST ALWAYS be a patchable OTA host (`ota: true`). If CI fails to
+  produce a patchable host, the release job must be aborted — never publish a
+  non-OTA build** (owner, 2026-12-14). A release that cannot be hot-fixed forces
+  every member to download a full APK for the next fix, which is exactly what the
+  patch channel exists to prevent; the app's `PatchController` refuses to look for
+  a patch on a host that is not one, so a non-OTA build silently has no fast
+  channel at all. CI enforces it twice: the arm64 build step fails outright when
+  `flutter_patcher` cannot produce a host (there is no plain-APK fallback any
+  more), and a `Fail fast: the host must be patchable` step aborts before anything
+  is signed or published if `ota` is not `true`. The one deliberate exception is
+  the dual-track `platforms: arm32-only` run, which publishes no host **by
+  design** and is never a normal release.
+
 ## Hard product constraints (easy to violate)
 - **Codes are short, uppercase, and normalised on both sides.** A group invite
   code is **four** characters (letters and digits), and a member's personal

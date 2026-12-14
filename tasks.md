@@ -2660,3 +2660,19 @@ Owner's second pass over the invitation work, in the same session.
   pristine `android/`. The failure was invisible until the fallback started
   printing the patcher's own report — that printing is what turned "network"
   into a named cause.
+- [x] **Strict Golden Rule: never publish a non-OTA release** (owner,
+  2026-12-14). Three releases in a row (+8, +9, +10) shipped with `ota: false`,
+  each silently without a patch channel and each forcing a 30 MB reinstall for
+  the next fix. Now enforced, and the plain-APK fallback is **gone**:
+  * `AGENTS.md` has a **Strict Golden Rules** section carrying the rule verbatim;
+  * the arm64 build step fails outright when `flutter_patcher` cannot produce a
+    host (it used to warn and ship a plain APK);
+  * the health check fails on `PATCH_NATIVE_CHANGE` instead of warning;
+  * a `Fail fast: the host must be patchable` step reads the `update.json` the
+    release would publish and aborts if `ota` is not `true` — before anything is
+    uploaded or published;
+  * the only exception is the dual-track `platforms: arm32-only` run, which
+    publishes no host by design.
+  `gh workflow run ci.yml -f drill_ota_gate=true` proves the gate end to end: it
+  rewrites the catalog with `ota: false` just before the check, so the run must
+  abort and publish nothing.
