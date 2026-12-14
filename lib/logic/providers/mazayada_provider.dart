@@ -75,7 +75,8 @@ class MazayadaSessionController extends _$MazayadaSessionController {
   /// holes for the same reason). A jump is not reading.
   Future<void> sawPage(int page) async {
     final session = state;
-    if (session == null || session.pages.contains(page)) return;
+    if (session == null || session.pages.isEmpty) return;
+    if (session.pages.contains(page)) return;
     final reached = session.pages.reduce((a, b) => a > b ? a : b);
     if (page != reached + 1) return;
     final next = session.withPage(page);

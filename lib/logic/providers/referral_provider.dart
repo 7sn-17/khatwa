@@ -2,8 +2,8 @@ import 'package:khatwa/core/constants/app_constants.dart';
 import 'package:khatwa/core/storage/shared_preferences_provider.dart';
 import 'package:khatwa/data/models/referral_stats.dart';
 import 'package:khatwa/data/repositories/referral_repository.dart';
-import 'package:khatwa/logic/services/pending_referral_store.dart';
 import 'package:khatwa/logic/providers/invalidation.dart';
+import 'package:khatwa/logic/services/pending_referral_store.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'referral_provider.g.dart';

@@ -57,25 +57,41 @@ void main() {
   });
 
   group('the store', () {
-    test('holds one open session at a time', () async {
+    test('holds one open session per assignment', () async {
       await store.writeOpen(session(pages: const <int>[9, 10]));
-      expect(store.readOpen()!.pages, <int>[9, 10]);
-      await store.clearOpen();
-      expect(store.readOpen(), isNull);
+      expect(store.readOpen('a1')!.pages, <int>[9, 10]);
+      await store.clearOpen('a1');
+      expect(store.readOpen('a1'), isNull);
+    });
+
+    test('two groups can each keep their own open session', () async {
+      // One device-wide slot used to let a mazayada started in group B replace
+      // group A's progress (owner's report, 2026-12-15).
+      await store.writeOpen(session(pages: const <int>[9]));
+      await store.writeOpen(
+        MazayadaSession(
+          assignmentId: 'a2',
+          groupId: 'g2',
+          startedAt: DateTime.now(),
+          pages: const <int>[41],
+        ),
+      );
+      expect(store.readOpen('a1')!.pages, <int>[9]);
+      expect(store.readOpen('a2')!.pages, <int>[41]);
     });
 
     test('drops a session from a day that has ended', () async {
       await store.writeOpen(
         session(startedAt: DateTime.now().subtract(const Duration(days: 1))),
       );
-      expect(store.readOpen(), isNull);
+      expect(store.readOpen('a1'), isNull);
       // …and it is gone from storage, not just ignored.
-      expect(preferences.getString('mazayada_open_session'), isNull);
+      expect(preferences.getString('mazayada_open_session:a1'), isNull);
     });
 
     test('a corrupted open session is dropped, not fatal', () async {
-      await preferences.setString('mazayada_open_session', 'not json');
-      expect(store.readOpen(), isNull);
+      await preferences.setString('mazayada_open_session:a1', 'not json');
+      expect(store.readOpen('a1'), isNull);
     });
 
     test('queues finished sessions and keeps their keys', () async {

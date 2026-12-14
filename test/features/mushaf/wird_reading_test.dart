@@ -81,9 +81,37 @@ void main() {
     expect(reading.completionDue, isFalse);
   });
 
-  test('opening past the whole wird is having turned past it', () {
+  test('opening past the whole wird is not having read it', () {
+    // The saved position is account-wide and freely movable, so it is not
+    // evidence of reading *this* wird: opening at 30 seeds nothing (owner's
+    // report, 2026-12-15 — this used to be the bypass).
     final reading = WirdReading(pages: wird, openedAt: 30);
+    expect(reading.seen, 0);
+    expect(reading.isComplete, isFalse);
+    expect(reading.passedTheEnd, isFalse);
+    expect(reading.completionDue, isFalse);
+  });
+
+  test('a jump landing exactly past the wird does not raise the card', () {
+    // The hole the audit found: `saw(lastPage + 1)` on a run that never covered
+    // the wird set `passedTheEnd`, so one jump to 9 completed a 5–8 wird.
+    final reading = WirdReading(pages: wird, openedAt: 5)..saw(9);
+    expect(reading.isComplete, isFalse);
+    expect(reading.completionDue, isFalse);
+    expect(reading.jumpDetected, isTrue);
+  });
+
+  test('a jump is reported once, so the notice is not a nag', () {
+    final reading = WirdReading(pages: wird, openedAt: 5)..saw(40);
+    expect(reading.takeJumpNotice(), isTrue);
+    expect(reading.takeJumpNotice(), isFalse);
+  });
+
+  test('reading the run in order completes, even after a later jump', () {
+    final reading = WirdReading(pages: wird, openedAt: 5);
+    <int>[6, 7, 8].forEach(reading.saw);
     expect(reading.isComplete, isTrue);
+    reading.saw(9);
     expect(reading.completionDue, isTrue);
   });
 
