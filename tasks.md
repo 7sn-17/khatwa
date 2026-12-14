@@ -2739,3 +2739,12 @@ Owner's second pass over the invitation work, in the same session.
   its per-user action sheet, the admin-reply/author widgets, and server-side
   reading-log validation (the client gate lands first; build-11 clients are
   accepted until patched).
+
+- [ ] **Reset permissions (owner, 2026-12-15) — decided, not built.** App admin:
+  any user, any group, or global. Group admin: only members of their own group,
+  never global, never another group. Regular member: never. Enforced in the RPC,
+  not by hiding a control. Implemented with persisted reset markers
+  (`*_reset_at/by/reason`) because a delete is resurrected by
+  `recompute_day_points` / `credit_referral_points`; every call audited. Full
+  design of record: `docs/reports-penalties.md`. UI + SQL suites pending; release
+  stays on hold.
