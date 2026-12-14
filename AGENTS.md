@@ -108,6 +108,55 @@ Android SDK** — only Dart 3.14, Java 17, git, gh, node, firebase CLI. So:
   short-lived feature branches → PR → `main`. A `dev` branch was removed and may
   return later; Dependabot targets `main`.
 
+### Branch isolation policy (permanent — owner, 2026-12-14)
+`main` is the stable production branch. It is protected by *policy* even where
+GitHub branch protection is not configured (it currently is not).
+
+1. **Never work directly on `main`.**
+2. **Every development task uses an isolated branch.**
+3. **Branch from the latest verified `origin/main`** (or an explicitly approved
+   development base) — never from a stale local commit.
+4. **Descriptive branch names**, one prefix per kind:
+   `fix/…`, `feature/…`, `improve/…`, `test/…`, `ci/…`, `docs/…`.
+5. **Keep unrelated tasks in separate branches.**
+6. **Commit logically grouped changes.**
+7. **Push development branches, never development changes directly to `main`.**
+8. **Open a Pull Request targeting `main`** when a task is ready.
+9. **Every Pull Request states** its test results, implementation details, risks
+   and the files changed.
+10. **The project owner must explicitly approve merging.**
+11. **Never merge automatically — even when CI is green.**
+12. **Preserve the stable `main` branch at all times:** no direct commits, no
+    force-push, no reset, no merge without approval.
+
+The prohibited operations on `main`: direct development, committing or pushing
+development changes, unapproved merges, force-pushing, resetting to another
+commit. Do not change GitHub protection settings without explicit approval.
+
+### Validation policy (permanent — owner, 2026-12-14)
+Before requesting review, every task must:
+- run the relevant tests (`flutter test`, and the affected
+  `supabase/tests/*.sql`);
+- run static analysis (`flutter analyze`) and the format check
+  (`./tool/preflight.sh`, identical to CI's `dart format`);
+- inspect the **full diff** (`git diff main...HEAD`);
+- confirm existing features still work;
+- check for unintended file changes;
+- check for exposed secrets (nothing sensitive tracked — see Confidentiality);
+- verify the CI result for the branch.
+
+Where a check cannot run in this checkout (no Flutter/Android SDK), say so and
+let CI run it — never report a check as passed that did not execute.
+
+### Documentation policy (permanent — owner, 2026-12-14)
+After each approved implementation task:
+- update the relevant **existing** documentation (see *Docs follow every
+  change*);
+- update `tasks.md` where appropriate (mark done `[x]` only when it is done);
+- update project memory / architectural decision records where appropriate;
+- never duplicate existing documentation;
+- preserve historical decisions, and explain a change when one is made.
+
 ## Commands (run where Flutter exists; same as CI)
 ```
 ./tool/bootstrap.sh                 # android/, brand assets, mushaf fonts, .env, pub get

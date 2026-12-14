@@ -2699,3 +2699,11 @@ Owner's second pass over the invitation work, in the same session.
   `BASELINE_RELEASE_CONFLICT`). Linked from `AGENTS.md` (near the top) and both
   READMEs, and itself under the same rule: it is updated in the same change when
   the repo's shape changes.
+
+> **Post-audit development is tracked separately.** The improvements agreed after
+> the December 2026 audit (the P0 critical fixes, backend reliability, the
+> architecture/performance/UI passes, and release verification) live in
+> **[`docs/tasks/POST_AUDIT_ROADMAP.md`](docs/tasks/POST_AUDIT_ROADMAP.md)**, the
+> dedicated execution checklist, on the isolated branch
+> `development/post-audit-roadmap`. This file keeps the historical, pre-audit
+> build sequence (Stages A–F and the numbered batches) unchanged.
