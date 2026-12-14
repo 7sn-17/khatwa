@@ -129,7 +129,23 @@ class _RedeemInviteDialogState extends ConsumerState<RedeemInviteDialog> {
       _error = null;
     });
 
-    final result = await ref.read(referralEntryProvider.notifier).enter(code);
+    // A request that never answers must not trap the member: the first-run
+    // modal has no escape while it is busy. One honest sentence, and the field
+    // keeps what was typed (owner's report, 2026-12-15).
+    late final ReferralEntryResult result;
+    try {
+      result = await ref
+          .read(referralEntryProvider.notifier)
+          .enter(code)
+          .timeout(const Duration(seconds: 15));
+    } on Object {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = l10n.referralErrorGeneric;
+      });
+      return;
+    }
     if (!mounted) return;
     switch (result.status) {
       case ReferralEntryStatus.linked:

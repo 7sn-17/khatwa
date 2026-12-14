@@ -3,6 +3,7 @@ import 'package:khatwa/core/storage/shared_preferences_provider.dart';
 import 'package:khatwa/data/models/referral_stats.dart';
 import 'package:khatwa/data/repositories/referral_repository.dart';
 import 'package:khatwa/logic/services/pending_referral_store.dart';
+import 'package:khatwa/logic/providers/invalidation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'referral_provider.g.dart';
@@ -79,6 +80,9 @@ class ReferralEntry extends _$ReferralEntry {
           .enterCode(code);
       await store.write(null);
       ref.invalidate(referralStatsProvider);
+      // Redeeming is a points write: refresh every surface that shows a
+      // balance, not just the invitation card.
+      KhatwaInvalidation.afterPoints(ref.invalidate);
       return (
         status: ReferralEntryStatus.linked,
         inviterName: entered.inviterName,
@@ -139,6 +143,7 @@ Future<int> pendingReferral(Ref ref) async {
     await ref.read(referralRepositoryProvider).enterCode(code);
     await store.write(null);
     ref.invalidate(referralStatsProvider);
+    KhatwaInvalidation.afterPoints(ref.invalidate);
     return 0;
   } on ReferralException catch (error) {
     if (error.error == ReferralError.offline) return 1;

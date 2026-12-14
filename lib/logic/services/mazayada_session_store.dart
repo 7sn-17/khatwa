@@ -116,15 +116,20 @@ class MazayadaSessionStore {
 
   final SharedPreferences _preferences;
 
-  static const String _openKey = 'mazayada_open_session';
+  static const String _openKeyPrefix = 'mazayada_open_session:';
   static const String _pendingKey = 'mazayada_pending_sessions';
 
-  /// The open session, or null when there is none — or when the stored one
-  /// belongs to a day that has ended. A session cannot cross midnight: the
-  /// Damascus day owns it, so yesterday's is dropped instead of being recorded
-  /// against today's assignment.
-  MazayadaSession? readOpen() {
-    final raw = _preferences.getString(_openKey);
+  /// The open session for [assignmentId], or null when there is none — or when
+  /// the stored one belongs to a day that has ended. A session cannot cross
+  /// midnight: the Damascus day owns it, so yesterday's is dropped instead of
+  /// being recorded against today's assignment.
+  ///
+  /// The key carries the assignment, so a member's mazayada in one group can
+  /// never be replaced by one started in another (owner's report, 2026-12-15:
+  /// a single device-wide slot quietly dropped the session it was overwriting).
+  MazayadaSession? readOpen(String assignmentId) {
+    final key = '$_openKeyPrefix$assignmentId';
+    final raw = _preferences.getString(key);
     if (raw == null) return null;
     MazayadaSession session;
     try {
@@ -133,22 +138,25 @@ class MazayadaSessionStore {
       );
     } on Object {
       // A corrupted entry is dropped rather than wedging the reader.
-      unawaited(_preferences.remove(_openKey));
+      unawaited(_preferences.remove(key));
       return null;
     }
     if (!session.isToday) {
-      unawaited(_preferences.remove(_openKey));
+      unawaited(_preferences.remove(key));
       return null;
     }
     return session;
   }
 
-  /// Stores the open session.
-  Future<void> writeOpen(MazayadaSession session) =>
-      _preferences.setString(_openKey, jsonEncode(session.toJson()));
+  /// Stores the open session, under its own assignment.
+  Future<void> writeOpen(MazayadaSession session) => _preferences.setString(
+    '$_openKeyPrefix${session.assignmentId}',
+    jsonEncode(session.toJson()),
+  );
 
-  /// Forgets the open session.
-  Future<void> clearOpen() => _preferences.remove(_openKey);
+  /// Forgets the open session of [assignmentId].
+  Future<void> clearOpen(String assignmentId) =>
+      _preferences.remove('$_openKeyPrefix$assignmentId');
 
   /// Sessions that were read but not recorded, oldest first.
   List<PendingMazayada> readPending() {

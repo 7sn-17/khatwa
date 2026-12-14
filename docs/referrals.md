@@ -136,3 +136,22 @@ per-row subquery — and the app never sorts: it asks for a board and draws it.
   and the reader's language has nothing to do with the sharer's), and the share
   control waits for the code before it opens the sheet: a broken invitation is
   the one outcome that is never allowed.
+
+## Redeem is idempotent, and a reader counts at once (2026-12-15)
+
+Two corrections found by the live audit:
+
+* **A replay of the same code is the same success.** The RPC used to answer
+  `already_referred` on any second call, so a lost response could tell a member
+  who had really redeemed that they had not. `enter_referral_code` now returns
+  the prior success (same inviter, same `points`) when the stored `code_used`
+  matches; a *different* code is still refused.
+* **An invitee who already reads is confirmed immediately.** Confirmation was
+  only ever stamped by a `completions` insert *after* the link, so a member who
+  was already reading stayed `pending` for ever and the «الدعوات» board never
+  counted them — which is why a real invitation could leave the board empty. The
+  link is now inserted as `confirmed` when the invitee has any completion, and
+  existing pending rows were backfilled.
+* The offline pump (`pendingReferralProvider`) had **no consumer**; the
+  connectivity watch now drives it whenever the probe answers online, so a code
+  entered offline lands as the modal promises.

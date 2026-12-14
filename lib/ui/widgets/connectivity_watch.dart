@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/connectivity_provider.dart';
+import 'package:khatwa/logic/providers/referral_provider.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -68,6 +69,21 @@ class _ConnectivityWatchState extends ConsumerState<ConnectivityWatch>
 
     final previous = _last;
     _last = online;
+
+    // A code entered while offline lands the first moment there *is* a
+    // connection: this is the pump the redeem modal promises. It used to have
+    // no consumer at all, so the code waited on the device forever (owner's
+    // report, 2026-12-15).
+    if (online) {
+      ref.invalidate(pendingReferralProvider);
+      unawaited(
+        ref
+            .read(pendingReferralProvider.future)
+            .then<void>((_) {})
+            .catchError((Object _) {}),
+      );
+    }
+
     if (!shouldAnnounceOffline(previous: previous, online: online)) return;
 
     final now = DateTime.now();

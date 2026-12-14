@@ -331,6 +331,36 @@ function render(row: PendingRow): { title: string; body: string } {
         title: fill("لم تعد مجموعة «{group}» موجودة", d),
         body: "حُذفت المجموعة التي كنت فيها. الصفحات التي قرأتها محفوظة في سجلّك.",
       };
+    case "referral_joined":
+      // The inviter is told who came through their code; the invitee is told
+      // where the points came from. `role` is the only difference, and `name`
+      // is the invitee's own words, so it is isolated by `fill`.
+      if (d.role === "inviter") {
+        return {
+          title: fill("{name} انضم عبر كود دعوتك", d),
+          body: fill("وصلك {points} نقاط، ووصل صديقك مثلها. شكراً لأنك دعوت."),
+        };
+      }
+      return {
+        title: "تمّ تفعيل كود الدعوة",
+        body: fill("أضفنا {points} نقاط إلى رصيدك، ومثلها لصديقك."),
+      };
+    case "admin_new_suggestion":
+      // App admins only; the excerpt is the suggestion's own title.
+      return {
+        title: "اقتراح جديد",
+        body: typeof d.excerpt === "string" && d.excerpt.length > 0
+          ? d.excerpt
+          : "وصل اقتراح جديد إلى «رأيك مسموع».",
+      };
+    case "suggestion_like":
+      // In-app only (push_enabled = false): an inbox line, never a push.
+      return {
+        title: "اقتراحك أعجب أحدهم",
+        body: typeof d.likes === "number" && d.likes > 1
+          ? `${d.likes} أشخاص أُعجبوا باقتراحك في «رأيك مسموع».`
+          : "أُعجب أحدهم باقتراحك في «رأيك مسموع».",
+      };
     default:
       return { title: "خطوة", body: "" };
   }

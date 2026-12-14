@@ -271,3 +271,20 @@ mushaf_reader_provider.dart` (they are device state, not page storage).
    direction row shows the description of what is currently chosen.
 10. **Cache survival**: after an app restart and after installing a new APK, an
     already-read page opens instantly and the counters do not go back to zero.
+
+## Sequential reading, and what a jump does (2026-12-15)
+
+`WirdReading` now enforces the rule its own doc comment always claimed:
+
+* a page counts only when it is the one after the page already read;
+* `completionDue` requires **every** wird page read *and* a turn past the end —
+  `isComplete` was dead code before, so a single jump to `lastPage + 1` raised
+  the card;
+* opening past the wird no longer seeds `passedTheEnd`; a wird session opens at
+  the wird's own first page when the saved (account-wide, freely movable)
+  position is outside it;
+* a jump shows one gentle line, `mushafJumpNotReading`, and never congratulates.
+
+The durable half — a server-validated reading log (ordered pages, dwell,
+timestamps) for `complete_wird` and `record_mazayada_session` — is the next
+step; until it lands, build-11 clients are accepted conservatively.

@@ -50,9 +50,7 @@ enum MazayadaEnd {
 class MazayadaSessionController extends _$MazayadaSessionController {
   @override
   MazayadaSession? build(String assignmentId) {
-    final open = ref.watch(mazayadaSessionStoreProvider).readOpen();
-    if (open == null || open.assignmentId != assignmentId) return null;
-    return open;
+    return ref.watch(mazayadaSessionStoreProvider).readOpen(assignmentId);
   }
 
   /// Begins a session, at [fromPage] — the first page after the wird, which is
@@ -71,9 +69,15 @@ class MazayadaSessionController extends _$MazayadaSessionController {
   /// A page the reader has shown while the session is open. Written to the
   /// device as it happens, so an interrupted session is recovered — and never
   /// recorded twice (a page is a set entry, not a count).
+  ///
+  /// Only the page **after** the one already reached counts: extra reading is
+  /// read in order, so a jump adds nothing (the server rejects a page set with
+  /// holes for the same reason). A jump is not reading.
   Future<void> sawPage(int page) async {
     final session = state;
     if (session == null || session.pages.contains(page)) return;
+    final reached = session.pages.reduce((a, b) => a > b ? a : b);
+    if (page != reached + 1) return;
     final next = session.withPage(page);
     state = next;
     await ref.read(mazayadaSessionStoreProvider).writeOpen(next);
@@ -91,7 +95,7 @@ class MazayadaSessionController extends _$MazayadaSessionController {
     final key =
         '${session.assignmentId}:'
         '${session.startedAt.microsecondsSinceEpoch}';
-    await store.clearOpen();
+    await store.clearOpen(session.assignmentId);
     state = null;
     try {
       final recorded = await ref

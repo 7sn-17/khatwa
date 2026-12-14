@@ -2699,3 +2699,43 @@ Owner's second pass over the invitation work, in the same session.
   `BASELINE_RELEASE_CONFLICT`). Linked from `AGENTS.md` (near the top) and both
   READMEs, and itself under the same rule: it is updated in the same change when
   the repo's shape changes.
+
+- [x] **Owner batch — multi-group audit, settings/limit fixes, anti-cheat,
+  referrals, suggestion author & reply (2026-12-15).** Audited live and in code,
+  then fixed the parts that were provably broken:
+  * **Settings would not save** once a limit was granted: `update_group` refused
+    any `p_max_members` above 10, so a form that posted the whole row failed on
+    an unrelated field. It now keeps or lowers the granted limit; only a *raise*
+    past `max(10, current)` needs a request. The `member_limit_requests` CHECKs
+    and `review_member_limit_request` now agree with the documented 300 ceiling
+    (they stopped at 50 while the request RPC accepted 300).
+  * **Repeatable requests** were already correct at the DB (the unique index is
+    partial, `status='pending'`); a new request is allowed the moment the
+    previous one is settled.
+  * **«15 ← 15»**: with no assignment yet, `uiTodayWird` used the group's
+    `currentGroupPage` for *both* ends, so a 5-page group rendered a one-page
+    range. It now shows the portion the group is about to hand out. The stale
+    `pages_per_day=1` that produced it could not be corrected because of the
+    save bug above.
+  * **Today leaked a finish across groups**: `_finished`/`_nudgedOut` were reset
+    only by the pill chooser, so a notification tap into another group painted
+    it as finished. They reset on any group change now.
+  * **Mazayada session** was one device-wide slot; it is keyed by assignment now,
+    and both it and the wird count only the next sequential page.
+  * **Anti-cheat**: `completionDue` requires `isComplete`, a jump never sets
+    `passedTheEnd`, a wird opens at its own start when the saved page is outside
+    it, and the reader says «يبدو أنك انتقلت لصفحة بعيدة…» instead of
+    congratulating.
+  * **Referrals**: `enter_referral_code` is response-idempotent (a replay of the
+    same code returns the success, not `already_referred`), confirms at once when
+    the invitee already reads (existing pending rows backfilled), and the Edge
+    Function renders `referral_joined` (it had no case, so the notice was a blank
+    «خطوة»). The offline pump had **no consumer** and is now driven by the
+    connectivity watch; the modal has a 15 s timeout and can no longer hang.
+  * **Suggestions**: `author_id` (admin-only, never in a public RPC),
+    `admin_reply_suggestion`, `admin_list_suggestions`, a push to app admins on a
+    new suggestion, and an in-app-only like notice.
+  Deferred (documented, not silently dropped): the 3-column admin users grid and
+  its per-user action sheet, the admin-reply/author widgets, and server-side
+  reading-log validation (the client gate lands first; build-11 clients are
+  accepted until patched).

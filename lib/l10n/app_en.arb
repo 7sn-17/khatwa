@@ -886,6 +886,7 @@
   "mazayadaStarting": "جارٍ بدء المزايدة…",
   "mazayadaEnding": "جارٍ الإنهاء…",
   "mazayadaStarted": "بدأت مزايدتك — اقرأ ما شئت ثم أنهِها.",
+  "mushafJumpNotReading": "يبدو أنك انتقلت لصفحة بعيدة؛ أكمل وردك بقراءة الصفحات المطلوبة.",
   "mazayadaSaved": "حُفظت مزايدتك · {count, plural, one{صفحة واحدة} two{صفحتان} few{{count} صفحات} many{{count} صفحة} other{{count} صفحة}}",
   "@mazayadaSaved": {
     "placeholders": {

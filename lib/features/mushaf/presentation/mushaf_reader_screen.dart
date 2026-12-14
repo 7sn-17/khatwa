@@ -162,6 +162,15 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
         ? ref.read(mushafReadingPositionProvider)
         : null;
     _page = clampMushafPage(saved ?? widget.initialPage);
+    // A wird session belongs to the wird: when the saved page is outside it,
+    // open at its first page. The saved position is account-wide and freely
+    // movable, so it can neither seed nor skip today's wird (owner's report,
+    // 2026-12-15).
+    if (widget.wirdPages.isNotEmpty) {
+      final first = widget.wirdPages.reduce((a, b) => a < b ? a : b);
+      final last = widget.wirdPages.reduce((a, b) => a > b ? a : b);
+      if (_page < first || _page > last) _page = first;
+    }
     _pages = PageController(initialPage: _page - 1);
     if (widget.resumeFromSaved && saved == null) {
       // Nothing on this device (a fresh install, cleared data): the account
@@ -244,6 +253,12 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
         .read(mushafReadingPositionProvider.notifier)
         .reconciled();
     if (!mounted || page == null || page == _page) return;
+    // A wird session is not moved onto a page outside the wird: the account's
+    // position may be anywhere, and following it would undo the reason the
+    // session opens at the wird's first page.
+    if (widget.wirdPages.isNotEmpty && !widget.wirdPages.contains(page)) {
+      return;
+    }
     _goTo(page);
   }
 
@@ -556,6 +571,15 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
   void _noteReading(int page) {
     if (widget.wirdPages.isNotEmpty) {
       _wirdReading.saw(page);
+      // A jump is not reading: say so once, gently, and never block the page.
+      if (_wirdReading.takeJumpNotice()) {
+        KhatwaToast.show(
+          context,
+          title: AppLocalizations.of(context).mushafJumpNotReading,
+          icon: LucideIcons.info,
+          type: ToastType.info,
+        );
+      }
       _maybePromptCompletion();
     }
     final assignmentId = widget.assignmentId;
@@ -640,9 +664,14 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
       return;
     }
     if (!mounted) return;
+    // The session starts where the member is *reading now* — the page actually
+    // on screen — and never behind the wird it follows. Seeding it with
+    // `_wirdEndPage + 1` counted a page that had never been displayed (the
+    // phantom first page the anti-cheat audit found).
+    final fromPage = _page > _wirdEndPage ? _page : _wirdEndPage + 1;
     await ref
         .read(mazayadaSessionControllerProvider(assignmentId).notifier)
-        .start(groupId: groupId, fromPage: _wirdEndPage + 1);
+        .start(groupId: groupId, fromPage: fromPage);
     if (!mounted) return;
     setState(() => _startingMazayada = false);
     KhatwaToast.show(

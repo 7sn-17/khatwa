@@ -1454,3 +1454,15 @@ month the **last thirty**. `20261214000000_rolling_period_boards.sql` rewrites a
 three (the app-wide board and the caller's own rank must agree, or «ترتيبك»
 contradicts the list above it), and the client's labels say «آخر ٧ أيام» /
 «آخر ٣٠ يوماً».
+
+## 2026-12-15 — limits, referrals, suggestions
+
+| Migration | What it changes |
+| --- | --- |
+| `20261215000000_group_limit_sync_and_settings_save.sql` | `update_group` keeps a granted member limit (only a raise past `max(10,current)` needs a request); request/grant caps aligned to 300; the one-pending index restated |
+| `20261215010000_suggestions_admin_author_reply_and_notices.sql` | `suggestions.author_id` (admin-only), `admin_reply`, `admin_reply_suggestion`, `admin_list_suggestions`, `admin_new_suggestion` push, in-app-only `suggestion_like` notice |
+| `20261215020000_referral_redeem_idempotent_and_confirm.sql` | `enter_referral_code` returns the same success on a replay and confirms at once for an invitee who already reads; backfills pending rows |
+
+Verified live with the probes in this session's report: the settings save, the
+repeatable request, the idempotent redeem, the backfill, and the two new
+notification kinds.

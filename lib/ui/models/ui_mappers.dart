@@ -224,9 +224,16 @@ TodayWirdView uiTodayWird({
     doneCount: doneCount,
     pictureUrl: pictureUrl,
   );
-  final fallback = group.currentGroupPage;
-  final fromPage = wird?.startPage ?? fallback;
-  final toPage = wird?.endPage ?? fallback;
+  // No assignment yet — before the 06:00 pass, or an offline first load with
+  // nothing cached: show the portion the group is about to hand out, never a
+  // zero-width «15 ← 15» that reads like a one-page wird (owner's report,
+  // 2026-12-15; the old fallback used the group's current page for *both*
+  // ends, so a 5-page group looked like a 1-page group).
+  final fallbackStart = group.currentPage + 1;
+  final fallbackEnd = group.currentPage + group.pagesPerDay;
+  final fromPage =
+      wird?.startPage ?? (fallbackStart > 604 ? 604 : fallbackStart);
+  final toPage = wird?.endPage ?? (fallbackEnd > 604 ? 604 : fallbackEnd);
   final finished = wird?.isCompleted ?? false;
 
   var personalStreak = 0;

@@ -132,3 +132,18 @@ without forbidding a second session.
   and that a tap outside or a back press cannot dismiss the card.
 - The device pass: reading a wird to its end and seeing the card, taking both
   answers, and ending a session that shows up on اليوم and in the group.
+
+## A mazayada counts the next page only (2026-12-15)
+
+A session used to be one device-wide open slot, and it added whichever page the
+reader showed. Both were wrong:
+
+* the open session is now stored **per assignment** (`mazayada_open_session:<id>`),
+  so starting one in another group cannot replace it;
+* `sawPage` accepts only the page **after** the highest one already read, so a
+  jump adds nothing;
+* the session starts at the page actually on screen, never at a phantom
+  `_wirdEndPage + 1` the member never saw.
+
+Server-side reading-log validation (contiguity, dwell, per-sitting bounds) is the
+next step; see `docs/mushaf-reader.md`.

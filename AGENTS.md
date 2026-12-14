@@ -291,6 +291,16 @@ Strict downward dependency: **ui → logic → data**. Do not skip layers.
   phone only flattened onto its paper (`presentation/mushaf_share_image.dart`):
   the source PNG paints its ground with a transparent palette entry, so a raw
   copy has no background and vanishes on a dark theme.
+- **Reading is sequential, and a jump is not reading.** A page counts only when
+  it is the one after the page already read; the wird is complete when that run
+  covers every page, and the card is due only when the member then turns past
+  the end (`WirdReading`). A jump to page 200 can neither complete a 16–20 wird
+  nor raise the card, and the reader says so gently
+  (`mushafJumpNotReading`) instead of congratulating. A wird session opens at the
+  wird's own first page whenever the saved position is outside it, because the
+  saved position is account-wide and freely movable — it can neither seed nor
+  skip today's wird. A mazayada counts the next page only, for the same reason
+  (owner's report, 2026-12-15).
 - Strings live in `lib/l10n/*.arb` (Arabic-first). **A time the member reads is
   a twelve-hour clock** (`clockLabel`, `lib/core/time/clock_label.dart`): `1:05
   مساءً`, never `13:05`, with the ARB's own «صباحًا»/«مساءً» words. Only the
@@ -864,12 +874,17 @@ ship, and CI is expected to refuse it.
   (`group_admin_ids`), and **members are never told**: they do not know a request
   was made and simply see the limit. A rejection must carry a reason
   (`reason_required`), and that reason is what the admins read, verbatim.
-- **«رأيك مسموع» has no author and no clock.** A suggestion carries **no sender**
-  — `suggestions` has no `author_id`/`user_id`/`is_anonymous` column and no read
-  returns a name, a photo or a date — so there is no «اقتراحك» badge and no
-  member-side delete; likes do know their member (one per member), because a vote
-  is not an authorship. `created_at`/`completed_at` are for ordering only and are
-  never displayed. Both tables are revoked from `anon`/`authenticated`, so the
+- **«رأيك مسموع» is anonymous to members, named to the app admin.** A
+  suggestion is shown **publicly with no sender** — `list_suggestions` and
+  `suggestion_public_row` return an explicit shape with no name, photo or date
+  — so there is no «اقتراحك» badge and no member-side delete. The author is
+  stored (`suggestions.author_id`, filled server-side from `auth.uid()`) but is
+  returned **only** by `admin_list_suggestions`, which opens with the `forbidden`
+  guard; the table has no client grants at all, so nothing leaks. Likes do know
+  their member (one per member), because a vote is not an authorship. An admin's
+  reply (`admin_reply_suggestion`) is public, appears in both card lists, and is
+  the only way the board talks back. `created_at`/`completed_at` are for ordering
+  only and are never displayed. Both tables are revoked from `anon`/`authenticated`, so the
   **server** refuses a non-admin: the admin panel and its per-card tools are not
   built at all for anyone else, and every admin RPC opens with the `forbidden`
   guard and appends its decision (delete, restore) to `app_admin_actions`. The

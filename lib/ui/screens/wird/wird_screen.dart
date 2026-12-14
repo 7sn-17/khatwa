@@ -119,6 +119,13 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
   /// The id of the group built last; the writes need it.
   String? _currentId;
 
+  /// The id the transient state below belongs to. When the shown group changes
+  /// from *outside* this screen (a notification tap, a join, the code sheet),
+  /// a finish or a nudge from the previous group must not be painted on the new
+  /// one — the optimistic state is per group, not per screen (owner's report,
+  /// 2026-12-15; only the pill chooser used to reset it).
+  String? _lastGroupId;
+
   /// The members whose two-a-day nudge limit the server has just told us is
   /// spent. The state itself is the server's (`UiMember.nudgesToday`); this
   /// only mirrors its own "0 left" answer so «شجّعته» appears at once.
@@ -796,6 +803,16 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
       _currentId = null;
     } else {
       _currentId = null;
+    }
+
+    // A different group under the same (kept-alive) screen: drop the previous
+    // group's optimistic finish and nudged-out set, whichever path changed it.
+    if (_currentId != _lastGroupId) {
+      _lastGroupId = _currentId;
+      _finished = false;
+      _finishingBid = false;
+      _nudgedOut.clear();
+      _showFx = false;
     }
 
     // Only the finish is optimistic — deliberately, because it is queued
