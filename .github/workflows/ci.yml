@@ -742,7 +742,7 @@ jobs:
       # OTA host. This is the last thing between a non-OTA build and GitHub
       # Releases, and it is deliberately a separate step from the build checks —
       # it reads the catalog the release would actually publish.
-      - name: Fail fast: the host must be patchable
+      - name: "Fail fast: the host must be patchable"
         if: ${{ inputs.platforms != 'arm32-only' }}
         run: |
           set -euo pipefail
