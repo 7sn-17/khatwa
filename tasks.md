@@ -2676,3 +2676,13 @@ Owner's second pass over the invitation work, in the same session.
   `gh workflow run ci.yml -f drill_ota_gate=true` proves the gate end to end: it
   rewrites the catalog with `ota: false` just before the check, so the run must
   abort and publish nothing.
+- [x] **The golden-rule gate is provable, in one script.** `tool/check_ota_gate.sh`
+  is what the release job runs before anything is uploaded, and
+  `gh workflow run ci.yml -f drill_ota_gate=true` runs an `ota_gate_self_test` job
+  that hands the same script a catalog with `ota: false` (it must refuse) and a
+  patchable one (it must pass). The release job is skipped during a drill, so the
+  proof costs seconds and cannot publish. The first drill attempt did prove the
+  *outcome* — the release job failed and published nothing — but it stopped at a
+  `BASELINE_RELEASE_CONFLICT` (rebuilding versionCode 11 with different bytes)
+  rather than at the gate, which is why the gate was extracted and given its own
+  deterministic test.

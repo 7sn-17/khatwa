@@ -633,3 +633,16 @@ baseline, so patching works again from that build onward.
 - **A patch trips the circuit breaker.** `lastBootDiagnostic.status` is
   `droppedCircuitBreaker`; withdraw the patch (or publish a fixed one, which gets
   a higher sequence). The blacklist is per device, so a fixed patch installs.
+
+The gate itself lives in **`tool/check_ota_gate.sh`**, so the release job and the
+self-test run the same code — a rule you cannot demonstrate is a rule you are only
+trusting. Prove it any time with:
+
+```bash
+gh workflow run ci.yml -f drill_ota_gate=true   # seconds; builds nothing
+```
+
+That runs the `ota_gate_self_test` job, which feeds the gate a catalog with
+`ota: false` and **requires it to refuse**, then a patchable one and requires it
+to pass. The release job is skipped outright during a drill, so a drill can never
+publish anything.

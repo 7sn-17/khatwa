@@ -81,6 +81,41 @@ jobs:
   # `versionCode` is already released is a hotfix: it ships as an OTA patch
   # (the `OTA patch` workflow), never as a rebuild — rebuilding would collide
   # with the released host's baseline. Tags and manual runs always release.
+  # Proves the strict golden rule (AGENTS.md → Strict Golden Rules) on demand:
+  #
+  #   gh workflow run ci.yml -f drill_ota_gate=true
+  #
+  # It feeds `tool/check_ota_gate.sh` — the very script the release job runs —
+  # a catalog with `ota: false`, and requires it to refuse; then a patchable one,
+  # and requires it to pass. Seconds, no build, and nothing can be published: the
+  # release job is skipped outright during a drill.
+  ota_gate_self_test:
+    name: OTA gate self-test (drill)
+    if: ${{ inputs.drill_ota_gate }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: The gate must refuse a non-OTA catalog
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/drill
+          jq -n '{versionName:"0.0.0-drill",versionCode:0,apkUrls:{"arm64-v8a":"https://example.test/x.apk"},ota:false}' \
+            > /tmp/drill/update.json
+          if tool/check_ota_gate.sh /tmp/drill/update.json; then
+            echo "::error::the gate ACCEPTED a non-OTA catalog — the golden rule is broken."
+            exit 1
+          fi
+          echo "The gate refused a non-OTA catalog, as it must."
+
+      - name: The gate must accept a patchable catalog
+        run: |
+          set -euo pipefail
+          jq '.ota = true' /tmp/drill/update.json > /tmp/drill/ok.json
+          tool/check_ota_gate.sh /tmp/drill/ok.json
+          echo "The gate accepted a patchable catalog, as it must."
+
   detect:
     name: Should this commit publish a release?
     needs: verify
@@ -131,7 +166,7 @@ jobs:
   release:
     name: Build, sign, and publish both APKs
     needs: [verify, detect]
-    if: needs.detect.outputs.should_release == 'true'
+    if: needs.detect.outputs.should_release == 'true' && inputs.drill_ota_gate != true
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     permissions:
@@ -726,41 +761,14 @@ jobs:
             > build/app/outputs/flutter-apk/update.json
           cat build/app/outputs/flutter-apk/update.json
 
-      # The drill exists so the golden rule can be *proved* rather than trusted:
-      # it makes this run look exactly like the four that shipped ota:false, and
-      # the gate below must abort it. It never publishes anything.
-      - name: Drill — pretend the host was not patchable
-        if: inputs.drill_ota_gate
-        run: |
-          set -euo pipefail
-          jq '.ota = false' build/app/outputs/flutter-apk/update.json \
-            > /tmp/drill.json
-          mv /tmp/drill.json build/app/outputs/flutter-apk/update.json
-          echo "::warning::Drill: update.json was rewritten with ota:false — the gate must now abort this release."
-
       # **Strict Golden Rule** (AGENTS.md): a release must always be a patchable
-      # OTA host. This is the last thing between a non-OTA build and GitHub
-      # Releases, and it is deliberately a separate step from the build checks —
-      # it reads the catalog the release would actually publish.
+      # OTA host. The check lives in `tool/check_ota_gate.sh` so the release job
+      # and its self-test (`ota_gate_self_test`, `-f drill_ota_gate=true`) run
+      # **the same** one — a rule you cannot demonstrate is only a hope. It is
+      # the last thing between a non-OTA build and GitHub Releases.
       - name: "Fail fast: the host must be patchable"
         if: ${{ inputs.platforms != 'arm32-only' }}
-        run: |
-          set -euo pipefail
-          catalog=build/app/outputs/flutter-apk/update.json
-          ota="$(jq -r '.ota // false' "$catalog")"
-          echo "update.json ota: $ota"
-          if [ "$ota" != "true" ]; then
-            echo "::error title=Release aborted: Host is not OTA-patchable::update.json says ota=$ota, and a release must ALWAYS be a patchable OTA host (AGENTS.md → Strict Golden Rules). Nothing was uploaded or published."
-            {
-              echo "## Release aborted: Host is not OTA-patchable"
-              echo ""
-              echo "\`update.json\` carries \`ota: $ota\`. A release that cannot be"
-              echo "hot-fixed must not ship — see **Strict Golden Rules** in"
-              echo "\`AGENTS.md\`. Nothing was uploaded or published."
-            } >> "$GITHUB_STEP_SUMMARY"
-            exit 1
-          fi
-          echo "The host is patchable (ota: true) — the release may be published."
+        run: tool/check_ota_gate.sh
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v7
