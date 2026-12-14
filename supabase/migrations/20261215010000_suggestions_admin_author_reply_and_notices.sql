@@ -465,3 +465,23 @@ grant execute on function public.admin_reply_suggestion(uuid, text)
   to authenticated;
 grant execute on function public.admin_list_suggestions(text, integer, integer)
   to authenticated;
+-- J. The inbox accepts the two new kinds --------------------------------------
+-- `notifications_log.type` is a CHECK list; a kind that is not on it makes the
+-- trigger raise instead of enqueuing, which is how the first live probe found
+-- this. `notification_pref_kind` maps both to no switch (always delivered), and
+-- `suggestion_like` is written with `push_enabled = false`, so it is in-app only.
+alter table public.notifications_log
+  drop constraint if exists notifications_log_type_check;
+alter table public.notifications_log
+  add constraint notifications_log_type_check
+  check (type = any (array[
+    'wird', 'afternoon', 'warning', 'friend_finished', 'usage_alert',
+    'friend_bid', 'winner', 'group_frozen', 'freeze_available', 'nudge',
+    'member_joined', 'member_left', 'member_kicked', 'member_banned',
+    'report_received', 'join_requested', 'join_approved', 'join_rejected',
+    'khatmah_approaching', 'khatmah_finished', 'member_limit_approved',
+    'member_limit_request_rejected', 'member_warning', 'group_announcement',
+    'app_warning', 'weekly_summary', 'achievement', 'app_announcement',
+    'app_broadcast_push', 'group_deleted', 'referral_joined',
+    'admin_new_suggestion', 'suggestion_like'
+  ]));
