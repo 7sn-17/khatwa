@@ -428,8 +428,12 @@ begin
   key := 'suggestion_like:' || new.suggestion_id::text || ':'
          || author::text || ':' || d::text;
 
+  -- In-app only, and already delivered: the row carries its own sentence so the
+  -- inbox shows it without the sender and without an FCM push, and the
+  -- statement-level poke finds nothing pending to send.
   insert into public.notifications_log (
-    user_id, group_id, type, dedupe_key, day, data, push_enabled
+    user_id, group_id, type, dedupe_key, day, data, push_enabled,
+    title, body, status, sent_at
   ) values (
     author,
     null,
@@ -440,11 +444,22 @@ begin
       'suggestion_id', new.suggestion_id,
       'likes', n
     ),
-    -- In-app only: no FCM, and no second pass through the sender.
-    false
+    false,
+    'اقتراحك أعجب أحدهم',
+    case
+      when n > 1 then n || ' أشخاص أُعجبوا باقتراحك في «رأيك مسموع».'
+      else 'أُعجب أحدهم باقتراحك في «رأيك مسموع».'
+    end,
+    'sent',
+    now()
   )
   on conflict (dedupe_key) do update
     set data = excluded.data,
+        title = excluded.title,
+        body = excluded.body,
+        push_enabled = false,
+        status = 'sent',
+        sent_at = now(),
         read_at = null,
         created_at = now();
 
