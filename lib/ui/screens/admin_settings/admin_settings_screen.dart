@@ -312,9 +312,7 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
     // Suggest one more than the group already has — the granted number when
     // there is one, otherwise the requested one, otherwise the cap.
     final base = _limitApproved ?? _limitRequested ?? kSelfServeMemberCap;
-    final suggested = (base + 1)
-        .clamp(kSelfServeMemberCap + 1, kMemberCeiling)
-        .toInt();
+    final suggested = (base + 1).clamp(kSelfServeMemberCap + 1, kMemberCeiling);
     final requested = await showKhatwaModalBottomSheet<int>(
       context: context,
       isScrollControlled: true,
