@@ -1,0 +1,53 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:khatwa/features/azkar_lab/application/azkar_lab_providers.dart';
+import 'package:khatwa/features/azkar_lab/data/demo_azkar_data.dart';
+import 'package:khatwa/features/azkar_lab/domain/azkar_category.dart';
+
+/// The module's own wiring, proven without the app: a bare `ProviderContainer`
+/// is enough to initialize it, which is the point of the lab.
+ProviderContainer makeContainer() {
+  final container = ProviderContainer();
+  addTearDown(container.dispose);
+  return container;
+}
+
+void main() {
+  test('the lab serves the demo records by default', () async {
+    final container = makeContainer();
+    final records = await container.read(azkarRecordsProvider.future);
+    expect(records, hasLength(kDemoAzkarRecords.length));
+    expect(records.every((zikr) => zikr.isPlaceholder), isTrue);
+  });
+
+  test('the default filter shows every category', () async {
+    final container = makeContainer();
+    final records = await container.read(azkarFilteredRecordsProvider.future);
+    expect(records, hasLength(kDemoAzkarRecords.length));
+  });
+
+  test('selecting a category narrows the list', () async {
+    final container = makeContainer();
+    // Keep the filter alive so an auto-disposed selection cannot be lost.
+    container.listen(azkarFilteredRecordsProvider, (previous, next) {});
+    await container.read(azkarFilteredRecordsProvider.future);
+
+    container
+        .read(selectedAzkarCategoryProvider.notifier)
+        .select(AzkarCategory.morning);
+
+    final records = await container.read(azkarFilteredRecordsProvider.future);
+    expect(records, isNotEmpty);
+    expect(records.length, lessThan(kDemoAzkarRecords.length));
+    expect(
+      records.every((zikr) => zikr.category == AzkarCategory.morning),
+      isTrue,
+    );
+  });
+
+  test('the content check passes for the demo collection', () async {
+    final container = makeContainer();
+    final result = await container.read(azkarValidationProvider.future);
+    expect(result.isValid, isTrue);
+  });
+}

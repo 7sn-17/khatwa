@@ -446,6 +446,20 @@ Strict downward dependency: **ui → logic → data**. Do not skip layers.
   the client while a request is in flight is what produced `Bad state: Client
   is closed`; providers come and go, the process owns the client.
 
+### Azkar Lab (isolated — not integrated)
+`lib/features/azkar_lab/` is an **isolated foundation** for a future Azkar
+feature: its own entry point
+(`flutter run -t lib/features/azkar_lab/demo/main.dart`), its own local demo
+data, and its own tests. It is **not** part of the app, and nothing in `lib/`
+outside that folder may import it: it registers no route and no provider of the
+app's, and it touches no Supabase, Firebase, credential or existing feature.
+`test/features/azkar_lab/azkar_lab_isolation_test.dart` enforces that, and
+`docs/azkar-lab.md` is the full write-up. It carries **no real religious
+content** — only records explicitly marked as placeholders, which a release
+validator refuses. Integration is a separate task and needs explicit owner
+approval after content verification, design approval, dependency review and
+regression testing.
+
 ## Design system (approved, from `design_reference/`)
 
 The product owner's approved design lives in `design_reference/`

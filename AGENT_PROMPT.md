@@ -221,6 +221,7 @@ Two channels, and the difference matters:
 | Notifications (queue, switches, FCM, tiers) | `docs/stage-c-notifications.md` |
 | Live data pass (how the demo layer was removed) | `docs/stage-b-live-data.md` |
 | Where the free plan ends, and what to do next | `docs/free-plan-exit-plan.md` |
+| The isolated Azkar Lab (foundation; not integrated, not in any release) | `docs/azkar-lab.md` |
 | The approved design itself | `design_reference/` |
 
 ## 9. Your task

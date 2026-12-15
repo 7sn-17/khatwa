@@ -210,6 +210,7 @@ flutter test
 | [`docs/RELEASING.md`](docs/RELEASING.md) | The automated signed-APK release pipeline |
 | [`docs/OTA.md`](docs/OTA.md) | Over-the-air patches: baselines, runbook, signing |
 | [`docs/mushaf-reader.md`](docs/mushaf-reader.md) | The page-image mushaf reader |
+| [`docs/azkar-lab.md`](docs/azkar-lab.md) | The isolated Azkar Lab foundation (not integrated) |
 | [`supabase/README.md`](supabase/README.md) | Database schema, RPCs and scheduled jobs |
 
 ---
