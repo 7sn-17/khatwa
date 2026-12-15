@@ -80,6 +80,21 @@ jobs:
       - name: Make the preview a separate app
         run: python3 tool/patch_android_preview.py
 
+      # Maven Central throttles a shared runner's IP with HTTP 429. The release
+      # job keeps a rolling Gradle cache keyed like this; restoring it (from
+      # `main`'s release runs) avoids fetching the Kotlin/AndroidX artifacts
+      # again. Same key and restore-keys as `ci.yml`, on purpose.
+      - name: Cache Gradle artifacts
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-v4-${{ hashFiles('pubspec.lock') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-v4-
+            gradle-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-
+
       - name: Build the preview APK from the demo entry point
         env:
           GRADLE_OPTS: >-
@@ -89,8 +104,8 @@ jobs:
           set -euo pipefail
           built=false
           attempt=1
-          delay=30
-          while [ "$attempt" -le 3 ]; do
+          delay=60
+          while [ "$attempt" -le 5 ]; do
             if flutter build apk --debug \
                  --target lib/features/azkar_lab/demo/main.dart \
                  > /tmp/preview-build.log 2>&1; then
@@ -98,13 +113,13 @@ jobs:
               break
             fi
             tail -40 /tmp/preview-build.log || true
-            if [ "$attempt" -lt 3 ] && grep -qiE \
+            if [ "$attempt" -lt 5 ] && grep -qiE \
               "Could not (resolve|GET|get|download)|timed out|Read timed out|Connection reset|429|Temporary failure in name resolution" \
               /tmp/preview-build.log; then
-              echo "::warning::dependency fetch failed (attempt $attempt of 3); retrying in ${delay}s."
+              echo "::warning::dependency fetch failed (attempt $attempt of 5); retrying in ${delay}s."
               sleep "$delay"
               attempt=$((attempt + 1))
-              delay=$((delay * 2))
+              delay=$(( delay * 2 > 300 ? 300 : delay * 2 ))
               continue
             fi
             break
