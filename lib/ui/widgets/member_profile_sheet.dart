@@ -181,7 +181,7 @@ class _Content extends StatelessWidget {
                     child: KhatwaButton(
                       label: l10n.encourage,
                       icon: Lu.heart,
-                      onPressed: () => unawaited(encourage(shared)),
+                      onPressed: () => unawaited(encourage(shared!)),
                     ),
                   ),
                 if (view.canNudge && encourage != null && view.canReport)
@@ -192,7 +192,7 @@ class _Content extends StatelessWidget {
                       label: l10n.report,
                       icon: Lu.flag,
                       kind: KhatwaButtonKind.soft,
-                      onPressed: () => unawaited(report(shared)),
+                      onPressed: () => unawaited(report(shared!)),
                     ),
                   ),
               ],

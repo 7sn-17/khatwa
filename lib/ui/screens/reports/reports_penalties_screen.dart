@@ -8,6 +8,7 @@ import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/reports_provider.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_load_gate.dart';
+import 'package:khatwa/ui/widgets/design/khatwa_skeleton.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
 import 'package:khatwa/ui/widgets/design/lu_icons.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
@@ -210,7 +211,7 @@ class _ReportsList extends ConsumerWidget {
                 SizedBox(height: 36.h),
                 KhatwaEmptyState(
                   compact: true,
-                  glyph: Lu.gavel,
+                  icon: Lu.gavel,
                   title: l10n.reportsEmpty,
                   detail: l10n.reportsPenaltiesTitle,
                 ),
@@ -220,7 +221,7 @@ class _ReportsList extends ConsumerWidget {
           return ListView.separated(
             padding: EdgeInsetsDirectional.fromSTEB(16.w, 4.h, 16.w, 24.h),
             itemCount: rows.length,
-            separatorBuilder: (_, __) => SizedBox(height: 10.h),
+            separatorBuilder: (_, _) => SizedBox(height: 10.h),
             itemBuilder: (context, index) => _ReportCard(
               report: rows[index],
               groupId: groupId,
@@ -409,7 +410,7 @@ class _ReportCardState extends ConsumerState<_ReportCard> {
                     kind: KhatwaButtonKind.gold,
                     height: 44,
                     busy: _busy,
-                    onPressed: _busy ? null : () => _applyPenalty(),
+                    onPressed: _busy ? null : _applyPenalty,
                   ),
                 ),
               ],
@@ -457,7 +458,7 @@ class _PenaltiesList extends ConsumerWidget {
                 SizedBox(height: 36.h),
                 KhatwaEmptyState(
                   compact: true,
-                  glyph: Lu.shield,
+                  icon: Lu.shield,
                   title: l10n.penaltiesEmpty,
                   detail: l10n.penaltiesActiveTitle,
                 ),
@@ -467,7 +468,7 @@ class _PenaltiesList extends ConsumerWidget {
           return ListView.separated(
             padding: EdgeInsetsDirectional.fromSTEB(16.w, 4.h, 16.w, 24.h),
             itemCount: rows.length,
-            separatorBuilder: (_, __) => SizedBox(height: 10.h),
+            separatorBuilder: (_, _) => SizedBox(height: 10.h),
             itemBuilder: (context, index) => _PenaltyCard(
               penalty: rows[index],
               groupId: groupId,
@@ -581,7 +582,7 @@ Future<PenaltyDraft?> showPenaltyDialog(
   BuildContext context, {
   required String memberName,
 }) => showKhatwaDialog<PenaltyDraft>(
-  context: context,
+  context,
   builder: (_) => _PenaltyDialog(memberName: memberName),
 );
 
@@ -713,7 +714,7 @@ Future<String?> showReasonDialog(
   required String title,
   required String hint,
 }) => showKhatwaDialog<String>(
-  context: context,
+  context,
   builder: (_) => _ReasonDialog(title: title, hint: hint),
 );
 
