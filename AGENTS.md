@@ -780,6 +780,27 @@ design sign-off.
   black rectangle on the opening frames (the barrier is still transparent, the
   filter samples an empty backdrop) and forces a `saveLayer` every frame.
   **Dialog and sheet barriers are a plain dim, never a blur.**
+- **There is one special-moment card, and it holds no per-frame layer.**
+  `lib/ui/widgets/design/khatwa_celebration.dart` (`KhatwaCelebration`) is the
+  whole of it: the dimmed backdrop, the springing card, the self-drawing ring
+  around an icon, and (with `confetti: true`) the burst. It replaced **five**
+  copies — itself, the `KhatwaSuccessFx`/`_SuccessFx` pair in
+  `navigation_and_feedback.dart`, and local `_SuccessFx` / `_FinishFx` /
+  `_FxOverlay`+`_FxCard` copies in the group, wird and admin-settings screens.
+  Every fix for the «black square over the ring» landed on whichever copy the
+  reporter was looking at, so it kept returning on another screen; a sixth copy
+  is now a build failure (`test/ui/fx_single_implementation_test.dart`).
+  Inside its tree there is **no `Opacity`, no `BackdropFilter` and no
+  `ClipRRect`**: every fade is the alpha of the colour being painted (backdrop,
+  icon, ring, and each confetti piece; all 28 pieces are one `CustomPainter`,
+  clipped inside the painter), one `AnimationController` drives every phase as
+  an interval of itself, and the card is wrapped in a `RepaintBoundary` with no
+  animated shadow. The first frame is already right — card ground and ring
+  **track** at progress 0, the icon at alpha 0 rather than absent — which
+  `test/ui/fx_frames_test.dart` proves by sampling real pixels at 0/50/150/
+  300/650 ms in light and dark. Use `KhatwaCelebration.show` for a confirmation
+  (`confetti: false`) and a celebration (`confetti: true`); never add a local
+  copy, and never put an `Opacity` back into an overlay.
 - **«إصلاح التشوهات البصرية» is the one setting that must reach the engine, and
   it cannot live in the manifest.** It is a toggle in Appearance that starts the
   app **without Impeller** on the devices where Impeller paints black squares or

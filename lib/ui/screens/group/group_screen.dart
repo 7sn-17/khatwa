@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -90,13 +89,13 @@ class _FxData {
     required this.icon,
     required this.title,
     required this.sub,
-    this.iconBackground = KhatwaColors.emerald,
+    this.tone = FxTone.success,
   });
 
   final IconData icon;
   final String title;
   final String sub;
-  final Color iconBackground;
+  final FxTone tone;
 }
 
 class _GroupScreenState extends ConsumerState<GroupScreen>
@@ -553,7 +552,7 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
     _showFx(
       _FxData(
         icon: LucideIcons.gavel,
-        iconBackground: KhatwaColors.gold,
+        tone: FxTone.gold,
         title: l10n.fxFinishBidTitle,
         // A mazayada page is a point, uncapped (see the Today screen's own FX).
         sub: l10n.fxFinishBidSub(widget.group.name, pending, pending),
@@ -675,7 +674,7 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
           _showFx(
             _FxData(
               icon: LucideIcons.gavel,
-              iconBackground: KhatwaColors.gold,
+              tone: FxTone.gold,
               title: l10n.bidPlacedTitle(placed),
               sub: l10n.bidPlacedSub(widget.group.name),
             ),
@@ -749,7 +748,7 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
           _showFx(
             _FxData(
               icon: LucideIcons.snowflake,
-              iconBackground: KhatwaColors.freezeBlue,
+              tone: FxTone.ice,
               title: l10n.freezeActivatedTitle,
               sub: l10n.freezeActivatedSub(today.group.name),
             ),
@@ -1730,7 +1729,16 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
                 ],
               ),
             ),
-            if (_fx != null) _SuccessFx(fx: _fx!),
+            if (_fx != null)
+              KhatwaCelebration(
+                title: _fx!.title,
+                detail: _fx!.sub,
+                icon: _fx!.icon,
+                tone: _fx!.tone,
+                // A finish / bid / freeze is a confirmation, not a
+                // celebration: same card, no confetti, as before.
+                confetti: false,
+              ),
           ],
         ),
       ),
@@ -2548,352 +2556,6 @@ class _GroupTabButton extends StatelessWidget {
                   ],
                 ],
               ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Success overlay after finishing the wird (HTML `showFx`):
-/// dimmed scrim, drawn ring + popping check, title and points.
-/// Plays for ~1.75s, then disappears.
-/// Animated success / action overlay (HTML `.fx` / `showFx`):
-/// dimmed backdrop, a card that pops in with a spring, a 96px
-/// ring that draws itself around a coloured icon circle, title
-/// + sub, and a short confetti burst.
-/// Success overlay after finishing the wird (HTML `showFx`):
-/// dimmed scrim, drawn ring + popping check, title and points.
-/// Plays for ~1.75s, then disappears.
-/// Animated success / action overlay (HTML `.fx` / `showFx`):
-/// dimmed blurred backdrop (fade .25s, blur 3px), a card that
-/// springs in (.4s, scale .85→1 + rise 18px), a 96px ring that
-/// draws itself (.65s) around a 44px icon that pops in (.55s,
-/// .25s delay, HTML `fxIconPop` keyframes), title + sub, and the
-/// HTML 28-piece confetti fall (1.5s, 340px, 560°).
-class _SuccessFx extends StatefulWidget {
-  const _SuccessFx({required this.fx});
-
-  final _FxData fx;
-
-  @override
-  State<_SuccessFx> createState() => _SuccessFxState();
-}
-
-class _SuccessFxState extends State<_SuccessFx>
-    with SingleTickerProviderStateMixin {
-  static const List<Color> _confettiColors = <Color>[
-    Color(0xFFC08A2E),
-    Color(0xFFE7C26E),
-    Color(0xFF0E5A4F),
-    Color(0xFF4CC5A5),
-    Colors.white,
-  ];
-
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1900),
-  );
-
-  /// One confetti piece: horizontal position, fall delay, colour.
-  /// Seeded so the burst is identical every run (and in tests).
-  /// Delays are in controller units (0..1 over 1900ms):
-  /// at most 0.35s, like the HTML. Left and delay use unrelated
-  /// golden-ratio multipliers so the pieces scatter randomly
-  /// (like the HTML's independent Math.random calls).
-  late final List<({double left, double delay, Color color})> _pieces =
-      List<({double left, double delay, Color color})>.generate(28, (i) {
-        return (
-          left: (i * 0.6180339887) % 1.0,
-          delay: ((i * 0.3183098861) % 1.0) * 0.35 / 1.9,
-          color: _confettiColors[i % _confettiColors.length],
-        );
-      });
-
-  @override
-  void initState() {
-    super.initState();
-    _controller.forward();
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    // In dark mode the default emerald tone is too dark on the
-    // dark card — use the bright dark-theme emerald instead.
-    // Gold and blue tones are unchanged.
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final tone = isDark && widget.fx.iconBackground == KhatwaColors.emerald
-        ? KhatwaColors.emeraldDark
-        : widget.fx.iconBackground;
-    return Positioned.fill(
-      child: AbsorbPointer(
-        child: TweenAnimationBuilder<double>(
-          tween: Tween<double>(begin: 0, end: 1),
-          duration: const Duration(milliseconds: 250),
-          builder: (context, fade, child) {
-            return Opacity(opacity: fade, child: child);
-          },
-          child: Stack(
-            children: <Widget>[
-              // HTML .fx backdrop: rgba(5,20,15,.45), no blur (a
-              // full-screen blur forces a saveLayer every frame).
-              const Positioned.fill(
-                child: ColoredBox(color: Color(0x8C05140F)),
-              ),
-              Align(
-                child: TweenAnimationBuilder<double>(
-                  tween: Tween<double>(begin: 0, end: 1),
-                  duration: const Duration(milliseconds: 400),
-                  curve: const Cubic(0.34, 1.4, 0.64, 1),
-                  builder: (context, t, child) {
-                    return Transform.translate(
-                      offset: Offset(0, 18 * (1 - t)),
-                      child: Transform.scale(
-                        scale: 0.85 + 0.15 * t,
-                        child: child,
-                      ),
-                    );
-                  },
-                  child: Container(
-                    width: 300,
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).cardColor,
-                      borderRadius: BorderRadius.circular(28),
-                    ),
-                    child: Stack(
-                      alignment: Alignment.center,
-                      clipBehavior: Clip.none,
-                      children: <Widget>[
-                        // Confetti spans the whole card, padding
-                        // included — like HTML .confetti inset:0
-                        // inside .fx-card (overflow:hidden).
-                        Positioned.fill(
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(28),
-                            child: AnimatedBuilder(
-                              animation: _controller,
-                              builder: (context, child) {
-                                return Stack(
-                                  children: <Widget>[
-                                    for (final piece in _pieces)
-                                      _FxConfettiPiece(
-                                        progress:
-                                            ((_controller.value - piece.delay) /
-                                                    0.79)
-                                                .clamp(0.0, 1.0),
-                                        left: piece.left,
-                                        color: piece.color,
-                                      ),
-                                  ],
-                                );
-                              },
-                            ),
-                          ),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(26, 30, 26, 24),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: <Widget>[
-                              SizedBox(
-                                width: 96,
-                                height: 96,
-                                child: Stack(
-                                  alignment: Alignment.center,
-                                  children: <Widget>[
-                                    TweenAnimationBuilder<double>(
-                                      tween: Tween<double>(begin: 0, end: 1),
-                                      duration: const Duration(
-                                        milliseconds: 650,
-                                      ),
-                                      curve: const Cubic(0.16, 1, 0.3, 1),
-                                      builder: (context, progress, child) {
-                                        return CustomPaint(
-                                          size: const Size(96, 96),
-                                          painter: _FxRingPainter(
-                                            progress: progress,
-                                            color: tone,
-                                          ),
-                                        );
-                                      },
-                                    ),
-                                    TweenAnimationBuilder<double>(
-                                      tween: Tween<double>(begin: 0, end: 1),
-                                      duration: const Duration(
-                                        milliseconds: 800,
-                                      ),
-                                      builder: (context, t, child) {
-                                        // HTML fxIconPop (.55s, .25s delay):
-                                        // 0%: scale .3, rotate -14°, opacity 0;
-                                        // 60%: scale 1.18, rotate 4°,
-                                        // opacity 1;
-                                        // 100%: scale 1, rotate 0°.
-                                        final delayed = ((t * 800 - 250) / 550)
-                                            .clamp(0.0, 1.0);
-                                        final double scale;
-                                        final double rotation;
-                                        final double opacity;
-                                        if (delayed <= 0.6) {
-                                          final q = Curves.easeOut.transform(
-                                            delayed / 0.6,
-                                          );
-                                          scale = 0.3 + 0.88 * q;
-                                          rotation =
-                                              (-14 + 18 * q) * 3.14159 / 180;
-                                          opacity = q;
-                                        } else {
-                                          final q = Curves.easeInOut.transform(
-                                            (delayed - 0.6) / 0.4,
-                                          );
-                                          scale = 1.18 - 0.18 * q;
-                                          rotation =
-                                              (4 - 4 * q) * 3.14159 / 180;
-                                          opacity = 1;
-                                        }
-                                        return Opacity(
-                                          opacity: opacity,
-                                          child: Transform.rotate(
-                                            angle: rotation,
-                                            child: Transform.scale(
-                                              scale: scale,
-                                              child: child,
-                                            ),
-                                          ),
-                                        );
-                                      },
-                                      child: Icon(
-                                        widget.fx.icon,
-                                        size: 44,
-                                        color: tone,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(height: 14),
-                              Text(
-                                widget.fx.title,
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 19,
-                                  fontWeight: FontWeight.w700,
-                                  color: Theme.of(context)
-                                      .textTheme
-                                      .titleLarge
-                                      ?.color,
-                                  fontFamily: AppTheme.fontFamily,
-                                  decoration: TextDecoration.none,
-                                ),
-                              ),
-                              const SizedBox(height: 5),
-                              Text(
-                                widget.fx.sub,
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 13.5,
-                                  height: 1.8,
-                                  color: Theme.of(context)
-                                      .textTheme
-                                      .bodyMedium
-                                      ?.color,
-                                  fontFamily: AppTheme.fontFamily,
-                                  decoration: TextDecoration.none,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The drawn ring of the success overlay (HTML `.fx .ring`):
-/// soft track + coloured arc drawn from the top.
-class _FxRingPainter extends CustomPainter {
-  const _FxRingPainter({required this.progress, required this.color});
-
-  final double progress;
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    const double radius = 42;
-    final trackPaint = Paint()
-      ..color = color.withValues(alpha: 0.18)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 6;
-    canvas.drawCircle(center, radius, trackPaint);
-    if (progress <= 0) return;
-    final progPaint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 6
-      ..strokeCap = StrokeCap.round;
-    canvas.drawArc(
-      Rect.fromCircle(center: center, radius: radius),
-      -math.pi / 2,
-      2 * math.pi * progress,
-      false,
-      progPaint,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _FxRingPainter oldDelegate) {
-    return oldDelegate.progress != progress || oldDelegate.color != color;
-  }
-}
-
-/// One confetti piece — the HTML `showFx` burst, exactly:
-/// 8×13px, radius 2, one of 5 colours, falling 340px in 1.5s
-/// with cubic-bezier(.2,.7,.4,1) easing, rotating 0→560deg
-/// and fading 1→0. [progress] is the linear 0..1 fall progress.
-class _FxConfettiPiece extends StatelessWidget {
-  const _FxConfettiPiece({
-    required this.progress,
-    required this.left,
-    required this.color,
-  });
-
-  final double progress;
-  final double left;
-  final Color color;
-
-  static const Cubic _fallCurve = Cubic(0.2, 0.7, 0.4, 1);
-
-  @override
-  Widget build(BuildContext context) {
-    final eased = _fallCurve.transform(progress);
-    return Positioned(
-      left: left * 300,
-      top: -12 + eased * 340,
-      child: Opacity(
-        opacity: 1 - eased,
-        child: Transform.rotate(
-          angle: eased * 560 * 3.14159 / 180,
-          child: Container(
-            width: 8,
-            height: 13,
-            decoration: BoxDecoration(
-              color: color,
-              borderRadius: BorderRadius.circular(2),
             ),
           ),
         ),
