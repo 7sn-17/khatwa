@@ -24,11 +24,12 @@ enum ReminderSlot {
     maxTime: '18:00',
   ),
 
-  /// The evening warning, before the day turns.
+  /// The day-end warning, before the day turns: armed only while today's wird
+  /// is still unfinished, and worded as the last call to finish it.
   evening(
     key: 'evening',
     defaultTime: '22:00',
-    minTime: '20:00',
+    minTime: '21:30',
     maxTime: '23:00',
   );
 
@@ -88,6 +89,24 @@ class ReminderPrefsStore {
   /// Switches reminders for [groupId] and remembers the group.
   Future<void> setGroupEnabled(String groupId, bool enabled) async {
     await _preferences.setBool(_groupEnabledKey(groupId), enabled);
+    await rememberGroup(groupId);
+  }
+
+  /// Whether one slot is switched on for [groupId].
+  ///
+  /// On by default, and a *slot* switch sits under the group's own switch: the
+  /// day-end warning can be turned off on its own without losing the morning
+  /// reminder, which is what the settings screen offers.
+  bool isSlotEnabled(String groupId, ReminderSlot slot) =>
+      _preferences.getBool(_slotEnabledKey(groupId, slot)) ?? true;
+
+  /// Switches one slot for [groupId] and remembers the group.
+  Future<void> setSlotEnabled(
+    String groupId,
+    ReminderSlot slot,
+    bool enabled,
+  ) async {
+    await _preferences.setBool(_slotEnabledKey(groupId, slot), enabled);
     await rememberGroup(groupId);
   }
 
@@ -153,6 +172,9 @@ class ReminderPrefsStore {
   }
 
   String _groupEnabledKey(String groupId) => '$_prefix${groupId}_enabled';
+
+  String _slotEnabledKey(String groupId, ReminderSlot slot) =>
+      '$_prefix${groupId}_${slot.key}_enabled';
 
   String _timeKey(String groupId, ReminderSlot slot) =>
       '$_prefix${groupId}_${slot.key}';

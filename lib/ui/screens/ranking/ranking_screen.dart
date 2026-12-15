@@ -1406,8 +1406,6 @@ class _RankProfileSheetState extends ConsumerState<_RankProfileSheet> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
     final khatmahs =
         ref.watch(completedKhatmahsProvider(widget.userId)).value ??
         widget.firstKhatmahs;
@@ -1447,15 +1445,6 @@ class _RankProfileSheetState extends ConsumerState<_RankProfileSheet> {
               ],
             ),
             const SizedBox(height: 10),
-            Text(
-              l10n.completedKhatmahsCount(khatmahs),
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 12.5,
-                color: muted,
-                fontFamily: AppTheme.fontFamily,
-              ),
-            ),
             // No group → no nudge button at all. Never a dead one. And never
             // for yourself: the server refuses «cannot nudge yourself», and a
             // button that cannot work is the dead control the design forbids.

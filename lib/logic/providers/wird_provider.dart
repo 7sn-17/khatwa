@@ -77,7 +77,12 @@ class TodayWird extends _$TodayWird {
         DamascusTime.dayKey(cached.assignmentDate) ==
             DamascusTime.dayKey(DateTime.now())) {
       unawaited(_refresh(groupId, repository, store, cache));
-      return WirdView(assignment: cached, pending: store.forGroup(groupId));
+      final view = WirdView(
+        assignment: cached,
+        pending: store.forGroup(groupId),
+      );
+      _reconcileReminders(groupId, view);
+      return view;
     }
     return await _load(groupId, repository, store, cache);
   }
@@ -94,10 +99,16 @@ class TodayWird extends _$TodayWird {
     try {
       final assignment = await repository.fetchToday(groupId);
       await cache.writeAssignment(groupId, assignment);
-      return WirdView(assignment: assignment, pending: pending);
+      final view = WirdView(assignment: assignment, pending: pending);
+      _reconcileReminders(groupId, view);
+      return view;
     } on Object {
       // Offline with a saved finish: still show it instead of an error.
-      if (pending != null) return WirdView(pending: pending);
+      if (pending != null) {
+        final view = WirdView(pending: pending);
+        _reconcileReminders(groupId, view);
+        return view;
+      }
       rethrow;
     }
   }
@@ -209,6 +220,20 @@ class TodayWird extends _$TodayWird {
   /// Re-arms this group's reminders when a finish is undone.
   void _remindersOnUndo(String groupId) =>
       unawaited(ref.read(reminderServiceProvider).onWirdUndone(groupId));
+
+  /// Keeps this device's reminder for today true to the day's **real** state.
+  ///
+  /// Fire-and-forget and fail-soft, like the hooks above. The phone cannot read
+  /// the wird when a notification fires, so the day's shape has to be written
+  /// down while the app holds the answer: this runs on every read of today — a
+  /// cold start, a resume, a Realtime update, a finish made on **another
+  /// device**, a queued finish that has only now synced — so a day-end warning
+  /// can never outlive the finish it was meant to prompt.
+  void _reconcileReminders(String groupId, WirdView view) => unawaited(
+    ref
+        .read(reminderServiceProvider)
+        .reconcile(groupId, todayCompleted: view.isCompleted),
+  );
 
   Future<void> _sync(
     String groupId,

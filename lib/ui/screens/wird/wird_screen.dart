@@ -988,6 +988,9 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
                           )
                             page,
                         ],
+                        // The wird's own start, from the server's row — the
+                        // run is never seeded from the account position.
+                        wirdStart: display.fromPage,
                         onFinishWird: _finishWird,
                         assignmentId: assignmentId,
                         groupId: display.group.id,

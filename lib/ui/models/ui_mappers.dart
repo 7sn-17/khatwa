@@ -513,6 +513,7 @@ UiNotification uiNotification(AppNotification n, AppLocalizations l10n) {
     tileFgDark: style.tile.fgDark,
     unread: !n.read,
     groupId: n.groupId,
+    type: n.type,
   );
 }
 

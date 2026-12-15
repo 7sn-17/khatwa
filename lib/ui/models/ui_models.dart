@@ -460,6 +460,7 @@ class UiNotification {
     required this.tileBgDark,
     required this.tileFgDark,
     required this.unread,
+    required this.type,
     this.groupId,
   });
 
@@ -492,6 +493,12 @@ class UiNotification {
 
   /// The group it is about, when it is about one.
   final String? groupId;
+
+  /// The server's own kind for the row (``friend_finished``, ``penalty``…).
+  ///
+  /// The pill's label is presentation; this is the fact, and it is what decides
+  /// where a tap goes.
+  final String type;
 }
 
 /// What one day's points were made of, as «تفصيل نقاط اليوم» shows them.

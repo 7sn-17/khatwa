@@ -3,13 +3,16 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khatwa/core/errors/wird_exception.dart';
+import 'package:khatwa/core/storage/shared_preferences_provider.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
+import 'package:khatwa/core/time/damascus_time.dart';
 import 'package:khatwa/features/mushaf/application/mushaf_providers.dart';
 import 'package:khatwa/features/mushaf/application/wird_reading.dart';
 import 'package:khatwa/features/mushaf/data/mushaf_downloader.dart';
 import 'package:khatwa/features/mushaf/data/mushaf_metadata.dart';
 import 'package:khatwa/features/mushaf/data/mushaf_page_store.dart';
+import 'package:khatwa/features/mushaf/data/mushaf_run_store.dart';
 import 'package:khatwa/features/mushaf/data/reading_direction.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_done_card.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_names.dart';
@@ -44,6 +47,7 @@ class MushafReaderScreen extends ConsumerStatefulWidget {
   const MushafReaderScreen({
     required this.initialPage,
     this.wirdPages = const <int>[],
+    this.wirdStart,
     this.onFinishWird,
     this.assignmentId,
     this.groupId,
@@ -53,6 +57,13 @@ class MushafReaderScreen extends ConsumerStatefulWidget {
 
   /// The 1-based page to open on.
   final int initialPage;
+
+  /// The wird's own first page **as the server recorded it**
+  /// (`start_pointer + 1`), or null to take it from [wirdPages].
+  ///
+  /// The run's origin is never a local assumption: on a new device, with no
+  /// hint of its own, the reader still knows exactly where the wird begins.
+  final int? wirdStart;
 
   /// The pages of the wird this opening belongs to, in order.
   ///
@@ -122,12 +133,13 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
   /// snapped to the next one, not like it scrolled there.
   static const Duration _turnDuration = Duration(milliseconds: 230);
 
-  /// Today's wird, as it has been read: which of its pages have been on screen,
-  /// seeded with the position the reader opened on (see [WirdReading]).
-  late final WirdReading _wirdReading = WirdReading(
-    pages: widget.wirdPages,
-    openedAt: _page,
-  );
+  /// Today's wird, as it has been read: which of its pages have been on screen.
+  ///
+  /// Seeded from this device's own high-water mark for the run — a **hint** —
+  /// and never from the account reading position, which is freely movable and
+  /// so is no evidence of having read this wird (owner's report, 2026-12-15).
+  /// The run's origin comes from the server.
+  late WirdReading _wirdReading;
 
   /// The completion card has been shown (once per opening).
   bool _wirdPrompted = false;
@@ -171,6 +183,15 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
       final last = widget.wirdPages.reduce((a, b) => a > b ? a : b);
       if (_page < first || _page > last) _page = first;
     }
+    // The run is seeded from **this device's** own mark for this wird, and from
+    // nothing else: the account position is freely movable, so opening the
+    // reader there is not evidence of having read the wird (owner's report,
+    // 2026-12-15). The origin is the server's, carried in [wirdStart].
+    _wirdReading = WirdReading(
+      pages: widget.wirdPages,
+      wirdStart: widget.wirdStart ?? _wirdFirstPage,
+      resumeHint: _runHint,
+    );
     _pages = PageController(initialPage: _page - 1);
     if (widget.resumeFromSaved && saved == null) {
       // Nothing on this device (a fresh install, cleared data): the account
@@ -555,6 +576,11 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
     final finish = widget.onFinishWird;
     if (finish == null) return;
     Navigator.of(context).pop();
+    // The wird is done: nothing should seed it again today.
+    final groupId = widget.groupId;
+    if (groupId != null) {
+      unawaited(_runStore.forget(groupId: groupId, day: _runDay));
+    }
     await finish();
   }
 
@@ -563,6 +589,26 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
       ? 0
       : widget.wirdPages.reduce((a, b) => a > b ? a : b);
 
+  /// The wird's own first page (0 when this opening is not a wird).
+  int get _wirdFirstPage => widget.wirdPages.isEmpty
+      ? 0
+      : widget.wirdPages.reduce((a, b) => a < b ? a : b);
+
+  /// Today's Damascus day, the run mark's key — so yesterday's mark can never
+  /// seed today's wird.
+  String get _runDay => DamascusTime.dayKey(DateTime.now());
+
+  MushafRunStore get _runStore =>
+      MushafRunStore(ref.read(sharedPreferencesProvider));
+
+  /// This device's own mark for today's run, or null when it has none — a new
+  /// device, or one that has not read this wird yet.
+  int? get _runHint {
+    final groupId = widget.groupId;
+    if (groupId == null || widget.wirdPages.isEmpty) return null;
+    return _runStore.read(groupId: groupId, day: _runDay);
+  }
+
   /// A page was put on screen: it counts towards the wird's completion, and —
   /// beyond the wird — towards an open mazayada session.
   ///
@@ -570,7 +616,19 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
   /// cannot count one twice, whichever way the member reads.
   void _noteReading(int page) {
     if (widget.wirdPages.isNotEmpty) {
+      final before = _wirdReading.reachedPage;
       _wirdReading.saw(page);
+      final after = _wirdReading.reachedPage;
+      if (after != null && after != before) {
+        // A page really read: this is the mark a later opening on **this**
+        // device may resume from — and the only thing it may resume from.
+        final groupId = widget.groupId;
+        if (groupId != null) {
+          unawaited(
+            _runStore.write(groupId: groupId, day: _runDay, page: after),
+          );
+        }
+      }
       // A jump is not reading: say so once, gently, and never block the page.
       if (_wirdReading.takeJumpNotice()) {
         KhatwaToast.show(
