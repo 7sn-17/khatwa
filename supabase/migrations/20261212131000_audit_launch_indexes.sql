@@ -10,11 +10,13 @@
 --    that pays for itself immediately. `group_log` still uses the existing
 --    (group_id, created_at desc, id desc) index; the two do not overlap.
 --
--- 2. Three foreign keys that cascade or null out on an account deletion had no
+-- 2. Two foreign keys that cascade or null out on an account deletion had no
 --    leading index, so deleting one member seq-scanned the child table:
 --      * group_events.actor_id      (set null — the log can be large)
 --      * leaderboard_days.user_id   (cascade — one row per member per group-day)
---      * suggestion_likes.user_id   (cascade — one row per like)
+--    (`suggestion_likes.user_id`, the third, is indexed where its table is
+--    created — `20261212220000_batch_7_suggestions.sql` — because that table
+--    does not exist yet at this point in filename order.)
 --    The other unindexed FKs point from tables that hold a handful of rows per
 --    group (warnings, announcements, freezes, member-limit requests), where an
 --    index would cost more in writes than it saves in a delete.
@@ -27,6 +29,3 @@ create index if not exists group_events_actor_idx
 
 create index if not exists leaderboard_days_user_idx
   on public.leaderboard_days (user_id);
-
-create index if not exists suggestion_likes_user_idx
-  on public.suggestion_likes (user_id);

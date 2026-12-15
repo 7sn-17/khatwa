@@ -73,11 +73,11 @@ begin
   insert into public.groups
     (id, name, type, join_policy, invite_code, pages_per_day, admin_id, status)
   values
-    (gpub,  'SB public',  'public',  'open',     '900001', 5, ub, 'active'),
-    (gpriv, 'SB private', 'private', 'approval', '900002', 5, ub, 'active'),
-    (gend,  'SB ended',   'public',  'open',     '900003', 5, ub, 'finished'),
-    (gfull, 'SB full',    'public',  'open',     '900004', 5, ub, 'active'),
-    (gban,  'SB banned',  'public',  'open',     '900005', 5, ub, 'active');
+    (gpub,  'SB public',  'public',  'open',     'P001', 5, ub, 'active'),
+    (gpriv, 'SB private', 'private', 'approval', 'P002', 5, ub, 'active'),
+    (gend,  'SB ended',   'public',  'open',     'P003', 5, ub, 'finished'),
+    (gfull, 'SB full',    'public',  'open',     'P004', 5, ub, 'active'),
+    (gban,  'SB banned',  'public',  'open',     'P005', 5, ub, 'active');
 
   insert into public.group_members (group_id, user_id, role)
   values (gpub, ub, 'admin'), (gpub, uc, 'member'),

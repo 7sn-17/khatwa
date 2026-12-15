@@ -35,7 +35,7 @@ begin
      jsonb_build_object('provider','google'),jsonb_build_object('full_name','ب'),
      now(),now());
   insert into public.groups (id,name,type,join_policy,invite_code,pages_per_day,admin_id)
-  values (g,'SB totals','private','approval','940001',5,ua);
+  values (g,'SB totals','private','approval','C001',5,ua);
 
   -- a's two daily rows (one with owed pages, one clean) and a freeze purchase,
   -- plus b's rows, which must never appear in a's totals.

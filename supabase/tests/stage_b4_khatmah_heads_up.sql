@@ -45,7 +45,7 @@ begin
   insert into public.groups
     (id, name, type, join_policy, invite_code, pages_per_day, admin_id,
      current_group_page)
-  values (g, 'ختمة قريبة', 'private', 'approval', '959595', 5, ua, 583);
+  values (g, 'ختمة قريبة', 'private', 'approval', 'K595', 5, ua, 583);
 
   insert into public.group_members (group_id, user_id, role)
   values (g, ua, 'admin'), (g, ub, 'member');

@@ -54,7 +54,7 @@ begin
   -- Rolling, not calendar (owner's report, 2026-12-14): `date_trunc('week')`
   -- restarts every Monday, so the weekly board read as empty every Monday
   -- morning; "the last seven days" never blanks a board on a calendar turn.
-  start_day := case per
+  start_day := case p_period
     when 'week' then d - 6
     when 'month' then d - 29
     else d

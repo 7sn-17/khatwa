@@ -49,7 +49,7 @@ begin
 
   insert into public.groups
     (id, name, type, join_policy, invite_code, pages_per_day, admin_id)
-  values (g, 'SB switches', 'private', 'approval', '910001', 1, ua);
+  values (g, 'SB switches', 'private', 'approval', 'D001', 1, ua);
   insert into public.group_members (group_id, user_id, role)
   values (g, ua, 'admin'), (g, ub, 'member');
   insert into public.daily_assignments

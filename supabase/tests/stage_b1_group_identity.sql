@@ -47,7 +47,7 @@ begin
 
   insert into public.groups
     (id, name, type, join_policy, invite_code, pages_per_day, admin_id)
-  values (g, 'SB identity', 'private', 'code', '950201', 5, ua);
+  values (g, 'SB identity', 'private', 'code', 'A201', 5, ua);
 
   insert into public.group_members (group_id, user_id, role)
   values (g, ua, 'admin'), (g, ub, 'member');
@@ -161,10 +161,10 @@ begin
   select
     has_function_privilege('authenticated',
       'public.update_group(uuid,text,integer,text,integer,boolean,boolean,'
-      || 'boolean,boolean,text,integer,text)', 'EXECUTE')
+      || 'boolean,boolean,text,integer,text,integer)', 'EXECUTE')
     and not has_function_privilege('anon',
       'public.update_group(uuid,text,integer,text,integer,boolean,boolean,'
-      || 'boolean,boolean,text,integer,text)', 'EXECUTE')
+      || 'boolean,boolean,text,integer,text,integer)', 'EXECUTE')
   into ok_flag;
   insert into t_check (name, ok, detail) values
     ('a signed-in user can call update_group, anon cannot',

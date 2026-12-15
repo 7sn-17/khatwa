@@ -60,7 +60,7 @@ begin
     (id, name, type, join_policy, invite_code, pages_per_day, admin_id)
   values
     (g, 'SB day view', 'private', 'approval',
-     lpad((random() * 899999 + 100000)::int::text, 6, '0'), 5, ua);
+     lpad((random() * 8999 + 1000)::int::text, 4, '0'), 5, ua);
 
   -- ua and ub are members; uc deliberately is not.
   insert into public.group_members (group_id, user_id, role)

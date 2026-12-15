@@ -73,6 +73,12 @@ create table public.suggestion_likes (
   primary key (suggestion_id, user_id)
 );
 
+-- `user_id` cascades from `auth.users`, so deleting one member must not
+-- seq-scan the likes table. Indexed here, with the table, because the
+-- pre-launch index migration predates this one in filename order.
+create index suggestion_likes_user_idx
+  on public.suggestion_likes (user_id);
+
 -- The creation counter (§17.2). No member column: the key is a daily hash, so
 -- the table cannot name a sender and an old key is meaningless.
 create table public.suggestion_sends (

@@ -334,8 +334,9 @@ Phases run **in order**. A task may not start before every task it depends on is
   runner; run in CI's `verify` job) · blockers: none · completed: 2026-12-15.
 
 #### KH-P1-03 — Ephemeral SQL test database + CI harness
-- **Phase:** 1 · **Priority:** P0 · **Status:** NOT_STARTED
-- **Branch:** `ci/sql-tests`
+- **Phase:** 1 · **Priority:** P0 · **Status:** IN_PROGRESS (local harness
+  landed; the CI job is the remaining half)
+- **Branch:** `test/supabase-isolated-verification` (harness) → `ci/sql-tests` (CI job)
 - **Description:** Add a CI job that stands up a **disposable, Supabase-equivalent**
   Postgres — the `auth` schema with `auth.users` (and `auth.jwt()`), the `anon` /
   `authenticated` / `service_role` roles, the `request.jwt.claims` setting and
@@ -385,7 +386,18 @@ Phases run **in order**. A task may not start before every task it depends on is
     (or order-independence proven), and **never** against production.
 - **Resource impact:** None against Supabase. The DB is local/ephemeral in
   GitHub Actions; it never touches the production project.
-- **Evidence:** commits/PRs: — · tests: — · blockers: — · completed: —.
+- **Evidence:** commits/PRs: this branch · tests: `tool/sql_tests_isolated.sh`
+  built a disposable local Postgres and replayed **102/102** migrations cleanly
+  (four focused replay defects fixed — see the harness README), then ran **49**
+  suites each against its own fresh copy: **47 green, 86 explicit checks
+  passing and 0 failing**; the two exceptions (`phase_6_khatmah`,
+  `stage_d3_tiers_ranking`) are pre-existing stale suites, documented in
+  `supabase/tests/harness/README.md`, not skipped. The resulting schema matches
+  production on every aggregate measured (47 tables / 204 functions / 12
+  policies / 0 tables without RLS) plus each new object. · blockers: the **CI
+  job** is not added yet — it needs a `postgres` service container (the harness
+  is proven locally but has not been wired into `.github/workflows`). · **still
+  open**: wire the harness into CI; refresh the two stale suites.
 
 #### KH-P1-04 — SQL failures gate review (CI report vs merge-blocking)
 - **Phase:** 1 · **Priority:** P0 · **Status:** NOT_STARTED

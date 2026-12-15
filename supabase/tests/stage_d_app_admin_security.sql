@@ -50,8 +50,8 @@ begin
   insert into public.groups
     (id, name, type, join_policy, invite_code, pages_per_day, admin_id, max_members)
   values
-    (g, 'مجموعة الأمان', 'private', 'code', '770011', 5, ga, 10),
-    (g2, 'مجموعة أخرى', 'private', 'code', '770022', 5, gb, 10);
+    (g, 'مجموعة الأمان', 'private', 'code', 'H011', 5, ga, 10),
+    (g2, 'مجموعة أخرى', 'private', 'code', 'H022', 5, gb, 10);
 
   insert into public.group_members (group_id, user_id, role) values
     (g, ga, 'admin'), (g, ga2, 'admin'), (g, m1, 'member'),

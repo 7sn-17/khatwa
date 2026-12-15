@@ -1448,6 +1448,20 @@ in a production database.
 The scripts are self-cleaning: they create throwaway users/groups, exercise the
 paths, and remove everything they made.
 
+### Running the suites in isolation
+
+The suites are integration tests (they write real rows and `set local role`), so
+they run against a **disposable** database, never production. `tool/sql_tests_isolated.sh`
+builds a fresh local Postgres cluster — unix socket only, `wal_level = logical`,
+no credentials — from `supabase/migrations/` plus
+`supabase/tests/harness/supabase_shim.sql` (the `auth` schema/roles and no-op
+`cron`/`net`, so a notification poke can never reach FCM), then runs each suite
+against its own fresh copy. See `supabase/tests/harness/README.md`.
+
+Two suites are **known stale** and fail for pre-existing reasons (a reworked
+day-advance and a removed `bids` unique constraint) — `phase_6_khatmah.sql` and
+`stage_d3_tiers_ranking.sql`; they are recorded, not skipped.
+
 
 
 
