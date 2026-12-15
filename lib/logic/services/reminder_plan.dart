@@ -19,6 +19,23 @@ const Set<ReminderSlot> kSilencedOnCompletion = {
   ReminderSlot.evening,
 };
 
+/// The key the **user-level** reminders wear when no group is known yet.
+///
+/// Not a group id — there is none — but a stable key, so those occurrences get
+/// deterministic ids like any other and can be cancelled as a set. Their
+/// payload is empty, which the tap reads as «just open Today».
+const String kUserReminderKey = '';
+
+/// The keys one device must hold reminders under.
+///
+/// The member's own groups, each getting a set that can open **that** group's
+/// wird — or, with none known, the single [kUserReminderKey] set. The second
+/// case is the whole point: a fresh install, or a launch that cannot read the
+/// groups yet, must still schedule at the documented defaults rather than leave
+/// a master switch that says «مفعّلة» while nothing at all is armed.
+List<String> reminderKeysFor(List<String> groupIds) =>
+    groupIds.isEmpty ? const <String>[kUserReminderKey] : groupIds;
+
 /// One reminder the device must post: one slot, for one group, on one Damascus
 /// day.
 ///

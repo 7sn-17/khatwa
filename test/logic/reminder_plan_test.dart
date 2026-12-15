@@ -161,6 +161,44 @@ void main() {
     expect(reminderDayKey(DateTime(2026, 12, 31), 1), '2027-01-01');
   });
 
+  test('a device with no groups still gets the user-level set', () {
+    expect(reminderKeysFor(const []), const ['']);
+    expect(reminderKeysFor(const <String>[]), const [kUserReminderKey]);
+  });
+
+  test('with groups, only the groups are scheduled — never the user set', () {
+    expect(reminderKeysFor(const ['g1', 'g2']), const ['g1', 'g2']);
+  });
+
+  test('a fresh install schedules the documented defaults anyway', () {
+    // The whole of the A3 rule, end to end: the keys a device must hold, the
+    // planner, and the store's own defaults. A master switch that says
+    // «مفعّلة» while nothing is armed is the bug this closes.
+    final now = at(2026, 3, 10, 5, 0);
+    final occurrences = <ReminderOccurrence>[
+      for (final key in reminderKeysFor(const []))
+        ...planReminders(
+          groupId: key,
+          now: now,
+          completedToday: false,
+          enabled: (_) => true,
+          timeOf: (slot) => slot.defaultTime,
+        ),
+    ];
+
+    expect(occurrences, hasLength(9));
+    expect(occurrences.first.groupId, kUserReminderKey);
+    expect(keys(occurrences).sublist(0, 3), [
+      '2026-03-10 morning',
+      '2026-03-10 afternoon',
+      '2026-03-10 evening',
+    ]);
+    // The times are the slot defaults the settings screen shows.
+    expect(occurrences[0].at.hour, 6);
+    expect(occurrences[1].at.hour, 16);
+    expect(occurrences[2].at.hour, 22);
+  });
+
   test(
     'a notification id is stable per (group, slot, day) and date-scoped',
     () {

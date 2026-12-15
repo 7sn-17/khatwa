@@ -87,13 +87,13 @@ class ReminderService {
         settings: const InitializationSettings(
           android: AndroidInitializationSettings('ic_notification'),
         ),
-        // A tap on a reminder is a request to see the wird it was about, and it
-        // travels as the same value a tapped push uses. Only a payload-carrying
-        // tap routes: the test notification names no group and should just open
-        // the app.
+        // A tap travels the same value road a tapped push does. The payload is
+        // the group the reminder named; an empty one is the user-level set, and
+        // means «just open Today». Null is the test, which routes nowhere.
         onDidReceiveNotificationResponse: (response) {
-          final groupId = response.payload;
-          if (groupId != null) onReminderTapped?.call(groupId);
+          final payload = response.payload;
+          if (payload == null) return;
+          onReminderTapped?.call(payload.isEmpty ? null : payload);
         },
       );
       await _createChannel();
@@ -104,7 +104,7 @@ class ReminderService {
       final launch = await _plugin.getNotificationAppLaunchDetails();
       final launched = launch?.notificationResponse?.payload;
       if ((launch?.didNotificationLaunchApp ?? false) && launched != null) {
-        onReminderTapped?.call(launched);
+        onReminderTapped?.call(launched.isEmpty ? null : launched);
       }
     } on Object {
       _ready = false;
@@ -184,7 +184,6 @@ class ReminderService {
     _lastClamped = false;
     try {
       final live = groupIds ?? _store.knownGroupIds();
-      final liveSet = live.toSet();
       if (groupIds != null) {
         for (final groupId in live) {
           await _store.rememberGroup(groupId);
@@ -192,17 +191,24 @@ class ReminderService {
       }
       if (!_store.isMasterEnabled()) {
         await _cancelGroups(_store.knownGroupIds());
+        await _cancelGroup(kUserReminderKey);
         await _plugin.cancel(id: testNotificationId);
         return;
       }
       final exact = await exactAlarmsAllowed();
-      for (final groupId in live) {
-        await _applyGroup(groupId, exact: exact, force: true);
+      // A member with **no** group known yet — a fresh install, or a launch
+      // that cannot read them — still gets their reminders: one user-level set
+      // that opens Today, rather than a master switch that says «مفعّلة» while
+      // nothing is armed at all.
+      final keys = reminderKeysFor(live);
+      for (final key in keys) {
+        await _applyGroup(key, exact: exact, force: true);
       }
-      // A group the member has left keeps its alarms otherwise: cancel only
-      // is no longer theirs, and never anything that is not ours.
-      for (final groupId in _store.knownGroupIds()) {
-        if (!liveSet.contains(groupId)) await _cancelGroup(groupId);
+      // Cancel what is no longer the member's: a group they left, and the
+      // user-level set once a real group is known — otherwise both would fire
+      // and the member would be told twice.
+      for (final key in <String>{..._store.knownGroupIds(), kUserReminderKey}) {
+        if (!keys.contains(key)) await _cancelGroup(key);
       }
     } on Object {
       // Fail-soft: a scheduling failure never surfaces or blocks the app.
@@ -258,6 +264,7 @@ class ReminderService {
     await init();
     try {
       await _cancelGroups(_store.knownGroupIds());
+      await _cancelGroup(kUserReminderKey);
       await _plugin.cancel(id: testNotificationId);
       _applied.clear();
     } on Object {
