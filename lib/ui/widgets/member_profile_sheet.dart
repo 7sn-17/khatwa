@@ -4,12 +4,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
+import 'package:khatwa/core/time/clock_label.dart';
 import 'package:khatwa/core/time/countdown_label.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/member_profile_provider.dart';
 import 'package:khatwa/ui/models/group_look.dart';
 import 'package:khatwa/ui/models/member_profile_view.dart';
 import 'package:khatwa/ui/widgets/app_image_viewer.dart';
+import 'package:khatwa/ui/widgets/design/encourage_heart.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_group_avatar.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_load_gate.dart';
@@ -19,8 +21,82 @@ import 'package:khatwa/ui/widgets/design/lu_icons.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Opens **the** member sheet — the one Ranking, a group's roster and the admin
-/// lists all draw.
+/// What the encourage control may offer. The *caller* owns the day, so it says
+/// which state today's facts put the control in; the sheet only draws it.
+enum EncourageOffer {
+  /// The member has not finished today and can still be nudged.
+  available,
+
+  /// The caller's own nudge for today is spent (the server's count).
+  settled,
+
+  /// The member already finished today's wird — شجّعه is not for them.
+  finished,
+
+  /// The group admin switched encouragement off: the control stays, visibly
+  /// off, and tapping it explains why.
+  off,
+}
+
+/// What a screen already knows about this member today, beyond the one read
+/// `member_profile_summary` makes.
+///
+/// The roster holds the day view in memory, so it passes the member's own day
+/// facts and the state of the encourage control instead of the sheet reading a
+/// second time. Everything here is optional: the leaderboard has no day, and
+/// passes nothing.
+class MemberProfileExtras {
+  /// Creates the extras.
+  const MemberProfileExtras({
+    this.wirdDone,
+    this.bidPages,
+    this.pagesToday,
+    this.bidFinished = false,
+    this.finishedAt,
+    this.encourage = EncourageOffer.available,
+    this.encourageOffDetail,
+    this.onFullStatistics,
+    this.place,
+  });
+
+  /// Whether today's wird is finished. Null = the caller has no day facts.
+  final bool? wirdDone;
+
+  /// The pages the member pledged today, when they did.
+  final int? bidPages;
+
+  /// Whether that pledge has been read.
+  final bool bidFinished;
+
+  /// The pages the member read today.
+  final int? pagesToday;
+
+  /// The member's finish time as the day view holds it (`HH:mm`), formatted
+  /// for the member by `finishedAtText`.
+  final String? finishedAt;
+
+  /// Which face the encourage control wears.
+  final EncourageOffer encourage;
+
+  /// The sentence that explains an off control, for the group it is off in.
+  final String? encourageOffDetail;
+
+  /// Opens the member's own full statistics, when the caller offers it.
+  final VoidCallback? onFullStatistics;
+
+  /// The member's place on the board the caller came from, when there is one.
+  final int? place;
+
+  /// Whether the caller handed over today's facts.
+  bool get hasDay => wirdDone != null;
+}
+
+/// Opens **the** member sheet — the one a group's roster and its ranking rows
+/// both draw, so the same member cannot wear two different cards in one group.
+///
+/// The leaderboard's app-wide card is still its own: an app-wide report is a
+/// different reach from a group's (`docs/reports-penalties.md`), and this sheet
+/// offers its actions only inside a group. Wiring that one is its own task.
 ///
 /// It reads `member_profile_summary` once, so the sheet never fans out into a
 /// dozen calls and the same member cannot look different on different screens.
@@ -29,10 +105,14 @@ import 'package:material_ui/material_ui.dart';
 /// the server checks membership against. Ranking passes none, and gets the
 /// public-safe, app-wide profile.
 ///
-/// [onEncourage] and [onReport] are supplied by the caller that already knows
-/// the group's day (its settled «شجّعته» state, its nudge count). The sheet
-/// decides **whether** to offer them, from the server's own capabilities; the
-/// screen that owns the day decides what they do.
+/// [extras] carries what the caller already knows and the summary does not: the
+/// member's day, which face the encourage control wears, the link to their own
+/// statistics and their place on the board.
+///
+/// [onEncourage] and [onReport] are supplied by the caller. The **sheet decides
+/// whether to offer them**, from the server's own capabilities; the screen that
+/// owns the day decides what they do, and [onEncourage] answers whether the
+/// nudge was accepted so the heart only flies on a real one.
 ///
 /// **Picking a shared group re-scopes the sheet.** The chips name the groups
 /// the caller and the member both belong to; tapping one closes this sheet and
@@ -43,7 +123,8 @@ Future<void> showMemberProfileSheet(
   BuildContext context, {
   required String userId,
   String? groupId,
-  Future<void> Function(String groupId)? onEncourage,
+  MemberProfileExtras extras = const MemberProfileExtras(),
+  Future<bool> Function(String groupId)? onEncourage,
   Future<void> Function(String groupId)? onReport,
 }) async {
   var current = groupId;
@@ -57,6 +138,7 @@ Future<void> showMemberProfileSheet(
       builder: (sheetContext) => MemberProfileSheet(
         userId: userId,
         groupId: current,
+        extras: extras,
         onEncourage: onEncourage,
         onReport: onReport,
         // The sheet closes itself with the chosen group; the loop re-opens it
@@ -75,6 +157,7 @@ class MemberProfileSheet extends ConsumerWidget {
   const MemberProfileSheet({
     required this.userId,
     this.groupId,
+    this.extras = const MemberProfileExtras(),
     this.onEncourage,
     this.onReport,
     this.onSelectGroup,
@@ -87,8 +170,12 @@ class MemberProfileSheet extends ConsumerWidget {
   /// The group the caller is looking from, if any.
   final String? groupId;
 
-  /// Encourages the member inside [groupId], when the caller can.
-  final Future<void> Function(String groupId)? onEncourage;
+  /// What the caller already knows about the member's today.
+  final MemberProfileExtras extras;
+
+  /// Encourages the member inside [groupId], when the caller can. Its answer is
+  /// whether the server accepted, so the heart flies only on a real one.
+  final Future<bool> Function(String groupId)? onEncourage;
 
   /// Opens the report flow for the member inside [groupId], when the caller
   /// can.
@@ -114,6 +201,7 @@ class MemberProfileSheet extends ConsumerWidget {
         builder: (context, summary) => _Content(
           view: memberProfileView(summary),
           groupId: groupId,
+          extras: extras,
           onEncourage: onEncourage,
           onReport: onReport,
           onSelectGroup: onSelectGroup,
@@ -127,6 +215,7 @@ class _Content extends StatelessWidget {
   const _Content({
     required this.view,
     required this.groupId,
+    required this.extras,
     this.onEncourage,
     this.onReport,
     this.onSelectGroup,
@@ -134,7 +223,8 @@ class _Content extends StatelessWidget {
 
   final MemberProfileView view;
   final String? groupId;
-  final Future<void> Function(String groupId)? onEncourage;
+  final MemberProfileExtras extras;
+  final Future<bool> Function(String groupId)? onEncourage;
   final Future<void> Function(String groupId)? onReport;
   final void Function(String groupId)? onSelectGroup;
 
@@ -160,6 +250,14 @@ class _Content extends StatelessWidget {
           SizedBox(height: 12.h),
           RowsCard(
             children: <Widget>[
+              // The board the caller came from, when there is one: the place is
+              // the row's own number, so the sheet never recomputes it.
+              if (extras.place != null)
+                SettingRow(
+                  icon: Lu.trophy,
+                  title: l10n.ranking,
+                  value: '${extras.place}',
+                ),
               SettingRow(
                 icon: Lu.flame,
                 title: l10n.profileStreakLabel,
@@ -177,6 +275,47 @@ class _Content extends StatelessWidget {
               ),
             ],
           ),
+          // Today's own facts, when the caller held them: the roster knows the
+          // day, the leaderboard does not.
+          if (extras.hasDay) ...<Widget>[
+            SizedBox(height: 12.h),
+            _Label(text: l10n.today, t: t),
+            SizedBox(height: 8.h),
+            RowsCard(
+              children: <Widget>[
+                SettingRow(
+                  icon: Lu.circleCheck,
+                  title: l10n.wirdStatusLabel,
+                  value: extras.wirdDone!
+                      ? l10n.wirdDoneStatus
+                      : l10n.wirdPendingStatus,
+                ),
+                SettingRow(
+                  icon: Lu.target,
+                  title: l10n.bidTodayLabel,
+                  value: (extras.bidPages ?? 0) > 0
+                      ? (extras.bidFinished
+                            ? l10n.bidDoneToday(extras.bidPages!)
+                            : l10n.bidPendingToday(extras.bidPages!))
+                      : l10n.noBidToday,
+                ),
+                SettingRow(
+                  icon: Lu.bookOpen,
+                  title: l10n.pagesTodayLabel,
+                  value: extras.pagesToday == null
+                      ? '—'
+                      : '${extras.pagesToday}',
+                ),
+                SettingRow(
+                  icon: Lu.clock,
+                  title: l10n.lastActivityLabel,
+                  value: extras.wirdDone!
+                      ? finishedAtText(extras.finishedAt ?? '', l10n)
+                      : l10n.notFinishedToday,
+                ),
+              ],
+            ),
+          ],
           if (view.week.isNotEmpty) ...<Widget>[
             SizedBox(height: 14.h),
             _Label(text: l10n.profileWeekLabel, t: t),
@@ -199,35 +338,96 @@ class _Content extends StatelessWidget {
             SizedBox(height: 8.h),
             _SharedGroups(groups: view.sharedGroups, onSelect: onSelectGroup),
           ],
-          if (encourage != null || report != null) ...<Widget>[
+          if (extras.onFullStatistics != null) ...<Widget>[
             SizedBox(height: 16.h),
-            Row(
-              children: <Widget>[
-                if (view.canNudge && encourage != null)
-                  Expanded(
-                    child: KhatwaButton(
-                      label: l10n.encourage,
-                      icon: Lu.heart,
-                      onPressed: () => unawaited(encourage(shared!)),
-                    ),
-                  ),
-                if (view.canNudge && encourage != null && view.canReport)
-                  SizedBox(width: 9.w),
-                if (view.canReport && report != null)
-                  Expanded(
-                    child: KhatwaButton(
-                      label: l10n.report,
-                      icon: Lu.flag,
-                      kind: KhatwaButtonKind.soft,
-                      onPressed: () => unawaited(report(shared!)),
-                    ),
-                  ),
-              ],
+            KhatwaButton(
+              label: l10n.myFullStatistics,
+              icon: Lu.trendingUp,
+              kind: KhatwaButtonKind.soft,
+              expand: true,
+              onPressed: extras.onFullStatistics,
+            ),
+          ],
+          if (encourage != null && view.canNudge) ...<Widget>[
+            SizedBox(height: 16.h),
+            _encourageControl(context, l10n, shared!),
+          ],
+          if (report != null && view.canReport) ...<Widget>[
+            SizedBox(height: 9.h),
+            KhatwaButton(
+              label: l10n.report,
+              icon: Lu.flag,
+              kind: KhatwaButtonKind.soft,
+              expand: true,
+              onPressed: () => unawaited(report(shared!)),
             ),
           ],
         ],
       ),
     );
+  }
+
+  /// The encourage control in whatever face today's facts put it in.
+  ///
+  /// The states are the roster's own, kept exactly: a finisher is never nudged,
+  /// a spent nudge says so rather than offering a second one the server would
+  /// refuse, and a group whose admin turned encouragement off still shows the
+  /// control — visibly off — so nobody wonders where it went.
+  Widget _encourageControl(
+    BuildContext context,
+    AppLocalizations l10n,
+    String groupId,
+  ) {
+    return switch (extras.encourage) {
+      EncourageOffer.off => KhatwaButton(
+        label: l10n.encourageOffInGroup,
+        icon: Lu.heart,
+        kind: KhatwaButtonKind.soft,
+        expand: true,
+        onPressed: () => KhatwaToast.show(
+          context,
+          title: l10n.encourageOffInGroup,
+          detail: extras.encourageOffDetail ?? '',
+          type: ToastType.warning,
+          icon: Lu.heart,
+        ),
+      ),
+      EncourageOffer.finished => KhatwaButton(
+        label: l10n.finishedToday,
+        icon: Lu.check,
+        kind: KhatwaButtonKind.soft,
+        expand: true,
+        onPressed: null,
+      ),
+      EncourageOffer.settled => KhatwaButton(
+        label: l10n.encouragedTodayLabel,
+        icon: Lu.check,
+        kind: KhatwaButtonKind.soft,
+        expand: true,
+        onPressed: null,
+      ),
+      // The heart flies out of *this* button, and only once the server accepts;
+      // on a refusal the sheet stays open and the reason is said in place by
+      // the caller.
+      EncourageOffer.available => Builder(
+        builder: (buttonContext) => KhatwaGoldButton(
+          label: l10n.encourage,
+          icon: Lu.heart,
+          onPressed: () => unawaited(
+            KhatwaHeart.burst(
+              buttonContext,
+              sent: () async {
+                final accepted = await onEncourage!(groupId);
+                if (accepted && context.mounted) {
+                  Navigator.of(context).maybePop();
+                }
+                return accepted;
+              },
+            ),
+          ),
+        ),
+      ),
+    };
   }
 }
 
