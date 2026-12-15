@@ -30,6 +30,12 @@ phase.
 
 ## Branch state (all pushed, CI now running again)
 
+The owner **reviewed and ratified this batch** on 2026-12-15 — see the decisions
+recorded in `docs/tasks/POST_AUDIT_ROADMAP.md` → *Progress Log*. In short: the
+verified-defect fixes stay, the three live migrations are retro-approved (ask
+before the next one), and the member sheet + image viewer are **approved as the
+design reference**.
+
 | Area | Where |
 | --- | --- |
 | **Day-end warning never fires on a finished day** (owner-reported defect) | `lib/logic/services/reminder_plan.dart`, `reminder_service.dart`, `wird_provider.dart` |
@@ -61,17 +67,32 @@ phase.
 ## Next permitted steps (no new approval needed)
 
 1. Confirm CI is green on the current head; fix anything the analyzer finds.
-2. Update `docs/tasks/POST_AUDIT_ROADMAP.md` evidence for the tasks this branch
-   actually satisfies, and add a task for the two blocked UI surfaces with their
-   design-approval gate.
-3. Split this branch if the owner wants the branch-isolation rule honoured
-   retroactively (defect fixes vs. backend family).
+2. **Group-admin entry for the reports screen.** The app-admin dashboard now has
+   a *reports* section, but a group admin has no route to
+   `ReportsPenaltiesScreen(groupId: …)` yet. The existing inline reports surface
+   in `admin_settings_screen.dart` (around its `adminReportsProvider` rows) is
+   the natural place to add the row — and the old surface should be retired once
+   the owner confirms the new screen replaces it.
+3. **Per-user penalty history in the admin member sheet** — the screen's pieces
+   are ready (`adminPenaltyListProvider` accepts a `userId`); only the sheet
+   needs the section.
 
-## Not started, and not startable without approval
+## Blocked on an owner decision
 
-* **F) Reading-log validation** — touches backend validation; needs its own
-  approved task (`docs/tasks/POST_AUDIT_ROADMAP.md`).
-* The admin reports/penalties screen and the unified member sheet (see above).
+* **F) Reading-log validation** — ordered pages + dwell in `complete_wird` /
+  `record_mazayada_session`, legacy build-11 clients accepted conservatively.
+  Its migration is **not written yet**, and per the database-approval policy it
+  must be approved (and verified on a scratch/branch database) before anything
+  runs against production.
+* **Any further new screen** (including a redesign of the reports screen or the
+  member sheet) needs an owner-approved design first.
+
+## Not started
+
+* The remaining Master Batch UI polish the owner listed: group selector when
+  several shared groups exist, and the report dialog's category choice (the
+  server's `report_member` still writes `category = 'other'`; teaching it the
+  category is a small, separate RPC change needing approval).
 
 ## Traps this branch paid for (do not re-learn)
 

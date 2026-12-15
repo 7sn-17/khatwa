@@ -1395,6 +1395,36 @@ Append one line per status change or merge. Never delete prior lines.
 | 2026-12-14 | KH-P0-05 | NOT_STARTED → COMPLETED | development/post-audit-roadmap | `e15e7bf` | preflight exit 0; format 0 changed |
 | 2026-12-15 | KH-P1-01 | NOT_STARTED → COMPLETED | main (`fc811b8`) | `fc811b8` | `send-notifications/index.ts:334-347` `case "referral_joined"` |
 | 2026-12-15 | (reconciliation) | rev 2 → rev 3 | docs/post-audit-reconciliation | this branch | base `5f8a1ee`; audit annotated; KH-P1-03 strengthened |
+| 2026-12-15 | **(pre-roadmap batch, owner-ratified)** | — | audit-batch-2 (PR #12) | see that PR | owner decisions recorded below |
+
+### Owner decisions on the pre-roadmap `audit-batch-2` work (2026-12-15)
+
+This batch predates the roadmap and is **not** a roadmap task set. The owner
+reviewed it and ruled, per item:
+
+* **Verified defects — keep.** (a) The day-end reminder fired on a day whose wird
+  was already complete: the warning was a *repeating* alarm and a fired
+  notification cannot read the wird, so nothing could cancel it for a finished
+  day. Fixed with dated one-shots + a reconcile on every read of today
+  (`lib/logic/services/reminder_plan.dart`). (b) `ReminderService` is on the
+  No-Action Register; this change is allowed because it corrects that verified
+  defect. (c) A device with **no** group known had a master switch reading
+  «مفعّلة» while nothing was scheduled — a UI lie of the same class as the
+  no-dummy-UI rule; owner ruled it a **verified defect** and kept it
+  (`reminderKeysFor`). (d) A `pull_request` run could publish: the `detect` job
+  treated any non-`push` event as "release", so a review branch rebuilt an
+  already-archived `versionCode` and would have published on a version bump.
+* **Database changes — retro-approved.** The three migrations below were applied
+  live **before** the database-approval policy existed. The owner retro-approved
+  them and required explicit approval before any further production statement.
+* **Design preservation.** The new member sheet and the global image viewer were
+  implemented before the design-approval policy landed, and were **reverted**;
+  the owner then **approved that implementation as the design reference**, and it
+  was restored. Any *further* new screen still needs an owner-approved design
+  first.
+* **Branch isolation.** `audit-batch-2` stays as the review surface for this
+  pre-roadmap work; every new task starts on its own `prefix/…` branch cut from
+  the latest verified `origin/main`.
 
 ---
 
