@@ -16,6 +16,7 @@ import 'package:khatwa/logic/providers/invalidation.dart';
 import 'package:khatwa/ui/models/group_look.dart';
 import 'package:khatwa/ui/models/ui_mappers.dart';
 import 'package:khatwa/ui/models/ui_models.dart';
+import 'package:khatwa/ui/screens/member/member_profile_screen.dart';
 import 'package:khatwa/ui/screens/reports/reports_penalties_screen.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_celebration.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_group_avatar.dart';
@@ -23,6 +24,7 @@ import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
 import 'package:khatwa/ui/widgets/hero_arc.dart';
 import 'package:khatwa/ui/widgets/image_cropper.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
+import 'package:khatwa/ui/widgets/member_reset_sheet.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -682,6 +684,65 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
       // gen-l10n orders placeholders alphabetically: (groupName, picked).
       detail: l10n.adminSubSarMshrf(_nameController.text.trim(), member.name),
       icon: LucideIcons.crown,
+    );
+  }
+
+  /// Opens a member's profile — the app's one profile screen.
+  ///
+  /// A group admin's reach ends inside this group, so the reset offers the
+  /// group scope only; the server refuses the app-wide one to them anyway. The
+  /// owner and other admins are never a reset target (the server refuses it),
+  /// so the action is not drawn for them.
+  void _openMemberProfile(UiMember member) {
+    final canReset =
+        !_readOnly && !member.isCurrentUser && !member.role.isAdmin;
+    openMemberProfile(
+      context,
+      userId: member.id,
+      groupId: widget.group.id,
+      extras: MemberProfileExtras(
+        wirdDone: member.status == MemberStatus.finished,
+        bidPages: member.bidPages,
+        bidFinished: member.bidFinished,
+        finishedAt: member.finishedAt,
+      ),
+      onReset: canReset ? () => _resetMember(member) : null,
+    );
+  }
+
+  /// Zeroes this member's points **and their pages** inside this group.
+  ///
+  /// Points and pages are one counter in this app, so they go together; the
+  /// server keeps the reach (a group admin, this group, a plain member).
+  void _resetMember(UiMember member) {
+    unawaited(
+      resetMember(
+        context,
+        memberName: member.name,
+        allowGlobal: false,
+        groupId: widget.group.id,
+        write:
+            ({
+              required String? groupId,
+              required String scope,
+              required String reason,
+            }) async {
+              final repo = ref.read(reportsRepositoryProvider);
+              await repo.resetMemberPoints(
+                groupId: groupId,
+                userId: member.id,
+                scope: scope,
+                reason: reason,
+              );
+              await repo.resetMemberPages(
+                groupId: groupId,
+                userId: member.id,
+                scope: scope,
+                reason: reason,
+              );
+            },
+        onDone: () => ref.invalidate(groupProvider(widget.group.id)),
+      ),
     );
   }
 
@@ -2275,6 +2336,7 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
                           (!_isOwner && _members[i].role.isAdmin)
                       ? null
                       : () => _removeMember(_members[i]),
+                  onOpen: () => _openMemberProfile(_members[i]),
                 ),
             ],
           ),
@@ -3547,6 +3609,7 @@ class _MemberRow extends StatelessWidget {
     required this.onPromote,
     required this.onDemote,
     required this.onRemove,
+    this.onOpen,
   });
 
   final UiMember member;
@@ -3559,6 +3622,9 @@ class _MemberRow extends StatelessWidget {
   final VoidCallback? onPromote;
   final VoidCallback? onDemote;
   final VoidCallback? onRemove;
+
+  /// Opens this member's profile. Null keeps the row informational.
+  final VoidCallback? onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -3590,64 +3656,78 @@ class _MemberRow extends StatelessWidget {
       ),
       child: Row(
         children: <Widget>[
-          _MemberAvatar(
-            color: member.color,
-            name: member.name,
-            imageUrl: member.avatarUrl,
-          ),
-          const SizedBox(width: 11),
+          // The avatar and the name are the way into this member's profile;
+          // the row's own controls keep their own taps.
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Row(
-                  children: <Widget>[
-                    Flexible(
-                      child: Text(
-                        member.name,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: ink,
-                          fontFamily: AppTheme.fontFamily,
+            child: InkWell(
+              onTap: onOpen,
+              borderRadius: BorderRadius.circular(12),
+              child: Row(
+                children: <Widget>[
+                  _MemberAvatar(
+                    color: member.color,
+                    name: member.name,
+                    imageUrl: member.avatarUrl,
+                  ),
+                  const SizedBox(width: 11),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Row(
+                          children: <Widget>[
+                            Flexible(
+                              child: Text(
+                                member.name,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                  color: ink,
+                                  fontFamily: AppTheme.fontFamily,
+                                ),
+                              ),
+                            ),
+                            if (role.isAdmin) ...<Widget>[
+                              const SizedBox(width: 5),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 9,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: goldSoft,
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Text(
+                                  role.isOwner
+                                      ? l10n.ownerRole
+                                      : l10n.supervisorRole,
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: goldText,
+                                    fontFamily: AppTheme.fontFamily,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
-                      ),
-                    ),
-                    if (role.isAdmin) ...<Widget>[
-                      const SizedBox(width: 5),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 9,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: goldSoft,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          role.isOwner ? l10n.ownerRole : l10n.supervisorRole,
+                        const SizedBox(height: 1),
+                        Text(
+                          l10n.adminSlslaYwm(status, member.streak),
                           style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w800,
-                            color: goldText,
+                            fontSize: 12,
+                            color: muted,
                             fontFamily: AppTheme.fontFamily,
                           ),
                         ),
-                      ),
-                    ],
-                  ],
-                ),
-                const SizedBox(height: 1),
-                Text(
-                  l10n.adminSlslaYwm(status, member.streak),
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: muted,
-                    fontFamily: AppTheme.fontFamily,
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
           // The warning is the only action that writes a personal message to

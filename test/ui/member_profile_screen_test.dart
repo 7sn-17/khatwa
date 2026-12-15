@@ -10,13 +10,17 @@ import 'package:khatwa/core/time/clock_label.dart';
 import 'package:khatwa/data/models/member_profile_summary.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/member_profile_provider.dart';
-import 'package:khatwa/ui/widgets/design/khatwa_group_avatar.dart';
-import 'package:khatwa/ui/widgets/member_profile_sheet.dart';
+import 'package:khatwa/ui/screens/member/member_profile_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The sheet's shared-group chips: they name groups the two members have in
-/// common, and a tap hands the caller the id to re-scope to. Nothing about
-/// which groups are shared is decided here — that is the server's answer.
+/// The member profile, as a screen.
+///
+/// It is the one profile every surface opens, so what is asserted here is the
+/// contract those surfaces rely on: the day the caller hands over, the state
+/// the encourage control wears, the shared groups that re-scope the screen
+/// **in place** (the route stack must not grow), the administrator's two
+/// decisions when and only when the surface offers them, and a layout that
+/// survives a 1.3× system font.
 void main() {
   MemberProfileSummary summary({
     bool isSelf = false,
@@ -47,8 +51,8 @@ void main() {
   });
 
   /// A real phone's surface: the harness default of 800×600 scales every `.sp`
-  /// in the sheet differently from the device, and it sits low enough to push
-  /// the chips off the bottom of the screen.
+  /// differently from the device, so nothing here would be the size a member
+  /// sees.
   void phone(WidgetTester tester) {
     tester.view
       ..physicalSize = const Size(392.73, 800.73)
@@ -69,137 +73,13 @@ void main() {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      home: Scaffold(body: child),
+      home: child,
     ),
   );
 
   const key = (userId: 'u1', groupId: 'g1');
 
-  testWidgets('a shared group chip hands back its own id', (tester) async {
-    phone(tester);
-    String? picked;
-    final data = summary(
-      shared: const <Map<String, Object?>>[
-        {'id': 'g2', 'name': 'مجموعة ثانية', 'member_count': 4},
-        {'id': 'g3', 'name': 'مجموعة ثالثة', 'member_count': 7},
-      ],
-    );
-
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          memberProfileProvider(key).overrideWith((ref) async => data),
-        ],
-        child: app(
-          MemberProfileSheet(
-            userId: 'u1',
-            groupId: 'g1',
-            onSelectGroup: (id) => picked = id,
-          ),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    expect(find.text('مجموعة ثانية'), findsOneWidget);
-
-    await tester.tap(find.text('مجموعة ثالثة'));
-    await tester.pumpAndSettle();
-
-    expect(picked, 'g3');
-  });
-
-  testWidgets('no chips are drawn about oneself', (tester) async {
-    phone(tester);
-    final data = summary(
-      isSelf: true,
-      shared: const <Map<String, Object?>>[
-        {'id': 'g2', 'name': 'مجموعة ثانية', 'member_count': 4},
-      ],
-    );
-
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          memberProfileProvider(key).overrideWith((ref) async => data),
-        ],
-        child: app(const MemberProfileSheet(userId: 'u1', groupId: 'g1')),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    // One's own groups are not "shared with" anyone.
-    expect(find.text('مجموعة ثانية'), findsNothing);
-  });
-
-  testWidgets('picking another shared group re-reads the sheet for it', (
-    tester,
-  ) async {
-    phone(tester);
-    final reads = <String>[];
-    final fromG1 = summary(
-      shared: const <Map<String, Object?>>[
-        {'id': 'g2', 'name': 'مجموعة ثانية', 'member_count': 4},
-      ],
-    );
-    final fromG2 = summary();
-
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          memberProfileProvider(key).overrideWith((ref) async {
-            reads.add('g1');
-            return fromG1;
-          }),
-          memberProfileProvider((userId: 'u1', groupId: 'g2'))
-              .overrideWith((ref) async {
-                reads.add('g2');
-                return fromG2;
-              }),
-        ],
-        child: app(
-          Builder(
-            builder: (context) => TextButton(
-              onPressed: () =>
-                  showMemberProfileSheet(context, userId: 'u1', groupId: 'g1'),
-              child: const Text('افتح'),
-            ),
-          ),
-        ),
-      ),
-    );
-
-    await tester.tap(find.text('افتح'));
-    await tester.pumpAndSettle();
-    expect(reads, <String>['g1']);
-
-    await tester.tap(find.text('مجموعة ثانية'));
-    await tester.pumpAndSettle();
-
-    // The sheet closed and re-opened on the picked group, and asked the server
-    // for **that** group's answer: one group's facts never answer another's.
-    expect(reads, <String>['g1', 'g2']);
-    expect(find.byType(MemberProfileSheet), findsOneWidget);
-  });
-
-  testWidgets('a member of only one group sees no selector', (tester) async {
-    phone(tester);
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          memberProfileProvider(key).overrideWith((ref) async => summary()),
-        ],
-        child: app(const MemberProfileSheet(userId: 'u1', groupId: 'g1')),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    // No chips: there is no other group to offer, and an empty row is not
-    // drawn at all.
-    expect(find.byType(KhatwaGroupAvatar), findsNothing);
-  });
-
-  testWidgets('the roster hands over today, and the card shows it', (
+  testWidgets('the roster hands over today, and the screen shows it', (
     tester,
   ) async {
     phone(tester);
@@ -211,7 +91,7 @@ void main() {
           ),
         ],
         child: app(
-          MemberProfileSheet(
+          MemberProfileScreen(
             userId: 'u1',
             groupId: 'g1',
             // The controls draw only when the caller offers them, exactly as
@@ -235,7 +115,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final l10n = AppLocalizations.of(
-      tester.element(find.byType(MemberProfileSheet)),
+      tester.element(find.byType(MemberProfileScreen)),
     );
     expect(find.text(l10n.today), findsOneWidget);
     expect(find.text(l10n.wirdDoneStatus), findsOneWidget);
@@ -245,6 +125,9 @@ void main() {
     expect(find.text(finishedAtText('17:45', l10n)), findsOneWidget);
     expect(find.text(l10n.encouragedTodayLabel), findsOneWidget);
     expect(find.text(l10n.report), findsOneWidget);
+    // A screen has a title and a way back, not a grab handle.
+    expect(find.text(l10n.profileTitle), findsOneWidget);
+    expect(find.byType(AppBar), findsOneWidget);
   });
 
   testWidgets('an off control says why, and the board place is shown', (
@@ -258,12 +141,13 @@ void main() {
               .overrideWith((ref) async => summary(canNudge: true)),
         ],
         child: app(
-          MemberProfileSheet(
+          MemberProfileScreen(
             userId: 'u1',
             groupId: 'g1',
             onEncourage: (_) async => true,
             extras: const MemberProfileExtras(
               place: 7,
+              boardPoints: 120,
               encourage: EncourageOffer.off,
               encourageOffDetail: 'أوقف المشرف التشجيع في «مجموعة ثانية»',
             ),
@@ -274,10 +158,14 @@ void main() {
     await tester.pumpAndSettle();
 
     final l10n = AppLocalizations.of(
-      tester.element(find.byType(MemberProfileSheet)),
+      tester.element(find.byType(MemberProfileScreen)),
     );
     expect(find.text(l10n.ranking), findsOneWidget);
     expect(find.text('7'), findsOneWidget);
+    // The board's own points travel with the row: on the periodic board they
+    // are the period's, not the all-time total above them.
+    expect(find.text(l10n.boardPointsLabel), findsOneWidget);
+    expect(find.text('120'), findsOneWidget);
 
     // The control stays — visibly off — and tapping it explains why, rather
     // than disappearing and leaving the member to wonder.
@@ -291,7 +179,93 @@ void main() {
     expect(find.text('أوقف المشرف التشجيع في «مجموعة ثانية»'), findsOneWidget);
   });
 
-  testWidgets('the sheet lays out at a 1.3× font without overflowing', (
+  testWidgets('a shared group re-scopes the screen in place', (tester) async {
+    phone(tester);
+    final reads = <String>[];
+    final fromG1 = summary(
+      shared: const <Map<String, Object?>>[
+        {'id': 'g2', 'name': 'مجموعة ثانية', 'member_count': 4},
+      ],
+    );
+    final fromG2 = summary();
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          memberProfileProvider(key).overrideWith((ref) async {
+            reads.add('g1');
+            return fromG1;
+          }),
+          memberProfileProvider((userId: 'u1', groupId: 'g2'))
+              .overrideWith((ref) async {
+                reads.add('g2');
+                return fromG2;
+              }),
+        ],
+        child: app(const MemberProfileScreen(userId: 'u1', groupId: 'g1')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(reads, <String>['g1']);
+
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(MemberProfileScreen)),
+    );
+    // The list says what it does, and each group is a row with its face.
+    expect(find.text(l10n.sharedGroupsHint), findsOneWidget);
+    expect(find.text('مجموعة ثانية'), findsOneWidget);
+    expect(find.text(l10n.membersCount(4)), findsOneWidget);
+
+    await tester.ensureVisible(find.text('مجموعة ثانية'));
+    await tester.pump();
+    await tester.tap(find.text('مجموعة ثانية'));
+    await tester.pumpAndSettle();
+
+    // The same screen, re-read for that group: nothing was pushed.
+    expect(reads, <String>['g1', 'g2']);
+    expect(find.byType(MemberProfileScreen), findsOneWidget);
+  });
+
+  testWidgets('the administrator actions appear only when offered', (
+    tester,
+  ) async {
+    phone(tester);
+    var resets = 0;
+    Widget build({required bool withActions}) => ProviderScope(
+      overrides: [
+        memberProfileProvider(key).overrideWith((ref) async => summary()),
+      ],
+      child: app(
+        MemberProfileScreen(
+          userId: 'u1',
+          groupId: 'g1',
+          onResetPoints: withActions ? () => resets++ : null,
+          onResetPages: withActions ? () => resets++ : null,
+        ),
+      ),
+    );
+
+    await tester.pumpWidget(build(withActions: true));
+    await tester.pumpAndSettle();
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(MemberProfileScreen)),
+    );
+    expect(find.text(l10n.memberAdminActions), findsOneWidget);
+    await tester.ensureVisible(find.text(l10n.memberResetPoints));
+    await tester.pump();
+    await tester.tap(find.text(l10n.memberResetPoints));
+    await tester.pump();
+    expect(resets, 1);
+
+    // A member-facing surface passes neither, and nothing about management is
+    // drawn at all.
+    await tester.pumpWidget(build(withActions: false));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.memberAdminActions), findsNothing);
+    expect(find.text(l10n.memberResetPoints), findsNothing);
+  });
+
+  testWidgets('the screen lays out at a 1.3× font without overflowing', (
     tester,
   ) async {
     phone(tester);
@@ -311,15 +285,17 @@ void main() {
         child: app(
           MediaQuery(
             data: const MediaQueryData(textScaler: TextScaler.linear(1.3)),
-            child: MemberProfileSheet(
+            child: MemberProfileScreen(
               userId: 'u1',
               groupId: 'g1',
               onEncourage: (_) async => true,
               onReport: (_) async {},
+              onResetPoints: () {},
               extras: const MemberProfileExtras(
                 wirdDone: false,
                 pagesToday: 0,
                 place: 12,
+                boardPoints: 40,
               ),
             ),
           ),
