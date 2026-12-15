@@ -41,7 +41,7 @@ void main() {
     'shared_groups': shared,
   });
 
-  test('the server\'s own numbers are passed through untouched', () {
+  test("the server's own numbers are passed through untouched", () {
     final view = memberProfileView(summary());
 
     expect(view.points, 321);
@@ -160,7 +160,7 @@ void main() {
     expect(view.showsSharedGroups, isTrue);
   });
 
-  test('context actions follow the server\'s capabilities', () {
+  test("context actions follow the server's capabilities", () {
     expect(memberProfileView(summary()).hasContextActions, isTrue);
     expect(
       memberProfileView(summary(canNudge: false, canReport: false))
