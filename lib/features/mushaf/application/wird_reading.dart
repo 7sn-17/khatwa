@@ -12,10 +12,10 @@
 /// instead of congratulating (owner's report, 2026-12-15).
 ///
 /// **A resume is not reading either.** The run's origin comes from the
-/// **server** ([wirdStart], which is the assignment's recorded `start_pointer`
+/// **server** (`wirdStart`, which is the assignment's recorded `start_pointer`
 /// plus one) — so a new device knows exactly where the wird begins, and the fix
 /// does not depend on anything this phone remembers. This device may also hold
-/// its own high-water mark for the run ([resumeHint]); that is a **hint** that
+/// its own high-water mark for the run (`resumeHint`); that is a **hint** that
 /// lets a genuine resume continue where it stopped, and it can never do more
 /// than that: it is ignored outside the wird, and a run that was only *seeded*
 /// cannot raise the card at all ([completionDue] additionally requires this
@@ -32,7 +32,7 @@ class WirdReading {
   ///
   /// [wirdStart] is the wird's own first page **as the server recorded it**
   /// (`daily_assignments.start_pointer + 1`, or `start_page`); a hint below it
-  /// is not evidence of reading this wird. [resumeHint] is this device's own
+  /// is not evidence of reading this wird. `resumeHint` is this device's own
   /// high-water mark for the run, or null when there is none (a new device).
   factory WirdReading({
     required List<int> pages,

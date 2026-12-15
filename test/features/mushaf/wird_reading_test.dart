@@ -22,23 +22,22 @@ void main() {
   test('a jump into the wird seeds nothing and never counts', () {
     // Owner's report: a surah/juz jump used to seed the run from the account
     // position, so the card appeared for pages nobody read.
-    final reading = open();
+    final reading = open()..saw(7); // jumped in
 
-    reading.saw(7); // jumped in
     expect(reading.seen, 0);
     expect(reading.jumpDetected, isTrue);
     expect(reading.isComplete, isFalse);
 
-    reading.saw(8);
-    reading.saw(9); // past the end
+    reading
+      ..saw(8)
+      ..saw(9); // past the end
     expect(reading.completionDue, isFalse);
   });
 
-  test('a jump to the wird\'s last page does not complete it', () {
-    final reading = open();
-
-    reading.saw(8);
-    reading.saw(9);
+  test("a jump to the wird's last page does not complete it", () {
+    final reading = open()
+      ..saw(8)
+      ..saw(9);
 
     expect(reading.isComplete, isFalse);
     expect(reading.completionDue, isFalse);
@@ -46,10 +45,7 @@ void main() {
 
   test('reading the run in order completes it', () {
     final reading = open();
-
-    for (final page in wird) {
-      reading.saw(page);
-    }
+    wird.forEach(reading.saw);
 
     expect(reading.seen, 4);
     expect(reading.isComplete, isTrue);
@@ -65,9 +61,10 @@ void main() {
     final reading = open(hint: 6);
     expect(reading.seen, 2); // 5, 6
 
-    reading.saw(7);
-    reading.saw(8);
-    reading.saw(9);
+    reading
+      ..saw(7)
+      ..saw(8)
+      ..saw(9);
 
     expect(reading.isComplete, isTrue);
     expect(reading.completionDue, isTrue);
@@ -86,7 +83,7 @@ void main() {
     expect(reading.jumpDetected, isTrue);
   });
 
-  test('a seed below the server\'s own start is ignored', () {
+  test("a seed below the server's own start is ignored", () {
     // A mark from before the server recorded this wird's origin: not evidence.
     final reading = open(hint: 4);
 
@@ -100,7 +97,7 @@ void main() {
     expect(open(hint: 2).seen, 0);
   });
 
-  test('a new device (no hint) starts at the wird\'s own start', () {
+  test("a new device (no hint) starts at the wird's own start", () {
     final reading = open();
 
     expect(reading.seen, 0);
@@ -110,11 +107,10 @@ void main() {
   });
 
   test('re-reading a page behind the run reads nothing new', () {
-    final reading = open();
-
-    reading.saw(5);
-    reading.saw(6);
-    reading.saw(5); // back
+    final reading = open()
+      ..saw(5)
+      ..saw(6)
+      ..saw(5); // back
     expect(reading.seen, 2);
     expect(reading.jumpDetected, isFalse);
 
@@ -123,36 +119,32 @@ void main() {
   });
 
   test('a forward leap is refused, not credited', () {
-    final reading = open();
+    final reading = open()
+      ..saw(5)
+      ..saw(8); // skipped 6, 7
 
-    reading.saw(5);
-    reading.saw(8); // skipped 6, 7
     expect(reading.seen, 1);
     expect(reading.jumpDetected, isTrue);
   });
 
   test('an empty wird never completes', () {
-    final reading = WirdReading(pages: const <int>[], wirdStart: 0);
+    final reading = WirdReading(pages: const <int>[], wirdStart: 0)..saw(1);
 
-    reading.saw(1);
     expect(reading.isComplete, isFalse);
     expect(reading.completionDue, isFalse);
   });
 
   test('a second opening after the card does not raise it again', () {
-    // The reader keeps `_wirdPrompted` for the session; the class itself must
+    // The reader keeps its own once-per-opening flag; the class itself must
     // never claim a card for a run that was only seeded.
     final first = open();
-    for (final page in wird) {
-      first.saw(page);
-    }
+    wird.forEach(first.saw);
     first.saw(9);
     expect(first.completionDue, isTrue);
 
     // A new opening on the same device, seeded from the mark: complete, but
     // nothing read yet — and no card.
-    final second = open(hint: 8);
-    second.saw(9);
+    final second = open(hint: 8)..saw(9);
     expect(second.completionDue, isFalse);
   });
 }
