@@ -94,6 +94,6 @@ void main() {
         .join('\n');
     expect(code.contains('Opacity('), isFalse);
     expect(code.contains('BackdropFilter'), isFalse);
-    expect(source.contains('ClipRRect('), isFalse);
+    expect(code.contains('ClipRRect('), isFalse);
   });
 }
