@@ -10,9 +10,12 @@
 > `COMPLETED` only when its acceptance criteria are met and the evidence is
 > recorded on the task itself.
 
-**Revision:** 2 (2026-12-14) — completed every task's fields, fixed the Phase 1
-dependency, reconciled Phase 0 statuses against Git evidence, and added the
-free-tier resource-governance rules. Revision 1 was created 2026-12-14.
+**Revision:** 3 (2026-12-15) — reconciled with `origin/main` @ `5f8a1ee`: KH-P1-01
+is already fixed on main (`fc811b8`), the audit is annotated as a `0cd7300`
+snapshot, KH-P1-03 is strengthened (db start/snapshot, disposable-only), the
+owner's P0.5 decisions are recorded (measurable criteria, P3 tasks), and P2
+hygiene is applied. Revision 2 was 2026-12-14 (task fields, Phase 1 dependency,
+free-tier rules); revision 1 was 2026-12-14.
 
 ---
 
@@ -946,7 +949,9 @@ Phases run **in order**. A task may not start before every task it depends on is
 - **Audit ref:** §E.
 - **Dependencies:** KH-P1-03, KH-P1-04
 - **Expected result:** One consolidated, enforced quality gate.
-- **Acceptance criteria:** Gate covers format, analyze, Flutter tests, SQL tests.
+- **Acceptance criteria:** Gate covers format, analyze, Flutter tests, SQL tests;
+  a failure makes the CI **job** red. Merge-blocking requires owner-configured
+  required checks and is **not** implied by the job existing.
 - **Files/components:** `.github/workflows/ci.yml`.
 - **Required tests:** CI negative drills.
 - **Risks & safeguards:** Reuse the existing workflow; no new SaaS.
@@ -962,7 +967,8 @@ Phases run **in order**. A task may not start before every task it depends on is
 - **Audit ref:** §D, §E.
 - **Dependencies:** KH-P3-01
 - **Expected result:** Invariants guarded automatically.
-- **Acceptance criteria:** Guard runs in CI and blocks on violation.
+- **Acceptance criteria:** The guard runs in CI and the **job fails** on violation;
+  merge enforcement needs owner-configured required checks (not configured).
 - **Files/components:** `test/`, `.github/workflows/ci.yml`.
 - **Required tests:** the guard itself.
 - **Risks & safeguards:** Keep assertions stable; a flaky guard erodes trust.
@@ -995,7 +1001,8 @@ Phases run **in order**. A task may not start before every task it depends on is
 - **Expected result:** Scheduled/again-checked security signals using existing
   capabilities.
 - **Acceptance criteria:** Secret scan + advisory review run on a schedule; no new
-  paid service.
+  paid service. Adding the scheduled job needs explicit **owner approval** and uses
+  existing GitHub capabilities only.
 - **Files/components:** `.github/workflows/**`, `SECURITY.md`.
 - **Required tests:** the scans.
 - **Risks & safeguards:** Read-only checks; never print secret values; use GitHub's
@@ -1402,8 +1409,8 @@ Append one line per status change or merge. Never delete prior lines.
 | KH-P0-05 | Baseline verification | 0 | P0 | COMPLETED |
 | KH-P1-01 | Fix `referral_joined` rendering | 1 | P0 | COMPLETED |
 | KH-P1-02 | Referral notification regression test | 1 | P0 | NOT_STARTED |
-| KH-P1-03 | Ephemeral SQL test DB + CI harness | 1 | P0 | NOT_STARTED |
-| KH-P1-04 | SQL failures block approval | 1 | P0 | NOT_STARTED |
+| KH-P1-03 | Ephemeral SQL test database + CI harness | 1 | P0 | NOT_STARTED |
+| KH-P1-04 | SQL failures gate review (CI report vs merge-blocking) | 1 | P0 | NOT_STARTED |
 | KH-P2-01 | Reproducible migration management | 2 | P1 | NOT_STARTED |
 | KH-P2-02 | `supabase/config.toml` | 2 | P1 | NOT_STARTED |
 | KH-P2-03 | Documentation corrections | 2 | P1 | NOT_STARTED |
