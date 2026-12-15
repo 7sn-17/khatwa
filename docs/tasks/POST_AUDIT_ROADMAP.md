@@ -282,24 +282,28 @@ Phases run **in order**. A task may not start before every task it depends on is
 - **Phase:** 1 · **Priority:** P0 · **Status:** NOT_STARTED
 - **Branch:** `ci/sql-tests`
 - **Description:** Add a CI job that stands up a **disposable, Supabase-equivalent**
-  Postgres — the `auth` schema with `auth.users` and `auth.uid()`, the `anon` /
+  Postgres — the `auth` schema with `auth.users` (and `auth.jwt()`), the `anon` /
   `authenticated` / `service_role` roles, the `request.jwt.claims` setting and
-  `gen_random_uuid` — loads the schema from the repo, and runs all 44
-  `supabase/tests/*.sql` suites against it. The database is throwaway, lives only
-  for the job, and is the only DB the suites touch in CI.
+  `gen_random_uuid` — loads the schema via `supabase db start` (the local
+  Supabase stack) **or** a committed schema-only snapshot, and runs all 44
+  `supabase/tests/*.sql` suites against it. The database is throwaway and is the
+  **only** DB the suites touch in CI: **disposable DB only; validate
+  `DATABASE_URL` and refuse any non-disposable host; never production.**
 - **Reason:** 44 suites exist and none runs automatically; backend invariants can
   regress undetected.
 - **Audit ref:** §E (gap), §J (J2), §K.
 - **Dependencies:** KH-P0-05.
 - **Expected result:** A green CI job that runs the suites against a fresh,
   disposable, Supabase-equivalent DB.
-- **Acceptance criteria:** The job builds the schema locally from the repo (apply
-  `supabase/migrations/*.sql` in filename order, or load a committed **schema-only**
-  snapshot if they do not replay cleanly); every suite runs isolated (each against
-  its own fresh/reset database, or on one disposable DB only after proving the
-  suites are order-independent — they are non-transactional and mutate data); the
-  job fails when any suite fails; **no secret and no production connection** is
-  used.
+- **Acceptance criteria:** The job builds the schema via `supabase db start` **or** a committed
+  **schema-only** snapshot (applying raw migrations to a bare Postgres does not
+  work: they reference `pg_cron`, `pg_net`, the `auth` schema and the
+  `supabase_realtime` publication); every suite runs isolated (each against its
+  own fresh/reset database, or on one disposable DB only after proving the suites
+  are order-independent — they are non-transactional and mutate data); the job
+  fails when any suite fails; **disposable DB only — validate `DATABASE_URL` and
+  refuse any non-disposable host; never production; no secret and no production
+  connection is used.**
 - **Files/components:** `.github/workflows/ci.yml`; a DB bootstrap (Supabase CLI
   `db start`, or a script that creates the `auth` schema/roles) or a committed
   schema-only `supabase/schema.sql` baseline; optionally `supabase/config.toml`.
@@ -320,10 +324,10 @@ Phases run **in order**. A task may not start before every task it depends on is
     baseline only** and does **not** replace KH-P2-01's reproducible-migration work.
   - **Test isolation (verified 2026-12-15).** The suites are integration tests: no
     `BEGIN`/`ROLLBACK`, they `insert`/`delete`/`update` real rows, create
-    `auth.users`, and `SET ROLE`. Two suites `delete from` `suggestion_likes` and
-    `suggestions` with no `WHERE`. They must therefore run only against a
-    disposable database, isolated per file (or order-independence proven), and
-    **never** against production.
+    `auth.users`, and `SET ROLE`. One file (`batch_7_suggestions.sql`) has two
+    unconditional `delete from` statements (`suggestion_likes` and `suggestions`).
+    They must therefore run only against a disposable database, isolated per file
+    (or order-independence proven), and **never** against production.
 - **Resource impact:** None against Supabase. The DB is local/ephemeral in
   GitHub Actions; it never touches the production project.
 - **Evidence:** commits/PRs: — · tests: — · blockers: — · completed: —.
