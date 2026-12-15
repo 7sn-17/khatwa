@@ -1464,6 +1464,7 @@ contradicts the list above it), and the client's labels say «آخر ٧ أيام
 | `20261215020000_referral_redeem_idempotent_and_confirm.sql` | `enter_referral_code` returns the same success on a replay and confirms at once for an invitee who already reads; backfills pending rows |
 | `20261215030000_member_resets_and_admin_reset_rpcs.sql` | «تصفير النقاط/الصفحات»: `member_resets` (the persisted marker), `admin_reset_user_points` / `admin_reset_user_pages`, and the guard that makes the ledger refuse a row dated at or before the marker |
 | `20261215040000_suggestion_reply_notifies_author.sql` | a reply to a suggestion reaches its author: `suggestion_admin_reply` inbox row + one push on the first reply, none on an edit |
+| `20261215050000_reports_penalties.sql` | «التقارير والعقوبات»: `reports.category`/`resolution`, the `penalties` table (scope, type, params, reason, window, lift), `admin_report_list` / `admin_report_resolve` / `admin_penalty_apply` / `admin_penalty_list` / `admin_penalty_lift`, the `is_muted` question, the `penalty` notice and the new audit actions |
 
 ### Resetting points and pages
 
@@ -1513,3 +1514,47 @@ that one idea. Suite: `supabase/tests/batch_8_suggestion_reply_notice.sql`
 Verified live with the probes in this session's report: the settings save, the
 repeatable request, the idempotent redeem, the backfill, and the two new
 notification kinds.
+
+## Reports & penalties (`20261215050000_reports_penalties.sql`)
+
+A report **never leaves its group**: `report_member` files it, `group_reports`
+and `admin_report_list` read it, and it is settled with `admin_report_resolve`
+(`reviewed` / `actioned` / `dismissed`, plus the admin's own `resolution`). The
+**reporter's identity** is returned to that group's own admins — they are who
+acts on it — and to app admins; it is never shown to the target, and a regular
+member cannot call the queue at all.
+
+`penalties` is one row per decision, and the row **is** the record: `scope`,
+`group_id`, `target_id`, `issued_by`, `type`, `params`, a required `reason`,
+`starts_at`/`ends_at`, `active`, the originating `report_id`, and the lift
+(`lifted_by`/`lifted_at`/`lift_reason`). Nothing is deleted; a lift is a later
+state of the same row.
+
+| Actor | Reach |
+| --- | --- |
+| App admin | any member, any group, or app-wide |
+| Group admin | plain members of **their own** group only — never another group, another admin, the owner, or app-wide |
+| Regular member | nothing |
+
+Every RPC opens with `assert_may_reset` — the same matrix the reset RPCs use, so
+the rules are stated once — and every decision appends one
+`app_admin_actions` row (`report_resolved` / `penalty_applied` /
+`penalty_lifted`). The target is told with a `penalty` inbox notice, a kind **no
+switch owns**, so it cannot be silenced.
+
+`admin_penalty_apply` writes the row **and** applies the effect in one
+transaction:
+
+* `warning` — the notice only, no state change;
+* `mute` — the row, and `is_muted(group, user)` is what refuses the nudge;
+* `points_deduction` / `pages_reset` — delegated to the reset RPCs, so the
+  marker-and-guard rules apply and a recompute cannot undo the decision;
+* `streak_reset` — the member's own `personal_streak` is zeroed;
+* `group_ban` / `app_ban` — `ban_member` / the app-wide block, and a lift un-does
+  exactly that;
+* `suspend` — recorded; the app-wide sequence stays the app admin's to order.
+
+A lift never restores points or a streak silently: the record says what
+happened, and a compensating reset is a separate, audited decision.
+
+Suite: `supabase/tests/batch_8_reports_penalties.sql` (25 checks, green live).

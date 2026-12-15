@@ -88,8 +88,19 @@ pages pointer, the audit trail and the marker table's grants.
 
 ## Still to build
 
-The `penalties` table and the report/penalty RPCs (dedupe, expiry, lift,
-enforcement — a muted member cannot nudge, a banned one cannot act), the
-notification to the target, and every UI surface: the admin reports/penalties
-screen, the resolved report card, the member sheet's actions, and the unified
-member sheet that carries them.
+The **enforcement wiring beyond mute** (a suspended member's reach), and every UI
+surface: the admin reports/penalties screen, the resolved report card, the member
+sheet's actions, and the unified member sheet that carries them.
+
+## Built since
+
+Migration `20261215050000_reports_penalties.sql` —
+`supabase/tests/batch_8_reports_penalties.sql` (25 checks, all green live)
+covers the permission matrix (regular member refused; a group admin's reach ends
+at plain members of their own group; an app admin reaches everywhere), the
+reporter's identity being returned to the group's own admins, the required
+reason, a mute that answers `is_muted` and does not follow the member into
+another group, a points deduction that goes through the reset RPCs, a streak
+reset, a group ban and its lift, the `penalty` notice to the target, the audit
+trail on apply and lift, the report's settlement recording who and how, and that
+no client role can read `penalties`.

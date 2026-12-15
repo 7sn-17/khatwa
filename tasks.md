@@ -2791,3 +2791,16 @@ Owner's second pass over the invitation work, in the same session.
   reserved-id test notification can prove the channel. Open: the non-repeating
   2–3-day planner, user-level scheduling, permission status rows, the settings
   screen, and the tests. See `docs/local-reminders-audit.md`.
+
+- [x] **Reports & penalties — schema, RPCs and effects (owner, 2026-12-15).**
+  `20261215050000_reports_penalties.sql`: `reports.category` + `resolution`, the
+  `penalties` table (scope, type, params, required reason, window, lift,
+  report_id), `admin_report_list` / `admin_report_resolve` /
+  `admin_penalty_apply` / `admin_penalty_list` / `admin_penalty_lift`, the
+  `is_muted` question, the `penalty` notice (a kind no switch owns) and three new
+  audit actions. Every RPC opens with `assert_may_reset`, so the permission
+  matrix is stated once. The reporter's identity goes to the group's own admins
+  and app admins, never to the target.
+  `supabase/tests/batch_8_reports_penalties.sql` — **25 checks green live**.
+  Still to wire: the enforcement beyond mute (a suspended member's reach) and
+  every UI surface.
