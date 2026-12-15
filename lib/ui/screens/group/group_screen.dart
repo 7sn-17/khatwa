@@ -173,14 +173,6 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
   /// Whether the caller administers the group (the owner or an admin).
   bool get _isAdmin => _myRole.isAdmin;
 
-  /// The Arabic label for a role (the «المالك» / «مشرف» / «عضو» pills and the
-  /// sheet headers).
-  String _roleLabel(AppLocalizations l10n, GroupRole role) => switch (role) {
-    GroupRole.owner => l10n.ownerRole,
-    GroupRole.admin => l10n.supervisorRole,
-    GroupRole.member => l10n.memberRole,
-  };
-
   /// Real per-group feature switches (PRD §6.4), mirrored from the group row.
   ///
   /// They default to on: a group keeps every feature until its admin turns one
@@ -1069,38 +1061,36 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
     // The server says how many nudges this member is still owed today; the
     // session echo only covers the one we just spent. Zero left → «شجّعته».
     final settled = member.nudgesToday >= 1 || _nudgedOut.contains(member.id);
-    unawaited(
-      showMemberProfileSheet(
-        context,
-        userId: member.id,
-        groupId: widget.group.id,
-        extras: MemberProfileExtras(
-          wirdDone: member.status == MemberStatus.finished,
-          bidPages: member.bidPages,
-          bidFinished: member.bidFinished,
-          pagesToday: _pagesRead(member),
-          finishedAt: member.finishedAt,
-          encourage: !_encourageOn
-              ? EncourageOffer.off
-              : member.status == MemberStatus.finished
-              ? EncourageOffer.finished
-              : settled
-              ? EncourageOffer.settled
-              : EncourageOffer.available,
-          encourageOffDetail: l10n.encourageOffDetail(widget.group.name),
-          onFullStatistics: member.isCurrentUser
-              ? () => unawaited(
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const StatisticsScreen(),
-                    ),
+    showMemberProfileSheet(
+      context,
+      userId: member.id,
+      groupId: widget.group.id,
+      extras: MemberProfileExtras(
+        wirdDone: member.status == MemberStatus.finished,
+        bidPages: member.bidPages,
+        bidFinished: member.bidFinished,
+        pagesToday: _pagesRead(member),
+        finishedAt: member.finishedAt,
+        encourage: !_encourageOn
+            ? EncourageOffer.off
+            : member.status == MemberStatus.finished
+            ? EncourageOffer.finished
+            : settled
+            ? EncourageOffer.settled
+            : EncourageOffer.available,
+        encourageOffDetail: l10n.encourageOffDetail(widget.group.name),
+        onFullStatistics: member.isCurrentUser
+            ? () => unawaited(
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const StatisticsScreen(),
                   ),
-                )
-              : null,
-        ),
-        onEncourage: (groupId) => _encourage(member),
-        onReport: (groupId) async => _openReportForm(member),
+                ),
+              )
+            : null,
       ),
+      onEncourage: (groupId) => _encourage(member),
+      onReport: (groupId) async => _openReportForm(member),
     );
   }
 
@@ -1110,13 +1100,11 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
   /// over and the sheet draws none — it only reports the member's numbers, with
   /// the place the row itself carries.
   void _openReadOnlyProfile(UiRankingEntry entry) {
-    unawaited(
-      showMemberProfileSheet(
-        context,
-        userId: entry.member.id,
-        groupId: widget.group.id,
-        extras: MemberProfileExtras(place: entry.rank),
-      ),
+    showMemberProfileSheet(
+      context,
+      userId: entry.member.id,
+      groupId: widget.group.id,
+      extras: MemberProfileExtras(place: entry.rank),
     );
   }
 
