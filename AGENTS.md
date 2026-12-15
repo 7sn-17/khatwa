@@ -594,6 +594,19 @@ design sign-off.
   It rides the overlay on purpose: the button is replaced by its «شجّعته» state
   the moment the server accepts, so anything drawn inside it would vanish
   mid-flight).
+- **The member card is one card, and the screen hands it the day.**
+  `lib/ui/widgets/member_profile_sheet.dart` (`showMemberProfileSheet`) is what
+  a group's roster and its ranking rows open, so the same member cannot wear two
+  faces in one group; it reads `member_profile_summary` **once** and reads
+  nothing else. A screen that already holds the day passes it as
+  `MemberProfileExtras` — the wird's state, the pledge, the pages read today, the
+  finish time through `finishedAtText`, which face the encourage control wears
+  (`EncourageOffer`: available / settled by the server's own count / finished /
+  off with its explanation), the link to one's own statistics, and the board's
+  place. Never re-implement a local member sheet, and never let a screen decide
+  the day's facts twice. The app-wide leaderboard card is still its own, because
+  an app-wide report is a different reach from a group's; that one is a task of
+  its own.
 - **A photo is always a circle, and the press ink is never a shader.**
   `KhatwaAvatar` sizes itself through `Align(widthFactor: 1)`, so a
   `CrossAxisAlignment.stretch` parent can never turn it into an oval — that was

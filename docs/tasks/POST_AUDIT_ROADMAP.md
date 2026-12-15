@@ -1476,6 +1476,9 @@ Append one line per status change or merge. Never delete prior lines.
 | 2026-12-15 | KH-P3-05 (found, not fixed) | recorded | — | — | `lib/ui/widgets/member_profile_sheet.dart` has no caller: #25's selector and the member's own sanctions history are built and tested but unreachable |
 | 2026-12-15 | KH-P6-05 dependency triage | IN_PROGRESS | — | — | `actions/cache` 4→6 CI-only (eligible); `cached_network_image` 3.4.1→4.1.1 and `flutter_patcher` 1.1.3→1.1.4 deferred: a native change ends OTA patchability of every installed host |
 | 2026-12-15 | KH-P7-05 OTA verification | IN_PROGRESS | docs/patch-notes-2026-12-15 | this PR | patch for host `1.0.4+11` prepared; notes await the owner's approval before `patch.yml` runs |
+| 2026-12-15 | #29 the member card gets its door (KH-P3-05 / KH-P5-01) | COMPLETED (PR open) | feature/member-profile-card-entry | `27ff94c` `a1c4dc3` `35463cf` | the roster and the group's ranking open `showMemberProfileSheet`; 567 duplicated lines removed; 2 widget tests added |
+| 2026-12-15 | #31 KH-P7-03 SQL testing | COMPLETED (PR open) | test/refresh-sql-suites | `617d532` | both formerly-stale suites refreshed; `./tool/sql_tests_isolated.sh --reset` → 106 migrations, **211 checks, 0 failed**; new `sql` job in `ci.yml` |
+| 2026-12-15 | (patch build) | ATTEMPTED → FAILED (transient) | — | run `49599999892` | Gradle failed three times downloading artifacts; nothing was published; the run must be repeated |
 
 ### Owner decisions on the pre-roadmap `audit-batch-2` work (2026-12-15)
 
