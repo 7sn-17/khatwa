@@ -6,7 +6,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'suggestions_provider.g.dart';
 
 /// The board's repository.
-@Riverpod(keepAlive: true, dependencies: const [])
+@Riverpod(keepAlive: true)
 SuggestionsRepository suggestionsRepository(Ref ref) => SuggestionsRepository();
 
 /// The three numbers on the top card.
