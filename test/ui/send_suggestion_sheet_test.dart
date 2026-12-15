@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:khatwa/core/errors/suggestion_exception.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/data/models/suggestion.dart';
-import 'package:khatwa/data/repositories/suggestions_repository.dart';
+
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/ui/screens/suggestions/send_suggestion_sheet.dart';
 import 'package:material_ui/material_ui.dart';
@@ -16,9 +16,10 @@ import 'package:material_ui/material_ui.dart';
 ///
 /// Reported from production: the button does nothing. These tests drive the
 /// real sheet through its real route and prove the button's own contract —
-/// dead until the title is long enough, alive after, exactly one post, and a
-/// refusal that keeps the member's words.
-class _Recorder extends SuggestionsRepository {
+/// every tap gets an answer, a short title is refused in place with the draft
+/// kept, a ready draft posts exactly once, and the sheet closes only on the
+/// server's answer.
+class _Recorder {
   _Recorder({this.fail});
 
   final SuggestionError? fail;
@@ -26,7 +27,6 @@ class _Recorder extends SuggestionsRepository {
   String? lastTitle;
   String? lastBody;
 
-  @override
   Future<Suggestion> create({
     required String title,
     required String body,
@@ -50,7 +50,7 @@ class _Recorder extends SuggestionsRepository {
 }
 
 void main() {
-  Widget app(SuggestionsRepository repo) => ProviderScope(
+  Widget app(_Recorder repo) => ProviderScope(
     child: MaterialApp(
       theme: AppTheme.light,
       locale: const Locale('ar'),
@@ -65,10 +65,10 @@ void main() {
         body: Builder(
           builder: (context) => Center(
             child: TextButton(
-              // The repository is handed to the sheet directly: overriding the
+              // The submit is handed to the sheet directly: overriding the
               // provider would trip `riverpod_lint`'s scoped-provider rule.
               onPressed: () =>
-                  SendSuggestionSheet.show(context, repository: repo),
+                  SendSuggestionSheet.show(context, onSubmit: repo.create),
               child: const Text('open'),
             ),
           ),

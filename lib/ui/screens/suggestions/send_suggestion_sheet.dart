@@ -4,8 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/data/models/suggestion.dart';
-import 'package:khatwa/data/repositories/suggestions_repository.dart';
-import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/suggestions_provider.dart';
 import 'package:khatwa/ui/screens/suggestions/suggestion_copy.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_megaphone.dart';
@@ -22,22 +20,33 @@ import 'package:material_ui/material_ui.dart';
 /// without a reload.
 class SendSuggestionSheet extends ConsumerStatefulWidget {
   /// Creates the sheet's state.
-  const SendSuggestionSheet({super.key, this.repository});
+  const SendSuggestionSheet({super.key, this.onSubmit});
 
-  /// An injected repository, so a widget test can drive the sheet without a
-  /// backend. Production always leaves it null and the provider is used; the
-  /// seam exists because overriding the provider in a test trips
-  /// `riverpod_lint`'s scoped-provider rule, and weakening the test would be
-  /// worse than one optional field.
-  final SuggestionsRepository? repository;
+  /// The sheet's submit, when a test drives it without a backend. Production
+  /// leaves it null and the repository provider is used.
+  ///
+  /// A seam exists at all because overriding the provider in a widget test
+  /// trips `riverpod_lint`'s scoped-provider rule, and weakening the test would
+  /// be worse than one optional field.
+  final Future<Suggestion> Function({
+    required String title,
+    required String body,
+    required SuggestionCategory category,
+  })?
+  onSubmit;
 
   /// Opens the sheet and returns what was created, or null if it was closed.
   static Future<Suggestion?> show(
     BuildContext context, {
-    SuggestionsRepository? repository,
+    Future<Suggestion> Function({
+      required String title,
+      required String body,
+      required SuggestionCategory category,
+    })?
+    onSubmit,
   }) => showKhatwaSheet<Suggestion>(
     context,
-    builder: (_) => SendSuggestionSheet(repository: repository),
+    builder: (_) => SendSuggestionSheet(onSubmit: onSubmit),
   );
 
   @override
@@ -78,14 +87,21 @@ class _SendSuggestionSheetState extends ConsumerState<SendSuggestionSheet> {
       _sending = true;
       _error = null;
     });
-    final repository =
-        widget.repository ?? ref.read(suggestionsRepositoryProvider);
+    final submit = widget.onSubmit;
     try {
-      final created = await repository.create(
-        title: _title.text.trim(),
-        body: _body.text.trim(),
-        category: _category,
-      );
+      final created = submit != null
+          ? await submit(
+              title: _title.text.trim(),
+              body: _body.text.trim(),
+              category: _category,
+            )
+          : await ref
+                .read(suggestionsRepositoryProvider)
+                .create(
+                  title: _title.text.trim(),
+                  body: _body.text.trim(),
+                  category: _category,
+                );
       if (!mounted) return;
       Navigator.of(context).pop(created);
     } on Object catch (error) {
