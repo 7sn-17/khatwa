@@ -45,23 +45,27 @@ void main() {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      home: ColoredBox(
-        // A known ground, so "the scrim is transparent at t=0" cannot be
-        // mistaken for "the card is missing".
-        color: Colors.white,
-        child: Stack(
-          children: <Widget>[
-            RepaintBoundary(
-              key: cardKey,
-              child: KhatwaCelebration(
+      home: RepaintBoundary(
+        key: cardKey,
+        child: ColoredBox(
+          // A ground that is neither the light card (white) nor the dark one
+          // (#142520), so "the card is painted" is measurable in both themes,
+          // and so "the scrim is transparent at t=0" cannot be mistaken for
+          // "the card is missing".
+          color: const Color(0xFF7F7F7F),
+          // `KhatwaCelebration` is a `Positioned.fill`, so it must be a direct
+          // child of the Stack.
+          child: Stack(
+            children: <Widget>[
+              KhatwaCelebration(
                 title: title,
                 detail: 'لم يبقَ في هذه المجموعة أحد.',
                 icon: LucideIcons.trash2,
                 tone: tone,
                 confetti: confetti,
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     ),
