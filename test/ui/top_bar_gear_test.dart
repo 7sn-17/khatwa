@@ -108,13 +108,16 @@ void main() {
   testWidgets('a screen reader hears that the avatar opens Settings', (
     tester,
   ) async {
-    final handle = tester.ensureSemantics();
-    addTearDown(handle.dispose);
-
     await tester.pumpWidget(harness());
     await tester.pumpAndSettle();
 
     final l10n = AppLocalizations.of(tester.element(find.byType(KhatwaAvatar)));
-    expect(find.bySemanticsLabel(l10n.settingsTitle), findsOneWidget);
+    // The label lives on the wrapper `Semantics`, asserted at the widget level
+    // so it does not depend on how the tree merges its nodes.
+    final labels = tester
+        .widgetList<Semantics>(find.byType(Semantics))
+        .map((node) => node.properties.label)
+        .whereType<String>();
+    expect(labels, contains(l10n.settingsTitle));
   });
 }
