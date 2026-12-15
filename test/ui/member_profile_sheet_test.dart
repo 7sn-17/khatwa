@@ -281,8 +281,13 @@ void main() {
 
     // The control stays — visibly off — and tapping it explains why, rather
     // than disappearing and leaving the member to wonder.
+    await tester.ensureVisible(find.text(l10n.encourageOffInGroup));
+    await tester.pump();
     await tester.tap(find.text(l10n.encourageOffInGroup));
-    await tester.pumpAndSettle();
+    // Two bounded pumps: the toast's own entrance, without `pumpAndSettle`
+    // running the clock far enough to hide it again.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
     expect(find.text('أوقف المشرف التشجيع في «مجموعة ثانية»'), findsOneWidget);
   });
 
