@@ -2771,3 +2771,14 @@ Owner's second pass over the invitation work, in the same session.
   (`UiNotification` carries no `data`), `admin_new_suggestion` does not switch
   the board into admin mode, no Android notification tag, and the widget tests
   for payload → route. See `docs/notification-deep-links.md`.
+
+- [ ] **Local reminders — audited, not built (owner, 2026-12-15).** The day-end
+  warning exists as `ReminderSlot.evening` (22:00) but its words are not the
+  owner's and delivery is unreliable: `syncAll()` cancels everything *then*
+  reschedules (non-atomic — a kill between leaves no reminders at all),
+  `cancelAll()` sweeps unrelated notifications, a never-opened «التذكيرات»
+  screen means an empty known-groups list while the master switch claims ON,
+  the OS permission is only requested inside that screen, and only one day ahead
+  is armed. The server's afternoon/evening reminders were removed in
+  `20261211132000`, so there is nothing to dedupe with. Audit and the proposed
+  non-repeating next-occurrence design: `docs/local-reminders-audit.md`.
