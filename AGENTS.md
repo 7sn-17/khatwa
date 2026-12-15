@@ -226,7 +226,10 @@ after changing models or `@riverpod` providers. CI =
 - `.github/workflows/ci.yml` has three jobs: `verify` (format → pub get →
   build_runner → analyze → test), `detect` (skip a `main` push whose
   `versionCode` is already released — it is a hotfix; also step aside when a
-  `vX.Y.Z` tag is pushed alongside), and `release`, which starts **only if
+  `vX.Y.Z` tag is pushed alongside; and **never publish for a `pull_request`
+  run**, which only checks a review branch — such a run used to start a release
+  build, and only failed because that versionCode was already archived), and
+  `release`, which starts **only if
   `verify` passes and `detect` agrees**, builds and signs **both APKs** — the
   arm64 `Khatwa.apk` as a **patchable OTA host** (`flutter_patcher`) and the
   32-bit `Khatwa-armeabi-v7a.apk` as a plain build —
