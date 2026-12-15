@@ -1,6 +1,7 @@
 import 'package:khatwa/data/models/suggestion.dart';
 import 'package:khatwa/data/models/suggestion_stats.dart';
 import 'package:khatwa/data/repositories/suggestions_repository.dart';
+import 'package:khatwa/logic/providers/app_admin_provider.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'suggestions_provider.g.dart';
@@ -16,6 +17,26 @@ SuggestionsRepository suggestionsRepository(Ref ref) => SuggestionsRepository();
 @riverpod
 Future<SuggestionStats> suggestionStats(Ref ref) =>
     ref.watch(suggestionsRepositoryProvider).fetchStats();
+
+/// Whether the app admin has turned admin mode on in the board.
+///
+/// It is part of the **read**, not only of the drawing: admin mode reads the
+/// admin list, which is the one shape that carries the author. A member never
+/// reaches this provider's value (the screen only flips it for an app admin),
+/// and the server refuses the read to anyone else regardless.
+@riverpod
+class SuggestionsAdminMode extends _$SuggestionsAdminMode {
+  @override
+  bool build() => false;
+
+  /// Turns admin mode on or off.
+  ///
+  /// A method rather than a setter: the state it writes is a read switch, and
+  /// there is nothing here to "get" (the board watches the provider, not this
+  /// notifier).
+  // ignore: use_setters_to_change_properties
+  void set(bool value) => state = value;
+}
 
 /// Everything the board draws, in one place.
 ///
@@ -96,14 +117,25 @@ class SuggestionsBoard extends _$SuggestionsBoard {
   /// time keeps the free plan's reads small.
   static const int pageSize = 30;
 
+  /// Which read this board makes: the public shape, or the admin one that
+  /// carries the author. Every page, sort and refresh honours it.
+  bool get _asAdmin => ref.read(suggestionsAdminModeProvider);
+
   @override
   Future<SuggestionsState> build() async {
     final repo = ref.watch(suggestionsRepositoryProvider);
+    // Admin mode is a different **read**: the admin list is the one shape that
+    // carries the author, so turning the mode on re-reads rather than
+    // decorating what is already there. The app-admin check keeps a member from
+    // ever asking for a read the server would refuse.
+    final asAdmin =
+        ref.watch(suggestionsAdminModeProvider) &&
+        (ref.watch(myAppAdminProvider).value ?? false);
     // Two small reads, one after the other: the active page, then the small
     // implemented list. Both are needed before the screen can be honest about
     // its two sections.
-    final active = await repo.fetchActive();
-    final done = await repo.fetchDone();
+    final active = await repo.fetchActive(asAdmin: asAdmin);
+    final done = await repo.fetchDone(asAdmin: asAdmin);
     return SuggestionsState(
       active: active,
       done: done,
@@ -119,8 +151,8 @@ class SuggestionsBoard extends _$SuggestionsBoard {
     final repo = ref.read(suggestionsRepositoryProvider);
     final current = state.value;
     final sort = current?.sort ?? SuggestionSort.likes;
-    final active = await repo.fetchActive(sort: sort);
-    final done = await repo.fetchDone();
+    final active = await repo.fetchActive(sort: sort, asAdmin: _asAdmin);
+    final done = await repo.fetchDone(asAdmin: _asAdmin);
     state = AsyncValue<SuggestionsState>.data(
       SuggestionsState(
         active: active,
@@ -140,7 +172,7 @@ class SuggestionsBoard extends _$SuggestionsBoard {
     state = AsyncValue<SuggestionsState>.data(current.copyWith(sort: sort));
     final active = await ref
         .read(suggestionsRepositoryProvider)
-        .fetchActive(sort: sort);
+        .fetchActive(sort: sort, asAdmin: _asAdmin);
     final now = state.value ?? current;
     state = AsyncValue<SuggestionsState>.data(
       now.copyWith(active: active, hasMoreActive: active.length == pageSize),
@@ -161,7 +193,11 @@ class SuggestionsBoard extends _$SuggestionsBoard {
     try {
       final next = await ref
           .read(suggestionsRepositoryProvider)
-          .fetchActive(sort: current.sort, offset: current.active.length);
+          .fetchActive(
+            sort: current.sort,
+            offset: current.active.length,
+            asAdmin: _asAdmin,
+          );
       final now = state.value ?? current;
       state = AsyncValue<SuggestionsState>.data(
         now.copyWith(
@@ -191,7 +227,7 @@ class SuggestionsBoard extends _$SuggestionsBoard {
     try {
       final next = await ref
           .read(suggestionsRepositoryProvider)
-          .fetchDone(offset: current.done.length);
+          .fetchDone(offset: current.done.length, asAdmin: _asAdmin);
       final now = state.value ?? current;
       state = AsyncValue<SuggestionsState>.data(
         now.copyWith(
@@ -329,6 +365,24 @@ class SuggestionsBoard extends _$SuggestionsBoard {
           .setStatus(target.id, status);
       _applyUpdate(updated);
       ref.invalidate(suggestionStatsProvider);
+      return updated;
+    } finally {
+      _setSaving(target.id, false);
+    }
+  }
+
+  /// Answers a suggestion in public (the app admin only).
+  ///
+  /// The reply is the board's own voice: every member's card shows it after
+  /// this, which is why the server owns its shape (one paragraph, ≤ 500
+  /// characters) and why it is not the same thing as the state control.
+  Future<Suggestion> reply(Suggestion target, String text) async {
+    _setSaving(target.id, true);
+    try {
+      final updated = await ref
+          .read(suggestionsRepositoryProvider)
+          .reply(target.id, text);
+      _applyUpdate(updated);
       return updated;
     } finally {
       _setSaving(target.id, false);

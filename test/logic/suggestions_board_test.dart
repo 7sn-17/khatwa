@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:khatwa/core/errors/suggestion_exception.dart';
 import 'package:khatwa/data/models/suggestion.dart';
 import 'package:khatwa/data/repositories/suggestions_repository.dart';
+import 'package:khatwa/logic/providers/app_admin_provider.dart';
 import 'package:khatwa/logic/providers/suggestions_provider.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -45,19 +46,26 @@ void main() {
         sort: any(named: 'sort'),
         limit: any(named: 'limit'),
         offset: any(named: 'offset'),
+        asAdmin: any(named: 'asAdmin'),
       ),
     ).thenAnswer((_) async => const <Suggestion>[]);
     when(
       () => repository.fetchDone(
         limit: any(named: 'limit'),
         offset: any(named: 'offset'),
+        asAdmin: any(named: 'asAdmin'),
       ),
     ).thenAnswer((_) async => const <Suggestion>[]);
   });
 
   ProviderContainer makeContainer() {
     final container = ProviderContainer(
-      overrides: [suggestionsRepositoryProvider.overrideWithValue(repository)],
+      overrides: [
+        suggestionsRepositoryProvider.overrideWithValue(repository),
+        // The board asks the app-admin flag before it asks for the admin read;
+        // this keeps the test off the network and on the public shape.
+        myAppAdminProvider.overrideWith((ref) async => false),
+      ],
     );
     addTearDown(container.dispose);
     return container;
@@ -69,6 +77,7 @@ void main() {
         sort: any(named: 'sort'),
         limit: any(named: 'limit'),
         offset: any(named: 'offset'),
+        asAdmin: any(named: 'asAdmin'),
       ),
     ).thenAnswer((_) async => rows);
   }
@@ -82,6 +91,7 @@ void main() {
       () => repository.fetchDone(
         limit: any(named: 'limit'),
         offset: any(named: 'offset'),
+        asAdmin: any(named: 'asAdmin'),
       ),
     ).thenAnswer((_) async => <Suggestion>[_suggestion('done')]);
 
@@ -125,6 +135,7 @@ void main() {
       () => repository.fetchDone(
         limit: any(named: 'limit'),
         offset: any(named: 'offset'),
+        asAdmin: any(named: 'asAdmin'),
       ),
     ).thenAnswer(
       (_) async => <Suggestion>[
@@ -235,6 +246,7 @@ void main() {
         sort: any(named: 'sort'),
         limit: any(named: 'limit'),
         offset: any(named: 'offset'),
+        asAdmin: any(named: 'asAdmin'),
       ),
     ).thenAnswer((_) async => List<Suggestion>.of(rows));
     when(() => repository.delete('a')).thenAnswer((_) async {

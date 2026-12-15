@@ -13,18 +13,30 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 /// counter, and who may change a state or delete. This class never decides
 /// permission; it only carries the server's answer, or its named refusal.
 ///
-/// No read returns a sender: the shape has none. That is why there is no author
-/// lookup, no avatar fetch and no join anywhere here — the feature costs fewer
-/// queries *because* it has no identity.
+/// The «رأيك مسموع» board's one door to Supabase.
+///
+/// No public read returns a sender: the shape has none. That is why there is no
+/// author lookup, no avatar fetch and no join anywhere here — the feature costs
+/// fewer queries *because* it has no identity.
+///
+/// The **app admin** is the one exception, and it is the server's own: admin
+/// mode reads `admin_list_suggestions`, which carries the author, guarded
+/// by the `forbidden` check. Nothing here decides that; [fetchActive] and
+/// [fetchDone] take the flag and the server answers.
 class SuggestionsRepository {
   /// One page of the active list, in the requested order.
+  ///
+  /// [asAdmin] reads the admin shape — the same rows plus the author. It is
+  /// only ever true for the app admin with admin mode on, and the server
+  /// refuses it to anyone else.
   Future<List<Suggestion>> fetchActive({
     SuggestionSort sort = SuggestionSort.likes,
     int limit = 30,
     int offset = 0,
+    bool asAdmin = false,
   }) async => _rows(
-    await _rpc('list_suggestions', <String, Object?>{
-      'p_sort': sort.wire,
+    await _rpc(asAdmin ? 'admin_list_suggestions' : 'list_suggestions', {
+      if (!asAdmin) 'p_sort': sort.wire,
       'p_scope': 'active',
       'p_limit': limit,
       'p_offset': offset,
@@ -32,15 +44,29 @@ class SuggestionsRepository {
   );
 
   /// One page of «تم تنفيذها», newest completion first.
-  Future<List<Suggestion>> fetchDone({int limit = 30, int offset = 0}) async =>
-      _rows(
-        await _rpc('list_suggestions', <String, Object?>{
-          'p_sort': 'likes',
-          'p_scope': 'done',
-          'p_limit': limit,
-          'p_offset': offset,
-        }),
-      );
+  Future<List<Suggestion>> fetchDone({
+    int limit = 30,
+    int offset = 0,
+    bool asAdmin = false,
+  }) async => _rows(
+    await _rpc(asAdmin ? 'admin_list_suggestions' : 'list_suggestions', {
+      if (!asAdmin) 'p_sort': 'likes',
+      'p_scope': 'done',
+      'p_limit': limit,
+      'p_offset': offset,
+    }),
+  );
+
+  /// Answers a suggestion, in public, in the app admin's own words.
+  ///
+  /// The reply is part of the card for **everyone** — it is the only way the
+  /// board talks back — and an empty or over-long reply is refused by name.
+  Future<Suggestion> reply(String id, String text) async => _one(
+    await _rpc('admin_reply_suggestion', <String, Object?>{
+      'p_suggestion': id,
+      'p_reply': text,
+    }),
+  );
 
   /// The three headline numbers.
   Future<SuggestionStats> fetchStats() async {
