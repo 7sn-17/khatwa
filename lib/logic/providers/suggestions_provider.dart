@@ -30,7 +30,12 @@ class SuggestionsAdminMode extends _$SuggestionsAdminMode {
   bool build() => false;
 
   /// Turns admin mode on or off.
-  set enabled(bool value) => state = value;
+  ///
+  /// A method rather than a setter: the state it writes is a read switch, and
+  /// there is nothing here to "get" (the board watches the provider, not this
+  /// notifier).
+  // ignore: use_setters_to_change_properties
+  void set(bool value) => state = value;
 }
 
 /// Everything the board draws, in one place.

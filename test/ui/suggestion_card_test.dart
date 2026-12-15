@@ -166,7 +166,7 @@ void main() {
             likedByMe: false,
             adminReply: 'سننظر في اقتراحك قريباً',
             // The author object only exists in the admin's read.
-            author: const SuggestionAuthor(
+            author: SuggestionAuthor(
               id: 'u1',
               displayName: 'بشار',
               email: 'b@khatwa.test',
