@@ -426,7 +426,7 @@ class _Content extends StatelessWidget {
           ],
           // The app-wide board: no group to report inside, so the caller's own
           // reach decides. The server refuses anyone it should.
-          if (reportAnywhere != null && !view.isSelf) ...<Widget>[
+          if (onReportAnywhere != null && !view.isSelf) ...<Widget>[
             SizedBox(height: 9.h),
             KhatwaButton(
               label: l10n.reportMemberAction,
@@ -437,7 +437,7 @@ class _Content extends StatelessWidget {
                   ? KhatwaColors.dangerSoftDark
                   : KhatwaColors.dangerSoft,
               expand: true,
-              onPressed: reportAnywhere,
+              onPressed: onReportAnywhere,
             ),
           ],
           // The administrator's own decision, drawn only when the surface

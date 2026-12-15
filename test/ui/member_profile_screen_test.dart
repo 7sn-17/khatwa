@@ -1,3 +1,7 @@
+// The whole file runs inside one ProviderScope, so the scoped-provider
+// dependency rule has nothing to protect here.
+// ignore_for_file: scoped_providers_should_specify_dependencies
+
 import 'package:cupertino_ui/cupertino_ui.dart'
     show GlobalCupertinoLocalizations;
 import 'package:flutter_localizations/flutter_localizations.dart'
@@ -239,8 +243,7 @@ void main() {
         MemberProfileScreen(
           userId: 'u1',
           groupId: 'g1',
-          onResetPoints: withActions ? () => resets++ : null,
-          onResetPages: withActions ? () => resets++ : null,
+          onReset: withActions ? () => resets++ : null,
         ),
       ),
     );
@@ -251,9 +254,9 @@ void main() {
       tester.element(find.byType(MemberProfileScreen)),
     );
     expect(find.text(l10n.memberAdminActions), findsOneWidget);
-    await tester.ensureVisible(find.text(l10n.memberResetPoints));
+    await tester.ensureVisible(find.text(l10n.memberResetPointsAndPages));
     await tester.pump();
-    await tester.tap(find.text(l10n.memberResetPoints));
+    await tester.tap(find.text(l10n.memberResetPointsAndPages));
     await tester.pump();
     expect(resets, 1);
 
@@ -262,7 +265,7 @@ void main() {
     await tester.pumpWidget(build(withActions: false));
     await tester.pumpAndSettle();
     expect(find.text(l10n.memberAdminActions), findsNothing);
-    expect(find.text(l10n.memberResetPoints), findsNothing);
+    expect(find.text(l10n.memberResetPointsAndPages), findsNothing);
   });
 
   testWidgets('the screen lays out at a 1.3× font without overflowing', (
@@ -290,7 +293,7 @@ void main() {
               groupId: 'g1',
               onEncourage: (_) async => true,
               onReport: (_) async {},
-              onResetPoints: () {},
+              onReset: () {},
               extras: const MemberProfileExtras(
                 wirdDone: false,
                 pagesToday: 0,

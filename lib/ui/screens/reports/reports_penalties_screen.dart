@@ -243,7 +243,7 @@ class _ReportsList extends ConsumerWidget {
 ///
 /// The reset offered there is the supervision surface's own reach: the app-wide
 /// queue (no group) may reset everywhere, a group's queue only inside it.
-void _openReportedMember(
+Future<void> _openReportedMember(
   BuildContext context,
   WidgetRef ref, {
   required String userId,
@@ -259,26 +259,21 @@ void _openReportedMember(
       memberName: name,
       allowGlobal: groupId == null,
       groupId: groupId,
-      write:
-          ({
-            required String? groupId,
-            required String scope,
-            required String reason,
-          }) async {
-            final repo = ref.read(reportsRepositoryProvider);
-            await repo.resetMemberPoints(
-              groupId: groupId,
-              userId: userId,
-              scope: scope,
-              reason: reason,
-            );
-            await repo.resetMemberPages(
-              groupId: groupId,
-              userId: userId,
-              scope: scope,
-              reason: reason,
-            );
-          },
+      write: ({required groupId, required scope, required reason}) async {
+        final repo = ref.read(reportsRepositoryProvider);
+        await repo.resetMemberPoints(
+          groupId: groupId,
+          userId: userId,
+          scope: scope,
+          reason: reason,
+        );
+        await repo.resetMemberPages(
+          groupId: groupId,
+          userId: userId,
+          scope: scope,
+          reason: reason,
+        );
+      },
       onDone: () {
         ref
           ..invalidate(

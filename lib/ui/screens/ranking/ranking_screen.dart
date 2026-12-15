@@ -412,22 +412,24 @@ class _RankingScreenState extends ConsumerState<RankingScreen> {
     String? groupId,
   }) {
     final isMe = ref.read(accountUserProvider)?.id == userId;
-    openMemberProfile(
-      context,
-      userId: userId,
-      groupId: groupId,
-      // The board's own two numbers travel with the row: the place it already
-      // gave, and the points it ranked by, which on the periodic board are the
-      // period's — not the all-time total the headline shows.
-      extras: MemberProfileExtras(place: place, boardPoints: points),
-      onEncourage: groupId == null ? null : (_) => _nudge(userId, groupId),
-      onReportAnywhere: (!isMe && groupId == null)
-          ? () => _reportAnywhere(
-              userId: userId,
-              name: name,
-              avatarUrl: avatarUrl,
-            )
-          : null,
+    unawaited(
+      openMemberProfile(
+        context,
+        userId: userId,
+        groupId: groupId,
+        // The board's own two numbers travel with the row: the place it already
+        // gave, and the points it ranked by, which on the periodic board are
+        // the period's — not the all-time total the headline shows.
+        extras: MemberProfileExtras(place: place, boardPoints: points),
+        onEncourage: groupId == null ? null : (_) => _nudge(userId, groupId),
+        onReportAnywhere: (!isMe && groupId == null)
+            ? () => _reportAnywhere(
+                userId: userId,
+                name: name,
+                avatarUrl: avatarUrl,
+              )
+            : null,
+      ),
     );
   }
 

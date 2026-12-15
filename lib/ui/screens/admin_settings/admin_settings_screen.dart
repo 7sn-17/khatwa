@@ -13,6 +13,7 @@ import 'package:khatwa/logic/providers/admin_provider.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
 import 'package:khatwa/logic/providers/image_providers.dart';
 import 'package:khatwa/logic/providers/invalidation.dart';
+import 'package:khatwa/logic/providers/reports_provider.dart';
 import 'package:khatwa/ui/models/group_look.dart';
 import 'package:khatwa/ui/models/ui_mappers.dart';
 import 'package:khatwa/ui/models/ui_models.dart';
@@ -696,17 +697,19 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
   void _openMemberProfile(UiMember member) {
     final canReset =
         !_readOnly && !member.isCurrentUser && !member.role.isAdmin;
-    openMemberProfile(
-      context,
-      userId: member.id,
-      groupId: widget.group.id,
-      extras: MemberProfileExtras(
-        wirdDone: member.status == MemberStatus.finished,
-        bidPages: member.bidPages,
-        bidFinished: member.bidFinished,
-        finishedAt: member.finishedAt,
+    unawaited(
+      openMemberProfile(
+        context,
+        userId: member.id,
+        groupId: widget.group.id,
+        extras: MemberProfileExtras(
+          wirdDone: member.status == MemberStatus.finished,
+          bidPages: member.bidPages,
+          bidFinished: member.bidFinished,
+          finishedAt: member.finishedAt,
+        ),
+        onReset: canReset ? () => _resetMember(member) : null,
       ),
-      onReset: canReset ? () => _resetMember(member) : null,
     );
   }
 
@@ -721,26 +724,21 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
         memberName: member.name,
         allowGlobal: false,
         groupId: widget.group.id,
-        write:
-            ({
-              required String? groupId,
-              required String scope,
-              required String reason,
-            }) async {
-              final repo = ref.read(reportsRepositoryProvider);
-              await repo.resetMemberPoints(
-                groupId: groupId,
-                userId: member.id,
-                scope: scope,
-                reason: reason,
-              );
-              await repo.resetMemberPages(
-                groupId: groupId,
-                userId: member.id,
-                scope: scope,
-                reason: reason,
-              );
-            },
+        write: ({required groupId, required scope, required reason}) async {
+          final repo = ref.read(reportsRepositoryProvider);
+          await repo.resetMemberPoints(
+            groupId: groupId,
+            userId: member.id,
+            scope: scope,
+            reason: reason,
+          );
+          await repo.resetMemberPages(
+            groupId: groupId,
+            userId: member.id,
+            scope: scope,
+            reason: reason,
+          );
+        },
         onDone: () => ref.invalidate(groupProvider(widget.group.id)),
       ),
     );

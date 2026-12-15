@@ -158,10 +158,10 @@ class ReportsRepository {
   /// `scope: 'global'`; a group admin's reach ends inside their own group, and
   /// the server refuses the rest.
   Future<void> resetMemberPoints({
-    String? groupId,
     required String userId,
     required String scope,
     required String reason,
+    String? groupId,
   }) => _rpc('admin_reset_user_points', <String, Object?>{
     'p_group': groupId,
     'p_user': userId,
@@ -171,10 +171,10 @@ class ReportsRepository {
 
   /// Moves a member's reading position back to the start of the scope.
   Future<void> resetMemberPages({
-    String? groupId,
     required String userId,
     required String scope,
     required String reason,
+    String? groupId,
   }) => _rpc('admin_reset_user_pages', <String, Object?>{
     'p_group': groupId,
     'p_user': userId,
