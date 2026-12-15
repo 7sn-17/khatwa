@@ -1,0 +1,250 @@
+name: Adhkar Preview APK
+
+# Manual dispatch from the Actions tab (or `gh workflow run`), and an automatic
+# build when the dedicated preview branch itself is pushed — which is how it is
+# normally started, because `workflow_dispatch` is a manual affirmation and the
+# owner should not have to press anything twice.
+#
+# It never runs on `main`, on a pull request, or as part of a release, and it
+# publishes no release and no OTA patch: it builds one **debug** APK of the
+# isolated Adhkar preview and uploads it as a downloadable artifact, so the
+# owner can install it beside Khatwa and inspect the real screen on real
+# hardware. Production signing and publishing stay entirely inside `ci.yml`.
+#
+# See `docs/adhkar-preview.md` for what the preview is, how to install it, and
+# the exact list of files that must be deleted before production integration.
+on:
+  workflow_dispatch:
+  push:
+    branches: [ci/adhkar-preview-apk]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: adhkar-preview-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  FLUTTER_VERSION: "3.50.1"
+  PREVIEW_APPLICATION_ID: "com.hasan.khatwa.adhkarpreview"
+  PREVIEW_LABEL: "Adhkar Preview"
+  PREVIEW_TARGET: "lib/features/adhkar_preview/main.dart"
+
+jobs:
+  preview:
+    name: Build and upload the preview APK
+    # `workflow_dispatch` can target any ref, so the preview branch is enforced
+    # here too: this job is skipped everywhere else.
+    if: github.ref == 'refs/heads/ci/adhkar-preview-apk'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      # `flutter_dotenv` declares `.env` as an asset of the shared pubspec, so
+      # the file must exist for any bundle. The example holds placeholders only
+      # and the preview never loads it: no production value or secret is
+      # involved, and this workflow needs no repository secret at all.
+      - name: Provide a placeholder .env (no secrets)
+        run: cp .env.example .env
+
+      - name: Resolve dependencies (locked)
+        run: flutter pub get --enforce-lockfile
+
+      - name: Generate the app's Riverpod code
+        run: dart run build_runner build --delete-conflicting-outputs
+
+      # Prove, on every preview build, that the preview still drives the real
+      # screen, still reaches nothing production-wired, and that no production
+      # file imports it. A failure here fails the build: the isolation is a
+      # property of the preview, not a promise about it.
+      - name: Prove the preview is isolated
+        run: flutter test test/features/adhkar_preview/
+
+      # The same template the release job uses, so the only differences are the
+      # preview edits in tool/patch_android_preview.py.
+      - name: Generate the android/ platform folder
+        run: |
+          set -euo pipefail
+          tmp="$(mktemp -d)"
+          flutter create --org com.hasan --project-name khatwa \
+            --platforms android "$tmp/app" >/dev/null
+          mkdir -p android
+          cp -R "$tmp/app/android/." ./android/
+          rm -rf "$tmp"
+
+      - name: Make the preview a separate app
+        run: python3 tool/patch_android_preview.py
+
+      # Maven Central throttles a shared runner's IP with HTTP 429. The release
+      # job keeps a rolling Gradle cache keyed like this; restoring it (from
+      # `main`'s release runs) avoids fetching the Kotlin/AndroidX artifacts
+      # again. Same key and restore-keys as `ci.yml`, on purpose.
+      - name: Cache Gradle artifacts
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-v4-${{ hashFiles('pubspec.lock') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-v4-
+            gradle-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-
+
+      - name: Build the preview APK from the preview entry point
+        env:
+          GRADLE_OPTS: >-
+            -Dorg.gradle.internal.repository.max.retries=8
+            -Dorg.gradle.internal.repository.initial.backoff=2000
+        run: |
+          set -euo pipefail
+          built=false
+          attempt=1
+          delay=60
+          while [ "$attempt" -le 5 ]; do
+            if flutter build apk --debug \
+                 --target "$PREVIEW_TARGET" \
+                 > /tmp/preview-build.log 2>&1; then
+              built=true
+              break
+            fi
+            tail -40 /tmp/preview-build.log || true
+            if [ "$attempt" -lt 5 ] && grep -qiE \
+              "Could not (resolve|GET|get|download)|timed out|Read timed out|Connection reset|429|Temporary failure in name resolution" \
+              /tmp/preview-build.log; then
+              echo "::warning::dependency fetch failed (attempt $attempt of 5); retrying in ${delay}s."
+              sleep "$delay"
+              attempt=$((attempt + 1))
+              delay=$(( delay * 2 > 300 ? 300 : delay * 2 ))
+              continue
+            fi
+            break
+          done
+          if [ "$built" != true ]; then
+            cat /tmp/preview-build.log || true
+            echo "::error::the preview APK did not build."
+            exit 1
+          fi
+
+      - name: Verify the APK is a separate, independent app
+        run: |
+          set -euo pipefail
+          apk=build/app/outputs/flutter-apk/app-debug.apk
+          test -f "$apk" || { echo "::error::the preview APK was not produced"; exit 1; }
+          unzip -t "$apk" >/dev/null
+
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}"
+          test -d "$sdk/build-tools" || { echo "::error::Android build-tools not found"; exit 1; }
+          build_tools="$(find "$sdk/build-tools" -maxdepth 1 -mindepth 1 \
+            -type d | sort -V | tail -n 1)"
+          if [ -x "$build_tools/aapt" ]; then
+            aapt="$build_tools/aapt"
+          elif [ -x "$build_tools/aapt2" ]; then
+            aapt="$build_tools/aapt2"
+          else
+            echo "::error::neither aapt nor aapt2 found in $build_tools"
+            exit 1
+          fi
+
+          "$aapt" dump badging "$apk" > /tmp/badging.txt
+          sed -n '1,12p' /tmp/badging.txt
+
+          package="$(sed -n "s/^package: name='\([^']*\)'.*/\1/p" /tmp/badging.txt)"
+          label="$(sed -n "s/^application-label:'\([^']*\)'.*/\1/p" /tmp/badging.txt)"
+          activity="$(sed -n "s/^launchable-activity: name='\([^']*\)'.*/\1/p" /tmp/badging.txt)"
+          echo "package=$package"
+          echo "label=$label"
+          echo "launchable-activity=$activity"
+
+          test "$package" = "$PREVIEW_APPLICATION_ID" \
+            || { echo "::error::applicationId is '$package', expected '$PREVIEW_APPLICATION_ID'"; exit 1; }
+          test "$package" != "com.hasan.khatwa" \
+            || { echo "::error::the preview uses the production applicationId"; exit 1; }
+          test "$label" = "$PREVIEW_LABEL" \
+            || { echo "::error::label is '$label', expected '$PREVIEW_LABEL'"; exit 1; }
+          test -n "$activity" \
+            || { echo "::error::no launchable activity in the APK"; exit 1; }
+
+          cp "$apk" adhkar-preview.apk
+          ls -l adhkar-preview.apk
+          echo "OK: $package / $label / $activity"
+
+      - name: Summarise the preview
+        run: |
+          {
+            echo "## معاينة الأذكار — APK جاهز للتنزيل"
+            echo ""
+            echo "* package: \`$PREVIEW_APPLICATION_ID\` (installs beside Khatwa)"
+            echo "* label: $PREVIEW_LABEL"
+            echo "* entry point: \`$PREVIEW_TARGET\`"
+            echo "* build: debug, signed with Gradle's debug key"
+            echo ""
+            echo "Download the **adhkar-preview-apk** artifact below, install it on"
+            echo "the phone, and open «$PREVIEW_LABEL». See \`docs/adhkar-preview.md\`."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the preview APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: adhkar-preview-apk
+          path: adhkar-preview.apk
+          if-no-files-found: error
+          retention-days: 14
+
+  # The same bar `ci.yml`'s verify job holds the app to, run over this branch as
+  # well — because the preview folder is Dart code too, and this checkout has no
+  # analyzer to run it locally.
+  #
+  # It is `continue-on-error` **on purpose, and only here**: the owner must
+  # never lose his preview because of a style note in a harness that is about to
+  # be deleted. A failure is still a red job on the run and is fixed on the next
+  # push; it simply does not abort the artifact. Nothing in production depends
+  # on this job.
+  analyze:
+    name: Analyze (informational — never blocks the APK)
+    if: github.ref == 'refs/heads/ci/adhkar-preview-apk'
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    timeout-minutes: 25
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Provide a placeholder .env (no secrets)
+        run: cp .env.example .env
+
+      - name: Resolve dependencies (locked)
+        run: flutter pub get --enforce-lockfile
+
+      - name: Generate the app's Riverpod code
+        run: dart run build_runner build --delete-conflicting-outputs
+
+      # `dart format` also parses, so a syntax error is caught here as well as
+      # in the build job — but this one says exactly which file and why.
+      - name: Check formatting
+        run: dart format --output=none --set-exit-if-changed lib test
+
+      - name: Analyze
+        run: flutter analyze

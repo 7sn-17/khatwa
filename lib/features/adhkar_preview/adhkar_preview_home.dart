@@ -1,0 +1,233 @@
+import 'package:khatwa/core/theme/app_theme.dart';
+import 'package:khatwa/core/theme/design_tokens.dart';
+import 'package:khatwa/ui/models/adhkar_category_view.dart';
+import 'package:khatwa/ui/screens/adhkar/adhkar_hero_card.dart';
+import 'package:khatwa/ui/screens/adhkar/adhkar_image_slots.dart';
+import 'package:khatwa/ui/screens/adhkar/adhkar_screen.dart';
+import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
+import 'package:khatwa/ui/widgets/design/lu_icons.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// What the preview is showing.
+enum AdhkarPreviewView {
+  /// The whole screen, exactly as it would ship (header controls aside).
+  screen,
+
+  /// The hero alone, with its **day** artwork shown whatever the clock says.
+  dayHero,
+
+  /// The hero alone, with its **night** artwork shown whatever the clock says.
+  nightHero,
+}
+
+/// The preview harness: a small, preview-only header over the **real** Adhkar
+/// screen.
+///
+/// Three things it lets the owner judge that a screenshot cannot: the whole
+/// screen in both themes (the header's theme control, wired to the app's own
+/// `khatwaThemeNotifier`, and therefore to the real `ThemeTransition`), both
+/// hero artworks (the `daySlot` / `nightSlot` the hero already takes — the
+/// real widget, unmodified), and how a card behaves when it has a destination
+/// (the simulation switch).
+///
+/// The header's wording is written inline on purpose: these strings belong to a
+/// tool that is deleted, not to the app, so no l10n key is added and no
+/// production file is touched. See `docs/adhkar-preview.md`.
+class AdhkarPreviewHome extends StatefulWidget {
+  /// Creates the preview harness.
+  const AdhkarPreviewHome({super.key});
+
+  @override
+  State<AdhkarPreviewHome> createState() => _AdhkarPreviewHomeState();
+}
+
+class _AdhkarPreviewHomeState extends State<AdhkarPreviewHome> {
+  /// The theme choices, in the header's order.
+  static const List<ThemeMode> _modes = <ThemeMode>[
+    ThemeMode.light,
+    ThemeMode.dark,
+    ThemeMode.system,
+  ];
+
+  static const List<String> _modeLabels = <String>['فاتح', 'غامق', 'النظام'];
+
+  static const List<String> _viewLabels = <String>[
+    'الشاشة كما ستُنشر',
+    'هيرو: صورة النهار',
+    'هيرو: صورة الليل',
+  ];
+
+  final ScrollController _screenScroll = ScrollController();
+
+  AdhkarPreviewView _view = AdhkarPreviewView.screen;
+
+  /// Whether the cards are given a *simulated* destination, so the press
+  /// feedback, the ripple and the «عرض الكل» chip can be felt. Off by default:
+  /// the shipped screen has no destination, and the preview opens showing
+  /// exactly that.
+  bool _simulateDestination = false;
+
+  @override
+  void dispose() {
+    _screenScroll.dispose();
+    super.dispose();
+  }
+
+  void _note(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  void _previewOpen(AdhkarCategoryId id) =>
+      _note('محاكاة فتح القسم: ${id.name}');
+
+  @override
+  Widget build(BuildContext context) {
+    final t = KhatwaTokens.of(context);
+    return Scaffold(
+      body: SafeArea(
+        child: Column(
+          children: <Widget>[
+            _header(t),
+            Expanded(child: _body()),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _header(KhatwaTokens t) {
+    final modeIndex = _modes
+        .indexOf(khatwaThemeNotifier.value)
+        .clamp(0, _modes.length - 1);
+    return Container(
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        KhatwaSpace.page,
+        10,
+        KhatwaSpace.page,
+        10,
+      ),
+      decoration: BoxDecoration(
+        color: t.card,
+        border: Border(bottom: BorderSide(color: t.line)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Icon(Lu.eye, size: 18, color: t.goldText),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'معاينة شاشة الأذكار',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: t.ink,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 2),
+          Text(
+            'أداة مؤقتة — ليست جزءاً من التطبيق وتُحذف قبل الدمج.',
+            style: KhatwaText.meta(t.muted),
+          ),
+          const SizedBox(height: 10),
+          SegTabs(
+            labels: _viewLabels,
+            index: _view.index,
+            onChanged: (index) =>
+                setState(() => _view = AdhkarPreviewView.values[index]),
+            minHeight: 38,
+          ),
+          const SizedBox(height: 8),
+          SegTabs(
+            labels: _modeLabels,
+            index: modeIndex,
+            onChanged: (index) =>
+                setState(() => khatwaThemeNotifier.value = _modes[index]),
+            minHeight: 38,
+          ),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  'محاكاة وجود وجهة للأقسام (لتجربة الضغط والانتقال)',
+                  style: TextStyle(fontSize: 12, color: t.muted),
+                ),
+              ),
+              Switch(
+                value: _simulateDestination,
+                onChanged: (value) =>
+                    setState(() => _simulateDestination = value),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _body() => switch (_view) {
+    AdhkarPreviewView.screen => AdhkarScreen(
+      scrollController: _screenScroll,
+      onOpenCategory: _simulateDestination ? _previewOpen : null,
+      onViewAll: _simulateDestination
+          ? () => _note('محاكاة فتح «كل الأقسام»')
+          : null,
+    ),
+    AdhkarPreviewView.dayHero => _heroSample(
+      slot: AdhkarImageSlot.image01,
+      title: 'الهيرو بصورة النهار',
+      caption:
+          'تُعرض بين 05:00 و18:00 بتوقيت دمشق — والشعار والزخرفة '
+          'والآية لا يتغيّران.',
+    ),
+    AdhkarPreviewView.nightHero => _heroSample(
+      slot: AdhkarImageSlot.image08,
+      title: 'الهيرو بصورة الليل',
+      caption: 'تُعرض بين 18:00 و05:00 بتوقيت دمشق.',
+    ),
+  };
+
+  /// The real hero with one artwork named for **both** periods, so the chosen
+  /// picture is the one on screen whatever the clock says. Nothing in the
+  /// screen is changed to make this work: `daySlot` / `nightSlot` already
+  /// exist.
+  Widget _heroSample({
+    required AdhkarImageSlot slot,
+    required String title,
+    required String caption,
+  }) {
+    final t = KhatwaTokens.of(context);
+    return SingleChildScrollView(
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        KhatwaSpace.page,
+        16,
+        KhatwaSpace.page,
+        24,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            title,
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              color: t.ink,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(caption, style: KhatwaText.meta(t.muted)),
+          const SizedBox(height: 14),
+          AdhkarHeroCard(daySlot: slot, nightSlot: slot),
+        ],
+      ),
+    );
+  }
+}
