@@ -125,7 +125,7 @@ void main() {
     expect(labels, contains(l10n.settingsTitle));
   });
 
-  testWidgets('the megaphone wears the board\'s own count', (tester) async {
+  testWidgets("the megaphone wears the board's own count", (tester) async {
     await tester.pumpWidget(harness(suggestionCount: 4));
     await tester.pumpAndSettle();
 
