@@ -500,6 +500,12 @@ This is a logical schema, not final SQL code. Table and field names may change s
   the page the next wird starts from is `current_group_page + 1`. The group
   admin edits it through `update_group(p_start_page)`, which stores
   `p_start_page - 1` — never a second column, never a client-side guess.
+- `khatmah_start_page` (from 1 to 604): the page this khatmah **begins** at.
+  `current_group_page` says where it has reached; this says where it started,
+  and it is what keeps a member's pointer from being measured against pages the
+  khatmah never contained. `create_group(p_start_page)` sets it (default 1),
+  `update_group(p_start_page)` moves it with the front line, and
+  `restart_khatmah` returns it to 1 — a new khatmah always begins at page 1.
 - `admin_id`
 - `status`: `active` or `finished` or `deleted`
 - `created_at`
@@ -605,7 +611,7 @@ This is a logical schema, not final SQL code. Table and field names may change s
 ## 15. Back End Logic
 
 ### 15.1 Scheduled Jobs (Edge Functions + pg_cron)
-1. **Job at 6:00 AM:** Creates `daily_assignments` for all active members in all active groups, in one batch. For each member: `start_page` = `personal_page_pointer + 1`, and `end_page` = `start_page + pages_per_day - 1`. Then sends today's wird notification in one batch per group.
+1. **Job at 6:00 AM:** Creates `daily_assignments` for all active members in all active groups, in one batch. For each member: `start_page` = `greatest(personal_page_pointer + 1, khatmah_start_page)` (the floor can never fire on a healthy row — after a start-page edit no pointer sits below the khatmah), and `end_page` = `least(greatest(personal_page_pointer, current_group_page) + pages_per_day, 604)`. Then sends today's wird notification in one batch per group.
 2. **Job at 12:00 AM:** For each group: calculates who finished and who did not, updates personal and group streaks according to Section 8, calculates today's points and winner according to Section 10.4, and moves `current_group_page` to **the day's own `due_end_page`** (not by what bidders read — the group pointer is independent — and not by `pages_per_day`: if an admin changed the count mid-day, "pointer + today's pages" would skip every page in between), then sends result notifications.
 
 #### 15.1.1 Editing a group's wird settings
@@ -613,12 +619,19 @@ This is a logical schema, not final SQL code. Table and field names may change s
 The group admin's two fields are a real write, and they say when they land:
 
 - **`pages_per_day` and the start page** are saved by `update_group`; the start
-  page moves `current_group_page` to `start - 1`.
+  page moves `current_group_page` to `start - 1` **and** `khatmah_start_page` to
+  `start`, and it re-bases the members in the same transaction: a member parked
+  at the old beginning (a creator, a joiner, anyone who has not read past it)
+  is parked at the new one, and anyone who has read past it keeps their reading
+  but is never left behind a forward move. Without that, moving the start
+  backwards left every pointer above the new front line and the app called the
+  member «متقدم» for ever (owner's report, 2026-12-15).
 - **Today's unread range follows in the same transaction** when it is still
   open: every **pending** row of the current Damascus day is recomputed from the
   new pointer and count (the same range the 06:00 pass writes: backlog + the
-  day's due portion). A **completed, missed or frozen** row is the day's history
-  and is never rewritten.
+  day's due portion), and its `start_pointer` follows, so an undo restores the
+  repaired pointer and not the old one. A **completed, missed or frozen** row is
+  the day's history and is never rewritten.
 - `group_wird_effect(group)` reports which of the two happened
   (`applied_today`), and the app says it: «طُبِّق على ورد اليوم» or «سيُطبَّق من
   الغد». The screen never guesses it, because the answer is about every member's

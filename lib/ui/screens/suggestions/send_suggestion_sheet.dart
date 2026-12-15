@@ -21,14 +21,34 @@ import 'package:material_ui/material_ui.dart';
 /// without a reload.
 class SendSuggestionSheet extends ConsumerStatefulWidget {
   /// Creates the sheet's state.
-  const SendSuggestionSheet({super.key});
+  const SendSuggestionSheet({super.key, this.onSubmit});
+
+  /// The sheet's submit, when a test drives it without a backend. Production
+  /// leaves it null and the repository provider is used.
+  ///
+  /// A seam exists at all because overriding the provider in a widget test
+  /// trips `riverpod_lint`'s scoped-provider rule, and weakening the test would
+  /// be worse than one optional field.
+  final Future<Suggestion> Function({
+    required String title,
+    required String body,
+    required SuggestionCategory category,
+  })?
+  onSubmit;
 
   /// Opens the sheet and returns what was created, or null if it was closed.
-  static Future<Suggestion?> show(BuildContext context) =>
-      showKhatwaSheet<Suggestion>(
-        context,
-        builder: (_) => const SendSuggestionSheet(),
-      );
+  static Future<Suggestion?> show(
+    BuildContext context, {
+    Future<Suggestion> Function({
+      required String title,
+      required String body,
+      required SuggestionCategory category,
+    })?
+    onSubmit,
+  }) => showKhatwaSheet<Suggestion>(
+    context,
+    builder: (_) => SendSuggestionSheet(onSubmit: onSubmit),
+  );
 
   @override
   ConsumerState<SendSuggestionSheet> createState() =>
@@ -42,7 +62,9 @@ class _SendSuggestionSheetState extends ConsumerState<SendSuggestionSheet> {
   bool _sending = false;
   String? _error;
 
-  /// The title, trimmed, is what the server judges; the button follows it.
+  /// Whether the title already satisfies the server's own minimum (8
+  /// characters, trimmed). It drives the hint beside the button, **not** the
+  /// button itself: a tap that is refused must say why, never do nothing.
   bool get _ready => _title.text.trim().length >= 8;
 
   @override
@@ -53,20 +75,34 @@ class _SendSuggestionSheetState extends ConsumerState<SendSuggestionSheet> {
   }
 
   Future<void> _submit() async {
-    if (!_ready || _sending) return;
+    if (_sending) return;
     final l10n = AppLocalizations.of(context);
+    // The server's rule, stated before the request rather than answered by it:
+    // a button that silently does nothing reads as broken, and that is exactly
+    // how it was reported.
+    if (_title.text.trim().length < 8) {
+      setState(() => _error = l10n.suggestionsErrorTitleShort);
+      return;
+    }
     setState(() {
       _sending = true;
       _error = null;
     });
+    final submit = widget.onSubmit;
     try {
-      final created = await ref
-          .read(suggestionsRepositoryProvider)
-          .create(
-            title: _title.text.trim(),
-            body: _body.text.trim(),
-            category: _category,
-          );
+      final created = submit != null
+          ? await submit(
+              title: _title.text.trim(),
+              body: _body.text.trim(),
+              category: _category,
+            )
+          : await ref
+                .read(suggestionsRepositoryProvider)
+                .create(
+                  title: _title.text.trim(),
+                  body: _body.text.trim(),
+                  category: _category,
+                );
       if (!mounted) return;
       Navigator.of(context).pop(created);
     } on Object catch (error) {
@@ -85,7 +121,9 @@ class _SendSuggestionSheetState extends ConsumerState<SendSuggestionSheet> {
     final l10n = AppLocalizations.of(context);
     final isDark = t.isDark;
     final onGreen = isDark ? const Color(0xFF07332B) : Colors.white;
-    final enabled = _ready && !_sending;
+    // The button answers every tap: it is dead only while its own request is
+    // in flight, which is the one state where a second post would be a bug.
+    final enabled = !_sending;
     return PopScope(
       // The server has not answered yet: neither the barrier nor the back
       // button may close the sheet under the request.

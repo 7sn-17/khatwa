@@ -1096,6 +1096,22 @@ ship, and CI is expected to refuse it.
   backlog + today in one range, ahead (after a bid) → their own next pages. Bids
   move the bidder's pointer only, never anyone else's portion; owed pages earn no
   points (`pages_read` still records them).
+- **A khatmah has a start page, and the pointer is measured against it.**
+  `groups.khatmah_start_page` is where the khatmah *begins*;
+  `current_group_page` is where it has *reached*. Every path that seeds a
+  pointer parks it one page before the start — `create_group` (whose
+  `p_start_page` is a defaulted fourth argument, so `create_group(name, pages)`
+  and `(name, pages, type)` still resolve) and `join_group_core` alike — because
+  a pointer of `0` in a group that begins at 22 re-offered pages 1–21 as a
+  backlog and produced the reported **1→26** instead of 22→26. Moving the start
+  page re-bases in the same transaction: a member parked at the old beginning
+  moves to the new one, a member who has read past it keeps their reading, and
+  nobody is left behind a forward move; pending rows and their `start_pointer`
+  follow, settled ones never do. `restart_khatmah` returns the start to page 1.
+  `repair_khatmah_start_pointers()` is the one-time, idempotent version of the
+  same rule for rows seeded before the column existed, and it only ever lifts a
+  pointer below the khatmah or parks one with no completed wird, bid or reset
+  behind it. Prove any change here with `supabase/tests/batch_13_*`.
 
 ## Logic that is load-bearing (do not "simplify" away)
 - **A group has one owner and any number of admins.** `group_members.role` is
