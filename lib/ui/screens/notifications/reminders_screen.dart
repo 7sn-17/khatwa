@@ -65,6 +65,19 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
   /// promised (e.g. the battery settings could not be opened).
   String? _error;
 
+  /// The five-second timer behind «تجربة الإشعار».
+  Timer? _testTimer;
+
+  /// Whether the test is waiting to fire, and the one line it leaves after.
+  bool _testPending = false;
+  bool _testSent = false;
+
+  @override
+  void dispose() {
+    _testTimer?.cancel();
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -118,6 +131,68 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
     if (!mounted) return;
     setState(() {});
     await _reschedule(groupId);
+  }
+
+  /// Writes one slot's own switch — the day-end warning has its own — then
+  /// reschedules that group only.
+  Future<void> _setSlotEnabled(
+    String groupId,
+    ReminderSlot slot,
+    bool enabled,
+  ) async {
+    await ref
+        .read(reminderPrefsStoreProvider)
+        .setSlotEnabled(groupId, slot, enabled);
+    if (!mounted) return;
+    setState(() {});
+    await _reschedule(groupId);
+  }
+
+  /// Opens the system's own notification settings for this app.
+  ///
+  /// The honest road once notifications are off: Android will not raise the
+  /// POST_NOTIFICATIONS prompt twice, so the only screen that can turn them
+  /// back on is the one the system owns.
+  Future<void> _openNotificationSettings() async {
+    setState(() {
+      _error = null;
+      _testSent = false;
+    });
+    final intent = AndroidIntent(
+      action: 'android.settings.APP_NOTIFICATION_SETTINGS',
+      arguments: <String, Object>{
+        'android.provider.extra.APP_PACKAGE': AppConstants.packageName,
+      },
+    );
+    try {
+      await intent.launch();
+    } on Object {
+      if (!mounted) return;
+      setState(() => _error = l10n.remindersNotifOpenFailed);
+    }
+  }
+
+  /// Posts the test notification after **five seconds**.
+  ///
+  /// The delay is the point: it gives the member time to lock the screen, so
+  /// the test arrives the way a real reminder does — as a heads-up on the
+  /// channel the reminders use, not a toast while they watch the button.
+  Future<void> _runTest() async {
+    final service = ref.read(reminderServiceProvider);
+    _testTimer?.cancel();
+    setState(() {
+      _testPending = true;
+      _testSent = false;
+      _error = null;
+    });
+    _testTimer = Timer(const Duration(seconds: 5), () async {
+      await service.showTest();
+      if (!mounted) return;
+      setState(() {
+        _testPending = false;
+        _testSent = true;
+      });
+    });
   }
 
   /// Opens the time wheel for one slot, writes the picked time locally and
@@ -316,9 +391,25 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
             SettingRow(
               icon: _slotIcon(slot),
               title: _slotLabel(l10n, slot),
-              value: clockLabel(store.time(selectedId, slot), l10n),
+              // The day-end warning says what makes it different: it is the one
+              // reminder that is skipped when the day is already done.
+              subtitle: slot == ReminderSlot.evening
+                  ? l10n.remindersDayEndHint
+                  : null,
               showChevron: true,
               onTap: () => unawaited(_pickTime(selectedId, slot)),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  ValuePill(clockLabel(store.time(selectedId, slot), l10n)),
+                  SizedBox(width: 4.w),
+                  Switch(
+                    value: store.isSlotEnabled(selectedId, slot),
+                    onChanged: (value) =>
+                        unawaited(_setSlotEnabled(selectedId, slot, value)),
+                  ),
+                ],
+              ),
             ),
         ],
       ),
@@ -331,13 +422,9 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
       ),
       if (_clamped) _QuietNote(icon: Lu.info, text: l10n.remindersClampedNote),
       if (error != null) _ErrorLine(text: error),
-      if (_exactAllowed == false)
-        _NoteCard(
-          icon: Lu.timer,
-          title: l10n.remindersExactWarning,
-          actionLabel: l10n.remindersExactAllow,
-          onAction: () => unawaited(_allowExact()),
-        ),
+      // The two permissions that decide whether a reminder can arrive, each
+      // reporting the OS's own answer rather than an assumption.
+      _statusCard(l10n),
       if (!_batteryDismissed)
         _NoteCard(
           icon: Lu.clock,
@@ -350,14 +437,94 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
           onTap: () => unawaited(_openBatterySettings()),
           onDismiss: () => unawaited(_dismissBattery()),
         ),
-      if (_permissionGranted == false)
-        _QuietNote(icon: Lu.bell, text: l10n.remindersPermissionWarning),
+      _testCard(l10n, t),
+      Padding(
+        padding: EdgeInsetsDirectional.only(top: 10.h, start: 4.w, end: 4.w),
+        child: Text(l10n.remindersWhyNote, style: KhatwaText.meta(t.muted)),
+      ),
       // Nothing here fires while the master switch on the previous screen is
       // off, so the screen says so rather than offering controls that quietly
       // do nothing.
       if (!ref.watch(reminderMasterProvider))
         _QuietNote(icon: Lu.bell, text: l10n.remindersMasterOffNote),
     ];
+  }
+
+  /// The two permissions that decide whether a reminder can arrive, written as
+  /// the OS answers them.
+  ///
+  /// Each row carries the system's own answer and, when it is not allowed, the
+  /// one action that can change it: the app's notification settings for
+  /// «الإشعارات», the exact-alarm screen for «المنبهات الدقيقة». A null answer
+  /// reads «—» — the state is still being read, and a guess is not worth
+  /// printing.
+  Widget _statusCard(AppLocalizations l10n) {
+    final granted = _permissionGranted;
+    final exact = _exactAllowed;
+    return Padding(
+      padding: EdgeInsetsDirectional.only(top: 12.h),
+      child: RowsCard(
+        children: <Widget>[
+          SettingRow(
+            icon: Lu.bell,
+            title: l10n.remindersStatusNotifications,
+            value: _statusText(l10n, granted),
+            danger: granted == false,
+            showChevron: granted == false,
+            onTap: granted == false
+                ? () => unawaited(_openNotificationSettings())
+                : null,
+          ),
+          SettingRow(
+            icon: Lu.timer,
+            title: l10n.remindersStatusExact,
+            value: _statusText(l10n, exact),
+            danger: exact == false,
+            showChevron: exact == false,
+            onTap: exact == false ? () => unawaited(_allowExact()) : null,
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// The OS's own answer in one word, or «—» while it is still being read.
+  String _statusText(AppLocalizations l10n, bool? allowed) {
+    if (allowed == null) return '—';
+    return allowed ? l10n.remindersStatusAllowed : l10n.remindersStatusDenied;
+  }
+
+  /// «تجربة الإشعار» — the one control that proves the channel, the permission
+  /// and the sound together, five seconds after it is asked for.
+  Widget _testCard(AppLocalizations l10n, KhatwaTokens t) {
+    final pending = _testPending;
+    return Padding(
+      padding: EdgeInsetsDirectional.only(top: 12.h),
+      child: KhatwaCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Text(l10n.remindersTestTitle, style: KhatwaText.rowTitle(t.ink)),
+            SizedBox(height: 2.h),
+            Text(l10n.remindersTestHint, style: KhatwaText.rowSub(t.muted)),
+            SizedBox(height: 10.h),
+            KhatwaButton(
+              label: pending
+                  ? l10n.remindersTestPending
+                  : l10n.remindersTestAction,
+              kind: KhatwaButtonKind.soft,
+              height: 44,
+              busy: pending,
+              onPressed: pending ? null : () => unawaited(_runTest()),
+            ),
+            if (_testSent) ...<Widget>[
+              SizedBox(height: 8.h),
+              Text(l10n.remindersTestSent, style: KhatwaText.meta(t.muted)),
+            ],
+          ],
+        ),
+      ),
+    );
   }
 }
 
