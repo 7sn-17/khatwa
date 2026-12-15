@@ -33,27 +33,41 @@ import 'package:material_ui/material_ui.dart';
 /// the group's day (its settled «شجّعته» state, its nudge count). The sheet
 /// decides **whether** to offer them, from the server's own capabilities; the
 /// screen that owns the day decides what they do.
+///
+/// **Picking a shared group re-scopes the sheet.** The chips name the groups
+/// the caller and the member both belong to; tapping one closes this sheet and
+/// opens it again for that group, so its own role, streak, week, capabilities
+/// and sanction history are read for that group alone. It is a loop rather than
+/// a push, so the route stack never grows however many groups are picked.
 Future<void> showMemberProfileSheet(
   BuildContext context, {
   required String userId,
   String? groupId,
   Future<void> Function(String groupId)? onEncourage,
   Future<void> Function(String groupId)? onReport,
-  void Function(String groupId)? onSelectGroup,
-}) => showKhatwaModalBottomSheet<void>(
-  context: context,
-  isScrollControlled: true,
-  shape: const RoundedRectangleBorder(
-    borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-  ),
-  builder: (_) => MemberProfileSheet(
-    userId: userId,
-    groupId: groupId,
-    onEncourage: onEncourage,
-    onReport: onReport,
-    onSelectGroup: onSelectGroup,
-  ),
-);
+}) async {
+  var current = groupId;
+  while (true) {
+    final picked = await showKhatwaModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      ),
+      builder: (sheetContext) => MemberProfileSheet(
+        userId: userId,
+        groupId: current,
+        onEncourage: onEncourage,
+        onReport: onReport,
+        // The sheet closes itself with the chosen group; the loop re-opens it
+        // there, so nothing is stacked on the sheet that closes.
+        onSelectGroup: (id) => Navigator.of(sheetContext).pop(id),
+      ),
+    );
+    if (picked == null || !context.mounted) return;
+    current = picked;
+  }
+}
 
 /// The unified member sheet.
 class MemberProfileSheet extends ConsumerWidget {
