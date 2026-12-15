@@ -29,6 +29,7 @@ import 'package:khatwa/ui/screens/app_admin/admin_dashboard_screen.dart';
 import 'package:khatwa/ui/screens/notifications/notification_prefs_card.dart';
 import 'package:khatwa/ui/screens/statistics/statistics_screen.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
+import 'package:khatwa/ui/widgets/design/khatwa_celebration.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_load_gate.dart';
 import 'package:khatwa/ui/widgets/display_fix_row.dart';
 import 'package:khatwa/ui/widgets/image_cropper.dart';
@@ -629,8 +630,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     }
     if (!mounted) return;
     setState(() => _signingOut = false);
-    KhatwaSuccessFx.show(
+    KhatwaCelebration.show(
       context,
+      confetti: false,
       icon: LucideIcons.logOut,
       title: l10n.signedOutTitle,
       detail: l10n.signOutMessage,

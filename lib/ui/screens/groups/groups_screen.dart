@@ -14,6 +14,7 @@ import 'package:khatwa/ui/models/ui_models.dart';
 import 'package:khatwa/ui/screens/create_group/create_group_screen.dart';
 import 'package:khatwa/ui/screens/group/group_screen.dart';
 import 'package:khatwa/ui/widgets/code_input.dart';
+import 'package:khatwa/ui/widgets/design/khatwa_celebration.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_load_gate.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_skeleton.dart';
 import 'package:khatwa/ui/widgets/khatwa_search_field.dart';
@@ -138,8 +139,9 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
       if (!mounted) return;
       await ref.read(selectedGroupIdProvider.notifier).select(joined.id);
       if (!mounted) return;
-      KhatwaSuccessFx.show(
+      KhatwaCelebration.show(
         context,
+        confetti: false,
         icon: LucideIcons.users,
         title: l10n.joinedGroup,
         detail: l10n.logJoinedGroupDetail(joined.name),
@@ -1161,8 +1163,9 @@ class _JoinByCodeSheetState extends ConsumerState<_JoinByCodeSheet> {
       if (result.groupId != null) {
         await ref.read(selectedGroupIdProvider.notifier).select(result.groupId);
         if (!mounted) return;
-        KhatwaSuccessFx.show(
+        KhatwaCelebration.show(
           context,
+          confetti: false,
           icon: LucideIcons.users,
           title: l10n.joinedGroup,
           detail: l10n.logJoinedByCodeDetail(result.name ?? code, code),

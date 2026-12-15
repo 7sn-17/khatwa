@@ -17,6 +17,7 @@ import 'package:khatwa/ui/models/group_look.dart';
 import 'package:khatwa/ui/models/ui_mappers.dart';
 import 'package:khatwa/ui/models/ui_models.dart';
 import 'package:khatwa/ui/screens/reports/reports_penalties_screen.dart';
+import 'package:khatwa/ui/widgets/design/khatwa_celebration.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_group_avatar.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
 import 'package:khatwa/ui/widgets/hero_arc.dart';
@@ -63,8 +64,6 @@ class _JoinRequest {
 /// the app admin's dashboard shows too, so a report is decided in exactly one
 /// place. The inline report widgets, handlers and model that used to live here
 /// are gone rather than kept beside the new screen.
-enum _FxTone { ok, gold, danger }
-
 /// What a group admin may set themselves: the server refuses anything above
 /// [kSelfServeMemberCap], which is what the request path is for.
 const int kMinMembers = 2;
@@ -326,7 +325,7 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
       icon: LucideIcons.send,
       title: l10n.adminLimitRequestSent,
       sub: l10n.adminLimitRequestSentSub,
-      tone: _FxTone.ok,
+      tone: FxTone.success,
     );
   }
 
@@ -433,7 +432,7 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
                 ? l10n.adminWirdAppliedToday
                 : l10n.adminWirdFromTomorrow)
           : l10n.adminSubSfhatYwmya(name, _pages, privacyLabel),
-      tone: _FxTone.ok,
+      tone: FxTone.success,
       onDone: () {
         if (mounted) Navigator.of(context).maybePop();
       },
@@ -716,7 +715,7 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
       icon: LucideIcons.shield,
       title: l10n.adminWarnSent,
       sub: l10n.adminWarnSentSub,
-      tone: _FxTone.gold,
+      tone: FxTone.gold,
     );
   }
 
@@ -774,7 +773,7 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
       icon: LucideIcons.send,
       title: l10n.adminAnnounceSent,
       sub: l10n.adminAnnounceSentSub,
-      tone: _FxTone.ok,
+      tone: FxTone.success,
     );
   }
 
@@ -841,7 +840,7 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
       icon: LucideIcons.trash2,
       title: l10n.adminTitleAzylAladw,
       sub: l10n.adminSubLmYadFy(member.name, groupName),
-      tone: _FxTone.danger,
+      tone: FxTone.danger,
     );
   }
 
@@ -1075,7 +1074,7 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
       icon: LucideIcons.trash2,
       title: l10n.adminTitleHdhftAlmjmwaa,
       sub: l10n.adminSubWslAshaarLaadaBalhdhf(groupName, _memberCount),
-      tone: _FxTone.danger,
+      tone: FxTone.danger,
       onDone: () {
         if (mounted) Navigator.of(context).maybePop();
       },
@@ -1125,7 +1124,7 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
       icon: LucideIcons.logOut,
       title: l10n.leftGroupTitle,
       sub: l10n.leftGroupSub(groupName),
-      tone: _FxTone.danger,
+      tone: FxTone.danger,
       onDone: () {
         if (mounted) Navigator.of(context).maybePop();
       },
@@ -1199,30 +1198,23 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
     required IconData icon,
     required String title,
     required String sub,
-    required _FxTone tone,
+    required FxTone tone,
     VoidCallback? onDone,
   }) {
-    final overlay = Overlay.of(context);
-    late OverlayEntry entry;
-    var done = false;
-    void finish() {
-      if (done) return;
-      done = true;
-      if (entry.mounted) entry.remove();
-      onDone?.call();
-    }
-
-    entry = OverlayEntry(
-      builder: (context) => _FxOverlay(
-        icon: icon,
-        title: title,
-        sub: sub,
-        tone: tone,
-        onDismiss: finish,
-      ),
+    // The one shared card (`KhatwaCelebration`), which holds no per-frame
+    // layer: a saved setting or a deleted group is a confirmation, not a
+    // celebration, so it plays without confetti — as it always did.
+    KhatwaCelebration.show(
+      context,
+      icon: icon,
+      title: title,
+      detail: sub,
+      tone: tone,
+      confetti: false,
     );
-    overlay.insert(entry);
-    Future<void>.delayed(const Duration(milliseconds: 1750), finish);
+    if (onDone != null) {
+      Future<void>.delayed(const Duration(milliseconds: 1750), onDone);
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -4417,314 +4409,6 @@ class _ConfirmDialog extends StatelessWidget {
         ),
       ),
     );
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Success / action overlay (HTML `showFx` + `.fx`).
-// ---------------------------------------------------------------------------
-
-class _FxOverlay extends StatelessWidget {
-  const _FxOverlay({
-    required this.icon,
-    required this.title,
-    required this.sub,
-    required this.tone,
-    required this.onDismiss,
-  });
-
-  final IconData icon;
-  final String title;
-  final String sub;
-  final _FxTone tone;
-  final VoidCallback onDismiss;
-
-  Color _toneColor(bool isDark) {
-    switch (tone) {
-      case _FxTone.ok:
-        return KhatwaColors.success;
-      case _FxTone.gold:
-        return KhatwaColors.gold;
-      case _FxTone.danger:
-        // HTML dark danger icon: #E08A82 — plain danger (#C4443B)
-        // on the dark card is ~3.3:1, too dim for the FX icon.
-        return isDark ? const Color(0xFFE08A82) : KhatwaColors.danger;
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final card = isDark ? KhatwaColors.darkCard : KhatwaColors.lightCard;
-    final ink = isDark ? KhatwaColors.darkInk : KhatwaColors.lightInk;
-    final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
-    final double width = math.min(300, MediaQuery.of(context).size.width - 48);
-    // Material ancestor: without it the texts fall back to Flutter's
-    // default text style, which renders with a yellow underline.
-    return Material(
-      type: MaterialType.transparency,
-      child: GestureDetector(
-        onTap: onDismiss,
-        behavior: HitTestBehavior.opaque,
-        child: Stack(
-          children: <Widget>[
-            Positioned.fill(
-              child: TweenAnimationBuilder<double>(
-                tween: Tween<double>(begin: 0, end: 1),
-                duration: const Duration(milliseconds: 250),
-                builder: (context, fade, child) {
-                  return Opacity(opacity: fade, child: child);
-                },
-                child: const ColoredBox(color: Color(0x8C05140F)),
-              ),
-            ),
-            Center(
-              child: _FxCard(
-                width: width,
-                icon: icon,
-                title: title,
-                sub: sub,
-                toneColor: _toneColor(isDark),
-                cardColor: card,
-                inkColor: ink,
-                mutedColor: muted,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _FxCard extends StatefulWidget {
-  const _FxCard({
-    required this.width,
-    required this.icon,
-    required this.title,
-    required this.sub,
-    required this.toneColor,
-    required this.cardColor,
-    required this.inkColor,
-    required this.mutedColor,
-  });
-
-  final double width;
-  final IconData icon;
-  final String title;
-  final String sub;
-  final Color toneColor;
-  final Color cardColor;
-  final Color inkColor;
-  final Color mutedColor;
-
-  @override
-  State<_FxCard> createState() => _FxCardState();
-}
-
-class _FxCardState extends State<_FxCard> with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 800),
-  );
-  late final Animation<double> _cardScale = Tween<double>(begin: 0.85, end: 1)
-      .animate(
-        CurvedAnimation(
-          parent: _controller,
-          // HTML .fx-card transition: .4s — the first half of the
-          // 800ms controller (the ring needs 650ms, the icon 550ms).
-          curve: const Interval(0, 0.5, curve: Cubic(0.34, 1.4, 0.64, 1)),
-        ),
-      );
-  late final Animation<double> _cardRise = Tween<double>(begin: 18, end: 0)
-      .animate(
-        CurvedAnimation(
-          parent: _controller,
-          curve: const Interval(0, 0.5, curve: Cubic(0.34, 1.4, 0.64, 1)),
-        ),
-      );
-  late final Animation<double> _ring = Tween<double>(begin: 0, end: 1).animate(
-    CurvedAnimation(
-      parent: _controller,
-      curve: const Interval(0, 0.81, curve: Cubic(0.16, 1, 0.3, 1)),
-    ),
-  );
-  late final Animation<double> _iconScale =
-      TweenSequence<double>(<TweenSequenceItem<double>>[
-        TweenSequenceItem<double>(
-          tween: Tween<double>(begin: 0.3, end: 1.18),
-          weight: 60,
-        ),
-        TweenSequenceItem<double>(
-          tween: Tween<double>(begin: 1.18, end: 1),
-          weight: 40,
-        ),
-      ]).animate(
-        CurvedAnimation(
-          parent: _controller,
-          curve: const Interval(0.31, 1, curve: Cubic(0.34, 1.56, 0.64, 1)),
-        ),
-      );
-  late final Animation<double> _iconRotate =
-      TweenSequence<double>(<TweenSequenceItem<double>>[
-        TweenSequenceItem<double>(
-          tween: Tween<double>(begin: -14, end: 4),
-          weight: 60,
-        ),
-        TweenSequenceItem<double>(
-          tween: Tween<double>(begin: 4, end: 0),
-          weight: 40,
-        ),
-      ]).animate(
-        CurvedAnimation(
-          parent: _controller,
-          curve: const Interval(0.31, 1, curve: Cubic(0.34, 1.56, 0.64, 1)),
-        ),
-      );
-
-  @override
-  void initState() {
-    super.initState();
-    _controller.forward();
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final track = isDark ? KhatwaColors.darkSoft : KhatwaColors.lightSoft;
-    return AnimatedBuilder(
-      animation: _controller,
-      builder: (context, child) {
-        // HTML .fx-card: scale .85→1 + rise 18px→0, .4s spring.
-        // No opacity on the card itself — the backdrop fades.
-        return Transform.translate(
-          offset: Offset(0, _cardRise.value),
-          child: Transform.scale(scale: _cardScale.value, child: child),
-        );
-      },
-      child: Container(
-        width: widget.width,
-        padding: const EdgeInsets.fromLTRB(26, 30, 26, 24),
-        decoration: BoxDecoration(
-          color: widget.cardColor,
-          borderRadius: BorderRadius.circular(28),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            SizedBox(
-              width: 96,
-              height: 96,
-              child: Stack(
-                alignment: Alignment.center,
-                children: <Widget>[
-                  AnimatedBuilder(
-                    animation: _ring,
-                    builder: (context, child) {
-                      return CustomPaint(
-                        size: const Size(96, 96),
-                        painter: _RingPainter(
-                          progress: _ring.value,
-                          trackColor: track,
-                          progressColor: widget.toneColor,
-                        ),
-                      );
-                    },
-                  ),
-                  AnimatedBuilder(
-                    animation: _controller,
-                    builder: (context, child) {
-                      return Transform.rotate(
-                        angle: _iconRotate.value * math.pi / 180,
-                        child: Transform.scale(
-                          scale: _iconScale.value,
-                          child: child,
-                        ),
-                      );
-                    },
-                    child: Icon(widget.icon, size: 44, color: widget.toneColor),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 14),
-            Text(
-              widget.title,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 19,
-                fontWeight: FontWeight.w800,
-                color: widget.inkColor,
-                fontFamily: AppTheme.fontFamily,
-              ),
-            ),
-            const SizedBox(height: 5),
-            Text(
-              widget.sub,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 13.5,
-                height: 1.8,
-                color: widget.mutedColor,
-                fontFamily: AppTheme.fontFamily,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// The drawn ring (HTML `.ring-prog`, r=42, circumference 264):
-/// soft track + tone arc drawn from the top, .65s.
-class _RingPainter extends CustomPainter {
-  const _RingPainter({
-    required this.progress,
-    required this.trackColor,
-    required this.progressColor,
-  });
-
-  final double progress;
-  final Color trackColor;
-  final Color progressColor;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    const double radius = 42;
-    final trackPaint = Paint()
-      ..color = trackColor
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 6;
-    canvas.drawCircle(center, radius, trackPaint);
-    if (progress <= 0) return;
-    final progressPaint = Paint()
-      ..color = progressColor
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 6
-      ..strokeCap = StrokeCap.round;
-    canvas.drawArc(
-      Rect.fromCircle(center: center, radius: radius),
-      -math.pi / 2,
-      2 * math.pi * progress,
-      false,
-      progressPaint,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) {
-    if (oldDelegate is! _RingPainter) return true;
-    return oldDelegate.progress != progress ||
-        oldDelegate.trackColor != trackColor ||
-        oldDelegate.progressColor != progressColor;
   }
 }
 
