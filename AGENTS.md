@@ -18,6 +18,11 @@ which question"), and the traps this project has already paid for. It is
 documentation like any other: when the repo changes shape, update it in the same
 change.
 
+**The post-audit work lives in `docs/tasks/POST_AUDIT_ROADMAP.md`.** It is the
+dedicated execution tracker for the improvements agreed after the 2026-12 audit;
+`tasks.md` holds the historical, pre-audit build sequence and is not the tracker
+for new work. The roadmap is a plan, never authorization to execute it.
+
 **`tasks.md` is a plan, not a contract.** It was written before much of the work
 existed, so parts of it are stale, already superseded, or simply not what a
 professional app needs. Work the way a good engineer would for a product owner:
@@ -35,8 +40,9 @@ same change — never leave them stale. A change is not finished until the code 
 the docs that describe it agree:
 
 - requirements/behaviour changed → `PRD.md` and the phase note in `tasks.md`;
-- a task finished → mark it `[x]` in `tasks.md` (and add/adjust the phase's
-  status note);
+- a task finished → mark it `[x]` in `tasks.md` (historical tasks) or in
+  `docs/tasks/POST_AUDIT_ROADMAP.md` (post-audit tasks) (and add/adjust the
+  phase's status note);
 - schema, RPC, or scheduled job changed → the migration file **and**
   `supabase/README.md`;
 - setup, CI, secrets, or signing changed → `README.md`, `docs/SETUP.md`,
@@ -73,7 +79,8 @@ does.
 
 ## Environment reality (important)
 This checkout lives on **Termux (Android arm64)** and has **no Flutter SDK and no
-Android SDK** — only Dart 3.14, Java 17, git, gh, node, firebase CLI. So:
+Android SDK** — only Dart 3.14, git, gh and node (Java and the Android SDK
+are **not** present here). So:
 - You **cannot** run `flutter pub get` / `analyze` / `test` / `run` here.
 - `dart format lib test` **does** work and is what CI checks.
 - `android/` is **generated, not committed**; `./tool/bootstrap.sh` (on a machine
@@ -133,6 +140,12 @@ The prohibited operations on `main`: direct development, committing or pushing
 development changes, unapproved merges, force-pushing, resetting to another
 commit. Do not change GitHub protection settings without explicit approval.
 
+**Roadmap-branch exception.** `development/post-audit-roadmap` (and the
+`docs/post-audit-reconciliation` branch) is the one long-lived documentation and
+governance branch. It holds planning documents only, is never used as an
+implementation base, and every implementation branch still starts from the latest
+verified `origin/main`.
+
 ### Validation policy (permanent — owner, 2026-12-14)
 Before requesting review, every task must:
 - run the relevant tests (`flutter test`, and the affected
@@ -157,6 +170,12 @@ After each approved implementation task:
 - never duplicate existing documentation;
 - preserve historical decisions, and explain a change when one is made.
 
+### Database change approval (permanent — owner, 2026-12-15)
+- **Any change to the live Supabase database needs explicit owner approval.**
+  Never run a migration, a destructive statement, or any write against the
+  production project without it; verify on a scratch/branch database first, and
+  prefer a reviewed migration file over ad-hoc SQL.
+
 ## Commands (run where Flutter exists; same as CI)
 ```
 ./tool/bootstrap.sh                 # android/, brand assets, mushaf fonts, .env, pub get
@@ -168,6 +187,14 @@ flutter test                        # tests
 Generated `*.g.dart` / `*.freezed.dart` are gitignored — rerun `build_runner`
 after changing models or `@riverpod` providers. CI =
 `.github/workflows/ci.yml` (format → pub get → build_runner → analyze → test).
+
+### Dependency governance (permanent — owner, 2026-12-15)
+- Adding, removing or upgrading a dependency, or editing `pubspec.lock`, needs a
+  stated reason and a green Lockfile run.
+- Anything that changes the lockfile, build size, runtime behaviour, or OTA
+  patchability needs **owner approval**; security updates are triaged promptly.
+- `flutter_patcher` stays pinned exactly; never bump it without re-verifying a
+  patchable host (Strict Golden Rules).
 
 ## Releases & in-app updates
 - Bump `version: X.Y.Z+N` in `pubspec.yaml` before every release (`N` must
@@ -193,13 +220,16 @@ after changing models or `@riverpod` providers. CI =
   never reword it, never drop it, never replace it with a call to action. A
   **patch** card stays short (no lead line, no closing): it is a card shown after
   a restart, not a release page.
+- **The owner approves the «ما الجديد» text before publication.** No GitHub
+  Release is published and no patch is shipped until the owner has approved
+  `release_notes/ar.txt` (or `release_notes/patch_ar.txt` for a patch).
 - `.github/workflows/ci.yml` has three jobs: `verify` (format → pub get →
   build_runner → analyze → test), `detect` (skip a `main` push whose
   `versionCode` is already released — it is a hotfix; also step aside when a
   `vX.Y.Z` tag is pushed alongside), and `release`, which starts **only if
   `verify` passes and `detect` agrees**, builds and signs **both APKs** — the
-  arm64 `Khatwa.apk` as a **patchable OTA host** (`flutter_patcher`, with a
-  plain-APK fallback) and the 32-bit `Khatwa-armeabi-v7a.apk` as a plain build —
+  arm64 `Khatwa.apk` as a **patchable OTA host** (`flutter_patcher`) and the
+  32-bit `Khatwa-armeabi-v7a.apk` as a plain build —
   writes `update.json` (with `apkUrls` for both), and publishes a GitHub Release.
   Trigger a release with a `vX.Y.Z` tag, a version bump on `main`, or
   `gh workflow run ci.yml`. Needs the `ENV_FILE`, `GOOGLE_SERVICES_JSON`,
@@ -1058,6 +1088,25 @@ ship, and CI is expected to refuse it.
 - Completions carry an `idempotency_key`; offline syncs use real client time but
   server midnight still decides the day.
 - Admin leaves without a successor → **oldest member becomes admin**.
+
+## No-Action Register (already built — do not rebuild)
+These systems are complete and must be extended, not replaced. A change may touch
+one only through a roadmap task that names a verified defect.
+
+- Backend schema, RLS policies, and RPCs (extend via migration only).
+- Notification kind→switch mapping (`notification_pref_kind`) and
+  `notify_after_insert`.
+- Points economy (`recompute_day_points`, `points_ledger`).
+- OTA patch pipeline, the golden-rule drill, and `tool/check_ota_gate.sh`.
+- Dual-ABI release and mirror tiers.
+- Device-local reminders (`ReminderService`).
+- The single Mushaf reader and the account reading position.
+- The single `SupabaseClient`.
+- Shared UI engine: `KhatwaLoadGate`, `KhatwaSkeleton`, `KhatwaEmptyState`,
+  `KhatwaDialogCard`, `KhatwaAvatar`/`KhatwaImage`, `KhatwaGroupAvatar`.
+- `CodeTextInputFormatter` and the server-side code normalisation.
+- Free-tier caching/bounding policy.
+- `tool/preflight.sh` and `tool/check_ota_gate.sh`.
 
 ## Scope boundaries
 - PRD is **back end only**; screen/UX design is a later phase owned by the
