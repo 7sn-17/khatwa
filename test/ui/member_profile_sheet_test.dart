@@ -43,25 +43,21 @@ void main() {
     'shared_groups': shared,
   });
 
-  Widget app(Widget child, {required List<Override> overrides}) =>
-      ProviderScope(
-        overrides: overrides,
-        child: ScreenUtilInit(
-          designSize: const Size(392.73, 800.73),
-          splitScreenMode: true,
-          builder: (context, _) => MaterialApp(
-            theme: AppTheme.light,
-            locale: const Locale('ar'),
-            supportedLocales: AppLocalizations.supportedLocales,
-            localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
-              AppLocalizations.delegate,
-              GlobalWidgetsLocalizations.delegate,
-              GlobalCupertinoLocalizations.delegate,
-            ],
-            home: Scaffold(body: child),
-          ),
-        ),
-      );
+  Widget app(Widget child) => ScreenUtilInit(
+    designSize: const Size(392.73, 800.73),
+    splitScreenMode: true,
+    builder: (context, _) => MaterialApp(
+      theme: AppTheme.light,
+      locale: const Locale('ar'),
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+        AppLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      home: Scaffold(body: child),
+    ),
+  );
 
   const key = (userId: 'u1', groupId: 'g1');
 
@@ -75,15 +71,17 @@ void main() {
     );
 
     await tester.pumpWidget(
-      app(
-        MemberProfileSheet(
-          userId: 'u1',
-          groupId: 'g1',
-          onSelectGroup: (id) => picked = id,
-        ),
-        overrides: <Override>[
+      ProviderScope(
+        overrides: [
           memberProfileProvider(key).overrideWith((ref) async => data),
         ],
+        child: app(
+          MemberProfileSheet(
+            userId: 'u1',
+            groupId: 'g1',
+            onSelectGroup: (id) => picked = id,
+          ),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -105,11 +103,11 @@ void main() {
     );
 
     await tester.pumpWidget(
-      app(
-        const MemberProfileSheet(userId: 'u1', groupId: 'g1'),
-        overrides: <Override>[
+      ProviderScope(
+        overrides: [
           memberProfileProvider(key).overrideWith((ref) async => data),
         ],
+        child: app(const MemberProfileSheet(userId: 'u1', groupId: 'g1')),
       ),
     );
     await tester.pumpAndSettle();
@@ -130,15 +128,8 @@ void main() {
     final fromG2 = summary();
 
     await tester.pumpWidget(
-      app(
-        Builder(
-          builder: (context) => TextButton(
-            onPressed: () =>
-                showMemberProfileSheet(context, userId: 'u1', groupId: 'g1'),
-            child: const Text('افتح'),
-          ),
-        ),
-        overrides: <Override>[
+      ProviderScope(
+        overrides: [
           memberProfileProvider(key).overrideWith((ref) async {
             reads.add('g1');
             return fromG1;
@@ -149,6 +140,15 @@ void main() {
                 return fromG2;
               }),
         ],
+        child: app(
+          Builder(
+            builder: (context) => TextButton(
+              onPressed: () =>
+                  showMemberProfileSheet(context, userId: 'u1', groupId: 'g1'),
+              child: const Text('افتح'),
+            ),
+          ),
+        ),
       ),
     );
 
@@ -167,11 +167,11 @@ void main() {
 
   testWidgets('a member of only one group sees no selector', (tester) async {
     await tester.pumpWidget(
-      app(
-        const MemberProfileSheet(userId: 'u1', groupId: 'g1'),
-        overrides: <Override>[
+      ProviderScope(
+        overrides: [
           memberProfileProvider(key).overrideWith((ref) async => summary()),
         ],
+        child: app(const MemberProfileSheet(userId: 'u1', groupId: 'g1')),
       ),
     );
     await tester.pumpAndSettle();
@@ -185,12 +185,8 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      app(
-        MediaQuery(
-          data: const MediaQueryData(textScaler: TextScaler.linear(1.3)),
-          child: const MemberProfileSheet(userId: 'u1', groupId: 'g1'),
-        ),
-        overrides: <Override>[
+      ProviderScope(
+        overrides: [
           memberProfileProvider(key).overrideWith(
             (ref) async => summary(
               shared: const <Map<String, Object?>>[
@@ -199,6 +195,12 @@ void main() {
             ),
           ),
         ],
+        child: app(
+          const MediaQuery(
+            data: MediaQueryData(textScaler: TextScaler.linear(1.3)),
+            child: MemberProfileSheet(userId: 'u1', groupId: 'g1'),
+          ),
+        ),
       ),
     );
     await tester.pumpAndSettle();
