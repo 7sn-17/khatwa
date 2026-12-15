@@ -56,6 +56,14 @@ class ReminderService {
   bool _exactAllowed = true;
   bool _lastClamped = false;
 
+  /// Called when the member taps a reminder, with the group it named (null for
+  /// a tap that named none).
+  ///
+  /// The service never navigates: it is logic, and the shell owns the router.
+  /// The provider sets this to hand the request to `OpenToday`, the same value
+  /// a tapped **push** uses, so both roads reach Today the one way.
+  void Function(String? groupId)? onReminderTapped;
+
   /// The schedule last applied, per group, so a reconcile that changes nothing
   /// does not repeat the scheduler calls. Never consulted by a launch sync,
   /// which must re-arm regardless (see [_applyGroup]).
@@ -79,9 +87,25 @@ class ReminderService {
         settings: const InitializationSettings(
           android: AndroidInitializationSettings('ic_notification'),
         ),
+        // A tap on a reminder is a request to see the wird it was about, and it
+        // travels as the same value a tapped push uses. Only a payload-carrying
+        // tap routes: the test notification names no group and should just open
+        // the app.
+        onDidReceiveNotificationResponse: (response) {
+          final groupId = response.payload;
+          if (groupId != null) onReminderTapped?.call(groupId);
+        },
       );
       await _createChannel();
       _ready = true;
+      // A cold start from a tapped reminder: the tap happened before the shell
+      // existed, so the request is handed on now and the shell consumes it the
+      // moment it is up.
+      final launch = await _plugin.getNotificationAppLaunchDetails();
+      final launched = launch?.notificationResponse?.payload;
+      if ((launch?.didNotificationLaunchApp ?? false) && launched != null) {
+        onReminderTapped?.call(launched);
+      }
     } on Object {
       _ready = false;
     }
@@ -406,6 +430,9 @@ class ReminderService {
     body: _body(occurrence.slot),
     scheduledDate: occurrence.at,
     notificationDetails: _details,
+    // The group travels with the tap, so the shell opens **that** group's wird
+    // rather than whichever one happened to be selected.
+    payload: occurrence.groupId,
     androidScheduleMode: exact
         ? AndroidScheduleMode.exactAllowWhileIdle
         : AndroidScheduleMode.inexactAllowWhileIdle,
