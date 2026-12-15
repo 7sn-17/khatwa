@@ -2782,3 +2782,12 @@ Owner's second pass over the invitation work, in the same session.
   is armed. The server's afternoon/evening reminders were removed in
   `20261211132000`, so there is nothing to dedupe with. Audit and the proposed
   non-repeating next-occurrence design: `docs/local-reminders-audit.md`.
+
+- [~] **Local reminders — slice 1 built (owner, 2026-12-15).** `syncAll` arms
+  before it cancels and `cancelAll()` is gone: reminders are cancelled by the
+  app's own `(group, slot)` ids, so a kill mid-sync can no longer leave the phone
+  with no reminders at all, and nothing that is not ours is swept. The day-end
+  warning now reads «أنهِ وردك قبل أن ينتهي اليوم» with a 21:30–23:00 band, and a
+  reserved-id test notification can prove the channel. Open: the non-repeating
+  2–3-day planner, user-level scheduling, permission status rows, the settings
+  screen, and the tests. See `docs/local-reminders-audit.md`.

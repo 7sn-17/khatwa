@@ -148,17 +148,31 @@ class ReminderService {
     await init();
     _lastClamped = false;
     try {
-      await _plugin.cancelAll();
-      if (!_store.isMasterEnabled()) return;
-      final ids = groupIds ?? _store.knownGroupIds();
+      final live = groupIds ?? _store.knownGroupIds();
+      final liveSet = live.toSet();
       if (groupIds != null) {
-        for (final groupId in ids) {
+        for (final groupId in live) {
           await _store.rememberGroup(groupId);
         }
       }
+      if (!_store.isMasterEnabled()) {
+        await _cancelGroups(_store.knownGroupIds());
+        await _plugin.cancel(id: testNotificationId);
+        return;
+      }
       final exact = await exactAlarmsAllowed();
-      for (final groupId in ids) {
+      // Arm first, cancel after. A slot's id is deterministic, so arming it
+      // again simply replaces its own alarm — there is nothing to clear first.
+      // The old order cancelled every notification up front, so a process that
+      // died in between left the device with **no** reminders at all, which is
+      // the most likely way the day-end warning went missing.
+      for (final groupId in live) {
         await _scheduleGroup(groupId, exact: exact);
+      }
+      // A group the member has left keeps its alarms otherwise: cancel only
+      // what is no longer theirs, and never anything that is not ours.
+      for (final groupId in _store.knownGroupIds()) {
+        if (!liveSet.contains(groupId)) await _cancelGroup(groupId);
       }
     } on Object {
       // Fail-soft: a scheduling failure never surfaces or blocks the app.
@@ -184,10 +198,14 @@ class ReminderService {
   }
 
   /// Cancels every reminder this app has scheduled.
+  ///
+  /// By its **own ids**, never the plugin's blanket `cancelAll()`, which would
+  /// also sweep notifications that are not ours.
   Future<void> cancelAll() async {
     await init();
     try {
-      await _plugin.cancelAll();
+      await _cancelGroups(_store.knownGroupIds());
+      await _plugin.cancel(id: testNotificationId);
     } on Object {
       // Fail-soft.
     }
@@ -253,6 +271,31 @@ class ReminderService {
     return hash & 0x7FFFFFFF;
   }
 
+  /// The id the settings screen's «تجربة الإشعار» button posts under.
+  ///
+  /// Deliberately outside the `(group, slot)` space and never swept by a
+  /// reschedule: a test the member asked for must not be cancelled by ordinary
+  /// housekeeping. Only signing out clears it.
+  static const int testNotificationId = 0x7FFF0001;
+
+  /// Posts the test notification, on the very channel the real reminders use.
+  ///
+  /// That is the point of the test: it proves the channel, the permission and
+  /// the sound, not just that the plugin is reachable. Never throws.
+  Future<void> showTest() async {
+    await init();
+    try {
+      await _plugin.show(
+        id: testNotificationId,
+        title: 'اختبار الإشعارات',
+        body: 'إن وصلتك هذه، فتذكيرات وِردك تعمل على هذا الجهاز.',
+        notificationDetails: _details,
+      );
+    } on Object {
+      // Fail-soft, like everything else here.
+    }
+  }
+
   Future<void> _rearmForTomorrow(String groupId) async {
     final exact = await exactAlarmsAllowed();
     for (final slot in _silencedOnFinish) {
@@ -277,7 +320,11 @@ class ReminderService {
   }
 
   Future<void> _scheduleGroup(String groupId, {required bool exact}) async {
-    if (!_store.isGroupEnabled(groupId)) return;
+    if (!_store.isGroupEnabled(groupId)) {
+      // A switched-off group must not keep an alarm from before the switch.
+      await _cancelGroup(groupId);
+      return;
+    }
     // A wird finished today already silenced today's afternoon and evening
     // reminders; arm them for tomorrow so a cold start the same day cannot
     // bring them back and nag a member who is done.
@@ -304,6 +351,12 @@ class ReminderService {
   Future<void> _cancelGroup(String groupId) async {
     for (final slot in ReminderSlot.values) {
       await _plugin.cancel(id: notificationId(groupId, slot));
+    }
+  }
+
+  Future<void> _cancelGroups(List<String> groupIds) async {
+    for (final groupId in groupIds) {
+      await _cancelGroup(groupId);
     }
   }
 
@@ -418,14 +471,13 @@ class ReminderService {
   static String _title(ReminderSlot slot) => switch (slot) {
     ReminderSlot.morning => 'وِرد اليوم',
     ReminderSlot.afternoon => 'تذكير: وِردك لم يكتمل',
-    ReminderSlot.evening => 'آخر تنبيه قبل منتصف الليل',
+    ReminderSlot.evening => 'أنهِ وردك قبل أن ينتهي اليوم',
   };
 
   static String _body(ReminderSlot slot) => switch (slot) {
     ReminderSlot.morning => 'حان وقت وردك — اقرأه بهدوء.',
     ReminderSlot.afternoon => 'ما زالت صفحات اليوم بانتظارك، أكمِلها.',
-    ReminderSlot.evening =>
-      'بقي وقت قليل على نهاية اليوم، ولم تُتمّ وِردك بعد.',
+    ReminderSlot.evening => 'بقي وقت قليل وينتهي اليوم، ولم تُتمّ وِردك بعد.',
   };
 
   /// A time from `HH:mm` in minutes past midnight; unreadable input is 0.

@@ -24,11 +24,12 @@ enum ReminderSlot {
     maxTime: '18:00',
   ),
 
-  /// The evening warning, before the day turns.
+  /// The day-end warning, before the day turns: armed only while today's wird
+  /// is still unfinished, and worded as the last call to finish it.
   evening(
     key: 'evening',
     defaultTime: '22:00',
-    minTime: '20:00',
+    minTime: '21:30',
     maxTime: '23:00',
   );
 

@@ -99,3 +99,25 @@ device in this checkout. The delivery findings above are from reading the code
 and the manifest patch; the "cancel-then-schedule" and "one day ahead" gaps are
 certain from the source, while which of them the owner actually hit needs the
 on-device checklist.
+
+## Built so far
+
+**Slice 1 — delivery and the day-end warning** (`audit-batch-2`):
+
+* `syncAll` no longer cancels before it arms. A slot's id is deterministic, so
+  arming it again replaces its own alarm; there was nothing to clear first. The
+  old order could leave the device with **no** reminders at all if the process
+  died between the cancel and the arming.
+* Nothing calls the plugin's blanket `cancelAll()` any more: reminders are
+  cancelled by the app's own `(group, slot)` ids, and a group the member has left
+  is the only thing cancelled after arming. A group whose switch is off has its
+  alarms cleared instead of silently kept.
+* The day-end warning is worded as asked — «أنهِ وردك قبل أن ينتهي اليوم» — and
+  its band is 21:30–23:00 (default 22:00, unchanged).
+* `showTest()` posts a test notification on the real channel under a **reserved
+  id** that a reschedule never sweeps (only signing out clears it), so the
+  settings screen can prove the channel and the permission.
+
+Still open: the non-repeating 2–3-day planner, user-level (not
+known-groups) scheduling, the permission/exact-alarm status rows, the settings
+screen, and the tests.
