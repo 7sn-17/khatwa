@@ -30,7 +30,7 @@ free-tier resource-governance rules. Revision 1 was created 2026-12-14.
 | Firebase project | `khatwa-quran` (FCM / Analytics / Crashlytics only) |
 | Current app version | `1.0.4+11` (`pubspec.yaml`) |
 | Total phases | 8 (Phase 0 … Phase 7) |
-| Total tasks | 52 |
+| Total tasks | 55 (KH-P3-10/11/12 added by owner decision, 2026-12-15) |
 
 ### Purpose of this roadmap
 Turn the audit's verified findings into a small number of **ordered, testable,
@@ -128,7 +128,7 @@ Phases run **in order**. A task may not start before every task it depends on is
 | 0 | Preparation and Governance | KH-P0-01 … 05 | Repo synced, branch isolated, policies written, baseline recorded |
 | 1 | P0 Critical Fixes | KH-P1-01 … 04 | KH-P1-01 is fixed on `main` (`fc811b8`); the gate can only pass through KH-P1-02 (regression test) + KH-P1-03/04 (SQL in CI; merge-blocking needs owner-configured branch protection) |
 | 2 | P1 Backend Reliability | KH-P2-01 … 04 | Production migration history reproducible; config committed; docs corrected; Deps triaged |
-| 3 | P2 Architectural Improvements | KH-P3-01 … 09 | Boundary enforced; screens split; duplicates/dead code removed |
+| 3 | P2 Architectural Improvements | KH-P3-01 … 12 | Boundary enforced; screens split; duplicates/dead code removed; low-risk grants/typedef/docs done |
 | 4 | Performance and Stability | KH-P4-01 … 08 | Measured baseline; no free-tier regression; failures/offline verified |
 | 5 | UI/UX Improvements | KH-P5-01 … 06 | Consistency/a11y/states verified with visual evidence; identity kept |
 | 6 | Continuous Engineering Intelligence | KH-P6-01 … 08 | Repo-based quality/security/debt signals live (no new paid service) |
@@ -491,7 +491,8 @@ Phases run **in order**. A task may not start before every task it depends on is
 - **Acceptance criteria:** Visual/behaviour parity verified; each split file has a
   focused widget test.
 - **Files/components:** `lib/ui/screens/group/`, `admin_settings/`, `wird/`.
-- **Required tests:** new widget tests; existing suite green.
+- **Required tests:** new widget tests for the split screens, a router-redirect
+  test, and repository tests for the moved calls; existing suite green.
 - **Risks & safeguards:** Highest-churn refactor — split one screen per PR, add the
   widget test **before** moving code, and capture before/after screenshots
   (Phase 5 evidence standard) to prove no visual change.
@@ -601,13 +602,67 @@ Phases run **in order**. A task may not start before every task it depends on is
 - **Audit ref:** §H, §J (J7).
 - **Dependencies:** KH-P3-03 (do it as screens are split).
 - **Expected result:** Literals replaced by tokens/ARB keys; light/dark consistent.
-- **Acceptance criteria:** Count of raw `Color(0x…)` and stray Arabic literals drops
-  materially; ARB parity kept.
+- **Acceptance criteria:** 0 new raw colour literals or non-l10n Arabic strings in
+  the files touched; the total raw-colour and stray-string count does not
+  increase; ARB parity green. (Owner decision, 2026-12-15: replaces the earlier
+  semi-measurable "drops materially".)
 - **Files/components:** `lib/core/theme/**`, `lib/ui/screens/**`, `lib/l10n/*.arb`.
 - **Required tests:** existing suites; ARB parity check.
 - **Risks & safeguards:** Visual change — prefer exact-value token extraction and
   capture screenshots; add new token pairs (never a new literal). Keep Arabic
   warmth rather than "correcting" tone.
+- **Evidence:** commits/PRs: — · tests: — · blockers: — · completed: —.
+
+#### KH-P3-10 — Narrow two low-risk grants
+- **Phase:** 3 · **Priority:** P3 · **Status:** NOT_STARTED
+- **Branch:** `improve/narrow-grants`
+- **Description:** Revoke/narrow `is_app_admin(uuid)` from `authenticated` (keep a
+  no-arg self-check) and remove the `anon` execute on `freeze_price()`.
+- **Reason:** A member can probe whether any account is an app admin; and
+  `freeze_price()` is granted to `anon` while the rest of the surface is anon-free.
+- **Audit ref:** §F (F2, F3), §J (J16).
+- **Dependencies:** KH-P1-03 (prove with SQL tests).
+- **Expected result:** No client can probe another account's admin flag;
+  `freeze_price()` is not callable by `anon`.
+- **Acceptance criteria:** A migration narrows the grants; a SQL test proves the
+  refusal; no app call breaks.
+- **Files/components:** `supabase/migrations/` (new), `supabase/tests/`.
+- **Required tests:** security/trust-surface SQL suite.
+- **Risks & safeguards:** Small grant change; verify every caller of `is_app_admin`
+  and `freeze_price`; no production apply without approval.
+- **Resource impact:** None.
+- **Evidence:** commits/PRs: — · tests: — · blockers: — · completed: —.
+
+#### KH-P3-11 — Type the `Invalidate` typedef
+- **Phase:** 3 · **Priority:** P3 · **Status:** NOT_STARTED
+- **Branch:** `improve/type-invalidate`
+- **Description:** Replace `typedef Invalidate = dynamic;` in
+  `lib/logic/providers/invalidation.dart` with a typed signature.
+- **Reason:** `dynamic` disables compile-time checking on every mutation's
+  invalidation call.
+- **Audit ref:** §D, §J (J15).
+- **Dependencies:** none.
+- **Expected result:** Weakly-typed invalidation calls become compile errors.
+- **Acceptance criteria:** The typedef is typed; no behaviour change; analyzer and
+  tests green.
+- **Files/components:** `lib/logic/providers/invalidation.dart`.
+- **Required tests:** existing suites.
+- **Risks & safeguards:** Pure typing; fix any call sites the compiler surfaces.
+- **Evidence:** commits/PRs: — · tests: — · blockers: — · completed: —.
+
+#### KH-P3-12 — Document the cropper, startup/crash, and account deletion
+- **Phase:** 3 · **Priority:** P3 · **Status:** NOT_STARTED
+- **Branch:** `docs/missing-feature-docs`
+- **Description:** Add short docs for the one image cropper (`showImageCropper`),
+  the startup/crash surfaces, and the two-step account deletion.
+- **Reason:** These implemented systems have no dedicated doc (audit §K).
+- **Audit ref:** §K, §L (P3-15).
+- **Dependencies:** none.
+- **Expected result:** Each has a short, accurate doc in `docs/`.
+- **Acceptance criteria:** Docs match the code and are linked from the docs index.
+- **Files/components:** `docs/` (new pages).
+- **Required tests:** none (docs).
+- **Risks & safeguards:** Documentation only; do not duplicate existing sections.
 - **Evidence:** commits/PRs: — · tests: — · blockers: — · completed: —.
 
 ### Phase 4 — Performance and Stability
@@ -628,8 +683,10 @@ Phases run **in order**. A task may not start before every task it depends on is
 - **Dependencies:** KH-P0-05 (baseline tooling).
 - **Expected result:** A measured cold-start budget; the splash is not blocked on
   the network.
-- **Acceptance criteria:** Before/after cold-start numbers recorded; the app still
-  initializes offline.
+- **Acceptance criteria:** Before/after cold-start numbers recorded on a real
+  device; the app still initializes offline. (Owner decision, 2026-12-15: the
+  finding stays `suspected` until runtime verification lands; it cannot be marked
+  COMPLETED from static inspection alone.)
 - **Files/components:** `lib/core/bootstrap/app_bootstrap.dart`, `lib/main.dart`.
 - **Required tests:** manual timing + offline launch.
 - **Risks & safeguards:** Do not make correctness depend on the network; keep the
@@ -997,7 +1054,8 @@ Phases run **in order**. A task may not start before every task it depends on is
 - **Phase:** 6 · **Priority:** P3 · **Status:** NOT_STARTED
 - **Branch:** `ci/regression-prevention`
 - **Description:** Ensure every P0/P1 fix lands with a regression test that runs in
-  CI.
+  CI, including a router-redirect test and repository tests for the layer-boundary
+  refactor.
 - **Reason:** Fixes without tests can silently return.
 - **Audit ref:** §E, §L.
 - **Dependencies:** KH-P1-02, KH-P1-03, KH-P6-01
@@ -1177,6 +1235,9 @@ Phases run **in order**. A task may not start before every task it depends on is
 | KH-P3-07 | KH-P1-03 |
 | KH-P3-08 | KH-P1-03 |
 | KH-P3-09 | KH-P3-03 |
+| KH-P3-10 | KH-P1-03 |
+| KH-P3-11 | — |
+| KH-P3-12 | — |
 | KH-P4-01 | KH-P0-05 |
 | KH-P4-02 | KH-P3-03 |
 | KH-P4-03 | KH-P4-01 |
@@ -1356,6 +1417,9 @@ Append one line per status change or merge. Never delete prior lines.
 | KH-P3-07 | Duplicate notification invocations | 3 | P2 | NOT_STARTED |
 | KH-P3-08 | Foreign key correction | 3 | P2 | NOT_STARTED |
 | KH-P3-09 | Token and string consistency | 3 | P2 | NOT_STARTED |
+| KH-P3-10 | Narrow low-risk grants | 3 | P3 | NOT_STARTED |
+| KH-P3-11 | Type the `Invalidate` typedef | 3 | P3 | NOT_STARTED |
+| KH-P3-12 | Document cropper/startup/account deletion | 3 | P3 | NOT_STARTED |
 | KH-P4-01 | Startup performance | 4 | P3 | NOT_STARTED |
 | KH-P4-02 | Widget rebuild optimization | 4 | P3 | NOT_STARTED |
 | KH-P4-03 | Memory usage | 4 | P3 | NOT_STARTED |
