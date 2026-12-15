@@ -95,12 +95,14 @@ sheet's actions, and the unified member sheet that carries them.
 ## Built since
 
 Migration `20261215050000_reports_penalties.sql` —
-`supabase/tests/batch_8_reports_penalties.sql` (25 checks, all green live)
+`supabase/tests/batch_8_reports_penalties.sql` (27 checks, all green live)
 covers the permission matrix (regular member refused; a group admin's reach ends
 at plain members of their own group; an app admin reaches everywhere), the
 reporter's identity being returned to the group's own admins, the required
-reason, a mute that answers `is_muted` and does not follow the member into
-another group, a points deduction that goes through the reset RPCs, a streak
-reset, a group ban and its lift, the `penalty` notice to the target, the audit
-trail on apply and lift, the report's settlement recording who and how, and that
-no client role can read `penalties`.
+reason, a mute that answers `is_muted`, refuses the muted member's own nudge and
+does not follow them into another group, a points deduction that goes through
+the reset RPCs, a streak reset, a group ban and its lift, the `penalty` notice to
+the target, the audit trail on apply and lift, the report's settlement recording
+who and how, and that no client role can read `penalties`.
+`20261215060000_nudge_respects_mute.sql` wires the mute into `nudge_member`, so
+the decision actually stops the member acting.

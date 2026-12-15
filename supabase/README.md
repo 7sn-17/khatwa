@@ -1465,6 +1465,7 @@ contradicts the list above it), and the client's labels say «آخر ٧ أيام
 | `20261215030000_member_resets_and_admin_reset_rpcs.sql` | «تصفير النقاط/الصفحات»: `member_resets` (the persisted marker), `admin_reset_user_points` / `admin_reset_user_pages`, and the guard that makes the ledger refuse a row dated at or before the marker |
 | `20261215040000_suggestion_reply_notifies_author.sql` | a reply to a suggestion reaches its author: `suggestion_admin_reply` inbox row + one push on the first reply, none on an edit |
 | `20261215050000_reports_penalties.sql` | «التقارير والعقوبات»: `reports.category`/`resolution`, the `penalties` table (scope, type, params, reason, window, lift), `admin_report_list` / `admin_report_resolve` / `admin_penalty_apply` / `admin_penalty_list` / `admin_penalty_lift`, the `is_muted` question, the `penalty` notice and the new audit actions |
+| `20261215060000_nudge_respects_mute.sql` | a muted member cannot nudge: `nudge_member` asks `is_muted` about the **sender**, refused with `you_are_muted` |
 
 ### Resetting points and pages
 
@@ -1557,4 +1558,8 @@ transaction:
 A lift never restores points or a streak silently: the record says what
 happened, and a compensating reset is a separate, audited decision.
 
-Suite: `supabase/tests/batch_8_reports_penalties.sql` (25 checks, green live).
+The first real effect is wired: `20261215060000_nudge_respects_mute.sql` makes
+`nudge_member` ask `is_muted` about the **sender**, refused with
+`you_are_muted` — a mute is no longer a record with no teeth.
+
+Suite: `supabase/tests/batch_8_reports_penalties.sql` (27 checks, green live).

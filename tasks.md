@@ -2804,3 +2804,6 @@ Owner's second pass over the invitation work, in the same session.
   `supabase/tests/batch_8_reports_penalties.sql` — **25 checks green live**.
   Still to wire: the enforcement beyond mute (a suspended member's reach) and
   every UI surface.
+  Enforcement wired for **mute** in `20261215060000_nudge_respects_mute.sql`
+  (`nudge_member` refuses `you_are_muted`); the suite is now **27 checks green
+  live**.

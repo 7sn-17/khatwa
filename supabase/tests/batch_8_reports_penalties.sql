@@ -184,6 +184,20 @@ begin
   insert into public.zz_penalty_check (name, ok, detail)
   values ('the target is told', n = 1, n::text);
 
+  -- The mute has teeth: the muted member cannot encourage anyone.
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', uw, 'role', 'authenticated')::text, true);
+  begin
+    perform public.nudge_member(g1, um);
+    got := 'allowed';
+  exception when others then got := sqlstate || ':' || sqlerrm;
+  end;
+  insert into public.zz_penalty_check (name, ok, detail)
+  values ('a muted member cannot nudge', got = 'P0001:you_are_muted', got);
+
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', ug, 'role', 'authenticated')::text, true);
+
   select count(*) into n from public.app_admin_actions
    where action = 'penalty_applied' and target = uw;
   insert into public.zz_penalty_check (name, ok, detail)
@@ -193,6 +207,19 @@ begin
   select public.is_muted(g1, uw) into b;
   insert into public.zz_penalty_check (name, ok, detail)
   values ('lifting the mute silences nothing', not b, b::text);
+
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', uw, 'role', 'authenticated')::text, true);
+  begin
+    perform public.nudge_member(g1, um);
+    got := 'allowed';
+  exception when others then got := sqlstate || ':' || sqlerrm;
+  end;
+  insert into public.zz_penalty_check (name, ok, detail)
+  values ('the lift lets the member nudge again', got = 'allowed', got);
+
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', ug, 'role', 'authenticated')::text, true);
 
   select count(*) into n from public.app_admin_actions
    where action = 'penalty_lifted' and target = uw;
