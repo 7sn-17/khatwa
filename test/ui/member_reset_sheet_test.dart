@@ -84,7 +84,6 @@ void main() {
           title: 'تصفير نقاط عضو',
           hint: 'سيُطبَّق فوراً.',
           allowGlobal: true,
-          hasGroup: true,
           onSubmit: (scope, reason) async {
             sent = scope;
             return false;
@@ -116,8 +115,6 @@ void main() {
         MemberResetSheet(
           title: 'تصفير نقاط عضو',
           hint: 'سيُطبَّق فوراً.',
-          allowGlobal: false,
-          hasGroup: true,
           onSubmit: (scope, reason) async => false,
         ),
       ),

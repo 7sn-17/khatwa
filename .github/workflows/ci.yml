@@ -125,8 +125,16 @@ jobs:
       - name: Install PostgreSQL
         run: |
           set -euo pipefail
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq postgresql
+          # The runner image already carries a PostgreSQL server, so this is a
+          # fallback — and it must not be able to sink the job: the image's own
+          # third-party apt feed answered 403 on 2026-12-16 (`packages.
+          # microsoft.com … no longer signed`), which took the whole suite down
+          # for a reason that has nothing to do with this repository.
+          if ! ls /usr/lib/postgresql/*/bin/initdb >/dev/null 2>&1; then
+            sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq postgresql
+          fi
 
       - name: Run the isolated suites
         run: |
