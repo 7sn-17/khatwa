@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 ///
 /// Run it on a device or emulator with nothing else of Khatwa:
 ///
-/// ```
+/// ```sh
 /// flutter run -t lib/features/azkar_lab/demo/main.dart
 /// ```
 ///

@@ -35,7 +35,10 @@ class SelectedAzkarCategory extends _$SelectedAzkarCategory {
   AzkarCategory? build() => null;
 
   /// Filters to [category], or clears the filter when it is null.
-  void select(AzkarCategory? category) => state = category;
+  void select(AzkarCategory? category) {
+    if (state == category) return;
+    state = category;
+  }
 }
 
 /// The entries for the current filter.

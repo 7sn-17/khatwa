@@ -31,7 +31,7 @@ enum AzkarCategory {
   /// Supplications.
   supplication('supplication', 'أدعية');
 
-  const AzkarCategory(this.id, this.titleAr);
+  AzkarCategory(this.id, this.titleAr);
 
   /// Stable identifier; safe to persist and to key content by.
   final String id;

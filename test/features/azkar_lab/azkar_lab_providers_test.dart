@@ -30,7 +30,9 @@ void main() {
     final container = makeContainer();
     // Keep the filter alive so an auto-disposed selection cannot be lost.
     container.listen(azkarFilteredRecordsProvider, (previous, next) {});
-    await container.read(azkarFilteredRecordsProvider.future);
+
+    final initial = await container.read(azkarFilteredRecordsProvider.future);
+    expect(initial, hasLength(kDemoAzkarRecords.length));
 
     container
         .read(selectedAzkarCategoryProvider.notifier)
