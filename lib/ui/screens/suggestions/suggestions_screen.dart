@@ -391,9 +391,8 @@ class _SuggestionsScreenState extends ConsumerState<SuggestionsScreen>
                           // The mode decides which **read** the board makes:
                           // the admin list is the one that carries the author.
                           ref
-                                  .read(suggestionsAdminModeProvider.notifier)
-                                  .enabled =
-                              value;
+                              .read(suggestionsAdminModeProvider.notifier)
+                              .set(value);
                           setState(() {
                             _adminMode = value;
                             // Leaving admin mode must never leave a hidden
