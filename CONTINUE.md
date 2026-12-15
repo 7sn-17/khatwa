@@ -79,15 +79,17 @@ design reference**.
 
 ## Blocked on an owner decision
 
-* **F) Reading-log validation — APPROVED TO START; plan awaiting sign-off.**
-  The audit and the full plan are in
-  **`docs/reading-log-validation-plan.md`**: the undo-pointer bug (a rewind
-  formula instead of a memory, so pages read beyond the wird — and an earlier
-  day's pages — are lost), and the premature completion card (the reader *seeds*
-  a run from the account reading position, so a jump into the wird credits pages
-  nobody read). **No migration exists and no statement has run**; the migration
-  is written only after the owner approves the plan, and applied only after a
-  second explicit approval.
+* **F) Reading-log validation — client fix and migration written; awaiting the
+  owner's second approval.** Plan and audit: **`docs/reading-log-validation-plan.md`**.
+  Done: `WirdReading` seeds only from the run's own device mark (keyed
+  group+day) and the server's recorded origin; `completionDue` now requires this
+  session to have advanced the run; migration
+  `20261215080000_assignment_start_pointer.sql` and suite
+  `batch_9_reading_and_undo.sql` (15 checks) are written. **Neither has run.**
+  Two things are still open: (a) the suite must be verified on a scratch
+  database — Supabase branching asks for a paid cost confirmation, so it needs
+  the owner's go-ahead (or a scratch Postgres to point at); (b) explicit
+  approval before the migration runs against production.
 * **Any further new screen** (a redesign of the reports screen or the member
   sheet) needs an owner-approved design first.
 
