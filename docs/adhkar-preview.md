@@ -49,9 +49,13 @@ A separate, throwaway Flutter app that shows the **real** screen:
 * the real localizations (`AppLocalizations`, Arabic).
 
 It is **not** the app: it builds no router, no `AppShell`, no `KhatwaBottomNav`,
-no tab pager, no `ProviderScope`, no Supabase/Firebase bootstrap and no update
-gate, and it registers nothing anywhere. `AdhkarPreviewApp` is a strict subset
-of `lib/app.dart` with the routing and the cloud wiring removed.
+no tab pager, no Supabase/Firebase bootstrap and no update gate, and it
+registers nothing anywhere. `AdhkarPreviewApp` is a strict subset of
+`lib/app.dart` with the routing and the cloud wiring removed. Its root carries
+the same `ProviderScope` the app's root does, with **no overrides** — which
+exposes nothing, because what actually keeps the harness away from the backend
+is the isolation test forbidding any import of `khatwa/logic/` or
+`khatwa/data/`.
 
 ### One deliberate deviation — and the defect it uncovered
 
@@ -113,7 +117,10 @@ How the forced heroes work without touching the screen: `AdhkarHeroCard`
 already takes `daySlot` and `nightSlot`, and chooses between them from the
 Damascus clock. Naming the *same* artwork for both means that artwork is the one
 on screen whatever the time is — the real widget, real crop, real scrim, real
-copy, unmodified.
+copy, unmodified. Each sample is keyed by its own slot, because the hero decides
+its slot once (on a resume, or at the next 05:00 / 18:00 boundary, never when
+`daySlot` / `nightSlot` change): unkeyed, the second sample would reuse the
+first one's element and keep showing the first artwork.
 
 The day/night rule itself is unchanged and stays a pure Damascus clock rule
 (18:00–05:00 is night), with no network call and no prayer-times dependency. In

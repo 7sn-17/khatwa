@@ -198,6 +198,12 @@ class _AdhkarPreviewHomeState extends State<AdhkarPreviewHome> {
   /// picture is the one on screen whatever the clock says. Nothing in the
   /// screen is changed to make this work: `daySlot` / `nightSlot` already
   /// exist.
+  ///
+  /// The key is load-bearing. The hero decides its slot **once** (it re-reads
+  /// the clock on a resume or at the next 05:00 / 18:00 boundary, never when
+  /// its `daySlot` / `nightSlot` change), so without a key the second sample
+  /// would inherit the first one's element and keep showing the first
+  /// artwork. Keying by slot gives each sample its own hero.
   Widget _heroSample({
     required AdhkarImageSlot slot,
     required String title,
@@ -225,7 +231,11 @@ class _AdhkarPreviewHomeState extends State<AdhkarPreviewHome> {
           const SizedBox(height: 4),
           Text(caption, style: KhatwaText.meta(t.muted)),
           const SizedBox(height: 14),
-          AdhkarHeroCard(daySlot: slot, nightSlot: slot),
+          AdhkarHeroCard(
+            key: ValueKey<AdhkarImageSlot>(slot),
+            daySlot: slot,
+            nightSlot: slot,
+          ),
         ],
       ),
     );
