@@ -81,10 +81,15 @@ begin
 
   -- ===== 1. Ten pages or fewer: one heads-up ============================
   update public.groups set current_group_page = 596 where id = g;
+  -- `due_start_page`/`due_end_page` are the group's own issued portion, and
+  -- they are what the day advances by (the day-advance rework): a group parked
+  -- at 596 with 4 a day was issued 597–600 that day. `start_page`/`end_page`
+  -- stay what the member actually read.
   insert into public.daily_assignments (
-    group_id, user_id, assignment_date, start_page, end_page
+    group_id, user_id, assignment_date, start_page, end_page,
+    due_start_page, due_end_page
   )
-  values (g, ub, d1, 1, 4)
+  values (g, ub, d1, 1, 4, 597, 600)
   returning id into aid;
   -- The real path: a completion row drives the assignment and the points.
   insert into public.completions (
@@ -117,9 +122,10 @@ begin
   update public.group_members set personal_page_pointer = 604
     where group_id = g and user_id = ub;
   insert into public.daily_assignments (
-    group_id, user_id, assignment_date, start_page, end_page
+    group_id, user_id, assignment_date, start_page, end_page,
+    due_start_page, due_end_page
   )
-  values (g, ub, d2, 1, 4)
+  values (g, ub, d2, 1, 4, 601, 604)
   returning id into aid;
   insert into public.completions (
     assignment_id, user_id, idempotency_key, completed_at_server
