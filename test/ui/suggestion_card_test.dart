@@ -156,7 +156,7 @@ void main() {
     await tester.pumpWidget(
       app(
         SuggestionCard(
-          suggestion: Suggestion(
+          suggestion: const Suggestion(
             id: 's1',
             title: 'تذكير قبل انتهاء اليوم',
             body: '',

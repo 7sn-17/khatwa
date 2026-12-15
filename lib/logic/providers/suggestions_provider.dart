@@ -30,7 +30,7 @@ class SuggestionsAdminMode extends _$SuggestionsAdminMode {
   bool build() => false;
 
   /// Turns admin mode on or off.
-  void set(bool value) => state = value;
+  set enabled(bool value) => state = value;
 }
 
 /// Everything the board draws, in one place.

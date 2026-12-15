@@ -3,6 +3,7 @@ import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/data/models/suggestion.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/ui/screens/suggestions/suggestion_copy.dart';
+import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -135,7 +136,7 @@ class AdminSuggestionControls extends StatelessWidget {
             // delete button.
             KhatwaButton(
               label: l10n.suggestionsReplyAction,
-              icon: Lu.messageCircle,
+              icon: LucideIcons.messageCircle,
               kind: KhatwaButtonKind.soft,
               expand: true,
               height: 44,

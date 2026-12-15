@@ -694,7 +694,7 @@ class _AdminReply extends StatelessWidget {
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Icon(Lu.messageCircle, size: 16, color: t.pri),
+        Icon(LucideIcons.messageCircle, size: 16, color: t.pri),
         const SizedBox(width: 8),
         Expanded(
           child: Text(

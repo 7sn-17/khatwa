@@ -77,7 +77,7 @@ class _SuggestionReplySheetState extends State<SuggestionReplySheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            Icon(Lu.messageCircle, size: 26, color: t.pri),
+            Icon(LucideIcons.messageCircle, size: 26, color: t.pri),
             SizedBox(height: 10.h),
             Text(
               l10n.suggestionsReplyTitle,
@@ -119,7 +119,7 @@ class _SuggestionReplySheetState extends State<SuggestionReplySheet> {
             SizedBox(height: 16.h),
             KhatwaButton(
               label: l10n.confirm,
-              icon: Lu.send,
+              icon: LucideIcons.send,
               expand: true,
               onPressed: _canSend
                   ? () => Navigator.of(context).pop(_reply.text.trim())

@@ -216,7 +216,7 @@ class _SuggestionsScreenState extends ConsumerState<SuggestionsScreen>
       if (!mounted) return;
       KhatwaToast.show(
         context,
-        title: l10n.suggestionReplySaved,
+        title: l10n.suggestionsReplySaved,
         type: ToastType.success,
       );
     } on Object catch (error) {
@@ -391,8 +391,9 @@ class _SuggestionsScreenState extends ConsumerState<SuggestionsScreen>
                           // The mode decides which **read** the board makes:
                           // the admin list is the one that carries the author.
                           ref
-                              .read(suggestionsAdminModeProvider.notifier)
-                              .set(value);
+                                  .read(suggestionsAdminModeProvider.notifier)
+                                  .enabled =
+                              value;
                           setState(() {
                             _adminMode = value;
                             // Leaving admin mode must never leave a hidden
