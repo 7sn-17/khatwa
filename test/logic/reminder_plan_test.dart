@@ -12,7 +12,9 @@ import 'package:timezone/timezone.dart' as tz;
 /// cannot read the wird, so the rule "a finished day is not warned at" has to
 /// hold here — it cannot hold anywhere else.
 void main() {
-  setUpAll(tzdata.initializeTimeZones);
+  // Initialized **here**, not in `setUpAll`: `getLocation` below runs while
+  // `main()` itself is executing, which is before any `setUpAll` callback.
+  tzdata.initializeTimeZones();
 
   final damascus = tz.getLocation('Asia/Damascus');
 
