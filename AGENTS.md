@@ -814,20 +814,23 @@ design sign-off.
   300/650 ms in light and dark. Use `KhatwaCelebration.show` for a confirmation
   (`confetti: false`) and a celebration (`confetti: true`); never add a local
   copy, and never put an `Opacity` back into an overlay.
-- **«إصلاح التشوهات البصرية» is the one setting that must reach the engine, and
-  it cannot live in the manifest.** It is a toggle in Appearance that starts the
-  app **without Impeller** on the devices where Impeller paints black squares or
-  smeared controls, and it takes effect on the next launch because Impeller is
-  chosen once, when the engine is created. A `<meta-data>` entry is baked into
-  the APK at build time, so it cannot follow the member's choice; instead the
-  setting is a **marker file** (`<support>/display_fix.marker`, which on Android
-  is `filesDir`) written by `DisplayFix` and read by the `MainActivity` that
-  `tool/patch_android_release.py` generates, which sets the engine's own
-  `enable-impeller=false` extra before `super.onCreate`. Turning it **on asks
-  first** («تنبيه هام»; «إلغاء» leaves it off) — it costs the faster renderer, so
-  nobody should enable it by accident — and turning it off never asks. Never make
-  it a visual-only control, never move it into the manifest, and never change one
-  side of the marker contract without the other.
+- **The Impeller escape hatch is gone, and the native reader stays.**
+  «إصلاح التشوهات البصرية» was a toggle in Appearance that started the app
+  **without Impeller** on the devices where Impeller painted black squares; the
+  owner removed it (2026-12-15) because nobody used it: no switch, no marker
+  writer, no `DisplayFix` provider, no storage helper. **The `MainActivity` that
+  `tool/patch_android_release.py` generates still checks for
+  `<support>/display_fix.marker` and is left exactly as it is** — that generated
+  `android/` tree is part of the installed host's identity, and changing it
+  would make every installed build un-patchable (`PATCH_NATIVE_CHANGE`). Nothing
+  writes the file any more, so the reader is inert: the engine's own default
+  (Impeller on) is what starts. Never re-add a writer without deciding the whole
+  contract again, and never "tidy" the reader away in a patch cycle.
+- **«تقليل التأثيرات» stays**, and it is the switch Appearance keeps: it removes
+  the toast's blurred drop shadow and its spring on weak devices. The two were
+  neighbours in the same card and are not the same thing — do not remove this
+  one with the other.
+
 - **Nothing may overflow, ever.** An overflowing `Column`/`Row`/`Text` paints
   Flutter's yellow-and-black **overflow stripes** — which is exactly the «two
   yellow lines under the text» the owner reported in the leave window (owner,
