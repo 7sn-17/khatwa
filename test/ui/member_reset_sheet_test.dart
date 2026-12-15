@@ -96,8 +96,18 @@ void main() {
     final l10n = AppLocalizations.of(
       tester.element(find.byType(MemberResetSheet)),
     );
+    // One dropdown, already answering the group scope: the other item lives in
+    // its menu, which is closed until it is opened.
+    final dropdown = find.byType(DropdownButtonFormField<MemberResetScope>);
+    expect(dropdown, findsOneWidget);
     expect(find.text(l10n.penaltyScopeGroup), findsOneWidget);
-    expect(find.text(l10n.penaltyScopeApp), findsOneWidget);
+    await tester.tap(dropdown);
+    await tester.pumpAndSettle();
+    // Both reaches are reachable from here — an app admin's surface offers the
+    // app-wide scope as well.
+    expect(find.text(l10n.penaltyScopeApp), findsWidgets);
+    await tester.tap(find.text(l10n.penaltyScopeApp).last);
+    await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField), 'سبب كافٍ للتصفير');
     await tester.pumpAndSettle();
@@ -106,7 +116,7 @@ void main() {
     await tester.tap(find.text(l10n.confirm));
     await tester.pump();
 
-    expect(sent, MemberResetScope.group);
+    expect(sent, MemberResetScope.global);
   });
 
   testWidgets('a group admin never sees the app-wide scope', (tester) async {
