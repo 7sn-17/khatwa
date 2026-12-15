@@ -184,9 +184,15 @@ class _ImageCropperScreen extends StatefulWidget {
 }
 
 class _ImageCropperScreenState extends State<_ImageCropperScreen> {
-  /// The edited picture is exported at this many pixels square: crisp at three
-  /// times an avatar's drawn size, and far smaller than a camera's own file.
-  static const double _outputSide = 720;
+  /// The source is decoded at this many pixels across: a phone photo's own
+  /// detail, bounded so a 12-megapixel surface is never held for one picture.
+  static const int _decodeWidth = 4096;
+
+  /// The export's hard ceiling. The output is the **crop's own** resolution —
+  /// never upscaled, never flattened to a fixed square — so a member's picture
+  /// keeps the detail they chose (owner, 2026-12-16: the previous fixed 720px
+  /// export was soft the moment it was opened full screen).
+  static const double _maxOutputSide = 4096;
 
   ui.Image? _image;
   bool _failed = false;
@@ -219,7 +225,7 @@ class _ImageCropperScreenState extends State<_ImageCropperScreen> {
       // 12-megapixel surface for a profile picture.
       final codec = await ui.instantiateImageCodec(
         widget.bytes,
-        targetWidth: 2048,
+        targetWidth: _decodeWidth,
       );
       final frame = await codec.getNextFrame();
       if (!mounted) {
@@ -287,19 +293,25 @@ class _ImageCropperScreenState extends State<_ImageCropperScreen> {
         .clamped(_imageSize, side)
         .sourceRect(_imageSize, side);
     if (source.width <= 0 || source.height <= 0) return null;
+    // The crop's own pixels, bounded — and never upscaled: a small crop stays
+    // small and sharp rather than being blown up to a soft square.
+    final outputSide = math.min(
+      _maxOutputSide,
+      math.max(source.width, source.height),
+    );
     final recorder = ui.PictureRecorder();
     ui.Canvas(recorder).drawImageRect(
       image,
       source,
-      const ui.Rect.fromLTWH(0, 0, _outputSide, _outputSide),
+      ui.Rect.fromLTWH(0, 0, outputSide, outputSide),
       ui.Paint()
         ..filterQuality = ui.FilterQuality.high
         ..isAntiAlias = true,
     );
     final picture = recorder.endRecording();
     final cropped = await picture.toImage(
-      _outputSide.toInt(),
-      _outputSide.toInt(),
+      outputSide.toInt(),
+      outputSide.toInt(),
     );
     try {
       final data = await cropped.toByteData(format: ui.ImageByteFormat.png);

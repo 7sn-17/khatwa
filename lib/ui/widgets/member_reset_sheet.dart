@@ -42,6 +42,7 @@ Future<bool?> showMemberResetSheet(
   required bool allowGlobal,
   required Future<bool> Function(MemberResetScope scope, String reason)
   onSubmit,
+  bool hasGroup = true,
 }) => showKhatwaModalBottomSheet<bool>(
   context: context,
   isScrollControlled: true,
@@ -52,6 +53,7 @@ Future<bool?> showMemberResetSheet(
     title: title,
     hint: hint,
     allowGlobal: allowGlobal,
+    hasGroup: hasGroup,
     onSubmit: onSubmit,
   ),
 );
@@ -88,6 +90,8 @@ Future<void> resetMember(
     title: l10n.resetMemberTitle(memberName),
     hint: l10n.penaltyConfirmBody(memberName),
     allowGlobal: allowGlobal,
+    // No group on screen → the app-wide scope is the only real one.
+    hasGroup: groupId != null,
     onSubmit: (scope, reason) async {
       try {
         await write(
@@ -114,6 +118,7 @@ class MemberResetSheet extends StatefulWidget {
     required this.hint,
     required this.allowGlobal,
     required this.onSubmit,
+    this.hasGroup = true,
     super.key,
   });
 
@@ -126,6 +131,13 @@ class MemberResetSheet extends StatefulWidget {
   /// Whether the app-wide scope may be chosen at all.
   final bool allowGlobal;
 
+  /// Whether the member is on screen **inside a group**, so the group scope is
+  /// a real choice. When there is no group (the app-admin user list, the
+  /// leaderboard), the only scope is the app-wide one — offering
+  /// «داخل المجموعة» there answered `group_required` from the server, which is
+  /// exactly the error the owner reported (2026-12-16).
+  final bool hasGroup;
+
   /// Performs the write. Its answer is whether the server accepted.
   final Future<bool> Function(MemberResetScope scope, String reason) onSubmit;
 
@@ -135,7 +147,9 @@ class MemberResetSheet extends StatefulWidget {
 
 class _MemberResetSheetState extends State<MemberResetSheet> {
   final TextEditingController _reason = TextEditingController();
-  MemberResetScope _scope = MemberResetScope.group;
+  late MemberResetScope _scope = widget.hasGroup
+      ? MemberResetScope.group
+      : MemberResetScope.global;
   bool _busy = false;
   String? _error;
 
@@ -203,7 +217,7 @@ class _MemberResetSheetState extends State<MemberResetSheet> {
               style: KhatwaText.rowSub(t.muted),
             ),
             SizedBox(height: 14.h),
-            if (widget.allowGlobal) ...<Widget>[
+            if (widget.allowGlobal && widget.hasGroup) ...<Widget>[
               DropdownButtonFormField<MemberResetScope>(
                 initialValue: _scope,
                 isExpanded: true,

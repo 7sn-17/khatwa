@@ -2999,6 +2999,7 @@
   "suggestionsReplyBody": "سيظهر ردّك داخل بطاقة الاقتراح لكل من يفتح اللوحة.",
   "suggestionsReplySaved": "نُشر ردّك.",
   "suggestionsAuthorLabel": "صاحب الاقتراح",
+  "appDeveloperLabel": "المطوّر — خطوة",
   "suggestionsDeleteTitle": "حذف هذا الاقتراح؟",
   "suggestionsDeleteConfirm": "نعم، حذف الاقتراح",
   "suggestionsDeletedToast": "تم حذف الاقتراح",

@@ -25,6 +25,7 @@ class SuggestionCard extends StatelessWidget {
     required this.onLike,
     this.rank,
     this.adminControls,
+    this.showAuthor = false,
     super.key,
   });
 
@@ -41,6 +42,11 @@ class SuggestionCard extends StatelessWidget {
   /// The admin's tools, built only for the app admin and only while admin mode
   /// is on. A regular member never receives this widget at all.
   final Widget? adminControls;
+
+  /// Draw the author's row. True only for the app admin with admin mode on —
+  /// the board's read carries the author for an admin either way, but a
+  /// suggestion stays anonymous everywhere the mode is off.
+  final bool showAuthor;
 
   @override
   Widget build(BuildContext context) {
@@ -149,7 +155,7 @@ class SuggestionCard extends StatelessWidget {
                       ),
                     ),
                   ],
-                  if (suggestion.author != null) ...<Widget>[
+                  if (showAuthor && suggestion.author != null) ...<Widget>[
                     const SizedBox(height: 10),
                     // Who wrote it: the app admin alone reads this shape, and
                     // only while admin mode is on. Everyone else's card has no
@@ -160,7 +166,11 @@ class SuggestionCard extends StatelessWidget {
                   // is the only way the board talks back.
                   if (suggestion.adminReply != null) ...<Widget>[
                     const SizedBox(height: 12),
-                    _AdminReply(reply: suggestion.adminReply!, t: t),
+                    _AdminReply(
+                      reply: suggestion.adminReply!,
+                      l10n: l10n,
+                      t: t,
+                    ),
                   ],
                   const SizedBox(height: 13),
                   // The like is alone, centred, between two hairlines.
@@ -677,10 +687,11 @@ class _AuthorAvatar extends StatelessWidget {
 /// emerald-tinted ground, the reply mark, and the words in a slightly larger
 /// line so it reads as an answer rather than as more of the request.
 class _AdminReply extends StatelessWidget {
-  const _AdminReply({required this.reply, required this.t});
+  const _AdminReply({required this.reply, required this.l10n, required this.t});
 
   /// The administrator's words, exactly as the server stores them.
   final String reply;
+  final AppLocalizations l10n;
   final KhatwaTokens t;
 
   @override
@@ -691,21 +702,49 @@ class _AdminReply extends StatelessWidget {
       borderRadius: BorderRadius.circular(14),
       border: Border.all(color: t.pri.withValues(alpha: 0.35)),
     ),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        Icon(LucideIcons.messageCircle, size: 16, color: t.pri),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            reply,
-            style: TextStyle(
-              fontSize: 13,
-              height: 1.85,
-              color: t.ink,
-              fontFamily: AppTheme.fontFamily,
+        // Who is speaking. A reply from nobody reads as another member's
+        // comment (owner, 2026-12-16), so the board's own voice is named and
+        // ticked.
+        Row(
+          children: <Widget>[
+            Icon(LucideIcons.badgeCheck, size: 15, color: t.pri),
+            const SizedBox(width: 5),
+            Flexible(
+              child: Text(
+                l10n.appDeveloperLabel,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w800,
+                  color: t.pri,
+                  fontFamily: AppTheme.fontFamily,
+                ),
+              ),
             ),
-          ),
+          ],
+        ),
+        const SizedBox(height: 5),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Icon(LucideIcons.messageCircle, size: 16, color: t.pri),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                reply,
+                style: TextStyle(
+                  fontSize: 13,
+                  height: 1.85,
+                  color: t.ink,
+                  fontFamily: AppTheme.fontFamily,
+                ),
+              ),
+            ),
+          ],
         ),
       ],
     ),

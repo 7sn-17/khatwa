@@ -156,6 +156,7 @@ void main() {
     await tester.pumpWidget(
       app(
         SuggestionCard(
+          showAuthor: true,
           suggestion: const Suggestion(
             id: 's1',
             title: 'تذكير قبل انتهاء اليوم',
@@ -179,6 +180,36 @@ void main() {
     expect(find.text('سننظر في اقتراحك قريباً'), findsOneWidget);
     expect(find.text('صاحب الاقتراح'), findsOneWidget);
     expect(find.text('بشار'), findsOneWidget);
+    // The answer is named: a reply from nobody reads as another member's
+    // comment (owner, 2026-12-16).
+    expect(find.text('المطوّر — خطوة'), findsOneWidget);
+  });
+
+  testWidgets('the author is drawn only when the mode asks for it', (
+    tester,
+  ) async {
+    // The board's read carries the author for an app admin either way; the
+    // card shows it only in admin mode, so a suggestion stays anonymous
+    // wherever the mode is off.
+    await tester.pumpWidget(
+      app(
+        SuggestionCard(
+          suggestion: const Suggestion(
+            id: 's1',
+            title: 'تذكير قبل انتهاء اليوم',
+            body: '',
+            category: SuggestionCategory.newFeature,
+            status: SuggestionStatus.open,
+            likesCount: 0,
+            likedByMe: false,
+            author: SuggestionAuthor(id: 'u1', displayName: 'بشار'),
+          ),
+          onLike: () {},
+        ),
+      ),
+    );
+    expect(find.text('بشار'), findsNothing);
+    expect(find.text('صاحب الاقتراح'), findsNothing);
   });
 
   testWidgets('«قيد التنفيذ» shows its own badge', (tester) async {
