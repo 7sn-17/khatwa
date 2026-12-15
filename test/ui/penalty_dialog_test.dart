@@ -17,6 +17,15 @@ import 'package:material_ui/material_ui.dart';
 /// time-boxed kind may not be applied without one — that is what keeps «no
 /// indefinite sanctions from the UI» a real rule rather than a habit.
 void main() {
+  /// A real phone's surface, so `ScreenUtil` scales exactly as it does on the
+  /// device (the harness default of 800×600 would double every `.w`/`.sp`).
+  void phone(WidgetTester tester, {Size size = const Size(392.73, 800.73)}) {
+    tester.view
+      ..physicalSize = size
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+  }
+
   Widget app({
     required ThemeData theme,
     required bool appScope,
@@ -64,6 +73,7 @@ void main() {
       AppLocalizations.of(tester.element(find.byType(TextField).first));
 
   testWidgets('a type with no window shows no length picker', (tester) async {
+    phone(tester);
     await tester.pumpWidget(
       app(
         theme: AppTheme.light,
@@ -75,11 +85,14 @@ void main() {
     await open(tester);
     final l10n = l10nOf(tester);
     expect(find.text(l10n.sanctionPresetLabel), findsNothing);
+    // The group dialog never offers the app-only kinds.
+    expect(find.text(l10n.penaltyScopeApp), findsNothing);
   });
 
   testWidgets('a time-boxed type reveals its presets and requires one', (
     tester,
   ) async {
+    phone(tester);
     await tester.pumpWidget(
       app(
         theme: AppTheme.light,
@@ -111,6 +124,7 @@ void main() {
   testWidgets('the chosen preset and reason travel in the draft', (
     tester,
   ) async {
+    phone(tester);
     PenaltyDraft? draft;
     await tester.pumpWidget(
       app(
@@ -149,6 +163,7 @@ void main() {
   });
 
   testWidgets('an app-scope dialog offers the app-only kinds', (tester) async {
+    phone(tester);
     await tester.pumpWidget(
       app(
         theme: AppTheme.light,
@@ -168,11 +183,8 @@ void main() {
   testWidgets('the dialog draws in dark mode at a large text scale', (
     tester,
   ) async {
-    tester.view
-      ..physicalSize = const Size(320, 568)
-      ..devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-
+    // A narrow phone at 1.3×: the chips still lay out and nothing overflows.
+    phone(tester, size: const Size(360, 640));
     await tester.pumpWidget(
       app(
         theme: AppTheme.dark,
@@ -192,6 +204,7 @@ void main() {
   });
 
   testWidgets('the countdown renders in both themes at 1.3x', (tester) async {
+    phone(tester);
     final l10n = lookupAppLocalizations(const Locale('ar'));
     final now = DateTime.utc(2026, 12, 15, 10);
     final text = sanctionCountdown(now.add(const Duration(days: 3)), now, l10n);

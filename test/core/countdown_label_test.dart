@@ -74,10 +74,12 @@ void main() {
   });
 
   test('the server clock decides, not the device', () {
-    // A device an hour behind the server must not move the window.
+    // The same window read with a device clock an hour *ahead* of the server:
+    // the server's answer is a whole day, the device's would be hours — so the
+    // server's is the one that must be shown.
     final endsAt = DateTime.utc(2026, 12, 16, 10);
-    final deviceNow = DateTime.utc(2026, 12, 15, 9);
     final serverNow = DateTime.utc(2026, 12, 15, 10);
+    final deviceNow = DateTime.utc(2026, 12, 15, 11);
     expect(
       sanctionCountdown(endsAt, serverNow, l10n),
       l10n.sanctionCountdownDays(1),
