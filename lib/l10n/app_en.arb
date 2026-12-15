@@ -3122,6 +3122,7 @@
   "suggestionsReplyBody": "Your reply appears inside the suggestion's card for everyone who opens the board.",
   "suggestionsReplySaved": "Your reply is published.",
   "suggestionsAuthorLabel": "Suggested by",
+  "appDeveloperLabel": "The developer · Khatwa",
   "suggestionsDeleteTitle": "Delete this suggestion?",
   "suggestionsDeleteConfirm": "Yes, delete the suggestion",
   "suggestionsDeletedToast": "The suggestion was deleted",

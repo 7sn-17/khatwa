@@ -68,6 +68,11 @@ void main() {
       ],
     );
     addTearDown(container.dispose);
+    // The board is auto-disposed, so a bare `read` of its future loses its
+    // listener and Riverpod disposes it mid-load. Keeping one listener is what
+    // the widget tree does in the app.
+    final sub = container.listen(suggestionsBoardProvider, (_, _) {});
+    addTearDown(sub.close);
     return container;
   }
 

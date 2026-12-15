@@ -1,4 +1,5 @@
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:khatwa/core/media/image_urls.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
@@ -136,7 +137,12 @@ class _AppImageViewerState extends State<AppImageViewer>
     final picture = url == null
         ? _Initial(name: widget.name)
         : KhatwaImage(
-            url: url,
+            // The **full** rendition, not the avatar's 240px one: this is the
+            // screen where the photo is the whole point, and a small source
+            // here is exactly the «small, square, poor quality» the owner
+            // reported (2026-12-16). ImageKit answers 1600px wide (sharp on any
+            // phone at 3×); any other host is asked for the original.
+            url: ImageUrls.sized(url, width: 1600)!,
             fit: BoxFit.contain,
             placeholder: Center(child: KhatwaSpinner(color: t.pri)),
             // A picture that will not load says so, with a way to try again —
@@ -164,7 +170,7 @@ class _AppImageViewerState extends State<AppImageViewer>
                 transformationController: _transform,
                 minScale: 1,
                 maxScale: 4,
-                child: Center(child: heroed),
+                child: Center(child: SizedBox.expand(child: heroed)),
               ),
             ),
           ),

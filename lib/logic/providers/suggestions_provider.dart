@@ -31,9 +31,9 @@ class SuggestionsAdminMode extends _$SuggestionsAdminMode {
 
   /// Turns admin mode on or off.
   ///
-  /// A method rather than a setter: the state it writes is a read switch, and
-  /// there is nothing here to "get" (the board watches the provider, not this
-  /// notifier).
+  /// The mode is a **drawing** switch now: the board's reads carry the author
+  /// for an app admin either way (see `SuggestionsBoard._adminReads`), and this
+  /// decides whether the cards show it.
   // ignore: use_setters_to_change_properties
   void set(bool value) => state = value;
 }
@@ -130,18 +130,25 @@ class SuggestionsBoard extends _$SuggestionsBoard {
 
   /// Which read this board makes: the public shape, or the admin one that
   /// carries the author. Every page, sort and refresh honours it.
-  bool get _asAdmin => ref.read(suggestionsAdminModeProvider);
+  /// Whether this board's reads carry the author.
+  ///
+  /// Set by [build] from the app-admin flag alone — **not** from the screen's
+  /// admin-mode toggle. The toggle is a drawing choice; the *read* must not
+  /// depend on the order two providers resolve in, which is how the author row
+  /// came back empty on the owner's phone (2026-12-16). A member never gets
+  /// here true, and the server refuses the admin list to anyone else.
+  bool _adminReads = false;
+
+  bool get _asAdmin => _adminReads;
 
   @override
   Future<SuggestionsState> build() async {
     final repo = ref.watch(suggestionsRepositoryProvider);
-    // Admin mode is a different **read**: the admin list is the one shape that
-    // carries the author, so turning the mode on re-reads rather than
-    // decorating what is already there. The app-admin check keeps a member from
-    // ever asking for a read the server would refuse.
-    final asAdmin =
-        ref.watch(suggestionsAdminModeProvider) &&
-        (ref.watch(myAppAdminProvider).value ?? false);
+    // The admin list is the one shape that carries the author, so an app admin
+    // reads it whether or not admin mode is on; the cards decide whether to
+    // draw the author (that is what the mode is for).
+    final asAdmin = ref.watch(myAppAdminProvider).value ?? false;
+    _adminReads = asAdmin;
     // Two small reads, one after the other: the active page, then the small
     // implemented list. Both are needed before the screen can be honest about
     // its two sections.
@@ -402,6 +409,12 @@ class SuggestionsBoard extends _$SuggestionsBoard {
 
   /// Soft-deletes a suggestion (the app admin only) and returns where it was,
   /// so the undo can put it back in the same place.
+  ///
+  /// **The delete is the write; the refresh is not.** If the row is gone and
+  /// the re-read then fails — a dropped connection, a slow mirror — the member
+  /// must be told the truth (it was deleted), not shown an error for the wrong
+  /// thing (owner's report, 2026-12-16). The card leaves the list at once, and
+  /// the board is re-read when it next can be.
   Future<SuggestionLocation> delete(Suggestion target) async {
     await ref.read(suggestionsRepositoryProvider).delete(target.id);
     final current = state.value;
@@ -412,8 +425,25 @@ class SuggestionsBoard extends _$SuggestionsBoard {
       location = activeAt >= 0
           ? SuggestionLocation(done: false, index: activeAt)
           : SuggestionLocation(done: true, index: doneAt < 0 ? 0 : doneAt);
+      // Take the card out at once: the server already accepted the delete.
+      state = AsyncValue<SuggestionsState>.data(
+        current.copyWith(
+          active: <Suggestion>[
+            for (final item in current.active)
+              if (item.id != target.id) item,
+          ],
+          done: <Suggestion>[
+            for (final item in current.done)
+              if (item.id != target.id) item,
+          ],
+        ),
+      );
     }
-    await refresh();
+    try {
+      await refresh();
+    } on Object {
+      // The delete stands; the list will be re-read when it next can be.
+    }
     ref.invalidate(suggestionStatsProvider);
     return location;
   }

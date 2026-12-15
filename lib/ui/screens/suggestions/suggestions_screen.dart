@@ -586,6 +586,9 @@ class _SuggestionsScreenState extends ConsumerState<SuggestionsScreen>
       suggestion: suggestion,
       rank: rank,
       onLike: () => unawaited(_like(suggestion)),
+      // The author is drawn only for the app admin **with admin mode on**: the
+      // read carries it, the mode decides whether it is shown.
+      showAuthor: isAdmin && _adminMode,
       // Built only for an app admin with admin mode on: nothing is drawn for
       // anyone else, not even disabled.
       adminControls: isAdmin && _adminMode
