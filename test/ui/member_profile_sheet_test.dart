@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
+import 'package:khatwa/core/time/clock_label.dart';
 import 'package:khatwa/data/models/member_profile_summary.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/member_profile_provider.dart';
@@ -19,6 +20,8 @@ import 'package:material_ui/material_ui.dart';
 void main() {
   MemberProfileSummary summary({
     bool isSelf = false,
+    bool canNudge = false,
+    bool canReport = false,
     List<Map<String, Object?>> shared = const <Map<String, Object?>>[],
   }) => MemberProfileSummary.fromJson(<String, Object?>{
     'user_id': 'u1',
@@ -37,8 +40,8 @@ void main() {
     'week': const <Map<String, Object?>>[],
     'capabilities': <String, Object?>{
       'is_self': isSelf,
-      'can_nudge': false,
-      'can_report': false,
+      'can_nudge': canNudge,
+      'can_report': canReport,
     },
     'shared_groups': shared,
   });
@@ -196,6 +199,98 @@ void main() {
     expect(find.byType(KhatwaGroupAvatar), findsNothing);
   });
 
+  testWidgets('the roster hands over today, and the card shows it', (
+    tester,
+  ) async {
+    phone(tester);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          memberProfileProvider(key).overrideWith(
+            (ref) async => summary(canNudge: true, canReport: true),
+          ),
+        ],
+        child: app(
+          MemberProfileSheet(
+            userId: 'u1',
+            groupId: 'g1',
+            // The controls draw only when the caller offers them, exactly as
+            // the roster does.
+            onEncourage: (_) async => true,
+            onReport: (_) async {},
+            extras: const MemberProfileExtras(
+              wirdDone: true,
+              bidPages: 7,
+              bidFinished: true,
+              pagesToday: 4,
+              finishedAt: '17:45',
+              // The caller's own nudge is spent, so the control is the
+              // server's «شجّعته اليوم» and not a second invitation.
+              encourage: EncourageOffer.settled,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(MemberProfileSheet)),
+    );
+    expect(find.text(l10n.today), findsOneWidget);
+    expect(find.text(l10n.wirdDoneStatus), findsOneWidget);
+    expect(find.text(l10n.bidDoneToday(7)), findsOneWidget);
+    expect(find.text(l10n.pagesTodayLabel), findsOneWidget);
+    // 17:45 is the shape that is stored; the member reads a 12-hour clock.
+    expect(find.text(finishedAtText('17:45', l10n)), findsOneWidget);
+    expect(find.text(l10n.encouragedTodayLabel), findsOneWidget);
+    expect(find.text(l10n.report), findsOneWidget);
+  });
+
+  testWidgets('an off control says why, and the board place is shown', (
+    tester,
+  ) async {
+    phone(tester);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          memberProfileProvider(key)
+              .overrideWith((ref) async => summary(canNudge: true)),
+        ],
+        child: app(
+          MemberProfileSheet(
+            userId: 'u1',
+            groupId: 'g1',
+            onEncourage: (_) async => true,
+            extras: const MemberProfileExtras(
+              place: 7,
+              encourage: EncourageOffer.off,
+              encourageOffDetail: 'أوقف المشرف التشجيع في «مجموعة ثانية»',
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(MemberProfileSheet)),
+    );
+    expect(find.text(l10n.ranking), findsOneWidget);
+    expect(find.text('7'), findsOneWidget);
+
+    // The control stays — visibly off — and tapping it explains why, rather
+    // than disappearing and leaving the member to wonder.
+    await tester.ensureVisible(find.text(l10n.encourageOffInGroup));
+    await tester.pump();
+    await tester.tap(find.text(l10n.encourageOffInGroup));
+    // Two bounded pumps: the toast's own entrance, without `pumpAndSettle`
+    // running the clock far enough to hide it again.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.text('أوقف المشرف التشجيع في «مجموعة ثانية»'), findsOneWidget);
+  });
+
   testWidgets('the sheet lays out at a 1.3× font without overflowing', (
     tester,
   ) async {
@@ -205,6 +300,8 @@ void main() {
         overrides: [
           memberProfileProvider(key).overrideWith(
             (ref) async => summary(
+              canNudge: true,
+              canReport: true,
               shared: const <Map<String, Object?>>[
                 {'id': 'g2', 'name': 'مجموعة ثانية', 'member_count': 4},
               ],
@@ -212,9 +309,19 @@ void main() {
           ),
         ],
         child: app(
-          const MediaQuery(
-            data: MediaQueryData(textScaler: TextScaler.linear(1.3)),
-            child: MemberProfileSheet(userId: 'u1', groupId: 'g1'),
+          MediaQuery(
+            data: const MediaQueryData(textScaler: TextScaler.linear(1.3)),
+            child: MemberProfileSheet(
+              userId: 'u1',
+              groupId: 'g1',
+              onEncourage: (_) async => true,
+              onReport: (_) async {},
+              extras: const MemberProfileExtras(
+                wirdDone: false,
+                pagesToday: 0,
+                place: 12,
+              ),
+            ),
           ),
         ),
       ),

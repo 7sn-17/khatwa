@@ -34,6 +34,7 @@ import 'package:khatwa/ui/widgets/design/points_message.dart';
 import 'package:khatwa/ui/widgets/design/wird_message.dart';
 import 'package:khatwa/ui/widgets/hero_arc.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
+import 'package:khatwa/ui/widgets/member_profile_sheet.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:khatwa/ui/widgets/report_form_sheet.dart';
 import 'package:khatwa/ui/widgets/wird_actions.dart';
@@ -171,14 +172,6 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
 
   /// Whether the caller administers the group (the owner or an admin).
   bool get _isAdmin => _myRole.isAdmin;
-
-  /// The Arabic label for a role (the «المالك» / «مشرف» / «عضو» pills and the
-  /// sheet headers).
-  String _roleLabel(AppLocalizations l10n, GroupRole role) => switch (role) {
-    GroupRole.owner => l10n.ownerRole,
-    GroupRole.admin => l10n.supervisorRole,
-    GroupRole.member => l10n.memberRole,
-  };
 
   /// Real per-group feature switches (PRD §6.4), mirrored from the group row.
   ///
@@ -1054,284 +1047,67 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
     );
   }
 
+  /// The roster's member card — **the** member sheet, the one every screen
+  /// draws.
+  ///
+  /// What this screen already knows and the sheet does not — today's wird, the
+  /// pledge, the pages read today, the finish time, and which face the
+  /// encourage control wears — travels as [MemberProfileExtras], so the card
+  /// shows the member's whole day without a second read. The callbacks are the
+  /// roster's own: the nudge is the real `nudge_member` path, the report opens
+  /// the shared form.
   void _openMemberSheet(UiMember member) {
     final l10n = AppLocalizations.of(context);
-    final isMe = member.isCurrentUser;
     // The server says how many nudges this member is still owed today; the
     // session echo only covers the one we just spent. Zero left → «شجّعته».
     final settled = member.nudgesToday >= 1 || _nudgedOut.contains(member.id);
     unawaited(
-      showKhatwaModalBottomSheet<void>(
-        context: context,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      showMemberProfileSheet(
+        context,
+        userId: member.id,
+        groupId: widget.group.id,
+        extras: MemberProfileExtras(
+          wirdDone: member.status == MemberStatus.finished,
+          bidPages: member.bidPages,
+          bidFinished: member.bidFinished,
+          pagesToday: _pagesRead(member),
+          finishedAt: member.finishedAt,
+          encourage: !_encourageOn
+              ? EncourageOffer.off
+              : member.status == MemberStatus.finished
+              ? EncourageOffer.finished
+              : settled
+              ? EncourageOffer.settled
+              : EncourageOffer.available,
+          encourageOffDetail: l10n.encourageOffDetail(widget.group.name),
+          // An arrow closure *returns* the push's future, which is what a
+          // `VoidCallback` may do — `unawaited` around it is noise.
+          onFullStatistics: member.isCurrentUser
+              ? () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const StatisticsScreen(),
+                  ),
+                )
+              : null,
         ),
-        builder: (sheetContext) {
-          // Scrollable: the sheet content (avatar, stats, info box,
-          // report/block row) is ~11px taller than the sheet's max
-          // height on a 390px phone, which overflowed the Column.
-          // The HTML sheet scrolls too.
-          return SafeArea(
-            child: SingleChildScrollView(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 22),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    _GrabHandle(),
-                    const SizedBox(height: 12),
-                    KhatwaAvatar(
-                      name: member.name,
-                      backgroundColor: member.color,
-                      imageUrl: member.avatarUrl,
-                      size: 62,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      // HTML `openMember` shows the raw name, which for
-                      // the current user includes " (أنت)".
-                      isMe ? '${member.name} ${l10n.youInParens}' : member.name,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 19,
-                        fontWeight: FontWeight.w800,
-                        fontFamily: AppTheme.fontFamily,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      // HTML: "{role} في «{group}» • {status}".
-                      // NOTE: gen-l10n orders the parameters
-                      // alphabetically (group, role, status), not in
-                      // message order — pass them in that order.
-                      l10n.memberSheetSub(
-                        widget.group.name,
-                        _roleLabel(l10n, member.role),
-                        member.status == MemberStatus.finished
-                            ? l10n.finishedToday
-                            : l10n.notFinishedWirdToday,
-                      ),
-                      textAlign: TextAlign.center,
-                      // HTML `.mp-sub`: 12.5px muted.
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color:
-                            Theme.of(sheetContext).brightness == Brightness.dark
-                            ? KhatwaColors.darkMuted
-                            : KhatwaColors.lightMuted,
-                        fontFamily: AppTheme.fontFamily,
-                      ),
-                    ),
-                    // HTML `.mp-head{padding-bottom:10px}`.
-                    const SizedBox(height: 10),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceAround,
-                      children: <Widget>[
-                        // TOTAL points, not today's: [UiMember.points]
-                        // is today's points, [UiMember.totalPoints] is
-                        // the member's whole balance (user note
-                        // 2026-12-09: Statistics, member sheet and
-                        // own profile all show total points).
-                        StatBlock(
-                          // The day view and the ranking read describe a
-                          // period, not a lifetime: show a dash rather than a 0
-                          // nobody measured.
-                          value: member.totalPoints == null
-                              ? '—'
-                              : '${member.totalPoints}',
-                          label: l10n.totalPointsLabel,
-                        ),
-                        StatBlock(
-                          value: '${member.streak}',
-                          label: l10n.streakDaysLabel,
-                        ),
-                        StatBlock(
-                          value: '${_pagesRead(member)}',
-                          label: l10n.pagesTodayLabel,
-                        ),
-                      ],
-                    ),
-                    // HTML `.calc{margin-top:14px}` (collapsed with
-                    // `.mp-stats{margin-bottom:10px}`).
-                    const SizedBox(height: 14),
-                    // Info box (HTML `.calc` in `openMember`): wird
-                    // status, today's bid, last activity.
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 15,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color:
-                            Theme.of(sheetContext).brightness == Brightness.dark
-                            ? KhatwaColors.darkCard
-                            : Colors.white,
-                        border: Border.all(
-                          color:
-                              Theme.of(sheetContext).brightness ==
-                                  Brightness.dark
-                              ? KhatwaColors.darkLine
-                              : KhatwaColors.lightLine,
-                        ),
-                        borderRadius: BorderRadius.circular(18),
-                      ),
-                      child: Column(
-                        children: <Widget>[
-                          _CalcRow(
-                            label: l10n.wirdStatusLabel,
-                            value: member.status == MemberStatus.finished
-                                ? l10n.wirdDoneStatus
-                                : l10n.wirdPendingStatus,
-                          ),
-                          _CalcRow(
-                            label: l10n.bidTodayLabel,
-                            value: (member.bidPages ?? 0) > 0
-                                ? (member.bidFinished
-                                      ? l10n.bidDoneToday(member.bidPages!)
-                                      : l10n.bidPendingToday(member.bidPages!))
-                                : l10n.noBidToday,
-                          ),
-                          _CalcRow(
-                            label: l10n.lastActivityLabel,
-                            value: member.status == MemberStatus.finished
-                                ? finishedAtText(member.finishedAt ?? '', l10n)
-                                : l10n.notFinishedToday,
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    if (isMe)
-                      _SoftButton(
-                        label: l10n.myFullStatistics,
-                        icon: LucideIcons.trendingUp,
-                        onPressed: () {
-                          Navigator.of(sheetContext).pop();
-                          Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => const StatisticsScreen(),
-                            ),
-                          );
-                        },
-                      )
-                    else if (!_encourageOn)
-                      // The group's admin switched encouragement off. The
-                      // button stays — visibly off — and tapping it says why:
-                      // a member must never be left wondering where a feature
-                      // went, only that this group does not use it.
-                      _SoftButton(
-                        label: l10n.encourageOffInGroup,
-                        icon: LucideIcons.heart,
-                        onPressed: () => KhatwaToast.show(
-                          context,
-                          title: l10n.encourageOffInGroup,
-                          detail: l10n.encourageOffDetail(widget.group.name),
-                          type: ToastType.warning,
-                          icon: LucideIcons.heart,
-                        ),
-                      )
-                    else if (member.status == MemberStatus.finished)
-                      // A finisher gets NO "شجّعه" button: شجّعه is
-                      // only for someone who has NOT finished today's
-                      // wird. He gets a disabled "أنهى ورد اليوم"
-                      // state instead (same soft button shape as the
-                      // «شجّعته» state below). User note
-                      // 2026-12-09 — this OVERRIDES the earlier brief
-                      // that showed "شجّعه" for finished members too.
-                      _SoftButton(
-                        label: l10n.finishedToday,
-                        icon: LucideIcons.check,
-                        onPressed: null,
-                      )
-                    else if (settled)
-                      // The server says both daily nudges are spent for
-                      // this member: the soft, disabled «شجّعته اليوم»
-                      // state. It is the server's count, never a
-                      // session memory.
-                      _SoftButton(
-                        label: l10n.encouragedTodayLabel,
-                        icon: LucideIcons.check,
-                        onPressed: null,
-                      )
-                    else
-                      Builder(
-                        builder: (buttonContext) => KhatwaGoldButton(
-                          label: l10n.encourage,
-                          icon: LucideIcons.heart,
-                          // The heart only flies once the server accepts; on
-                          // a refusal the sheet stays open and the reason is
-                          // said in place.
-                          onPressed: () => unawaited(
-                            KhatwaHeart.burst(
-                              buttonContext,
-                              sent: () async {
-                                final accepted = await _encourage(member);
-                                if (accepted && sheetContext.mounted) {
-                                  Navigator.of(sheetContext).pop();
-                                }
-                                return accepted;
-                              },
-                            ),
-                          ),
-                        ),
-                      ),
-                    // HTML `.mp-actions`: «إبلاغ» for every member
-                    // except yourself. The design's second action,
-                    // «حظر», is a personal notification mute with no
-                    // server support yet, so it is not shown rather
-                    // than faked — the mute is its own future task.
-                    if (!isMe) ...<Widget>[
-                      const SizedBox(height: 9),
-                      Row(
-                        children: <Widget>[
-                          Expanded(
-                            child: _DangerSoftButton(
-                              label: l10n.report,
-                              icon: LucideIcons.flag,
-                              onPressed: () {
-                                // The report form: the member's name
-                                // is already known (the reporter
-                                // tapped him), so the form SHOWS it as
-                                // context and never asks for it — only
-                                // reason + details.
-                                Navigator.of(sheetContext).pop();
-                                _openReportForm(member);
-                              },
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-          );
-        },
+        onEncourage: (groupId) => _encourage(member),
+        onReport: (groupId) async => _openReportForm(member),
       ),
     );
   }
 
-  /// Ranking-tab tap: a READ-ONLY member profile.
+  /// Ranking-tab tap: the same card, read-only.
   ///
-  /// Same visual language as [_openMemberSheet] (grab handle,
-  /// avatar, name, stats, info box) but with NO action at all —
-  /// no encourage / finish / report / block, nothing tappable.
-  /// It only reports the member's ranking numbers and the group
-  /// name, and is dismissed by dragging down or tapping outside.
+  /// The ranking row deliberately offers no action, so no callbacks are handed
+  /// over and the sheet draws none — it only reports the member's numbers, with
+  /// the place the row itself carries.
   void _openReadOnlyProfile(UiRankingEntry entry) {
     unawaited(
-      showKhatwaModalBottomSheet<void>(
-        context: context,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-        ),
-        builder: (_) => _ReadOnlyProfileSheet(
-          entry: entry,
-          groupName: widget.group.name,
-          roleLabel: _roleLabel(l10n, entry.member.role),
-        ),
+      showMemberProfileSheet(
+        context,
+        userId: entry.member.id,
+        groupId: widget.group.id,
+        extras: MemberProfileExtras(place: entry.rank),
       ),
     );
   }
@@ -1773,45 +1549,6 @@ class _GrabHandle extends StatelessWidget {
   }
 }
 
-/// One row of the HTML `.calc` box: label on one side, bold
-/// value on the other.
-class _CalcRow extends StatelessWidget {
-  const _CalcRow({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: <Widget>[
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 13.5,
-              color: Theme.of(context).brightness == Brightness.dark
-                  ? KhatwaColors.darkMuted
-                  : KhatwaColors.lightMuted,
-              fontFamily: AppTheme.fontFamily,
-            ),
-          ),
-          Text(
-            value,
-            style: const TextStyle(
-              fontSize: 13.5,
-              fontWeight: FontWeight.w700,
-              fontFamily: AppTheme.fontFamily,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 /// Gold-soft pill button (HTML `.encourage`): gold-soft bg,
 /// gold text, radius 999. The sent state is emerald-soft / ok.
 class _EncourageButton extends StatelessWidget {
@@ -1873,101 +1610,6 @@ class _EncourageButton extends StatelessWidget {
                 ),
               ],
             ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Soft danger button (HTML `.btn.danger-soft`).
-class _DangerSoftButton extends StatelessWidget {
-  const _DangerSoftButton({
-    required this.label,
-    required this.icon,
-    required this.onPressed,
-  });
-
-  final String label;
-  final IconData icon;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return SizedBox(
-      height: 52,
-      child: TextButton.icon(
-        onPressed: onPressed,
-        icon: Icon(icon, size: 18, color: KhatwaColors.danger),
-        label: Text(
-          label,
-          style: const TextStyle(
-            color: KhatwaColors.danger,
-            fontWeight: FontWeight.w700,
-            fontFamily: AppTheme.fontFamily,
-          ),
-        ),
-        style: TextButton.styleFrom(
-          backgroundColor: isDark
-              ? const Color(0xFF331A16)
-              : const Color(0xFFFDECEA),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Soft emerald button (HTML `.btn.soft`): soft background,
-/// pri text, radius 14, min-height 52. Used in the member sheet
-/// for "إحصائياتي الكاملة" and for the disabled "شجّعته اليوم"
-/// state — the shared `KhatwaOutlineButton` is outlined, which
-/// the HTML is not. A disabled soft button keeps its colours
-/// (the HTML has no disabled-opacity rule for `.btn`).
-class _SoftButton extends StatelessWidget {
-  const _SoftButton({
-    required this.label,
-    required this.icon,
-    required this.onPressed,
-  });
-
-  final String label;
-  final IconData icon;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final pri = isDark ? KhatwaColors.emeraldDark : KhatwaColors.emerald;
-    return SizedBox(
-      height: 52,
-      child: ElevatedButton.icon(
-        onPressed: onPressed,
-        style: ElevatedButton.styleFrom(
-          backgroundColor: isDark
-              ? KhatwaColors.darkSoft
-              : KhatwaColors.lightSoft,
-          foregroundColor: pri,
-          disabledBackgroundColor: isDark
-              ? KhatwaColors.darkSoft
-              : KhatwaColors.lightSoft,
-          disabledForegroundColor: pri,
-          elevation: 0,
-          shadowColor: Colors.transparent,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-        ),
-        icon: Icon(icon, size: 17),
-        label: Text(
-          label,
-          style: const TextStyle(
-            fontSize: 15.5,
-            fontWeight: FontWeight.w700,
-            fontFamily: AppTheme.fontFamily,
           ),
         ),
       ),
@@ -4162,141 +3804,6 @@ class _BidBadge extends StatelessWidget {
   }
 }
 
-/// Read-only member profile opened by tapping a Ranking row.
-///
-/// Purely informational: avatar, name, ranking numbers (position,
-/// points, streak) and the group name. It has NO button and
-/// nothing tappable — no encourage / finish / report / block — and
-/// is dismissed by dragging down or tapping outside.
-class _ReadOnlyProfileSheet extends ConsumerWidget {
-  const _ReadOnlyProfileSheet({
-    required this.entry,
-    required this.groupName,
-    required this.roleLabel,
-  });
-
-  /// The ranking entry shown (position, points, streak).
-  final UiRankingEntry entry;
-
-  /// The group the member is being viewed in.
-  final String groupName;
-
-  /// "مشرف" / "عضو" for the sub-line.
-  final String roleLabel;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context);
-    final member = entry.member;
-    // The achievement beside the numbers: khatmahs the member finished as
-    // part of a group. Null while it is loading, so nothing is invented.
-    final khatmahs = ref.watch(completedKhatmahsProvider(member.id)).value;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
-    final line = isDark ? KhatwaColors.darkLine : KhatwaColors.lightLine;
-    return SafeArea(
-      child: SingleChildScrollView(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 22),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              _GrabHandle(),
-              const SizedBox(height: 12),
-              KhatwaAvatar(
-                name: member.name,
-                backgroundColor: member.color,
-                imageUrl: member.avatarUrl,
-                size: 62,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                entry.isCurrentUser
-                    ? '${member.name} ${l10n.youInParens}'
-                    : member.name,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 19,
-                  fontWeight: FontWeight.w800,
-                  fontFamily: AppTheme.fontFamily,
-                ),
-              ),
-              const SizedBox(height: 3),
-              Text(
-                // Reuses the member-sheet sub-line: role + group
-                // name + wird status — no new strings.
-                l10n.memberSheetSub(
-                  groupName,
-                  roleLabel,
-                  member.status == MemberStatus.finished
-                      ? l10n.finishedToday
-                      : l10n.notFinishedWirdToday,
-                ),
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  color: muted,
-                  fontFamily: AppTheme.fontFamily,
-                ),
-              ),
-              const SizedBox(height: 10),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: <Widget>[
-                  StatBlock(value: '${entry.rank}', label: l10n.ranking),
-                  StatBlock(value: '${entry.points}', label: l10n.points),
-                  StatBlock(value: '${member.streak}', label: l10n.streak),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Text(
-                khatmahs == null
-                    ? l10n.completedKhatmahsLabel
-                    : l10n.completedKhatmahsCount(khatmahs),
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  color: muted,
-                  fontFamily: AppTheme.fontFamily,
-                ),
-              ),
-              const SizedBox(height: 10),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 15,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: isDark ? KhatwaColors.darkCard : Colors.white,
-                  border: Border.all(color: line),
-                  borderRadius: BorderRadius.circular(18),
-                ),
-                child: Column(
-                  children: <Widget>[
-                    _CalcRow(
-                      label: l10n.wirdStatusLabel,
-                      value: member.status == MemberStatus.finished
-                          ? l10n.wirdDoneStatus
-                          : l10n.wirdPendingStatus,
-                    ),
-                    _CalcRow(
-                      label: l10n.lastActivityLabel,
-                      value: member.status == MemberStatus.finished
-                          ? finishedAtText(member.finishedAt ?? '', l10n)
-                          : l10n.notFinishedToday,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// Group ranking tab: the HTML group-detail ranking rows.
 ///
 /// A header (trophy tile + "ترتيب المجموعة اليوم" + your rank
@@ -4313,7 +3820,7 @@ class _ReadOnlyProfileSheet extends ConsumerWidget {
 ///   chip with a gold flame.
 /// * "أنت" chip next to the name (gold on the first-place card).
 /// No points shown, no explanation text, no progress bar.
-/// Tapping a row opens a READ-ONLY profile sheet (no actions).
+/// Tapping a row opens the member card, with no actions.
 /// NO shadow on any row, and none on the first-place card:
 /// HTML `.grank2` has 0 2 10 on every row and 0 14 30
 /// rgba(7,66,51,.28) on the first-place card, but that shadow
