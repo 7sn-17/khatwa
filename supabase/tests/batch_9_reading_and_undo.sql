@@ -104,15 +104,17 @@ begin
     n = 1, n::text);
 
   -- --- It is never moved forward by an undo -------------------------------
-  -- A pointer below the wird's floor (a reset, say) must stay where it is: undo
-  -- restores the memory, it never pushes the member forward.
-  update public.group_members set personal_page_pointer = 5
-   where group_id = g and user_id = um;
+  -- A completion exists for this wird (its own INSERT trigger has already
+  -- raised the pointer to the end). Then the pointer is put **below** the
+  -- wird's floor — a reset, say. Deleting the completion must leave it there:
+  -- the guard is a strict `>`, so an undo can only ever move it back.
   insert into public.completions (assignment_id, user_id, idempotency_key,
     completed_at_server)
   values (a_today.id, um, 'reading-test-fwd-1', now())
   on conflict (assignment_id) do nothing;
   update public.daily_assignments set status = 'completed' where id = a_today.id;
+  update public.group_members set personal_page_pointer = 5
+   where group_id = g and user_id = um;
   delete from public.completions where assignment_id = a_today.id;
 
   select personal_page_pointer into ptr from public.group_members
@@ -213,6 +215,33 @@ begin
    where group_id = g and user_id = um and day = a_today.assignment_date;
   insert into public.zz_reading_check (name, ok, detail)
   values ('an undone day leaves no points row behind', n = 0, n::text);
+
+  -- --- The decisive case: the formula and the memory disagree --------------
+  -- A wird issued from a pointer that is **not** `start_page - 1` — a member who
+  -- joined mid-day, where the group's page is 300 and their own pointer is 0.
+  -- The old formula would have credited 299 pages nobody read; the memory
+  -- restores what they actually had.
+  delete from public.daily_assignments where id = a_today.id;
+  update public.group_members set personal_page_pointer = 0
+   where group_id = g and user_id = um;
+
+  insert into public.daily_assignments
+    (group_id, user_id, assignment_date, start_page, end_page)
+  values (g, um, (now() at time zone 'Asia/Damascus')::date, 300, 315)
+  returning * into a_today;
+
+  insert into public.zz_reading_check (name, ok, detail)
+  values ('a wird issued ahead of the pointer records that pointer',
+    a_today.start_pointer = 0, a_today.start_pointer::text);
+
+  perform public.complete_wird(a_today.id, 'reading-test-join-1', now());
+  perform public.undo_wird(a_today.id);
+
+  select personal_page_pointer into ptr from public.group_members
+   where group_id = g and user_id = um;
+  insert into public.zz_reading_check (name, ok, detail)
+  values ('the memory wins where the old formula would invent 299 pages',
+    ptr = 0, ptr::text || ' (old formula would give 299)');
 
   -- --- Clean up -----------------------------------------------------------
   delete from public.notifications_log where user_id in (uo, um);

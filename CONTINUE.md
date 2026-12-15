@@ -79,17 +79,13 @@ design reference**.
 
 ## Blocked on an owner decision
 
-* **F) Reading-log validation — client fix and migration written; awaiting the
-  owner's second approval.** Plan and audit: **`docs/reading-log-validation-plan.md`**.
-  Done: `WirdReading` seeds only from the run's own device mark (keyed
-  group+day) and the server's recorded origin; `completionDue` now requires this
-  session to have advanced the run; migration
-  `20261215080000_assignment_start_pointer.sql` and suite
-  `batch_9_reading_and_undo.sql` (15 checks) are written. **Neither has run.**
-  Two things are still open: (a) the suite must be verified on a scratch
-  database — Supabase branching asks for a paid cost confirmation, so it needs
-  the owner's go-ahead (or a scratch Postgres to point at); (b) explicit
-  approval before the migration runs against production.
+* **F) Reading-log validation — CLOSED.** Applied to production 2026-12-15 with
+  its suite: **13/13 green**. The client fix (a run seeds only from its own
+  device mark, keyed group+day, and `completionDue` requires this session to have
+  advanced it) is in `wird_reading.dart` + `mushaf_run_store.dart`, CI green. The
+  migration `20261215080000_assignment_start_pointer.sql` is **applied**; a
+  hand-run rollback sits in `supabase/rollbacks/` (never auto-applied). Plan and
+  evidence: `docs/reading-log-validation-plan.md`, `supabase/README.md`.
 * **Any further new screen** (a redesign of the reports screen or the member
   sheet) needs an owner-approved design first.
 

@@ -1,7 +1,9 @@
 # F) Reading-log validation — audit and plan (for owner approval)
 
-Status: **plan only. Nothing is written, nothing runs against production.** No
-migration file exists yet and no statement has been executed.
+Status: **DONE — applied to production 2026-12-15 (owner-approved), 13/13 green.** The
+plan below is kept as the record of what was agreed and exactly what ran. The
+rollback lives in `supabase/rollbacks/20261215080000_assignment_start_pointer_down.sql`
+and is hand-run only.
 
 Read from source (no queries): `supabase/migrations/…` (the schema of record) and
 the reader's own logic.

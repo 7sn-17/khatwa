@@ -1466,6 +1466,7 @@ contradicts the list above it), and the client's labels say «آخر ٧ أيام
 | `20261215040000_suggestion_reply_notifies_author.sql` | a reply to a suggestion reaches its author: `suggestion_admin_reply` inbox row + one push on the first reply, none on an edit |
 | `20261215050000_reports_penalties.sql` | «التقارير والعقوبات»: `reports.category`/`resolution`, the `penalties` table (scope, type, params, reason, window, lift), `admin_report_list` / `admin_report_resolve` / `admin_penalty_apply` / `admin_penalty_list` / `admin_penalty_lift`, the `is_muted` question, the `penalty` notice and the new audit actions |
 | `20261215060000_nudge_respects_mute.sql` | a muted member cannot nudge: `nudge_member` asks `is_muted` about the **sender**, refused with `you_are_muted` |
+| `20261215080000_assignment_start_pointer.sql` | the pointer a wird was issued from: `daily_assignments.start_pointer` + a BEFORE INSERT trigger that records it for every insert path, and `on_completion_deleted` restoring it instead of `start_page - 1` |
 | `20261215070000_member_profile_summary.sql` | `member_profile_summary(p_group_id, p_user_id)`: one public-safe shape for the member sheet — group-scoped role/streak/joined/week when the caller is in that group, the all-time totals, `capabilities`, and the ≤5 `shared_groups` |
 
 ### Resetting points and pages
@@ -1590,3 +1591,37 @@ id, IP or token — and the tables behind it have no client grant; the read is
 
 Suite: `supabase/tests/batch_8_member_profile_summary.sql` (16 checks, green
 live).
+
+## The reading pointer's memory (`20261215080000`)
+
+Two reported defects had one cause. `on_completion_deleted` rolled the pointer
+back with a **formula** — `start_page - 1` — guarded only by `pointer >=
+end_page`, so undoing a wird threw away everything read beyond it, and because
+`complete_wird` accepts a **yesterday** completion from the offline queue,
+undoing today could land the pointer below yesterday's end and make the next
+wird re-issue pages already read.
+
+The fix records the fact instead of recomputing it:
+
+* `daily_assignments.start_pointer` — the `personal_page_pointer` the wird was
+  **issued from**, backfilled as `greatest(start_page - 1, 0)` (the meaning that
+  formula always had);
+* a `BEFORE INSERT` trigger, `daily_assignments_set_start_pointer`, so **every**
+  insert path records it — the 06:00 distribution, the join paths, the backlog
+  path — instead of editing ten call sites that a future one could forget;
+* `on_completion_deleted` restores that value with a strict `>` guard, so an undo
+  can only ever move the pointer **back**, never forward.
+
+Nothing else changed: no new clock, no job, nothing in `recompute_day_points` or
+the ledger, and `my_today_assignment` returns `setof daily_assignments`, so the
+column reaches the client without a signature change.
+
+**Applied to production on 2026-12-15, with its suite:**
+`supabase/tests/batch_9_reading_and_undo.sql` — **13 checks, all green live**.
+The decisive pair is the last two: a wird issued *ahead* of the pointer (a
+mid-day join, where the group's page is 300 and the member's own pointer is 0)
+records `start_pointer = 0`, and undo restores **0** — where the old formula
+would have credited 299 pages nobody read.
+
+A hand-run rollback lives in `supabase/rollbacks/`, deliberately outside
+`supabase/migrations/` so no replay can ever pick it up.
