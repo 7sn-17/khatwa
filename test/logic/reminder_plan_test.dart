@@ -196,7 +196,7 @@ void main() {
     }
   });
 
-  test('the service never sweeps with the plugin\'s blanket cancelAll', () {
+  test("the service never sweeps with the plugin's blanket cancelAll", () {
     // A regression guard, not a style note: `_plugin.cancelAll()` removes
     // *every* notification the app posted, including ones that are not ours, so
     // it must never come back. Cancellation goes by the app's own dated ids.

@@ -43,7 +43,7 @@ void main() {
     expect(store.isSlotEnabled('g1', ReminderSlot.afternoon), isTrue);
   });
 
-  test('one group\'s switches never reach another group', () async {
+  test("one group's switches never reach another group", () async {
     await store.setSlotEnabled('g1', ReminderSlot.evening, false);
     await store.setGroupEnabled('g1', false);
 
@@ -52,7 +52,7 @@ void main() {
   });
 
   test('the day-end slot keeps the band the product allows', () {
-    final evening = ReminderSlot.evening;
+    const evening = ReminderSlot.evening;
     expect(evening.defaultTime, '22:00');
     expect(evening.minTime, '21:30');
     expect(evening.maxTime, '23:00');

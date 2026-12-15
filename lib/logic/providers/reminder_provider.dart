@@ -16,13 +16,12 @@ ReminderPrefsStore reminderPrefsStore(Ref ref) =>
 /// The device's reminder scheduling service.
 @Riverpod(keepAlive: true)
 ReminderService reminderService(Ref ref) {
-  final service = ReminderService(ref.watch(reminderPrefsStoreProvider));
   // A tapped reminder asks for Today, naming its own group — the same value a
   // tapped **push** writes, so both roads land on the shell's Today tab with
   // the right group selected. The service stays free of the router.
-  service.onReminderTapped = (groupId) =>
-      ref.read(openTodayProvider.notifier).request(groupId: groupId);
-  return service;
+  return ReminderService(ref.watch(reminderPrefsStoreProvider))
+    ..onReminderTapped = (groupId) =>
+        ref.read(openTodayProvider.notifier).request(groupId: groupId);
 }
 
 /// The master reminder switch: read from the store, toggled from the
