@@ -2802,8 +2802,11 @@ Owner's second pass over the invitation work, in the same session.
   matrix is stated once. The reporter's identity goes to the group's own admins
   and app admins, never to the target.
   `supabase/tests/batch_8_reports_penalties.sql` — **25 checks green live**.
-  Still to wire: the enforcement beyond mute (a suspended member's reach) and
-  every UI surface.
+  The **UI** is now built (2026-12-15): the Supervision tab opens
+  `ReportsPenaltiesScreen`, the report form stores the reporter's category, and
+  the member sheet carries the sanctions history. What stays open is the sanction
+  **ladder beyond mute** — durations and escalation are a policy decision, not a
+  build gap (it is left as an owner question, never guessed).
   Enforcement wired for **mute** in `20261215060000_nudge_respects_mute.sql`
   (`nudge_member` refuses `you_are_muted`); the suite is now **27 checks green
   live**.
@@ -2825,8 +2828,11 @@ Owner's second pass over the invitation work, in the same session.
   `notificationTarget` (`lib/ui/models/notification_target.dart`), tested in
   `test/ui/notification_target_test.dart`; `UiNotification` now carries the
   server's own `type`.
-- [ ] **Master Batch UI** (not started): global `AppImageViewer`, the unified
-  `MemberProfileSheet` v2 over `member_profile_summary`, and the admin
-  reports/penalties screen over the new RPCs.
+- [~] **Master Batch UI** (partly built, 2026-12-15): the admin
+  reports/penalties screen over the new RPCs and the member sheet's sanctions
+  history are live (`20261215090000_reports_penalties_ui.sql`, `batch_11`), and
+  the old inline reports list in Admin Settings is removed. Still open: the
+  global `AppImageViewer` and the shared-group selector (`MemberProfileSheet` v2's
+  `onSelectGroup`, which ships with PR #16).
 - [ ] **Reading-log validation** (not started): ordered pages + dwell in
   `complete_wird` / `record_mazayada_session`, legacy build-11 accepted with caps.

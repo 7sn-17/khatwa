@@ -109,12 +109,10 @@ abstract final class KhatwaInvalidation {
     _inv(invalidate, myGlobalRankProvider);
     _inv(invalidate, khatmahsProvider);
     _inv(invalidate, myNotificationsProvider);
-    // The group admins' own surfaces: the roster, the join-request rows (they
-    // carry the requester's name and photo) and the reports (reporter and
-    // reported).
+    // The group admins' own surfaces: the roster and the join-request rows
+    // (they carry the requester's name and photo).
     _inv(invalidate, adminMembersProvider);
     _inv(invalidate, adminJoinRequestsProvider);
-    _inv(invalidate, adminReportsProvider);
     // The app-admin user list, which names members too.
     _inv(invalidate, appAdminUsersProvider);
   }

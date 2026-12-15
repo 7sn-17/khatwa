@@ -11,7 +11,6 @@ import 'package:khatwa/core/models/day_status.dart';
 import 'package:khatwa/core/models/group_role.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/data/models/admin_member.dart';
-import 'package:khatwa/data/models/admin_requests.dart';
 import 'package:khatwa/data/models/app_notification.dart';
 import 'package:khatwa/data/models/daily_assignment.dart';
 import 'package:khatwa/data/models/day_stat.dart';
@@ -702,19 +701,6 @@ UiMember uiAdminMember(AdminMember m) {
     role: GroupRole.parse(m.role),
   );
 }
-
-/// A report (`group_reports`) as the Supervision tab renders it.
-GroupReport uiReport(ReportEntry r, AppLocalizations l10n) => GroupReport(
-  id: r.id,
-  reportedId: r.reportedId,
-  reporter: r.reporterName,
-  reported: r.reportedName,
-  reportedAvatarUrl: r.reportedAvatarUrl,
-  color: _gradient(r.reportedId).$1,
-  reason: r.reason,
-  details: r.details ?? '',
-  at: uiRelativeTime(r.minutesAgo, r.dayOffset, l10n),
-);
 
 /// The avatar colour a member's id maps to — the same one the day view uses,
 /// so a person looks the same on the roster, in a join request and in a report.

@@ -1353,13 +1353,14 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
         backgroundColor: Colors.transparent,
         builder: (sheetContext) => _ReportFormSheet(
           member: member,
-          onSubmit: (reason, details) async {
+          onSubmit: (category, reason, details) async {
             try {
               await ref
                   .read(groupRepositoryProvider)
                   .reportMember(
                     groupId: widget.group.id,
                     userId: member.id,
+                    category: category,
                     reason: reason,
                     details: details.trim(),
                   );
@@ -1753,8 +1754,9 @@ class _ReportFormSheet extends StatefulWidget {
 
   final UiMember member;
 
-  /// Called with (reason, details) when the form is valid.
-  final Future<bool> Function(String reason, String details) onSubmit;
+  /// Called with (category, reason, details) when the form is valid.
+  final Future<bool> Function(String category, String reason, String details)
+  onSubmit;
 
   @override
   State<_ReportFormSheet> createState() => _ReportFormSheetState();
@@ -1780,6 +1782,27 @@ class _ReportFormSheetState extends State<_ReportFormSheet> {
   final TextEditingController _detailsController = TextEditingController();
   String? _reason;
 
+  /// The category the reporter picked. The queue groups and labels by it, so
+  /// it is the reporter's own choice — never derived from the reason here.
+  String? _category;
+
+  /// The five categories the schema allows.
+  static const List<String> _categoryValues = <String>[
+    'inappropriate',
+    'harassment',
+    'spam',
+    'cheating',
+    'other',
+  ];
+
+  String _categoryLabel(AppLocalizations l10n, String value) => switch (value) {
+    'inappropriate' => l10n.categoryInappropriate,
+    'harassment' => l10n.categoryHarassment,
+    'spam' => l10n.categorySpam,
+    'cheating' => l10n.categoryCheating,
+    _ => l10n.categoryOther,
+  };
+
   /// The report is with the server: the button is dead until it answers.
   bool _sending = false;
 
@@ -1794,10 +1817,11 @@ class _ReportFormSheetState extends State<_ReportFormSheet> {
   Future<void> _submit() async {
     if (_sending) return;
     if (!(_formKey.currentState?.validate() ?? false)) return;
+    final category = _category!;
     final reason = _reason!;
     final details = _detailsController.text;
     setState(() => _sending = true);
-    final accepted = await widget.onSubmit(reason, details);
+    final accepted = await widget.onSubmit(category, reason, details);
     if (!mounted) return;
     setState(() => _sending = false);
     if (!accepted) return;
@@ -1883,6 +1907,49 @@ class _ReportFormSheetState extends State<_ReportFormSheet> {
                   ],
                 ),
                 const SizedBox(height: 18),
+                // The category is the reporter's own choice, and the queue
+                // groups and labels by it. It is required, and it is what the
+                // server stores — «أخرى» is kept only when it was picked.
+                DropdownButtonFormField<String>(
+                  initialValue: _category,
+                  decoration: InputDecoration(
+                    labelText: l10n.reportCategoryLabel,
+                    filled: true,
+                    fillColor: fill,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide(color: line),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide(color: line),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 14,
+                    ),
+                  ),
+                  style: TextStyle(
+                    fontSize: 15,
+                    color: ink,
+                    fontFamily: AppTheme.fontFamily,
+                  ),
+                  icon: const Icon(LucideIcons.chevronDown, size: 20),
+                  items: _categoryValues
+                      .map(
+                        (value) => DropdownMenuItem<String>(
+                          value: value,
+                          child: Text(_categoryLabel(l10n, value)),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (value) {
+                    setState(() => _category = value);
+                  },
+                  validator: (value) =>
+                      value == null ? l10n.reportCategoryRequired : null,
+                ),
+                const SizedBox(height: 14),
                 DropdownButtonFormField<String>(
                   initialValue: _reason,
                   decoration: InputDecoration(

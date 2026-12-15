@@ -168,6 +168,16 @@ class _Content extends StatelessWidget {
             SizedBox(height: 8.h),
             _Week(view: view, t: t),
           ],
+          // The sanctions history, drawn only for the reach that may see it
+          // (the member themselves, an app admin, or this group's admin). The
+          // server already withheld it for everyone else, so this is a layout
+          // decision, not a privacy one.
+          if (view.canViewPenalties) ...<Widget>[
+            SizedBox(height: 14.h),
+            _Label(text: l10n.profileSanctionsLabel, t: t),
+            SizedBox(height: 8.h),
+            _Sanctions(view: view, l10n: l10n, t: t),
+          ],
           if (view.showsSharedGroups) ...<Widget>[
             SizedBox(height: 14.h),
             _Label(text: l10n.profileSharedGroupsLabel, t: t),
@@ -501,6 +511,117 @@ class _SheetSkeleton extends StatelessWidget {
     );
   }
 }
+
+/// The sanctions history, or the honest "none" when the caller may see it and
+/// there is nothing to show.
+class _Sanctions extends StatelessWidget {
+  const _Sanctions({required this.view, required this.l10n, required this.t});
+
+  final MemberProfileView view;
+  final AppLocalizations l10n;
+  final KhatwaTokens t;
+
+  @override
+  Widget build(BuildContext context) {
+    if (view.sanctions.isEmpty) {
+      return KhatwaCard(
+        child: Row(
+          children: <Widget>[
+            Icon(Lu.shield, size: 18, color: t.muted),
+            SizedBox(width: 8.w),
+            Expanded(
+              child: Text(
+                l10n.profileSanctionsEmpty,
+                style: KhatwaText.meta(t.muted),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    return Column(
+      children: <Widget>[
+        for (var i = 0; i < view.sanctions.length; i++) ...<Widget>[
+          if (i > 0) SizedBox(height: 8.h),
+          _SanctionRow(sanction: view.sanctions[i], l10n: l10n, t: t),
+        ],
+      ],
+    );
+  }
+}
+
+/// One past decision: what it was, whether it still applies, and why.
+class _SanctionRow extends StatelessWidget {
+  const _SanctionRow({
+    required this.sanction,
+    required this.l10n,
+    required this.t,
+  });
+
+  final MemberSanction sanction;
+  final AppLocalizations l10n;
+  final KhatwaTokens t;
+
+  @override
+  Widget build(BuildContext context) {
+    final statusText = switch (sanction.state) {
+      'lifted' => l10n.penaltyStatusLifted,
+      'expired' => l10n.penaltyStatusExpired,
+      _ => l10n.penaltyStatusActive,
+    };
+    return KhatwaCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Icon(Lu.shield, size: 18, color: t.muted),
+              SizedBox(width: 8.w),
+              Expanded(
+                child: Text(
+                  _penaltyTypeLabel(l10n, sanction.type),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: KhatwaText.rowTitle(t.ink),
+                ),
+              ),
+              ValuePill(statusText),
+            ],
+          ),
+          SizedBox(height: 6.h),
+          Text(sanction.reason, style: KhatwaText.body(t.ink)),
+          if (sanction.state == 'active' &&
+              sanction.endsAt != null) ...<Widget>[
+            SizedBox(height: 4.h),
+            Text(
+              l10n.penaltyEndsAt(_shortDate(sanction.endsAt!)),
+              style: KhatwaText.meta(t.muted),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// The sanction type in the member's own language.
+String _penaltyTypeLabel(AppLocalizations l10n, String type) => switch (type) {
+  'mute' => l10n.penaltyMute,
+  'points_deduction' => l10n.penaltyPoints,
+  'pages_reset' => l10n.penaltyPages,
+  'streak_reset' => l10n.penaltyStreak,
+  'group_ban' => l10n.penaltyGroupBan,
+  'app_ban' => l10n.penaltyScopeApp,
+  'suspend' => l10n.penaltyScopeApp,
+  _ => l10n.penaltyWarning,
+};
+
+/// `yyyy-MM-dd` in the device's own locale-neutral form — a calendar date, not
+/// a clock, so the twelve-hour rule does not apply.
+String _shortDate(DateTime date) =>
+    '${date.year.toString().padLeft(4, '0')}-'
+    '${date.month.toString().padLeft(2, '0')}-'
+    '${date.day.toString().padLeft(2, '0')}';
 
 /// The role in the member's own language, or «—» when no group was named.
 String _roleText(AppLocalizations l10n, String? role) => switch (role) {

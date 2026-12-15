@@ -1,8 +1,10 @@
 # Reports & penalties — design of record (2026-12-15)
 
-Status: **the reset server half is built and verified live.** The report/penalty
-schema, its RPCs and every UI surface are still to come. The release is on
-hold; nothing here is shipped.
+Status: **the schema, the RPCs and the UI are built**; the reports/penalties
+screens are reachable from group management and from the app-admin dashboard.
+What remains is the sanction ladder beyond a mute (a policy decision, see
+*Still to decide*), not a build gap. The release is on hold; nothing here is
+shipped.
 
 ## Who may reset points or pages (owner's decision)
 
@@ -86,11 +88,28 @@ the permission matrix, the scoping (a group reset leaves the other group and the
 invitation bonus alone), the recompute guard, idempotency, midnight-safety, the
 pages pointer, the audit trail and the marker table's grants.
 
-## Still to build
+## Still to decide
 
-The **enforcement wiring beyond mute** (a suspended member's reach), and every UI
-surface: the admin reports/penalties screen, the resolved report card, the member
-sheet's actions, and the unified member sheet that carries them.
+The **sanction ladder beyond a mute** is not defined anywhere in the repo — the
+schema names the types (`warning`, `mute`, `points_deduction`, `pages_reset`,
+`streak_reset`, `group_ban`, `app_ban`, `suspend`) and carries an optional
+`ends_at`, but no durations, no escalation order and no "what a suspension
+stops" rule exist. Inventing one would be inventing moderation policy, so it is
+left as an owner decision (see the task's numbered questions) rather than
+guessed at.
+
+## Built since
+
+**The UI, 2026-12-15.** The old inline reports list in Admin Settings is gone;
+the Supervision tab now has **one** entry to `ReportsPenaltiesScreen`, the same
+surface the app-admin dashboard shows, so a report is decided in exactly one
+place. The report form asks for the **category** as its own choice and it is
+stored end to end (`20261215090000_reports_penalties_ui.sql`); the member sheet
+carries the member's **sanctions history** — in the same one read it already
+makes, visible to the member, an app admin, or the group's admin and withheld
+from everyone else. `supabase/tests/batch_11_report_category_and_history.sql`
+proves the round-trip and the visibility (12 checks, green in the isolated
+harness).
 
 ## Built since
 

@@ -1297,26 +1297,6 @@
   "adminFal": "فُعّل ",
   "adminAwqf": "أُوقف ",
   "adminBqrarAlmshrf": "بقرار المشرف",
-  "adminTitleHzr": "حظر ⁨{name}⁩",
-  "@adminTitleHzr": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "adminMessageSykhrjWlnYadMnAlmjmwaa": "سيخرج ⁨{name}⁩ ولن يعود إلى «⁨{group}⁩» بكود الدعوة.",
-  "@adminMessageSykhrjWlnYadMnAlmjmwaa": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      },
-      "group": {
-        "type": "String"
-      }
-    }
-  },
-  "adminConfirmLabelNamHzr": "نعم، احظر",
   "adminTitleTmHfzAadadatAlmjmwaa": "تم حفظ إعدادات المجموعة",
   "adminSubSfhatYwmya": "«⁨{name}⁩» · {pages} صفحات يومياً · {privacyLabel}",
   "@adminSubSfhatYwmya": {
@@ -1487,15 +1467,6 @@
   "@adminDetailLnYslAshaarBalrfd": {
     "placeholders": {
       "name": {
-        "type": "Object"
-      }
-    }
-  },
-  "adminTitleTmTjahlAlblagh": "تم تجاهل البلاغ",
-  "adminDetailLnYtkhdhAyAjra": "لن يُتخذ أي إجراء بحق {reported}.",
-  "@adminDetailLnYtkhdhAyAjra": {
-    "placeholders": {
-      "reported": {
         "type": "Object"
       }
     }
@@ -1757,7 +1728,6 @@
   "adminSubYmknkAlawdaLahqaBkwd": "يمكنك العودة لاحقاً بكود دعوة",
   "adminTitleAlblaghat": "البلاغات",
   "adminHintBlaghatWsltAlykKmshrf": "بلاغات وصلت إليك كمشرف. راجع السبب والتفاصيل وتصرّف بها.",
-  "adminTextLaBlaghatBantzarkAlan": "لا بلاغات بانتظارك الآن.",
   "adminTitleAlashrafWalmjmwaa": "الإشراف والمجموعة",
   "adminHintAjraatLaYmknAltraja": "إجراءات لا يمكن التراجع عنها بسهولة، فكّر قبل تنفيذها.",
   "adminSubTslymAdaraAlmjmwaaLadw": "تسليم ملكية المجموعة لعضو آخر",
@@ -1777,18 +1747,6 @@
   },
   "adminQbwl": "قبول",
   "adminRfd": "رفض",
-  "adminAblghAnh": "أبلغ عنه {reporter} · {at}",
-  "@adminAblghAnh": {
-    "placeholders": {
-      "reporter": {
-        "type": "Object"
-      },
-      "at": {
-        "type": "Object"
-      }
-    }
-  },
-  "adminLabelTjahl": "تجاهل",
   "adminLabelThdhyr": "تحذير",
   "adminLabelAzalaAladw": "إزالة العضو",
   "adminLabelHzrMnAlmjmwaa": "حظر من المجموعة",
@@ -3134,6 +3092,21 @@
   "actionFailed": "تعذّر تنفيذ الطلب. حاول مرة أخرى.",
   "penaltyNoType": "اختر عقوبة أولاً.",
   "penaltyReasonTooShort": "اكتب سبباً واضحاً (خمسة أحرف على الأقل).",
+  "reportCategoryLabel": "تصنيف البلاغ",
+  "reportCategoryRequired": "اختر تصنيف البلاغ أولاً",
+  "profileSanctionsLabel": "سجل العقوبات",
+  "profileSanctionsEmpty": "لا توجد عقوبات.",
+  "penaltyStatusActive": "سارية",
+  "penaltyStatusExpired": "منتهية",
+  "penaltyStatusLifted": "ملغاة",
+  "penaltyEndsAt": "تنتهي في {date}",
+  "@penaltyEndsAt": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "categoryInappropriate": "محتوى غير لائق",
   "categoryHarassment": "إساءة",
   "categorySpam": "إزعاج متكرّر",

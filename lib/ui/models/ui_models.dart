@@ -389,58 +389,6 @@ class UiLogEvent {
   final String actor;
 }
 
-/// A report filed by a member against another member of the group.
-///
-/// The report has reporter, reported, reason, details and time —
-/// the admin sees all of it in Admin Settings (Supervision tab)
-/// and acts on it. It does NOT auto-delete, and the admin can ban
-/// the member from the group (a banned member cannot return with
-/// the same code or from the public list). A report stays inside its
-/// group: nothing hands it to the app admin.
-class GroupReport {
-  const GroupReport({
-    required this.reporter,
-    required this.reported,
-    required this.color,
-    required this.reason,
-    required this.details,
-    required this.at,
-    this.id = '',
-    this.reportedId = '',
-    this.reportedAvatarUrl,
-  });
-
-  /// The report's id — what the decision is recorded against. Empty only for a
-  /// report that has not been persisted (the group screen's demo form); every
-  /// report the admin screen reads comes from the server and has one.
-  final String id;
-
-  /// The reported member's id — what a remove/ban acts on. Empty for an
-  /// unpersisted report, like [id].
-  final String reportedId;
-
-  /// The reported member's stored photo, when the row carried one — the same
-  /// picture the roster shows.
-  final String? reportedAvatarUrl;
-
-  /// Who reported.
-  final String reporter;
-
-  /// Who was reported.
-  final String reported;
-
-  /// Avatar colour of the reported member.
-  final Color color;
-
-  /// e.g. "اسم مخالف".
-  final String reason;
-
-  final String details;
-
-  /// e.g. "قبل ساعة".
-  final String at;
-}
-
 /// One notification as the sheet renders it.
 ///
 /// [title] and [body] are the server's own words (what the member was sent);

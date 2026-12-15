@@ -462,27 +462,13 @@ class GroupRepository {
     await _rpc('reject_join_request', {'p_request': requestId});
   }
 
-  /// The group's reports (admin only).
-  Future<List<ReportEntry>> fetchReports(
-    String groupId, {
-    String status = 'open',
-  }) async {
-    final data = await _rpc('group_reports', {
-      'p_group': groupId,
-      'p_status': status,
-    });
-    if (data is! List<dynamic>) return const <ReportEntry>[];
-    return <ReportEntry>[
-      for (final row in data) ReportEntry.fromJson(row as Map<String, Object?>),
-    ];
-  }
-
   /// Files a report against a member. The server records it against the group,
   /// so it reaches that group admin's Supervision tab — reports stay inside
   /// their group, and there is no local list.
   Future<void> reportMember({
     required String groupId,
     required String userId,
+    required String category,
     required String reason,
     required String details,
   }) async {
@@ -491,13 +477,8 @@ class GroupRepository {
       'p_reported': userId,
       'p_reason': reason,
       'p_details': details,
+      'p_category': category,
     });
-  }
-
-  /// Settles a report inside its group: `dismissed`, `reviewed` or
-  /// `actioned`. Nothing escalates it to the app admin.
-  Future<void> reviewReport(String reportId, String status) async {
-    await _rpc('review_report', {'p_report': reportId, 'p_status': status});
   }
 
   /// Removes a member from the group.

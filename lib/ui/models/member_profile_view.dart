@@ -86,6 +86,8 @@ class MemberProfileView {
     required this.canReport,
     required this.week,
     required this.sharedGroups,
+    this.canViewPenalties = false,
+    this.sanctions = const <MemberSanction>[],
     this.avatarUrl,
     this.role,
     this.streak,
@@ -127,6 +129,12 @@ class MemberProfileView {
 
   /// Whether the caller may report this member.
   final bool canReport;
+
+  /// Whether the caller may see the member's sanctions history.
+  final bool canViewPenalties;
+
+  /// The sanctions history, newest first — empty unless [canViewPenalties].
+  final List<MemberSanction> sanctions;
 
   /// The last seven days, oldest first.
   final List<MemberWeekDot> week;
@@ -177,6 +185,21 @@ MemberProfileView memberProfileView(MemberProfileSummary summary) {
     khatmahs: summary.khatmahsDone,
     canNudge: summary.canNudge,
     canReport: summary.canReport,
+    canViewPenalties: summary.canViewPenalties,
+    sanctions: <MemberSanction>[
+      for (final p in summary.penalties)
+        MemberSanction(
+          type: p.type,
+          scope: p.scope,
+          reason: p.reason,
+          active: p.active,
+          expired: p.expired,
+          lifted: p.liftedAt != null,
+          createdAt: p.createdAt,
+          endsAt: p.endsAt,
+          groupName: p.groupName,
+        ),
+    ],
     week: <MemberWeekDot>[
       for (final day in summary.week)
         MemberWeekDot(
@@ -204,4 +227,54 @@ int _dayOfMonth(String day) {
   final parts = day.split('-');
   if (parts.length != 3) return 0;
   return int.tryParse(parts[2]) ?? 0;
+}
+
+/// One row of the sanctions history, shaped for the sheet.
+///
+/// [state] is the one word the row reads as: a lifted decision is `lifted` even
+/// if its window has not elapsed, and an elapsed one is `expired` even though
+/// the server's `active` flag is still true (an expiry is not a lift).
+class MemberSanction {
+  /// Creates a sanction row.
+  const MemberSanction({
+    required this.type,
+    required this.scope,
+    required this.reason,
+    required this.active,
+    required this.expired,
+    required this.lifted,
+    required this.createdAt,
+    this.endsAt,
+    this.groupName,
+  });
+
+  /// The sanction type (`warning`, `mute`, …).
+  final String type;
+
+  /// `group` or `app`.
+  final String scope;
+
+  /// The reason the admin recorded.
+  final String reason;
+
+  /// Whether the decision is still in force.
+  final bool active;
+
+  /// Whether it has elapsed by itself.
+  final bool expired;
+
+  /// Whether it was lifted by an admin.
+  final bool lifted;
+
+  /// When it started.
+  final DateTime createdAt;
+
+  /// When it lapses by itself, if it does.
+  final DateTime? endsAt;
+
+  /// The group it applies to, or null for an app-wide one.
+  final String? groupName;
+
+  /// `active` / `expired` / `lifted`.
+  String get state => !active ? 'lifted' : (expired ? 'expired' : 'active');
 }
