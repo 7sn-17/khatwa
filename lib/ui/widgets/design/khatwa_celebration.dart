@@ -251,7 +251,7 @@ class _KhatwaCelebrationState extends State<KhatwaCelebration>
         final springT = Curves.easeOutBack.transform(_phase(0, 400));
         final ring = _phase(0, 650);
         final iconT = _phase(250, 800);
-        final iconAlpha = math.min(iconT * 1.6, 1);
+        final iconAlpha = (iconT * 1.6).clamp(0.0, 1.0);
         final iconScale = iconT <= 0.6
             ? 0.3 + 0.88 * iconT / 0.6
             : 1.18 - 0.18 * ((iconT - 0.6) / 0.4);
@@ -471,15 +471,15 @@ class _ConfettiPainter extends CustomPainter {
       canvas
         ..save()
         ..translate(centre.dx, centre.dy)
-        ..rotate((piece.turn + eased * 560) * math.pi / 180);
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromCenter(center: Offset.zero, width: 8, height: 13),
-          const Radius.circular(2),
-        ),
-        Paint()..color = piece.color.withValues(alpha: alpha),
-      );
-      canvas.restore();
+        ..rotate((piece.turn + eased * 560) * math.pi / 180)
+        ..drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromCenter(center: Offset.zero, width: 8, height: 13),
+            const Radius.circular(2),
+          ),
+          Paint()..color = piece.color.withValues(alpha: alpha),
+        )
+        ..restore();
     }
     canvas.restore();
   }
