@@ -39,19 +39,32 @@ supabase_realtime`). `KHATWA_PG_BASE` moves the data directory; it defaults to
   the suites' real writes and their occasional unconditional `delete`s cannot
   bleed into one another.
 
-## Known pre-existing failures (not caused by the harness)
+## The two suites that used to be stale (refreshed 2026-12-15)
 
-Two suites predate later schema changes and do not pass. They are **not**
-weakened or skipped here; they need their own refresh:
+Both suites predated later schema changes and did not pass. They were never
+weakened or skipped here — they were refreshed, and every suite in this
+directory now runs green:
 
-* `phase_6_khatmah.sql` — aborts with `khatmah_not_finished`. The test sets
-  `current_group_page = 596` plus a member pointer of `604`, then expects
-  `finalize_group_day` to archive the khatmah; after the day-advance rework in
-  `20261212193000_batch_6_wird_settings.sql` it no longer does.
-* `stage_d3_tiers_ranking.sql` — aborts on `on conflict (assignment_id)`: the
-  `bids_one_per_assignment` unique constraint it upserts on was removed by
-  `20261213000000_mazayada_sessions.sql`. (Past that, its point expectations are
-  also from before the points-economy rework.)
+* `phase_6_khatmah.sql` — its fixtures wrote `daily_assignments` without the
+  `due_start_page`/`due_end_page` pair, and the day-advance rework
+  (`20261212193000_batch_6_wird_settings.sql`) advances the group pointer by
+  **that** pair. The group was therefore never reaching 604, `restart_khatmah`
+  kept refusing with `khatmah_not_finished`, and the run aborted. The fixtures
+  now carry the issued portion (597–600, then 601–604 from a group parked at
+  596), which is what the suite always meant.
+* `stage_d3_tiers_ranking.sql` — three later reworks had passed it by:
+  `on conflict (assignment_id)` on `bids` (that unique constraint was removed by
+  `20261213000000_mazayada_sessions.sql`, so a member's sessions are many); the
+  leaderboard signatures (`get_global_leaderboard`/`my_global_rank` gained
+  `p_sort_by` and `p_period`); and the points economy itself (it asserted 10 a
+  page, +30 before noon and +50 a bid). It now pins every finish time — the
+  order bonus needs a decided sequence and «before noon» must not depend on the
+  hour the test runs — and asserts the current economy: the flat 10, a page
+  each (the wird's own capped at 20, a mazayada page on top), +5 before noon,
+  +3/+2/+1 for the day's order, backlog earning nothing. Its three sample
+  members are written in the order the **live** `global_totals` requires (the
+  day rows first, the totals last), which is what keeps three deliberately
+  different readings three different readings.
 
 ## Migration replay
 

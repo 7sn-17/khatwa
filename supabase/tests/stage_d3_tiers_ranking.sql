@@ -201,7 +201,10 @@ begin
   perform set_config('request.jwt.claims',
     json_build_object('sub', a_ids[1], 'role', 'authenticated')::text, true);
   update public.daily_assignments
-     set status = 'completed', completed_at = now()
+     set status = 'completed',
+         -- A pinned, late finish: the small group's finishers are pinned in
+         -- section 5, and this one must stay after them so the order is decided.
+         completed_at = (today + time '22:00') at time zone 'Asia/Damascus'
    where group_id = g_a and user_id = a_ids[1] and assignment_date = today;
   select id into asg from public.daily_assignments
   where group_id = g_a and user_id = a_ids[1] and assignment_date = today;
@@ -248,9 +251,13 @@ begin
   end loop;
 
   -- -----------------------------------------------------------------------
-  -- 5. The formula: 10 a page, +30 before noon, +50 for a bid, 0 backlog
+  -- 5. The formula: the flat 10, a page each (the wird's own capped at 20 and a
+  --    mazayada page on top), +5 before noon, +3/+2/+1 for the day's order,
+  --    and backlog pages that earn nothing
   -- -----------------------------------------------------------------------
-  -- Reset the four small-group finishes to the exact times the formula reads.
+  -- Pin every finish time, including their order: the order bonus needs a
+  -- decided sequence, and a test that runs at a different hour must not change
+  -- what «before noon» means.
   update public.daily_assignments
      set completed_at = (today + time '09:00') at time zone 'Asia/Damascus'
    where group_id = g_b and user_id = b_ids[1];
@@ -264,12 +271,13 @@ begin
          start_page = 6,
          end_page = 10,
          due_start_page = 8,
-         completed_at = (today + time '09:00') at time zone 'Asia/Damascus'
+         completed_at = (today + time '18:30') at time zone 'Asia/Damascus'
    where group_id = g_b and user_id = b_ids[3];
-  -- A completed bid of two pages on top of the assignment, finished before noon.
+  -- A completed bid of two pages on top of the assignment, finished before noon
+  -- and a few minutes after the first finisher.
   update public.daily_assignments
      set status = 'completed',
-         completed_at = (today + time '09:00') at time zone 'Asia/Damascus'
+         completed_at = (today + time '09:05') at time zone 'Asia/Damascus'
    where group_id = g_b and user_id = b_ids[4];
   insert into public.bids (
     assignment_id, user_id, group_id, day, extra_pages,
@@ -278,70 +286,68 @@ begin
   select a.id, b_ids[4], g_b, today, 2, a.end_page + 1, a.end_page + 2,
          'completed', (today + time '09:00') at time zone 'Asia/Damascus', now()
   from public.daily_assignments a
-  where a.group_id = g_b and a.user_id = b_ids[4]
-  on conflict (assignment_id) do update
-    set extra_pages = excluded.extra_pages,
-        bid_start_page = excluded.bid_start_page,
-        bid_end_page = excluded.bid_end_page,
-        status = excluded.status,
-        completed_at = excluded.completed_at;
+  where a.group_id = g_b and a.user_id = b_ids[4];
 
   perform public.recompute_day_points(g_b, today);
 
   select l.total_points into pts from public.points_ledger l
   where l.group_id = g_b and l.user_id = b_ids[1] and l.day = today;
   insert into t_check (name, ok, detail)
-  values ('before noon: 5 pages + 30', pts = 80, 'points=' || coalesce(pts::text, 'null'));
+  values ('the day''s first finisher, before noon: 10 + 5 + 5 + 3', pts = 23,
+          'points=' || coalesce(pts::text, 'null'));
 
   select l.total_points into pts from public.points_ledger l
   where l.group_id = g_b and l.user_id = b_ids[2] and l.day = today;
   insert into t_check (name, ok, detail)
-  values ('after noon: 5 pages, no speed bonus', pts = 50,
+  values ('a third finisher after noon: 10 + 5 + 1', pts = 16,
           'points=' || coalesce(pts::text, 'null'));
 
   select l.total_points into pts from public.points_ledger l
   where l.group_id = g_b and l.user_id = b_ids[3] and l.day = today;
   insert into t_check (name, ok, detail)
-  values ('backlog pages earn nothing: 3 of 5 pages count', pts = 60,
+  values ('backlog pages earn nothing: 3 of 5 pages count', pts = 13,
           'points=' || coalesce(pts::text, 'null'));
 
   select l.total_points, l.pages_read into pts, pages_rd
   from public.points_ledger l
   where l.group_id = g_b and l.user_id = b_ids[4] and l.day = today;
   insert into t_check (name, ok, detail)
-  values ('a completed bid: 7 pages + 30 + 50', pts = 150 and pages_rd = 7,
+  values ('a mazayada page is paid on top: 10 + 7 + 5 + 2',
+          pts = 24 and pages_rd = 7,
           'points=' || coalesce(pts::text, 'null') || ' pages=' || pages_rd);
 
   -- -----------------------------------------------------------------------
   -- 6. The global aggregate: one row per member per day, across groups
   -- -----------------------------------------------------------------------
-  -- The same member reads in the big group too.
+  -- The same member reads in the big group too, first that morning there.
   update public.daily_assignments
      set status = 'completed',
-         completed_at = (today + time '07:00') at time zone 'Asia/Damascus'
+         completed_at = (today + time '05:00') at time zone 'Asia/Damascus'
    where group_id = g_a and user_id = b_ids[2];
   perform public.recompute_day_points(g_a, today);
 
+  -- A second group's day is a second day: 10 + 5 + 5 + 3 there, and the 16 above.
   select g.points, g.pages into total_pts, pages_rd
   from public.global_points_days g
   where g.user_id = b_ids[2] and g.day = today;
   insert into t_check (name, ok, detail)
   values ('a member''s day adds up across both groups',
-          total_pts = 130 and pages_rd = 10,
+          total_pts = 39 and pages_rd = 10,
           'points=' || coalesce(total_pts::text, 'null') || ' pages=' || pages_rd);
 
   perform set_config('request.jwt.claims',
     json_build_object('sub', b_ids[2], 'role', 'authenticated')::text, true);
   select lb.points, lb.place into total_pts, place_no
-  from public.get_global_leaderboard('day', 50, 0) lb
+  from public.get_global_leaderboard('periodic_points', 'day', 50, 0) lb
   where lb.is_me;
   insert into t_check (name, ok, detail)
   values ('the global board shows that member with the same points',
-          total_pts = 130, 'points=' || coalesce(total_pts::text, 'null'));
+          total_pts = 39, 'points=' || coalesce(total_pts::text, 'null'));
 
-  select r.points into total_pts from public.my_global_rank('day') r;
+  select r.points into total_pts
+  from public.my_global_rank('periodic_points', 'day') r;
   insert into t_check (name, ok, detail)
-  values ('the caller''s own line agrees', total_pts = 130,
+  values ('the caller''s own line agrees', total_pts = 39,
           'points=' || coalesce(total_pts::text, 'null'));
 
   -- The plans: neither read walks the reading history.
@@ -437,16 +443,19 @@ begin
            jsonb_build_object('full_name', x.nm), now(), now()
     from (values (s1, 'الأول'), (s2, 'الثاني'), (s3, 'الثالث')) as x(id, nm);
 
+    -- The day rows go in **first**: `global_totals` is live now, so inserting a
+    -- day re-sums that member's counter from it. Writing the totals last is what
+    -- keeps three deliberately different readings three different readings.
+    insert into public.global_points_days (user_id, day, points, pages)
+    values (s1, today, 50, 10), (s2, today, 120, 24)
+    on conflict (user_id, day) do update
+      set points = excluded.points, pages = excluded.pages;
+
     insert into public.global_totals (user_id, points, pages, khatmahs)
     values (s1, 300, 60, 0), (s2, 100, 20, 2), (s3, 200, 40, 1)
     on conflict (user_id) do update
       set points = excluded.points, pages = excluded.pages,
           khatmahs = excluded.khatmahs;
-
-    insert into public.global_points_days (user_id, day, points, pages)
-    values (s1, today, 50, 10), (s2, today, 120, 24)
-    on conflict (user_id, day) do update
-      set points = excluded.points, pages = excluded.pages;
 
     perform set_config('request.jwt.claims',
       json_build_object('sub', s3, 'role', 'authenticated')::text, true);
