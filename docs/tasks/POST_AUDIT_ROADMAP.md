@@ -1465,6 +1465,17 @@ Append one line per status change or merge. Never delete prior lines.
 | 2026-12-15 | KH-P1-01 | correction | fix/KH-P1-01-02-referral | `e558e40` | two `body` `fill()` calls missing `, d`; threw for every role |
 | 2026-12-15 | KH-P1-02 | NOT_STARTED → COMPLETED | fix/KH-P1-01-02-referral | `38e0a2d` | `render_test.mjs`; runs in CI `verify` |
 | 2026-12-15 | **(pre-roadmap batch, owner-ratified)** | — | audit-batch-2 (PR #12) | see that PR | owner decisions recorded below |
+| 2026-12-15 | #21 reports & penalties UI | merged → main | feature/reports-penalties-ui | `4f39558` | branch CI green; main `1803f51` verify green |
+| 2026-12-15 | #22 sanction ladder | merged → main | feature/sanction-ladder | `4660af3` | branch CI green |
+| 2026-12-15 | #23 wird pointer integrity | merged → main | fix/wird-pointer-integrity | `4b3e94e` | `batch_13_*` green in the isolated harness |
+| 2026-12-15 | #24 one celebration card (FX) | merged → main | fix/fx-black-square | `1803f51` | pixel probes at 0/50/150/300/650 ms |
+| 2026-12-15 | #25 shared-group selector on the member sheet | merged → main | feature/member-sheet-group-selector | `7fd4ad2` | CI green (5 widget tests); see KH-P3-05 finding |
+| 2026-12-15 | #26 app-wide report (`global_reports`) | merged → main | feature/global-reports | `c3b867e` | CI green; `batch_14` 26 checks green |
+| 2026-12-15 | #27 ranking «؟» explains where the points come from | merged → main | improve/ranking-help-dialog | `6940302` | CI green; `ranking_help_dialog_test.dart` |
+| 2026-12-15 | DB (routine engineering) | NOT_APPLIED → APPLIED (production) | — | `reports_penalties_ui`, `sanction_ladder`, `wird_pointer_integrity`, `global_reports` | verified after each: `report_member(p_category)` one overload with defaults; 10 `refuse_suspended` triggers + `my_sanction_state`; `khatmah_start_page` with 0 pointers below it and assignments/completions/bids/profiles unchanged; `global_reports` + partial unique index + 3 RPCs, 0 client grants |
+| 2026-12-15 | KH-P3-05 (found, not fixed) | recorded | — | — | `lib/ui/widgets/member_profile_sheet.dart` has no caller: #25's selector and the member's own sanctions history are built and tested but unreachable |
+| 2026-12-15 | KH-P6-05 dependency triage | IN_PROGRESS | — | — | `actions/cache` 4→6 CI-only (eligible); `cached_network_image` 3.4.1→4.1.1 and `flutter_patcher` 1.1.3→1.1.4 deferred: a native change ends OTA patchability of every installed host |
+| 2026-12-15 | KH-P7-05 OTA verification | IN_PROGRESS | docs/patch-notes-2026-12-15 | this PR | patch for host `1.0.4+11` prepared; notes await the owner's approval before `patch.yml` runs |
 
 ### Owner decisions on the pre-roadmap `audit-batch-2` work (2026-12-15)
 
