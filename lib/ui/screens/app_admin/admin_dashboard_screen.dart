@@ -6,10 +6,11 @@ import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/app_admin_provider.dart';
 import 'package:khatwa/ui/screens/app_admin/admin_sections.dart';
 import 'package:khatwa/ui/screens/app_admin/admin_widgets.dart';
+import 'package:khatwa/ui/screens/reports/reports_penalties_screen.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The five sections of the app-admin dashboard (spec §4).
+/// The six sections of the app-admin dashboard (spec §4).
 enum AdminSection {
   /// The four headline numbers.
   stats,
@@ -22,6 +23,9 @@ enum AdminSection {
 
   /// Member-limit increase requests.
   requests,
+
+  /// Reports and the penalties they settle into, across every group.
+  reports,
 
   /// One message to everyone.
   broadcast,
@@ -101,6 +105,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
     AdminSection.groups => l10n.adminDashGroups,
     AdminSection.users => l10n.adminDashUsers,
     AdminSection.requests => l10n.adminDashRequests,
+    AdminSection.reports => l10n.reportsPenaltiesTitle,
     AdminSection.broadcast => l10n.adminDashBroadcast,
   };
 
@@ -109,6 +114,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
     AdminSection.groups => LucideIcons.usersRound,
     AdminSection.users => LucideIcons.users,
     AdminSection.requests => LucideIcons.circleAlert,
+    AdminSection.reports => LucideIcons.gavel,
     AdminSection.broadcast => LucideIcons.send,
   };
 
@@ -119,6 +125,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
     AdminSection.groups => const AdminGroupsSection(),
     AdminSection.users => const AdminUsersSection(),
     AdminSection.requests => const AdminRequestsSection(),
+    AdminSection.reports => const ReportsPenaltiesBody(),
     AdminSection.broadcast => const AdminBroadcastSection(),
   };
 
@@ -370,6 +377,7 @@ class _AdminMenu extends StatelessWidget {
       AdminSection.groups: l10n.adminDashGroups,
       AdminSection.users: l10n.adminDashUsers,
       AdminSection.requests: l10n.adminDashRequests,
+      AdminSection.reports: l10n.reportsPenaltiesTitle,
       AdminSection.broadcast: l10n.adminDashBroadcast,
     };
     return SafeArea(
