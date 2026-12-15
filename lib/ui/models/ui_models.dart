@@ -460,8 +460,8 @@ class UiNotification {
     required this.tileBgDark,
     required this.tileFgDark,
     required this.unread,
-    this.groupId,
     required this.type,
+    this.groupId,
   });
 
   /// The row id, for marking it read.
