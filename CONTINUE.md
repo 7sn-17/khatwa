@@ -79,20 +79,39 @@ design reference**.
 
 ## Blocked on an owner decision
 
-* **F) Reading-log validation** — ordered pages + dwell in `complete_wird` /
-  `record_mazayada_session`, legacy build-11 clients accepted conservatively.
-  Its migration is **not written yet**, and per the database-approval policy it
-  must be approved (and verified on a scratch/branch database) before anything
-  runs against production.
-* **Any further new screen** (including a redesign of the reports screen or the
-  member sheet) needs an owner-approved design first.
+* **F) Reading-log validation — APPROVED TO START; plan awaiting sign-off.**
+  The audit and the full plan are in
+  **`docs/reading-log-validation-plan.md`**: the undo-pointer bug (a rewind
+  formula instead of a memory, so pages read beyond the wird — and an earlier
+  day's pages — are lost), and the premature completion card (the reader *seeds*
+  a run from the account reading position, so a jump into the wird credits pages
+  nobody read). **No migration exists and no statement has run**; the migration
+  is written only after the owner approves the plan, and applied only after a
+  second explicit approval.
+* **Any further new screen** (a redesign of the reports screen or the member
+  sheet) needs an owner-approved design first.
+
+## Pending UI items (owner asked for these to be recorded so nothing is lost)
+
+1. **Group-admin entry to the reports screen.** Today only the app admin reaches
+   it (dashboard → «التقارير والعقوبات»). Add the row in the group admin settings
+   where the existing inline reports surface lives
+   (`admin_settings_screen.dart`, its `adminReportsProvider` rows), then retire
+   that older surface once the owner confirms the new screen replaces it.
+2. **Per-user penalty history in the admin member sheet.** The plumbing is
+   ready — `adminPenaltyListProvider` already takes a `userId`; only the sheet
+   needs the section.
+3. **The report dialog's category.** The server's `report_member` still writes
+   `category = 'other'`; teaching it the five categories (`inappropriate`,
+   `harassment`, `spam`, `cheating`, `other`) is a small separate RPC change that
+   needs approval, after which the client dialog can offer them.
+4. **Shared-group selector** on the member sheet when several groups are shared
+   (the sheet already draws the chips and accepts `onSelectGroup`; the caller
+   needs to pass it and re-open the sheet on the chosen group).
 
 ## Not started
 
-* The remaining Master Batch UI polish the owner listed: group selector when
-  several shared groups exist, and the report dialog's category choice (the
-  server's `report_member` still writes `category = 'other'`; teaching it the
-  category is a small, separate RPC change needing approval).
+* The remaining Master Batch UI polish the owner listed.
 
 ## Traps this branch paid for (do not re-learn)
 
