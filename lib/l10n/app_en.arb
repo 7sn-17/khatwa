@@ -3214,5 +3214,13 @@
       }
     }
   },
-  "imageLoadFailed": "تعذّر عرض الصورة."
+  "imageLoadFailed": "تعذّر عرض الصورة.",
+  "profileStreakLabel": "السلسلة",
+  "profileRoleLabel": "الدور",
+  "profileJoinedLabel": "الانضمام",
+  "profileKhatmahsLabel": "الختمات المكتملة",
+  "profileSharedGroupsLabel": "مجموعات مشتركة",
+  "profileWeekLabel": "آخر سبعة أيام",
+  "profileSelfTitle": "ملفك الشخصي",
+  "profileLoadingFailed": "تعذّر تحميل الملف. حاول مرة أخرى."
 }
