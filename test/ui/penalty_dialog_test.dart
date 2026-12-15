@@ -8,7 +8,7 @@ import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/core/time/countdown_label.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/ui/screens/reports/reports_penalties_screen.dart';
-import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
+import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The sanction dialog's length picker.
