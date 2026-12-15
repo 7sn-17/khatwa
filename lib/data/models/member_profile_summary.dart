@@ -6,7 +6,10 @@
 ///
 /// **Nothing here is private.** The server never sends an email, a phone
 /// number, a Firebase installation id, an IP or a token — and this class has no
-/// field for one either, so it could not carry one by accident.
+/// field for one either, so it could not carry one by accident. The `penalties`
+/// array is the one sensitive part, and the server withholds it entirely (empty
+/// and `canViewPenalties: false`) from anyone but the member, an app admin, or
+/// the admin of the named group the target belongs to.
 class MemberProfileSummary {
   /// Creates a summary.
   const MemberProfileSummary({

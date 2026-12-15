@@ -181,7 +181,7 @@ void main() {
   // server sends, so a withheld history can never be drawn from stale state.
 
   test('a withheld history is never drawn', () {
-    final view = memberProfileView(summary(canViewPenalties: false));
+    final view = memberProfileView(summary());
 
     expect(view.canViewPenalties, isFalse);
     expect(view.sanctions, isEmpty);
