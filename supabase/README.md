@@ -1444,6 +1444,7 @@ in a production database.
 | `tests/batch_8_reports_penalties.sql` | reports and penalties: a member refused the queue and every decision, a group admin reading their own group's report with the reporter's name and walled off another group's, a reason required, a mute really silencing, a points deduction that survives a recompute, a group ban and its lift, the tell-the-target `penalty` notice, and every decision in the trail — with the penalties table unreadable from a client |
 | `tests/batch_8_member_profile_summary.sql` | `member_profile_summary`: group-scoped role/streak/joined/week only for a member of that group, the public-safe app-wide totals otherwise, `capabilities`, and ≤5 `shared_groups` that are never about oneself — with no email, phone, FID, IP or token in the shape |
 | `tests/batch_9_reading_and_undo.sql` | the reading pointer's memory: a new assignment records `start_pointer`, completing raises the pointer and undoing restores exactly it, a bid read beyond the wird is not rewound, yesterday's offline completion still counts after today is undone, undo after midnight refused, a repeat delete changes nothing, the pointer never moves forward, and `recompute_day_points` leaves no residual |
+| `tests/batch_11_report_category_and_history.sql` | batch 11 — the report's category stored **exactly** (`'spam'` in, `'spam'` out, and in the queue), `'other'` only when the caller omitted it, an unknown category refused; the sanctions history reaching the member, an app admin, or the group's admin and **nobody else**; and an elapsed mute no longer restricting while still recorded as expired |
 
 The scripts are self-cleaning: they create throwaway users/groups, exercise the
 paths, and remove everything they made.
@@ -1491,6 +1492,7 @@ contradicts the list above it), and the client's labels say «آخر ٧ أيام
 | `20261215060000_nudge_respects_mute.sql` | a muted member cannot nudge: `nudge_member` asks `is_muted` about the **sender**, refused with `you_are_muted` |
 | `20261215070000_member_profile_summary.sql` | `member_profile_summary(p_group_id, p_user_id)`: one public-safe shape for the member sheet — group-scoped role/streak/joined/week when the caller is in that group, the all-time totals, `capabilities`, and the ≤5 `shared_groups` |
 | `20261215080000_assignment_start_pointer.sql` | the pointer a wird was issued from: `daily_assignments.start_pointer` + a BEFORE INSERT trigger that records it for every insert path, and `on_completion_deleted` restoring it instead of `start_page - 1` |
+| `20261215090000_reports_penalties_ui.sql` | the reports/penalties screens' server half: `report_member` gains the reporter's **`p_category`** (fifth argument, default `'other'` so an older client still files; anything outside the five is refused `invalid_category`), and `member_profile_summary` carries the member's `penalties` history — newest first, with the server's own `expired` verdict — only to the member themselves, an app admin, or the admin of the named group the target is in |
 
 ### Resetting points and pages
 

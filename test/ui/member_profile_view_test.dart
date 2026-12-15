@@ -16,6 +16,8 @@ void main() {
     int khatmahs = 3,
     bool canNudge = true,
     bool canReport = true,
+    bool canViewPenalties = false,
+    List<Map<String, Object?>> penalties = const <Map<String, Object?>>[],
     List<Map<String, Object?>> week = const <Map<String, Object?>>[],
     List<Map<String, Object?>> shared = const <Map<String, Object?>>[],
   }) => MemberProfileSummary.fromJson(<String, Object?>{
@@ -37,7 +39,9 @@ void main() {
       'is_self': isSelf,
       'can_nudge': canNudge,
       'can_report': canReport,
+      'can_view_penalties': canViewPenalties,
     },
+    'penalties': penalties,
     'shared_groups': shared,
   });
 
@@ -167,5 +171,80 @@ void main() {
           .hasContextActions,
       isFalse,
     );
+  });
+
+  // --- The sanctions history ------------------------------------------------
+  //
+  // The gating itself is the server's (`member_profile_summary` withholds the
+  // rows entirely from anyone but the member, an app admin, or the group's
+  // admin — batch_11 proves it). This asserts the sheet respects the flag the
+  // server sends, so a withheld history can never be drawn from stale state.
+
+  test('a withheld history is never drawn', () {
+    final view = memberProfileView(summary(canViewPenalties: false));
+
+    expect(view.canViewPenalties, isFalse);
+    expect(view.sanctions, isEmpty);
+  });
+
+  test('an allowed history is passed through, newest first', () {
+    final view = memberProfileView(
+      summary(
+        canViewPenalties: true,
+        penalties: const <Map<String, Object?>>[
+          {
+            'id': 'p2',
+            'type': 'mute',
+            'scope': 'group',
+            'reason': 'كفى إزعاجاً',
+            'active': true,
+            'expired': false,
+            'created_at': '2026-12-15T09:00:00+00:00',
+            'ends_at': '2026-12-20T09:00:00+00:00',
+            'group_name': 'مجموعة',
+          },
+          {
+            'id': 'p1',
+            'type': 'warning',
+            'scope': 'app',
+            'reason': 'تنبيه أول',
+            'active': false,
+            'expired': false,
+            'created_at': '2026-12-01T09:00:00+00:00',
+            'lifted_at': '2026-12-02T09:00:00+00:00',
+          },
+        ],
+      ),
+    );
+
+    expect(view.sanctions, hasLength(2));
+    expect(view.sanctions.first.type, 'mute');
+    expect(view.sanctions.first.state, 'active');
+    expect(view.sanctions.last.state, 'lifted');
+  });
+
+  test('an elapsed sanction reads expired, not active', () {
+    final view = memberProfileView(
+      summary(
+        canViewPenalties: true,
+        penalties: const <Map<String, Object?>>[
+          {
+            'id': 'p3',
+            'type': 'streak_reset',
+            'scope': 'group',
+            'reason': 'قرار',
+            'active': true,
+            'expired': true,
+            'created_at': '2026-12-01T09:00:00+00:00',
+            'ends_at': '2026-12-02T09:00:00+00:00',
+          },
+        ],
+      ),
+    );
+
+    // The server's own verdict: the row is still `active`, but its window has
+    // passed, so the sheet says «منتهية», never «سارية».
+    expect(view.sanctions.single.expired, isTrue);
+    expect(view.sanctions.single.state, 'expired');
   });
 }

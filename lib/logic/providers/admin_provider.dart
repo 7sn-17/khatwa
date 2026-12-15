@@ -24,8 +24,3 @@ Future<List<AdminMember>> adminMembers(Ref ref, String groupId) =>
 @riverpod
 Future<List<JoinRequestEntry>> adminJoinRequests(Ref ref, String groupId) =>
     ref.watch(groupRepositoryProvider).fetchJoinRequests(groupId);
-
-/// Open reports — loaded when the Supervision tab needs them.
-@riverpod
-Future<List<ReportEntry>> adminReports(Ref ref, String groupId) =>
-    ref.watch(groupRepositoryProvider).fetchReports(groupId);

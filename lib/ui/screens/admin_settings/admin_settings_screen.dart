@@ -16,6 +16,7 @@ import 'package:khatwa/logic/providers/invalidation.dart';
 import 'package:khatwa/ui/models/group_look.dart';
 import 'package:khatwa/ui/models/ui_mappers.dart';
 import 'package:khatwa/ui/models/ui_models.dart';
+import 'package:khatwa/ui/screens/reports/reports_penalties_screen.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_group_avatar.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
 import 'package:khatwa/ui/widgets/hero_arc.dart';
@@ -57,21 +58,11 @@ class _JoinRequest {
   final String at;
 }
 
-/// Reports use the shared [GroupReport] model, built from `group_reports`,
-/// so a report filed from a member
-/// sheet in the Group screen appears here in the admin's Reports
-/// list. A report has reporter, reported, reason, details and time;
-/// the admin sees all of it and acts on it. A report does not
-/// auto-delete, and the admin can ban the member from the group —
-/// a banned member cannot return with the same code or from the
-/// public list. A report stays inside its group: nothing here hands it to
-/// the app admin.
-///
-/// Action rules (see the handlers): ignore deletes the report from
-/// the pending list with no confirmation (that IS the delete);
-/// warn / remove / ban ask in a centred square confirmation, then
-/// a success overlay, and the report leaves the pending list. A report
-/// already acted on cannot be acted on again (double-action guard).
+/// The reports queue is **not** drawn here any more: the Supervision tab points
+/// at the one reports-and-penalties surface (`ReportsPenaltiesScreen`), which
+/// the app admin's dashboard shows too, so a report is decided in exactly one
+/// place. The inline report widgets, handlers and model that used to live here
+/// are gone rather than kept beside the new screen.
 enum _FxTone { ok, gold, danger }
 
 /// What a group admin may set themselves: the server refuses anything above
@@ -174,7 +165,6 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
   // --- the server's lists, read when their tab is open ---
   List<UiMember> _members = const <UiMember>[];
   List<_JoinRequest> _requests = const <_JoinRequest>[];
-  List<GroupReport> _reports = const <GroupReport>[];
 
   /// Rows whose action is in flight, so a control cannot be pressed twice.
   final Set<String> _busyIds = <String>{};
@@ -935,128 +925,6 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
     );
   }
 
-  // --- reports: what each action does (defined rules) ---
-  // تجاهل (ignore): no confirmation — it touches no member, only
-  // the admin's own pending list. The report is deleted from the
-  // list and a toast confirms. Ignoring IS how the admin deletes a
-  // report; there is no separate delete button.
-  // تحذير (warn): centred square confirmation, then a success
-  // overlay. The warned member gets a warning notice from the group
-  // admin, stays in the group, and the report leaves the list.
-  // إزالة العضو / حظر (remove / ban): centred square confirmation,
-  // then a success overlay; the member leaves the group (a banned
-  // member can never return with the same code or from the public
-  // list) and the report leaves the pending list.
-  // Double-action guard: every handler first checks the report is
-  // still pending — a report that already left the list cannot be
-  // acted on again, and the check runs again after any confirmation
-  // dialog returns.
-  /// Settles a report on the server, then re-reads the list.
-  Future<void> _decideReport(GroupReport report, String status) async {
-    if (_busyIds.contains(report.id)) return;
-    setState(() => _busyIds.add(report.id));
-    try {
-      await ref.read(groupRepositoryProvider).reviewReport(report.id, status);
-    } on GroupException catch (error) {
-      if (!mounted) return;
-      setState(() => _busyIds.remove(report.id));
-      KhatwaToast.show(
-        context,
-        title: _groupErrorMessage(l10n, error.error),
-        type: ToastType.error,
-      );
-      return;
-    } on Object {
-      if (!mounted) return;
-      setState(() => _busyIds.remove(report.id));
-      KhatwaToast.show(
-        context,
-        title: l10n.errorGeneric,
-        type: ToastType.error,
-      );
-      return;
-    }
-    if (!mounted) return;
-    ref
-      ..invalidate(adminReportsProvider(widget.group.id))
-      ..invalidate(adminOverviewProvider(widget.group.id));
-    setState(() => _busyIds.remove(report.id));
-  }
-
-  void _dismissReport(GroupReport report) {
-    unawaited(_decideReport(report, 'dismissed'));
-    KhatwaToast.show(
-      context,
-      title: l10n.adminTitleTmTjahlAlblagh,
-      detail: l10n.adminDetailLnYtkhdhAyAjra(report.reported),
-      type: ToastType.warning,
-    );
-  }
-
-  /// Removes the reported member, then closes the report.
-  Future<void> _removeReported(GroupReport report) async {
-    final confirmed = await _showConfirm(
-      title: l10n.adminTitleAzala(report.reported),
-      message: l10n.adminMessageSykhrjMnWlnYslh(_nameController.text.trim()),
-      confirmLabel: l10n.adminConfirmLabelNamAzala,
-    );
-    if (confirmed != true || !mounted) return;
-    await _actOnReported(report, kick: true);
-  }
-
-  /// Bans the reported member, then closes the report.
-  Future<void> _banReported(GroupReport report) async {
-    final confirmed = await _showConfirm(
-      title: l10n.adminTitleHzr(report.reported),
-      message: l10n.adminMessageSykhrjWlnYadMnAlmjmwaa(
-        report.reported,
-        _nameController.text.trim(),
-      ),
-      confirmLabel: l10n.adminConfirmLabelNamHzr,
-    );
-    if (confirmed != true || !mounted) return;
-    await _actOnReported(report, kick: false);
-  }
-
-  Future<void> _actOnReported(GroupReport report, {required bool kick}) async {
-    final repo = ref.read(groupRepositoryProvider);
-    try {
-      if (kick) {
-        await repo.kickMember(widget.group.id, report.reportedId);
-      } else {
-        await repo.banMember(widget.group.id, report.reportedId, report.reason);
-      }
-      await repo.reviewReport(report.id, 'actioned');
-    } on GroupException catch (error) {
-      if (!mounted) return;
-      KhatwaToast.show(
-        context,
-        title: _groupErrorMessage(l10n, error.error),
-        type: ToastType.error,
-      );
-      return;
-    } on Object {
-      if (!mounted) return;
-      KhatwaToast.show(
-        context,
-        title: l10n.errorGeneric,
-        type: ToastType.error,
-      );
-      return;
-    }
-    if (!mounted) return;
-    ref
-      ..invalidate(adminReportsProvider(widget.group.id))
-      ..invalidate(adminMembersProvider(widget.group.id))
-      ..invalidate(adminOverviewProvider(widget.group.id));
-    _showFx(
-      icon: LucideIcons.trash2,
-      title: l10n.adminTitleAzylAladw,
-      sub: l10n.adminSubLmYadFy(report.reported, _nameController.text.trim()),
-      tone: _FxTone.danger,
-    );
-  }
-
   /// Supervision → transfer admin: pick the member, then hand the role over
   /// through the **same** real flow the Members tab uses
   /// ([_transferOwnership]).
@@ -1412,12 +1280,6 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
             avatarUrl: row.avatarUrl,
             at: uiRelativeTime(row.minutesAgo, row.dayOffset, l10n),
           ),
-      ];
-    }
-    final openReports = ref.watch(adminReportsProvider(widget.group.id)).value;
-    if (openReports != null) {
-      _reports = <GroupReport>[
-        for (final row in openReports) uiReport(row, l10n),
       ];
     }
     // Member mode is the same screen, read-only (HTML `member-mode`)
@@ -2465,24 +2327,23 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
           icon: LucideIcons.flag,
           title: l10n.adminTitleAlblaghat,
           hint: l10n.adminHintBlaghatWsltAlykKmshrf,
-          badge: _reports.isEmpty ? null : '${_reports.length}',
-          child: _reports.isEmpty
-              ? _GsEmptyState(
-                  icon: LucideIcons.flag,
-                  text: l10n.adminTextLaBlaghatBantzarkAlan,
-                )
-              : Column(
-                  children: <Widget>[
-                    for (int i = 0; i < _reports.length; i++)
-                      _ReportRow(
-                        report: _reports[i],
-                        last: i == _reports.length - 1,
-                        onDismiss: () => _dismissReport(_reports[i]),
-                        onRemove: () => _removeReported(_reports[i]),
-                        onBan: () => _banReported(_reports[i]),
-                      ),
-                  ],
+          child: _GsMenuItem(
+            icon: LucideIcons.flag,
+            title: l10n.reportsPenaltiesTitle,
+            sub: l10n.adminHintBlaghatWsltAlykKmshrf,
+            last: true,
+            // One door: the queue, the report decision and the penalties are
+            // the shared `ReportsPenaltiesScreen`, so a report is settled in
+            // exactly one surface — here and nowhere else.
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) =>
+                      ReportsPenaltiesScreen(groupId: widget.group.id),
                 ),
+              );
+            },
+          ),
         ),
         _GsSection(
           icon: LucideIcons.shield,
@@ -3676,208 +3537,6 @@ class _RequestRow extends StatelessWidget {
             ],
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// Report row: reported member + reporter + reason + details + time,
-/// then the admin's actions — dismiss, remove and ban. Dismiss acts at
-/// once (toast); remove and ban go through the centred square
-/// confirmation in the caller, then a success overlay.
-class _ReportRow extends StatelessWidget {
-  const _ReportRow({
-    required this.report,
-    required this.last,
-    required this.onDismiss,
-    required this.onRemove,
-    required this.onBan,
-  });
-
-  final GroupReport report;
-  final bool last;
-  final VoidCallback onDismiss;
-  final VoidCallback onRemove;
-  final VoidCallback onBan;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final soft = isDark ? KhatwaColors.darkSoft : KhatwaColors.lightSoft;
-    final ink = isDark ? KhatwaColors.darkInk : KhatwaColors.lightInk;
-    final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
-    final line = isDark ? KhatwaColors.darkLine : KhatwaColors.lightLine;
-    final dangerTile = isDark
-        ? const Color(0xFF331A16)
-        : const Color(0xFFFDECEA);
-    // HTML dark danger text/icon: #E08A82 — plain danger (#C4443B)
-    // on the dark tile is ~3.3:1, too dim for the reason pill and
-    // the remove/ban buttons below.
-    final dangerFg = isDark ? const Color(0xFFE08A82) : KhatwaColors.danger;
-    return Container(
-      padding: EdgeInsets.fromLTRB(0, 11, 0, last ? 2 : 13),
-      decoration: BoxDecoration(
-        border: last ? null : Border(bottom: BorderSide(color: line)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              _MemberAvatar(
-                color: report.color,
-                name: report.reported,
-                imageUrl: report.reportedAvatarUrl,
-              ),
-              const SizedBox(width: 11),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      report.reported,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: ink,
-                        fontFamily: AppTheme.fontFamily,
-                      ),
-                    ),
-                    const SizedBox(height: 1),
-                    Text(
-                      l10n.adminAblghAnh(report.reporter, report.at),
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: muted,
-                        fontFamily: AppTheme.fontFamily,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 5,
-                ),
-                decoration: BoxDecoration(
-                  color: dangerTile,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  report.reason,
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w800,
-                    color: dangerFg,
-                    fontFamily: AppTheme.fontFamily,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            report.details,
-            style: TextStyle(
-              fontSize: 12.5,
-              height: 1.75,
-              color: muted,
-              fontFamily: AppTheme.fontFamily,
-            ),
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: _ReportActionButton(
-                  label: l10n.adminLabelTjahl,
-                  icon: LucideIcons.x,
-                  color: ink,
-                  background: soft,
-                  onTap: onDismiss,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 7),
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: _ReportActionButton(
-                  label: l10n.adminLabelAzalaAladw,
-                  icon: LucideIcons.trash2,
-                  color: dangerFg,
-                  background: dangerTile,
-                  onTap: onRemove,
-                ),
-              ),
-              const SizedBox(width: 7),
-              Expanded(
-                child: _ReportActionButton(
-                  label: l10n.adminLabelHzrMnAlmjmwaa,
-                  icon: LucideIcons.ban,
-                  color: dangerFg,
-                  background: dangerTile,
-                  onTap: onBan,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Small flat pill button for a report action (38px, radius 999,
-/// no shadow).
-class _ReportActionButton extends StatelessWidget {
-  const _ReportActionButton({
-    required this.label,
-    required this.icon,
-    required this.color,
-    required this.background,
-    required this.onTap,
-  });
-
-  final String label;
-  final IconData icon;
-  final Color color;
-  final Color background;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return KhatwaPressScale(
-      child: Material(
-        color: background,
-        borderRadius: BorderRadius.circular(999),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Container(
-            height: 38,
-            alignment: Alignment.center,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                Icon(icon, size: 15, color: color),
-                const SizedBox(width: 5),
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w800,
-                    color: color,
-                    fontFamily: AppTheme.fontFamily,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }

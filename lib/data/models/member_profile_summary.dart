@@ -20,6 +20,8 @@ class MemberProfileSummary {
     required this.canReport,
     required this.week,
     required this.sharedGroups,
+    this.canViewPenalties = false,
+    this.penalties = const <MemberPenalty>[],
     this.avatarUrl,
     this.groupId,
     this.inGroup = false,
@@ -54,6 +56,8 @@ class MemberProfileSummary {
       khatmahsDone: (json['khatmahs_done'] as num?)?.toInt() ?? 0,
       canNudge: caps['can_nudge'] == true,
       canReport: caps['can_report'] == true,
+      canViewPenalties: caps['can_view_penalties'] == true,
+      penalties: _penalties(json['penalties']),
       week: _week(json['week']),
       sharedGroups: _shared(json['shared_groups']),
     );
@@ -104,6 +108,12 @@ class MemberProfileSummary {
   /// Whether the caller may report this member.
   final bool canReport;
 
+  /// Whether the caller may see this member's sanctions history.
+  final bool canViewPenalties;
+
+  /// The member's sanctions history — empty unless [canViewPenalties].
+  final List<MemberPenalty> penalties;
+
   /// The member's last seven days in the named group, oldest first.
   final List<MemberWeekDay> week;
 
@@ -114,6 +124,12 @@ class MemberProfileSummary {
     if (value is List)
       for (final row in value)
         if (row is Map<String, Object?>) MemberWeekDay.fromJson(row),
+  ];
+
+  static List<MemberPenalty> _penalties(Object? value) => <MemberPenalty>[
+    if (value is List)
+      for (final row in value)
+        if (row is Map<String, Object?>) MemberPenalty.fromJson(row),
   ];
 
   static List<SharedGroupBrief> _shared(Object? value) => <SharedGroupBrief>[
@@ -182,4 +198,82 @@ class SharedGroupBrief {
 
   /// How many members it has.
   final int memberCount;
+}
+
+/// One row of a member's sanctions history.
+///
+/// The server sends this only to the member themselves, an app admin, or the
+/// admin of the group the member belongs to; a regular member never receives
+/// another member's rows at all, so there is nothing here to filter on the
+/// client. `expired` is the server's own verdict (`ends_at <= now()`), so an
+/// elapsed sanction reads «منتهية» even though the row is still `active`.
+class MemberPenalty {
+  /// Creates a penalty row.
+  const MemberPenalty({
+    required this.id,
+    required this.scope,
+    required this.type,
+    required this.reason,
+    required this.active,
+    required this.expired,
+    required this.createdAt,
+    this.groupId,
+    this.groupName,
+    this.endsAt,
+    this.liftedAt,
+    this.liftReason,
+  });
+
+  /// Decodes one history entry.
+  factory MemberPenalty.fromJson(Map<String, Object?> json) => MemberPenalty(
+    id: (json['id'] as String?) ?? '',
+    scope: (json['scope'] as String?) ?? 'group',
+    type: (json['type'] as String?) ?? 'warning',
+    reason: (json['reason'] as String?) ?? '',
+    active: json['active'] == true,
+    expired: json['expired'] == true,
+    createdAt: DateTime.tryParse('${json['created_at']}') ?? DateTime(1970),
+    groupId: json['group_id'] as String?,
+    groupName: json['group_name'] as String?,
+    endsAt: DateTime.tryParse('${json['ends_at']}'),
+    liftedAt: DateTime.tryParse('${json['lifted_at']}'),
+    liftReason: json['lift_reason'] as String?,
+  );
+
+  /// The row id.
+  final String id;
+
+  /// `group` or `app`.
+  final String scope;
+
+  /// The sanction type, as the schema names it.
+  final String type;
+
+  /// The reason the admin gave — always present.
+  final String reason;
+
+  /// Whether the decision is still in force (an elapsed one stays `true`; see
+  /// [expired]).
+  final bool active;
+
+  /// Whether it has elapsed by itself.
+  final bool expired;
+
+  /// When it started.
+  final DateTime createdAt;
+
+  /// The group it applies to, or null for an app-wide one.
+  final String? groupId;
+
+  /// That group's name.
+  final String? groupName;
+
+  /// When it lapses by itself, if it does.
+  final DateTime? endsAt;
+
+  /// When it was lifted, if it was.
+  final DateTime? liftedAt;
+
+  /// Why it was lifted.
+  final String? liftReason;
 }
