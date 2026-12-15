@@ -211,10 +211,14 @@ void main() {
           ),
         ],
         child: app(
-          const MemberProfileSheet(
+          MemberProfileSheet(
             userId: 'u1',
             groupId: 'g1',
-            extras: MemberProfileExtras(
+            // The controls draw only when the caller offers them, exactly as
+            // the roster does.
+            onEncourage: (_) async => true,
+            onReport: (_) async {},
+            extras: const MemberProfileExtras(
               wirdDone: true,
               bidPages: 7,
               bidFinished: true,
@@ -254,11 +258,12 @@ void main() {
               .overrideWith((ref) async => summary(canNudge: true)),
         ],
         child: app(
-          const MemberProfileSheet(
+          MemberProfileSheet(
             userId: 'u1',
             groupId: 'g1',
-            extras: MemberProfileExtras(
-              place: 3,
+            onEncourage: (_) async => true,
+            extras: const MemberProfileExtras(
+              place: 7,
               encourage: EncourageOffer.off,
               encourageOffDetail: 'أوقف المشرف التشجيع في «مجموعة ثانية»',
             ),
@@ -272,7 +277,7 @@ void main() {
       tester.element(find.byType(MemberProfileSheet)),
     );
     expect(find.text(l10n.ranking), findsOneWidget);
-    expect(find.text('3'), findsOneWidget);
+    expect(find.text('7'), findsOneWidget);
 
     // The control stays — visibly off — and tapping it explains why, rather
     // than disappearing and leaving the member to wonder.
@@ -299,12 +304,14 @@ void main() {
           ),
         ],
         child: app(
-          const MediaQuery(
-            data: MediaQueryData(textScaler: TextScaler.linear(1.3)),
+          MediaQuery(
+            data: const MediaQueryData(textScaler: TextScaler.linear(1.3)),
             child: MemberProfileSheet(
               userId: 'u1',
               groupId: 'g1',
-              extras: MemberProfileExtras(
+              onEncourage: (_) async => true,
+              onReport: (_) async {},
+              extras: const MemberProfileExtras(
                 wirdDone: false,
                 pagesToday: 0,
                 place: 12,
