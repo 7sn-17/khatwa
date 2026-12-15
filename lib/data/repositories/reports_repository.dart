@@ -1,8 +1,10 @@
 import 'dart:convert';
 
+import 'package:khatwa/core/errors/report_exception.dart';
 import 'package:khatwa/data/models/admin_report.dart';
 import 'package:khatwa/data/models/my_sanction_state.dart';
 import 'package:khatwa/data/supabase/supabase_service.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// The reports-and-penalties queue's one door to Supabase.
 ///
@@ -77,6 +79,47 @@ class ReportsRepository {
     final data = await _rpc('my_sanction_state', const <String, Object?>{});
     if (data is Map<String, Object?>) return MySanctionState.fromJson(data);
     return MySanctionState.none;
+  }
+
+  /// Files a report against a member the caller shares **no** group with.
+  ///
+  /// The leaderboard is app-wide, so this is the one report path that needs no
+  /// group; `report_member` stays the group path. The server owns every rule:
+  /// the target must exist, may not be the caller, one open report per pair
+  /// (so a double tap is idempotent, not a duplicate), five a day, and a
+  /// suspended member cannot file at all. Only the app admin reads the result.
+  Future<void> reportUser({
+    required String userId,
+    required String category,
+    required String reason,
+    String? details,
+  }) async {
+    try {
+      await _rpc('report_user_global', <String, Object?>{
+        'p_user': userId,
+        'p_reason': reason,
+        'p_details': details,
+        'p_category': category,
+      });
+    } on PostgrestException catch (error) {
+      throw ReportException(_mapReportError(error.message));
+    }
+  }
+
+  /// The server's own names, in the order they are worth checking.
+  static const List<(String, ReportError)> _reportCodes =
+      <(String, ReportError)>[
+        ('not_authenticated', ReportError.notSignedIn),
+        ('account_suspended', ReportError.suspended),
+        ('target_not_found', ReportError.targetMissing),
+        ('report_limit', ReportError.limit),
+      ];
+
+  static ReportError _mapReportError(String message) {
+    for (final (needle, error) in _reportCodes) {
+      if (message.contains(needle)) return error;
+    }
+    return ReportError.unknown;
   }
 
   /// The penalties list. [groupId] is required of a group admin; [activeOnly]

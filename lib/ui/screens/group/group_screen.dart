@@ -35,6 +35,7 @@ import 'package:khatwa/ui/widgets/design/wird_message.dart';
 import 'package:khatwa/ui/widgets/hero_arc.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
+import 'package:khatwa/ui/widgets/report_form_sheet.dart';
 import 'package:khatwa/ui/widgets/wird_actions.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -1346,36 +1347,34 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
   /// Supervision tab, where it can be dismissed or acted on.
   void _openReportForm(UiMember member) {
     unawaited(
-      showKhatwaModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
-        backgroundColor: Colors.transparent,
-        builder: (sheetContext) => _ReportFormSheet(
-          member: member,
-          onSubmit: (category, reason, details) async {
-            try {
-              await ref
-                  .read(groupRepositoryProvider)
-                  .reportMember(
-                    groupId: widget.group.id,
-                    userId: member.id,
-                    category: category,
-                    reason: reason,
-                    details: details.trim(),
-                  );
-              return true;
-            } on Object {
-              if (mounted) {
-                KhatwaToast.show(
-                  context,
-                  title: AppLocalizations.of(context).errorGeneric,
-                  type: ToastType.error,
+      showReportFormSheet(
+        context,
+        userId: member.id,
+        memberName: member.name,
+        avatarUrl: member.avatarUrl,
+        onSubmit: (category, reason, details) async {
+          try {
+            await ref
+                .read(groupRepositoryProvider)
+                .reportMember(
+                  groupId: widget.group.id,
+                  userId: member.id,
+                  category: category,
+                  reason: reason,
+                  details: details.trim(),
                 );
-              }
-              return false;
+            return true;
+          } on Object {
+            if (mounted) {
+              KhatwaToast.show(
+                context,
+                title: AppLocalizations.of(context).errorGeneric,
+                type: ToastType.error,
+              );
             }
-          },
-        ),
+            return false;
+          }
+        },
       ),
     );
   }
@@ -1757,303 +1756,6 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
 /// * reason: a DROPDOWN with many common reasons, "أخرى" LAST.
 /// * details: OPTIONAL for the preset reasons, REQUIRED when the
 ///   reason is "أخرى" (the reporter must write what happened).
-class _ReportFormSheet extends StatefulWidget {
-  const _ReportFormSheet({required this.member, required this.onSubmit});
-
-  final UiMember member;
-
-  /// Called with (category, reason, details) when the form is valid.
-  final Future<bool> Function(String category, String reason, String details)
-  onSubmit;
-
-  @override
-  State<_ReportFormSheet> createState() => _ReportFormSheetState();
-}
-
-class _ReportFormSheetState extends State<_ReportFormSheet> {
-  /// All preset reasons, "أخرى" last — the same wording the
-  /// admin sees next to the reported name in the Reports list.
-  List<String> _reasons(AppLocalizations l10n) => <String>[
-    l10n.reportReasonBadName,
-    l10n.reportReasonAnnoyingMembers,
-    l10n.reportReasonRuleViolation,
-    l10n.reportReasonInappropriateContent,
-    l10n.reportReasonSpam,
-    l10n.reportReasonImpersonation,
-    l10n.reportReasonHarassingMember,
-    l10n.reportReasonDisrespectingWird,
-    l10n.reportReasonHarmfulLinks,
-    l10n.reportReasonOther,
-  ];
-
-  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
-  final TextEditingController _detailsController = TextEditingController();
-  String? _reason;
-
-  /// The category the reporter picked. The queue groups and labels by it, so
-  /// it is the reporter's own choice — never derived from the reason here.
-  String? _category;
-
-  /// The five categories the schema allows.
-  static const List<String> _categoryValues = <String>[
-    'inappropriate',
-    'harassment',
-    'spam',
-    'cheating',
-    'other',
-  ];
-
-  String _categoryLabel(AppLocalizations l10n, String value) => switch (value) {
-    'inappropriate' => l10n.categoryInappropriate,
-    'harassment' => l10n.categoryHarassment,
-    'spam' => l10n.categorySpam,
-    'cheating' => l10n.categoryCheating,
-    _ => l10n.categoryOther,
-  };
-
-  /// The report is with the server: the button is dead until it answers.
-  bool _sending = false;
-
-  @override
-  void dispose() {
-    _detailsController.dispose();
-    super.dispose();
-  }
-
-  /// The sheet closes and celebrates only once the server accepted it; a
-  /// refusal stays on this sheet with the typed details kept.
-  Future<void> _submit() async {
-    if (_sending) return;
-    if (!(_formKey.currentState?.validate() ?? false)) return;
-    final category = _category!;
-    final reason = _reason!;
-    final details = _detailsController.text;
-    setState(() => _sending = true);
-    final accepted = await widget.onSubmit(category, reason, details);
-    if (!mounted) return;
-    setState(() => _sending = false);
-    if (!accepted) return;
-    final l10n = AppLocalizations.of(context);
-    KhatwaToast.show(
-      context,
-      title: l10n.reportSentTitle,
-      detail: l10n.reportSentMessage(widget.member.name),
-      type: ToastType.success,
-      // HTML: the report toast carries the flag icon.
-      icon: LucideIcons.flag,
-    );
-    Navigator.of(context).pop();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final ink = isDark ? KhatwaColors.darkInk : KhatwaColors.lightInk;
-    final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
-    final line = isDark ? KhatwaColors.darkLine : KhatwaColors.lightLine;
-    final fill = isDark ? KhatwaColors.darkSoft : KhatwaColors.lightSoft;
-    final isOther = _reason == l10n.reportReasonOther;
-    return SafeArea(
-      top: false,
-      child: Container(
-        decoration: BoxDecoration(
-          color: isDark ? KhatwaColors.darkCard : Colors.white,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
-        ),
-        padding: EdgeInsets.fromLTRB(
-          20,
-          12,
-          20,
-          22 + MediaQuery.of(context).viewInsets.bottom,
-        ),
-        child: SingleChildScrollView(
-          child: Form(
-            key: _formKey,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                _GrabHandle(),
-                const SizedBox(height: 14),
-                Row(
-                  children: <Widget>[
-                    KhatwaAvatar(
-                      name: widget.member.name,
-                      backgroundColor: widget.member.color,
-                      imageUrl: widget.member.avatarUrl,
-                      size: 48,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          // Name shown as context only — never asked.
-                          Text(
-                            l10n.reportFormTitle(widget.member.name),
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w800,
-                              color: ink,
-                              fontFamily: AppTheme.fontFamily,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            l10n.reportFormMessage(widget.member.name),
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              height: 1.7,
-                              color: muted,
-                              fontFamily: AppTheme.fontFamily,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 18),
-                // The category is the reporter's own choice, and the queue
-                // groups and labels by it. It is required, and it is what the
-                // server stores — «أخرى» is kept only when it was picked.
-                DropdownButtonFormField<String>(
-                  initialValue: _category,
-                  decoration: InputDecoration(
-                    labelText: l10n.reportCategoryLabel,
-                    filled: true,
-                    fillColor: fill,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide(color: line),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide(color: line),
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 14,
-                    ),
-                  ),
-                  style: TextStyle(
-                    fontSize: 15,
-                    color: ink,
-                    fontFamily: AppTheme.fontFamily,
-                  ),
-                  icon: const Icon(LucideIcons.chevronDown, size: 20),
-                  items: _categoryValues
-                      .map(
-                        (value) => DropdownMenuItem<String>(
-                          value: value,
-                          child: Text(_categoryLabel(l10n, value)),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (value) {
-                    setState(() => _category = value);
-                  },
-                  validator: (value) =>
-                      value == null ? l10n.reportCategoryRequired : null,
-                ),
-                const SizedBox(height: 14),
-                DropdownButtonFormField<String>(
-                  initialValue: _reason,
-                  decoration: InputDecoration(
-                    labelText: l10n.reportReasonLabel,
-                    hintText: l10n.reportReasonHint,
-                    filled: true,
-                    fillColor: fill,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide(color: line),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide(color: line),
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 14,
-                    ),
-                  ),
-                  style: TextStyle(
-                    fontSize: 15,
-                    color: ink,
-                    fontFamily: AppTheme.fontFamily,
-                  ),
-                  icon: const Icon(LucideIcons.chevronDown, size: 20),
-                  items: _reasons(l10n)
-                      .map(
-                        (reason) => DropdownMenuItem<String>(
-                          value: reason,
-                          child: Text(reason),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (value) {
-                    setState(() => _reason = value);
-                  },
-                  validator: (value) =>
-                      value == null ? l10n.reportReasonRequired : null,
-                ),
-                const SizedBox(height: 14),
-                TextFormField(
-                  controller: _detailsController,
-                  minLines: 3,
-                  maxLines: 5,
-                  style: TextStyle(
-                    fontSize: 15,
-                    color: ink,
-                    fontFamily: AppTheme.fontFamily,
-                  ),
-                  decoration: InputDecoration(
-                    labelText: isOther
-                        ? l10n.reportDetailsRequiredLabel
-                        : l10n.reportDetailsOptionalLabel,
-                    hintText: isOther
-                        ? l10n.reportDetailsHint
-                        : l10n.reportDetailsOptionalHint,
-                    filled: true,
-                    fillColor: fill,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide(color: line),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide(color: line),
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 14,
-                    ),
-                  ),
-                  validator: (value) {
-                    // Details are OPTIONAL for the preset reasons,
-                    // REQUIRED only when the reason is "أخرى".
-                    if (isOther && (value == null || value.trim().isEmpty)) {
-                      return l10n.reportDetailsRequired;
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 18),
-                KhatwaGoldButton(
-                  label: l10n.reportSubmitLabel,
-                  icon: LucideIcons.send,
-                  onPressed: _sending ? null : () => unawaited(_submit()),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _GrabHandle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:khatwa/core/errors/report_exception.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/data/models/global_rank_row.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
@@ -8,6 +9,7 @@ import 'package:khatwa/logic/providers/auth_provider.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
 import 'package:khatwa/logic/providers/points_provider.dart';
 import 'package:khatwa/logic/providers/profile_controller.dart';
+import 'package:khatwa/logic/providers/reports_provider.dart';
 import 'package:khatwa/logic/providers/selected_group_provider.dart';
 import 'package:khatwa/ui/models/ui_mappers.dart';
 import 'package:khatwa/ui/models/ui_models.dart';
@@ -18,6 +20,7 @@ import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:khatwa/ui/widgets/ranking_help_dialog.dart';
+import 'package:khatwa/ui/widgets/report_form_sheet.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -1403,6 +1406,58 @@ class _RankProfileSheetState extends ConsumerState<_RankProfileSheet> {
     );
   }
 
+  /// Files an app-wide report against this member.
+  ///
+  /// Offered only where the board is app-wide (no group context) and only for
+  /// someone else: inside a group the member sheet already carries the group's
+  /// own report, and the server refuses a report against oneself. The result is
+  /// the server's — one sentence per refusal, and the form keeps what was typed
+  /// when it says no.
+  Future<void> _report() async {
+    final l10n = AppLocalizations.of(context);
+    await showReportFormSheet(
+      context,
+      userId: widget.userId,
+      memberName: widget.name,
+      avatarUrl: widget.avatarUrl,
+      onSubmit: (category, reason, details) async {
+        try {
+          await ref
+              .read(reportsRepositoryProvider)
+              .reportUser(
+                userId: widget.userId,
+                category: category,
+                reason: reason,
+                details: details.trim().isEmpty ? null : details.trim(),
+              );
+          return true;
+        } on ReportException catch (error) {
+          if (!mounted) return false;
+          KhatwaToast.show(
+            context,
+            title: switch (error.error) {
+              ReportError.limit => l10n.reportLimitMessage,
+              ReportError.suspended => l10n.accountSuspended,
+              ReportError.targetMissing => l10n.errorGeneric,
+              ReportError.notSignedIn => l10n.errorGeneric,
+              ReportError.unknown => l10n.errorGeneric,
+            },
+            type: ToastType.error,
+          );
+          return false;
+        } on Object {
+          if (!mounted) return false;
+          KhatwaToast.show(
+            context,
+            title: l10n.errorGeneric,
+            type: ToastType.error,
+          );
+          return false;
+        }
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -1455,6 +1510,16 @@ class _RankProfileSheetState extends ConsumerState<_RankProfileSheet> {
                 icon: _sent ? LucideIcons.check : LucideIcons.heart,
                 expand: true,
                 onPressed: _busy || _sent ? null : _nudge,
+              ),
+            ],
+            // An app-wide board shows members the caller may share no group
+            // with — and a report must still be possible there. Inside a group
+            // the member sheet carries the group's own report, so this is the
+            // app-wide path only, never a second button beside it.
+            if (widget.groupId == null && !_isMe) ...<Widget>[
+              const SizedBox(height: 14),
+              ReportMemberAction(
+                onPressed: _busy ? null : () => unawaited(_report()),
               ),
             ],
           ],
