@@ -126,7 +126,7 @@ Phases run **in order**. A task may not start before every task it depends on is
 | Phase | Title | Tasks | Gate to leave the phase |
 |---|---|---|---|
 | 0 | Preparation and Governance | KH-P0-01 … 05 | Repo synced, branch isolated, policies written, baseline recorded |
-| 1 | P0 Critical Fixes | KH-P1-01 … 04 | Referral notification fixed + SQL suites run and **block** in CI |
+| 1 | P0 Critical Fixes | KH-P1-01 … 04 | Referral notification fixed + SQL suites run in CI (merge-blocking needs owner-configured branch protection) |
 | 2 | P1 Backend Reliability | KH-P2-01 … 04 | Production migration history reproducible; config committed; docs corrected; Deps triaged |
 | 3 | P2 Architectural Improvements | KH-P3-01 … 09 | Boundary enforced; screens split; duplicates/dead code removed |
 | 4 | Performance and Stability | KH-P4-01 … 08 | Measured baseline; no free-tier regression; failures/offline verified |
@@ -281,48 +281,78 @@ Phases run **in order**. A task may not start before every task it depends on is
 #### KH-P1-03 — Ephemeral SQL test database + CI harness
 - **Phase:** 1 · **Priority:** P0 · **Status:** NOT_STARTED
 - **Branch:** `ci/sql-tests`
-- **Description:** Add a CI job that stands up a **disposable** Postgres, loads the
-  schema from the repo, and runs all 44 `supabase/tests/*.sql` suites against it.
-  The database is throwaway and lives only for the job.
+- **Description:** Add a CI job that stands up a **disposable, Supabase-equivalent**
+  Postgres — the `auth` schema with `auth.users` and `auth.uid()`, the `anon` /
+  `authenticated` / `service_role` roles, the `request.jwt.claims` setting and
+  `gen_random_uuid` — loads the schema from the repo, and runs all 44
+  `supabase/tests/*.sql` suites against it. The database is throwaway, lives only
+  for the job, and is the only DB the suites touch in CI.
 - **Reason:** 44 suites exist and none runs automatically; backend invariants can
   regress undetected.
 - **Audit ref:** §E (gap), §J (J2), §K.
 - **Dependencies:** KH-P0-05.
-- **Expected result:** A green CI job that runs the suites against a fresh DB.
-- **Acceptance criteria:** Job builds the schema locally (apply
-  `supabase/migrations/*.sql` in filename order, or load a committed schema
-  snapshot if they do not replay cleanly), runs every suite, and fails when one
-  fails; no secret or production DB is used.
-- **Files/components:** `.github/workflows/ci.yml`; optionally a committed
-  `supabase/schema.sql` baseline and/or `supabase/config.toml`.
+- **Expected result:** A green CI job that runs the suites against a fresh,
+  disposable, Supabase-equivalent DB.
+- **Acceptance criteria:** The job builds the schema locally from the repo (apply
+  `supabase/migrations/*.sql` in filename order, or load a committed **schema-only**
+  snapshot if they do not replay cleanly); every suite runs isolated (each against
+  its own fresh/reset database, or on one disposable DB only after proving the
+  suites are order-independent — they are non-transactional and mutate data); the
+  job fails when any suite fails; **no secret and no production connection** is
+  used.
+- **Files/components:** `.github/workflows/ci.yml`; a DB bootstrap (Supabase CLI
+  `db start`, or a script that creates the `auth` schema/roles) or a committed
+  schema-only `supabase/schema.sql` baseline; optionally `supabase/config.toml`.
 - **Required tests:** the CI job itself plus a negative drill (a deliberately
   broken suite turns it red).
-- **Risks & safeguards:** **Dependency-conflict resolution (owner, 2026-12-14).**
-  This task deliberately does **not** depend on KH-P2-01. The CI baseline is a
-  *disposable* DB built from the repo; it is independent of *production*
-  migration-history reconciliation. If the 93 migrations do not replay cleanly in
-  filename order (audit §I/I1), commit a schema snapshot produced from them (or a
-  `pg_dump`) as the CI baseline and record the discrepancy as input to KH-P2-01 —
-  do not block Phase 1 on production reconciliation.
+- **Risks & safeguards:**
+  - **Dependency-conflict resolution (owner, 2026-12-14).** This task deliberately
+    does **not** depend on KH-P2-01. The CI baseline is a *disposable* DB built
+    from the repo; it is independent of *production* migration-history
+    reconciliation. If the 93 migrations do not replay cleanly in filename order
+    (audit §I/I1), commit a schema snapshot as the CI baseline and record the
+    discrepancy as input to KH-P2-01 — do not block Phase 1 on production
+    reconciliation.
+  - **Schema-snapshot safeguards.** Any committed snapshot is **schema only** — no
+    production user data, credentials, API keys or secrets; generated reproducibly
+    from the repository migrations (or a disposable DB built from them); it must
+    **not** require modifying the production database; it is a **temporary CI
+    baseline only** and does **not** replace KH-P2-01's reproducible-migration work.
+  - **Test isolation (verified 2026-12-15).** The suites are integration tests: no
+    `BEGIN`/`ROLLBACK`, they `insert`/`delete`/`update` real rows, create
+    `auth.users`, and `SET ROLE`. Two suites `delete from` `suggestion_likes` and
+    `suggestions` with no `WHERE`. They must therefore run only against a
+    disposable database, isolated per file (or order-independence proven), and
+    **never** against production.
 - **Resource impact:** None against Supabase. The DB is local/ephemeral in
   GitHub Actions; it never touches the production project.
 - **Evidence:** commits/PRs: — · tests: — · blockers: — · completed: —.
 
-#### KH-P1-04 — Failed SQL tests block approval
+#### KH-P1-04 — SQL failures gate review (CI report vs merge-blocking)
 - **Phase:** 1 · **Priority:** P0 · **Status:** NOT_STARTED
 - **Branch:** `ci/sql-tests`
-- **Description:** Make the SQL job a required gate, not advisory.
-- **Reason:** A suite nobody must pass provides no protection.
+- **Description:** Make SQL failures a visible, named check. **CI reporting a failed
+  test** and **GitHub branch protection/required checks blocking a merge** are two
+  different things: CI reports today; blocking a merge needs required checks, which
+  are **currently unconfigured** and must **not** be enabled in this phase.
+- **Reason:** A suite nobody must pass provides no protection — but the roadmap
+  must not claim enforcement it has not configured.
 - **Audit ref:** §E, §L (P0-2).
 - **Dependencies:** KH-P1-03
-- **Expected result:** A red SQL job blocks the PR from approval/merge.
-- **Acceptance criteria:** Required-check configuration (or the documented release
-  gate) refuses a red run.
-- **Files/components:** `.github/workflows/ci.yml`; repository settings (owner).
+- **Expected result:** A red SQL job is clearly visible; once the owner configures
+  required checks it blocks the PR. Until then it reports failure without implying
+  automatic enforcement.
+- **Acceptance criteria:** The SQL job is a distinct, named check; the PR template
+  and this roadmap state that a red check **reports** failure and that
+  merge-blocking requires owner-configured required checks; **no claim of automatic
+  blocking is made** before enforcement exists.
+- **Files/components:** `.github/workflows/ci.yml`; PR template; repository
+  settings (owner only).
 - **Required tests:** negative drill.
-- **Risks & safeguards:** Enabling branch protection / required checks changes
-  repository settings — **owner approval required** and it must not lock out the
-  owner. Do not change protection settings silently.
+- **Risks & safeguards:** Enabling branch protection / required checks / rulesets
+  is a **repository-settings change requiring explicit owner approval** and is out
+  of scope for this phase; it must not lock out the owner. Status today:
+  **unconfigured**.
 - **Evidence:** commits/PRs: — · tests: — · blockers: — · completed: —.
 
 ### Phase 2 — P1 Backend Reliability
@@ -722,9 +752,19 @@ Phases run **in order**. A task may not start before every task it depends on is
 
 ### Phase 5 — UI/UX Improvements
 
-> **Preservation rule.** No Phase 5 change may alter business logic, navigation
-> behaviour, or user data. Every visual change carries before/after screenshot
-> evidence, and Arabic/RTL behaviour and accessibility are verified, not assumed.
+> **UI Design & Implementation policy (owner, 2026-12-15).** The existing design is
+> approved and is **preserved, not redesigned** — Phase 5 is **not** a full
+> redesign. No task may replace existing layouts, colours, typography, navigation,
+> spacing or shared components without a **verified problem or an explicitly
+> approved requirement**. Business logic, navigation behaviour and user data stay
+> intact. Every visual change carries before/after screenshot evidence; Arabic/RTL,
+> accessibility and responsive behaviour are verified, not assumed.
+>
+> **New screens / substantial visual changes.** Creative UI/UX design comes from a
+> **specialised design tool / external design workflow**, not from this agent from
+> scratch. The owner reviews and approves that design **before** implementation;
+> the change is then implemented **natively in Flutter** to match the approved
+> reference as closely as practical, with screenshot comparison evidence.
 
 #### KH-P5-01 — Design consistency
 - **Phase:** 5 · **Priority:** P3 · **Status:** NOT_STARTED
@@ -735,8 +775,9 @@ Phases run **in order**. A task may not start before every task it depends on is
 - **Audit ref:** §H.
 - **Dependencies:** KH-P3-09
 - **Expected result:** Consistent tokens/components across screens.
-- **Acceptance criteria:** Documented inconsistencies resolved; design identity
-  kept; screenshots attached.
+- **Acceptance criteria:** Documented inconsistencies resolved by extending the
+  existing tokens/widgets; design identity kept; **no approved screen is replaced
+  or redesigned**; screenshots attached.
 - **Files/components:** `lib/core/theme/**`, `lib/ui/widgets/**`.
 - **Required tests:** existing UI tests.
 - **Risks & safeguards:** Do not redesign approved screens; extend the existing
@@ -1232,6 +1273,11 @@ so the free-tier position is auditable at a glance.
 
 All other tasks are documentation, UI, tests, or tooling and have **no measurable
 effect** on free-tier consumption.
+
+**Firebase and CI are also in scope:** no task increases FCM sends or Analytics
+volume beyond what an existing feature already produces, and CI reuses the
+existing workflows (no new recurring job, no paid service, no external monitoring
+platform).
 
 ---
 
