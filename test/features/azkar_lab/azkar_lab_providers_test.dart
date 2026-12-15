@@ -29,7 +29,8 @@ void main() {
   test('selecting a category narrows the list', () async {
     final container = makeContainer();
     // Keep the filter alive so an auto-disposed selection cannot be lost.
-    container.listen(azkarFilteredRecordsProvider, (previous, next) {});
+    final sub = container.listen(azkarFilteredRecordsProvider, (p, n) {});
+    addTearDown(sub.close);
 
     final initial = await container.read(azkarFilteredRecordsProvider.future);
     expect(initial, hasLength(kDemoAzkarRecords.length));
