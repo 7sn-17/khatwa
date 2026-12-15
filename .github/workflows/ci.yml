@@ -51,6 +51,12 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      # The Edge Function render test is TypeScript and uses
+      # `module.stripTypeScriptTypes`, which needs Node ≥ 22.13.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
@@ -76,6 +82,11 @@ jobs:
 
       - name: Test
         run: flutter test
+
+      # Edge Function text (the `render` switch), run with Node's built-in
+      # runner — no npm install. KH-P1-02.
+      - name: Test Edge Function rendering
+        run: node --test supabase/functions/send-notifications/render_test.mjs
 
   # Decides whether this run publishes a release. A `main` push whose
   # `versionCode` is already released is a hotfix: it ships as an OTA patch

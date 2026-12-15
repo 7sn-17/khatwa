@@ -262,10 +262,15 @@ Phases run **in order**. A task may not start before every task it depends on is
 - **Resource impact:** None — same number of invocations; only the rendered text
   changes.
 - **Evidence:** commits/PRs: `fc811b8` ("fix(groups,referrals,mushaf): audit batch …") · files: `supabase/functions/send-notifications/index.ts`, `case "referral_joined"`, lines 334–347 · tests: none yet — the regression test is `KH-P1-02` · blockers: none · completed: 2026-12-15 (already on `main`).
+- **Correction (2026-12-15):** `fc811b8` introduced a bug — the two `body`
+  `fill()` calls in the case omitted the row context (`fill(template)` instead of
+  `fill(template, d)`), and both templates carry `{points}`, so every role threw
+  (`"points" in undefined`) and the notification never sent. Corrected in
+  `e558e40`; locked by the KH-P1-02 test.
 
 #### KH-P1-02 — Regression tests for the referral notification
-- **Phase:** 1 · **Priority:** P0 · **Status:** NOT_STARTED
-- **Branch:** `test/referral-joined-render`
+- **Phase:** 1 · **Priority:** P0 · **Status:** COMPLETED
+- **Branch:** `fix/KH-P1-01-02-referral`
 - **Description:** Add a regression test that fails if `referral_joined` renders
   empty and passes once fixed; cover every kind the DB CHECK allows.
 - **Reason:** The defect existed silently; a test prevents recurrence.
@@ -279,7 +284,9 @@ Phases run **in order**. A task may not start before every task it depends on is
   `supabase/tests/`.
 - **Required tests:** the new test itself.
 - **Risks & safeguards:** Low. Keep the test independent of production data.
-- **Evidence:** commits/PRs: — · tests: — · blockers: — · completed: —.
+- **Evidence:** commits/PRs: `38e0a2d` · tests:
+  `supabase/functions/send-notifications/render_test.mjs` (Node's built-in
+  runner; run in CI's `verify` job) · blockers: none · completed: 2026-12-15.
 
 #### KH-P1-03 — Ephemeral SQL test database + CI harness
 - **Phase:** 1 · **Priority:** P0 · **Status:** NOT_STARTED
@@ -1395,6 +1402,8 @@ Append one line per status change or merge. Never delete prior lines.
 | 2026-12-14 | KH-P0-05 | NOT_STARTED → COMPLETED | development/post-audit-roadmap | `e15e7bf` | preflight exit 0; format 0 changed |
 | 2026-12-15 | KH-P1-01 | NOT_STARTED → COMPLETED | main (`fc811b8`) | `fc811b8` | `send-notifications/index.ts:334-347` `case "referral_joined"` |
 | 2026-12-15 | (reconciliation) | rev 2 → rev 3 | docs/post-audit-reconciliation | this branch | base `5f8a1ee`; audit annotated; KH-P1-03 strengthened |
+| 2026-12-15 | KH-P1-01 | correction | fix/KH-P1-01-02-referral | `e558e40` | two `body` `fill()` calls missing `, d`; threw for every role |
+| 2026-12-15 | KH-P1-02 | NOT_STARTED → COMPLETED | fix/KH-P1-01-02-referral | `38e0a2d` | `render_test.mjs`; runs in CI `verify` |
 
 ---
 
@@ -1408,7 +1417,7 @@ Append one line per status change or merge. Never delete prior lines.
 | KH-P0-04 | Engineering governance policies | 0 | P0 | COMPLETED |
 | KH-P0-05 | Baseline verification | 0 | P0 | COMPLETED |
 | KH-P1-01 | Fix `referral_joined` rendering | 1 | P0 | COMPLETED |
-| KH-P1-02 | Referral notification regression test | 1 | P0 | NOT_STARTED |
+| KH-P1-02 | Referral notification regression test | 1 | P0 | COMPLETED |
 | KH-P1-03 | Ephemeral SQL test database + CI harness | 1 | P0 | NOT_STARTED |
 | KH-P1-04 | SQL failures gate review (CI report vs merge-blocking) | 1 | P0 | NOT_STARTED |
 | KH-P2-01 | Reproducible migration management | 2 | P1 | NOT_STARTED |

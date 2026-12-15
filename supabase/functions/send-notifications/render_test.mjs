@@ -1,0 +1,211 @@
+// Regression test for the `render` switch in `send-notifications` (KH-P1-02).
+//
+// The `referral_joined` kind was allowed by the DB CHECK and enqueued, but had
+// no render case, so an accepted invitation landed as an empty «خطوة» row
+// (KH-P1-01). The case was added there — but its two `body` `fill()` calls
+// omitted the row context, so every role threw inside `fill()`
+// ("Cannot use 'in' operator to search for 'points' in undefined") and the
+// notification never reached the inbox at all. This test executes the real
+// `render` and locks the intended text in place, so neither regression can
+// come back unseen.
+//
+// Run it with Node's built-in test runner (no dependencies):
+//
+//   node --test supabase/functions/send-notifications/
+//
+// The Edge Function is Deno/TypeScript and cannot be imported as-is: it imports
+// an `npm:` specifier and calls `Deno.serve` at load. The test therefore loads
+// the source, drops that one import, strips the TypeScript types with
+// `module.stripTypeScriptTypes`, and evaluates the rest against a tiny `Deno`
+// stub. The assertions run against the shipped `render`, never a copy of it.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import { stripTypeScriptTypes } from "node:module";
+import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const source = readFileSync(join(here, "index.ts"), "utf8");
+
+/// Loads the real `render` (and `fill`) out of the Edge Function source.
+function loadRender() {
+  // The only `npm:` import; nothing under test uses it.
+  const withoutDenoImport = source.replace(/^import[^\n]*\n/m, "");
+  const js = stripTypeScriptTypes(withoutDenoImport, { mode: "strip" });
+  // `Deno` is only used at load (`Deno.serve`) and inside the handler
+  // (`Deno.env`), neither of which runs here.
+  const Deno = { serve() {}, env: { get: () => undefined } };
+  return new Function("Deno", `${js}\n; return { render, fill };`)(Deno);
+}
+
+const { render, fill } = loadRender();
+
+const renderRow = (type, data = {}) => render({ type, data });
+
+/// Every notification kind the DB CHECK allows, read from the newest migration
+/// that (re)declares it — so a kind added to the schema but not to `render` is
+/// caught here instead of silently rendering an empty row in production.
+function allowedKinds() {
+  const dir = join(here, "..", "..", "migrations");
+  let kinds = [];
+  for (const file of readdirSync(dir).filter((name) => name.endsWith(".sql")).sort()) {
+    const sql = readFileSync(join(dir, file), "utf8");
+    const re =
+      /notifications_log_type_check[\s\S]*?check\s*\(\s*type\s*=\s*any\s*\(\s*array\[([\s\S]*?)\]/g;
+    let match;
+    while ((match = re.exec(sql)) !== null) {
+      kinds = [...match[1].matchAll(/'([a-z_]+)'/g)].map((m) => m[1]);
+    }
+  }
+  return kinds;
+}
+
+/// Kinds the CHECK allows that are deliberately never rendered here: they are
+/// inserted with `status = 'sent'` and their own title/body, so the drain never
+/// reads them. `app_announcement` is the admin's in-app broadcast modal
+/// (20261211160000_stage_d2_admin_dashboard.sql).
+const IN_APP_ONLY_KINDS = new Set(["app_announcement"]);
+
+/// A rich payload so every kind renders on its own (member names, points, the
+/// usage metric, the announcement body, …) rather than falling back to empty.
+const SAMPLE_DATA = {
+  name: "Zaid",
+  group: "مجموعة الأمل",
+  group_name: "مجموعة الأمل",
+  message: "رسالة الإدارة",
+  title: "عنوان الإعلان",
+  body: "نص الإعلان",
+  excerpt: "مقتطف الاقتراح",
+  reason: "سبب البلاغ",
+  points: 5,
+  extra_pages: 3,
+  start_page: 1,
+  end_page: 5,
+  pages: 5,
+  time: "05:00 م",
+  metric: "db_bytes",
+  used: 1024,
+  limit: 4096,
+  percent: 25,
+  milestone: 7,
+  balance: 100,
+  likes: 2,
+  groups: [{ name: "مجموعة الأمل", pages: 10, days: 7 }],
+  total_pages: 10,
+  total_days: 7,
+};
+
+// ---------------------------------------------------------------------------
+// KH-P1-02: the referral_joined text.
+// ---------------------------------------------------------------------------
+
+test("referral_joined / inviter — names the invitee and pays the points", () => {
+  const out = renderRow("referral_joined", {
+    role: "inviter",
+    name: "Zaid",
+    points: 5,
+  });
+
+  assert.ok(out.title.length > 0, "the title must not be empty");
+  assert.ok(out.body.length > 0, "the body must not be empty");
+  // The invitee is a person's own words, isolated for the bidi run (FSI…PDI).
+  assert.ok(
+    out.title.includes("\u2068Zaid\u2069"),
+    `the title names the invitee, isolated: ${JSON.stringify(out.title)}`,
+  );
+  assert.ok(
+    out.title.includes("انضم عبر كود دعوتك"),
+    `the title explains how they joined: ${JSON.stringify(out.title)}`,
+  );
+  // The filled points, never the literal placeholder.
+  assert.ok(
+    out.body.includes("5"),
+    `the body carries the points value: ${JSON.stringify(out.body)}`,
+  );
+  assert.ok(
+    out.body.includes("نقاط"),
+    `the body mentions the points: ${JSON.stringify(out.body)}`,
+  );
+  assert.ok(
+    !out.body.includes("{points}"),
+    `the {points} placeholder must be substituted: ${JSON.stringify(out.body)}`,
+  );
+});
+
+test("referral_joined / invitee — confirms the code and the points added", () => {
+  const out = renderRow("referral_joined", { role: "invitee", points: 5 });
+
+  assert.equal(out.title, "تمّ تفعيل كود الدعوة");
+  assert.ok(out.body.length > 0, "the body must not be empty");
+  assert.ok(
+    out.body.includes("5"),
+    `the body carries the points value: ${JSON.stringify(out.body)}`,
+  );
+  assert.ok(
+    out.body.includes("رصيدك"),
+    `the body says the points were added: ${JSON.stringify(out.body)}`,
+  );
+  assert.ok(
+    !out.body.includes("{points}"),
+    `the {points} placeholder must be substituted: ${JSON.stringify(out.body)}`,
+  );
+});
+
+test("referral_joined / any other role — falls back to the invitee message", () => {
+  for (const data of [{ role: "member" }, {}, { role: undefined }]) {
+    const out = renderRow("referral_joined", { ...data, points: 5 });
+    assert.equal(
+      out.title,
+      "تمّ تفعيل كود الدعوة",
+      `role ${JSON.stringify(data.role)} must read as the invitee`,
+    );
+  }
+});
+
+test("referral_joined never falls through to the empty default row", () => {
+  for (const role of ["inviter", "invitee", "member", undefined]) {
+    const out = renderRow("referral_joined", { role, name: "Zaid", points: 5 });
+    assert.notDeepEqual(out, { title: "خطوة", body: "" });
+    assert.ok(out.title.length > 0 && out.body.length > 0);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// The whole switch: every kind the DB CHECK allows must render a real message.
+// ---------------------------------------------------------------------------
+
+test("every kind the notifications CHECK allows renders a real message", () => {
+  const kinds = allowedKinds();
+  assert.ok(
+    kinds.length >= 30,
+    `expected the notifications CHECK list, parsed ${kinds.length} kinds`,
+  );
+
+  for (const kind of kinds) {
+    if (IN_APP_ONLY_KINDS.has(kind)) continue;
+    const out = renderRow(kind, SAMPLE_DATA);
+    assert.ok(
+      out.title.length > 0,
+      `${kind}: the title is empty — no render case?`,
+    );
+    assert.ok(
+      out.body.length > 0,
+      `${kind}: the body is empty — no render case?`,
+    );
+    assert.notDeepEqual(
+      out,
+      { title: "خطوة", body: "" },
+      `${kind}: fell through to the empty default`,
+    );
+  }
+});
+
+// ---------------------------------------------------------------------------
+// `fill` itself — the helper whose missing argument caused the crash.
+// ---------------------------------------------------------------------------
+
+test("fill isolates a member's own words and substitutes plain values", () => {
+  assert.equal(fill("أهلاً {name}", { name: "Zaid" }), "أهلاً \u2068Zaid\u2069");
+  assert.equal(fill("وصلك {points} نقاط", { points: 5 }), "وصلك 5 نقاط");
+});

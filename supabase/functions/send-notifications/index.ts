@@ -338,12 +338,12 @@ function render(row: PendingRow): { title: string; body: string } {
       if (d.role === "inviter") {
         return {
           title: fill("{name} انضم عبر كود دعوتك", d),
-          body: fill("وصلك {points} نقاط، ووصل صديقك مثلها. شكراً لأنك دعوت."),
+          body: fill("وصلك {points} نقاط، ووصل صديقك مثلها. شكراً لأنك دعوت.", d),
         };
       }
       return {
         title: "تمّ تفعيل كود الدعوة",
-        body: fill("أضفنا {points} نقاط إلى رصيدك، ومثلها لصديقك."),
+        body: fill("أضفنا {points} نقاط إلى رصيدك، ومثلها لصديقك.", d),
       };
     case "admin_new_suggestion":
       // App admins only; the excerpt is the suggestion's own title.

@@ -194,6 +194,7 @@ Run it in development with `flutter run`, and reproduce CI locally with:
 dart format lib test
 flutter analyze
 flutter test
+node --test supabase/functions/send-notifications/render_test.mjs   # Edge Function text
 ```
 
 ---
