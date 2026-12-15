@@ -14,14 +14,14 @@ import 'package:timezone/timezone.dart' as tz;
 /// is.
 ///
 /// **Every reminder is its own dated one-shot** ([planReminders]). A repeating
-/// alarm is deliberately *not* used: the plugin's repeating form
-/// (`matchDateTimeComponents: time`) matches the next **time-of-day**, not the
-/// date, so an alarm armed "for tomorrow" before tonight's slot passes fires
-/// tonight. Worse, a fired notification cannot read the wird, so nothing on the
-/// device could stop a repeating evening warning from arriving on a day the
-/// member had already finished — which is exactly the bug this shape removes.
-/// One occurrence per `(group, slot, day)` has its own id, so today's day-end
-/// warning is cancelled by exactly that id, and tomorrow's is untouched.
+/// alarm is deliberately *not* used: the plugin's repeating form — a
+/// `matchDateTimeComponents` daily repeat — matches the next **time-of-day**,
+/// not the date, so an alarm armed "for tomorrow" before tonight's slot passes
+/// fires tonight. Worse, a fired notification cannot read the wird, so nothing
+/// on the device could stop a repeating evening warning from arriving on a day
+/// the member had already finished — which is exactly the bug this shape
+/// removes. One occurrence per `(group, slot, day)` has its own id, so today's
+/// day-end warning is cancelled by exactly its id, and tomorrow's is left be.
 ///
 /// Nothing here touches the network, and every failure is swallowed — a device
 /// where the plugin is unavailable must open the app. The reminder copy is
@@ -436,8 +436,9 @@ class ReminderService {
     androidScheduleMode: exact
         ? AndroidScheduleMode.exactAllowWhileIdle
         : AndroidScheduleMode.inexactAllowWhileIdle,
-    // No `matchDateTimeComponents`: this is a dated one-shot, not a repeating
-    // time-of-day alarm. Repeats are what let a finished day be warned at.
+    // No `matchDateTimeComponents` here: this is a dated one-shot, not a
+    // repeating time-of-day alarm. Repeats are what let a finished day be
+    // warned at.
   );
 
   Future<void> _cancelGroup(String groupId) async {

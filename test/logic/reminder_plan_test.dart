@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:khatwa/logic/services/reminder_plan.dart';
 import 'package:khatwa/logic/services/reminder_prefs_store.dart';
@@ -192,5 +194,20 @@ void main() {
         );
       }
     }
+  });
+
+  test('the service never sweeps with the plugin\'s blanket cancelAll', () {
+    // A regression guard, not a style note: `_plugin.cancelAll()` removes
+    // *every* notification the app posted, including ones that are not ours, so
+    // it must never come back. Cancellation goes by the app's own dated ids.
+    final source = File('lib/logic/services/reminder_service.dart')
+        .readAsStringSync();
+
+    expect(source.contains('_plugin.cancelAll('), isFalse);
+    expect(source.contains('matchDateTimeComponents'), isTrue);
+    // …and must not be armed as a repeating alarm again either: that is the
+    // very thing that warned a finished day. It may only be *named* in a
+    // comment, never passed.
+    expect(source.contains('matchDateTimeComponents:'), isFalse);
   });
 }
