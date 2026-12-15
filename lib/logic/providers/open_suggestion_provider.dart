@@ -29,6 +29,17 @@ class OpenSuggestion extends _$OpenSuggestion {
     state = suggestionId;
   }
 
+  /// Asks for the board itself, with nothing highlighted.
+  ///
+  /// An inbox row is the one road that cannot name a suggestion: the inbox
+  /// returns the notice, not its payload, so the board opens on the list. The
+  /// empty string is the state that means exactly that — the shell hands it on
+  /// as "no focus", which the board already understands.
+  void requestBoard() {
+    if (state == '') return;
+    state = '';
+  }
+
   /// The shell has shown it, so it must not be applied a second time.
   void consumed() => state = null;
 }

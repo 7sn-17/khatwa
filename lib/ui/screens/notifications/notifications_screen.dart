@@ -4,6 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/notifications_provider.dart';
+import 'package:khatwa/logic/providers/open_suggestion_provider.dart';
+import 'package:khatwa/logic/providers/open_today_provider.dart';
+import 'package:khatwa/ui/models/notification_target.dart';
 import 'package:khatwa/ui/models/ui_mappers.dart';
 import 'package:khatwa/ui/models/ui_models.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
@@ -85,6 +88,27 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen>
   void dispose() {
     _entrance.dispose();
     super.dispose();
+  }
+
+  /// Marks one notification read, then takes the member where it points.
+  ///
+  /// The read is best-effort and never blocks the journey: a tap that lands on
+  /// Today must not wait on the badge. A notice with nowhere to go simply stays
+  /// put, marked read.
+  Future<void> _open(UiNotification n) async {
+    await _markOne(n);
+    if (!mounted) return;
+    final target = notificationTarget(n.type, groupId: n.groupId);
+    if (target.openBoard) {
+      ref.read(openSuggestionProvider.notifier).requestBoard();
+    } else if (target.groupId != null) {
+      ref.read(openTodayProvider.notifier).request(groupId: target.groupId);
+    } else {
+      return;
+    }
+    // The shell behind the sheet is what consumes the request, so the sheet
+    // closes and the destination is revealed.
+    await Navigator.of(context).maybePop();
   }
 
   /// Marks one notification read, then re-reads the list and the bell badge.
@@ -292,7 +316,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen>
                   inkColor: ink,
                   mutedColor: muted,
                   priColor: pri,
-                  onTap: () => unawaited(_markOne(notif)),
+                  onTap: () => unawaited(_open(notif)),
                 ),
               ),
             );
