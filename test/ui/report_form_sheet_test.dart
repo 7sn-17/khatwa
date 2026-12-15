@@ -96,6 +96,9 @@ void main() {
     expect(calls, 0);
     expect(find.text(l10n.reportCategoryRequired), findsOneWidget);
     expect(find.text(l10n.reportReasonRequired), findsOneWidget);
+    // A yellow striped overflow is an exception, not a visual detail: the two
+    // dropdowns must fit the field on a phone's own surface.
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('a complete form hands over exactly what was chosen', (

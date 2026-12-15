@@ -242,11 +242,19 @@ class ReportFormSheetState extends State<ReportFormSheet> {
                     fontFamily: AppTheme.fontFamily,
                   ),
                   icon: const Icon(LucideIcons.chevronDown, size: 20),
+                  // The field must give the selected label the width and let it
+                  // ellipsise: without `isExpanded` the longest category (and
+                  // the longest reason) overflow the row by ~20px on a phone,
+                  // and an overflow is stripes, not a clipped label.
+                  isExpanded: true,
                   items: _categoryValues
                       .map(
                         (value) => DropdownMenuItem<String>(
                           value: value,
-                          child: Text(_categoryLabel(l10n, value)),
+                          child: Text(
+                            _categoryLabel(l10n, value),
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                       )
                       .toList(),
@@ -283,11 +291,12 @@ class ReportFormSheetState extends State<ReportFormSheet> {
                     fontFamily: AppTheme.fontFamily,
                   ),
                   icon: const Icon(LucideIcons.chevronDown, size: 20),
+                  isExpanded: true,
                   items: _reasons(l10n)
                       .map(
                         (reason) => DropdownMenuItem<String>(
                           value: reason,
-                          child: Text(reason),
+                          child: Text(reason, overflow: TextOverflow.ellipsis),
                         ),
                       )
                       .toList(),
