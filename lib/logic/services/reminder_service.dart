@@ -56,6 +56,11 @@ class ReminderService {
   bool _exactAllowed = true;
   bool _lastClamped = false;
 
+  /// The schedule last applied, per group, so a reconcile that changes nothing
+  /// does not repeat the scheduler calls. Never consulted by a launch sync,
+  /// which must re-arm regardless (see [_applyGroup]).
+  final Map<String, String> _applied = {};
+
   /// Whether the last sync had to pull a stored time back into its slot's band;
   /// when true the sub-screen tells the member in one line.
   bool get lastSyncClamped => _lastClamped;
@@ -168,7 +173,7 @@ class ReminderService {
       }
       final exact = await exactAlarmsAllowed();
       for (final groupId in live) {
-        await _applyGroup(groupId, exact: exact);
+        await _applyGroup(groupId, exact: exact, force: true);
       }
       // A group the member has left keeps its alarms otherwise: cancel only
       // is no longer theirs, and never anything that is not ours.
@@ -191,7 +196,7 @@ class ReminderService {
         return;
       }
       final exact = await exactAlarmsAllowed();
-      await _applyGroup(groupId, exact: exact);
+      await _applyGroup(groupId, exact: exact, force: true);
     } on Object {
       // Fail-soft, as above.
     }
@@ -230,6 +235,7 @@ class ReminderService {
     try {
       await _cancelGroups(_store.knownGroupIds());
       await _plugin.cancel(id: testNotificationId);
+      _applied.clear();
     } on Object {
       // Fail-soft.
     }
@@ -245,7 +251,12 @@ class ReminderService {
     _lastClamped = false;
     try {
       final exact = await exactAlarmsAllowed();
-      await _applyGroup(groupId, exact: exact, completedToday: true);
+      await _applyGroup(
+        groupId,
+        exact: exact,
+        completedToday: true,
+        force: true,
+      );
     } on Object {
       // Fail-soft.
     }
@@ -260,7 +271,12 @@ class ReminderService {
     _lastClamped = false;
     try {
       final exact = await exactAlarmsAllowed();
-      await _applyGroup(groupId, exact: exact, completedToday: false);
+      await _applyGroup(
+        groupId,
+        exact: exact,
+        completedToday: false,
+        force: true,
+      );
     } on Object {
       // Fail-soft.
     }
@@ -317,19 +333,25 @@ class ReminderService {
   /// **before** anything is cancelled — arming an occurrence replaces its own
   /// dated id, so a process killed in the middle leaves a reminder too many,
   /// never none at all.
+  ///
+  /// [force] re-arms even when the plan is unchanged. Every launch passes it,
+  /// because a force-stop drops a process's alarms and only the launch can
+  /// notice; the frequent reconciles do not, so an unchanged day costs no
+  /// scheduler calls.
   Future<void> _applyGroup(
     String groupId, {
     required bool exact,
     bool? completedToday,
+    bool force = false,
   }) async {
     final now = _now();
     final completed =
         completedToday ?? _store.completedOn(groupId) == reminderDayKey(now);
     if (completedToday != null) {
-      await _store.setCompletedOn(
-        groupId,
-        completedToday ? reminderDayKey(now) : null,
-      );
+      final marker = completedToday ? reminderDayKey(now) : null;
+      if (_store.completedOn(groupId) != marker) {
+        await _store.setCompletedOn(groupId, marker);
+      }
     }
     final planned = planReminders(
       groupId: groupId,
@@ -339,6 +361,14 @@ class ReminderService {
           _store.isGroupEnabled(groupId) && _store.isSlotEnabled(groupId, slot),
       timeOf: (slot) => _effectiveTime(groupId, slot),
     );
+    // Everything that shapes the alarm set, so "unchanged" is safe to trust.
+    final signature = [
+      'exact=$exact',
+      'done=$completed',
+      for (final occurrence in planned)
+        '${occurrence.slot.key}@${occurrence.at.toIso8601String()}',
+    ].join('|');
+    if (!force && _applied[groupId] == signature) return;
     final plannedIds = <int>{
       for (final occurrence in planned)
         notificationId(groupId, occurrence.slot, occurrence.day),
@@ -352,6 +382,7 @@ class ReminderService {
         if (!plannedIds.contains(id)) await _plugin.cancel(id: id);
       }
     }
+    _applied[groupId] = signature;
   }
 
   /// The days whose ids this device may be holding, oldest first.
