@@ -459,15 +459,12 @@ The product owner's approved design lives in `design_reference/`
 `khatwa-design-handoff.md`, the behaviour spec). Implement screens **natively**
 against it; never copy the HTML/CSS/JS and never use a WebView.
 
-**The approved design is preserved, not redesigned.** The existing screens are
-the product owner's approved design; OpenCode is not the design authority. Do
-not replace existing layouts, colours, typography, navigation, spacing or shared
-components without a verified defect or an explicitly approved requirement; this
-kind of work is targeted improvement, never a full redesign. A **new screen or a
-substantial visual change** gets its creative design from a specialised design
-tool / external design workflow, the owner reviews and approves that design
-**before** implementation, and it is then implemented natively in Flutter to match
-the approved reference (with screenshot comparison evidence).
+**The owner trusts the agent's design judgment.** Implement screens natively
+against the reference above; prefer extending the existing tokens and shared
+widgets over adding new ones, and keep the product's own voice and Arabic-first
+rhythm. Nothing here is a licence to redesign for its own sake — but a new
+screen or a visual change does **not** need an external design reference or a
+separate approval step. (The owner removed that rule on 2026-12-15.)
 
 - **Tokens:** `lib/core/theme/design_tokens.dart` is the single source of truth
   (`KhatwaTokens` light + dark, `KhatwaRadii`, `KhatwaSpace`, `KhatwaMotion`,

@@ -816,19 +816,15 @@ Phases run **in order**. A task may not start before every task it depends on is
 
 ### Phase 5 — UI/UX Improvements
 
-> **UI Design & Implementation policy (owner, 2026-12-15).** The existing design is
-> approved and is **preserved, not redesigned** — Phase 5 is **not** a full
-> redesign. No task may replace existing layouts, colours, typography, navigation,
-> spacing or shared components without a **verified problem or an explicitly
-> approved requirement**. Business logic, navigation behaviour and user data stay
-> intact. Every visual change carries before/after screenshot evidence; Arabic/RTL,
+> **UI policy (owner, 2026-12-15).** Phase 5 is **not** a full redesign. Prefer
+> extending the existing tokens and shared components over adding new ones;
+> business logic, navigation behaviour and user data stay intact. Arabic/RTL,
 > accessibility and responsive behaviour are verified, not assumed.
 >
-> **New screens / substantial visual changes.** Creative UI/UX design comes from a
-> **specialised design tool / external design workflow**, not from this agent from
-> scratch. The owner reviews and approves that design **before** implementation;
-> the change is then implemented **natively in Flutter** to match the approved
-> reference as closely as practical, with screenshot comparison evidence.
+> *Design approval is **not** required.* The owner removed the "new screens need
+> an approved external design" rule on 2026-12-15: the agent's design judgment
+> is trusted, and a new screen or visual change is implemented directly, natively,
+> against the tokens and the reference above.
 
 #### KH-P5-01 — Design consistency
 - **Phase:** 5 · **Priority:** P3 · **Status:** NOT_STARTED
@@ -1417,14 +1413,22 @@ reviewed it and ruled, per item:
 * **Database changes — retro-approved.** The three migrations below were applied
   live **before** the database-approval policy existed. The owner retro-approved
   them and required explicit approval before any further production statement.
-* **Design preservation.** The new member sheet and the global image viewer were
-  implemented before the design-approval policy landed, and were **reverted**;
-  the owner then **approved that implementation as the design reference**, and it
-  was restored. Any *further* new screen still needs an owner-approved design
-  first.
+* **Design preservation — RULE REMOVED (owner, 2026-12-15).** The new member sheet
+  and the global image viewer were implemented, then reverted under the
+  design-approval policy, then approved and restored. The owner has now **removed
+  the rule itself**: the agent's design judgment is trusted, a new screen or
+  visual change needs no external design reference and no separate approval
+  step. Nothing else in the governance changed.
 * **Branch isolation.** `audit-batch-2` stays as the review surface for this
   pre-roadmap work; every new task starts on its own `prefix/…` branch cut from
-  the latest verified `origin/main`.
+  the latest verified `origin/main` (or the approved development base that holds
+  the work it depends on).
+
+### Cancelled
+
+| Item | Status | Reason |
+|---|---|---|
+| **Microsoft Clarity Mobile** (session analytics / heatmaps) | **CANCELLED** — 2026-12-15 | Owner decision. **Do not implement it, do not add the dependency, do not touch the website privacy policy.** Free-tier discipline and the app's privacy posture both point the same way; nothing about it is in this repository, so cancelling is a record, not a code change. |
 
 ---
 

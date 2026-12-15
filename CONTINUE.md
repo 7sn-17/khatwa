@@ -13,11 +13,11 @@ stopped it:
    needs **explicit owner approval**; verify on a scratch/branch database first.
    The migrations listed below were applied live **before** this rule landed — the
    owner should confirm them explicitly.
-2. **Design preservation (new).** The existing design is approved and is
-   *preserved, not redesigned*. A **new screen or substantial visual change**
-   needs a design from an external design workflow, **owner-approved before
-   implementation**, then implemented natively with screenshot evidence.
-   → **This is why the member sheet and the image viewer were reverted** (`a8c0516`).
+2. ~~Design preservation~~ — **removed by the owner on 2026-12-15.** The agent's
+   design judgment is trusted: a new screen or a visual change needs no external
+   design reference and no separate approval step. (This is why the member sheet
+   and the image viewer, once reverted under the old rule, were restored.)
+
 3. **No-Action Register.** Backend schema/RLS/RPCs, `ReminderService`, the mushaf
    reader, the shared UI engine and others must be *extended, never rebuilt* — and
    only through a roadmap task that names a *verified defect*.
