@@ -78,14 +78,14 @@ class _SendSuggestionSheetState extends ConsumerState<SendSuggestionSheet> {
       _sending = true;
       _error = null;
     });
+    final repository =
+        widget.repository ?? ref.read(suggestionsRepositoryProvider);
     try {
-      final created =
-          await (widget.repository ?? ref.read(suggestionsRepositoryProvider))
-              .create(
-                title: _title.text.trim(),
-                body: _body.text.trim(),
-                category: _category,
-              );
+      final created = await repository.create(
+        title: _title.text.trim(),
+        body: _body.text.trim(),
+        category: _category,
+      );
       if (!mounted) return;
       Navigator.of(context).pop(created);
     } on Object catch (error) {
