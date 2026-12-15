@@ -361,6 +361,15 @@ function render(row: PendingRow): { title: string; body: string } {
           ? `${d.likes} أشخاص أُعجبوا باقتراحك في «رأيك مسموع».`
           : "أُعجب أحدهم باقتراحك في «رأيك مسموع».",
       };
+    case "suggestion_admin_reply":
+      // The maintainers answered this member's own suggestion. The excerpt is
+      // their own words, so it is left as its own paragraph, never isolated.
+      return {
+        title: "رد الإدارة على اقتراحك",
+        body: typeof d.excerpt === "string" && d.excerpt.length > 0
+          ? d.excerpt
+          : "اطّلع على رد الإدارة على اقتراحك في «رأيك مسموع».",
+      };
     default:
       return { title: "خطوة", body: "" };
   }
@@ -697,6 +706,11 @@ Deno.serve(async (req: Request) => {
     const text = render(row);
     const data: Record<string, string> = { type: row.type };
     if (row.group_id) data.group_id = row.group_id;
+    // Suggestion notices carry their target, so a tap opens that one idea
+    // (and, for a reply, the block that holds the answer).
+    if (typeof row.data?.suggestion_id === "string") {
+      data.suggestion_id = row.data.suggestion_id;
+    }
 
     const outcomes = await Promise.all(
       tokens.map((token) => sendOne(sa, token, bearer, text.title, text.body, data)),

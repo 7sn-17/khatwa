@@ -1463,6 +1463,7 @@ contradicts the list above it), and the client's labels say «آخر ٧ أيام
 | `20261215010000_suggestions_admin_author_reply_and_notices.sql` | `suggestions.author_id` (admin-only), `admin_reply`, `admin_reply_suggestion`, `admin_list_suggestions`, `admin_new_suggestion` push, in-app-only `suggestion_like` notice |
 | `20261215020000_referral_redeem_idempotent_and_confirm.sql` | `enter_referral_code` returns the same success on a replay and confirms at once for an invitee who already reads; backfills pending rows |
 | `20261215030000_member_resets_and_admin_reset_rpcs.sql` | «تصفير النقاط/الصفحات»: `member_resets` (the persisted marker), `admin_reset_user_points` / `admin_reset_user_pages`, and the guard that makes the ledger refuse a row dated at or before the marker |
+| `20261215040000_suggestion_reply_notifies_author.sql` | a reply to a suggestion reaches its author: `suggestion_admin_reply` inbox row + one push on the first reply, none on an edit |
 
 ### Resetting points and pages
 
@@ -1493,6 +1494,21 @@ for a plain member of their own group — refused for `global`, for another grou
 for another admin and for the owner; a **regular member** never. `assert_may_reset`
 is the one gate; `has_table_privilege` proves no client role can read the markers.
 Suite: `supabase/tests/batch_8_member_resets.sql` (18 checks, all green live).
+
+### A reply reaches the suggestion's author
+
+`admin_reply_suggestion` already stored the reply; a trigger on
+`suggestions` (`after update of admin_reply`) now queues the notice, so the rule
+lives with the table rather than in one caller. The **first** reply is one push
+row that also renders into the inbox; an **edit** never pushes again — it only
+refreshes the card while it is still unread (`on conflict … where read_at is
+null`), and is silent once the member has read it. The author's own admin reply
+notifies nobody, a legacy suggestion with no author notifies nobody, and the
+message never names the admin: it is «الإدارة». No switch owns the kind
+(`notification_pref_kind` returns null), which is what makes a direct answer
+unsilenceable. The push carries `suggestion_id` in its data so a tap can open
+that one idea. Suite: `supabase/tests/batch_8_suggestion_reply_notice.sql`
+(12 checks, green live).
 
 Verified live with the probes in this session's report: the settings save, the
 repeatable request, the idempotent redeem, the backfill, and the two new

@@ -2751,3 +2751,13 @@ Owner's second pass over the invitation work, in the same session.
   checks, green live. Design of record: `docs/reports-penalties.md`.
   Still open: the admin member-sheet actions that call these RPCs (they arrive
   with the unified member sheet).
+
+- [x] **A reply reaches the suggestion's author (owner, 2026-12-15) — server
+  half built and verified live.** A trigger on `suggestions` queues
+  `suggestion_admin_reply`: the first reply pushes once and lands in the inbox;
+  an edit never pushes again and only refreshes the card while it is unread;
+  the author's own admin reply, and a legacy suggestion with no author, notify
+  nobody; the message is «الإدارة» and never a name. No switch owns the kind.
+  `supabase/tests/batch_8_suggestion_reply_notice.sql` — 12 checks, green.
+  Edge `send-notifications` renders it (v20) and now carries `suggestion_id` in
+  the push data. Still open: the in-app route for that payload (deep-link work).
