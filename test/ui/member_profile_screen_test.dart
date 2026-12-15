@@ -106,37 +106,47 @@ void main() {
     ),
   );
 
+  /// The screen inside a container that answers its one read.
+  ///
+  /// An explicit `ProviderContainer` rather than `ProviderScope(overrides:)`:
+  /// the screen watches a scoped provider family, and riverpod_lint asks a
+  /// scope that overrides anything in that tree for a dependency list. This is
+  /// the shape the repo's other provider tests use.
+  Widget scoped(Widget child, MemberProfileRepository repository) {
+    final container = ProviderContainer(
+      overrides: [
+        memberProfileRepositoryProvider.overrideWithValue(repository),
+      ],
+    );
+    addTearDown(container.dispose);
+    return UncontrolledProviderScope(container: container, child: app(child));
+  }
+
   testWidgets('the roster hands over today, and the screen shows it', (
     tester,
   ) async {
     phone(tester);
     await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          memberProfileRepositoryProvider.overrideWithValue(
-            _Profiles({'g1': summary(canNudge: true, canReport: true)}),
-          ),
-        ],
-        child: app(
-          MemberProfileScreen(
-            userId: 'u1',
-            groupId: 'g1',
-            // The controls draw only when the caller offers them, exactly as
-            // the roster does.
-            onEncourage: (_) async => true,
-            onReport: (_) async {},
-            extras: const MemberProfileExtras(
-              wirdDone: true,
-              bidPages: 7,
-              bidFinished: true,
-              pagesToday: 4,
-              finishedAt: '17:45',
-              // The caller's own nudge is spent, so the control is the
-              // server's «شجّعته اليوم» and not a second invitation.
-              encourage: EncourageOffer.settled,
-            ),
+      scoped(
+        MemberProfileScreen(
+          userId: 'u1',
+          groupId: 'g1',
+          // The controls draw only when the caller offers them, exactly as
+          // the roster does.
+          onEncourage: (_) async => true,
+          onReport: (_) async {},
+          extras: const MemberProfileExtras(
+            wirdDone: true,
+            bidPages: 7,
+            bidFinished: true,
+            pagesToday: 4,
+            finishedAt: '17:45',
+            // The caller's own nudge is spent, so the control is the
+            // server's «شجّعته اليوم» and not a second invitation.
+            encourage: EncourageOffer.settled,
           ),
         ),
+        _Profiles({'g1': summary(canNudge: true, canReport: true)}),
       ),
     );
     await tester.pumpAndSettle();
@@ -162,25 +172,19 @@ void main() {
   ) async {
     phone(tester);
     await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          memberProfileRepositoryProvider.overrideWithValue(
-            _Profiles({'g1': summary(canNudge: true)}),
-          ),
-        ],
-        child: app(
-          MemberProfileScreen(
-            userId: 'u1',
-            groupId: 'g1',
-            onEncourage: (_) async => true,
-            extras: const MemberProfileExtras(
-              place: 7,
-              boardPoints: 120,
-              encourage: EncourageOffer.off,
-              encourageOffDetail: 'أوقف المشرف التشجيع في «مجموعة ثانية»',
-            ),
+      scoped(
+        MemberProfileScreen(
+          userId: 'u1',
+          groupId: 'g1',
+          onEncourage: (_) async => true,
+          extras: const MemberProfileExtras(
+            place: 7,
+            boardPoints: 120,
+            encourage: EncourageOffer.off,
+            encourageOffDetail: 'أوقف المشرف التشجيع في «مجموعة ثانية»',
           ),
         ),
+        _Profiles({'g1': summary(canNudge: true)}),
       ),
     );
     await tester.pumpAndSettle();
@@ -219,12 +223,7 @@ void main() {
     });
 
     await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          memberProfileRepositoryProvider.overrideWithValue(profiles),
-        ],
-        child: app(const MemberProfileScreen(userId: 'u1', groupId: 'g1')),
-      ),
+      scoped(const MemberProfileScreen(userId: 'u1', groupId: 'g1'), profiles),
     );
     await tester.pumpAndSettle();
     expect(profiles.reads, <String?>['g1']);
@@ -252,22 +251,16 @@ void main() {
   ) async {
     phone(tester);
     var resets = 0;
-    Widget build({required bool withActions}) => ProviderScope(
-      overrides: [
-        memberProfileRepositoryProvider.overrideWithValue(
-          _Profiles({'g1': summary()}),
-        ),
-      ],
-      child: app(
-        MemberProfileScreen(
-          userId: 'u1',
-          groupId: 'g1',
-          onReset: withActions ? () => resets++ : null,
-        ),
+    Widget screen({required bool withActions}) => scoped(
+      MemberProfileScreen(
+        userId: 'u1',
+        groupId: 'g1',
+        onReset: withActions ? () => resets++ : null,
       ),
+      _Profiles({'g1': summary()}),
     );
 
-    await tester.pumpWidget(build(withActions: true));
+    await tester.pumpWidget(screen(withActions: true));
     await tester.pumpAndSettle();
     final l10n = AppLocalizations.of(
       tester.element(find.byType(MemberProfileScreen)),
@@ -281,7 +274,7 @@ void main() {
 
     // A member-facing surface passes neither, and nothing about management is
     // drawn at all.
-    await tester.pumpWidget(build(withActions: false));
+    await tester.pumpWidget(screen(withActions: false));
     await tester.pumpAndSettle();
     expect(find.text(l10n.memberAdminActions), findsNothing);
     expect(find.text(l10n.memberResetPointsAndPages), findsNothing);
@@ -292,38 +285,32 @@ void main() {
   ) async {
     phone(tester);
     await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          memberProfileRepositoryProvider.overrideWithValue(
-            _Profiles({
-              'g1': summary(
-                canNudge: true,
-                canReport: true,
-                shared: const <Map<String, Object?>>[
-                  {'id': 'g2', 'name': 'مجموعة ثانية', 'member_count': 4},
-                ],
-              ),
-            }),
-          ),
-        ],
-        child: app(
-          MediaQuery(
-            data: const MediaQueryData(textScaler: TextScaler.linear(1.3)),
-            child: MemberProfileScreen(
-              userId: 'u1',
-              groupId: 'g1',
-              onEncourage: (_) async => true,
-              onReport: (_) async {},
-              onReset: () {},
-              extras: const MemberProfileExtras(
-                wirdDone: false,
-                pagesToday: 0,
-                place: 12,
-                boardPoints: 40,
-              ),
+      scoped(
+        MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(1.3)),
+          child: MemberProfileScreen(
+            userId: 'u1',
+            groupId: 'g1',
+            onEncourage: (_) async => true,
+            onReport: (_) async {},
+            onReset: () {},
+            extras: const MemberProfileExtras(
+              wirdDone: false,
+              pagesToday: 0,
+              place: 12,
+              boardPoints: 40,
             ),
           ),
         ),
+        _Profiles({
+          'g1': summary(
+            canNudge: true,
+            canReport: true,
+            shared: const <Map<String, Object?>>[
+              {'id': 'g2', 'name': 'مجموعة ثانية', 'member_count': 4},
+            ],
+          ),
+        }),
       ),
     );
     await tester.pumpAndSettle();
