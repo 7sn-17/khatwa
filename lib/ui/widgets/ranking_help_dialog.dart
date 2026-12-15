@@ -5,8 +5,8 @@ import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Opens «كيف يُحسب الترتيب؟» — the explanation of the five boards (owner,
-/// 2026-12-13).
+/// Opens «كيف يُحسب الترتيب؟» — the explanation of the points and the five
+/// boards (owner, 2026-12-13; expanded 2026-12-15).
 ///
 /// One window for the whole ranking tab, opened from the «؟» beside the filter
 /// at the top: the boards' own meanings are a question about the *screen*, not
@@ -18,13 +18,19 @@ Future<void> showRankingHelpDialog(BuildContext context) =>
       builder: (_) => const RankingHelpDialog(),
     );
 
-/// The five boards, each with its glyph, its name and one plain sentence.
+/// What a point is made of, then what each of the five boards ranks.
+///
+/// The first version answered "which board is which" and nothing else, so the
+/// question the screen actually raises — «من أين جاءت هذه النقاط؟» — was left
+/// open. It now opens with the economy itself, in the order a day happens:
+/// finishing, the pages read, finishing before noon, being one of the first
+/// three, then extra reading — and the two things that pay nothing, said
+/// plainly rather than left to be discovered.
 ///
 /// Drawn on `KhatwaDialogCard` — the same card, medallion, ink and muted tones
 /// as every other window — so it follows day and night like the rest of the
-/// app. The rows are one list with hairlines between them, not five boxes
-/// inside a box, and every tile is tinted the same way: the boards are peers,
-/// and the gold/emerald mix of the first version made one of them look chosen.
+/// app. Sections are separated by their own headings and space, never by rules
+/// or boxes, and every tile is tinted the same way: the boards are peers.
 class RankingHelpDialog extends StatelessWidget {
   /// Creates the window.
   const RankingHelpDialog({super.key});
@@ -35,9 +41,37 @@ class RankingHelpDialog extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final ink = isDark ? KhatwaColors.darkInk : KhatwaColors.lightInk;
     final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
-    final line = isDark ? KhatwaColors.darkLine : KhatwaColors.lightLine;
     final soft = isDark ? KhatwaColors.darkSoft : KhatwaColors.lightSoft;
     final emerald = isDark ? KhatwaColors.emeraldDark : KhatwaColors.emerald;
+    final goldText = isDark ? KhatwaColors.goldTextDark : KhatwaColors.goldText;
+    final goldSoft = isDark ? KhatwaColors.goldSoftDark : KhatwaColors.goldSoft;
+
+    final points = <({String label, String value})>[
+      (
+        label: l10n.rankingHelpPointFinish,
+        value: l10n.rankingHelpPointFinishValue,
+      ),
+      (
+        label: l10n.rankingHelpPointPages,
+        value: l10n.rankingHelpPointPagesValue,
+      ),
+      (
+        label: l10n.rankingHelpPointEarly,
+        value: l10n.rankingHelpPointEarlyValue,
+      ),
+      (
+        label: l10n.rankingHelpPointOrder,
+        value: l10n.rankingHelpPointOrderValue,
+      ),
+      (
+        label: l10n.rankingHelpPointMazayada,
+        value: l10n.rankingHelpPointMazayadaValue,
+      ),
+      (
+        label: l10n.rankingHelpPointBacklog,
+        value: l10n.rankingHelpPointBacklogValue,
+      ),
+    ];
 
     final boards = <({IconData icon, String title, String detail})>[
       (
@@ -77,8 +111,104 @@ class RankingHelpDialog extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
+          _SectionTitle(l10n.rankingHelpPointsTitle, color: emerald),
+          const SizedBox(height: 6),
+          Text(
+            l10n.rankingHelpPointsIntro,
+            style: TextStyle(
+              fontSize: 11.5,
+              height: 1.7,
+              color: muted,
+              fontFamily: AppTheme.fontFamily,
+            ),
+          ),
+          const SizedBox(height: 10),
+          // The six sources, in the order a day happens. One soft ground for
+          // all of them: they are one list, not six boxes.
+          Container(
+            padding: const EdgeInsets.fromLTRB(13, 12, 13, 13),
+            decoration: BoxDecoration(
+              color: soft,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                for (var i = 0; i < points.length; i++) ...<Widget>[
+                  if (i > 0) const SizedBox(height: 11),
+                  Text(
+                    points[i].label,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      height: 1.5,
+                      fontWeight: FontWeight.w600,
+                      color: ink,
+                      fontFamily: AppTheme.fontFamily,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  // The number has its own line, so a long sentence never
+                  // squeezes it and a large font never clips either.
+                  Text(
+                    points[i].value,
+                    style: TextStyle(
+                      fontSize: 12,
+                      height: 1.5,
+                      fontWeight: FontWeight.w800,
+                      color: goldText,
+                      fontFamily: AppTheme.fontFamily,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 9),
+          // The day's range, so a member can check their own arithmetic.
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: goldSoft,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Icon(LucideIcons.coins, size: 15, color: goldText),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    l10n.rankingHelpPointsTotal,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      height: 1.7,
+                      fontWeight: FontWeight.w700,
+                      color: goldText,
+                      fontFamily: AppTheme.fontFamily,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 7),
+          Text(
+            l10n.rankingHelpPointsNote,
+            style: TextStyle(
+              fontSize: 11,
+              height: 1.7,
+              color: muted,
+              fontFamily: AppTheme.fontFamily,
+            ),
+          ),
+          const SizedBox(height: 20),
+          _SectionTitle(l10n.rankingHelpBoardsTitle, color: emerald),
+          const SizedBox(height: 10),
           for (var i = 0; i < boards.length; i++) ...<Widget>[
-            if (i > 0) Divider(height: 18, thickness: 1, color: line),
+            if (i > 0) const SizedBox(height: 12),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
@@ -121,37 +251,19 @@ class RankingHelpDialog extends StatelessWidget {
               ],
             ),
           ],
-          const SizedBox(height: 14),
-          // The tie rule, in its own soft strip: it is about all five.
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-            decoration: BoxDecoration(
-              color: soft,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Padding(
-                  padding: const EdgeInsets.only(top: 1),
-                  child: Icon(LucideIcons.scale, size: 15, color: muted),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    l10n.rankingHelpFootnote,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      height: 1.75,
-                      color: muted,
-                      fontFamily: AppTheme.fontFamily,
-                    ),
-                  ),
-                ),
-              ],
+          const SizedBox(height: 20),
+          _SectionTitle(l10n.rankingHelpTieTitle, color: emerald),
+          const SizedBox(height: 6),
+          Text(
+            l10n.rankingHelpFootnote,
+            style: TextStyle(
+              fontSize: 11.5,
+              height: 1.75,
+              color: muted,
+              fontFamily: AppTheme.fontFamily,
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 18),
           KhatwaButton(
             label: l10n.done,
             expand: true,
@@ -161,4 +273,27 @@ class RankingHelpDialog extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A section's own heading inside the window.
+///
+/// Weight and colour, not a rule: the owner's register has no decorative lines,
+/// and a heading that shouts is enough to separate two lists.
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.text, {required this.color});
+
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    text,
+    style: TextStyle(
+      fontSize: 12.5,
+      fontWeight: FontWeight.w800,
+      color: color,
+      letterSpacing: 0.1,
+      fontFamily: AppTheme.fontFamily,
+    ),
+  );
 }

@@ -68,10 +68,25 @@ fetched once a group board is actually shown.
 5. **الدعوات** — confirmed referrals (`global_totals.invitations`): the friends
    who joined with the member's code **and** finished their first wird.
 
-The **«؟»** beside the filter at the top of the screen explains all five
-(`RankingHelpDialog`, owner, 2026-12-13): it belongs to the ranking, not to one
-board's chips, and it names each board with a sentence and the tie rule. A podium
-name is drawn **alone** and ellipsised, with a small gold «أنت» pill underneath —
+The **«؟»** beside the filter at the top of the screen explains the whole tab
+(`RankingHelpDialog`, owner, 2026-12-13; expanded 2026-12-15): it belongs to the
+ranking, not to one board's chips. Its first version answered "which board is
+which" and stopped there, so the question the screen actually raises — «من أين
+جاءت هذه النقاط؟» — was left open (owner's report, 2026-12-15). It now opens
+with **the economy itself**, in the order a day happens — finishing (+10), the
+wird's own pages (1 a page, up to 20), finishing before noon Damascus time (+5),
+being one of the group's first three (+3/+2/+1), and every extra page read after
+the wird (1 a page, with no cap) — then the day's range (10 to about 38, more
+with extra reading) and the two things that pay nothing: backlog pages, and
+achievements, whose khatmah is counted on its own board alone. The five boards
+follow, one heading each, and the tie rule closes the window in its own section.
+Sections are separated by their headings and space, never by rules or boxes, and
+a value sits on its own line under its label so a large system font wraps
+instead of clipping. The copy restates `docs/points-economy.md`; a number a
+screen *shows* is still the server's own.
+
+A podium name is drawn **alone** and ellipsised, with a small gold «أنت» pill
+underneath —
 the old `( أنت )` suffix took the width the name needed and cut long names in
 half.
 
@@ -99,14 +114,19 @@ Tapping a row opens a read-only profile: the numbers the board already showed,
 plus the member's khatmah count. The **«شجّعه» button is drawn only inside a group
 the caller belongs to**; on the app-wide board it is not drawn at all, because a
 member there may share no group with the caller and a button the server would
-refuse is a dead control.
+refuse is a dead control. That is also where **«أبلغ عنه»** appears instead: the
+app-wide board is the one place a member can be flagged without sharing a group
+with the reporter, and that report reaches the app admin only
+(`docs/reports-penalties.md`).
 
 ## Device checks
 
 1. Open الترتيب → the scope chip «الترتيب العام» shows the real board (names,
    places, points), not a "coming soon" note.
-2. The **«؟»** sits beside the filter at the top, and opens the five-board help
-   (scrollable, readable in both themes). Switch to «النشاط الدوري»: the
+2. The **«؟»** sits beside the filter at the top, and opens the help window —
+   scrollable, readable in both themes. Its **first section is «من أين تأتي
+   نقاطك؟»** with all six sources and the day's range; the five boards and
+   «عند التساوي» follow. Switch to «النشاط الدوري»: the
    day/week/month sub-filter appears and every row's metric reads
    **«نشاط اليوم»**; the other four hide the sub-filter.
 3. Switch to «الختمات»: the list re-orders by khatmah count and its values read
@@ -114,7 +134,8 @@ refuse is a dead control.
    metric.
 4. A long name on the podium shows its own ellipsis, with the gold «أنت» pill
    underneath your own name — never a name cut short by a bracket.
-5. Tap a row on the app-wide board: the profile opens with no «شجّعه».
+5. Tap a row on the app-wide board: the profile opens with no «شجّعه», and
+   offers «أبلغ عنه» instead — the form opens, and sending it confirms.
 6. Switch the scope to your group and tap a member who has not finished: the
    profile shows «شجّعه», and sending it settles to «شجّعته».
 7. Pull the board down: it refreshes by hand (no live ticking).
