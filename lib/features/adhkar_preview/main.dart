@@ -15,5 +15,11 @@ import 'package:material_ui/material_ui.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  // There is no `ProviderScope`, on purpose. The Adhkar screen reads no
+  // provider, and the isolation test keeps it that way — so this harness cannot
+  // quietly grow a dependency on production state, and a provider read here
+  // would fail loudly instead of reaching a backend this build has no
+  // credentials for.
+  // ignore: missing_provider_scope
   runApp(const AdhkarPreviewApp());
 }

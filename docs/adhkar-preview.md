@@ -53,6 +53,31 @@ no tab pager, no `ProviderScope`, no Supabase/Firebase bootstrap and no update
 gate, and it registers nothing anywhere. `AdhkarPreviewApp` is a strict subset
 of `lib/app.dart` with the routing and the cloud wiring removed.
 
+### One deliberate deviation — and the defect it uncovered
+
+The preview's root wraps the whole tree in a `Directionality` (RTL). It is the
+one line the production root does not have, and it is there because building
+the harness uncovered a **real latent defect in the production root**:
+
+* `ThemeTransition` (`lib/ui/widgets/theme_transition.dart`) lays the app out
+  inside a `Stack` whose default `alignment` is `AlignmentDirectional.topStart`;
+* a `Stack` with a directional alignment asserts unless a `Directionality`
+  widget is above it — and the theme transition sits **above** the `MaterialApp`
+  that would otherwise provide one;
+* so a **debug** build throws «No Directionality widget found» on the first
+  frame. `KhatwaApp` has no `Directionality` above it (`lib/app.dart`), and
+  neither does `AppBootstrap`.
+
+Nobody has seen it because every build the owner installs is a **release** APK,
+where asserts are disabled — and because no test builds `KhatwaApp` or
+`ThemeTransition` at all. A preview APK is a debug build, so the harness would
+have shown a red screen instead of the screen; that is how it was found.
+
+It is **reported, not patched here**: production code is untouched on this
+branch. The fix is one of two one-liners — `alignment: Alignment.topLeft` on
+that `Stack`, or a `Directionality` above `ThemeTransition` in `lib/app.dart` —
+and it wants its own branch, its own test, and the owner's approval.
+
 ### Identity
 
 | | Production | Preview |

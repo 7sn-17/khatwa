@@ -46,30 +46,46 @@ class _AdhkarPreviewAppState extends State<AdhkarPreviewApp> {
     // does in production.
     designSize: const Size(392.73, 800.73),
     splitScreenMode: true,
-    builder: (context, _) => ValueListenableBuilder<ThemeMode>(
-      valueListenable: khatwaThemeNotifier,
-      builder: (context, mode, _) => ThemeTransition(
-        mode: mode,
-        builder: (repaintKey, mode) => RepaintBoundary(
-          key: repaintKey,
-          child: MaterialApp(
-            onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
-            debugShowCheckedModeBanner: false,
-            theme: AppTheme.light,
-            darkTheme: AppTheme.dark,
-            themeMode: mode,
-            // No `ThemeData` lerp, exactly as in production: the snapshot
-            // cross-fade above owns the whole transition.
-            themeAnimationDuration: Duration.zero,
-            locale: const Locale('ar'),
-            supportedLocales: AppLocalizations.supportedLocales,
-            localizationsDelegates: const [
-              AppLocalizations.delegate,
-              GlobalMaterialLocalizations.delegate,
-              GlobalWidgetsLocalizations.delegate,
-              GlobalCupertinoLocalizations.delegate,
-            ],
-            home: const AdhkarPreviewHome(),
+    // One `Directionality` above everything, and the reason is worth writing
+    // down: `ThemeTransition` lays the app out inside a `Stack` whose default
+    // `alignment` is `AlignmentDirectional.topStart`, and a `Stack` with a
+    // directional alignment asserts unless a `Directionality` is above it — and
+    // the theme transition sits **above** the `MaterialApp` that would
+    // otherwise provide one. A debug build (which is what a preview APK is)
+    // therefore throws without this. The production tree has no such wrapper,
+    // so `flutter run` hits that assert; it is invisible in the signed release
+    // APKs everyone installs, because asserts are off there. That defect is
+    // reported with this change rather than patched here — production code is
+    // untouched on this branch. Arabic is RTL, and the wrapper only affects
+    // widgets above the `MaterialApp`.
+    builder: (context, _) => Directionality(
+      textDirection: TextDirection.rtl,
+      child: ValueListenableBuilder<ThemeMode>(
+        valueListenable: khatwaThemeNotifier,
+        builder: (context, mode, _) => ThemeTransition(
+          mode: mode,
+          builder: (repaintKey, mode) => RepaintBoundary(
+            key: repaintKey,
+            child: MaterialApp(
+              onGenerateTitle: (context) =>
+                  AppLocalizations.of(context).appTitle,
+              debugShowCheckedModeBanner: false,
+              theme: AppTheme.light,
+              darkTheme: AppTheme.dark,
+              themeMode: mode,
+              // No `ThemeData` lerp, exactly as in production: the snapshot
+              // cross-fade above owns the whole transition.
+              themeAnimationDuration: Duration.zero,
+              locale: const Locale('ar'),
+              supportedLocales: AppLocalizations.supportedLocales,
+              localizationsDelegates: const [
+                AppLocalizations.delegate,
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              home: const AdhkarPreviewHome(),
+            ),
           ),
         ),
       ),

@@ -70,7 +70,7 @@ void main() {
     expect(find.byType(AdhkarCategoryCard), findsNWidgets(6));
   });
 
-  testWidgets('the theme control drives the app\'s own theme notifier', (
+  testWidgets("the theme control drives the app's own theme notifier", (
     tester,
   ) async {
     await pumpPreview(tester);
