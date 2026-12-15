@@ -115,6 +115,8 @@ void main() {
         MemberResetSheet(
           title: 'تصفير نقاط عضو',
           hint: 'سيُطبَّق فوراً.',
+          // What a group admin's surface passes: the group scope only.
+          allowGlobal: false,
           onSubmit: (scope, reason) async => false,
         ),
       ),
