@@ -1,7 +1,3 @@
-// The whole file runs inside one ProviderScope, so the scoped-provider
-// dependency rule has nothing to protect here.
-// ignore_for_file: scoped_providers_should_specify_dependencies
-
 import 'package:cupertino_ui/cupertino_ui.dart'
     show GlobalCupertinoLocalizations;
 import 'package:flutter_localizations/flutter_localizations.dart'
@@ -12,10 +8,39 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/core/time/clock_label.dart';
 import 'package:khatwa/data/models/member_profile_summary.dart';
+import 'package:khatwa/data/repositories/member_profile_repository.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/member_profile_provider.dart';
 import 'package:khatwa/ui/screens/member/member_profile_screen.dart';
 import 'package:material_ui/material_ui.dart';
+
+/// The one read, answered from a table instead of the network.
+///
+/// The screen is a `@riverpod` family keyed on (user, group), so a test cannot
+/// override the family itself without the scoped-provider rule biting; it
+/// overrides the **repository** instead, which is also closer to what the
+/// screen really does — one read, whose answer depends on the scope. [reads]
+/// records the order the screen asked in, which is how the re-scope is proved.
+class _Profiles extends MemberProfileRepository {
+  _Profiles(this.byScope);
+
+  /// Keyed as `'groupId'` (the happy path) and `'groupId@userId'`.
+  final Map<String, MemberProfileSummary> byScope;
+
+  /// Every group id the screen asked for, in order. Null → the app-wide read.
+  final List<String?> reads = <String?>[];
+
+  @override
+  Future<MemberProfileSummary> fetch({
+    required String userId,
+    String? groupId,
+  }) async {
+    reads.add(groupId);
+    final row = byScope['$groupId@$userId'] ?? byScope[groupId ?? ''];
+    if (row == null) throw StateError('no fixture for $groupId');
+    return row;
+  }
+}
 
 /// The member profile, as a screen.
 ///
@@ -81,8 +106,6 @@ void main() {
     ),
   );
 
-  const key = (userId: 'u1', groupId: 'g1');
-
   testWidgets('the roster hands over today, and the screen shows it', (
     tester,
   ) async {
@@ -90,8 +113,8 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          memberProfileProvider(key).overrideWith(
-            (ref) async => summary(canNudge: true, canReport: true),
+          memberProfileRepositoryProvider.overrideWithValue(
+            _Profiles({'g1': summary(canNudge: true, canReport: true)}),
           ),
         ],
         child: app(
@@ -141,8 +164,9 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          memberProfileProvider(key)
-              .overrideWith((ref) async => summary(canNudge: true)),
+          memberProfileRepositoryProvider.overrideWithValue(
+            _Profiles({'g1': summary(canNudge: true)}),
+          ),
         ],
         child: app(
           MemberProfileScreen(
@@ -185,32 +209,25 @@ void main() {
 
   testWidgets('a shared group re-scopes the screen in place', (tester) async {
     phone(tester);
-    final reads = <String>[];
-    final fromG1 = summary(
-      shared: const <Map<String, Object?>>[
-        {'id': 'g2', 'name': 'مجموعة ثانية', 'member_count': 4},
-      ],
-    );
-    final fromG2 = summary();
+    final profiles = _Profiles({
+      'g1': summary(
+        shared: const <Map<String, Object?>>[
+          {'id': 'g2', 'name': 'مجموعة ثانية', 'member_count': 4},
+        ],
+      ),
+      'g2': summary(),
+    });
 
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          memberProfileProvider(key).overrideWith((ref) async {
-            reads.add('g1');
-            return fromG1;
-          }),
-          memberProfileProvider((userId: 'u1', groupId: 'g2'))
-              .overrideWith((ref) async {
-                reads.add('g2');
-                return fromG2;
-              }),
+          memberProfileRepositoryProvider.overrideWithValue(profiles),
         ],
         child: app(const MemberProfileScreen(userId: 'u1', groupId: 'g1')),
       ),
     );
     await tester.pumpAndSettle();
-    expect(reads, <String>['g1']);
+    expect(profiles.reads, <String?>['g1']);
 
     final l10n = AppLocalizations.of(
       tester.element(find.byType(MemberProfileScreen)),
@@ -226,7 +243,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // The same screen, re-read for that group: nothing was pushed.
-    expect(reads, <String>['g1', 'g2']);
+    expect(profiles.reads, <String?>['g1', 'g2']);
     expect(find.byType(MemberProfileScreen), findsOneWidget);
   });
 
@@ -237,7 +254,9 @@ void main() {
     var resets = 0;
     Widget build({required bool withActions}) => ProviderScope(
       overrides: [
-        memberProfileProvider(key).overrideWith((ref) async => summary()),
+        memberProfileRepositoryProvider.overrideWithValue(
+          _Profiles({'g1': summary()}),
+        ),
       ],
       child: app(
         MemberProfileScreen(
@@ -275,14 +294,16 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          memberProfileProvider(key).overrideWith(
-            (ref) async => summary(
-              canNudge: true,
-              canReport: true,
-              shared: const <Map<String, Object?>>[
-                {'id': 'g2', 'name': 'مجموعة ثانية', 'member_count': 4},
-              ],
-            ),
+          memberProfileRepositoryProvider.overrideWithValue(
+            _Profiles({
+              'g1': summary(
+                canNudge: true,
+                canReport: true,
+                shared: const <Map<String, Object?>>[
+                  {'id': 'g2', 'name': 'مجموعة ثانية', 'member_count': 4},
+                ],
+              ),
+            }),
           ),
         ],
         child: app(

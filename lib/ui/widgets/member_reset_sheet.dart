@@ -7,7 +7,6 @@ import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
 import 'package:khatwa/ui/widgets/design/lu_icons.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The scope a reset applies to: the one group the caller is looking at, or

@@ -2,17 +2,15 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:intl/intl.dart';
 import 'package:khatwa/core/errors/group_exception.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
-import 'package:khatwa/core/time/damascus_time.dart';
 import 'package:khatwa/data/models/admin_dashboard.dart';
 import 'package:khatwa/data/models/admin_limit_request.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/app_admin_provider.dart';
-import 'package:khatwa/logic/providers/reports_provider.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
+import 'package:khatwa/logic/providers/reports_provider.dart';
 import 'package:khatwa/ui/models/group_look.dart';
 import 'package:khatwa/ui/screens/app_admin/admin_widgets.dart';
 import 'package:khatwa/ui/screens/member/member_profile_screen.dart';
@@ -1103,7 +1101,7 @@ class _AdminUsersSectionState extends ConsumerState<AdminUsersSection> {
     if (confirmed != true || !mounted) return;
     setState(() => _busyId = user.id);
     try {
-      final repo = ref.read(reportsRepositoryProvider);
+      final repo = ref.read(appAdminRepositoryProvider);
       if (user.isBanned) {
         await repo.unbanPhoneAndIp(user.id);
       } else {
