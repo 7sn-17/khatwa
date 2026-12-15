@@ -11,6 +11,7 @@ import 'package:khatwa/logic/providers/suggestions_provider.dart';
 import 'package:khatwa/ui/screens/suggestions/admin_mode_panel.dart';
 import 'package:khatwa/ui/screens/suggestions/admin_suggestion_controls.dart';
 import 'package:khatwa/ui/screens/suggestions/done_suggestions_section.dart';
+import 'package:khatwa/ui/screens/suggestions/reply_sheet.dart';
 import 'package:khatwa/ui/screens/suggestions/send_suggestion_sheet.dart';
 import 'package:khatwa/ui/screens/suggestions/suggestion_card.dart';
 import 'package:khatwa/ui/screens/suggestions/suggestion_copy.dart';
@@ -198,6 +199,37 @@ class _SuggestionsScreenState extends ConsumerState<SuggestionsScreen>
     }
   }
 
+  /// Answers a suggestion, in the app admin's own words.
+  ///
+  /// The reply is public: it lands on every member's card, so it is written
+  /// through one sheet that keeps the text when the server refuses.
+  Future<void> _reply(Suggestion suggestion) async {
+    final l10n = AppLocalizations.of(context);
+    final text = await showSuggestionReplySheet(
+      context,
+      title: suggestion.title,
+      previous: suggestion.adminReply,
+    );
+    if (text == null || !mounted) return;
+    try {
+      await ref.read(suggestionsBoardProvider.notifier).reply(suggestion, text);
+      if (!mounted) return;
+      KhatwaToast.show(
+        context,
+        title: l10n.suggestionReplySaved,
+        type: ToastType.success,
+      );
+    } on Object catch (error) {
+      if (!mounted) return;
+      KhatwaToast.show(
+        context,
+        title: suggestionErrorText(l10n, error),
+        type: ToastType.error,
+        icon: LucideIcons.shield,
+      );
+    }
+  }
+
   Future<void> _delete(Suggestion suggestion) async {
     final l10n = AppLocalizations.of(context);
     final confirmed = await showKhatwaConfirm(
@@ -355,12 +387,19 @@ class _SuggestionsScreenState extends ConsumerState<SuggestionsScreen>
                       const SizedBox(height: 10),
                       AdminModePanel(
                         enabled: _adminMode,
-                        onEnabledChanged: (value) => setState(() {
-                          _adminMode = value;
-                          // Leaving admin mode must never leave a hidden
-                          // filter behind.
-                          if (!value) _filter = SuggestionsAdminFilter.all;
-                        }),
+                        onEnabledChanged: (value) {
+                          // The mode decides which **read** the board makes:
+                          // the admin list is the one that carries the author.
+                          ref
+                              .read(suggestionsAdminModeProvider.notifier)
+                              .set(value);
+                          setState(() {
+                            _adminMode = value;
+                            // Leaving admin mode must never leave a hidden
+                            // filter behind.
+                            if (!value) _filter = SuggestionsAdminFilter.all;
+                          });
+                        },
                         filter: _filter,
                         onFilterChanged: (value) =>
                             setState(() => _filter = value),
@@ -536,6 +575,7 @@ class _SuggestionsScreenState extends ConsumerState<SuggestionsScreen>
               busy: saving,
               onStatus: (status) =>
                   unawaited(_applyStatus(suggestion.id, status)),
+              onReply: () => unawaited(_reply(suggestion)),
               onDelete: () => unawaited(_delete(suggestion)),
             )
           : null,

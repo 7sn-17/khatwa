@@ -131,12 +131,54 @@ void main() {
           adminControls: AdminSuggestionControls(
             suggestion: _suggestion(),
             onStatus: (_) {},
+            onReply: () {},
             onDelete: () {},
           ),
         ),
       ),
     );
     expect(find.text('إجراء المشرف'), findsOneWidget);
+    // The reply is the board's own voice and belongs with the tools.
+    expect(find.text('ردّ'), findsOneWidget);
+  });
+
+  testWidgets('an admin reply reaches every card, an author only the admin', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app(SuggestionCard(suggestion: _suggestion(), onLike: () {})),
+    );
+    // A member's card has neither: the public read carries no author, and this
+    // suggestion has no reply yet.
+    expect(find.text('صاحب الاقتراح'), findsNothing);
+    expect(find.text('سننظر في اقتراحك قريباً'), findsNothing);
+
+    await tester.pumpWidget(
+      app(
+        SuggestionCard(
+          suggestion: Suggestion(
+            id: 's1',
+            title: 'تذكير قبل انتهاء اليوم',
+            body: '',
+            category: SuggestionCategory.newFeature,
+            status: SuggestionStatus.open,
+            likesCount: 0,
+            likedByMe: false,
+            adminReply: 'سننظر في اقتراحك قريباً',
+            // The author object only exists in the admin's read.
+            author: const SuggestionAuthor(
+              id: 'u1',
+              displayName: 'بشار',
+              email: 'b@khatwa.test',
+            ),
+          ),
+          onLike: () {},
+        ),
+      ),
+    );
+    expect(find.text('سننظر في اقتراحك قريباً'), findsOneWidget);
+    expect(find.text('صاحب الاقتراح'), findsOneWidget);
+    expect(find.text('بشار'), findsOneWidget);
   });
 
   testWidgets('«قيد التنفيذ» shows its own badge', (tester) async {

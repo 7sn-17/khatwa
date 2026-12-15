@@ -1,13 +1,14 @@
 /// One public suggestion on the «رأيك مسموع» board.
 ///
-/// This is the whole model, on purpose. It carries **no** author name, no
-/// avatar, no `isMine` and no date: the feature has no sender, so there is
-/// nothing to hide and nothing to render — and the server's read shape has no
-/// such field to begin with (`supabase/migrations/*_batch_7_suggestions.sql`).
-/// Rank is the position in the list, derived by the screen, never stored here.
+/// For a member this model carries **no** author: the public read has no such
+/// field, so there is nothing to hide and nothing to render. The app admin's
+/// own read (`admin_list_suggestions`) is the one that returns [author], and
+/// [adminReply] comes back to everyone — a reply is public, and it is the only
+/// way the board talks back.
 ///
+/// Rank is the position in the list, derived by the screen, never stored here.
 /// `created_at` / `completed_at` exist in the database for ordering only; they
-/// are deliberately not returned and never shown — no «قبل يومين» anywhere.
+/// are deliberately not shown — no «قبل يومين» anywhere.
 class Suggestion {
   /// Creates one suggestion.
   const Suggestion({
@@ -18,9 +19,12 @@ class Suggestion {
     required this.status,
     required this.likesCount,
     required this.likedByMe,
+    this.adminReply,
+    this.author,
   });
 
-  /// Decodes the one public shape the RPCs return.
+  /// Decodes a row. [author] is present only in the admin's read, and
+  /// [adminReply] in both.
   factory Suggestion.fromJson(Map<String, Object?> json) => Suggestion(
     id: json['id']! as String,
     title: (json['title'] as String?) ?? '',
@@ -29,6 +33,15 @@ class Suggestion {
     status: SuggestionStatus.fromWire(json['status'] as String?),
     likesCount: (json['likes_count'] as num?)?.toInt() ?? 0,
     likedByMe: json['liked_by_me'] == true,
+    adminReply: switch (json['admin_reply']) {
+      final String reply when reply.trim().isNotEmpty => reply,
+      _ => null,
+    },
+    author: json['author'] is Map
+        ? SuggestionAuthor.fromJson(
+            Map<String, Object?>.from(json['author']! as Map),
+          )
+        : null,
   );
 
   /// The row's id — also the card's `ValueKey`, so a re-sort moves the card it
@@ -53,8 +66,16 @@ class Suggestion {
   /// Whether the caller is one of the likers.
   final bool likedByMe;
 
+  /// The administrator's public reply, when there is one. Every member reads
+  /// it; only the app admin writes it.
+  final String? adminReply;
+
+  /// Who wrote it, for the app admin alone. Null for everyone else, because the
+  /// public read does not return it.
+  final SuggestionAuthor? author;
+
   /// The same suggestion with some fields replaced, used by the optimistic
-  /// like and by the admin's state changes.
+  /// like, the admin's state changes and a posted reply.
   Suggestion copyWith({
     String? title,
     String? body,
@@ -62,6 +83,7 @@ class Suggestion {
     SuggestionStatus? status,
     int? likesCount,
     bool? likedByMe,
+    String? adminReply,
   }) => Suggestion(
     id: id,
     title: title ?? this.title,
@@ -70,7 +92,46 @@ class Suggestion {
     status: status ?? this.status,
     likesCount: likesCount ?? this.likesCount,
     likedByMe: likedByMe ?? this.likedByMe,
+    adminReply: adminReply ?? this.adminReply,
+    author: author,
   );
+}
+
+/// Who wrote a suggestion — for the app admin's read alone.
+///
+/// The public board has no sender by design, so this is filled only by
+/// `admin_list_suggestions`, which is guarded by the `forbidden` check and
+/// revoked from every client role.
+class SuggestionAuthor {
+  /// Creates one author.
+  const SuggestionAuthor({
+    required this.id,
+    required this.displayName,
+    this.avatarUrl,
+    this.email,
+  });
+
+  /// Decodes the admin read's `author` object.
+  factory SuggestionAuthor.fromJson(Map<String, Object?> json) =>
+      SuggestionAuthor(
+        id: (json['id'] as String?) ?? '',
+        displayName: (json['display_name'] as String?) ?? '',
+        avatarUrl: json['avatar_url'] as String?,
+        email: json['email'] as String?,
+      );
+
+  /// The member's profile id.
+  final String id;
+
+  /// The name the app shows everywhere else.
+  final String displayName;
+
+  /// Their photo, when they have one.
+  final String? avatarUrl;
+
+  /// Their account address. Shown to the app admin only, and only so a report
+  /// or a support question can be matched to a person.
+  final String? email;
 }
 
 /// The four kinds a suggestion can be.
