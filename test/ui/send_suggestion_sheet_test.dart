@@ -1,5 +1,3 @@
-// The whole file runs inside one ProviderScope, so the scoped-provider
-// dependency rule has nothing to protect here.
 // ignore_for_file: scoped_providers_should_specify_dependencies
 
 import 'package:cupertino_ui/cupertino_ui.dart'
