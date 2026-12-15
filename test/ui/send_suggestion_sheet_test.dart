@@ -102,9 +102,9 @@ void main() {
 
     expect(find.text(l10n.suggestionsNotReady), findsOneWidget);
 
-    // The report's own case: a compact Arabic title — «وضع ليلي» is seven
-    // characters. The button used to do nothing at all.
-    await tester.enterText(find.byType(TextField).first, 'وضع ليلي');
+    // The report's own case: a compact Arabic title — «تذكير» is five
+    // characters, and the button used to do nothing at all.
+    await tester.enterText(find.byType(TextField).first, 'تذكير');
     await tester.pumpAndSettle();
 
     final send = find.text(l10n.suggestionsSubmit);
@@ -116,7 +116,7 @@ void main() {
     expect(repo.calls, 0);
     expect(find.text(l10n.suggestionsErrorTitleShort), findsOneWidget);
     // The draft is kept, and the sheet did not close.
-    expect(find.text('وضع ليلي'), findsOneWidget);
+    expect(find.text('تذكير'), findsOneWidget);
     expect(find.byType(SendSuggestionSheet), findsOneWidget);
   });
 
