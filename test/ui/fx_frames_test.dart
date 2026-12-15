@@ -1,7 +1,9 @@
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:cupertino_ui/cupertino_ui.dart'
     show GlobalCupertinoLocalizations;
+import 'package:flutter/rendering.dart';
 import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -80,7 +82,7 @@ void main() {
   Future<Uint8List> rgba(WidgetTester tester, ui.Image image) async {
     late ByteData? data;
     await tester.runAsync(() async {
-      data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+      data = await image.toByteData();
     });
     return data!.buffer.asUint8List();
   }

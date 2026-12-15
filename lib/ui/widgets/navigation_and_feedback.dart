@@ -2194,6 +2194,26 @@ class _TopToastState extends State<_TopToast>
   }
 }
 
+/// Whether the member has kept the app's effects on.
+///
+/// «تقليل التأثيرات» turns them off for weak devices: the toast loses its
+/// spring and its shadow, and the special-moment card is drawn at its finished
+/// state instead of played. Read defensively — a raw overlay entry is under the
+/// app's scope, but a widget test may not be.
+///
+/// The app draws **no** `BackdropFilter` anywhere. The toast used to carry a
+/// reduced sigma-5 blur under an **opaque** card: invisible, and a layer on
+/// every frame of its entrance — one of the places a GPU painted a black
+/// rectangle (owner's report, 2026-12-12).
+bool _effectsEnabled(BuildContext context) {
+  try {
+    final container = ProviderScope.containerOf(context, listen: false);
+    return container.read(blurEffectsProvider);
+  } on Object {
+    return true;
+  }
+}
+
 /// A dialog route whose dim is the ROUTE's barrier, not a box drawn inside the
 /// scaled page. That is what makes the scrim fade in and out as one piece: the
 /// old inner scrim scaled down with the card, so cancelling looked like the

@@ -251,7 +251,7 @@ class _KhatwaCelebrationState extends State<KhatwaCelebration>
         final springT = Curves.easeOutBack.transform(_phase(0, 400));
         final ring = _phase(0, 650);
         final iconT = _phase(250, 800);
-        final iconAlpha = math.min(iconT * 1.6, 1.0);
+        final iconAlpha = math.min(iconT * 1.6, 1);
         final iconScale = iconT <= 0.6
             ? 0.3 + 0.88 * iconT / 0.6
             : 1.18 - 0.18 * ((iconT - 0.6) / 0.4);
@@ -450,10 +450,11 @@ class _ConfettiPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.save();
-    canvas.clipRRect(
-      RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(28)),
-    );
+    canvas
+      ..save()
+      ..clipRRect(
+        RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(28)),
+      );
     for (final piece in pieces) {
       // HTML confettiFall: 1.5s cubic-bezier(.2,.7,.4,1), 340px fall,
       // rotate 0→560deg, fade 1→0. `delay` staggers the start.
@@ -467,9 +468,10 @@ class _ConfettiPainter extends CustomPainter {
         continue;
       }
       final centre = Offset(piece.left * 300, -12 + eased * 340);
-      canvas.save();
-      canvas.translate(centre.dx, centre.dy);
-      canvas.rotate((piece.turn + eased * 560) * math.pi / 180);
+      canvas
+        ..save()
+        ..translate(centre.dx, centre.dy)
+        ..rotate((piece.turn + eased * 560) * math.pi / 180);
       canvas.drawRRect(
         RRect.fromRectAndRadius(
           Rect.fromCenter(center: Offset.zero, width: 8, height: 13),

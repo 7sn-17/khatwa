@@ -126,7 +126,6 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
         context,
         title: l10n.errorGroupFull,
         type: ToastType.error,
-        icon: LucideIcons.users,
       );
       return;
     }
@@ -142,7 +141,6 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
       KhatwaCelebration.show(
         context,
         confetti: false,
-        icon: LucideIcons.users,
         title: l10n.joinedGroup,
         detail: l10n.logJoinedGroupDetail(joined.name),
       );
@@ -152,7 +150,6 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
         context,
         title: _joinError(l10n, error.error),
         type: ToastType.error,
-        icon: LucideIcons.users,
       );
     } on Object {
       if (!mounted) return;
@@ -207,7 +204,6 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
         context,
         title: l10n.groupUnavailable,
         type: ToastType.error,
-        icon: LucideIcons.users,
       );
       return;
     }
@@ -974,7 +970,6 @@ class _PendingRequestPanelState extends ConsumerState<_PendingRequestPanel> {
         context,
         title: _joinError(l10n, error.error),
         type: ToastType.error,
-        icon: LucideIcons.users,
       );
       return;
     } on Object {
@@ -1137,7 +1132,6 @@ class _JoinByCodeSheetState extends ConsumerState<_JoinByCodeSheet> {
         title: l10n.alreadyMember,
         detail: l10n.alreadyMemberDetail(group.name),
         type: ToastType.error,
-        icon: LucideIcons.users,
       );
       return;
     }
@@ -1166,7 +1160,6 @@ class _JoinByCodeSheetState extends ConsumerState<_JoinByCodeSheet> {
         KhatwaCelebration.show(
           context,
           confetti: false,
-          icon: LucideIcons.users,
           title: l10n.joinedGroup,
           detail: l10n.logJoinedByCodeDetail(result.name ?? code, code),
         );

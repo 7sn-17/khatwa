@@ -3994,7 +3994,6 @@ class _JoinByCodeSheetState extends ConsumerState<_JoinByCodeSheet> {
         title: l10n.alreadyMember,
         detail: l10n.alreadyMemberDetail(group.name),
         type: ToastType.error,
-        icon: LucideIcons.users,
       );
       return;
     }
@@ -4020,7 +4019,6 @@ class _JoinByCodeSheetState extends ConsumerState<_JoinByCodeSheet> {
         KhatwaCelebration.show(
           context,
           confetti: false,
-          icon: LucideIcons.users,
           title: l10n.joinedGroup,
           detail: l10n.logJoinedByCodeDetail(result.name ?? code, code),
         );
