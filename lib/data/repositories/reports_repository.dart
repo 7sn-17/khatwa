@@ -94,6 +94,29 @@ class ReportsRepository {
     ),
   );
 
+  /// Files a report about someone the caller shares **no group** with — the
+  /// general leaderboard's road. The row is written with `group_id = NULL`,
+  /// which is what confines it to the app admin: a group admin can never be
+  /// shown it.
+  ///
+  /// Refused by the server with `use_group_report` when the two do share a
+  /// group (that is `group_repository.reportMember`'s job), and
+  /// `already_reported_today` for a second report on the same person that day,
+  /// whichever road filed the first.
+  Future<AdminReport> reportUser({
+    required String userId,
+    required String reason,
+    String? details,
+  }) async => AdminReport.fromJson(
+    _one(
+      await _rpc('report_user', <String, Object?>{
+        'p_reported': userId,
+        'p_reason': reason,
+        'p_details': details,
+      }),
+    ),
+  );
+
   Future<Object?> _rpc(String function, Map<String, Object?> params) =>
       SupabaseService.client.rpc(function, params: params);
 

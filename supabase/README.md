@@ -1466,6 +1466,7 @@ contradicts the list above it), and the client's labels say «آخر ٧ أيام
 | `20261215040000_suggestion_reply_notifies_author.sql` | a reply to a suggestion reaches its author: `suggestion_admin_reply` inbox row + one push on the first reply, none on an edit |
 | `20261215050000_reports_penalties.sql` | «التقارير والعقوبات»: `reports.category`/`resolution`, the `penalties` table (scope, type, params, reason, window, lift), `admin_report_list` / `admin_report_resolve` / `admin_penalty_apply` / `admin_penalty_list` / `admin_penalty_lift`, the `is_muted` question, the `penalty` notice and the new audit actions |
 | `20261215060000_nudge_respects_mute.sql` | a muted member cannot nudge: `nudge_member` asks `is_muted` about the **sender**, refused with `you_are_muted` |
+| `20261215090000_global_report_user.sql` | **written, not applied** — `report_user`: a global report from the general leaderboard (`group_id = NULL`), confined to the app admin by construction |
 | `20261215080000_assignment_start_pointer.sql` | the pointer a wird was issued from: `daily_assignments.start_pointer` + a BEFORE INSERT trigger that records it for every insert path, and `on_completion_deleted` restoring it instead of `start_page - 1` |
 | `20261215070000_member_profile_summary.sql` | `member_profile_summary(p_group_id, p_user_id)`: one public-safe shape for the member sheet — group-scoped role/streak/joined/week when the caller is in that group, the all-time totals, `capabilities`, and the ≤5 `shared_groups` |
 
