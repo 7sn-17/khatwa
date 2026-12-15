@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:khatwa/logic/services/reminder_prefs_store.dart';
 import 'package:timezone/timezone.dart' as tz;
 
@@ -23,6 +24,7 @@ const Set<ReminderSlot> kSilencedOnCompletion = {
 ///
 /// The day is carried so the scheduler's id is date-scoped: cancelling today's
 /// day-end warning can never touch tomorrow's.
+@immutable
 class ReminderOccurrence {
   /// Creates an [ReminderOccurrence].
   const ReminderOccurrence({
