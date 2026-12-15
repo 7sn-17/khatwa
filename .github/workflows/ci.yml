@@ -86,7 +86,7 @@ jobs:
       # Edge Function text (the `render` switch), run with Node's built-in
       # runner — no npm install. KH-P1-02.
       - name: Test Edge Function rendering
-        run: node --test supabase/functions/send-notifications/
+        run: node --test supabase/functions/send-notifications/render_test.mjs
 
   # Decides whether this run publishes a release. A `main` push whose
   # `versionCode` is already released is a hotfix: it ships as an OTA patch
