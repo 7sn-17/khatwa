@@ -99,7 +99,7 @@ jobs:
             fi
             tail -40 /tmp/preview-build.log || true
             if [ "$attempt" -lt 3 ] && grep -qiE \
-              "downloading artifacts|could not (resolve|get)|timed out|429|network" \
+              "Could not (resolve|GET|get|download)|timed out|Read timed out|Connection reset|429|Temporary failure in name resolution" \
               /tmp/preview-build.log; then
               echo "::warning::dependency fetch failed (attempt $attempt of 3); retrying in ${delay}s."
               sleep "$delay"

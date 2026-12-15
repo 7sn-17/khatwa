@@ -10,7 +10,9 @@ this script to make the **minimum** preview-only edits:
     `com.hasan.khatwa`;
   * a distinct launcher label (`Azkar Lab Preview`);
   * the `minSdk` / `compileSdk` the current plugin set needs to build at all
-    (the same floor `patch_android_release.py` uses).
+    (the same floor `patch_android_release.py` uses);
+  * core-library desugaring, which `flutter_local_notifications` requires even
+    for a debug build (`checkDebugAarMetadata`).
 
 It deliberately does **not** touch production signing, the Google Services /
 Firebase plugin, the OAuth deep link, notifications, the release keystore or the
@@ -37,6 +39,10 @@ PREVIEW_APPLICATION_ID = "com.hasan.khatwa.azkarlab"
 PREVIEW_LABEL = "Azkar Lab Preview"
 MIN_SDK = "24"
 COMPILE_SDK = "37"
+
+# `flutter_local_notifications` fails `checkDebugAarMetadata` unless the app
+# enables core-library desugaring; the version matches the release patch.
+DESUGAR_JDK_LIBS_VERSION = "2.1.5"
 
 
 def fail(message: str) -> None:
@@ -128,6 +134,9 @@ def patch_gradle() -> None:
             count=1,
         )
 
+    # --- core-library desugaring (flutter_local_notifications requires it) --
+    text = patch_desugaring(gradle, text)
+
     # --- prove every edit landed -------------------------------------------
     if PREVIEW_APPLICATION_ID not in text:
         fail("could not set the preview applicationId in the Gradle file")
@@ -141,6 +150,8 @@ def patch_gradle() -> None:
         and f"minSdkVersion {MIN_SDK}" not in text
     ):
         fail("could not raise minSdk for the preview build")
+    if "desugar_jdk_libs" not in text:
+        fail("could not enable core-library desugaring for the preview build")
 
     gradle.write_text(text, encoding="utf-8")
     print(
@@ -173,6 +184,97 @@ def patch_manifest() -> None:
 
     manifest.write_text(text, encoding="utf-8")
     print(f"patched AndroidManifest.xml: label={PREVIEW_LABEL}")
+
+
+def patch_desugaring(gradle: pathlib.Path, text: str) -> str:
+    """Enable core-library desugaring for `flutter_local_notifications`.
+
+    Handles the Kotlin DSL and the Groovy file, does nothing when a setting is
+    already present, and appends a `dependencies { }` block when the template
+    has none. Kept in step with `patch_android_release.py`'s version, which is
+    the same requirement for the production build.
+    """
+    kotlin_dsl = gradle.suffix == ".kts"
+
+    if kotlin_dsl:
+        enabled_line = "        isCoreLibraryDesugaringEnabled = true\n"
+        new_block = (
+            "    compileOptions {\n"
+            "        isCoreLibraryDesugaringEnabled = true\n"
+            "    }\n"
+        )
+        dependency_line = (
+            'coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:'
+            + DESUGAR_JDK_LIBS_VERSION
+            + '")'
+        )
+    else:
+        enabled_line = "        coreLibraryDesugaringEnabled true\n"
+        new_block = (
+            "    compileOptions {\n"
+            "        coreLibraryDesugaringEnabled true\n"
+            "    }\n"
+        )
+        dependency_line = (
+            "coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:"
+            + DESUGAR_JDK_LIBS_VERSION
+            + "'"
+        )
+
+    if (
+        "isCoreLibraryDesugaringEnabled" not in text
+        and "coreLibraryDesugaringEnabled" not in text
+    ):
+        if re.search(r"(?m)^\s*compileOptions\s*\{", text):
+            text = _insert_before_block_close(
+                text, r"(?m)^\s*compileOptions\s*\{", enabled_line
+            )
+        else:
+            text = _insert_before_block_close(
+                text, r"(?m)^android\s*\{", new_block
+            )
+
+    if "desugar_jdk_libs" not in text:
+        if re.search(r"(?m)^dependencies\s*\{", text):
+            text = _insert_before_block_close(
+                text, r"(?m)^dependencies\s*\{", f"    {dependency_line}\n"
+            )
+        else:
+            text = (
+                text.rstrip("\n")
+                + "\n\ndependencies {\n"
+                + f"    {dependency_line}\n"
+                + "}\n"
+            )
+
+    return text
+
+
+def _insert_before_block_close(text: str, block: str, line: str) -> str:
+    """Insert `line` just before the first matched block's closing brace.
+
+    `block` matches the block's opening line and its `{`; the closing brace is
+    found by brace depth. An unmatched or unbalanced block fails loudly rather
+    than producing a half-patched Gradle file.
+    """
+    match = re.search(block, text)
+    if match is None:
+        fail(f"could not find {block!r} in the Gradle file")
+    depth = 1
+    index = match.end()
+    while index < len(text) and depth > 0:
+        char = text[index]
+        if char == "{":
+            depth += 1
+        elif char == "}":
+            depth -= 1
+        index += 1
+    if depth != 0:
+        fail(f"unbalanced braces after {block!r} in the Gradle file")
+    closing = index - 1
+    line_start = text.rfind("\n", 0, closing) + 1
+    insert_at = line_start if text[line_start:closing].strip() == "" else closing
+    return text[:insert_at] + line + text[insert_at:]
 
 
 def main() -> None:
