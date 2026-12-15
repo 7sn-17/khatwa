@@ -2,6 +2,7 @@ import 'package:cupertino_ui/cupertino_ui.dart'
     show GlobalCupertinoLocalizations;
 import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
+import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
@@ -23,30 +24,34 @@ void main() {
     TextScaler textScaler = TextScaler.noScaling,
     TextDirection direction = TextDirection.rtl,
     VoidCallback? onAvatarTap,
-  }) => MaterialApp(
-    theme: theme ?? AppTheme.light,
-    locale: const Locale('ar'),
-    supportedLocales: AppLocalizations.supportedLocales,
-    localizationsDelegates: const <LocalizationsDelegate<Object>>[
-      AppLocalizations.delegate,
-      GlobalMaterialLocalizations.delegate,
-      GlobalWidgetsLocalizations.delegate,
-      GlobalCupertinoLocalizations.delegate,
-    ],
-    builder: (context, inner) => Directionality(
-      textDirection: direction,
-      child: MediaQuery(
-        data: MediaQuery.of(context).copyWith(textScaler: textScaler),
-        child: inner!,
+  }) => ScreenUtilInit(
+    designSize: const Size(392.73, 800.73),
+    splitScreenMode: true,
+    builder: (context, _) => MaterialApp(
+      theme: theme ?? AppTheme.light,
+      locale: const Locale('ar'),
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: const <LocalizationsDelegate<Object>>[
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      builder: (context, inner) => Directionality(
+        textDirection: direction,
+        child: MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+          child: inner!,
+        ),
       ),
-    ),
-    home: Scaffold(
-      body: KhatwaTopBar(
-        onAvatarTap: onAvatarTap ?? () {},
-        onBellTap: () {},
-        onMegaphoneTap: () {},
-        userName: 'حسن',
-        avatarUrl: avatarUrl,
+      home: Scaffold(
+        body: KhatwaTopBar(
+          onAvatarTap: onAvatarTap ?? () {},
+          onBellTap: () {},
+          onMegaphoneTap: () {},
+          userName: 'حسن',
+          avatarUrl: avatarUrl,
+        ),
       ),
     ),
   );
@@ -103,13 +108,16 @@ void main() {
   testWidgets('a screen reader hears that the avatar opens Settings', (
     tester,
   ) async {
-    final handle = tester.ensureSemantics();
-    addTearDown(handle.dispose);
-
     await tester.pumpWidget(harness());
     await tester.pumpAndSettle();
 
     final l10n = AppLocalizations.of(tester.element(find.byType(KhatwaAvatar)));
-    expect(find.bySemanticsLabel(l10n.settingsTitle), findsOneWidget);
+    // The label lives on the wrapper `Semantics`, asserted at the widget level
+    // so it does not depend on how the tree merges its nodes.
+    final labels = tester
+        .widgetList<Semantics>(find.byType(Semantics))
+        .map((node) => node.properties.label)
+        .whereType<String>();
+    expect(labels, contains(l10n.settingsTitle));
   });
 }

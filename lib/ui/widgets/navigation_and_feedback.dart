@@ -860,8 +860,11 @@ class KhatwaTopBar extends StatelessWidget {
     final isDark = scheme.brightness == Brightness.dark;
     final ink = isDark ? KhatwaColors.darkInk : KhatwaColors.lightInk;
     final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
-    return SizedBox(
-      height: 48,
+    return ConstrainedBox(
+      // 48 is the design's bar height, and a **floor**: at a 1.3× system font
+      // the greeting and the name need more than 48, and a bar that grows is
+      // better than one that paints the overflow stripes.
+      constraints: const BoxConstraints(minHeight: 48),
       child: Row(
         children: <Widget>[
           // The avatar opens Settings, and nothing said so. The badge below
