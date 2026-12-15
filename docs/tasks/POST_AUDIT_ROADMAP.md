@@ -23,7 +23,7 @@ free-tier resource-governance rules. Revision 1 was created 2026-12-14.
 | Project | **KHATWA** (خطوة) — daily group Quran wird (Android, Arabic-first, free tier) |
 | Repository | `https://github.com/7sn-17/khatwa` (public) |
 | Stable branch | `main` (production; never developed on directly) |
-| Development branch | `development/post-audit-roadmap` (branched from `origin/main` @ `720e921`) |
+| Development branch | `development/post-audit-roadmap` (planning); this revision lives on `docs/post-audit-reconciliation`, cut from `origin/main` @ `5f8a1ee` (8 commits ahead of the 2026-12-14 base `720e921`) |
 | Reference audit | `docs/project-audit-2026-12.md` |
 | Governance | `AGENTS.md` → *Repository & branches* (Branch isolation / Validation / Documentation policies) |
 | Supabase project | `nauuumdjpdqnqgcdtwkb` (`eu-central-1`) |
@@ -126,7 +126,7 @@ Phases run **in order**. A task may not start before every task it depends on is
 | Phase | Title | Tasks | Gate to leave the phase |
 |---|---|---|---|
 | 0 | Preparation and Governance | KH-P0-01 … 05 | Repo synced, branch isolated, policies written, baseline recorded |
-| 1 | P0 Critical Fixes | KH-P1-01 … 04 | Referral notification fixed + SQL suites run in CI (merge-blocking needs owner-configured branch protection) |
+| 1 | P0 Critical Fixes | KH-P1-01 … 04 | KH-P1-01 is fixed on `main` (`fc811b8`); the gate can only pass through KH-P1-02 (regression test) + KH-P1-03/04 (SQL in CI; merge-blocking needs owner-configured branch protection) |
 | 2 | P1 Backend Reliability | KH-P2-01 … 04 | Production migration history reproducible; config committed; docs corrected; Deps triaged |
 | 3 | P2 Architectural Improvements | KH-P3-01 … 09 | Boundary enforced; screens split; duplicates/dead code removed |
 | 4 | Performance and Stability | KH-P4-01 … 08 | Measured baseline; no free-tier regression; failures/offline verified |
@@ -238,7 +238,7 @@ Phases run **in order**. A task may not start before every task it depends on is
 ### Phase 1 — P0 Critical Fixes
 
 #### KH-P1-01 — Fix `referral_joined` notification rendering
-- **Phase:** 1 · **Priority:** P0 · **Status:** NOT_STARTED
+- **Phase:** 1 · **Priority:** P0 · **Status:** COMPLETED
 - **Branch:** `fix/referral-joined-render`
 - **Description:** Add the missing render case for the `referral_joined`
   notification kind in `send-notifications` so an accepted invitation no longer
@@ -258,7 +258,7 @@ Phases run **in order**. A task may not start before every task it depends on is
   PDI isolation or any other kind. No new Edge invocations (render only).
 - **Resource impact:** None — same number of invocations; only the rendered text
   changes.
-- **Evidence:** commits/PRs: — · tests: — · blockers: — · completed: —.
+- **Evidence:** commits/PRs: `fc811b8` ("fix(groups,referrals,mushaf): audit batch …") · files: `supabase/functions/send-notifications/index.ts`, `case "referral_joined"`, lines 334–347 · tests: none yet — the regression test is `KH-P1-02` · blockers: none · completed: 2026-12-15 (already on `main`).
 
 #### KH-P1-02 — Regression tests for the referral notification
 - **Phase:** 1 · **Priority:** P0 · **Status:** NOT_STARTED
@@ -1321,6 +1321,8 @@ Append one line per status change or merge. Never delete prior lines.
 | 2026-12-14 | KH-P0-03 | NOT_STARTED → COMPLETED | development/post-audit-roadmap | `e15e7bf` | AGENTS.md policy |
 | 2026-12-14 | KH-P0-04 | NOT_STARTED → COMPLETED | development/post-audit-roadmap | `e15e7bf` | AGENTS.md policies |
 | 2026-12-14 | KH-P0-05 | NOT_STARTED → COMPLETED | development/post-audit-roadmap | `e15e7bf` | preflight exit 0; format 0 changed |
+| 2026-12-15 | KH-P1-01 | NOT_STARTED → COMPLETED | main (`fc811b8`) | `fc811b8` | `send-notifications/index.ts:334-347` `case "referral_joined"` |
+| 2026-12-15 | (reconciliation) | rev 2 → rev 3 | docs/post-audit-reconciliation | this branch | base `5f8a1ee`; audit annotated; KH-P1-03 strengthened |
 
 ---
 
@@ -1333,7 +1335,7 @@ Append one line per status change or merge. Never delete prior lines.
 | KH-P0-03 | Branch isolation policy in AGENTS.md | 0 | P0 | COMPLETED |
 | KH-P0-04 | Engineering governance policies | 0 | P0 | COMPLETED |
 | KH-P0-05 | Baseline verification | 0 | P0 | COMPLETED |
-| KH-P1-01 | Fix `referral_joined` rendering | 1 | P0 | NOT_STARTED |
+| KH-P1-01 | Fix `referral_joined` rendering | 1 | P0 | COMPLETED |
 | KH-P1-02 | Referral notification regression test | 1 | P0 | NOT_STARTED |
 | KH-P1-03 | Ephemeral SQL test DB + CI harness | 1 | P0 | NOT_STARTED |
 | KH-P1-04 | SQL failures block approval | 1 | P0 | NOT_STARTED |
