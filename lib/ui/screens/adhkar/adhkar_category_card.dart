@@ -162,7 +162,7 @@ class _AdhkarCategoryCardState extends State<AdhkarCategoryCard> {
     final label = <String>[
       category.title,
       category.subtitle,
-      if (countLabel != null) countLabel,
+      ?countLabel,
     ].join('، ');
     return Semantics(
       button: live,

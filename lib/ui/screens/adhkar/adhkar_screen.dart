@@ -73,12 +73,12 @@ class AdhkarScreen extends StatelessWidget {
     final openCategory = onOpenCategory;
     final viewAll = onViewAll;
 
-    final CustomScrollView scroll = CustomScrollView(
+    final scroll = CustomScrollView(
       controller: scrollController,
       physics: const ClampingScrollPhysics(),
       slivers: <Widget>[
         SliverPadding(
-          padding: EdgeInsetsDirectional.fromSTEB(
+          padding: const EdgeInsetsDirectional.fromSTEB(
             KhatwaSpace.page,
             16,
             KhatwaSpace.page,
