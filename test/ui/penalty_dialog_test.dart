@@ -116,7 +116,10 @@ void main() {
     // A reason is there, but no length: the server would refuse, so the dialog
     // refuses first.
     await tester.enterText(find.byType(TextField).first, 'إسكات لمدة');
-    await tester.tap(find.byType(KhatwaButton).last);
+    final submit = find.widgetWithText(KhatwaButton, l10n.reportApplyPenalty);
+    await tester.ensureVisible(submit);
+    await tester.pumpAndSettle();
+    await tester.tap(submit);
     await tester.pumpAndSettle();
     expect(find.text(l10n.sanctionPresetRequired), findsOneWidget);
   });
@@ -149,12 +152,21 @@ void main() {
     await tester.enterText(find.byType(TextField).first, 'إسكات سبعة أيام');
     await tester.pumpAndSettle();
 
-    // The double confirm: the first tap only asks again.
-    await tester.tap(find.byType(KhatwaButton).last);
+    // The double confirm: the first tap only asks again. The card's body
+    // scrolls, so the button is scrolled into view before each tap.
+    final submit = find.widgetWithText(KhatwaButton, l10n.reportApplyPenalty);
+    await tester.ensureVisible(submit);
+    await tester.pumpAndSettle();
+    await tester.tap(submit);
     await tester.pumpAndSettle();
     expect(draft, isNull, reason: 'one tap is not a decision');
 
-    await tester.tap(find.byType(KhatwaButton).last);
+    // The confirm state's subtitle is longer, so the button is lower: scroll
+    // again, then confirm.
+    final confirm = find.widgetWithText(KhatwaButton, l10n.penaltyConfirmLabel);
+    await tester.ensureVisible(confirm);
+    await tester.pumpAndSettle();
+    await tester.tap(confirm);
     await tester.pumpAndSettle();
 
     expect(draft?.type, 'mute');
