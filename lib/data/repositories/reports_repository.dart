@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:khatwa/data/models/admin_report.dart';
+import 'package:khatwa/data/models/my_sanction_state.dart';
 import 'package:khatwa/data/supabase/supabase_service.dart';
 
 /// The reports-and-penalties queue's one door to Supabase.
@@ -42,6 +43,10 @@ class ReportsRepository {
   );
 
   /// Records a penalty **and applies it** in the same transaction.
+  ///
+  /// [preset] is the admin's chosen length (`24h`, `7d`, `30d`). The server
+  /// turns it into `ends_at` itself; this client never sends a window, because
+  /// an arbitrary one is refused by name.
   Future<AdminPenalty> applyPenalty({
     required String scope,
     required String userId,
@@ -49,7 +54,7 @@ class ReportsRepository {
     required String reason,
     String? groupId,
     Map<String, Object?>? params,
-    DateTime? endsAt,
+    String? preset,
     String? reportId,
   }) async => AdminPenalty.fromJson(
     _one(
@@ -60,11 +65,19 @@ class ReportsRepository {
         'p_type': type,
         'p_reason': reason,
         'p_params': params ?? const <String, Object?>{},
-        'p_ends_at': endsAt?.toUtc().toIso8601String(),
+        'p_preset': preset,
         'p_report_id': reportId,
       }),
     ),
   );
+
+  /// The caller's own sanction state — one small read for the blocked-action
+  /// notice. Nothing here goes through a list or another member.
+  Future<MySanctionState> fetchMySanctionState() async {
+    final data = await _rpc('my_sanction_state', const <String, Object?>{});
+    if (data is Map<String, Object?>) return MySanctionState.fromJson(data);
+    return MySanctionState.none;
+  }
 
   /// The penalties list. [groupId] is required of a group admin; [activeOnly]
   /// narrows to what is still in force.

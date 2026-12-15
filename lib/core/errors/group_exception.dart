@@ -139,6 +139,10 @@ enum GroupError {
   /// The account (or IP) is blocked by the app admin.
   accountBlocked,
 
+  /// The account is suspended for a while: reading is allowed, every write is
+  /// refused by the server until the window lapses or an app admin lifts it.
+  accountSuspended,
+
   /// The user was banned from this group by its admin.
   banned,
 

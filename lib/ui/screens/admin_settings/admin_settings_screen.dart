@@ -453,6 +453,7 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
         GroupError.requestPending => l10n.adminErrorRequestPending,
         GroupError.groupFull => l10n.adminErrorGroupFull,
         GroupError.banned => l10n.adminErrorBanned,
+        GroupError.accountSuspended => l10n.accountSuspended,
         _ => l10n.errorGeneric,
       };
 

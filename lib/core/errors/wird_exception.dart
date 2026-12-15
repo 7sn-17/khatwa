@@ -19,6 +19,9 @@ enum WirdError {
   /// The caller is not signed in.
   notAuthenticated,
 
+  /// The account is suspended for a while: the server refused the write.
+  suspended,
+
   /// Anything else.
   unknown,
 }

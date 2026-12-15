@@ -2804,11 +2804,24 @@ Owner's second pass over the invitation work, in the same session.
   `supabase/tests/batch_8_reports_penalties.sql` — **25 checks green live**.
   The **UI** is now built (2026-12-15): the Supervision tab opens
   `ReportsPenaltiesScreen`, the report form stores the reporter's category, and
-  the member sheet carries the sanctions history. What stays open is the sanction
-  **ladder beyond mute** — durations and escalation are a policy decision, not a
-  build gap (it is left as an owner question, never guessed).
-  Enforcement wired for **mute** in `20261215060000_nudge_respects_mute.sql`
-  (`nudge_member` refuses `you_are_muted`); the suite is now **27 checks green
+  the member sheet carries the sanctions history.
+- [x] **The sanction ladder (owner's decisions, 2026-12-15).**
+  `20261215100000_sanction_ladder.sql`: length is a **preset** the server turns
+  into a window (`mute` 24h/7d, `group_ban` 7d/30d, `app_ban`/`suspend` 7d/30d)
+  and a client-supplied `p_ends_at` is refused (`preset_required`), so no caller
+  sets an arbitrary window while a shipped call that names none still works;
+  **no automatic escalation**; a `suspend` is enforced server-side by one
+  BEFORE-trigger `refuse_suspended` on every table a member-facing write lands
+  in (finishing, bidding, nudging, reporting, suggestions, redeeming,
+  creating/joining) plus a `profiles` UPDATE guard, all raising the one code
+  `account_suspended` while reading stays open; expired sanctions stay recorded;
+  and every sanction read carries `server_now` for a countdown measured against
+  the server's clock — never the device. `my_sanction_state()` feeds the app's
+  kind notice on اليوم.
+  `supabase/tests/batch_12_sanction_ladder.sql` — **48 checks, green in the
+  isolated harness.**
+  Enforcement wired earlier for **mute** in `20261215060000_nudge_respects_mute.sql`
+  (`nudge_member` refuses `you_are_muted`); batch 8 is **27 checks green
   live**.
 
 - [x] **Member profile summary + shared groups (owner, 2026-12-15).**

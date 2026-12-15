@@ -83,6 +83,7 @@ class WirdRepository {
   }
 
   static WirdError _mapError(String message) {
+    if (message.contains('account_suspended')) return WirdError.suspended;
     if (message.contains('not_your_assignment')) return WirdError.notYours;
     if (message.contains('wrong_day')) return WirdError.wrongDay;
     if (message.contains('undo_after_midnight')) {

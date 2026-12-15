@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
+import 'package:khatwa/core/time/countdown_label.dart';
 import 'package:khatwa/data/models/admin_report.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/reports_provider.dart';
@@ -280,6 +281,7 @@ class _ReportCardState extends ConsumerState<_ReportCard> {
     final draft = await showPenaltyDialog(
       context,
       memberName: report.reportedName,
+      appScope: widget.groupId == null,
     );
     if (draft == null || !mounted) return;
     final target = report.reportedId;
@@ -295,7 +297,7 @@ class _ReportCardState extends ConsumerState<_ReportCard> {
             userId: target,
             type: draft.type,
             reason: draft.reason,
-            endsAt: draft.endsAt,
+            preset: draft.preset,
             reportId: report.id,
           );
       await ref
@@ -558,6 +560,10 @@ class _PenaltyCardState extends ConsumerState<_PenaltyCard> {
           ),
           SizedBox(height: 8.h),
           Text(penalty.reason, style: KhatwaText.body(t.ink)),
+          if (_windowLine(l10n, penalty) case final String line) ...<Widget>[
+            SizedBox(height: 6.h),
+            Text(line, style: KhatwaText.meta(t.muted)),
+          ],
           SizedBox(height: 10.h),
           KhatwaButton(
             label: l10n.penaltyLiftAction,
@@ -573,42 +579,67 @@ class _PenaltyCardState extends ConsumerState<_PenaltyCard> {
 }
 
 /// What a penalty dialog settles before anything is written.
-typedef PenaltyDraft = ({String type, String reason, DateTime? endsAt});
+///
+/// [preset] is the admin's chosen length — the server turns it into the window,
+/// so the draft never carries an `ends_at`.
+typedef PenaltyDraft = ({String type, String reason, String? preset});
 
-/// Asks for a penalty: the type, a reason the server itself requires, and a
-/// **double confirm** — the decision is applied the moment it is made and is
-/// recorded under the admin's name.
+/// Asks for a penalty: the type, its **preset length** where the type has one,
+/// a reason the server itself requires, and a **double confirm** — the decision
+/// is applied the moment it is made and is recorded under the admin's name.
+///
+/// [appScope] opens the two app-only kinds (`app_ban`, `suspend`) that a group
+/// admin may never use; the server refuses them anyway.
 Future<PenaltyDraft?> showPenaltyDialog(
   BuildContext context, {
   required String memberName,
+  required bool appScope,
 }) => showKhatwaDialog<PenaltyDraft>(
   context,
-  builder: (_) => _PenaltyDialog(memberName: memberName),
+  builder: (_) => _PenaltyDialog(memberName: memberName, appScope: appScope),
 );
 
 class _PenaltyDialog extends StatefulWidget {
-  const _PenaltyDialog({required this.memberName});
+  const _PenaltyDialog({required this.memberName, required this.appScope});
 
   final String memberName;
+  final bool appScope;
 
   @override
   State<_PenaltyDialog> createState() => _PenaltyDialogState();
 }
 
 class _PenaltyDialogState extends State<_PenaltyDialog> {
-  static const List<String> _types = <String>[
+  /// The presets each time-boxed kind offers. The server owns the arithmetic
+  /// (`sanction_preset_interval`); this is the same table, for the chips.
+  static const Map<String, List<String>> _typePresets = <String, List<String>>{
+    'mute': <String>['24h', '7d'],
+    'group_ban': <String>['7d', '30d'],
+    'app_ban': <String>['7d', '30d'],
+    'suspend': <String>['7d', '30d'],
+  };
+
+  final TextEditingController _reason = TextEditingController();
+  String _type = 'warning';
+  String? _preset;
+  String? _error;
+  bool _confirming = false;
+
+  List<String> get _types => <String>[
     'warning',
     'mute',
     'points_deduction',
     'pages_reset',
     'streak_reset',
     'group_ban',
+    if (widget.appScope) ...<String>['app_ban', 'suspend'],
   ];
 
-  final TextEditingController _reason = TextEditingController();
-  String _type = 'warning';
-  String? _error;
-  bool _confirming = false;
+  String _presetLabel(AppLocalizations l10n, String preset) => switch (preset) {
+    '24h' => l10n.sanctionPreset24h,
+    '7d' => l10n.sanctionPreset7d,
+    _ => l10n.sanctionPreset30d,
+  };
 
   @override
   void dispose() {
@@ -622,6 +653,12 @@ class _PenaltyDialogState extends State<_PenaltyDialog> {
       setState(() => _error = l10n.penaltyReasonTooShort);
       return;
     }
+    // A time-boxed kind must name its length: the server computes the window
+    // from it, and «no indefinite from the UI» is a promise, not a hint.
+    if (_typePresets[_type] != null && _preset == null) {
+      setState(() => _error = l10n.sanctionPresetRequired);
+      return;
+    }
     // The second confirm: the decision is recorded and applied at once, so it
     // is asked for explicitly rather than on the first tap.
     if (!_confirming) {
@@ -632,7 +669,7 @@ class _PenaltyDialogState extends State<_PenaltyDialog> {
       return;
     }
     Navigator.of(context)
-        .pop((type: _type, reason: _reason.text.trim(), endsAt: null));
+        .pop((type: _type, reason: _reason.text.trim(), preset: _preset));
   }
 
   @override
@@ -660,11 +697,37 @@ class _PenaltyDialogState extends State<_PenaltyDialog> {
                       ? null
                       : () => setState(() {
                           _type = type;
+                          // Keep a preset only if the new type offers it.
+                          if (_typePresets[type]?.contains(_preset) != true) {
+                            _preset = null;
+                          }
                           _error = null;
                         }),
                 ),
             ],
           ),
+          if (_typePresets[_type] != null) ...<Widget>[
+            SizedBox(height: 12.h),
+            Text(l10n.sanctionPresetLabel, style: KhatwaText.rowSub(t.muted)),
+            SizedBox(height: 6.h),
+            Wrap(
+              spacing: 7.w,
+              runSpacing: 6.h,
+              children: <Widget>[
+                for (final preset in _typePresets[_type]!)
+                  KhatwaChip(
+                    label: _presetLabel(l10n, preset),
+                    selected: _preset == preset,
+                    onTap: _confirming
+                        ? null
+                        : () => setState(() {
+                            _preset = preset;
+                            _error = null;
+                          }),
+                  ),
+              ],
+            ),
+          ],
           SizedBox(height: 12.h),
           TextField(
             controller: _reason,
@@ -836,3 +899,15 @@ String _penaltyLabel(AppLocalizations l10n, String type) => switch (type) {
   'suspend' => l10n.penaltyScopeApp,
   _ => l10n.penaltyWarning,
 };
+
+/// The one line a penalty card says about its own window: a live countdown
+/// measured against the server's clock, «ملغاة» for a lifted row, or nothing
+/// for an indefinite one (a sanction recorded before the presets existed, or
+/// by a client that named no window).
+String? _windowLine(AppLocalizations l10n, AdminPenalty penalty) {
+  if (!penalty.active) return l10n.penaltyStatusLifted;
+  final ends = penalty.endsAt;
+  final now = penalty.serverNow;
+  if (ends == null || now == null) return null;
+  return sanctionCountdown(ends, now, l10n);
+}

@@ -88,6 +88,7 @@ class MemberProfileView {
     required this.sharedGroups,
     this.canViewPenalties = false,
     this.sanctions = const <MemberSanction>[],
+    this.serverNow,
     this.avatarUrl,
     this.role,
     this.streak,
@@ -135,6 +136,9 @@ class MemberProfileView {
 
   /// The sanctions history, newest first — empty unless [canViewPenalties].
   final List<MemberSanction> sanctions;
+
+  /// The server's clock at the read, for the sanctions countdown.
+  final DateTime? serverNow;
 
   /// The last seven days, oldest first.
   final List<MemberWeekDot> week;
@@ -186,6 +190,7 @@ MemberProfileView memberProfileView(MemberProfileSummary summary) {
     canNudge: summary.canNudge,
     canReport: summary.canReport,
     canViewPenalties: summary.canViewPenalties,
+    serverNow: summary.serverNow,
     sanctions: <MemberSanction>[
       for (final p in summary.penalties)
         MemberSanction(

@@ -589,6 +589,9 @@ class GroupRepository {
     if (message.contains('not_admin')) return GroupError.notAdmin;
     if (message.contains('not_member')) return GroupError.notMember;
     if (message.contains('banned')) return GroupError.banned;
+    if (message.contains('account_suspended')) {
+      return GroupError.accountSuspended;
+    }
     if (message.contains('account_blocked')) return GroupError.accountBlocked;
     if (message.contains('too_many_attempts')) {
       return GroupError.tooManyAttempts;
@@ -641,6 +644,9 @@ class GroupRepository {
   /// message, so it gets its own mapping.
   static GroupError _mapJoinError(String code) {
     if (code.contains('too_many_attempts')) return GroupError.tooManyAttempts;
+    if (code.contains('account_suspended')) {
+      return GroupError.accountSuspended;
+    }
     if (code.contains('account_blocked')) return GroupError.accountBlocked;
     if (code.contains('banned')) return GroupError.banned;
     return _mapError(code);

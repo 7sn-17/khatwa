@@ -1,10 +1,10 @@
 # Reports & penalties — design of record (2026-12-15)
 
-Status: **the schema, the RPCs and the UI are built**; the reports/penalties
-screens are reachable from group management and from the app-admin dashboard.
-What remains is the sanction ladder beyond a mute (a policy decision, see
-*Still to decide*), not a build gap. The release is on hold; nothing here is
-shipped.
+Status: **the schema, the RPCs, the UI and the sanction ladder are built**; the
+reports/penalties screens are reachable from group management and from the
+app-admin dashboard, the ladder's presets and its suspension enforcement are
+server-side, and the countdown is measured against the server's own clock. The
+release is on hold; nothing here is shipped.
 
 ## Who may reset points or pages (owner's decision)
 
@@ -88,15 +88,44 @@ the permission matrix, the scoping (a group reset leaves the other group and the
 invitation bonus alone), the recompute guard, idempotency, midnight-safety, the
 pages pointer, the audit trail and the marker table's grants.
 
-## Still to decide
+## The sanction ladder — decided and built (owner, 2026-12-15)
 
-The **sanction ladder beyond a mute** is not defined anywhere in the repo — the
-schema names the types (`warning`, `mute`, `points_deduction`, `pages_reset`,
-`streak_reset`, `group_ban`, `app_ban`, `suspend`) and carries an optional
-`ends_at`, but no durations, no escalation order and no "what a suspension
-stops" rule exist. Inventing one would be inventing moderation policy, so it is
-left as an owner decision (see the task's numbered questions) rather than
-guessed at.
+The ladder is no longer an open question. Each rule below is a decision, and
+each is enforced by `20261215100000_sanction_ladder.sql` and proved by
+`supabase/tests/batch_12_sanction_ladder.sql` (48 checks).
+
+1. **Presets, computed server-side.** The admin chooses a length at decision
+   time: `mute` = 24 hours or 7 days; `group_ban` = 7 days or 30 days;
+   `app_ban` and `suspend` = 7 days or 30 days. `sanction_preset_interval` owns
+   the table, and `admin_penalty_apply` turns the preset into `ends_at` itself.
+   A client-supplied `p_ends_at` is **refused** by name (`preset_required`), so
+   a manipulated client cannot set an arbitrary window. A call that names no
+   preset keeps the old indefinite behaviour, so a shipped client is never
+   broken; an indefinite row is still liftable, and «no indefinite from the UI»
+   holds because the dialog always names one.
+   *(`app_ban` and `suspend` are the two kinds the owner's list did not spell
+   out; they were given `group_ban`'s pair, because a suspension's «remaining
+   time» only means something if it has an end. Flagged for confirmation.)*
+2. **No automatic escalation.** Nothing reads history to decide: every decision
+   is independent, and history informs the admin only.
+3. **A suspension stops every member-facing write, server-side.** Reading — the
+   wird, the mushaf, the group view, the boards — stays open. One BEFORE
+   trigger (`refuse_suspended`) refuses the suspended member's own inserts on
+   the tables the actions land in (finishing, bidding, encouraging, reporting,
+   suggestions, redeeming, creating/joining a group) and an UPDATE guard covers
+   profile edits; the app can also answer `account_suspended` when a bulk RPC
+   would have been reached another way. One stable code, `account_suspended`,
+   and no failed write leaves a partial row, a point or a streak behind.
+4. **Expired sanctions stay recorded.** `active` and the server's own `expired`
+   verdict are truth; there is no job, no cron and no cleanup that erases a
+   record.
+5. **The countdown is the server's.** Every read that shows a sanction carries
+   `server_now` (`member_profile_summary`, `admin_penalty_list`,
+   `my_sanction_state`), and `sanctionCountdown` measures against it — «بقي 3
+   أيام», «بقي 5 ساعات», «بقي أقل من ساعة», never the device clock. The end date
+   is the secondary detail.
+6. **The report category stays a separate, required dropdown** — as built in
+   `20261215090000_reports_penalties_ui.sql`.
 
 ## Built since
 

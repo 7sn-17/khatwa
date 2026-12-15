@@ -1,4 +1,5 @@
 import 'package:khatwa/data/models/admin_report.dart';
+import 'package:khatwa/data/models/my_sanction_state.dart';
 import 'package:khatwa/data/repositories/reports_repository.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -35,3 +36,11 @@ Future<List<AdminPenalty>> adminPenaltyList(Ref ref, PenaltiesKey key) => ref
       userId: key.userId,
       activeOnly: key.activeOnly,
     );
+
+/// The caller's **own** sanction state — one small read, used to explain a
+/// blocked action kindly (title, reason, and a countdown against the server's
+/// clock). Auto-disposed, so opening the screen re-reads the truth rather than
+/// a stale "you are fine".
+@riverpod
+Future<MySanctionState> mySanctionState(Ref ref) =>
+    ref.watch(reportsRepositoryProvider).fetchMySanctionState();
