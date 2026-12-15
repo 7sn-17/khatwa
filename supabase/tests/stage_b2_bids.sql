@@ -57,7 +57,7 @@ begin
 
   insert into public.groups
     (id,name,type,join_policy,invite_code,pages_per_day,admin_id,bidding_on,freeze_on)
-  values (g,'SB bids','private','approval','930001',5,ua,true,true);
+  values (g,'SB bids','private','approval','B001',5,ua,true,true);
   insert into public.group_members (group_id,user_id,role)
   values (g,ua,'admin'),(g,ub,'member');
   insert into public.daily_assignments

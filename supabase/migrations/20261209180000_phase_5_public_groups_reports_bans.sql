@@ -9,6 +9,18 @@
 -- ever changes).
 
 -- ===========================================================================
+-- 0. `max_members` — declared here because this file *reads* it.
+--    `public_groups_list` below returns `is_full` from
+--    `count(members) >= g.max_members`, and a SQL-language function is
+--    validated at creation time, so the column must exist before it is
+--    created when the migrations replay in filename order. The column is also
+--    (re)declared by `20261210240000_stage_d_admin_settings.sql`; `if not
+--    exists` keeps that a no-op and the two in step.
+-- ===========================================================================
+alter table public.groups
+  add column if not exists max_members integer not null default 10;
+
+-- ===========================================================================
 -- 1. Notification kinds for memberships and reports (§12.2, §13)
 -- ===========================================================================
 alter table public.notifications_log

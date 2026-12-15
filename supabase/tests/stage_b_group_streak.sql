@@ -55,8 +55,8 @@ begin
   insert into public.groups
     (id, name, type, invite_code, pages_per_day, admin_id)
   values
-    (gnew, 'SB new', 'private', lpad((random() * 899999 + 100000)::int::text,
-     6, '0'), 1, ua);
+    (gnew, 'SB new', 'private', lpad((random() * 8999 + 1000)::int::text,
+     4, '0'), 1, ua);
 
   insert into public.group_members (group_id, user_id, role)
   values (gnew, ua, 'admin');
@@ -73,8 +73,8 @@ begin
   insert into public.groups
     (id, name, type, invite_code, pages_per_day, admin_id)
   values
-    (gs, 'SB streak', 'private', lpad((random() * 899999 + 100000)::int::text,
-     6, '0'), 1, ua);
+    (gs, 'SB streak', 'private', lpad((random() * 8999 + 1000)::int::text,
+     4, '0'), 1, ua);
 
   insert into public.group_members (group_id, user_id, role)
   values (gs, ua, 'admin'), (gs, ub, 'member');

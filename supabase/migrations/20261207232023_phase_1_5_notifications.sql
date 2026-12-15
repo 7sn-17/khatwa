@@ -903,9 +903,9 @@ revoke all on function public.enqueue_reminder_notifications(date, text) from pu
 revoke all on function public.enqueue_friend_finished(uuid) from public;
 revoke all on function public.enqueue_usage_alert(date, text, integer, numeric, bigint)
   from public;
-revoke all on function public.prune_notifications() from public;
+revoke all on function public.prune_notifications(timestamptz) from public;
 revoke all on function public.poke_notifier() from public;
-revoke all on function public.dispatch_notifications() from public;
+revoke all on function public.dispatch_notifications(timestamptz) from public;
 revoke all on function public.record_daily_usage(date) from public;
 revoke all on function public.check_usage_thresholds(date) from public;
 revoke all on function public.claim_notifier_slot(integer) from public;

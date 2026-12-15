@@ -56,7 +56,7 @@ begin
 
   insert into public.groups
     (id, name, type, join_policy, invite_code, pages_per_day, admin_id)
-  values (g, 'SB log', 'private', 'approval', '920001', 1, ua);
+  values (g, 'SB log', 'private', 'approval', 'E001', 1, ua);
   insert into public.group_members (group_id, user_id, role)
   values (g, ua, 'admin'), (g, ub, 'member');
 

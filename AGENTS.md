@@ -80,6 +80,15 @@ file with a syntax error (a bad `sed` range clipping a class's closing braces)
 reached CI twice. Check the **exit code**, or use `tool/preflight.sh`, which
 does.
 
+**The SQL suites can run here.** Unlike the Flutter checks, the
+`supabase/tests/*.sql` suites have a local, disposable harness:
+`./tool/sql_tests_isolated.sh` builds a throwaway Postgres (unix socket only, no
+credentials, no production) from `supabase/migrations/` plus
+`supabase/tests/harness/supabase_shim.sql`, replays every migration, and runs
+each suite against its own fresh copy. `net.http_post` is a no-op there, so a
+notification poke can never reach FCM. Two suites are known-stale and documented
+in `supabase/tests/harness/README.md`. See also `supabase/README.md`.
+
 ## Environment reality (important)
 This checkout lives on **Termux (Android arm64)** and has **no Flutter SDK and no
 Android SDK** — only Dart 3.14, git, gh and node (Java and the Android SDK
