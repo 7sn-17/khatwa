@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/data/models/suggestion.dart';
+import 'package:khatwa/data/repositories/suggestions_repository.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/suggestions_provider.dart';
 import 'package:khatwa/ui/screens/suggestions/suggestion_copy.dart';
@@ -21,14 +22,23 @@ import 'package:material_ui/material_ui.dart';
 /// without a reload.
 class SendSuggestionSheet extends ConsumerStatefulWidget {
   /// Creates the sheet's state.
-  const SendSuggestionSheet({super.key});
+  const SendSuggestionSheet({super.key, this.repository});
+
+  /// An injected repository, so a widget test can drive the sheet without a
+  /// backend. Production always leaves it null and the provider is used; the
+  /// seam exists because overriding the provider in a test trips
+  /// `riverpod_lint`'s scoped-provider rule, and weakening the test would be
+  /// worse than one optional field.
+  final SuggestionsRepository? repository;
 
   /// Opens the sheet and returns what was created, or null if it was closed.
-  static Future<Suggestion?> show(BuildContext context) =>
-      showKhatwaSheet<Suggestion>(
-        context,
-        builder: (_) => const SendSuggestionSheet(),
-      );
+  static Future<Suggestion?> show(
+    BuildContext context, {
+    SuggestionsRepository? repository,
+  }) => showKhatwaSheet<Suggestion>(
+    context,
+    builder: (_) => SendSuggestionSheet(repository: repository),
+  );
 
   @override
   ConsumerState<SendSuggestionSheet> createState() =>
@@ -69,13 +79,13 @@ class _SendSuggestionSheetState extends ConsumerState<SendSuggestionSheet> {
       _error = null;
     });
     try {
-      final created = await ref
-          .read(suggestionsRepositoryProvider)
-          .create(
-            title: _title.text.trim(),
-            body: _body.text.trim(),
-            category: _category,
-          );
+      final created =
+          await (widget.repository ?? ref.read(suggestionsRepositoryProvider))
+              .create(
+                title: _title.text.trim(),
+                body: _body.text.trim(),
+                category: _category,
+              );
       if (!mounted) return;
       Navigator.of(context).pop(created);
     } on Object catch (error) {

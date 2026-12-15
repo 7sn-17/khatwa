@@ -1,7 +1,3 @@
-// The whole file runs inside one ProviderScope, so the scoped-provider
-// dependency rule has nothing to protect here.
-// ignore_for_file: scoped_providers_should_specify_dependencies
-
 import 'package:cupertino_ui/cupertino_ui.dart'
     show GlobalCupertinoLocalizations;
 import 'package:flutter_localizations/flutter_localizations.dart'
@@ -13,7 +9,6 @@ import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/data/models/suggestion.dart';
 import 'package:khatwa/data/repositories/suggestions_repository.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
-import 'package:khatwa/logic/providers/suggestions_provider.dart';
 import 'package:khatwa/ui/screens/suggestions/send_suggestion_sheet.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -56,7 +51,6 @@ class _Recorder extends SuggestionsRepository {
 
 void main() {
   Widget app(SuggestionsRepository repo) => ProviderScope(
-    overrides: [suggestionsRepositoryProvider.overrideWith((ref) => repo)],
     child: MaterialApp(
       theme: AppTheme.light,
       locale: const Locale('ar'),
@@ -71,7 +65,10 @@ void main() {
         body: Builder(
           builder: (context) => Center(
             child: TextButton(
-              onPressed: () => SendSuggestionSheet.show(context),
+              // The repository is handed to the sheet directly: overriding the
+              // provider would trip `riverpod_lint`'s scoped-provider rule.
+              onPressed: () =>
+                  SendSuggestionSheet.show(context, repository: repo),
               child: const Text('open'),
             ),
           ),
