@@ -864,24 +864,76 @@ class KhatwaTopBar extends StatelessWidget {
       height: 48,
       child: Row(
         children: <Widget>[
-          InkWell(
-            onTap: onAvatarTap,
-            customBorder: const CircleBorder(),
-            // The member's own photo, through the app's disk cache, over the
-            // emerald disc and the initial: the disc is always painted first,
-            // so a photo that is still loading (or missing) never leaves a
-            // hole in the header — and never shows a black square.
-            child: KhatwaAvatar(
-              name: userName,
-              imageUrl: avatarUrl,
-              size: 42,
-              // HTML dark mode: the avatar is the lighter emerald
-              // with a dark-green letter (#07332B on #45B08F);
-              // light mode is solid emerald with a white letter.
-              backgroundColor: isDark
-                  ? KhatwaColors.emeraldDark
-                  : KhatwaColors.emerald,
-              foregroundColor: isDark ? const Color(0xFF07332B) : Colors.white,
+          // The avatar opens Settings, and nothing said so. The badge below
+          // says it without taking the tap: the whole avatar is still the
+          // button, exactly as before.
+          Semantics(
+            button: true,
+            label: l10n.settingsTitle,
+            child: InkWell(
+              onTap: onAvatarTap,
+              customBorder: const CircleBorder(),
+              child: SizedBox(
+                width: 42,
+                height: 42,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: <Widget>[
+                    // The member's own photo, through the app's disk cache,
+                    // over the emerald disc and the initial: the disc is always
+                    // painted first, so a photo that is still loading (or
+                    // missing) never leaves a hole in the header — and never
+                    // shows a black square.
+                    KhatwaAvatar(
+                      name: userName,
+                      imageUrl: avatarUrl,
+                      size: 42,
+                      // HTML dark mode: the avatar is the lighter emerald
+                      // with a dark-green letter (#07332B on #45B08F);
+                      // light mode is solid emerald with a white letter.
+                      backgroundColor: isDark
+                          ? KhatwaColors.emeraldDark
+                          : KhatwaColors.emerald,
+                      foregroundColor: isDark
+                          ? const Color(0xFF07332B)
+                          : Colors.white,
+                    ),
+                    // A gear on the corner, placed like a verified mark:
+                    // `bottom-end`, so the ambient direction mirrors it for
+                    // RTL and it sits away from the name. Its ground is the
+                    // page's own card colour and its glyph the app's primary
+                    // emerald, so it reads over a photo and over the letter
+                    // disc, in light and in dark — no new colour is invented.
+                    PositionedDirectional(
+                      end: -3,
+                      bottom: -3,
+                      child: Container(
+                        width: 17,
+                        height: 17,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: isDark
+                              ? KhatwaColors.darkCard
+                              : KhatwaColors.lightCard,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: isDark
+                                ? KhatwaColors.darkLine
+                                : KhatwaColors.lightLine,
+                          ),
+                        ),
+                        child: Icon(
+                          LucideIcons.settings,
+                          size: 10,
+                          color: isDark
+                              ? KhatwaColors.emeraldDark
+                              : KhatwaColors.emerald,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
           const SizedBox(width: 12),
