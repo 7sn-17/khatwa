@@ -1407,7 +1407,6 @@ class _RankProfileSheetState extends ConsumerState<_RankProfileSheet> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
     final khatmahs =
         ref.watch(completedKhatmahsProvider(widget.userId)).value ??
         widget.firstKhatmahs;
