@@ -193,3 +193,28 @@ the target, the audit trail on apply and lift, the report's settlement recording
 who and how, and that no client role can read `penalties`.
 `20261215060000_nudge_respects_mute.sql` wires the mute into `nudge_member`, so
 the decision actually stops the member acting.
+
+## A report's day is a Damascus day, on a UTC server (owner, 2026-12-16)
+
+`report_member`'s "one report per person per group per day" compared a Damascus
+day against `r.created_at::date`. PostgreSQL derives that cast in the **session's**
+timezone, and production's `TimeZone` is `UTC` — so between 21:00 and 24:00 UTC
+(00:00–03:00 Damascus) the two dates differ, the predicate was false for a report
+that really was filed today, and the same member could report the same person
+twice in one Damascus day.
+
+Found when a CI run happened to fall in that window: `phase_5_public_groups_reports_bans.sql`
+failed on CI while passing locally (this phone's server runs `Asia/Damascus`),
+and the same window explains the earlier `batch_8_member_profile_summary.sql`
+flake. The fix is one predicate:
+`(r.created_at at time zone 'Asia/Damascus')::date = today`
+(`20261216000000_report_member_damascus_day.sql`).
+
+`supabase/tests/batch_16_damascus_day.sql` holds it down in **any** hour: it runs
+with the session timezone set to `UTC` (as production does) and plants the first
+report at **00:30 Damascus today**, which is always 21:30 UTC *yesterday* — so
+only the Damascus cast can match. The suite fails on the old function (it let the
+duplicate through) and passes on the new one. The other day comparisons in the
+schema were swept at the same time: `report_member` was the only one casting a
+timestamp column, because every other day is computed once as
+`(now() at time zone 'Asia/Damascus')::date`.
