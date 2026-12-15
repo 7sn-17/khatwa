@@ -1061,36 +1061,38 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
     // The server says how many nudges this member is still owed today; the
     // session echo only covers the one we just spent. Zero left → «شجّعته».
     final settled = member.nudgesToday >= 1 || _nudgedOut.contains(member.id);
-    showMemberProfileSheet(
-      context,
-      userId: member.id,
-      groupId: widget.group.id,
-      extras: MemberProfileExtras(
-        wirdDone: member.status == MemberStatus.finished,
-        bidPages: member.bidPages,
-        bidFinished: member.bidFinished,
-        pagesToday: _pagesRead(member),
-        finishedAt: member.finishedAt,
-        encourage: !_encourageOn
-            ? EncourageOffer.off
-            : member.status == MemberStatus.finished
-            ? EncourageOffer.finished
-            : settled
-            ? EncourageOffer.settled
-            : EncourageOffer.available,
-        encourageOffDetail: l10n.encourageOffDetail(widget.group.name),
-        onFullStatistics: member.isCurrentUser
-            ? () => unawaited(
-                Navigator.of(context).push(
+    unawaited(
+      showMemberProfileSheet(
+        context,
+        userId: member.id,
+        groupId: widget.group.id,
+        extras: MemberProfileExtras(
+          wirdDone: member.status == MemberStatus.finished,
+          bidPages: member.bidPages,
+          bidFinished: member.bidFinished,
+          pagesToday: _pagesRead(member),
+          finishedAt: member.finishedAt,
+          encourage: !_encourageOn
+              ? EncourageOffer.off
+              : member.status == MemberStatus.finished
+              ? EncourageOffer.finished
+              : settled
+              ? EncourageOffer.settled
+              : EncourageOffer.available,
+          encourageOffDetail: l10n.encourageOffDetail(widget.group.name),
+          // An arrow closure *returns* the push's future, which is what a
+          // `VoidCallback` may do — `unawaited` around it is noise.
+          onFullStatistics: member.isCurrentUser
+              ? () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
                     builder: (_) => const StatisticsScreen(),
                   ),
-                ),
-              )
-            : null,
+                )
+              : null,
+        ),
+        onEncourage: (groupId) => _encourage(member),
+        onReport: (groupId) async => _openReportForm(member),
       ),
-      onEncourage: (groupId) => _encourage(member),
-      onReport: (groupId) async => _openReportForm(member),
     );
   }
 
@@ -1100,11 +1102,13 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
   /// over and the sheet draws none — it only reports the member's numbers, with
   /// the place the row itself carries.
   void _openReadOnlyProfile(UiRankingEntry entry) {
-    showMemberProfileSheet(
-      context,
-      userId: entry.member.id,
-      groupId: widget.group.id,
-      extras: MemberProfileExtras(place: entry.rank),
+    unawaited(
+      showMemberProfileSheet(
+        context,
+        userId: entry.member.id,
+        groupId: widget.group.id,
+        extras: MemberProfileExtras(place: entry.rank),
+      ),
     );
   }
 
