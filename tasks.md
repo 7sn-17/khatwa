@@ -2807,3 +2807,13 @@ Owner's second pass over the invitation work, in the same session.
   Enforcement wired for **mute** in `20261215060000_nudge_respects_mute.sql`
   (`nudge_member` refuses `you_are_muted`); the suite is now **27 checks green
   live**.
+
+- [x] **Member profile summary + shared groups (owner, 2026-12-15).**
+  `20261215070000_member_profile_summary.sql`:
+  `member_profile_summary(p_group_id NULL, p_user_id)` — group-scoped facts
+  (role, personal streak, joined date, the seven-day week) only when the caller
+  is a member of that group; app-wide public-safe totals otherwise; `capabilities`
+  (`is_self`/`can_nudge`/`can_report`); `shared_groups` (≤5 groups both are in,
+  carrying cover/icon/picture/member_count), never about oneself and never a
+  group only one belongs to; **no email, phone, FID, IP or token in the shape**.
+  `supabase/tests/batch_8_member_profile_summary.sql` — **16 checks green live**.

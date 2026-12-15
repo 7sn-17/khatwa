@@ -1466,6 +1466,7 @@ contradicts the list above it), and the client's labels say «آخر ٧ أيام
 | `20261215040000_suggestion_reply_notifies_author.sql` | a reply to a suggestion reaches its author: `suggestion_admin_reply` inbox row + one push on the first reply, none on an edit |
 | `20261215050000_reports_penalties.sql` | «التقارير والعقوبات»: `reports.category`/`resolution`, the `penalties` table (scope, type, params, reason, window, lift), `admin_report_list` / `admin_report_resolve` / `admin_penalty_apply` / `admin_penalty_list` / `admin_penalty_lift`, the `is_muted` question, the `penalty` notice and the new audit actions |
 | `20261215060000_nudge_respects_mute.sql` | a muted member cannot nudge: `nudge_member` asks `is_muted` about the **sender**, refused with `you_are_muted` |
+| `20261215070000_member_profile_summary.sql` | `member_profile_summary(p_group_id, p_user_id)`: one public-safe shape for the member sheet — group-scoped role/streak/joined/week when the caller is in that group, the all-time totals, `capabilities`, and the ≤5 `shared_groups` |
 
 ### Resetting points and pages
 
@@ -1563,3 +1564,29 @@ The first real effect is wired: `20261215060000_nudge_respects_mute.sql` makes
 `you_are_muted` — a mute is no longer a record with no teeth.
 
 Suite: `supabase/tests/batch_8_reports_penalties.sql` (27 checks, green live).
+
+## The member profile summary (`20261215070000`)
+
+One read for the one sheet every screen draws (ranking, roster, admin lists):
+`member_profile_summary(p_group_id default null, p_user_id default null)`.
+Two reaches, mirroring the rest of the batch:
+
+* **a named group must be one the caller is in** — that check is what makes the
+  group-scoped facts (role, personal streak, joined date, the seven-day week)
+  safe to include, and a stranger hits a real wall rather than reading a group
+  they never joined;
+* **no group named** — public-safe: a name, a photo, and the all-time totals.
+
+The shape carries `capabilities` (`is_self`, `can_nudge`, `can_report` — false
+without a group, false about oneself, and off in both directions while either
+member is banned) and `shared_groups`: the ≤ five groups **both** are in, with
+`cover`/`icon_name`/`picture_url`/`member_count` so a tile draws the same face it
+does everywhere else. It is never returned about oneself, and never includes a
+group only one of them belongs to.
+
+**It carries no private key at all** — no email, phone, Firebase installation
+id, IP or token — and the tables behind it have no client grant; the read is
+`SECURITY DEFINER` and the test asserts the absent keys.
+
+Suite: `supabase/tests/batch_8_member_profile_summary.sql` (16 checks, green
+live).
