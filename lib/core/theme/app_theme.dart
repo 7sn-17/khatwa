@@ -40,6 +40,11 @@ class KhatwaColors {
   static const Color freezeDeep = Color(0xFF0369A1);
   static const Color danger = Color(0xFFC4443B);
 
+  /// The soft ground a danger control sits on, and its dark twin: a red that
+  /// reads as a warning without shouting, in both themes.
+  static const Color dangerSoft = Color(0xFFF8E4E1);
+  static const Color dangerSoftDark = Color(0xFF3B2320);
+
   /// The heart that flies out of an encouragement («شجّعه»): a warm rose, a
   /// little brighter than [danger] so it reads as affection rather than an
   /// error, with a lighter twin for dark surfaces.

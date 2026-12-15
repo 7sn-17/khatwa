@@ -24,6 +24,7 @@ import 'package:khatwa/ui/models/ui_models.dart';
 import 'package:khatwa/ui/screens/admin_settings/admin_settings_screen.dart';
 import 'package:khatwa/ui/screens/group_log/group_log_screen.dart';
 import 'package:khatwa/ui/screens/khatmah/certificate_sheet.dart';
+import 'package:khatwa/ui/screens/member/member_profile_screen.dart';
 import 'package:khatwa/ui/screens/statistics/statistics_screen.dart';
 import 'package:khatwa/ui/screens/wird/wird_screen.dart'
     show showKhatwaBidSheet, showKhatwaFreezeSheet;
@@ -34,7 +35,6 @@ import 'package:khatwa/ui/widgets/design/points_message.dart';
 import 'package:khatwa/ui/widgets/design/wird_message.dart';
 import 'package:khatwa/ui/widgets/hero_arc.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
-import 'package:khatwa/ui/widgets/member_profile_sheet.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:khatwa/ui/widgets/report_form_sheet.dart';
 import 'package:khatwa/ui/widgets/wird_actions.dart';
@@ -1062,7 +1062,7 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
     // session echo only covers the one we just spent. Zero left → «شجّعته».
     final settled = member.nudgesToday >= 1 || _nudgedOut.contains(member.id);
     unawaited(
-      showMemberProfileSheet(
+      openMemberProfile(
         context,
         userId: member.id,
         groupId: widget.group.id,
@@ -1103,7 +1103,7 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
   /// the place the row itself carries.
   void _openReadOnlyProfile(UiRankingEntry entry) {
     unawaited(
-      showMemberProfileSheet(
+      openMemberProfile(
         context,
         userId: entry.member.id,
         groupId: widget.group.id,

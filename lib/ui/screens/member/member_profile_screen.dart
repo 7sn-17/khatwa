@@ -58,6 +58,7 @@ class MemberProfileExtras {
     this.encourageOffDetail,
     this.onFullStatistics,
     this.place,
+    this.boardPoints,
   });
 
   /// Whether today's wird is finished. Null = the caller has no day facts.
@@ -85,83 +86,78 @@ class MemberProfileExtras {
   /// Opens the member's own full statistics, when the caller offers it.
   final VoidCallback? onFullStatistics;
 
-  /// The member's place on the board the caller came from, when there is one.
+  /// The board the caller came from, when there is one: the place is the row's
+  /// own number, so the sheet never recomputes it.
   final int? place;
+
+  /// The points that board was ranking by, when they are not the all-time
+  /// total — the periodic board's own number, which the row already carries.
+  final int? boardPoints;
 
   /// Whether the caller handed over today's facts.
   bool get hasDay => wirdDone != null;
 }
 
-/// Opens **the** member sheet — the one a group's roster and its ranking rows
-/// both draw, so the same member cannot wear two different cards in one group.
+/// Opens **the** member profile — a screen, not a sheet.
 ///
-/// The leaderboard's app-wide card is still its own: an app-wide report is a
-/// different reach from a group's (`docs/reports-penalties.md`), and this sheet
-/// offers its actions only inside a group. Wiring that one is its own task.
+/// Every surface that names a member opens this one: a group's roster and its
+/// ranking rows, the group's admin lists, the app-admin dashboard's user and
+/// roster rows, the reports queue, and the leaderboard. One screen means the
+/// same member can never wear two different faces in one app, and it has the
+/// room a sheet never did.
 ///
-/// It reads `member_profile_summary` once, so the sheet never fans out into a
-/// dozen calls and the same member cannot look different on different screens.
 /// [groupId] is the group the caller is looking **from**: naming one adds that
 /// group's own facts (role, streak, join date, the seven-day strip) and is what
-/// the server checks membership against. Ranking passes none, and gets the
-/// public-safe, app-wide profile.
+/// the server checks membership against. The leaderboard passes none and gets
+/// the public-safe, app-wide profile.
 ///
 /// [extras] carries what the caller already knows and the summary does not: the
 /// member's day, which face the encourage control wears, the link to their own
-/// statistics and their place on the board.
+/// statistics, and their place on the board.
 ///
-/// [onEncourage] and [onReport] are supplied by the caller. The **sheet decides
-/// whether to offer them**, from the server's own capabilities; the screen that
-/// owns the day decides what they do, and [onEncourage] answers whether the
-/// nudge was accepted so the heart only flies on a real one.
+/// [onEncourage] and [onReport] are supplied by the caller. The **screen
+/// decides whether to offer them**, from the server's own capabilities; the
+/// surface that owns the day decides what they do, and [onEncourage] answers
+/// whether the nudge was accepted so the heart only flies on a real one.
 ///
-/// **Picking a shared group re-scopes the sheet.** The chips name the groups
-/// the caller and the member both belong to; tapping one closes this sheet and
-/// opens it again for that group, so its own role, streak, week, capabilities
-/// and sanction history are read for that group alone. It is a loop rather than
-/// a push, so the route stack never grows however many groups are picked.
-Future<void> showMemberProfileSheet(
+/// [onReset] is the administrator's decision — «تصفير النقاط والصفحات» as one
+/// action, because in this app the two are one counter. It is drawn only when
+/// the surface hands it over, and the server is what actually refuses it to
+/// anyone else.
+Future<void> openMemberProfile(
   BuildContext context, {
   required String userId,
   String? groupId,
   MemberProfileExtras extras = const MemberProfileExtras(),
   Future<bool> Function(String groupId)? onEncourage,
   Future<void> Function(String groupId)? onReport,
-}) async {
-  var current = groupId;
-  while (true) {
-    final picked = await showKhatwaModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-      ),
-      builder: (sheetContext) => MemberProfileSheet(
-        userId: userId,
-        groupId: current,
-        extras: extras,
-        onEncourage: onEncourage,
-        onReport: onReport,
-        // The sheet closes itself with the chosen group; the loop re-opens it
-        // there, so nothing is stacked on the sheet that closes.
-        onSelectGroup: (id) => Navigator.of(sheetContext).pop(id),
-      ),
-    );
-    if (picked == null || !context.mounted) return;
-    current = picked;
-  }
-}
+  VoidCallback? onReportAnywhere,
+  VoidCallback? onReset,
+}) => Navigator.of(context).push(
+  MaterialPageRoute<void>(
+    builder: (_) => MemberProfileScreen(
+      userId: userId,
+      groupId: groupId,
+      extras: extras,
+      onEncourage: onEncourage,
+      onReport: onReport,
+      onReportAnywhere: onReportAnywhere,
+      onReset: onReset,
+    ),
+  ),
+);
 
-/// The unified member sheet.
-class MemberProfileSheet extends ConsumerWidget {
-  /// Creates the sheet.
-  const MemberProfileSheet({
+/// The member profile, as a screen.
+class MemberProfileScreen extends ConsumerStatefulWidget {
+  /// Creates the screen.
+  const MemberProfileScreen({
     required this.userId,
     this.groupId,
     this.extras = const MemberProfileExtras(),
     this.onEncourage,
     this.onReport,
-    this.onSelectGroup,
+    this.onReportAnywhere,
+    this.onReset,
     super.key,
   });
 
@@ -174,38 +170,67 @@ class MemberProfileSheet extends ConsumerWidget {
   /// What the caller already knows about the member's today.
   final MemberProfileExtras extras;
 
-  /// Encourages the member inside [groupId], when the caller can. Its answer is
+  /// Encourages the member inside a group, when the caller can. Its answer is
   /// whether the server accepted, so the heart flies only on a real one.
   final Future<bool> Function(String groupId)? onEncourage;
 
-  /// Opens the report flow for the member inside [groupId], when the caller
-  /// can.
+  /// Opens the report flow for the member inside a group, when the caller can.
   final Future<void> Function(String groupId)? onReport;
 
-  /// Picks a shared group to re-open the sheet in.
-  final void Function(String groupId)? onSelectGroup;
+  /// Files a report that names no group — the app-wide board's own reach.
+  final VoidCallback? onReportAnywhere;
+
+  /// Zeroes the member's points **and their pages**, when the caller may.
+  final VoidCallback? onReset;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MemberProfileScreen> createState() =>
+      _MemberProfileScreenState();
+}
+
+class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
+  /// The group this screen is currently scoped to. It starts at the caller's
+  /// group and moves when a shared-group chip is tapped — **in place**, so the
+  /// route stack never grows however many groups are picked.
+  late String? _groupId = widget.groupId;
+
+  /// Whether the chips have moved the scope away from the caller's group.
+  ///
+  /// The day facts and the encourage face the caller handed over belong to
+  /// **its** group, so they are dropped the moment the scope moves; the new
+  /// group's own facts are read from the server, and the controls stay because
+  /// the server is what decides whether a nudge is allowed.
+  bool get _reScoped => _groupId != widget.groupId;
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final profile = ref.watch(
-      memberProfileProvider((userId: userId, groupId: groupId)),
-    );
-    return SafeArea(
-      child: KhatwaLoadGate(
+    final key = (userId: widget.userId, groupId: _groupId);
+    final profile = ref.watch(memberProfileProvider(key));
+    final extras = _reScoped ? const MemberProfileExtras() : widget.extras;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(l10n.profileTitle),
+        centerTitle: false,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        foregroundColor: Theme.of(context).colorScheme.onSurface,
+      ),
+      body: KhatwaLoadGate(
         value: profile,
-        skeleton: const _SheetSkeleton(),
+        skeleton: const _ProfileSkeleton(),
         errorTitle: l10n.profileLoadingFailed,
-        onRetry: () => ref.invalidate(
-          memberProfileProvider((userId: userId, groupId: groupId)),
-        ),
+        onRetry: () => ref.invalidate(memberProfileProvider(key)),
         builder: (context, summary) => _Content(
           view: memberProfileView(summary),
-          groupId: groupId,
+          groupId: _groupId,
           extras: extras,
-          onEncourage: onEncourage,
-          onReport: onReport,
-          onSelectGroup: onSelectGroup,
+          onEncourage: widget.onEncourage,
+          onReport: widget.onReport,
+          onReportAnywhere: widget.onReportAnywhere,
+          onReset: widget.onReset,
+          onSelectGroup: (id) => setState(() => _groupId = id),
         ),
       ),
     );
@@ -219,6 +244,8 @@ class _Content extends StatelessWidget {
     required this.extras,
     this.onEncourage,
     this.onReport,
+    this.onReportAnywhere,
+    this.onReset,
     this.onSelectGroup,
   });
 
@@ -227,6 +254,12 @@ class _Content extends StatelessWidget {
   final MemberProfileExtras extras;
   final Future<bool> Function(String groupId)? onEncourage;
   final Future<void> Function(String groupId)? onReport;
+
+  /// Files a report that names no group — the app-wide board's own reach.
+  final VoidCallback? onReportAnywhere;
+
+  /// Zeroes the member's points and pages, when the caller may.
+  final VoidCallback? onReset;
   final void Function(String groupId)? onSelectGroup;
 
   @override
@@ -238,13 +271,11 @@ class _Content extends StatelessWidget {
     final report = shared == null ? null : onReport;
 
     return SingleChildScrollView(
-      padding: EdgeInsetsDirectional.fromSTEB(20.w, 12.h, 20.w, 22.h),
+      padding: EdgeInsetsDirectional.fromSTEB(20.w, 6.h, 20.w, 22.h),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          const _GrabHandle(),
-          SizedBox(height: 12.h),
           _Head(view: view, l10n: l10n, t: t),
           SizedBox(height: 14.h),
           _HeadlineStats(view: view, l10n: l10n, t: t),
@@ -252,12 +283,21 @@ class _Content extends StatelessWidget {
           RowsCard(
             children: <Widget>[
               // The board the caller came from, when there is one: the place is
-              // the row's own number, so the sheet never recomputes it.
+              // the row's own number, so the screen never recomputes it. The
+              // periodic board ranks by a period's points, so when the caller
+              // knows that number it is shown too — otherwise the headline's
+              // all-time total would answer a different question.
               if (extras.place != null)
                 SettingRow(
                   icon: Lu.trophy,
                   title: l10n.ranking,
                   value: '${extras.place}',
+                ),
+              if (extras.boardPoints != null)
+                SettingRow(
+                  icon: Lu.star,
+                  title: l10n.boardPointsLabel,
+                  value: '${extras.boardPoints}',
                 ),
               SettingRow(
                 icon: Lu.flame,
@@ -336,8 +376,23 @@ class _Content extends StatelessWidget {
           if (view.showsSharedGroups) ...<Widget>[
             SizedBox(height: 14.h),
             _Label(text: l10n.profileSharedGroupsLabel, t: t),
+            // The hint is what makes the list an action rather than a badge
+            // row: tapping a group opens **this member inside that group** —
+            // its own role, streak, week and history are read for it.
+            if (onSelectGroup != null) ...<Widget>[
+              SizedBox(height: 4.h),
+              _Label(text: l10n.sharedGroupsHint, t: t),
+            ],
             SizedBox(height: 8.h),
-            _SharedGroups(groups: view.sharedGroups, onSelect: onSelectGroup),
+            _SharedGroups(
+              groups: view.sharedGroups,
+              l10n: l10n,
+              t: t,
+              // The scope this screen is already showing is not offered again:
+              // tapping it would only re-read what is on screen.
+              currentGroupId: groupId,
+              onSelect: onSelectGroup,
+            ),
           ],
           if (extras.onFullStatistics != null) ...<Widget>[
             SizedBox(height: 16.h),
@@ -355,12 +410,55 @@ class _Content extends StatelessWidget {
           ],
           if (report != null && view.canReport) ...<Widget>[
             SizedBox(height: 9.h),
+            // A report is a red decision, not a quiet one: the soft emerald
+            // read as another ordinary action (owner, 2026-12-15).
             KhatwaButton(
               label: l10n.report,
               icon: Lu.flag,
               kind: KhatwaButtonKind.soft,
+              foreground: t.danger,
+              background: Theme.of(context).brightness == Brightness.dark
+                  ? KhatwaColors.dangerSoftDark
+                  : KhatwaColors.dangerSoft,
               expand: true,
               onPressed: () => unawaited(report(shared!)),
+            ),
+          ],
+          // The app-wide board: no group to report inside, so the caller's own
+          // reach decides. The server refuses anyone it should.
+          if (onReportAnywhere != null && !view.isSelf) ...<Widget>[
+            SizedBox(height: 9.h),
+            KhatwaButton(
+              label: l10n.reportMemberAction,
+              icon: Lu.flag,
+              kind: KhatwaButtonKind.soft,
+              foreground: t.danger,
+              background: Theme.of(context).brightness == Brightness.dark
+                  ? KhatwaColors.dangerSoftDark
+                  : KhatwaColors.dangerSoft,
+              expand: true,
+              onPressed: onReportAnywhere,
+            ),
+          ],
+          // The administrator's own decision, drawn only when the surface
+          // handed it over. Resetting the points resets the member's pages
+          // with them — the two are one counter in this app — so it is one
+          // action, not two that could drift apart. The server is what refuses
+          // it to anyone who may not do it.
+          if (onReset != null) ...<Widget>[
+            SizedBox(height: 18.h),
+            _Label(text: l10n.memberAdminActions, t: t),
+            SizedBox(height: 8.h),
+            RowsCard(
+              children: <Widget>[
+                SettingRow(
+                  icon: Lu.history,
+                  title: l10n.memberResetPointsAndPages,
+                  danger: true,
+                  showChevron: true,
+                  onTap: onReset,
+                ),
+              ],
             ),
           ],
         ],
@@ -617,56 +715,82 @@ class _Week extends StatelessWidget {
   }
 }
 
-/// The groups the two share. The tile is the app's own group tile, so a group
-/// wears the face it wears everywhere else.
+/// The groups the two share, one row each.
+///
+/// A row, not a small chip: the tile is the app's own group tile — so a group
+/// wears the face it wears everywhere else — beside its name, its size and the
+/// chevron that says it can be opened. Tapping it re-scopes this screen to that
+/// group in place, which is the whole point of naming them.
 class _SharedGroups extends StatelessWidget {
-  const _SharedGroups({required this.groups, this.onSelect});
+  const _SharedGroups({
+    required this.groups,
+    required this.l10n,
+    required this.t,
+    this.currentGroupId,
+    this.onSelect,
+  });
 
   final List<MemberSharedGroup> groups;
+  final AppLocalizations l10n;
+  final KhatwaTokens t;
+
+  /// The group already on screen: it stays, but it is not an action.
+  final String? currentGroupId;
   final void Function(String groupId)? onSelect;
 
   @override
   Widget build(BuildContext context) {
-    final t = KhatwaTokens.of(context);
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: <Widget>[
-          for (final group in groups) ...<Widget>[
-            if (group != groups.first) SizedBox(width: 8.w),
-            InkWell(
-              onTap: onSelect == null ? null : () => onSelect!(group.id),
-              borderRadius: BorderRadius.circular(14),
-              child: Padding(
-                padding: EdgeInsets.all(2.w),
-                child: Row(
-                  children: <Widget>[
-                    KhatwaGroupAvatar(
-                      colors: GroupLook.colorsFor(group.cover, group.id),
-                      icon: GroupLook.iconFor(
-                        GroupLook.iconNameFor(group.iconName, group.id),
-                      ),
-                      pictureUrl: group.pictureUrl,
-                      size: 30,
-                      radius: 10,
+    return RowsCard(
+      children: <Widget>[
+        for (final group in groups)
+          InkWell(
+            onTap: (onSelect == null || group.id == currentGroupId)
+                ? null
+                : () => onSelect!(group.id),
+            child: Padding(
+              padding: EdgeInsetsDirectional.fromSTEB(14.w, 11.h, 12.w, 11.h),
+              child: Row(
+                children: <Widget>[
+                  KhatwaGroupAvatar(
+                    colors: GroupLook.colorsFor(group.cover, group.id),
+                    icon: GroupLook.iconFor(
+                      GroupLook.iconNameFor(group.iconName, group.id),
                     ),
-                    SizedBox(width: 6.w),
-                    ConstrainedBox(
-                      constraints: BoxConstraints(maxWidth: 120.w),
-                      child: Text(
-                        group.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: KhatwaText.rowTitle(t.ink),
-                      ),
+                    pictureUrl: group.pictureUrl,
+                    size: 44,
+                    radius: 14,
+                  ),
+                  SizedBox(width: 12.w),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          group.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: KhatwaText.rowTitle(t.ink),
+                        ),
+                        SizedBox(height: 2.h),
+                        Text(
+                          l10n.membersCount(group.memberCount),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: KhatwaText.rowSub(t.muted),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                  if (onSelect != null && group.id != currentGroupId)
+                    Padding(
+                      padding: EdgeInsetsDirectional.only(start: 8.w),
+                      child: Icon(Lu.chevronLeft, size: 18, color: t.muted),
+                    ),
+                ],
               ),
             ),
-          ],
-        ],
-      ),
+          ),
+      ],
     );
   }
 }
@@ -682,39 +806,19 @@ class _Label extends StatelessWidget {
       Text(text, style: KhatwaText.meta(t.muted));
 }
 
-class _GrabHandle extends StatelessWidget {
-  const _GrabHandle();
-
-  @override
-  Widget build(BuildContext context) {
-    final t = KhatwaTokens.of(context);
-    return Center(
-      child: Container(
-        width: 44.w,
-        height: 5.h,
-        decoration: BoxDecoration(
-          color: t.line,
-          borderRadius: BorderRadius.circular(999),
-        ),
-      ),
-    );
-  }
-}
-
-/// What the sheet shows while the one read is in flight — the shapes it will
-/// replace, at roughly the same size, so nothing jumps.
-class _SheetSkeleton extends StatelessWidget {
-  const _SheetSkeleton();
+/// What the screen shows while the one read is in flight — the same shapes it
+/// will replace, in the same order and at the same size, so nothing jumps when
+/// the answer lands.
+class _ProfileSkeleton extends StatelessWidget {
+  const _ProfileSkeleton();
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsetsDirectional.fromSTEB(20.w, 12.h, 20.w, 22.h),
+      padding: EdgeInsetsDirectional.fromSTEB(20.w, 6.h, 20.w, 22.h),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          const _GrabHandle(),
-          SizedBox(height: 12.h),
           const KhatwaSkeleton.circle(size: 96),
           SizedBox(height: 12.h),
           const KhatwaSkeleton.line(width: 160, height: 18),

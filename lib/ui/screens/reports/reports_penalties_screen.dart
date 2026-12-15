@@ -7,12 +7,14 @@ import 'package:khatwa/core/time/countdown_label.dart';
 import 'package:khatwa/data/models/admin_report.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/reports_provider.dart';
+import 'package:khatwa/ui/screens/member/member_profile_screen.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_load_gate.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_skeleton.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
 import 'package:khatwa/ui/widgets/design/lu_icons.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
+import 'package:khatwa/ui/widgets/member_reset_sheet.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -236,6 +238,59 @@ class _ReportsList extends ConsumerWidget {
 }
 
 /// One report, with the decisions it allows.
+/// Opens the member a report or a penalty is about, on the app's one profile
+/// screen — so the admin acts on the person, not on a row of text.
+///
+/// The reset offered there is the supervision surface's own reach: the app-wide
+/// queue (no group) may reset everywhere, a group's queue only inside it.
+Future<void> _openReportedMember(
+  BuildContext context,
+  WidgetRef ref, {
+  required String userId,
+  required String name,
+  String? groupId,
+}) => openMemberProfile(
+  context,
+  userId: userId,
+  groupId: groupId,
+  onReset: () => unawaited(
+    resetMember(
+      context,
+      memberName: name,
+      allowGlobal: groupId == null,
+      groupId: groupId,
+      write: ({required groupId, required scope, required reason}) async {
+        final repo = ref.read(reportsRepositoryProvider);
+        await repo.resetMemberPoints(
+          groupId: groupId,
+          userId: userId,
+          scope: scope,
+          reason: reason,
+        );
+        await repo.resetMemberPages(
+          groupId: groupId,
+          userId: userId,
+          scope: scope,
+          reason: reason,
+        );
+      },
+      onDone: () {
+        ref
+          ..invalidate(
+            adminReportListProvider((groupId: groupId, status: null)),
+          )
+          ..invalidate(
+            adminPenaltyListProvider((
+              groupId: groupId,
+              userId: null,
+              activeOnly: true,
+            )),
+          );
+      },
+    ),
+  ),
+);
+
 class _ReportCard extends ConsumerStatefulWidget {
   const _ReportCard({
     required this.report,
@@ -348,49 +403,92 @@ class _ReportCardState extends ConsumerState<_ReportCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Row(
-            children: <Widget>[
-              KhatwaAvatar(
-                name: report.reportedName,
-                backgroundColor: t.pri,
-                imageUrl: report.reportedAvatar,
-                size: 40,
-              ),
-              SizedBox(width: 10.w),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      l10n.reportAboutMember(report.reportedName),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: KhatwaText.rowTitle(t.ink),
-                    ),
-                    SizedBox(height: 2.h),
-                    Text(
-                      '${l10n.reportsReporterLabel}: ${report.reporterName}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: KhatwaText.meta(t.muted),
-                    ),
-                  ],
+          // The member's own row is the door to their profile: the report says
+          // what happened, the profile says who it happened to.
+          InkWell(
+            onTap: report.reportedId == null
+                ? null
+                : () => _openReportedMember(
+                    context,
+                    ref,
+                    userId: report.reportedId!,
+                    name: report.reportedName,
+                    groupId: widget.groupId,
+                  ),
+            borderRadius: BorderRadius.circular(12),
+            child: Row(
+              children: <Widget>[
+                KhatwaAvatar(
+                  name: report.reportedName,
+                  backgroundColor: t.pri,
+                  imageUrl: report.reportedAvatar,
+                  size: 40,
                 ),
-              ),
-              ValuePill(_categoryLabel(l10n, report.category)),
-            ],
+                SizedBox(width: 10.w),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        l10n.reportAboutMember(report.reportedName),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: KhatwaText.rowTitle(t.ink),
+                      ),
+                      SizedBox(height: 2.h),
+                      Text(
+                        '${l10n.reportsReporterLabel}: ${report.reporterName}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: KhatwaText.meta(t.muted),
+                      ),
+                    ],
+                  ),
+                ),
+                if (report.reportedId != null)
+                  Padding(
+                    padding: EdgeInsetsDirectional.only(end: 6.w),
+                    child: Icon(Lu.chevronLeft, size: 16, color: t.muted),
+                  ),
+                ValuePill(_categoryLabel(l10n, report.category)),
+              ],
+            ),
           ),
           SizedBox(height: 10.h),
-          Text(report.reason, style: KhatwaText.body(t.ink)),
-          if (report.details != null && report.details!.isNotEmpty) ...<Widget>[
-            SizedBox(height: 4.h),
-            Text(report.details!, style: KhatwaText.rowSub(t.muted)),
-          ],
+          // The reporter's own words sit on their own ground, so a card reads
+          // as a quote and then as a decision.
+          Container(
+            padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
+            decoration: BoxDecoration(
+              color: t.soft,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Text(report.reason, style: KhatwaText.body(t.ink)),
+                if (report.details != null &&
+                    report.details!.isNotEmpty) ...<Widget>[
+                  SizedBox(height: 4.h),
+                  Text(report.details!, style: KhatwaText.rowSub(t.muted)),
+                ],
+              ],
+            ),
+          ),
           if (!report.isOpen) ...<Widget>[
-            SizedBox(height: 8.h),
-            Text(
-              report.resolution ?? _statusLabel(l10n, report.status),
-              style: KhatwaText.meta(t.muted),
+            SizedBox(height: 10.h),
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    report.resolution ?? _statusLabel(l10n, report.status),
+                    maxLines: 2,
+                    style: KhatwaText.meta(t.muted),
+                  ),
+                ),
+                SizedBox(width: 8.w),
+                _StatusPill(status: report.status),
+              ],
             ),
           ] else ...<Widget>[
             SizedBox(height: 12.h),
@@ -399,6 +497,7 @@ class _ReportCardState extends ConsumerState<_ReportCard> {
                 Expanded(
                   child: KhatwaButton(
                     label: l10n.reportMarkReviewed,
+                    icon: Lu.check,
                     kind: KhatwaButtonKind.soft,
                     height: 44,
                     busy: _busy,
@@ -409,6 +508,7 @@ class _ReportCardState extends ConsumerState<_ReportCard> {
                 Expanded(
                   child: KhatwaButton(
                     label: l10n.reportApplyPenalty,
+                    icon: Lu.gavel,
                     kind: KhatwaButtonKind.gold,
                     height: 44,
                     busy: _busy,
@@ -420,12 +520,40 @@ class _ReportCardState extends ConsumerState<_ReportCard> {
             SizedBox(height: 8.h),
             KhatwaButton(
               label: l10n.reportDismiss,
+              icon: Lu.x,
               kind: KhatwaButtonKind.ghost,
               height: 44,
               onPressed: _busy ? null : () => _settle('dismissed'),
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// The report's own state, as a pill: an open report reads as a question, a
+/// settled one as an answer.
+class _StatusPill extends StatelessWidget {
+  const _StatusPill({required this.status});
+
+  final String status;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final t = KhatwaTokens.of(context);
+    final done = status == 'actioned';
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 4.h),
+      decoration: BoxDecoration(
+        color: done ? t.soft : t.card,
+        border: Border.all(color: done ? t.pri : t.line),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        _statusLabel(l10n, status),
+        style: KhatwaText.rowValue(done ? t.pri : t.muted),
       ),
     );
   }

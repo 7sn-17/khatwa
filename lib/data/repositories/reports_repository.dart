@@ -150,6 +150,38 @@ class ReportsRepository {
     ),
   );
 
+  /// Zeroes a member's points, inside one group or across the app.
+  ///
+  /// The scope and the reason are the caller's; the server computes the cutoff
+  /// and writes the marker the recompute paths respect, so a reset can never be
+  /// resurrected by the next points pass. An app admin may pass
+  /// `scope: 'global'`; a group admin's reach ends inside their own group, and
+  /// the server refuses the rest.
+  Future<void> resetMemberPoints({
+    required String userId,
+    required String scope,
+    required String reason,
+    String? groupId,
+  }) => _rpc('admin_reset_user_points', <String, Object?>{
+    'p_group': groupId,
+    'p_user': userId,
+    'p_scope': scope,
+    'p_reason': reason,
+  });
+
+  /// Moves a member's reading position back to the start of the scope.
+  Future<void> resetMemberPages({
+    required String userId,
+    required String scope,
+    required String reason,
+    String? groupId,
+  }) => _rpc('admin_reset_user_pages', <String, Object?>{
+    'p_group': groupId,
+    'p_user': userId,
+    'p_scope': scope,
+    'p_reason': reason,
+  });
+
   Future<Object?> _rpc(String function, Map<String, Object?> params) =>
       SupabaseService.client.rpc(function, params: params);
 

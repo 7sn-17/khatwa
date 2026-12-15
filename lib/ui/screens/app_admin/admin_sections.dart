@@ -2,22 +2,23 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:intl/intl.dart';
 import 'package:khatwa/core/errors/group_exception.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
-import 'package:khatwa/core/time/damascus_time.dart';
 import 'package:khatwa/data/models/admin_dashboard.dart';
 import 'package:khatwa/data/models/admin_limit_request.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/app_admin_provider.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
+import 'package:khatwa/logic/providers/reports_provider.dart';
 import 'package:khatwa/ui/models/group_look.dart';
 import 'package:khatwa/ui/screens/app_admin/admin_widgets.dart';
+import 'package:khatwa/ui/screens/member/member_profile_screen.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_group_avatar.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
+import 'package:khatwa/ui/widgets/member_reset_sheet.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -884,7 +885,17 @@ class AdminGroupViewScreen extends ConsumerWidget {
             ),
             data: (rows) => Column(
               children: <Widget>[
-                for (final member in rows) _RosterRow(member: member),
+                for (final member in rows)
+                  _RosterRow(
+                    member: member,
+                    onTap: () => _openAdminMemberProfile(
+                      context,
+                      ref,
+                      userId: member.userId,
+                      name: member.displayName,
+                      groupId: row.id,
+                    ),
+                  ),
               ],
             ),
           ),
@@ -895,9 +906,12 @@ class AdminGroupViewScreen extends ConsumerWidget {
 }
 
 class _RosterRow extends StatelessWidget {
-  const _RosterRow({required this.member});
+  const _RosterRow({required this.member, this.onTap});
 
   final AdminGroupMemberRow member;
+
+  /// Opens this member's profile. Null draws the row as plain information.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -908,60 +922,130 @@ class _RosterRow extends StatelessWidget {
       'admin' => l10n.adminDashRoleAdmin,
       _ => l10n.adminDashRoleMember,
     };
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 7),
-      child: Row(
-        children: <Widget>[
-          Icon(
-            member.role == 'member'
-                ? LucideIcons.users
-                : LucideIcons.shieldCheck,
-            size: 17,
-            color: member.role == 'member' ? t.muted : t.gold,
-          ),
-          const SizedBox(width: 9),
-          Expanded(
-            child: Text(
-              member.displayName,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontSize: 13,
-                color: t.ink,
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 7),
+        child: Row(
+          children: <Widget>[
+            Icon(
+              member.role == 'member'
+                  ? LucideIcons.users
+                  : LucideIcons.shieldCheck,
+              size: 17,
+              color: member.role == 'member' ? t.muted : t.gold,
+            ),
+            const SizedBox(width: 9),
+            Expanded(
+              child: Text(
+                member.displayName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: AppTheme.fontFamily,
+                  fontSize: 13,
+                  color: t.ink,
+                ),
               ),
             ),
-          ),
-          if (member.isBanned) ...<Widget>[
+            if (member.isBanned) ...<Widget>[
+              AdminBadge(
+                label: l10n.adminDashBannedBadge,
+                tone: AdminBadgeTone.danger,
+              ),
+              const SizedBox(width: 6),
+            ],
             AdminBadge(
-              label: l10n.adminDashBannedBadge,
-              tone: AdminBadgeTone.danger,
+              label: role,
+              tone: member.role == 'member'
+                  ? AdminBadgeTone.neutral
+                  : AdminBadgeTone.gold,
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: 8),
+            Text(
+              '${member.personalStreak}',
+              style: TextStyle(
+                fontFamily: AppTheme.fontFamily,
+                fontSize: 12,
+                color: t.muted,
+                fontFeatures: kAdminTabular,
+              ),
+            ),
+            const SizedBox(width: 3),
+            Icon(LucideIcons.flame, size: 13, color: t.muted),
           ],
-          AdminBadge(
-            label: role,
-            tone: member.role == 'member'
-                ? AdminBadgeTone.neutral
-                : AdminBadgeTone.gold,
-          ),
-          const SizedBox(width: 8),
-          Text(
-            '${member.personalStreak}',
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontSize: 12,
-              color: t.muted,
-              fontFeatures: kAdminTabular,
-            ),
-          ),
-          const SizedBox(width: 3),
-          Icon(LucideIcons.flame, size: 13, color: t.muted),
-        ],
+        ),
       ),
     );
   }
 }
+
+/// The reset, over the one form, for one member.
+///
+/// The app admin's reach is the whole app, so both scopes are offered; the
+/// server is what refuses anyone else. Points and pages go together — one
+/// counter, one action — so the write does both before it reports success.
+/// After an accepted write the caches that could still show the old numbers are
+/// re-read.
+void _runMemberReset(
+  BuildContext context,
+  WidgetRef ref, {
+  required String userId,
+  required String name,
+  String? groupId,
+}) {
+  unawaited(
+    resetMember(
+      context,
+      memberName: name,
+      allowGlobal: true,
+      groupId: groupId,
+      write: ({required groupId, required scope, required reason}) async {
+        final repo = ref.read(reportsRepositoryProvider);
+        await repo.resetMemberPoints(
+          groupId: groupId,
+          userId: userId,
+          scope: scope,
+          reason: reason,
+        );
+        await repo.resetMemberPages(
+          groupId: groupId,
+          userId: userId,
+          scope: scope,
+          reason: reason,
+        );
+      },
+      onDone: () {
+        ref
+          ..invalidate(appAdminUsersProvider)
+          ..invalidate(appAdminStatsProvider);
+        if (groupId != null) {
+          ref.invalidate(appAdminGroupMembersProvider(groupId));
+        }
+      },
+    ),
+  );
+}
+
+/// Opens a member's profile from an app-admin list, with the reset on it.
+Future<void> _openAdminMemberProfile(
+  BuildContext context,
+  WidgetRef ref, {
+  required String userId,
+  required String name,
+  String? groupId,
+}) => openMemberProfile(
+  context,
+  userId: userId,
+  groupId: groupId,
+  onReset: () => _runMemberReset(
+    context,
+    ref,
+    userId: userId,
+    name: name,
+    groupId: groupId,
+  ),
+);
 
 /// «المستخدمون» — search, list/grid, and the ban action on each card.
 class AdminUsersSection extends ConsumerStatefulWidget {
@@ -1047,13 +1131,28 @@ class _AdminUsersSectionState extends ConsumerState<AdminUsersSection> {
     );
   }
 
-  /// Opens the read-only profile sheet: the card's own facts, nothing invented
-  /// and nothing fetched again.
-  Future<void> _viewProfile(AdminUserRow user) => showAdminSheet<void>(
-    context,
-    title: AppLocalizations.of(context).adminDashProfileTitle(user.displayName),
-    child: _UserProfileSheet(user: user),
-  );
+  /// Opens this member's profile — the app's one profile screen — with the two
+  /// app-admin decisions on it.
+  ///
+  /// The card's own facts stay on the card; the screen reads the member's real
+  /// numbers (`member_profile_summary`) and carries the reset actions, so an
+  /// admin acts on the member they are looking at instead of somewhere else.
+  /// Resetting your own account is not offered: it is not a management action.
+  Future<void> _viewProfile(AdminUserRow user, {required bool isMe}) =>
+      openMemberProfile(
+        context,
+        userId: user.id,
+        // Resetting your own account is not offered: it is not a management
+        // action.
+        onReset: isMe
+            ? null
+            : () => _runMemberReset(
+                context,
+                ref,
+                userId: user.id,
+                name: user.displayName,
+              ),
+      );
 
   /// Warns this user with a text the app admin writes.
   ///
@@ -1197,7 +1296,8 @@ class _AdminUsersSectionState extends ConsumerState<AdminUsersSection> {
                       busy: _busyId == user.id,
                       onToggleBan: () => _toggleBan(user),
                       onDelete: () => _deleteAccount(user),
-                      onViewProfile: () => _viewProfile(user),
+                      onViewProfile: () =>
+                          _viewProfile(user, isMe: user.id == myId),
                       onWarn: user.id == myId || user.isAppAdmin
                           ? null
                           : () => _warn(user),
@@ -1234,7 +1334,8 @@ class _AdminUsersSectionState extends ConsumerState<AdminUsersSection> {
                     compact: true,
                     onToggleBan: () => _toggleBan(user),
                     onDelete: () => _deleteAccount(user),
-                    onViewProfile: () => _viewProfile(user),
+                    onViewProfile: () =>
+                        _viewProfile(user, isMe: user.id == myId),
                     onWarn: user.id == myId || user.isAppAdmin
                         ? null
                         : () => _warn(user),
@@ -2387,92 +2488,6 @@ class _PushPreview extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-/// «عرض الملف» — a read-only look at one user, built from the row the dashboard
-/// already has. Nothing is fetched and nothing is invented: the card's own
-/// facts are the profile.
-class _UserProfileSheet extends StatelessWidget {
-  const _UserProfileSheet({required this.user});
-
-  final AdminUserRow user;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final t = KhatwaTokens.of(context);
-    // The join date is a Damascus fact, like every other date in the app.
-    final joined = DateFormat.yMMMMd('ar')
-        .format(DamascusTime.wall(user.createdAt));
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        Center(
-          child: KhatwaAvatar(
-            name: user.displayName,
-            backgroundColor: t.soft,
-            foregroundColor: t.pri,
-            imageUrl: user.avatarUrl,
-            size: 78,
-          ),
-        ),
-        const SizedBox(height: 12),
-        Text(
-          user.displayName,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontFamily: AppTheme.fontFamily,
-            fontSize: 17,
-            fontWeight: FontWeight.w700,
-            color: t.ink,
-          ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          user.email != null && user.email!.isNotEmpty
-              ? user.email!
-              : l10n.adminDashProfileNoEmail,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontFamily: AppTheme.fontFamily,
-            fontSize: 12.5,
-            color: t.muted,
-          ),
-        ),
-        if (user.isAppAdmin || user.isBanned) ...<Widget>[
-          const SizedBox(height: 10),
-          Wrap(
-            alignment: WrapAlignment.center,
-            spacing: 6,
-            runSpacing: 6,
-            children: <Widget>[
-              if (user.isAppAdmin)
-                AdminBadge(
-                  label: l10n.adminDashAppAdminBadge,
-                  tone: AdminBadgeTone.gold,
-                ),
-              if (user.isBanned)
-                AdminBadge(
-                  label: l10n.adminDashBannedBadge,
-                  tone: AdminBadgeTone.danger,
-                ),
-            ],
-          ),
-        ],
-        const SizedBox(height: 14),
-        AdminFactRow(
-          label: l10n.adminDashProfileGroups,
-          value: '${user.groupsCount}',
-        ),
-        AdminFactRow(
-          label: l10n.adminDashProfilePages,
-          value: '${user.pagesRead}',
-        ),
-        AdminFactRow(label: l10n.adminDashProfileJoined, value: joined),
-      ],
     );
   }
 }

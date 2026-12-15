@@ -13,6 +13,7 @@ import 'package:khatwa/logic/providers/reports_provider.dart';
 import 'package:khatwa/logic/providers/selected_group_provider.dart';
 import 'package:khatwa/ui/models/ui_mappers.dart';
 import 'package:khatwa/ui/models/ui_models.dart';
+import 'package:khatwa/ui/screens/member/member_profile_screen.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_load_gate.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_skeleton.dart';
@@ -396,8 +397,11 @@ class _RankingScreenState extends ConsumerState<RankingScreen> {
       ..invalidate(groupDayProvider(groupId));
   }
 
-  /// Opens a row's read-only profile. [groupId] is what decides whether the
-  /// nudge is even offered.
+  /// Opens a row's member profile — the app's one profile screen.
+  ///
+  /// [groupId] is what decides the nudge: inside a group the caller belongs to
+  /// it is offered (the server still owns every rule), and on the app-wide
+  /// board it is not offered at all.
   void _openProfile({
     required String userId,
     required String name,
@@ -406,15 +410,94 @@ class _RankingScreenState extends ConsumerState<RankingScreen> {
     required int khatmahs,
     String? avatarUrl,
     String? groupId,
-  }) => _openRankProfile(
+  }) {
+    final isMe = ref.read(accountUserProvider)?.id == userId;
+    unawaited(
+      openMemberProfile(
+        context,
+        userId: userId,
+        groupId: groupId,
+        // The board's own two numbers travel with the row: the place it already
+        // gave, and the points it ranked by, which on the periodic board are
+        // the period's — not the all-time total the headline shows.
+        extras: MemberProfileExtras(place: place, boardPoints: points),
+        onEncourage: groupId == null ? null : (_) => _nudge(userId, groupId),
+        onReportAnywhere: (!isMe && groupId == null)
+            ? () => _reportAnywhere(
+                userId: userId,
+                name: name,
+                avatarUrl: avatarUrl,
+              )
+            : null,
+      ),
+    );
+  }
+
+  /// Nudges this member in [groupId] and answers whether the server took it.
+  ///
+  /// The heart is the member profile's own: it flies once the answer is yes,
+  /// and a refusal is said in one clean sentence here.
+  Future<bool> _nudge(String userId, String groupId) async {
+    try {
+      await ref.read(groupDayProvider(groupId).notifier).nudge(userId);
+      return true;
+    } on Object {
+      if (!mounted) return false;
+      KhatwaToast.show(
+        context,
+        title: AppLocalizations.of(context).errorGeneric,
+        type: ToastType.error,
+      );
+      return false;
+    }
+  }
+
+  /// Files an app-wide report against a member of the app-wide board.
+  Future<void> _reportAnywhere({
+    required String userId,
+    required String name,
+    String? avatarUrl,
+  }) => showReportFormSheet(
     context,
     userId: userId,
-    name: name,
+    memberName: name,
     avatarUrl: avatarUrl,
-    place: place,
-    points: points,
-    khatmahs: khatmahs,
-    groupId: groupId,
+    onSubmit: (category, reason, details) async {
+      final l10n = AppLocalizations.of(context);
+      try {
+        await ref
+            .read(reportsRepositoryProvider)
+            .reportUser(
+              userId: userId,
+              category: category,
+              reason: reason,
+              details: details.trim().isEmpty ? null : details.trim(),
+            );
+        return true;
+      } on ReportException catch (error) {
+        if (!mounted) return false;
+        KhatwaToast.show(
+          context,
+          title: switch (error.error) {
+            ReportError.limit => l10n.reportLimitMessage,
+            ReportError.suspended => l10n.accountSuspended,
+            ReportError.targetMissing => l10n.errorGeneric,
+            ReportError.notSignedIn => l10n.errorGeneric,
+            ReportError.unknown => l10n.errorGeneric,
+          },
+          type: ToastType.error,
+        );
+        return false;
+      } on Object {
+        if (!mounted) return false;
+        KhatwaToast.show(
+          context,
+          title: l10n.errorGeneric,
+          type: ToastType.error,
+        );
+        return false;
+      }
+    },
   );
 
   /// A group-board row: the member is in the caller's group, so the nudge is
@@ -1210,42 +1293,6 @@ class _MyRankCard extends StatelessWidget {
   }
 }
 
-/// Opens one member's read-only profile from the ranking.
-///
-/// [groupId] decides the nudge: inside a group the caller belongs to the button
-/// is offered (the server still owns every rule), and on the app-wide board it
-/// is **not drawn at all** — a member there may share no group with the caller,
-/// and a button that cannot work is exactly the dead control the design
-/// forbids.
-void _openRankProfile(
-  BuildContext context, {
-  required String userId,
-  required String name,
-  required int place,
-  required int points,
-  required int khatmahs,
-  String? avatarUrl,
-  String? groupId,
-}) {
-  unawaited(
-    showKhatwaModalBottomSheet<void>(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-      ),
-      builder: (_) => _RankProfileSheet(
-        userId: userId,
-        name: name,
-        avatarUrl: avatarUrl,
-        place: place,
-        points: points,
-        firstKhatmahs: khatmahs,
-        groupId: groupId,
-      ),
-    ),
-  );
-}
-
 /// The leaderboard's placeholder: the podium card, then six rows at the exact
 /// geometry [_Podium] and [_RankRow] use (podium radius 24 with its 16/12
 /// margins; rows 14/12 padding with a 32px rank circle and a 44px avatar), so
@@ -1343,230 +1390,6 @@ class _PodSkeleton extends StatelessWidget {
       KhatwaSkeleton(width: double.infinity, height: block, radius: 15),
     ],
   );
-}
-
-/// One member's read-only profile: the numbers the board already showed, plus
-/// the achievement a scoreboard cannot express.
-class _RankProfileSheet extends ConsumerStatefulWidget {
-  const _RankProfileSheet({
-    required this.userId,
-    required this.name,
-    required this.place,
-    required this.points,
-    required this.firstKhatmahs,
-    this.avatarUrl,
-    this.groupId,
-  });
-
-  final String userId;
-  final String name;
-  final String? avatarUrl;
-  final int place;
-  final int points;
-  final int firstKhatmahs;
-  final String? groupId;
-
-  @override
-  ConsumerState<_RankProfileSheet> createState() => _RankProfileSheetState();
-}
-
-class _RankProfileSheetState extends ConsumerState<_RankProfileSheet> {
-  bool _busy = false;
-  bool _sent = false;
-
-  /// The nudge is offered only when this is someone else in a group the caller
-  /// belongs to.
-  bool get _isMe => ref.watch(accountUserProvider)?.id == widget.userId;
-
-  Future<void> _nudge() async {
-    final groupId = widget.groupId;
-    if (groupId == null) return;
-    setState(() => _busy = true);
-    try {
-      await ref.read(groupDayProvider(groupId).notifier).nudge(widget.userId);
-    } on Object {
-      if (!mounted) return;
-      setState(() => _busy = false);
-      KhatwaToast.show(
-        context,
-        title: AppLocalizations.of(context).errorGeneric,
-        type: ToastType.error,
-      );
-      return;
-    }
-    if (!mounted) return;
-    setState(() {
-      _busy = false;
-      _sent = true;
-    });
-    KhatwaToast.show(
-      context,
-      title: AppLocalizations.of(context).nudgeSentToast,
-      type: ToastType.success,
-    );
-  }
-
-  /// Files an app-wide report against this member.
-  ///
-  /// Offered only where the board is app-wide (no group context) and only for
-  /// someone else: inside a group the member sheet already carries the group's
-  /// own report, and the server refuses a report against oneself. The result is
-  /// the server's — one sentence per refusal, and the form keeps what was typed
-  /// when it says no.
-  Future<void> _report() async {
-    final l10n = AppLocalizations.of(context);
-    await showReportFormSheet(
-      context,
-      userId: widget.userId,
-      memberName: widget.name,
-      avatarUrl: widget.avatarUrl,
-      onSubmit: (category, reason, details) async {
-        try {
-          await ref
-              .read(reportsRepositoryProvider)
-              .reportUser(
-                userId: widget.userId,
-                category: category,
-                reason: reason,
-                details: details.trim().isEmpty ? null : details.trim(),
-              );
-          return true;
-        } on ReportException catch (error) {
-          if (!mounted) return false;
-          KhatwaToast.show(
-            context,
-            title: switch (error.error) {
-              ReportError.limit => l10n.reportLimitMessage,
-              ReportError.suspended => l10n.accountSuspended,
-              ReportError.targetMissing => l10n.errorGeneric,
-              ReportError.notSignedIn => l10n.errorGeneric,
-              ReportError.unknown => l10n.errorGeneric,
-            },
-            type: ToastType.error,
-          );
-          return false;
-        } on Object {
-          if (!mounted) return false;
-          KhatwaToast.show(
-            context,
-            title: l10n.errorGeneric,
-            type: ToastType.error,
-          );
-          return false;
-        }
-      },
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final khatmahs =
-        ref.watch(completedKhatmahsProvider(widget.userId)).value ??
-        widget.firstKhatmahs;
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 22),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            const SizedBox(height: 14),
-            KhatwaAvatar(
-              name: widget.name,
-              backgroundColor: uiMemberColor(widget.userId),
-              imageUrl: widget.avatarUrl,
-              size: 56,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              widget.name,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                fontFamily: AppTheme.fontFamily,
-              ),
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: <Widget>[
-                _SheetStat(value: '${widget.place}', label: l10n.ranking),
-                _SheetStat(value: '${widget.points}', label: l10n.points),
-                _SheetStat(
-                  value: '$khatmahs',
-                  label: l10n.completedKhatmahsLabel,
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            // No group → no nudge button at all. Never a dead one. And never
-            // for yourself: the server refuses «cannot nudge yourself», and a
-            // button that cannot work is the dead control the design forbids.
-            if (widget.groupId != null && !_isMe) ...<Widget>[
-              const SizedBox(height: 16),
-              KhatwaButton(
-                label: _sent ? l10n.encouragedLabel : l10n.encourage,
-                icon: _sent ? LucideIcons.check : LucideIcons.heart,
-                expand: true,
-                onPressed: _busy || _sent ? null : _nudge,
-              ),
-            ],
-            // An app-wide board shows members the caller may share no group
-            // with — and a report must still be possible there. Inside a group
-            // the member sheet carries the group's own report, so this is the
-            // app-wide path only, never a second button beside it.
-            if (widget.groupId == null && !_isMe) ...<Widget>[
-              const SizedBox(height: 14),
-              ReportMemberAction(
-                onPressed: _busy ? null : () => unawaited(_report()),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _SheetStat extends StatelessWidget {
-  const _SheetStat({required this.value, required this.label});
-
-  final String value;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
-    return Expanded(
-      child: Column(
-        children: <Widget>[
-          Text(
-            value,
-            style: const TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w800,
-              fontFamily: AppTheme.fontFamily,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            label,
-            textAlign: TextAlign.center,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 10.5,
-              height: 1.3,
-              color: muted,
-              fontFamily: AppTheme.fontFamily,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 /// The app-wide list: one row per member, with the metric the current sort
