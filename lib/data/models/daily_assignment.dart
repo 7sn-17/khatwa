@@ -21,6 +21,12 @@ abstract class DailyAssignment with _$DailyAssignment {
     required int endPage,
     required AssignmentStatus status,
     DateTime? completedAt,
+    // The pointer the wird was issued from — the server's **own memory** of
+    // where this day's reading began. It is what `undo_wird` restores, so a
+    // member never loses pages read beyond the wird and never re-reads an
+    // earlier day's pages (owner's report, 2026-12-15). Null on a row the
+    // server did not send it for (an older assignment).
+    int? startPointer,
     // Today's due portion (the group's next pages), added in Phase 6b:
     // `due_start_page`..`due_end_page`. The assignment itself may start before
     // it (backlog still owed) or end after it (a member who read ahead), which

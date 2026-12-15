@@ -32,6 +32,7 @@ Future<void> openMushafReader(
   BuildContext context, {
   required int initialPage,
   List<int> wirdPages = const <int>[],
+  int? wirdStart,
   Future<void> Function()? onFinishWird,
   String? assignmentId,
   String? groupId,
@@ -42,6 +43,7 @@ Future<void> openMushafReader(
       builder: (_) => MushafReaderScreen(
         initialPage: initialPage,
         wirdPages: wirdPages,
+        wirdStart: wirdStart,
         onFinishWird: onFinishWird,
         assignmentId: assignmentId,
         groupId: groupId,
