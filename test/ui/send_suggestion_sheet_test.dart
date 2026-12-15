@@ -52,9 +52,7 @@ class _Recorder extends SuggestionsRepository {
 
 void main() {
   Widget app(SuggestionsRepository repo) => ProviderScope(
-    overrides: <Override>[
-      suggestionsRepositoryProvider.overrideWithValue(repo),
-    ],
+    overrides: [suggestionsRepositoryProvider.overrideWithValue(repo)],
     child: MaterialApp(
       theme: AppTheme.light,
       locale: const Locale('ar'),
