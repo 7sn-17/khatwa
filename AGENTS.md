@@ -456,9 +456,13 @@ app's, and it touches no Supabase, Firebase, credential or existing feature.
 `test/features/azkar_lab/azkar_lab_isolation_test.dart` enforces that, and
 `docs/azkar-lab.md` is the full write-up. It carries **no real religious
 content** — only records explicitly marked as placeholders, which a release
-validator refuses. Integration is a separate task and needs explicit owner
-approval after content verification, design approval, dependency review and
-regression testing.
+validator refuses. A manual-only preview workflow
+(`.github/workflows/azkar-lab-preview.yml`) builds a **debug** demo APK under
+the separate id `com.hasan.khatwa.azkarlab` ("Azkar Lab Preview"); it is not a
+release, never uses the production signing key, and is restricted to the
+`ci/azkar-lab-preview-apk` branch. Integration is a separate task and needs
+explicit owner approval after content verification, design approval, dependency
+review and regression testing.
 
 ## Design system (approved, from `design_reference/`)
 

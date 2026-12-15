@@ -1,0 +1,162 @@
+name: Azkar Lab Preview APK
+
+# Manual only. It never runs on a push, a pull request, `main`, or a production
+# release, and it publishes no release: it builds one debug APK of the isolated
+# Azkar Lab demo and uploads it as a downloadable artifact. Production signing
+# and publishing stay entirely inside `ci.yml`.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: azkar-lab-preview-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  FLUTTER_VERSION: "3.50.1"
+  PREVIEW_APPLICATION_ID: "com.hasan.khatwa.azkarlab"
+  PREVIEW_LABEL: "Azkar Lab Preview"
+
+jobs:
+  preview:
+    name: Build and upload the preview APK
+    # `workflow_dispatch` can target any ref, so the preview branch is enforced
+    # here too: this job is skipped everywhere else.
+    if: github.ref == 'refs/heads/ci/azkar-lab-preview-apk'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      # `flutter_dotenv` declares `.env` as an asset of the shared pubspec, so
+      # the file must exist for any bundle. The example holds placeholders only
+      # and the demo never loads it: no production value or secret is involved.
+      - name: Provide a placeholder .env (no secrets)
+        run: cp .env.example .env
+
+      - name: Resolve dependencies (locked)
+        run: flutter pub get --enforce-lockfile
+
+      - name: Generate the demo's Riverpod code
+        run: dart run build_runner build --delete-conflicting-outputs
+
+      # Prove, on every preview build, that the lab still imports no production
+      # code and that no production file imports the lab.
+      - name: Prove the lab is isolated
+        run: flutter test test/features/azkar_lab/azkar_lab_isolation_test.dart
+
+      # The same template the release job uses, so the only differences are the
+      # preview edits in tool/patch_android_preview.py.
+      - name: Generate the android/ platform folder
+        run: |
+          set -euo pipefail
+          tmp="$(mktemp -d)"
+          flutter create --org com.hasan --project-name khatwa \
+            --platforms android "$tmp/app" >/dev/null
+          mkdir -p android
+          cp -R "$tmp/app/android/." ./android/
+          rm -rf "$tmp"
+
+      - name: Make the preview a separate app
+        run: python3 tool/patch_android_preview.py
+
+      - name: Build the preview APK from the demo entry point
+        env:
+          GRADLE_OPTS: >-
+            -Dorg.gradle.internal.repository.max.retries=8
+            -Dorg.gradle.internal.repository.initial.backoff=2000
+        run: |
+          set -euo pipefail
+          built=false
+          attempt=1
+          delay=30
+          while [ "$attempt" -le 3 ]; do
+            if flutter build apk --debug \
+                 --target lib/features/azkar_lab/demo/main.dart \
+                 > /tmp/preview-build.log 2>&1; then
+              built=true
+              break
+            fi
+            tail -40 /tmp/preview-build.log || true
+            if [ "$attempt" -lt 3 ] && grep -qiE \
+              "downloading artifacts|could not (resolve|get)|timed out|429|network" \
+              /tmp/preview-build.log; then
+              echo "::warning::dependency fetch failed (attempt $attempt of 3); retrying in ${delay}s."
+              sleep "$delay"
+              attempt=$((attempt + 1))
+              delay=$((delay * 2))
+              continue
+            fi
+            break
+          done
+          if [ "$built" != true ]; then
+            cat /tmp/preview-build.log || true
+            echo "::error::the preview APK did not build."
+            exit 1
+          fi
+
+      - name: Verify the APK is a separate, independent app
+        run: |
+          set -euo pipefail
+          apk=build/app/outputs/flutter-apk/app-debug.apk
+          test -f "$apk" || { echo "::error::the preview APK was not produced"; exit 1; }
+          unzip -t "$apk" >/dev/null
+
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}"
+          test -d "$sdk/build-tools" || { echo "::error::Android build-tools not found"; exit 1; }
+          build_tools="$(find "$sdk/build-tools" -maxdepth 1 -mindepth 1 \
+            -type d | sort -V | tail -n 1)"
+          if [ -x "$build_tools/aapt" ]; then
+            aapt="$build_tools/aapt"
+          elif [ -x "$build_tools/aapt2" ]; then
+            aapt="$build_tools/aapt2"
+          else
+            echo "::error::neither aapt nor aapt2 found in $build_tools"
+            exit 1
+          fi
+
+          "$aapt" dump badging "$apk" > /tmp/badging.txt
+          sed -n '1,12p' /tmp/badging.txt
+
+          package="$(sed -n "s/^package: name='\([^']*\)'.*/\1/p" /tmp/badging.txt)"
+          label="$(sed -n "s/^application-label:'\([^']*\)'.*/\1/p" /tmp/badging.txt)"
+          activity="$(sed -n "s/^launchable-activity: name='\([^']*\)'.*/\1/p" /tmp/badging.txt)"
+          echo "package=$package"
+          echo "label=$label"
+          echo "launchable-activity=$activity"
+
+          test "$package" = "$PREVIEW_APPLICATION_ID" \
+            || { echo "::error::applicationId is '$package', expected '$PREVIEW_APPLICATION_ID'"; exit 1; }
+          test "$package" != "com.hasan.khatwa" \
+            || { echo "::error::the preview uses the production applicationId"; exit 1; }
+          test "$label" = "$PREVIEW_LABEL" \
+            || { echo "::error::label is '$label', expected '$PREVIEW_LABEL'"; exit 1; }
+          test -n "$activity" \
+            || { echo "::error::no launchable activity in the APK"; exit 1; }
+
+          cp "$apk" azkar-lab-preview.apk
+          echo "OK: $package / $label / $activity"
+
+      - name: Upload the preview APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: azkar-lab-preview-apk
+          path: azkar-lab-preview.apk
+          if-no-files-found: error
+          retention-days: 14

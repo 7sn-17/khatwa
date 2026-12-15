@@ -123,6 +123,48 @@ check — formatting, parsing and the 80-column rule:
 ./tool/preflight.sh
 ```
 
+## Preview APK (owner testing)
+
+The owner can install the lab on an Android phone without a local Flutter SDK.
+A dedicated, **manual-only** workflow builds a debug APK of the demo entry point
+and uploads it as an artifact:
+
+- workflow: `.github/workflows/azkar-lab-preview.yml` (*Azkar Lab Preview APK*);
+- branch restriction: it runs only on `ci/azkar-lab-preview-apk` (a
+  `workflow_dispatch` to any other ref skips the job), so it can never fire on
+  `main` or on a release;
+- target: `lib/features/azkar_lab/demo/main.dart`, built with
+  `flutter build apk --debug`.
+
+It is a **separate app**, not Khatwa:
+
+- application id `com.hasan.khatwa.azkarlab` (production stays
+  `com.hasan.khatwa`), so it installs beside Khatwa and never replaces,
+  updates or signs in to it;
+- launcher label **Azkar Lab Preview**;
+- built with Gradle's debug key — there is **no production signing**, no
+  release keystore, and no publishing step;
+- it initialises no Supabase, Firebase, authentication or `.env` value: the
+  demo only reads the in-memory placeholder records.
+
+The workflow proves the isolation on every run by executing the module's
+isolation test before building, and it verifies the produced APK's application id
+and label with `aapt` before uploading. `tool/patch_android_preview.py` is the
+only Android change; it edits the **throwaway** `android/` folder generated for
+that one build (the production build generates and patches its own copy), and it
+never touches signing, Firebase, the OAuth deep link or the release keystore.
+
+To download: **Actions → Azkar Lab Preview APK → Run workflow** (branch
+`ci/azkar-lab-preview-apk`), then open the finished run and download the
+`azkar-lab-preview-apk` artifact, or:
+
+```sh
+gh run download <run-id> -n azkar-lab-preview-apk
+```
+
+Limitations: this is a debug build; it is built on CI, and no real-device or
+emulator launch is claimed unless the run's report says one happened.
+
 ## Content safety — the part that matters most
 
 **No religious content lives in this repository.** The lab ships only
