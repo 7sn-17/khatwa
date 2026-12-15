@@ -158,7 +158,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
       _error = null;
       _testSent = false;
     });
-    final intent = AndroidIntent(
+    const intent = AndroidIntent(
       action: 'android.settings.APP_NOTIFICATION_SETTINGS',
       arguments: <String, Object>{
         'android.provider.extra.APP_PACKAGE': AppConstants.packageName,
