@@ -1462,6 +1462,37 @@ contradicts the list above it), and the client's labels say «آخر ٧ أيام
 | `20261215000000_group_limit_sync_and_settings_save.sql` | `update_group` keeps a granted member limit (only a raise past `max(10,current)` needs a request); request/grant caps aligned to 300; the one-pending index restated |
 | `20261215010000_suggestions_admin_author_reply_and_notices.sql` | `suggestions.author_id` (admin-only), `admin_reply`, `admin_reply_suggestion`, `admin_list_suggestions`, `admin_new_suggestion` push, in-app-only `suggestion_like` notice |
 | `20261215020000_referral_redeem_idempotent_and_confirm.sql` | `enter_referral_code` returns the same success on a replay and confirms at once for an invitee who already reads; backfills pending rows |
+| `20261215030000_member_resets_and_admin_reset_rpcs.sql` | «تصفير النقاط/الصفحات»: `member_resets` (the persisted marker), `admin_reset_user_points` / `admin_reset_user_pages`, and the guard that makes the ledger refuse a row dated at or before the marker |
+
+### Resetting points and pages
+
+A reset must survive a **recompute**: `recompute_day_points` rebuilds a day's
+rows from the completions that still exist, and `credit_referral_points`
+rebuilds the invitation row from the `referrals` row, so deleting ledger rows is
+undone on the next run. So the reset is a **persisted marker**
+(`member_resets`, one row per member per kind per scope; `group_id is null` is
+the global scope) **plus a guard**: BEFORE INSERT triggers on `points_ledger`
+and `leaderboard_days` call `points_reset_at(group, user)` and return NULL for
+any row whose event — a finished wird's own `finished_at`, or the Damascus
+midnight of a group-less bonus — is at or before the marker. The long bodies of
+the recompute functions are deliberately untouched: *the table is the rule*, so
+it holds for every writer, including ones added later.
+
+`admin_reset_user_points(p_group, p_user, p_scope, p_reason)` clears the
+member's rows for the scope, rebuilds the days' global rollups and the lifetime
+total, writes the marker, and audits the call (`user_points_reset`, with
+`points_before` / `points_after`).
+`admin_reset_user_pages(...)` moves `personal_page_pointer` to the group's
+`current_group_page` — the documented rule
+`least(greatest(pointer, group_page) + pages_per_day, 604)` — so the next wird
+starts from the group's own page with no backlog, and audits
+`user_pages_reset` with each pointer's before/after.
+
+Who may: an **app admin** anywhere (any group, or global); a **group admin** only
+for a plain member of their own group — refused for `global`, for another group,
+for another admin and for the owner; a **regular member** never. `assert_may_reset`
+is the one gate; `has_table_privilege` proves no client role can read the markers.
+Suite: `supabase/tests/batch_8_member_resets.sql` (18 checks, all green live).
 
 Verified live with the probes in this session's report: the settings save, the
 repeatable request, the idempotent redeem, the backfill, and the two new

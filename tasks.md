@@ -2740,11 +2740,14 @@ Owner's second pass over the invitation work, in the same session.
   reading-log validation (the client gate lands first; build-11 clients are
   accepted until patched).
 
-- [ ] **Reset permissions (owner, 2026-12-15) — decided, not built.** App admin:
-  any user, any group, or global. Group admin: only members of their own group,
-  never global, never another group. Regular member: never. Enforced in the RPC,
-  not by hiding a control. Implemented with persisted reset markers
-  (`*_reset_at/by/reason`) because a delete is resurrected by
-  `recompute_day_points` / `credit_referral_points`; every call audited. Full
-  design of record: `docs/reports-penalties.md`. UI + SQL suites pending; release
-  stays on hold.
+- [x] **Reset permissions (owner, 2026-12-15) — the server half is built and
+  verified live.** App admin: any user, any group, or global. Group admin: only
+  a plain member of their own group, never global, never another group, never
+  another admin, never the owner. Regular member: never. Enforced in
+  `assert_may_reset` (the RPC), not by hiding a control. A persisted marker
+  (`member_resets`) plus BEFORE INSERT guards on `points_ledger` /
+  `leaderboard_days` mean a recompute can never bring the points back. Every
+  allowed call is audited. `supabase/tests/batch_8_member_resets.sql` — 18
+  checks, green live. Design of record: `docs/reports-penalties.md`.
+  Still open: the admin member-sheet actions that call these RPCs (they arrive
+  with the unified member sheet).
