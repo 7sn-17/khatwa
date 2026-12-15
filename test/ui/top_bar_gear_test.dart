@@ -24,6 +24,8 @@ void main() {
     TextScaler textScaler = TextScaler.noScaling,
     TextDirection direction = TextDirection.rtl,
     VoidCallback? onAvatarTap,
+    int unreadCount = 0,
+    int suggestionCount = 0,
   }) => ScreenUtilInit(
     designSize: const Size(392.73, 800.73),
     splitScreenMode: true,
@@ -51,6 +53,8 @@ void main() {
           onMegaphoneTap: () {},
           userName: 'حسن',
           avatarUrl: avatarUrl,
+          unreadCount: unreadCount,
+          suggestionCount: suggestionCount,
         ),
       ),
     ),
@@ -119,5 +123,33 @@ void main() {
         .map((node) => node.properties.label)
         .whereType<String>();
     expect(labels, contains(l10n.settingsTitle));
+  });
+
+  testWidgets('the megaphone wears the board\'s own count', (tester) async {
+    await tester.pumpWidget(harness(suggestionCount: 4));
+    await tester.pumpAndSettle();
+
+    // One badge on the megaphone, and the number is the server's own.
+    expect(find.byType(BadgeCount), findsOneWidget);
+    expect(find.text('4'), findsOneWidget);
+  });
+
+  testWidgets('no badge when the board has nothing unseen', (tester) async {
+    await tester.pumpWidget(harness());
+    await tester.pumpAndSettle();
+
+    expect(find.byType(BadgeCount), findsNothing);
+  });
+
+  testWidgets('the bell and the megaphone share one badge widget', (
+    tester,
+  ) async {
+    await tester.pumpWidget(harness(unreadCount: 2, suggestionCount: 3));
+    await tester.pumpAndSettle();
+
+    // Same widget for the same kind of news: they can never drift apart.
+    expect(find.byType(BadgeCount), findsNWidgets(2));
+    expect(find.text('2'), findsOneWidget);
+    expect(find.text('3'), findsOneWidget);
   });
 }

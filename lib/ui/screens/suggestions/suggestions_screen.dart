@@ -72,6 +72,25 @@ class _SuggestionsScreenState extends ConsumerState<SuggestionsScreen>
     // highlight a just-posted idea gets, so the member sees which idea the
     // answer belongs to without hunting for it.
     _freshId = widget.focusId;
+    // Opening the board is what answers the megaphone's badge: the list is in
+    // front of the member now, so the count is settled and re-read (in a
+    // post-frame callback, because initState is not the place to write state
+    // another provider is watching).
+    WidgetsBinding.instance.addPostFrameCallback((_) => _markSeen());
+  }
+
+  /// Tells the server the member has looked, then re-reads the badge.
+  ///
+  /// Fail-soft on purpose: a board that opened is a board that opened, and the
+  /// badge is a hint — a failed mark must not say anything to the member, who
+  /// is looking straight at the suggestions.
+  Future<void> _markSeen() async {
+    try {
+      await ref.read(suggestionsRepositoryProvider).markSeen();
+    } on Object {
+      return;
+    }
+    ref.invalidate(suggestionsUnseenProvider);
   }
 
   @override

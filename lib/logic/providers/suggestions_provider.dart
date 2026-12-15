@@ -38,6 +38,17 @@ class SuggestionsAdminMode extends _$SuggestionsAdminMode {
   void set(bool value) => state = value;
 }
 
+/// The megaphone's badge: how many things on the board this member has not
+/// seen yet.
+///
+/// One small integer read, never a poll and never a subscription: it is fetched
+/// with the rest of today's screen, re-read after a write that could change it,
+/// and answered when the board itself is opened (`SuggestionsScreen` calls
+/// `markSeen()` and invalidates this).
+@riverpod
+Future<int> suggestionsUnseen(Ref ref) =>
+    ref.watch(suggestionsRepositoryProvider).unseenCount();
+
 /// Everything the board draws, in one place.
 ///
 /// The active list and «تم تنفيذها» live together because a card can **move**

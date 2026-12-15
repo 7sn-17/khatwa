@@ -23,6 +23,7 @@ import 'package:khatwa/logic/providers/points_provider.dart';
 import 'package:khatwa/logic/providers/profile_controller.dart';
 import 'package:khatwa/logic/providers/reports_provider.dart';
 import 'package:khatwa/logic/providers/selected_group_provider.dart';
+import 'package:khatwa/logic/providers/suggestions_provider.dart';
 import 'package:khatwa/logic/providers/wird_provider.dart';
 import 'package:khatwa/ui/models/ui_mappers.dart';
 import 'package:khatwa/ui/models/ui_models.dart';
@@ -887,6 +888,10 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
                 child: KhatwaTopBar(
                   unreadCount:
                       ref.watch(unreadNotificationsProvider).value ?? 0,
+                  // The megaphone's own badge: the board's unseen count, which
+                  // the board itself answers when it opens.
+                  suggestionCount:
+                      ref.watch(suggestionsUnseenProvider).value ?? 0,
                   greeting: l10n.greeting,
                   userName: myName,
                   avatarUrl: myAvatar,
