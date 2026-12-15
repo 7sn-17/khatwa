@@ -76,6 +76,38 @@ void main() {
     expect(find.text(l10n.rankingHelpFootnote), findsOneWidget);
   });
 
+  testWidgets('it answers where the points come from, source by source', (
+    tester,
+  ) async {
+    await tester.pumpWidget(app(theme: AppTheme.light));
+    await tester.pumpAndSettle();
+
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(RankingHelpDialog)),
+    );
+    // The question the screen actually raises — «من أين جاءت هذه النقاط؟» — is
+    // answered before the boards are described: every source, its value, the
+    // day's range, and the two things that pay nothing.
+    expect(find.text(l10n.rankingHelpPointsTitle), findsOneWidget);
+    expect(find.text(l10n.rankingHelpPointsIntro), findsOneWidget);
+    for (final (label, value) in <(String, String)>[
+      (l10n.rankingHelpPointFinish, l10n.rankingHelpPointFinishValue),
+      (l10n.rankingHelpPointPages, l10n.rankingHelpPointPagesValue),
+      (l10n.rankingHelpPointEarly, l10n.rankingHelpPointEarlyValue),
+      (l10n.rankingHelpPointOrder, l10n.rankingHelpPointOrderValue),
+      (l10n.rankingHelpPointMazayada, l10n.rankingHelpPointMazayadaValue),
+      (l10n.rankingHelpPointBacklog, l10n.rankingHelpPointBacklogValue),
+    ]) {
+      expect(find.text(label), findsOneWidget, reason: 'the source: $label');
+      expect(find.text(value), findsOneWidget, reason: 'its value: $value');
+    }
+    expect(find.text(l10n.rankingHelpPointsTotal), findsOneWidget);
+    expect(find.text(l10n.rankingHelpPointsNote), findsOneWidget);
+    // The boards keep their own heading, and the tie rule its own.
+    expect(find.text(l10n.rankingHelpBoardsTitle), findsOneWidget);
+    expect(find.text(l10n.rankingHelpTieTitle), findsOneWidget);
+  });
+
   testWidgets('its body scrolls, so a long explanation never overflows', (
     tester,
   ) async {
