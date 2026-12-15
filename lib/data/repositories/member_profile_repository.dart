@@ -18,7 +18,7 @@ class MemberProfileRepository {
     required String userId,
     String? groupId,
   }) async {
-    final data = await SupabaseService.client.rpc(
+    final data = await SupabaseService.client.rpc<Object?>(
       'member_profile_summary',
       params: <String, Object?>{'p_group_id': groupId, 'p_user_id': userId},
     );

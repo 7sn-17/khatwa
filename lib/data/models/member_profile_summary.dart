@@ -1,8 +1,8 @@
 /// One member's public-safe profile, as `member_profile_summary` returns it.
 ///
-/// Plain JSON decoding on purpose (like [AppNotification]): the shape is small
-/// and fixed by one server function, and a hand-written decoder keeps the
-/// contract readable in one place.
+/// Plain JSON decoding on purpose, like the app's notification model: the shape
+/// is small and fixed by one server function, and a hand-written decoder keeps
+/// the contract readable in one place.
 ///
 /// **Nothing here is private.** The server never sends an email, a phone
 /// number, a Firebase installation id, an IP or a token — and this class has no

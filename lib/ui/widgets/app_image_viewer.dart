@@ -28,7 +28,6 @@ Future<void> showAppImageViewer(
   barrierDismissible: true,
   barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
   barrierColor: const Color(0xF2000000),
-  transitionDuration: const Duration(milliseconds: 200),
   pageBuilder: (context, animation, secondary) =>
       AppImageViewer(url: url, name: name, heroTag: heroTag),
 );
@@ -139,7 +138,7 @@ class _AppImageViewerState extends State<AppImageViewer>
         : KhatwaImage(
             url: url,
             fit: BoxFit.contain,
-            placeholder: const Center(child: KhatwaSpinner()),
+            placeholder: Center(child: KhatwaSpinner(color: t.pri)),
             // A picture that will not load says so, with a way to try again —
             // never a blank page that reads as "nothing here".
             errorWidget: _Broken(onRetry: () => setState(() {})),
