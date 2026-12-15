@@ -110,10 +110,35 @@ finger; the scroll position is preserved, because the cards are keyed by id.
 - State never depends on colour alone: «قيد التنفيذ» and «تم تنفيذها» are words
   with icons.
 
+## The send button (owner's report, 2026-12-15)
+
+«إرسال الاقتراح» did nothing for everyone, the owner included. The server was
+never the cause: `create_suggestion` keeps the same `(text, text, text) → jsonb`
+contract it has had since batch 7, its grants are intact, and there is no second
+overload to make PostgREST's resolution ambiguous — so an older client is **not**
+the problem, and no update is required to send a suggestion.
+
+The sheet gated its own button on the title being **eight characters**, and the
+gate was silent: below eight, `onTap` was `null`, so a tap produced nothing —
+no spinner, no sentence, no server round trip. Arabic titles are compact
+(«وضع ليلي» is seven characters), so the member's reasonable short title simply
+read as a broken button.
+
+The rule itself is the server's and stays. What changed is that the button now
+**answers every tap**: the title is checked locally first and a refusal is
+written in place («اكتب عنواناً أوضح: ثمانية أحرف على الأقل.»), right above the
+kept draft; the hint beside the button names the minimum before it is reached;
+and the button is dead only while its own request is in flight, which is the one
+state where a second post would be a real bug. `test/ui/send_suggestion_sheet_test.dart`
+drives the real sheet through its real route and holds all of it down.
+
 ## Where it is checked
 
 `test/logic/suggestions_board_test.dart` (both lists, optimistic like, rollback,
-tie order, list moves, delete/undo, insertion point) and
+tie order, list moves, delete/undo, insertion point),
 `test/ui/suggestion_card_test.dart` (what a card draws and what it never draws:
-no author, no date, no admin tools unless handed in). The server rules are held
-by `supabase/tests/batch_7_suggestions.sql`.
+no author, no date, no admin tools unless handed in) and
+`test/ui/send_suggestion_sheet_test.dart` (the button's own contract: a short
+title refused in place with the draft kept, a ready draft posted exactly once,
+one post from a double tap, and the sheet closing only on the server's answer).
+The server rules are held by `supabase/tests/batch_7_suggestions.sql`.

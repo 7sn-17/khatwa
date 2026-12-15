@@ -2824,6 +2824,28 @@ Owner's second pass over the invitation work, in the same session.
   (`nudge_member` refuses `you_are_muted`); batch 8 is **27 checks green
   live**.
 
+- [x] **Wird pointer integrity (owner's reports, 2026-12-15).**
+  `20261215110000_wird_pointer_integrity.sql`: two production reports, one
+  defect — the schema recorded where a group's reading had *reached*
+  (`current_group_page`) but never where its khatmah *begins*, and
+  `create_group` parked the creator's pointer at `0` while the join path parked
+  a joiner at the group's page. So a group starting at page 22 offered its
+  creator **1→26** (a backlog from page 1 that was never part of the khatmah),
+  and an edit back to 20 moved the front line but left every pointer above it,
+  so a member sat at 22→26 and the app said «متقدم» for ever.
+  Fixed with `groups.khatmah_start_page` (backfilled from the earliest
+  `due_start_page` of the current khatmah), a defaulted `p_start_page` on
+  `create_group`, an `update_group` that re-bases parked pointers and locks the
+  row, `refresh_today_assignments` also rewriting `start_pointer`, a floor in
+  `distribute_daily_wird`, `restart_khatmah` returning the start to 1, and
+  `repair_khatmah_start_pointers()` as the one-time, idempotent repair that only
+  lifts a pointer below the khatmah or parks one with no reading behind it.
+  `supabase/tests/batch_13_wird_pointer_integrity.sql` — **39 checks, green in
+  the isolated harness**, starting from the two reports reproduced red.
+  Same change: the Today header's avatar carries a **gear badge** (the avatar
+  always opened Settings; nothing said so), and «إرسال الاقتراح» now answers
+  every tap instead of silently ignoring a title under eight characters.
+
 - [x] **Member profile summary + shared groups (owner, 2026-12-15).**
   `20261215070000_member_profile_summary.sql`:
   `member_profile_summary(p_group_id NULL, p_user_id)` — group-scoped facts

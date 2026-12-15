@@ -42,7 +42,9 @@ class _SendSuggestionSheetState extends ConsumerState<SendSuggestionSheet> {
   bool _sending = false;
   String? _error;
 
-  /// The title, trimmed, is what the server judges; the button follows it.
+  /// Whether the title already satisfies the server's own minimum (8
+  /// characters, trimmed). It drives the hint beside the button, **not** the
+  /// button itself: a tap that is refused must say why, never do nothing.
   bool get _ready => _title.text.trim().length >= 8;
 
   @override
@@ -53,8 +55,15 @@ class _SendSuggestionSheetState extends ConsumerState<SendSuggestionSheet> {
   }
 
   Future<void> _submit() async {
-    if (!_ready || _sending) return;
+    if (_sending) return;
     final l10n = AppLocalizations.of(context);
+    // The server's rule, stated before the request rather than answered by it:
+    // a button that silently does nothing reads as broken, and that is exactly
+    // how it was reported.
+    if (_title.text.trim().length < 8) {
+      setState(() => _error = l10n.suggestionsErrorTitleShort);
+      return;
+    }
     setState(() {
       _sending = true;
       _error = null;
@@ -85,7 +94,9 @@ class _SendSuggestionSheetState extends ConsumerState<SendSuggestionSheet> {
     final l10n = AppLocalizations.of(context);
     final isDark = t.isDark;
     final onGreen = isDark ? const Color(0xFF07332B) : Colors.white;
-    final enabled = _ready && !_sending;
+    // The button answers every tap: it is dead only while its own request is
+    // in flight, which is the one state where a second post would be a bug.
+    final enabled = !_sending;
     return PopScope(
       // The server has not answered yet: neither the barrier nor the back
       // button may close the sheet under the request.
