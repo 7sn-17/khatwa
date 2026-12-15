@@ -1,3 +1,5 @@
+import 'dart:ui' show Locale;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:khatwa/core/time/countdown_label.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
@@ -61,7 +63,7 @@ void main() {
     );
   });
 
-  test('the wording is the owner\'s, in the app\'s own Arabic', () {
+  test("the wording is the owner's, in the app's own Arabic", () {
     expect(l10n.sanctionCountdownDays(1), contains('يوم'));
     expect(l10n.sanctionCountdownDays(2), contains('يومان'));
     expect(l10n.sanctionCountdownDays(3), contains('أيام'));

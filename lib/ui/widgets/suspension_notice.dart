@@ -23,7 +23,7 @@ class SuspensionNotice extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(mySanctionStateProvider).valueOrNull;
+    final state = ref.watch(mySanctionStateProvider).value;
     if (state == null || !state.suspended) return const SizedBox.shrink();
     final l10n = AppLocalizations.of(context);
     final t = KhatwaTokens.of(context);

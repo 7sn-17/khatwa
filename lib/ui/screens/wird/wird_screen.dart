@@ -216,7 +216,7 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
   /// undo after midnight).
   void _showWirdError(WirdException error) {
     final l10n = AppLocalizations.of(context);
-    final state = ref.read(mySanctionStateProvider).valueOrNull;
+    final state = ref.read(mySanctionStateProvider).value;
     final message = error.error == WirdError.suspended
         ? suspensionMessage(l10n, endsAt: state?.endsAt, clock: state?.clock)
         : wirdErrorMessage(l10n, error.error);

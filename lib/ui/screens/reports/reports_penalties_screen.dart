@@ -580,7 +580,7 @@ class _PenaltyCardState extends ConsumerState<_PenaltyCard> {
 
 /// What a penalty dialog settles before anything is written.
 ///
-/// [preset] is the admin's chosen length — the server turns it into the window,
+/// `preset` is the admin's chosen length — the server turns it into the window,
 /// so the draft never carries an `ends_at`.
 typedef PenaltyDraft = ({String type, String reason, String? preset});
 
