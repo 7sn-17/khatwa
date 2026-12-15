@@ -1,3 +1,7 @@
+// The whole file runs inside one ProviderScope, so the scoped-provider
+// dependency rule has nothing to protect here.
+// ignore_for_file: scoped_providers_should_specify_dependencies
+
 import 'package:cupertino_ui/cupertino_ui.dart'
     show GlobalCupertinoLocalizations;
 import 'package:flutter_localizations/flutter_localizations.dart'
@@ -52,12 +56,7 @@ class _Recorder extends SuggestionsRepository {
 
 void main() {
   Widget app(SuggestionsRepository repo) => ProviderScope(
-    overrides: [
-      // The whole test is a single scope, so the scoped-provider dependency
-      // rule has nothing to protect here.
-      // ignore: scoped_providers_should_specify_dependencies
-      suggestionsRepositoryProvider.overrideWith((ref) => repo),
-    ],
+    overrides: [suggestionsRepositoryProvider.overrideWith((ref) => repo)],
     child: MaterialApp(
       theme: AppTheme.light,
       locale: const Locale('ar'),
