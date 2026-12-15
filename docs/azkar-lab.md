@@ -126,13 +126,14 @@ check — formatting, parsing and the 80-column rule:
 ## Preview APK (owner testing)
 
 The owner can install the lab on an Android phone without a local Flutter SDK.
-A dedicated, **manual-only** workflow builds a debug APK of the demo entry point
-and uploads it as an artifact:
+A dedicated workflow builds a debug APK of the demo entry point and uploads it
+as an artifact. It runs on demand (`workflow_dispatch`) or when the dedicated
+preview branch itself is pushed:
 
 - workflow: `.github/workflows/azkar-lab-preview.yml` (*Azkar Lab Preview APK*);
 - branch restriction: it runs only on `ci/azkar-lab-preview-apk` (a
   `workflow_dispatch` to any other ref skips the job), so it can never fire on
-  `main` or on a release;
+  `main`, a pull request or a release;
 - target: `lib/features/azkar_lab/demo/main.dart`, built with
   `flutter build apk --debug`.
 
