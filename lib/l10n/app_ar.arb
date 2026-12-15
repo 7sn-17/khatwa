@@ -3107,6 +3107,40 @@
       }
     }
   },
+  "accountSuspended": "حسابك موقوف مؤقتاً، فلا يمكن تنفيذ هذا الإجراء الآن.",
+  "suspendedTitle": "حسابك موقوف مؤقتاً",
+  "suspendedBody": "يمكنك القراءة ومتابعة وردك، أما الكتابة والتفاعل فمتوقفان مؤقتاً.",
+  "suspendedReason": "السبب: {reason}",
+  "@suspendedReason": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "sanctionEnded": "انتهت",
+  "sanctionLessThanHour": "بقي أقل من ساعة",
+  "sanctionCountdownHours": "{count, plural, one{بقي ساعة} two{بقي ساعتان} few{بقي {count} ساعات} many{بقي {count} ساعة} other{بقي {count} ساعة}}",
+  "@sanctionCountdownHours": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sanctionCountdownDays": "{count, plural, one{بقي يوم} two{بقي يومان} few{بقي {count} أيام} many{بقي {count} يوماً} other{بقي {count} يوماً}}",
+  "@sanctionCountdownDays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sanctionPresetLabel": "المدة",
+  "sanctionPreset24h": "24 ساعة",
+  "sanctionPreset7d": "7 أيام",
+  "sanctionPreset30d": "30 يوماً",
+  "sanctionPresetRequired": "اختر المدة أولاً",
   "categoryInappropriate": "محتوى غير لائق",
   "categoryHarassment": "إساءة",
   "categorySpam": "إزعاج متكرّر",

@@ -21,6 +21,7 @@ import 'package:khatwa/logic/providers/name_cache.dart';
 import 'package:khatwa/logic/providers/notifications_provider.dart';
 import 'package:khatwa/logic/providers/points_provider.dart';
 import 'package:khatwa/logic/providers/profile_controller.dart';
+import 'package:khatwa/logic/providers/reports_provider.dart';
 import 'package:khatwa/logic/providers/selected_group_provider.dart';
 import 'package:khatwa/logic/providers/wird_provider.dart';
 import 'package:khatwa/ui/models/ui_mappers.dart';
@@ -42,6 +43,7 @@ import 'package:khatwa/ui/widgets/hero_arc.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:khatwa/ui/widgets/no_group_empty_state.dart';
+import 'package:khatwa/ui/widgets/suspension_notice.dart';
 import 'package:khatwa/ui/widgets/wird_actions.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -214,7 +216,14 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
   /// undo after midnight).
   void _showWirdError(WirdException error) {
     final l10n = AppLocalizations.of(context);
-    final message = wirdErrorMessage(l10n, error.error);
+    final state = ref.read(mySanctionStateProvider).value;
+    final message = error.error == WirdError.suspended
+        ? suspensionMessage(l10n, endsAt: state?.endsAt, clock: state?.clock)
+        : wirdErrorMessage(l10n, error.error);
+    // A suspension the app had not seen yet becomes visible at once.
+    if (error.error == WirdError.suspended) {
+      ref.invalidate(mySanctionStateProvider);
+    }
     KhatwaToast.show(context, title: message, type: ToastType.error);
   }
 
@@ -954,6 +963,10 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
                   ),
                 )
               else if (display != null) ...<Widget>[
+                // A suspension is said plainly, above the card, with the time
+                // left: the server refuses the buttons below, so the member is
+                // told why before they are pressed.
+                const SuspensionNotice(),
                 _WirdCard(
                   today: display,
                   finished: display.finished,

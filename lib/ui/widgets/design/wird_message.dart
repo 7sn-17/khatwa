@@ -13,5 +13,6 @@ String wirdErrorMessage(AppLocalizations l10n, WirdError error) =>
       WirdError.undoAfterMidnight => l10n.errorWirdUndoAfterMidnight,
       WirdError.invalidKey => l10n.errorWirdInvalidKey,
       WirdError.notAuthenticated => l10n.errorWirdNotAuthenticated,
+      WirdError.suspended => l10n.accountSuspended,
       WirdError.unknown => l10n.errorGeneric,
     };

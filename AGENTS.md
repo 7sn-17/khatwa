@@ -89,6 +89,14 @@ each suite against its own fresh copy. `net.http_post` is a no-op there, so a
 notification poke can never reach FCM. Two suites are known-stale and documented
 in `supabase/tests/harness/README.md`. See also `supabase/README.md`.
 
+**The owner tests on the device; the report does not apologise for that.** The
+owner personally runs every change on real hardware before review, so a report
+must never carry "not tested on device" or "screenshots blocked" disclaimers.
+End every report with a short, concrete **manual verification list** instead —
+the exact steps the owner taps, in order. The automated bar is unchanged and
+still required every time: `./tool/preflight.sh`, `flutter analyze`,
+`flutter test`, and a full `./tool/sql_tests_isolated.sh` run.
+
 ## Environment reality (important)
 This checkout lives on **Termux (Android arm64)** and has **no Flutter SDK and no
 Android SDK** — only Dart 3.14, git, gh and node (Java and the Android SDK
@@ -1060,6 +1068,25 @@ ship, and CI is expected to refuse it.
   `announcements`), and neither adds a job, a poll or a Realtime subscription.
   The Admin Settings screens hide the controls for members, but the server is
   what refuses them.
+- **A sanction's length is a server-side preset, and a suspension stops every
+  write.** The admin names a preset (`mute` 24h/7d, `group_ban` 7d/30d,
+  `app_ban`/`suspend` 7d/30d) and the server computes `ends_at`
+  (`sanction_preset_interval`); a client-supplied `p_ends_at` is **refused**
+  (`preset_required`), so no caller sets an arbitrary window, while a call that
+  names no preset keeps the old indefinite behaviour so a shipped client is
+  never broken. There is **no automatic escalation** — each decision is the
+  admin's own. A `suspend` is enforced **server-side** by one BEFORE-trigger on
+  every table a member-facing write lands in (`refuse_suspended`: `completions`,
+  `bids`, `reports`, `suggestions`, `suggestion_likes`, `referrals`, `groups`,
+  `group_members`, `join_requests`, and an UPDATE guard on `profiles`; nudging
+  is caught in `assert_encourage_on`), with the one stable code
+  `account_suspended` — reading (the wird, the mushaf, group and ranking views)
+  is never touched, and no failed write leaves a partial row or a points
+  side-effect. Expired sanctions stay recorded (`active` plus the server's own
+  `expired` verdict); nothing prunes them and no job touches them. Every read
+  that shows a sanction carries `server_now`, and every countdown is measured
+  against the **server's** clock, never the device. See
+  `docs/reports-penalties.md`.
 - **Server `Asia/Damascus` time is the only time authority** (`AppConstants.timeZone`)
   — never the device clock. Exactly two jobs/day: 06:00 (wird) and 00:00
   (streaks/points).

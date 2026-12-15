@@ -354,12 +354,20 @@ class KhatwaChip extends StatelessWidget {
               Icon(icon, size: 16.w, color: fg),
               SizedBox(width: 6.w),
             ],
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 13.5.sp,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-                color: fg,
+            // A label longer than the room a `Wrap` leaves cannot paint the
+            // overflow stripes: it shrinks and ellipsises instead. With the
+            // room it needs, nothing changes.
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                softWrap: false,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13.5.sp,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                  color: fg,
+                ),
               ),
             ),
           ],

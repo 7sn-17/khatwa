@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
+import 'package:khatwa/core/time/countdown_label.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/member_profile_provider.dart';
 import 'package:khatwa/ui/models/group_look.dart';
@@ -543,7 +544,12 @@ class _Sanctions extends StatelessWidget {
       children: <Widget>[
         for (var i = 0; i < view.sanctions.length; i++) ...<Widget>[
           if (i > 0) SizedBox(height: 8.h),
-          _SanctionRow(sanction: view.sanctions[i], l10n: l10n, t: t),
+          _SanctionRow(
+            sanction: view.sanctions[i],
+            serverNow: view.serverNow,
+            l10n: l10n,
+            t: t,
+          ),
         ],
       ],
     );
@@ -554,11 +560,15 @@ class _Sanctions extends StatelessWidget {
 class _SanctionRow extends StatelessWidget {
   const _SanctionRow({
     required this.sanction,
+    required this.serverNow,
     required this.l10n,
     required this.t,
   });
 
   final MemberSanction sanction;
+
+  /// The server's clock at the read, for the countdown.
+  final DateTime? serverNow;
   final AppLocalizations l10n;
   final KhatwaTokens t;
 
@@ -591,8 +601,15 @@ class _SanctionRow extends StatelessWidget {
           SizedBox(height: 6.h),
           Text(sanction.reason, style: KhatwaText.body(t.ink)),
           if (sanction.state == 'active' &&
-              sanction.endsAt != null) ...<Widget>[
+              sanction.endsAt != null &&
+              serverNow != null) ...<Widget>[
             SizedBox(height: 4.h),
+            // The countdown is the server's — `serverNow` travelled with the
+            // record — and the end date is the secondary detail.
+            Text(
+              sanctionCountdown(sanction.endsAt!, serverNow!, l10n),
+              style: KhatwaText.rowSub(t.muted),
+            ),
             Text(
               l10n.penaltyEndsAt(_shortDate(sanction.endsAt!)),
               style: KhatwaText.meta(t.muted),

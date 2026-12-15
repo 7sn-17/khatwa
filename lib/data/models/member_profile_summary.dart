@@ -25,6 +25,7 @@ class MemberProfileSummary {
     required this.sharedGroups,
     this.canViewPenalties = false,
     this.penalties = const <MemberPenalty>[],
+    this.serverNow,
     this.avatarUrl,
     this.groupId,
     this.inGroup = false,
@@ -61,6 +62,7 @@ class MemberProfileSummary {
       canReport: caps['can_report'] == true,
       canViewPenalties: caps['can_view_penalties'] == true,
       penalties: _penalties(json['penalties']),
+      serverNow: DateTime.tryParse('${json['server_now']}'),
       week: _week(json['week']),
       sharedGroups: _shared(json['shared_groups']),
     );
@@ -116,6 +118,10 @@ class MemberProfileSummary {
 
   /// The member's sanctions history — empty unless [canViewPenalties].
   final List<MemberPenalty> penalties;
+
+  /// The server's own clock at the moment of the read. A remaining-time
+  /// countdown is measured from this, never from the device.
+  final DateTime? serverNow;
 
   /// The member's last seven days in the named group, oldest first.
   final List<MemberWeekDay> week;

@@ -111,6 +111,7 @@ class AdminPenalty {
     this.reportId,
     this.liftedAt,
     this.liftReason,
+    this.serverNow,
     this.params = const <String, Object?>{},
   });
 
@@ -130,6 +131,7 @@ class AdminPenalty {
     reportId: json['report_id'] as String?,
     liftedAt: DateTime.tryParse('${json['lifted_at']}'),
     liftReason: json['lift_reason'] as String?,
+    serverNow: DateTime.tryParse('${json['server_now']}'),
     groupId: json['group_id'] as String?,
     groupName: json['group_name'] as String?,
     targetId: json['target_id'] as String?,
@@ -170,6 +172,11 @@ class AdminPenalty {
 
   /// Why it was lifted.
   final String? liftReason;
+
+  /// The server's own clock at the moment of the read, carried on every row so
+  /// the remaining-time countdown is measured from server time and never from
+  /// a device clock that may be wrong.
+  final DateTime? serverNow;
 
   /// The group it applies to (null for an app-wide one).
   final String? groupId;
