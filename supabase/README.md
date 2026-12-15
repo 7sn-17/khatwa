@@ -22,6 +22,10 @@ Crashlytics only; never Firestore, never Firebase Auth.
   to Supabase (v3).
 - `functions/send-notifications/` — the only thing that talks to Firebase: it
   drains the `notifications_log` queue over FCM HTTP v1. Deployed to Supabase.
+  Its Arabic `render` switch is covered by `render_test.mjs` (Node's built-in
+  runner: `node --test supabase/functions/send-notifications/`), which also fails
+  if a kind the `notifications_log` type `CHECK` allows has no render case. CI
+  runs it in the `verify` job.
 - `functions/imagekit-auth/` — mints a 30-minute ImageKit upload signature for a
   signed-in user (HMAC-SHA1 of `token + expire`). The app uploads straight to
   ImageKit; the private key stays in `app_secrets`. Deployed to Supabase.
