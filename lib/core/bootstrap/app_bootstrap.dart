@@ -6,7 +6,6 @@ import 'package:khatwa/app.dart';
 import 'package:khatwa/core/bootstrap/startup_error_screen.dart';
 import 'package:khatwa/core/bootstrap/startup_failure.dart';
 import 'package:khatwa/core/config/app_config.dart';
-import 'package:khatwa/core/storage/display_fix_marker.dart';
 import 'package:khatwa/data/supabase/supabase_service.dart';
 import 'package:khatwa/features/mushaf/application/mushaf_storage.dart';
 import 'package:khatwa/logic/services/firebase_bootstrap.dart';
@@ -27,11 +26,6 @@ class BootstrapHolder {
 
   /// The folder the mushaf page images live in, or null until startup finishes.
   Directory? mushafPages;
-
-  /// The marker file behind «إصلاح التشوهات البصرية», or null until startup
-  /// finishes. Read synchronously afterwards, so the switch draws its real
-  /// state on the first frame.
-  File? displayFix;
 }
 
 /// Runs the app's startup sequence and never leaves the user on the native
@@ -131,12 +125,6 @@ class _AppBootstrapState extends State<AppBootstrap> {
       // page images live in. Resolved at startup so the reader can consult it
       // synchronously and show a cached page on the very first frame.
       widget.holder.mushafPages = await resolveMushafPagesDirectory();
-
-      // 3b. The display-fix marker (never critical): the file whose existence
-      // turns the app off Impeller, read by Android's MainActivity before the
-      // engine starts. Resolved here for the same reason as the pages — the
-      // switch is drawn from its own state in the first frame.
-      widget.holder.displayFix = await resolveDisplayFixMarker();
 
       // 4. Supabase (critical): the only source of truth.
       try {

@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khatwa/core/bootstrap/app_bootstrap.dart';
 import 'package:khatwa/core/bootstrap/startup_crash_screen.dart';
-import 'package:khatwa/core/storage/display_fix_marker.dart';
 import 'package:khatwa/core/storage/shared_preferences_provider.dart';
 import 'package:khatwa/features/mushaf/application/mushaf_storage.dart';
 import 'package:khatwa/features/updates/application/patch_bootstrap.dart';
@@ -58,18 +57,6 @@ void main() {
                   );
                 }
                 return directory;
-              }),
-              // The «إصلاح التشوهات البصرية» marker, for the same reason: the
-              // switch reads a file, and reading it at the first frame is what
-              // keeps it from flickering from off to on.
-              displayFixMarkerProvider.overrideWith((_) {
-                final marker = holder.displayFix;
-                if (marker == null) {
-                  throw StateError(
-                    'Display-fix marker read before startup finished.',
-                  );
-                }
-                return marker;
               }),
             ],
             child: AppBootstrap(holder: holder),

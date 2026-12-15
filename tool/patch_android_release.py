@@ -10,9 +10,10 @@
     cannot reach Supabase at all),
   * add the FCM installation-id meta-data the release build needs,
   * register the Google OAuth deep link and the Arabic app label,
-  * wire the «إصلاح التشوهات البصرية» switch: MainActivity asks the engine to
-    start without Impeller when the member's marker file exists (see
-    `patch_main_activity`),
+  * keep the retired display-fix reader in MainActivity: it still asks the
+    engine to start without Impeller when a marker file exists, but the app
+    writes no marker any more (the setting was removed, 2026-12-15) and the
+    generated tree must not change — see `patch_main_activity`,
   * enable Android predictive back (`enableOnBackInvokedCallback`), so the
     system back gesture animates and Flutter's PopScope drives it,
   * add the local-reminder plumbing the release needs: the
@@ -364,21 +365,29 @@ def patch_manifest() -> None:
         print(f"added receivers: {', '.join(added_receivers)}")
 
 
-# --- MainActivity: the «إصلاح التشوهات البصرية» switch ----------------------
+# --- MainActivity: the retired «إصلاح التشوهات البصرية» switch ---------------
 #
-# Why this is Kotlin and not a manifest entry: a `<meta-data>` value is baked
+# The setting itself is gone (owner, 2026-12-15): Appearance has no switch, and
+# nothing in the app writes the marker any more. **This generated Kotlin stays
+# exactly as it is**, deliberately: the `android/` tree it produces is part of
+# every installed host's identity, and a patch job whose `android/` differs
+# fails with `PATCH_NATIVE_CHANGE` — tidying this reader away would make the
+# releases already on phones un-patchable. Nothing creates the file, so the
+# branch is inert and the engine starts on its own default (Impeller on).
+#
+# Why it was Kotlin and not a manifest entry: a `<meta-data>` value is baked
 # into the APK at build time, while the member's choice is made on the phone,
 # and the launcher cannot read Flutter's preferences. Impeller is chosen once,
-# when the engine is created — before any Dart runs — so the only place that can
-# still decide is the Activity that creates the engine, and the first thing it
+# when the engine is created — before any Dart runs — so the only place that
+# could decide was the Activity that creates the engine, and the first thing it
 # can read is its own Intent. `enable-impeller=false` is one of the engine flags
-# the Android embedding already understands
-# (`FlutterEngineFlags.ENABLE_IMPELLER`) and it is allowed in release builds.
+# the Android embedding understands (`FlutterEngineFlags.ENABLE_IMPELLER`) and
+# it is allowed in release builds.
 #
-# The marker is written by Dart (`lib/core/storage/display_fix_marker.dart`)
-# into the app's *support* directory, which on Android is `filesDir` — the
-# directory `filesDir` names here. Keep the two names in step;
-# DISPLAY_FIX_MARKER below is also how this script recognises its own work.
+# The marker was written into the app's *support* directory, which on Android is
+# `filesDir` — the directory `filesDir` names here. Keep the name in step with
+# anything that ever writes it again; DISPLAY_FIX_MARKER below is also how this
+# script recognises its own work.
 
 DISPLAY_FIX_MARKER = "display_fix.marker"
 

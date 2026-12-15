@@ -31,7 +31,6 @@ import 'package:khatwa/ui/screens/statistics/statistics_screen.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_celebration.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_load_gate.dart';
-import 'package:khatwa/ui/widgets/display_fix_row.dart';
 import 'package:khatwa/ui/widgets/image_cropper.dart';
 import 'package:khatwa/ui/widgets/invite_gift_button.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
@@ -1349,14 +1348,6 @@ class _AppearanceCard extends StatelessWidget {
           const Padding(
             padding: EdgeInsets.fromLTRB(16, 14, 16, 14),
             child: _ReduceEffectsRow(),
-          ),
-          // The one appearance choice that needs a restart: it decides which
-          // renderer the *engine* starts with, so it is written to the marker
-          // Android's MainActivity reads before the engine exists.
-          Divider(height: 1, color: line),
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 14, 16, 14),
-            child: DisplayFixRow(),
           ),
         ],
       ),
