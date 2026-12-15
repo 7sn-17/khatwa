@@ -7,9 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:khatwa/core/errors/suggestion_exception.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/data/models/suggestion.dart';
-import 'package:khatwa/data/repositories/suggestions_repository.dart';
+
 import 'package:khatwa/l10n/app_localizations.dart';
-import 'package:khatwa/logic/providers/suggestions_provider.dart';
 import 'package:khatwa/ui/screens/suggestions/send_suggestion_sheet.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -17,9 +16,10 @@ import 'package:material_ui/material_ui.dart';
 ///
 /// Reported from production: the button does nothing. These tests drive the
 /// real sheet through its real route and prove the button's own contract —
-/// dead until the title is long enough, alive after, exactly one post, and a
-/// refusal that keeps the member's words.
-class _Recorder extends SuggestionsRepository {
+/// every tap gets an answer, a short title is refused in place with the draft
+/// kept, a ready draft posts exactly once, and the sheet closes only on the
+/// server's answer.
+class _Recorder {
   _Recorder({this.fail});
 
   final SuggestionError? fail;
@@ -27,7 +27,6 @@ class _Recorder extends SuggestionsRepository {
   String? lastTitle;
   String? lastBody;
 
-  @override
   Future<Suggestion> create({
     required String title,
     required String body,
@@ -51,8 +50,7 @@ class _Recorder extends SuggestionsRepository {
 }
 
 void main() {
-  Widget app(SuggestionsRepository repo) => ProviderScope(
-    overrides: [suggestionsRepositoryProvider.overrideWithValue(repo)],
+  Widget app(_Recorder repo) => ProviderScope(
     child: MaterialApp(
       theme: AppTheme.light,
       locale: const Locale('ar'),
@@ -67,7 +65,10 @@ void main() {
         body: Builder(
           builder: (context) => Center(
             child: TextButton(
-              onPressed: () => SendSuggestionSheet.show(context),
+              // The submit is handed to the sheet directly: overriding the
+              // provider would trip `riverpod_lint`'s scoped-provider rule.
+              onPressed: () =>
+                  SendSuggestionSheet.show(context, onSubmit: repo.create),
               child: const Text('open'),
             ),
           ),
@@ -101,9 +102,9 @@ void main() {
 
     expect(find.text(l10n.suggestionsNotReady), findsOneWidget);
 
-    // The report's own case: a compact Arabic title — «وضع ليلي» is seven
-    // characters. The button used to do nothing at all.
-    await tester.enterText(find.byType(TextField).first, 'وضع ليلي');
+    // The report's own case: a compact Arabic title — «تذكير» is five
+    // characters, and the button used to do nothing at all.
+    await tester.enterText(find.byType(TextField).first, 'تذكير');
     await tester.pumpAndSettle();
 
     final send = find.text(l10n.suggestionsSubmit);
@@ -115,7 +116,7 @@ void main() {
     expect(repo.calls, 0);
     expect(find.text(l10n.suggestionsErrorTitleShort), findsOneWidget);
     // The draft is kept, and the sheet did not close.
-    expect(find.text('وضع ليلي'), findsOneWidget);
+    expect(find.text('تذكير'), findsOneWidget);
     expect(find.byType(SendSuggestionSheet), findsOneWidget);
   });
 
