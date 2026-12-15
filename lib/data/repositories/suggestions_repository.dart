@@ -89,6 +89,32 @@ class SuggestionsRepository {
     }),
   );
 
+  /// How many things this member has not seen on the board yet.
+  ///
+  /// One integer: a suggestion someone else posted, a state move, or an answer
+  /// from the app admin, since they last opened the board. The server owns the
+  /// rule (a member's own post is not news to them, a deleted one is gone);
+  /// this only carries the number to the badge.
+  Future<int> unseenCount() async {
+    final data = await _rpc(
+      'suggestions_unseen_count',
+      const <String, Object?>{},
+    );
+    return switch (data) {
+      final int count => count,
+      final num count => count.toInt(),
+      _ => 0,
+    };
+  }
+
+  /// Records that the member has just looked at the board.
+  ///
+  /// Opening the board is the act that answers the badge — the list is in front
+  /// of them — so the screen calls this once and re-reads the count.
+  Future<void> markSeen() async {
+    await _rpc('mark_suggestions_seen', const <String, Object?>{});
+  }
+
   /// Adds or removes the caller's like and returns the settled row, so the
   /// screen replaces its optimistic copy with the server's own count.
   Future<Suggestion> toggleLike(String id) async => _one(

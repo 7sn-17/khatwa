@@ -132,6 +132,39 @@ and the button is dead only while its own request is in flight, which is the one
 state where a second post would be a real bug. `test/ui/send_suggestion_sheet_test.dart`
 drives the real sheet through its real route and holds all of it down.
 
+## The badge on the megaphone (owner, 2026-12-15)
+
+The board had no way of telling anyone it was alive: a suggestion posted by
+someone else, an answer from the app admin, or an idea moving to «قيد التنفيذ»
+all happened where the member was not looking. The megaphone now carries the
+**same numbered badge as the bell** — one widget (`BadgeCount`) for both, so the
+two can never drift into different shapes or corners — because it is the same
+kind of news.
+
+What the number counts, and why it is cheap:
+
+- `suggestions.status_changed_at` (a new column, moved by a `BEFORE UPDATE OF
+  status` trigger) is when a suggestion last **moved**. The count reads the
+  greatest of a suggestion's three moments — created, moved, answered — so one
+  suggestion is one unit however many times it changes, and an edit that is not
+  a move raises nothing.
+- `profiles.suggestions_seen_at` is when the member last **opened the board**.
+  It is written by `mark_suggestions_seen()` alone: no INSERT/UPDATE grant names
+  the column, so a client cannot move it (reading one's own value is allowed and
+  harmless — it is that member's own timestamp, and RLS scopes the row).
+- `suggestions_unseen_count()` is **one integer**: no author, no rows. A
+  member's own post is not news to them, and a deleted suggestion is gone.
+
+The board answers the badge by being opened (`SuggestionsScreen.initState` calls
+`markSeen()` and invalidates the count, fail-soft: a board that opened is a
+board that opened). A change made in the same instant as the look is not news —
+the count is strictly `>`, which is also what makes the rule testable inside one
+transaction.
+
+`supabase/tests/batch_15_suggestions_badge.sql` proves the ten rules (own post
+excluded, move counts, reply counts, one unit per suggestion, deleted gone, the
+mark settles it, and the two guards).
+
 ## Where it is checked
 
 `test/logic/suggestions_board_test.dart` (both lists, optimistic like, rollback,
@@ -142,3 +175,11 @@ no author, no date, no admin tools unless handed in) and
 title refused in place with the draft kept, a ready draft posted exactly once,
 one post from a double tap, and the sheet closing only on the server's answer).
 The server rules are held by `supabase/tests/batch_7_suggestions.sql`.
+## The enter-on-open rule, and the two guards
+
+- `batch_15` also asserts that a client **cannot write** `suggestions_seen_at`
+  (a permission error, not a silent no-op) and that `authenticated` with no
+  claims at all is refused `not_authenticated` by the count.
+- Reading one's own `suggestions_seen_at` is allowed: `profiles` carries a
+  table-level SELECT grant, RLS scopes the row to its owner, and the value is
+  that member's own timestamp. Only the write is the server's.

@@ -839,13 +839,20 @@ class KhatwaTopBar extends StatelessWidget {
     this.avatarUrl,
     this.greeting,
     this.unreadCount = 0,
+    this.suggestionCount = 0,
     this.onMegaphoneTap,
   });
 
   final String? avatarUrl;
   final String userName;
   final String? greeting;
+
+  /// The notifications inbox's unread count, for the bell's badge.
   final int unreadCount;
+
+  /// How many things on «رأيك مسموع» the member has not seen yet, for the
+  /// megaphone's badge — the same news in the same shape.
+  final int suggestionCount;
   final VoidCallback onAvatarTap;
   final VoidCallback onBellTap;
 
@@ -968,23 +975,42 @@ class KhatwaTopBar extends StatelessWidget {
           ),
           // «رأيك مسموع» sits beside the bell, on its own visual line: same
           // 48dp touch area, same ink, lifted 2dp inside it, and a quick 0.92
-          // shrink on press — no disc, no badge, no glow.
+          // shrink on press. It carries the board's own count — a suggestion
+          // someone else posted, a state move, an answer — in the **same**
+          // badge as the bell's, because it is the same kind of news: something
+          // happened where the member was not looking (owner, 2026-12-15).
           if (onMegaphoneTap != null)
             KhatwaPressScale(
               pressedScale: 0.92,
               child: Semantics(
                 button: true,
-                label: l10n.suggestionsEntryLabel,
+                label: suggestionCount > 0
+                    ? '${l10n.suggestionsEntryLabel} · $suggestionCount'
+                    : l10n.suggestionsEntryLabel,
                 child: SizedBox(
                   width: 48,
                   height: 48,
-                  child: Transform.translate(
-                    offset: const Offset(0, -2),
-                    child: IconButton(
-                      onPressed: onMegaphoneTap,
-                      padding: EdgeInsets.zero,
-                      icon: KhatwaMegaphone(color: ink, size: 26),
-                    ),
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: <Widget>[
+                      Transform.translate(
+                        offset: const Offset(0, -2),
+                        child: IconButton(
+                          onPressed: onMegaphoneTap,
+                          padding: EdgeInsets.zero,
+                          icon: KhatwaMegaphone(color: ink, size: 26),
+                        ),
+                      ),
+                      if (suggestionCount > 0)
+                        Positioned(
+                          top: 2,
+                          right: 1,
+                          child: BadgeCount(
+                            count: suggestionCount,
+                            isDark: isDark,
+                          ),
+                        ),
+                    ],
                   ),
                 ),
               ),
@@ -1006,34 +1032,7 @@ class KhatwaTopBar extends StatelessWidget {
                   Positioned(
                     top: 4,
                     right: 3,
-                    child: Container(
-                      padding: const EdgeInsets.fromLTRB(5, 1, 5, 0),
-                      decoration: BoxDecoration(
-                        color: KhatwaColors.danger,
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(
-                          color: isDark
-                              ? KhatwaColors.darkBackground
-                              : KhatwaColors.lightBackground,
-                          width: 2,
-                        ),
-                      ),
-                      constraints: const BoxConstraints(
-                        minWidth: 21,
-                        minHeight: 21,
-                      ),
-                      child: Text(
-                        '$unreadCount',
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w800,
-                          height: 1.35,
-                          fontFamily: AppTheme.fontFamily,
-                        ),
-                      ),
-                    ),
+                    child: BadgeCount(count: unreadCount, isDark: isDark),
                   ),
               ],
             ),
@@ -1042,6 +1041,52 @@ class KhatwaTopBar extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The little numbered badge the top bar's bell and megaphone both wear.
+///
+/// One widget for both on purpose: they are the same kind of news — something
+/// happened where the member was not looking — so they must never drift into
+/// two different sizes, colours or corner offsets. The red disc is
+/// [KhatwaColors.danger] with a 2px ring in the page's own background, which is
+/// what keeps it legible on top of an icon.
+class BadgeCount extends StatelessWidget {
+  /// Creates the badge.
+  const BadgeCount({required this.count, required this.isDark, super.key});
+
+  /// How many. Zero is never drawn by callers, but the widget renders "0" if
+  /// asked: the hiding rule belongs to the caller's layout.
+  final int count;
+
+  /// Which background the ring takes, so it sits on day and night alike.
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.fromLTRB(5, 1, 5, 0),
+    decoration: BoxDecoration(
+      color: KhatwaColors.danger,
+      borderRadius: BorderRadius.circular(999),
+      border: Border.all(
+        color: isDark
+            ? KhatwaColors.darkBackground
+            : KhatwaColors.lightBackground,
+        width: 2,
+      ),
+    ),
+    constraints: const BoxConstraints(minWidth: 21, minHeight: 21),
+    child: Text(
+      '$count',
+      textAlign: TextAlign.center,
+      style: const TextStyle(
+        color: Colors.white,
+        fontSize: 11.5,
+        fontWeight: FontWeight.w800,
+        height: 1.35,
+        fontFamily: AppTheme.fontFamily,
+      ),
+    ),
+  );
 }
 
 /// The HTML sheet motion (`.sheet` in the prototype):
