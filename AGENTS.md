@@ -170,11 +170,37 @@ After each approved implementation task:
 - never duplicate existing documentation;
 - preserve historical decisions, and explain a change when one is made.
 
-### Database change approval (permanent — owner, 2026-12-15)
-- **Any change to the live Supabase database needs explicit owner approval.**
-  Never run a migration, a destructive statement, or any write against the
-  production project without it; verify on a scratch/branch database first, and
-  prefer a reviewed migration file over ad-hoc SQL.
+### Database engineering authority (permanent — owner, 2026-12-15)
+**This replaces the earlier "database change approval" gate (owner,
+2026-12-15b).** Routine database engineering is an engineering task, not an
+approval: OpenCode carries out whatever an authorized development task requires
+— **creating and modifying migration files**, applying them to a development,
+test or the intended production database, and creating or changing **tables,
+columns, indexes, constraints, triggers, RPCs, RLS policies and grants** — and
+then runs the SQL tests and verifies that the schema, the migrations, the tests
+and the application code agree. **Never stop for a routine migration's approval.**
+
+The safeguards below are mandatory, and they are not a reason to ask for
+approval — they are the conditions the work is done under:
+
+1. Never expose, print, commit or leak a secret or credential.
+2. Never use production data as a test environment.
+3. Verify the target database and environment before executing a migration.
+4. Preserve existing user data.
+5. Prefer backward-compatible and reversible migrations.
+6. Never silently drop a table, delete user data or destroy records; no
+   destructive bulk operation without a demonstrably safe migration strategy.
+7. Never run an irreversible operation without a safe migration and recovery
+   strategy.
+8. Verify the actual result — never assume a migration succeeded.
+9. Never change the remote schema by hand, outside the repository's migration
+   system.
+10. Keep migrations, database tests, RPCs, RLS policies and application code
+    consistent with one another.
+
+If the target cannot be identified, credentials are missing, or a data-integrity
+risk cannot be mitigated, stop **that one operation**, change nothing, and report
+the exact blocker. That exception is never a reason to request routine approval.
 
 ## Commands (run where Flutter exists; same as CI)
 ```
@@ -449,22 +475,32 @@ Strict downward dependency: **ui → logic → data**. Do not skip layers.
   the client while a request is in flight is what produced `Bad state: Client
   is closed`; providers come and go, the process owns the client.
 
-## Design system (approved, from `design_reference/`)
+## Design system
 
-The product owner's approved design lives in `design_reference/`
-(`khatwa-desingn.html` — the authoritative prototype — and
-`khatwa-design-handoff.md`, the behaviour spec). Implement screens **natively**
-against it; never copy the HTML/CSS/JS and never use a WebView.
+The design the app ships lives in `design_reference/`
+(`khatwa-desingn.html` — the reference prototype — and
+`khatwa-design-handoff.md`, the behaviour spec). It is the app's **design
+identity** — the colours, type, spacing and components Khatwa is known by — and
+screens are implemented **natively** against it, never by copying the
+HTML/CSS/JS and never in a WebView.
 
-**The approved design is preserved, not redesigned.** The existing screens are
-the product owner's approved design; OpenCode is not the design authority. Do
-not replace existing layouts, colours, typography, navigation, spacing or shared
-components without a verified defect or an explicitly approved requirement; this
-kind of work is targeted improvement, never a full redesign. A **new screen or a
-substantial visual change** gets its creative design from a specialised design
-tool / external design workflow, the owner reviews and approves that design
-**before** implementation, and it is then implemented natively in Flutter to match
-the approved reference (with screenshot comparison evidence).
+**OpenCode is the design authority** (owner, 2026-12-15b). It designs,
+redesigns, implements and improves the interface and its behaviour
+independently, judging by the product requirements, the architecture, usability
+and accessibility, Arabic typography and RTL behaviour, visual consistency, and
+performance and maintainability. A specialised design tool or an **external
+design approval is not required**, and a screen is never blocked waiting on
+design sign-off.
+
+- A design decision the product owner has **explicitly requested** is a
+  requirement and is honoured as one; this authority never overrides a stated
+  feature requirement or an accessibility/usability need.
+- Keep the app recognisably Khatwa: extend the tokens and the shared widgets
+  rather than inventing parallel ones, and hold the quality bar below.
+- A redesign is allowed when it is the right engineering answer — it is no
+  longer gated behind "a verified defect or an approved requirement", though a
+  change that is only taste still earns its keep through the same bar as any
+  other work.
 
 - **Tokens:** `lib/core/theme/design_tokens.dart` is the single source of truth
   (`KhatwaTokens` light + dark, `KhatwaRadii`, `KhatwaSpace`, `KhatwaMotion`,
@@ -1112,8 +1148,10 @@ one only through a roadmap task that names a verified defect.
 - `tool/preflight.sh` and `tool/check_ota_gate.sh`.
 
 ## Scope boundaries
-- PRD is **back end only**; screen/UX design is a later phase owned by the
-  product owner. Do not add design specs.
+- PRD is **back end only**; the **UI/UX design is OpenCode's** (see *Design
+  system* above) — implemented natively against `design_reference/`, which is
+  the design identity rather than an approval gate. Keep design specs out of the
+  PRD.
 - **Not in MVP (Phases 0–1):** bidding, points, freeze, public groups,
   reporting/banning, advanced admin, ImageKit, khatmah certificate. Those are
   `tasks.md` Phases 4–6.

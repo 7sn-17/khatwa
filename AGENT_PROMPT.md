@@ -41,10 +41,11 @@ only — never Firestore, never Firebase Auth).
    source of truth for the server; every change is a migration file, applied to
    the remote project, with a new row in that README's table of test scripts.
 7. **`docs/`** — deep dives, one topic each (index in §8).
-8. **`design_reference/`** — the product owner's approved design
-   (`khatwa-desingn.html` = the prototype, `khatwa-design-handoff.md` = the
-   behaviour spec). Implement screens natively against it; never copy its HTML,
-   never a WebView.
+8. **`design_reference/`** — the app's design identity
+   (`khatwa-desingn.html` = the reference prototype, `khatwa-design-handoff.md` =
+   the behaviour spec). **You are the design authority** (`AGENTS.md` → *Design
+   system*): implement screens natively against it, never a WebView, and design
+   freely where the app needs it — there is no external design approval to wait for.
 9. **`lib/`** — the app. Skim the layer you are about to touch, and read the
    feature folder you are changing in full before editing it.
 10. **`test/`** — the existing proofs. A change that alters behaviour is expected
