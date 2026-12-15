@@ -43,6 +43,16 @@ void main() {
     'shared_groups': shared,
   });
 
+  /// A real phone's surface: the harness default of 800×600 scales every `.sp`
+  /// in the sheet differently from the device, and it sits low enough to push
+  /// the chips off the bottom of the screen.
+  void phone(WidgetTester tester) {
+    tester.view
+      ..physicalSize = const Size(392.73, 800.73)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+  }
+
   Widget app(Widget child) => ScreenUtilInit(
     designSize: const Size(392.73, 800.73),
     splitScreenMode: true,
@@ -50,8 +60,9 @@ void main() {
       theme: AppTheme.light,
       locale: const Locale('ar'),
       supportedLocales: AppLocalizations.supportedLocales,
-      localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+      localizationsDelegates: const <LocalizationsDelegate<Object>>[
         AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
@@ -62,6 +73,7 @@ void main() {
   const key = (userId: 'u1', groupId: 'g1');
 
   testWidgets('a shared group chip hands back its own id', (tester) async {
+    phone(tester);
     String? picked;
     final data = summary(
       shared: const <Map<String, Object?>>[
@@ -95,6 +107,7 @@ void main() {
   });
 
   testWidgets('no chips are drawn about oneself', (tester) async {
+    phone(tester);
     final data = summary(
       isSelf: true,
       shared: const <Map<String, Object?>>[
@@ -119,6 +132,7 @@ void main() {
   testWidgets('picking another shared group re-reads the sheet for it', (
     tester,
   ) async {
+    phone(tester);
     final reads = <String>[];
     final fromG1 = summary(
       shared: const <Map<String, Object?>>[
@@ -166,6 +180,7 @@ void main() {
   });
 
   testWidgets('a member of only one group sees no selector', (tester) async {
+    phone(tester);
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -184,6 +199,7 @@ void main() {
   testWidgets('the sheet lays out at a 1.3× font without overflowing', (
     tester,
   ) async {
+    phone(tester);
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
