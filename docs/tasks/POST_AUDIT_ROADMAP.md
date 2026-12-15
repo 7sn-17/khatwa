@@ -10,12 +10,16 @@
 > `COMPLETED` only when its acceptance criteria are met and the evidence is
 > recorded on the task itself.
 
-**Revision:** 3 (2026-12-15) — reconciled with `origin/main` @ `5f8a1ee`: KH-P1-01
-is already fixed on main (`fc811b8`), the audit is annotated as a `0cd7300`
-snapshot, KH-P1-03 is strengthened (db start/snapshot, disposable-only), the
-owner's P0.5 decisions are recorded (measurable criteria, P3 tasks), and P2
-hygiene is applied. Revision 2 was 2026-12-14 (task fields, Phase 1 dependency,
-free-tier rules); revision 1 was 2026-12-14.
+**Revision:** 4 (2026-12-15b) — governance update: the **design-preservation
+rule** is removed and replaced by OpenCode's **design authority**, and the
+**database change approval** gate is replaced by **database engineering
+authority** with ten mandatory safeguards (§B.3). Revision 3 (2026-12-15) was
+reconciled with `origin/main` @ `5f8a1ee`: KH-P1-01 is already fixed on main
+(`fc811b8`), the audit is annotated as a `0cd7300` snapshot, KH-P1-03 is
+strengthened (db start/snapshot, disposable-only), the owner's P0.5 decisions are
+recorded (measurable criteria, P3 tasks), and P2 hygiene is applied. Revision 2
+was 2026-12-14 (task fields, Phase 1 dependency, free-tier rules); revision 1 was
+2026-12-14.
 
 ---
 
@@ -81,11 +85,14 @@ These apply to **every** task in this roadmap.
 7. **Test every meaningful change**; add a regression test for every fixed defect.
 8. **Update project documentation and engineering memory** in the same change
    (`AGENTS.md` rules; `docs/`; this file; `tasks.md` where appropriate).
-9. **Never expose secrets and never run destructive database operations**
-   without explicit approval; never print secret values.
-10. **No production migration, deployment, release, version promotion or
-    `main` merge without explicit owner approval.** A green CI run is not
-    permission to release or merge.
+9. **Never expose secrets**; never print secret values. A destructive database
+   operation follows the safeguards in §B.3 — a safe, verifiable, reversible
+   strategy, never a silent drop.
+10. **No deployment, release, version promotion or `main` merge without explicit
+    owner approval.** A green CI run is not permission to release or merge.
+    Routine **database engineering is not gated here** — creating and applying
+    migrations is engineering work done under the authority and safeguards in
+    §B.3.
 
 ### B.2 Free-tier resource governance (permanent constraint)
 
@@ -118,6 +125,44 @@ statement-level `notify_after_insert` poke (and removal of the *redundant* manua
 pokes in KH-P3-07); a bounded notification dispatch (every 15 min, not per-row);
 catalog mirrors that never copy APK/`.fptc` binaries through Supabase; a 10-day
 notification-log retention.
+
+### B.3 Database engineering authority (supersedes the former approval gate)
+
+**The earlier rule required explicit owner approval for every change to the live
+database. That gate is removed (owner, 2026-12-15b).** It was written on
+2026-12-15 and is kept here as history; it no longer applies.
+
+Database engineering is an ordinary engineering responsibility of an authorized
+task. OpenCode independently **creates and modifies migration files**, applies
+them to a development, test or the intended production database, and creates or
+changes **tables, columns, indexes, constraints, triggers, RPCs, RLS policies
+and grants**; it then **runs the database tests** and verifies that the schema,
+the migrations, the tests and the application code agree. **Do not request owner
+approval for a routine migration or database operation.**
+
+The safeguards are mandatory and are the conditions of that authority, not a
+reason to ask:
+
+1. Never expose, print, commit or leak a secret or credential.
+2. Never use production data as a test environment.
+3. Verify the target database and environment before executing a migration.
+4. Preserve existing user data.
+5. Prefer backward-compatible and reversible migrations.
+6. Never silently drop a table, delete user data or destroy records; no
+   destructive bulk operation without a demonstrably safe migration strategy.
+7. Never run an irreversible operation without a safe migration and recovery
+   strategy.
+8. Verify the actual result — never assume a migration succeeded.
+9. Never change the remote schema by hand, outside the repository's migration
+   system.
+10. Keep migrations, database tests, RPCs, RLS policies and application code
+    consistent.
+
+This authority is **about database work only**. Approval rules that govern other
+things still stand: releases, publishing and version promotion (§B.1 rule 10 and
+the Phase 7 *Release law*), paid services and recurring consumption (§B.2),
+repository/branch-protection settings (§B.1), and dependency changes
+(`AGENTS.md` → *Dependency governance*).
 
 ---
 
@@ -823,19 +868,21 @@ Phases run **in order**. A task may not start before every task it depends on is
 
 ### Phase 5 — UI/UX Improvements
 
-> **UI Design & Implementation policy (owner, 2026-12-15).** The existing design is
-> approved and is **preserved, not redesigned** — Phase 5 is **not** a full
-> redesign. No task may replace existing layouts, colours, typography, navigation,
-> spacing or shared components without a **verified problem or an explicitly
-> approved requirement**. Business logic, navigation behaviour and user data stay
-> intact. Every visual change carries before/after screenshot evidence; Arabic/RTL,
-> accessibility and responsive behaviour are verified, not assumed.
+> **UI Design & Implementation policy (supersedes the design-preservation rule;
+> owner, 2026-12-15b).** The former rule — existing screens are approved and may
+> not be replaced without a verified problem or an approved requirement, and a
+> new screen needs a specialised design tool and owner sign-off **before**
+> implementation — is **removed**. **OpenCode is the design authority**
+> (`AGENTS.md` → *Design system*): it designs, redesigns, implements and improves
+> the UI/UX independently, with no external design approval to wait for.
+> Business logic, navigation behaviour and user data stay intact. Arabic/RTL,
+> accessibility and responsive behaviour are verified, not assumed, and a visual
+> change still carries before/after screenshot evidence where practical.
 >
-> **New screens / substantial visual changes.** Creative UI/UX design comes from a
-> **specialised design tool / external design workflow**, not from this agent from
-> scratch. The owner reviews and approves that design **before** implementation;
-> the change is then implemented **natively in Flutter** to match the approved
-> reference as closely as practical, with screenshot comparison evidence.
+> The bar is the product's quality, not a signature: keep the app recognisably
+> Khatwa, extend the existing tokens and shared widgets rather than inventing
+> parallel ones, and honour any design decision the owner has explicitly
+> requested.
 
 #### KH-P5-01 — Design consistency
 - **Phase:** 5 · **Priority:** P3 · **Status:** NOT_STARTED
@@ -847,12 +894,12 @@ Phases run **in order**. A task may not start before every task it depends on is
 - **Dependencies:** KH-P3-09
 - **Expected result:** Consistent tokens/components across screens.
 - **Acceptance criteria:** Documented inconsistencies resolved by extending the
-  existing tokens/widgets; design identity kept; **no approved screen is replaced
-  or redesigned**; screenshots attached.
+  existing tokens/widgets; design identity kept; a redesign is allowed where it
+  is the right answer (`AGENTS.md` → *Design system*); screenshots attached.
 - **Files/components:** `lib/core/theme/**`, `lib/ui/widgets/**`.
 - **Required tests:** existing UI tests.
-- **Risks & safeguards:** Do not redesign approved screens; extend the existing
-  shared widgets only.
+- **Risks & safeguards:** Prefer extending the existing shared widgets over
+  inventing parallel ones; keep business logic and user data intact.
 - **Evidence:** commits/PRs: — · tests: — · blockers: — · completed: —.
 
 #### KH-P5-02 — Accessibility
@@ -1082,11 +1129,12 @@ Phases run **in order**. A task may not start before every task it depends on is
 
 ### Phase 7 — Final Verification and Release Readiness
 
-> **Release law.** No production migration, deployment, release publication,
-> version promotion, or `main` merge may happen without explicit owner approval.
+> **Release law.** No deployment, release publication, version promotion, or
+> `main` merge may happen without explicit owner approval.
 > A green CI run is **not** permission to release or merge. A release also
 > requires Arabic «ما الجديد» notes (`release_notes/ar.txt`) and a version bump;
-> never publish a build that is not a patchable OTA host.
+> never publish a build that is not a patchable OTA host. Routine **database
+> engineering is not part of this law** — it is engineering work under §B.3.
 
 #### KH-P7-01 — Full regression testing
 - **Phase:** 7 · **Priority:** P1 · **Status:** NOT_STARTED
