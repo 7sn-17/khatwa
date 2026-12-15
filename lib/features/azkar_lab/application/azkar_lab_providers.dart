@@ -56,5 +56,5 @@ Future<List<Zikr>> azkarFilteredRecords(Ref ref) {
 @riverpod
 Future<AzkarValidationResult> azkarValidation(Ref ref) async {
   final records = await ref.watch(azkarRepositoryProvider).all();
-  return const AzkarContentValidator().validateAll(records);
+  return const AzkarContentValidator().validateForImport(records);
 }

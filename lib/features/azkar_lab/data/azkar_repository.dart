@@ -25,9 +25,13 @@ class AzkarContentException implements Exception {
 /// asynchronous *by accident*: a real source will be, and the whole module is
 /// shaped to await it from the start.
 abstract interface class AzkarRepository {
-  /// Every entry.
+  /// Every entry, ordered by category, then [Zikr.order], then [Zikr.id].
+  ///
+  /// The returned list is unmodifiable, so a caller cannot change the source.
   Future<List<Zikr>> all();
 
-  /// The entries in [category].
+  /// The entries in [category], ordered by [Zikr.order] then [Zikr.id].
+  ///
+  /// The returned list is unmodifiable.
   Future<List<Zikr>> byCategory(AzkarCategory category);
 }

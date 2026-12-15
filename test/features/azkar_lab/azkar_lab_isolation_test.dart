@@ -5,7 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 /// The guard that keeps the Azkar Lab isolated, mechanically rather than in
 /// prose:
 ///
-///   * nothing inside the lab reaches for production code or a cloud SDK;
+///   * nothing inside the lab reaches for production code or a cloud SDK, in
+///     an `import` **or** a re-`export`;
 ///   * nothing in the production app imports the lab.
 ///
 /// If either ever changes, this test fails the build — which is the point of an
@@ -13,9 +14,13 @@ import 'package:flutter_test/flutter_test.dart';
 /// integration (see `docs/azkar-lab.md`).
 const String _labDir = 'lib/features/azkar_lab';
 
-/// `import '…';` at the start of a line, single or double quoted.
+/// `import '…';` / `export '…';` at the start of a line.
 final RegExp _importLine = RegExp(
   r'''^\s*import\s+['"]([^'"]+)['"]''',
+  multiLine: true,
+);
+final RegExp _exportLine = RegExp(
+  r'''^\s*export\s+['"]([^'"]+)['"]''',
   multiLine: true,
 );
 
@@ -35,19 +40,28 @@ List<File> _dartFilesIn(String directory) =>
         .where((file) => file.path.endsWith('.dart'))
         .toList(growable: false);
 
+bool _isForbiddenTarget(String uri) =>
+    _forbiddenPrefixes.any(uri.startsWith) ||
+    (uri.startsWith('package:khatwa/') &&
+        !uri.startsWith('package:khatwa/features/azkar_lab/'));
+
 void main() {
   test('the lab imports no production Khatwa code', () {
     final offenders = <String>[];
     for (final file in _dartFilesIn(_labDir)) {
-      for (final match in _importLine.allMatches(file.readAsStringSync())) {
+      final source = file.readAsStringSync();
+      for (final match in _importLine.allMatches(source)) {
         final uri = match.group(1)!;
-        final isKhatwa = uri.startsWith('package:khatwa/');
-        final isLab = uri.startsWith('package:khatwa/features/azkar_lab/');
         final isRelative =
             !uri.startsWith('package:') && !uri.startsWith('dart:');
-        final isForbidden = _forbiddenPrefixes.any(uri.startsWith);
-        if (isForbidden || (isKhatwa && !isLab) || isRelative) {
+        if (_isForbiddenTarget(uri) || isRelative) {
           offenders.add('${file.path} imports $uri');
+        }
+      }
+      for (final match in _exportLine.allMatches(source)) {
+        final uri = match.group(1)!;
+        if (_isForbiddenTarget(uri)) {
+          offenders.add('${file.path} exports $uri');
         }
       }
     }
@@ -55,8 +69,8 @@ void main() {
       offenders,
       isEmpty,
       reason:
-          'The lab must use absolute imports and touch no production code '
-          'or cloud SDK. Offenders:\n${offenders.join('\n')}',
+          'The lab must use absolute imports and touch no production '
+          'code or cloud SDK. Offenders:\n${offenders.join('\n')}',
     );
   });
 

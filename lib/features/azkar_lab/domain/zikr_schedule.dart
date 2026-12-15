@@ -21,19 +21,54 @@ class AzkarTimeOfDay {
 
   /// The minute, `0`–`59`.
   final int minute;
+
+  @override
+  bool operator ==(Object other) =>
+      other is AzkarTimeOfDay && other.hour == hour && other.minute == minute;
+
+  @override
+  int get hashCode => Object.hash(hour, minute);
+
+  @override
+  String toString() =>
+      'AzkarTimeOfDay(${hour.toString().padLeft(2, '0')}:'
+      '${minute.toString().padLeft(2, '0')})';
 }
 
 /// An optional reminder schedule attached to one entry.
 ///
 /// Modelled only: the lab draws no notification and asks for no permission, so
 /// this can be carried by the content model without any runtime behaviour.
+/// [times] is copied to an unmodifiable list at construction, so a caller can
+/// never mutate a record's schedule after the fact.
 class ZikrSchedule {
   /// Creates a schedule.
-  const ZikrSchedule({required this.times, this.enabled = true});
+  ZikrSchedule({required List<AzkarTimeOfDay> times, this.enabled = true})
+    : times = List<AzkarTimeOfDay>.unmodifiable(times);
 
-  /// The times the entry would be reminded at.
+  /// The times the entry would be reminded at (unmodifiable).
   final List<AzkarTimeOfDay> times;
 
   /// Whether the schedule is active. Defaults to on, as in the product.
   final bool enabled;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ZikrSchedule &&
+      other.enabled == enabled &&
+      _timesEqual(other.times, times);
+
+  @override
+  int get hashCode => Object.hash(enabled, Object.hashAll(times));
+
+  @override
+  String toString() => 'ZikrSchedule(${times.length} times, enabled: $enabled)';
+}
+
+bool _timesEqual(List<AzkarTimeOfDay> a, List<AzkarTimeOfDay> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
 }

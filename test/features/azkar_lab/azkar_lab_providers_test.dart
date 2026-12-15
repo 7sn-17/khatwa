@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:khatwa/features/azkar_lab/application/azkar_lab_providers.dart';
 import 'package:khatwa/features/azkar_lab/data/demo_azkar_data.dart';
 import 'package:khatwa/features/azkar_lab/domain/azkar_category.dart';
+import 'package:khatwa/features/azkar_lab/domain/content_status.dart';
 
 /// The module's own wiring, proven without the app: a bare `ProviderContainer`
 /// is enough to initialize it, which is the point of the lab.
@@ -17,7 +18,10 @@ void main() {
     final container = makeContainer();
     final records = await container.read(azkarRecordsProvider.future);
     expect(records, hasLength(kDemoAzkarRecords.length));
-    expect(records.every((zikr) => zikr.isPlaceholder), isTrue);
+    expect(
+      records.every((zikr) => zikr.status == ContentStatus.placeholder),
+      isTrue,
+    );
   });
 
   test('the default filter shows every category', () async {

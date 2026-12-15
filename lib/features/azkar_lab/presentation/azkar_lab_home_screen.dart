@@ -1,9 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khatwa/features/azkar_lab/application/azkar_lab_providers.dart';
-import 'package:khatwa/features/azkar_lab/data/demo_azkar_data.dart';
 import 'package:khatwa/features/azkar_lab/domain/azkar_category.dart';
 import 'package:khatwa/features/azkar_lab/domain/azkar_validation.dart';
+import 'package:khatwa/features/azkar_lab/domain/content_status.dart';
+import 'package:khatwa/features/azkar_lab/domain/source_reference.dart';
 import 'package:khatwa/features/azkar_lab/domain/zikr.dart';
+import 'package:khatwa/features/azkar_lab/presentation/azkar_lab_strings.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The Azkar Lab's demo screen.
@@ -79,7 +81,7 @@ class _ValidationBanner extends StatelessWidget {
       data: (result) => _BannerRow(
         icon: result.isValid ? Icons.check_circle : Icons.error,
         text: result.isValid
-            ? 'فحص المحتوى: سليم بنيوياً (وبيانات تجريبية، فلا تُنشر).'
+            ? 'فحص المحتوى: البنية والمصادر سليمة (وبيانات تجريبية، فلا تُنشر).'
             : 'فحص المحتوى: ${result.problems.length} ملاحظة.',
       ),
       loading: () => const _BannerRow(
@@ -221,7 +223,7 @@ class _RecordTile extends StatelessWidget {
                     style: theme.textTheme.titleMedium,
                   ),
                 ),
-                if (zikr.isPlaceholder) const _PlaceholderBadge(),
+                _StatusBadge(status: zikr.status),
               ],
             ),
             const SizedBox(height: 6),
@@ -231,7 +233,10 @@ class _RecordTile extends StatelessWidget {
               'التكرار: ${zikr.repeatCount}',
               style: theme.textTheme.bodySmall,
             ),
-            Text('المصدر: ${zikr.source}', style: theme.textTheme.bodySmall),
+            Text(
+              'المصدر: ${referenceLabel(zikr.reference)}',
+              style: theme.textTheme.bodySmall,
+            ),
             Text(
               'التصنيف: ${zikr.category.titleAr} (${zikr.category.id})',
               style: theme.textTheme.bodySmall,
@@ -243,8 +248,22 @@ class _RecordTile extends StatelessWidget {
   }
 }
 
-class _PlaceholderBadge extends StatelessWidget {
-  const _PlaceholderBadge();
+/// How a citation is shown: the owner's exact wording when supplied, otherwise
+/// the collection and its location. This is display only — it never rewrites
+/// the stored citation.
+String referenceLabel(SourceReference? reference) {
+  if (reference == null) return 'لا يوجد مصدر';
+  final attribution = reference.attribution?.trim();
+  if (attribution != null && attribution.isNotEmpty) return attribution;
+  final location = reference.location?.trim();
+  if (location == null || location.isEmpty) return reference.collection;
+  return '${reference.collection} — $location';
+}
+
+class _StatusBadge extends StatelessWidget {
+  const _StatusBadge({required this.status});
+
+  final ContentStatus status;
 
   @override
   Widget build(BuildContext context) {
@@ -256,7 +275,7 @@ class _PlaceholderBadge extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
       ),
       child: Text(
-        'تجريبي',
+        status.id,
         style: TextStyle(fontSize: 12, color: scheme.onSecondaryContainer),
       ),
     );

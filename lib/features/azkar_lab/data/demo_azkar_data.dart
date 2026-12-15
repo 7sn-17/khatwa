@@ -1,26 +1,25 @@
 /// Demo scaffolding for the Azkar Lab.
 ///
-/// **Nothing in this file is real content.** Every record is explicitly marked
-/// `isPlaceholder: true`, its text says so in plain Arabic, and the content
-/// validator refuses any placeholder the moment a collection is checked for
-/// release. The records exist only so the architecture and its tests have
-/// something to carry; they must be deleted, never published. See
-/// `docs/azkar-lab.md` → *Content safety*.
+/// **Nothing in this file is real content.** Every record is a `placeholder`:
+/// its text says so in plain Arabic, and its citation is explicitly fake. The
+/// release validator refuses any status other than `verified`, so scaffolding
+/// can never be mistaken for approved content. The records exist only so the
+/// architecture and its tests have something to carry; they must be deleted,
+/// never published. See `docs/azkar-lab.md` → *Content safety*.
 library;
 
 import 'package:khatwa/features/azkar_lab/domain/azkar_category.dart';
+import 'package:khatwa/features/azkar_lab/domain/content_status.dart';
+import 'package:khatwa/features/azkar_lab/domain/source_reference.dart';
 import 'package:khatwa/features/azkar_lab/domain/zikr.dart';
-
-/// The banner the demo UI shows above every screen.
-const String kDemoDataNotice =
-    'بيانات تجريبية — ليست أذكاراً حقيقية، ولا تُنشر ولا تُعتمد.';
 
 /// Placeholder records shaped like real entries, for the architecture only.
 ///
-/// There is one bucket's worth of each category, so filtering, ordering and
+/// There is at least one record per category, so filtering, ordering and
 /// validation can all be exercised. The texts are written to be unmistakably
-/// fake: they describe themselves as placeholders rather than resembling any
-/// remembrance. Do not treat any field here as content.
+/// fake, and every citation is a `مرجع تجريبي` — it describes itself as a
+/// stand-in rather than resembling any real source. Do not treat any field
+/// here as content.
 const List<Zikr> kDemoAzkarRecords = <Zikr>[
   Zikr(
     id: 'demo-morning-1',
@@ -28,9 +27,13 @@ const List<Zikr> kDemoAzkarRecords = <Zikr>[
     title: 'عنصر تجريبي ١',
     text: 'نصّ تجريبي يحلّ مكان الذكر — ليس ذكراً ولا يُنشر.',
     repeatCount: 1,
-    source: 'مصدر تجريبي ١ (يُستبدل بمصدر موثّق)',
+    status: ContentStatus.placeholder,
+    reference: SourceReference(
+      kind: SourceKind.book,
+      collection: 'مرجع تجريبي ١ (يُستبدل بمصدر موثّق)',
+      location: 'موضع تجريبي ١',
+    ),
     order: 1,
-    isPlaceholder: true,
   ),
   Zikr(
     id: 'demo-morning-2',
@@ -38,9 +41,13 @@ const List<Zikr> kDemoAzkarRecords = <Zikr>[
     title: 'عنصر تجريبي ٢',
     text: 'سطر عرض ثانٍ للتحقّق من الترتيب والتصفية.',
     repeatCount: 3,
-    source: 'مصدر تجريبي ٢ (يُستبدل بمصدر موثّق)',
+    status: ContentStatus.placeholder,
+    reference: SourceReference(
+      kind: SourceKind.book,
+      collection: 'مرجع تجريبي ٢ (يُستبدل بمصدر موثّق)',
+      location: 'موضع تجريبي ٢',
+    ),
     order: 2,
-    isPlaceholder: true,
   ),
   Zikr(
     id: 'demo-evening-1',
@@ -48,9 +55,13 @@ const List<Zikr> kDemoAzkarRecords = <Zikr>[
     title: 'عنصر تجريبي ٣',
     text: 'نصّ تجريبي لقسم المساء — للبنية فقط.',
     repeatCount: 1,
-    source: 'مصدر تجريبي ٣ (يُستبدل بمصدر موثّق)',
+    status: ContentStatus.placeholder,
+    reference: SourceReference(
+      kind: SourceKind.book,
+      collection: 'مرجع تجريبي ٣ (يُستبدل بمصدر موثّق)',
+      location: 'موضع تجريبي ٣',
+    ),
     order: 1,
-    isPlaceholder: true,
   ),
   Zikr(
     id: 'demo-after-prayer-1',
@@ -58,9 +69,13 @@ const List<Zikr> kDemoAzkarRecords = <Zikr>[
     title: 'عنصر تجريبي ٤',
     text: 'نصّ تجريبي لقسم ما بعد الصلاة — للبنية فقط.',
     repeatCount: 5,
-    source: 'مصدر تجريبي ٤ (يُستبدل بمصدر موثّق)',
+    status: ContentStatus.placeholder,
+    reference: SourceReference(
+      kind: SourceKind.book,
+      collection: 'مرجع تجريبي ٤ (يُستبدل بمصدر موثّق)',
+      location: 'موضع تجريبي ٤',
+    ),
     order: 1,
-    isPlaceholder: true,
   ),
   Zikr(
     id: 'demo-sleep-1',
@@ -68,9 +83,13 @@ const List<Zikr> kDemoAzkarRecords = <Zikr>[
     title: 'عنصر تجريبي ٥',
     text: 'نصّ تجريبي لقسم النوم — للبنية فقط.',
     repeatCount: 1,
-    source: 'مصدر تجريبي ٥ (يُستبدل بمصدر موثّق)',
+    status: ContentStatus.placeholder,
+    reference: SourceReference(
+      kind: SourceKind.book,
+      collection: 'مرجع تجريبي ٥ (يُستبدل بمصدر موثّق)',
+      location: 'موضع تجريبي ٥',
+    ),
     order: 1,
-    isPlaceholder: true,
   ),
   Zikr(
     id: 'demo-general-1',
@@ -78,9 +97,13 @@ const List<Zikr> kDemoAzkarRecords = <Zikr>[
     title: 'عنصر تجريبي ٦',
     text: 'نصّ تجريبي لقسم الأذكار العامة — للبنية فقط.',
     repeatCount: 10,
-    source: 'مصدر تجريبي ٦ (يُستبدل بمصدر موثّق)',
+    status: ContentStatus.placeholder,
+    reference: SourceReference(
+      kind: SourceKind.book,
+      collection: 'مرجع تجريبي ٦ (يُستبدل بمصدر موثّق)',
+      location: 'موضع تجريبي ٦',
+    ),
     order: 1,
-    isPlaceholder: true,
   ),
   Zikr(
     id: 'demo-supplication-1',
@@ -88,8 +111,12 @@ const List<Zikr> kDemoAzkarRecords = <Zikr>[
     title: 'عنصر تجريبي ٧',
     text: 'نصّ تجريبي لقسم الأدعية — للبنية فقط.',
     repeatCount: 1,
-    source: 'مصدر تجريبي ٧ (يُستبدل بمصدر موثّق)',
+    status: ContentStatus.placeholder,
+    reference: SourceReference(
+      kind: SourceKind.book,
+      collection: 'مرجع تجريبي ٧ (يُستبدل بمصدر موثّق)',
+      location: 'موضع تجريبي ٧',
+    ),
     order: 1,
-    isPlaceholder: true,
   ),
 ];
