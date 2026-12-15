@@ -2761,3 +2761,13 @@ Owner's second pass over the invitation work, in the same session.
   `supabase/tests/batch_8_suggestion_reply_notice.sql` — 12 checks, green.
   Edge `send-notifications` renders it (v20) and now carries `suggestion_id` in
   the push data. Still open: the in-app route for that payload (deep-link work).
+
+- [~] **Notification deep links (owner, 2026-12-15) — partly built, verified on
+  CI.** Every tap now marks its card read (the sender carries the row's own
+  `notification_id`), and a notice about a suggestion opens «رأيك مسموع» on that
+  idea instead of a group's wird (`openSuggestionProvider`, the same
+  value-not-a-route rule as Today). Cold start, background and foreground all
+  end in the same `_open`. Still open: the inbox row does not route yet
+  (`UiNotification` carries no `data`), `admin_new_suggestion` does not switch
+  the board into admin mode, no Android notification tag, and the widget tests
+  for payload → route. See `docs/notification-deep-links.md`.

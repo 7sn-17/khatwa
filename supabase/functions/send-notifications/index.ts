@@ -711,6 +711,9 @@ Deno.serve(async (req: Request) => {
     if (typeof row.data?.suggestion_id === "string") {
       data.suggestion_id = row.data.suggestion_id;
     }
+    // The row's own id, so the app can mark exactly this card read when the
+    // member opens the notification from the system.
+    data.notification_id = String(row.id);
 
     const outcomes = await Promise.all(
       tokens.map((token) => sendOne(sa, token, bearer, text.title, text.body, data)),

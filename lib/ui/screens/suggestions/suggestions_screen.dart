@@ -33,7 +33,11 @@ import 'package:material_ui/material_ui.dart';
 /// the model has no field for one.
 class SuggestionsScreen extends ConsumerStatefulWidget {
   /// Creates the screen.
-  const SuggestionsScreen({super.key});
+  const SuggestionsScreen({super.key, this.focusId});
+
+  /// The suggestion to bring forward when the board was opened from a notice
+  /// about it, so a tap lands on the idea it was about.
+  final String? focusId;
 
   @override
   ConsumerState<SuggestionsScreen> createState() => _SuggestionsScreenState();
@@ -63,6 +67,10 @@ class _SuggestionsScreenState extends ConsumerState<SuggestionsScreen>
   void initState() {
     super.initState();
     _scroll.addListener(_onScroll);
+    // A notice about a suggestion opens the board on that one: the same
+    // highlight a just-posted idea gets, so the member sees which idea the
+    // answer belongs to without hunting for it.
+    _freshId = widget.focusId;
   }
 
   @override
