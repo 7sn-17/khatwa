@@ -17,6 +17,16 @@ import 'package:material_ui/material_ui.dart';
 /// but the form must never send something the server would refuse, and it
 /// never lose what was typed when the answer is no.
 void main() {
+  /// A real phone's surface, so `ScreenUtil` scales as it does on the device
+  /// (the harness default of 800×600 doubles every `.sp` and pushes the form's
+  /// own controls off the bottom of the screen).
+  void phone(WidgetTester tester) {
+    tester.view
+      ..physicalSize = const Size(392.73, 800.73)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+  }
+
   Widget harness(Widget child, {Locale locale = const Locale('ar')}) =>
       ScreenUtilInit(
         designSize: const Size(392.73, 800.73),
@@ -25,8 +35,9 @@ void main() {
           theme: AppTheme.light,
           locale: locale,
           supportedLocales: AppLocalizations.supportedLocales,
-          localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+          localizationsDelegates: const <LocalizationsDelegate<Object>>[
             AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
             GlobalWidgetsLocalizations.delegate,
             GlobalCupertinoLocalizations.delegate,
           ],
@@ -40,6 +51,7 @@ void main() {
   testWidgets('the action row names itself and hands the tap on', (
     tester,
   ) async {
+    phone(tester);
     var taps = 0;
     await tester.pumpWidget(
       harness(ReportMemberAction(onPressed: () => taps++)),
@@ -59,6 +71,7 @@ void main() {
   testWidgets('an empty form sends nothing, and says what is missing', (
     tester,
   ) async {
+    phone(tester);
     var calls = 0;
     await tester.pumpWidget(
       harness(
@@ -88,6 +101,7 @@ void main() {
   testWidgets('a complete form hands over exactly what was chosen', (
     tester,
   ) async {
+    phone(tester);
     String? sentCategory;
     String? sentReason;
     String? sentDetails;
@@ -137,6 +151,7 @@ void main() {
   testWidgets('a refusal keeps the form open with what was typed', (
     tester,
   ) async {
+    phone(tester);
     await tester.pumpWidget(
       harness(
         ReportFormSheet(
