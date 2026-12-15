@@ -398,7 +398,7 @@ jobs:
       # failure would otherwise fall through to the plain-APK branch and ship a
       # host that can never be patched.
       - name: Cache Gradle artifacts
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/.gradle/caches

@@ -159,7 +159,7 @@ jobs:
       # while downloading artifacts from the network». A warm cache turns those
       # fetches into a local hit.
       - name: Cache Gradle artifacts
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/.gradle/caches
