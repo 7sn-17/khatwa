@@ -1,6 +1,7 @@
 import 'package:khatwa/core/storage/shared_preferences_provider.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
+import 'package:khatwa/logic/providers/open_today_provider.dart';
 import 'package:khatwa/logic/services/reminder_prefs_store.dart';
 import 'package:khatwa/logic/services/reminder_service.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -14,8 +15,14 @@ ReminderPrefsStore reminderPrefsStore(Ref ref) =>
 
 /// The device's reminder scheduling service.
 @Riverpod(keepAlive: true)
-ReminderService reminderService(Ref ref) =>
-    ReminderService(ref.watch(reminderPrefsStoreProvider));
+ReminderService reminderService(Ref ref) {
+  // A tapped reminder asks for Today, naming its own group — the same value a
+  // tapped **push** writes, so both roads land on the shell's Today tab with
+  // the right group selected. The service stays free of the router.
+  return ReminderService(ref.watch(reminderPrefsStoreProvider))
+    ..onReminderTapped = (groupId) =>
+        ref.read(openTodayProvider.notifier).request(groupId: groupId);
+}
 
 /// The master reminder switch: read from the store, toggled from the
 /// sub-screen. Kept alive so the value outlives a screen.

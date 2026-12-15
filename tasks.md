@@ -2739,3 +2739,94 @@ Owner's second pass over the invitation work, in the same session.
   its per-user action sheet, the admin-reply/author widgets, and server-side
   reading-log validation (the client gate lands first; build-11 clients are
   accepted until patched).
+
+- [x] **Reset permissions (owner, 2026-12-15) — the server half is built and
+  verified live.** App admin: any user, any group, or global. Group admin: only
+  a plain member of their own group, never global, never another group, never
+  another admin, never the owner. Regular member: never. Enforced in
+  `assert_may_reset` (the RPC), not by hiding a control. A persisted marker
+  (`member_resets`) plus BEFORE INSERT guards on `points_ledger` /
+  `leaderboard_days` mean a recompute can never bring the points back. Every
+  allowed call is audited. `supabase/tests/batch_8_member_resets.sql` — 18
+  checks, green live. Design of record: `docs/reports-penalties.md`.
+  Still open: the admin member-sheet actions that call these RPCs (they arrive
+  with the unified member sheet).
+
+- [x] **A reply reaches the suggestion's author (owner, 2026-12-15) — server
+  half built and verified live.** A trigger on `suggestions` queues
+  `suggestion_admin_reply`: the first reply pushes once and lands in the inbox;
+  an edit never pushes again and only refreshes the card while it is unread;
+  the author's own admin reply, and a legacy suggestion with no author, notify
+  nobody; the message is «الإدارة» and never a name. No switch owns the kind.
+  `supabase/tests/batch_8_suggestion_reply_notice.sql` — 12 checks, green.
+  Edge `send-notifications` renders it (v20) and now carries `suggestion_id` in
+  the push data. Still open: the in-app route for that payload (deep-link work).
+
+- [~] **Notification deep links (owner, 2026-12-15) — partly built, verified on
+  CI.** Every tap now marks its card read (the sender carries the row's own
+  `notification_id`), and a notice about a suggestion opens «رأيك مسموع» on that
+  idea instead of a group's wird (`openSuggestionProvider`, the same
+  value-not-a-route rule as Today). Cold start, background and foreground all
+  end in the same `_open`. Still open: the inbox row does not route yet
+  (`UiNotification` carries no `data`), `admin_new_suggestion` does not switch
+  the board into admin mode, no Android notification tag, and the widget tests
+  for payload → route. See `docs/notification-deep-links.md`.
+
+- [ ] **Local reminders — audited, not built (owner, 2026-12-15).** The day-end
+  warning exists as `ReminderSlot.evening` (22:00) but its words are not the
+  owner's and delivery is unreliable: `syncAll()` cancels everything *then*
+  reschedules (non-atomic — a kill between leaves no reminders at all),
+  `cancelAll()` sweeps unrelated notifications, a never-opened «التذكيرات»
+  screen means an empty known-groups list while the master switch claims ON,
+  the OS permission is only requested inside that screen, and only one day ahead
+  is armed. The server's afternoon/evening reminders were removed in
+  `20261211132000`, so there is nothing to dedupe with. Audit and the proposed
+  non-repeating next-occurrence design: `docs/local-reminders-audit.md`.
+
+- [~] **Local reminders — slice 1 built (owner, 2026-12-15).** `syncAll` arms
+  before it cancels and `cancelAll()` is gone: reminders are cancelled by the
+  app's own `(group, slot)` ids, so a kill mid-sync can no longer leave the phone
+  with no reminders at all, and nothing that is not ours is swept. The day-end
+  warning now reads «أنهِ وردك قبل أن ينتهي اليوم» with a 21:30–23:00 band, and a
+  reserved-id test notification can prove the channel. Open: the non-repeating
+  2–3-day planner, user-level scheduling, permission status rows, the settings
+  screen, and the tests. See `docs/local-reminders-audit.md`.
+
+- [x] **Reports & penalties — schema, RPCs and effects (owner, 2026-12-15).**
+  `20261215050000_reports_penalties.sql`: `reports.category` + `resolution`, the
+  `penalties` table (scope, type, params, required reason, window, lift,
+  report_id), `admin_report_list` / `admin_report_resolve` /
+  `admin_penalty_apply` / `admin_penalty_list` / `admin_penalty_lift`, the
+  `is_muted` question, the `penalty` notice (a kind no switch owns) and three new
+  audit actions. Every RPC opens with `assert_may_reset`, so the permission
+  matrix is stated once. The reporter's identity goes to the group's own admins
+  and app admins, never to the target.
+  `supabase/tests/batch_8_reports_penalties.sql` — **25 checks green live**.
+  Still to wire: the enforcement beyond mute (a suspended member's reach) and
+  every UI surface.
+  Enforcement wired for **mute** in `20261215060000_nudge_respects_mute.sql`
+  (`nudge_member` refuses `you_are_muted`); the suite is now **27 checks green
+  live**.
+
+- [x] **Member profile summary + shared groups (owner, 2026-12-15).**
+  `20261215070000_member_profile_summary.sql`:
+  `member_profile_summary(p_group_id NULL, p_user_id)` — group-scoped facts
+  (role, personal streak, joined date, the seven-day week) only when the caller
+  is a member of that group; app-wide public-safe totals otherwise; `capabilities`
+  (`is_self`/`can_nudge`/`can_report`); `shared_groups` (≤5 groups both are in,
+  carrying cover/icon/picture/member_count), never about oneself and never a
+  group only one belongs to; **no email, phone, FID, IP or token in the shape**.
+  `supabase/tests/batch_8_member_profile_summary.sql` — **16 checks green live**.
+
+- [x] **Notification inbox routing — all types (owner, 2026-12-15).**
+  A tapped inbox row now marks read and travels the value road a push uses:
+  suggestion notices open «رأيك مسموع» (`OpenSuggestion.requestBoard`), every
+  group event opens **that group's** Today. The decision is the pure
+  `notificationTarget` (`lib/ui/models/notification_target.dart`), tested in
+  `test/ui/notification_target_test.dart`; `UiNotification` now carries the
+  server's own `type`.
+- [ ] **Master Batch UI** (not started): global `AppImageViewer`, the unified
+  `MemberProfileSheet` v2 over `member_profile_summary`, and the admin
+  reports/penalties screen over the new RPCs.
+- [ ] **Reading-log validation** (not started): ordered pages + dwell in
+  `complete_wird` / `record_mazayada_session`, legacy build-11 accepted with caps.

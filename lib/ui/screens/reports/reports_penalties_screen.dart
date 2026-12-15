@@ -1,0 +1,838 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:khatwa/core/theme/design_tokens.dart';
+import 'package:khatwa/data/models/admin_report.dart';
+import 'package:khatwa/l10n/app_localizations.dart';
+import 'package:khatwa/logic/providers/reports_provider.dart';
+import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
+import 'package:khatwa/ui/widgets/design/khatwa_load_gate.dart';
+import 'package:khatwa/ui/widgets/design/khatwa_skeleton.dart';
+import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
+import 'package:khatwa/ui/widgets/design/lu_icons.dart';
+import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
+import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// «التقارير والعقوبات» — the queue where a report is settled and a decision is
+/// recorded.
+///
+/// Two callers, one body: a **group admin** opens it for their own group
+/// ([groupId] named), and an **app admin** may read every group's queue with no
+/// group named. Nothing here is guarded by hiding it — every RPC behind it
+/// opens with the server's own `forbidden` check, so a member who reached this
+/// screen by any means would be refused on the first read.
+///
+/// The reporter's identity **is** shown: they filed the report, and a group's
+/// admins are who answer for it. It is never shown to the reported member, who
+/// cannot reach this screen at all.
+class ReportsPenaltiesScreen extends StatelessWidget {
+  /// Creates the screen. [groupId] null means "every group" (app admin only).
+  const ReportsPenaltiesScreen({this.groupId, super.key});
+
+  /// The group whose queue this is, or null for the app admin's.
+  final String? groupId;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = KhatwaTokens.of(context);
+    return KhatwaBackScope(
+      child: Scaffold(
+        backgroundColor: t.bg,
+        body: SafeArea(child: ReportsPenaltiesBody(groupId: groupId)),
+      ),
+    );
+  }
+}
+
+/// The queue without a `Scaffold` of its own, so a pushed route **and** the
+/// app-admin dashboard's own section can both show it.
+class ReportsPenaltiesBody extends ConsumerStatefulWidget {
+  /// Creates the body. [groupId] null means "every group" (app admin only).
+  const ReportsPenaltiesBody({this.groupId, super.key});
+
+  /// The group whose queue this is, or null for the app admin's.
+  final String? groupId;
+
+  @override
+  ConsumerState<ReportsPenaltiesBody> createState() =>
+      _ReportsPenaltiesBodyState();
+}
+
+class _ReportsPenaltiesBodyState extends ConsumerState<ReportsPenaltiesBody> {
+  /// The status filter the member picked; `null` is «الكل».
+  String? _status = 'open';
+
+  /// Whether the penalties list is shown instead of the reports queue.
+  bool _showPenalties = false;
+
+  /// The one sentence an action leaves behind, or the reason it could not.
+  String? _note;
+
+  void _note_(String message) => setState(() => _note = message);
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final t = KhatwaTokens.of(context);
+    final groupId = widget.groupId;
+
+    return Column(
+      children: <Widget>[
+        Padding(
+          padding: subPadding(),
+          child: SubHeader(
+            title: l10n.reportsPenaltiesTitle,
+            subtitle: _showPenalties
+                ? l10n.penaltiesActiveTitle
+                : l10n.reportsStatusOpen,
+          ),
+        ),
+        Padding(
+          padding: EdgeInsetsDirectional.fromSTEB(16.w, 0, 16.w, 8.h),
+          child: Row(
+            children: <Widget>[
+              Expanded(
+                child: KhatwaChip(
+                  label: l10n.reportsStatusOpen,
+                  selected: !_showPenalties,
+                  onTap: () => setState(() {
+                    _showPenalties = false;
+                    _note = null;
+                  }),
+                ),
+              ),
+              SizedBox(width: 8.w),
+              Expanded(
+                child: KhatwaChip(
+                  label: l10n.penaltiesActiveTitle,
+                  selected: _showPenalties,
+                  onTap: () => setState(() {
+                    _showPenalties = true;
+                    _note = null;
+                  }),
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (!_showPenalties)
+          _StatusFilter(
+            status: _status,
+            onPick: (value) => setState(() {
+              _status = value;
+              _note = null;
+            }),
+          ),
+        if (_note != null)
+          Padding(
+            padding: EdgeInsetsDirectional.fromSTEB(16.w, 4.h, 16.w, 0),
+            child: Text(_note!, style: KhatwaText.meta(t.muted)),
+          ),
+        Expanded(
+          child: _showPenalties
+              ? _PenaltiesList(groupId: groupId, onNote: _note_)
+              : _ReportsList(groupId: groupId, status: _status, onNote: _note_),
+        ),
+      ],
+    );
+  }
+}
+
+/// The status chips, with «الكل» first.
+class _StatusFilter extends StatelessWidget {
+  const _StatusFilter({required this.status, required this.onPick});
+
+  final String? status;
+  final void Function(String? value) onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    const values = <String?>[null, 'open', 'reviewed', 'actioned', 'dismissed'];
+    String label(String? value) => switch (value) {
+      'open' => l10n.reportsStatusOpen,
+      'reviewed' => l10n.reportsStatusReviewed,
+      'actioned' => l10n.reportsStatusActioned,
+      'dismissed' => l10n.reportsStatusDismissed,
+      _ => l10n.reportsStatusAll,
+    };
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: EdgeInsetsDirectional.fromSTEB(16.w, 0, 16.w, 6.h),
+      child: Row(
+        children: <Widget>[
+          for (final value in values) ...<Widget>[
+            if (value != values.first) SizedBox(width: 7.w),
+            KhatwaChip(
+              label: label(value),
+              selected: status == value,
+              onTap: () => onPick(value),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// The queue itself.
+class _ReportsList extends ConsumerWidget {
+  const _ReportsList({
+    required this.groupId,
+    required this.status,
+    required this.onNote,
+  });
+
+  final String? groupId;
+  final String? status;
+  final void Function(String message) onNote;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final key = (groupId: groupId, status: status);
+    final queue = ref.watch(adminReportListProvider(key));
+    return RefreshIndicator(
+      onRefresh: () async {
+        ref.invalidate(adminReportListProvider(key));
+        await ref.read(adminReportListProvider(key).future);
+      },
+      child: KhatwaLoadGate<List<AdminReport>>(
+        value: queue,
+        skeleton: const _Skeleton(),
+        errorTitle: l10n.reportsLoadFailed,
+        onRetry: () => ref.invalidate(adminReportListProvider(key)),
+        builder: (context, rows) {
+          if (rows.isEmpty) {
+            return ListView(
+              children: <Widget>[
+                SizedBox(height: 36.h),
+                KhatwaEmptyState(
+                  compact: true,
+                  icon: Lu.gavel,
+                  title: l10n.reportsEmpty,
+                  detail: l10n.reportsPenaltiesTitle,
+                ),
+              ],
+            );
+          }
+          return ListView.separated(
+            padding: EdgeInsetsDirectional.fromSTEB(16.w, 4.h, 16.w, 24.h),
+            itemCount: rows.length,
+            separatorBuilder: (_, _) => SizedBox(height: 10.h),
+            itemBuilder: (context, index) => _ReportCard(
+              report: rows[index],
+              groupId: groupId,
+              onNote: onNote,
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// One report, with the decisions it allows.
+class _ReportCard extends ConsumerStatefulWidget {
+  const _ReportCard({
+    required this.report,
+    required this.groupId,
+    required this.onNote,
+  });
+
+  final AdminReport report;
+  final String? groupId;
+  final void Function(String message) onNote;
+
+  @override
+  ConsumerState<_ReportCard> createState() => _ReportCardState();
+}
+
+class _ReportCardState extends ConsumerState<_ReportCard> {
+  bool _busy = false;
+
+  Future<void> _settle(String status, {String? resolution}) async {
+    final l10n = AppLocalizations.of(context);
+    setState(() => _busy = true);
+    try {
+      await ref
+          .read(reportsRepositoryProvider)
+          .resolveReport(
+            reportId: widget.report.id,
+            status: status,
+            resolution: resolution,
+          );
+      _refresh();
+      widget.onNote(l10n.decisionSaved);
+    } on Object {
+      widget.onNote(l10n.actionFailed);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// Settle with a penalty: the report is closed as `actioned` in the same
+  /// breath, because a penalty *is* the decision.
+  Future<void> _applyPenalty() async {
+    final report = widget.report;
+    final draft = await showPenaltyDialog(
+      context,
+      memberName: report.reportedName,
+    );
+    if (draft == null || !mounted) return;
+    final target = report.reportedId;
+    if (target == null) return;
+    final l10n = AppLocalizations.of(context);
+    setState(() => _busy = true);
+    try {
+      await ref
+          .read(reportsRepositoryProvider)
+          .applyPenalty(
+            scope: widget.groupId == null ? 'app' : 'group',
+            groupId: widget.groupId,
+            userId: target,
+            type: draft.type,
+            reason: draft.reason,
+            endsAt: draft.endsAt,
+            reportId: report.id,
+          );
+      await ref
+          .read(reportsRepositoryProvider)
+          .resolveReport(
+            reportId: report.id,
+            status: 'actioned',
+            resolution: draft.reason,
+          );
+      _refresh();
+      widget.onNote(l10n.decisionSaved);
+    } on Object {
+      widget.onNote(l10n.actionFailed);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// Every filter the queue may be holding, so a settled report stops being
+  /// "open" everywhere at once rather than only on the tab in front.
+  void _refresh() {
+    for (final status in <String?>[
+      null,
+      'open',
+      'reviewed',
+      'actioned',
+      'dismissed',
+    ]) {
+      ref.invalidate(
+        adminReportListProvider((groupId: widget.groupId, status: status)),
+      );
+    }
+    ref.invalidate(
+      adminPenaltyListProvider((
+        groupId: widget.groupId,
+        userId: null,
+        activeOnly: true,
+      )),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final t = KhatwaTokens.of(context);
+    final report = widget.report;
+    return KhatwaCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              KhatwaAvatar(
+                name: report.reportedName,
+                backgroundColor: t.pri,
+                imageUrl: report.reportedAvatar,
+                size: 40,
+              ),
+              SizedBox(width: 10.w),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      l10n.reportAboutMember(report.reportedName),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: KhatwaText.rowTitle(t.ink),
+                    ),
+                    SizedBox(height: 2.h),
+                    Text(
+                      '${l10n.reportsReporterLabel}: ${report.reporterName}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: KhatwaText.meta(t.muted),
+                    ),
+                  ],
+                ),
+              ),
+              ValuePill(_categoryLabel(l10n, report.category)),
+            ],
+          ),
+          SizedBox(height: 10.h),
+          Text(report.reason, style: KhatwaText.body(t.ink)),
+          if (report.details != null && report.details!.isNotEmpty) ...<Widget>[
+            SizedBox(height: 4.h),
+            Text(report.details!, style: KhatwaText.rowSub(t.muted)),
+          ],
+          if (!report.isOpen) ...<Widget>[
+            SizedBox(height: 8.h),
+            Text(
+              report.resolution ?? _statusLabel(l10n, report.status),
+              style: KhatwaText.meta(t.muted),
+            ),
+          ] else ...<Widget>[
+            SizedBox(height: 12.h),
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: KhatwaButton(
+                    label: l10n.reportMarkReviewed,
+                    kind: KhatwaButtonKind.soft,
+                    height: 44,
+                    busy: _busy,
+                    onPressed: _busy ? null : () => _settle('reviewed'),
+                  ),
+                ),
+                SizedBox(width: 8.w),
+                Expanded(
+                  child: KhatwaButton(
+                    label: l10n.reportApplyPenalty,
+                    kind: KhatwaButtonKind.gold,
+                    height: 44,
+                    busy: _busy,
+                    onPressed: _busy ? null : _applyPenalty,
+                  ),
+                ),
+              ],
+            ),
+            SizedBox(height: 8.h),
+            KhatwaButton(
+              label: l10n.reportDismiss,
+              kind: KhatwaButtonKind.ghost,
+              height: 44,
+              onPressed: _busy ? null : () => _settle('dismissed'),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// The penalties still in force, each with «إلغاء العقوبة».
+class _PenaltiesList extends ConsumerWidget {
+  const _PenaltiesList({required this.groupId, required this.onNote});
+
+  final String? groupId;
+  final void Function(String message) onNote;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final key = (groupId: groupId, userId: null, activeOnly: true);
+    final list = ref.watch(adminPenaltyListProvider(key));
+    return RefreshIndicator(
+      onRefresh: () async {
+        ref.invalidate(adminPenaltyListProvider(key));
+        await ref.read(adminPenaltyListProvider(key).future);
+      },
+      child: KhatwaLoadGate<List<AdminPenalty>>(
+        value: list,
+        skeleton: const _Skeleton(),
+        errorTitle: l10n.reportsLoadFailed,
+        onRetry: () => ref.invalidate(adminPenaltyListProvider(key)),
+        builder: (context, rows) {
+          if (rows.isEmpty) {
+            return ListView(
+              children: <Widget>[
+                SizedBox(height: 36.h),
+                KhatwaEmptyState(
+                  compact: true,
+                  icon: Lu.shield,
+                  title: l10n.penaltiesEmpty,
+                  detail: l10n.penaltiesActiveTitle,
+                ),
+              ],
+            );
+          }
+          return ListView.separated(
+            padding: EdgeInsetsDirectional.fromSTEB(16.w, 4.h, 16.w, 24.h),
+            itemCount: rows.length,
+            separatorBuilder: (_, _) => SizedBox(height: 10.h),
+            itemBuilder: (context, index) => _PenaltyCard(
+              penalty: rows[index],
+              groupId: groupId,
+              onNote: onNote,
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _PenaltyCard extends ConsumerStatefulWidget {
+  const _PenaltyCard({
+    required this.penalty,
+    required this.groupId,
+    required this.onNote,
+  });
+
+  final AdminPenalty penalty;
+  final String? groupId;
+  final void Function(String message) onNote;
+
+  @override
+  ConsumerState<_PenaltyCard> createState() => _PenaltyCardState();
+}
+
+class _PenaltyCardState extends ConsumerState<_PenaltyCard> {
+  bool _busy = false;
+
+  Future<void> _lift() async {
+    final l10n = AppLocalizations.of(context);
+    final reason = await showReasonDialog(
+      context,
+      title: l10n.penaltyLiftAction,
+      hint: l10n.penaltyLiftReasonHint,
+    );
+    if (reason == null || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await ref
+          .read(reportsRepositoryProvider)
+          .liftPenalty(penaltyId: widget.penalty.id, reason: reason);
+      ref.invalidate(
+        adminPenaltyListProvider((
+          groupId: widget.groupId,
+          userId: null,
+          activeOnly: true,
+        )),
+      );
+      widget.onNote(l10n.decisionSaved);
+    } on Object {
+      widget.onNote(l10n.actionFailed);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final t = KhatwaTokens.of(context);
+    final penalty = widget.penalty;
+    return KhatwaCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              KhatwaAvatar(
+                name: penalty.targetName,
+                backgroundColor: t.pri,
+                imageUrl: penalty.targetAvatar,
+                size: 40,
+              ),
+              SizedBox(width: 10.w),
+              Expanded(
+                child: Text(
+                  penalty.targetName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: KhatwaText.rowTitle(t.ink),
+                ),
+              ),
+              ValuePill(_penaltyLabel(l10n, penalty.type)),
+            ],
+          ),
+          SizedBox(height: 8.h),
+          Text(penalty.reason, style: KhatwaText.body(t.ink)),
+          SizedBox(height: 10.h),
+          KhatwaButton(
+            label: l10n.penaltyLiftAction,
+            kind: KhatwaButtonKind.ghost,
+            height: 44,
+            busy: _busy,
+            onPressed: _busy ? null : () => unawaited(_lift()),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// What a penalty dialog settles before anything is written.
+typedef PenaltyDraft = ({String type, String reason, DateTime? endsAt});
+
+/// Asks for a penalty: the type, a reason the server itself requires, and a
+/// **double confirm** — the decision is applied the moment it is made and is
+/// recorded under the admin's name.
+Future<PenaltyDraft?> showPenaltyDialog(
+  BuildContext context, {
+  required String memberName,
+}) => showKhatwaDialog<PenaltyDraft>(
+  context,
+  builder: (_) => _PenaltyDialog(memberName: memberName),
+);
+
+class _PenaltyDialog extends StatefulWidget {
+  const _PenaltyDialog({required this.memberName});
+
+  final String memberName;
+
+  @override
+  State<_PenaltyDialog> createState() => _PenaltyDialogState();
+}
+
+class _PenaltyDialogState extends State<_PenaltyDialog> {
+  static const List<String> _types = <String>[
+    'warning',
+    'mute',
+    'points_deduction',
+    'pages_reset',
+    'streak_reset',
+    'group_ban',
+  ];
+
+  final TextEditingController _reason = TextEditingController();
+  String _type = 'warning';
+  String? _error;
+  bool _confirming = false;
+
+  @override
+  void dispose() {
+    _reason.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final l10n = AppLocalizations.of(context);
+    if (_reason.text.trim().length < 5) {
+      setState(() => _error = l10n.penaltyReasonTooShort);
+      return;
+    }
+    // The second confirm: the decision is recorded and applied at once, so it
+    // is asked for explicitly rather than on the first tap.
+    if (!_confirming) {
+      setState(() {
+        _confirming = true;
+        _error = null;
+      });
+      return;
+    }
+    Navigator.of(context)
+        .pop((type: _type, reason: _reason.text.trim(), endsAt: null));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final t = KhatwaTokens.of(context);
+    return KhatwaDialogCard(
+      icon: Lu.gavel,
+      title: l10n.reportApplyPenalty,
+      subtitle: _confirming
+          ? l10n.penaltyConfirmBody(widget.memberName)
+          : l10n.penaltyConfirmTitle,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Wrap(
+            spacing: 7.w,
+            runSpacing: 6.h,
+            children: <Widget>[
+              for (final type in _types)
+                KhatwaChip(
+                  label: _penaltyLabel(l10n, type),
+                  selected: _type == type,
+                  onTap: _confirming
+                      ? null
+                      : () => setState(() {
+                          _type = type;
+                          _error = null;
+                        }),
+                ),
+            ],
+          ),
+          SizedBox(height: 12.h),
+          TextField(
+            controller: _reason,
+            enabled: !_confirming,
+            maxLines: 3,
+            maxLength: 300,
+            decoration: InputDecoration(hintText: l10n.penaltyReasonHint),
+            style: KhatwaText.body(t.ink),
+          ),
+          if (_error != null) ...<Widget>[
+            SizedBox(height: 4.h),
+            Text(_error!, style: KhatwaText.rowSub(t.danger)),
+          ],
+          SizedBox(height: 10.h),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: KhatwaButton(
+                  label: l10n.cancel,
+                  kind: KhatwaButtonKind.ghost,
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
+              ),
+              SizedBox(width: 9.w),
+              Expanded(
+                child: KhatwaButton(
+                  label: _confirming
+                      ? l10n.penaltyConfirmLabel
+                      : l10n.reportApplyPenalty,
+                  kind: _confirming
+                      ? KhatwaButtonKind.gold
+                      : KhatwaButtonKind.primary,
+                  onPressed: _submit,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Asks for one required reason and returns it, or null when cancelled.
+Future<String?> showReasonDialog(
+  BuildContext context, {
+  required String title,
+  required String hint,
+}) => showKhatwaDialog<String>(
+  context,
+  builder: (_) => _ReasonDialog(title: title, hint: hint),
+);
+
+class _ReasonDialog extends StatefulWidget {
+  const _ReasonDialog({required this.title, required this.hint});
+
+  final String title;
+  final String hint;
+
+  @override
+  State<_ReasonDialog> createState() => _ReasonDialogState();
+}
+
+class _ReasonDialogState extends State<_ReasonDialog> {
+  final TextEditingController _text = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final t = KhatwaTokens.of(context);
+    return KhatwaDialogCard(
+      icon: Lu.shield,
+      title: widget.title,
+      subtitle: widget.hint,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          TextField(
+            controller: _text,
+            maxLines: 2,
+            maxLength: 300,
+            decoration: InputDecoration(hintText: widget.hint),
+            style: KhatwaText.body(t.ink),
+          ),
+          if (_error != null) ...<Widget>[
+            SizedBox(height: 4.h),
+            Text(_error!, style: KhatwaText.rowSub(t.danger)),
+          ],
+          SizedBox(height: 10.h),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: KhatwaButton(
+                  label: l10n.cancel,
+                  kind: KhatwaButtonKind.ghost,
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
+              ),
+              SizedBox(width: 9.w),
+              Expanded(
+                child: KhatwaButton(
+                  label: l10n.save,
+                  onPressed: () {
+                    final value = _text.text.trim();
+                    if (value.length < 5) {
+                      setState(() => _error = l10n.penaltyReasonTooShort);
+                      return;
+                    }
+                    Navigator.of(context).pop(value);
+                  },
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Skeleton extends StatelessWidget {
+  const _Skeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: EdgeInsetsDirectional.fromSTEB(16.w, 4.h, 16.w, 24.h),
+      children: <Widget>[
+        for (var i = 0; i < 3; i++) ...<Widget>[
+          const KhatwaSkeleton(width: 320, height: 150, radius: 18),
+          SizedBox(height: 10.h),
+        ],
+      ],
+    );
+  }
+}
+
+String _categoryLabel(AppLocalizations l10n, String category) =>
+    switch (category) {
+      'inappropriate' => l10n.categoryInappropriate,
+      'harassment' => l10n.categoryHarassment,
+      'spam' => l10n.categorySpam,
+      'cheating' => l10n.categoryCheating,
+      _ => l10n.categoryOther,
+    };
+
+String _statusLabel(AppLocalizations l10n, String status) => switch (status) {
+  'open' => l10n.reportsStatusOpen,
+  'reviewed' => l10n.reportsStatusReviewed,
+  'actioned' => l10n.reportsStatusActioned,
+  'dismissed' => l10n.reportsStatusDismissed,
+  _ => l10n.reportsStatusAll,
+};
+
+String _penaltyLabel(AppLocalizations l10n, String type) => switch (type) {
+  'mute' => l10n.penaltyMute,
+  'points_deduction' => l10n.penaltyPoints,
+  'pages_reset' => l10n.penaltyPages,
+  'streak_reset' => l10n.penaltyStreak,
+  'group_ban' => l10n.penaltyGroupBan,
+  'app_ban' => l10n.penaltyScopeApp,
+  'suspend' => l10n.penaltyScopeApp,
+  _ => l10n.penaltyWarning,
+};

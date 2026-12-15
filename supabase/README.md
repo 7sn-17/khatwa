@@ -1439,6 +1439,11 @@ in a production database.
 | `tests/referrals.sql` | the invitation link: a generated four-character code, case/space-insensitive matching, both sides paid five points exactly once, both told, a retry and a second code and a self-referral refused with nothing paid again, the board counting only a referral the invitee read into being, and a deleted inviter leaving the invitee whole |
 | `tests/stage_e_invite_redeem.sql` | redeeming an invitation: a valid code links and pays +5/+5 while setting `has_redeemed_invite` (and only the invitee's), a **second** code refused `already_referred` with nothing more paid, a self-redeem `own_code`, an unknown code `invalid_code` leaving the member unredeemed, and the flag un-writable from a client (trigger + grants) |
 | `tests/audit_launch.sql` | the pre-launch guarantees: `join_group_core` deciding the cap under a row lock (the source assertion, a full-group refusal, a discovery join refused, and a raised cap working on the very next call); the rollover (`complete_wird` refusing yesterday on the server clock, still accepting a pre-midnight offline claim, **refusing a finish backdated to an old day**, and clamping a future claim so the day scores on the server clock); the bid guards (someone else's assignment, the khatmah clamp at 599 and at 1, a day that is not today, cancelling another member's bid); the private tables refusing direct writes (ledger, bids, completions, lifetime points, the app-admin flag); and the client role's own view (anon refused on profiles, a member blind to another group, a non-member reading no day-view rows, a non-admin refused `forbidden` on an app-admin RPC) |
+| `tests/batch_8_member_resets.sql` | resetting points and pages: an app admin anywhere, a group admin only for a plain member of their own group (never global, another group, another admin or the owner), a member never; the persisted marker plus the ledger/leaderboard guards so a recompute cannot bring points back; the audit rows; and no client role able to read the markers |
+| `tests/batch_8_suggestion_reply_notice.sql` | a reply reaches the suggestion's author: the first reply pushes once and lands in the inbox, an edit neither pushes again nor re-opens a read card, the author's own admin reply and a legacy author-less suggestion notify nobody, and no switch owns the kind |
+| `tests/batch_8_reports_penalties.sql` | reports and penalties: a member refused the queue and every decision, a group admin reading their own group's report with the reporter's name and walled off another group's, a reason required, a mute really silencing, a points deduction that survives a recompute, a group ban and its lift, the tell-the-target `penalty` notice, and every decision in the trail — with the penalties table unreadable from a client |
+| `tests/batch_8_member_profile_summary.sql` | `member_profile_summary`: group-scoped role/streak/joined/week only for a member of that group, the public-safe app-wide totals otherwise, `capabilities`, and ≤5 `shared_groups` that are never about oneself — with no email, phone, FID, IP or token in the shape |
+| `tests/batch_9_reading_and_undo.sql` | the reading pointer's memory: a new assignment records `start_pointer`, completing raises the pointer and undoing restores exactly it, a bid read beyond the wird is not rewound, yesterday's offline completion still counts after today is undone, undo after midnight refused, a repeat delete changes nothing, the pointer never moves forward, and `recompute_day_points` leaves no residual |
 
 The scripts are self-cleaning: they create throwaway users/groups, exercise the
 paths, and remove everything they made.
@@ -1466,7 +1471,166 @@ contradicts the list above it), and the client's labels say «آخر ٧ أيام
 | `20261215000000_group_limit_sync_and_settings_save.sql` | `update_group` keeps a granted member limit (only a raise past `max(10,current)` needs a request); request/grant caps aligned to 300; the one-pending index restated |
 | `20261215010000_suggestions_admin_author_reply_and_notices.sql` | `suggestions.author_id` (admin-only), `admin_reply`, `admin_reply_suggestion`, `admin_list_suggestions`, `admin_new_suggestion` push, in-app-only `suggestion_like` notice |
 | `20261215020000_referral_redeem_idempotent_and_confirm.sql` | `enter_referral_code` returns the same success on a replay and confirms at once for an invitee who already reads; backfills pending rows |
+| `20261215030000_member_resets_and_admin_reset_rpcs.sql` | «تصفير النقاط/الصفحات»: `member_resets` (the persisted marker), `admin_reset_user_points` / `admin_reset_user_pages`, and the guard that makes the ledger refuse a row dated at or before the marker |
+| `20261215040000_suggestion_reply_notifies_author.sql` | a reply to a suggestion reaches its author: `suggestion_admin_reply` inbox row + one push on the first reply, none on an edit |
+| `20261215050000_reports_penalties.sql` | «التقارير والعقوبات»: `reports.category`/`resolution`, the `penalties` table (scope, type, params, reason, window, lift), `admin_report_list` / `admin_report_resolve` / `admin_penalty_apply` / `admin_penalty_list` / `admin_penalty_lift`, the `is_muted` question, the `penalty` notice and the new audit actions |
+| `20261215060000_nudge_respects_mute.sql` | a muted member cannot nudge: `nudge_member` asks `is_muted` about the **sender**, refused with `you_are_muted` |
+| `20261215070000_member_profile_summary.sql` | `member_profile_summary(p_group_id, p_user_id)`: one public-safe shape for the member sheet — group-scoped role/streak/joined/week when the caller is in that group, the all-time totals, `capabilities`, and the ≤5 `shared_groups` |
+| `20261215080000_assignment_start_pointer.sql` | the pointer a wird was issued from: `daily_assignments.start_pointer` + a BEFORE INSERT trigger that records it for every insert path, and `on_completion_deleted` restoring it instead of `start_page - 1` |
+
+### Resetting points and pages
+
+A reset must survive a **recompute**: `recompute_day_points` rebuilds a day's
+rows from the completions that still exist, and `credit_referral_points`
+rebuilds the invitation row from the `referrals` row, so deleting ledger rows is
+undone on the next run. So the reset is a **persisted marker**
+(`member_resets`, one row per member per kind per scope; `group_id is null` is
+the global scope) **plus a guard**: BEFORE INSERT triggers on `points_ledger`
+and `leaderboard_days` call `points_reset_at(group, user)` and return NULL for
+any row whose event — a finished wird's own `finished_at`, or the Damascus
+midnight of a group-less bonus — is at or before the marker. The long bodies of
+the recompute functions are deliberately untouched: *the table is the rule*, so
+it holds for every writer, including ones added later.
+
+`admin_reset_user_points(p_group, p_user, p_scope, p_reason)` clears the
+member's rows for the scope, rebuilds the days' global rollups and the lifetime
+total, writes the marker, and audits the call (`user_points_reset`, with
+`points_before` / `points_after`).
+`admin_reset_user_pages(...)` moves `personal_page_pointer` to the group's
+`current_group_page` — the documented rule
+`least(greatest(pointer, group_page) + pages_per_day, 604)` — so the next wird
+starts from the group's own page with no backlog, and audits
+`user_pages_reset` with each pointer's before/after.
+
+Who may: an **app admin** anywhere (any group, or global); a **group admin** only
+for a plain member of their own group — refused for `global`, for another group,
+for another admin and for the owner; a **regular member** never. `assert_may_reset`
+is the one gate; `has_table_privilege` proves no client role can read the markers.
+Suite: `supabase/tests/batch_8_member_resets.sql` (18 checks, all green live).
+
+### A reply reaches the suggestion's author
+
+`admin_reply_suggestion` already stored the reply; a trigger on
+`suggestions` (`after update of admin_reply`) now queues the notice, so the rule
+lives with the table rather than in one caller. The **first** reply is one push
+row that also renders into the inbox; an **edit** never pushes again — it only
+refreshes the card while it is still unread (`on conflict … where read_at is
+null`), and is silent once the member has read it. The author's own admin reply
+notifies nobody, a legacy suggestion with no author notifies nobody, and the
+message never names the admin: it is «الإدارة». No switch owns the kind
+(`notification_pref_kind` returns null), which is what makes a direct answer
+unsilenceable. The push carries `suggestion_id` in its data so a tap can open
+that one idea. Suite: `supabase/tests/batch_8_suggestion_reply_notice.sql`
+(12 checks, green live).
 
 Verified live with the probes in this session's report: the settings save, the
 repeatable request, the idempotent redeem, the backfill, and the two new
 notification kinds.
+
+## Reports & penalties (`20261215050000_reports_penalties.sql`)
+
+A report **never leaves its group**: `report_member` files it, `group_reports`
+and `admin_report_list` read it, and it is settled with `admin_report_resolve`
+(`reviewed` / `actioned` / `dismissed`, plus the admin's own `resolution`). The
+**reporter's identity** is returned to that group's own admins — they are who
+acts on it — and to app admins; it is never shown to the target, and a regular
+member cannot call the queue at all.
+
+`penalties` is one row per decision, and the row **is** the record: `scope`,
+`group_id`, `target_id`, `issued_by`, `type`, `params`, a required `reason`,
+`starts_at`/`ends_at`, `active`, the originating `report_id`, and the lift
+(`lifted_by`/`lifted_at`/`lift_reason`). Nothing is deleted; a lift is a later
+state of the same row.
+
+| Actor | Reach |
+| --- | --- |
+| App admin | any member, any group, or app-wide |
+| Group admin | plain members of **their own** group only — never another group, another admin, the owner, or app-wide |
+| Regular member | nothing |
+
+Every RPC opens with `assert_may_reset` — the same matrix the reset RPCs use, so
+the rules are stated once — and every decision appends one
+`app_admin_actions` row (`report_resolved` / `penalty_applied` /
+`penalty_lifted`). The target is told with a `penalty` inbox notice, a kind **no
+switch owns**, so it cannot be silenced.
+
+`admin_penalty_apply` writes the row **and** applies the effect in one
+transaction:
+
+* `warning` — the notice only, no state change;
+* `mute` — the row, and `is_muted(group, user)` is what refuses the nudge;
+* `points_deduction` / `pages_reset` — delegated to the reset RPCs, so the
+  marker-and-guard rules apply and a recompute cannot undo the decision;
+* `streak_reset` — the member's own `personal_streak` is zeroed;
+* `group_ban` / `app_ban` — `ban_member` / the app-wide block, and a lift un-does
+  exactly that;
+* `suspend` — recorded; the app-wide sequence stays the app admin's to order.
+
+A lift never restores points or a streak silently: the record says what
+happened, and a compensating reset is a separate, audited decision.
+
+The first real effect is wired: `20261215060000_nudge_respects_mute.sql` makes
+`nudge_member` ask `is_muted` about the **sender**, refused with
+`you_are_muted` — a mute is no longer a record with no teeth.
+
+Suite: `supabase/tests/batch_8_reports_penalties.sql` (27 checks, green live).
+
+## The member profile summary (`20261215070000`)
+
+One read for the one sheet every screen draws (ranking, roster, admin lists):
+`member_profile_summary(p_group_id default null, p_user_id default null)`.
+Two reaches, mirroring the rest of the batch:
+
+* **a named group must be one the caller is in** — that check is what makes the
+  group-scoped facts (role, personal streak, joined date, the seven-day week)
+  safe to include, and a stranger hits a real wall rather than reading a group
+  they never joined;
+* **no group named** — public-safe: a name, a photo, and the all-time totals.
+
+The shape carries `capabilities` (`is_self`, `can_nudge`, `can_report` — false
+without a group, false about oneself, and off in both directions while either
+member is banned) and `shared_groups`: the ≤ five groups **both** are in, with
+`cover`/`icon_name`/`picture_url`/`member_count` so a tile draws the same face it
+does everywhere else. It is never returned about oneself, and never includes a
+group only one of them belongs to.
+
+**It carries no private key at all** — no email, phone, Firebase installation
+id, IP or token — and the tables behind it have no client grant; the read is
+`SECURITY DEFINER` and the test asserts the absent keys.
+
+Suite: `supabase/tests/batch_8_member_profile_summary.sql` (16 checks, green
+live).
+
+## The reading pointer's memory (`20261215080000`)
+
+Two reported defects had one cause. `on_completion_deleted` rolled the pointer
+back with a **formula** — `start_page - 1` — guarded only by `pointer >=
+end_page`, so undoing a wird threw away everything read beyond it, and because
+`complete_wird` accepts a **yesterday** completion from the offline queue,
+undoing today could land the pointer below yesterday's end and make the next
+wird re-issue pages already read.
+
+The fix records the fact instead of recomputing it:
+
+* `daily_assignments.start_pointer` — the `personal_page_pointer` the wird was
+  **issued from**, backfilled as `greatest(start_page - 1, 0)` (the meaning that
+  formula always had);
+* a `BEFORE INSERT` trigger, `daily_assignments_set_start_pointer`, so **every**
+  insert path records it — the 06:00 distribution, the join paths, the backlog
+  path — instead of editing ten call sites that a future one could forget;
+* `on_completion_deleted` restores that value with a strict `>` guard, so an undo
+  can only ever move the pointer **back**, never forward.
+
+Nothing else changed: no new clock, no job, nothing in `recompute_day_points` or
+the ledger, and `my_today_assignment` returns `setof daily_assignments`, so the
+column reaches the client without a signature change.
+
+**Applied to production on 2026-12-15, with its suite:**
+`supabase/tests/batch_9_reading_and_undo.sql` — **13 checks, all green live**.
+The decisive pair is the last two: a wird issued *ahead* of the pointer (a
+mid-day join, where the group's page is 300 and the member's own pointer is 0)
+records `start_pointer = 0`, and undo restores **0** — where the old formula
+would have credited 299 pages nobody read.
+
+A hand-run rollback lives in `supabase/rollbacks/`, deliberately outside
+`supabase/migrations/` so no replay can ever pick it up.

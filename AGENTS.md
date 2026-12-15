@@ -57,7 +57,10 @@ the docs that describe it agree:
   publish a build or a patch with no notes.
   The files hold the **body only** — the dialog and the card render their own
   «ما الجديد في هذا الإصدار؟» title, so never repeat a "ما الجديد" heading in
-  the notes.
+  the notes. **The notes are for the member, not for us:** no migration, RPC,
+  CI, OTA, Edge Function, database, admin or penalty wording, and no code terms.
+  `tool/check_release_notes.sh` holds the one forbidden-word list and fails CI
+  on an empty note or an internal word; `ci.yml` runs it in `verify`.
 
 This list is not exhaustive: **if a change touches a documented area, update the
 document that describes it.** Code and docs must agree before a change is done.

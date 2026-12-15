@@ -1452,6 +1452,40 @@ Append one line per status change or merge. Never delete prior lines.
 | 2026-12-15 | (reconciliation) | rev 2 → rev 3 | docs/post-audit-reconciliation | this branch | base `5f8a1ee`; audit annotated; KH-P1-03 strengthened |
 | 2026-12-15 | KH-P1-01 | correction | fix/KH-P1-01-02-referral | `e558e40` | two `body` `fill()` calls missing `, d`; threw for every role |
 | 2026-12-15 | KH-P1-02 | NOT_STARTED → COMPLETED | fix/KH-P1-01-02-referral | `38e0a2d` | `render_test.mjs`; runs in CI `verify` |
+| 2026-12-15 | **(pre-roadmap batch, owner-ratified)** | — | audit-batch-2 (PR #12) | see that PR | owner decisions recorded below |
+
+### Owner decisions on the pre-roadmap `audit-batch-2` work (2026-12-15)
+
+This batch predates the roadmap and is **not** a roadmap task set. The owner
+reviewed it and ruled, per item:
+
+* **Verified defects — keep.** (a) The day-end reminder fired on a day whose wird
+  was already complete: the warning was a *repeating* alarm and a fired
+  notification cannot read the wird, so nothing could cancel it for a finished
+  day. Fixed with dated one-shots + a reconcile on every read of today
+  (`lib/logic/services/reminder_plan.dart`). (b) `ReminderService` is on the
+  No-Action Register; this change is allowed because it corrects that verified
+  defect. (c) A device with **no** group known had a master switch reading
+  «مفعّلة» while nothing was scheduled — a UI lie of the same class as the
+  no-dummy-UI rule; owner ruled it a **verified defect** and kept it
+  (`reminderKeysFor`). (d) A `pull_request` run could publish: the `detect` job
+  treated any non-`push` event as "release", so a review branch rebuilt an
+  already-archived `versionCode` and would have published on a version bump.
+* **Database changes — applied before the gate; gate now superseded.** The three
+  migrations below were applied live **before** the database-approval policy
+  existed and were retro-approved at that time. That gate is **removed**: under
+  the database-engineering-authority governance (`741c66c`, `AGENTS.md` →
+  *Database engineering authority*) a routine migration is engineering work under
+  its ten safeguards, not an approval. Kept here as history only.
+* **Design — reset of the design rule; kept as history.** The new member sheet
+  and the global image viewer were reverted, then restored after the owner
+  approved that implementation as the design reference. The design-preservation
+  and design-pre-approval rule is **now removed** (`741c66c`): OpenCode holds
+  design authority (`AGENTS.md` → *Design system*), and the member sheet and the
+  image viewer ship as the app's design.
+* **Branch isolation.** `audit-batch-2` stays as the review surface for this
+  pre-roadmap work; every new task starts on its own `prefix/…` branch cut from
+  the latest verified `origin/main`.
 
 ---
 

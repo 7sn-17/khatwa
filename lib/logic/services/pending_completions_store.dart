@@ -107,6 +107,11 @@ class PendingWirdStore {
     ]);
   }
 
+  /// Forgets every queued finish — sign-out, where the queue belongs to the
+  /// account that just left (owner's report, 2026-12-15: it survived and was
+  /// replayed for the next one).
+  Future<void> clear() => _preferences.remove(_key);
+
   Future<void> _write(List<PendingCompletion> entries) =>
       _preferences.setStringList(_key, [
         for (final entry in entries) jsonEncode(entry.toJson()),

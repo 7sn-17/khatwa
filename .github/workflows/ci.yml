@@ -63,6 +63,12 @@ jobs:
           channel: stable
           cache: true
 
+      # The release notes are checked before anything is built: an empty note, or one
+      # with internal wording, fails here rather than in front of a member. The
+      # rules and the one forbidden-word list live in the script.
+      - name: Check release notes
+        run: ./tool/check_release_notes.sh
+
       # Before pub get / codegen so generated Dart isn't format-checked.
       - name: Check formatting
         run: dart format --output=none --set-exit-if-changed lib test

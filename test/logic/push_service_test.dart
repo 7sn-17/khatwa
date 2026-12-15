@@ -50,4 +50,27 @@ void main() {
     expect(message.type, isNull);
     expect(message.groupId, isNull);
   });
+
+  test('carries the suggestion a notice is about', () {
+    final message = PushService.fromParts(
+      data: const <String, dynamic>{
+        'type': 'suggestion_admin_reply',
+        'suggestion_id': 's1',
+        'notification_id': '42',
+      },
+    );
+
+    expect(message.suggestionId, 's1');
+    expect(message.notificationId, 42);
+  });
+
+  test('a notice with no suggestion or id reports null for each', () {
+    final message = PushService.fromParts(
+      data: const <String, dynamic>{'notification_id': 'not-a-number'},
+    );
+
+    expect(message.suggestionId, isNull);
+    expect(message.notificationId, isNull);
+    expect(message.groupId, isNull);
+  });
 }

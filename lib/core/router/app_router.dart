@@ -10,6 +10,7 @@ import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
 import 'package:khatwa/logic/providers/notifications_provider.dart';
+import 'package:khatwa/logic/providers/open_suggestion_provider.dart';
 import 'package:khatwa/logic/providers/open_today_provider.dart';
 import 'package:khatwa/logic/providers/selected_group_provider.dart';
 import 'package:khatwa/ui/screens/groups/groups_screen.dart';
@@ -296,6 +297,15 @@ class _AppShellState extends ConsumerState<AppShell> {
     if (waiting != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _showToday(waiting));
     }
+    // The same, for a notice about a suggestion: it opens «رأيك مسموع» rather
+    // than a group's wird, so it is a second request, not a second meaning for
+    // the first.
+    final waitingSuggestion = ref.read(openSuggestionProvider);
+    if (waitingSuggestion != null) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _showSuggestion(waitingSuggestion),
+      );
+    }
   }
 
   /// Shows what the app was asked for: the Today tab, choosing [request]'s
@@ -322,6 +332,17 @@ class _AppShellState extends ConsumerState<AppShell> {
       unawaited(_pager.goTo(0));
     }
     ref.read(openTodayProvider.notifier).consumed();
+  }
+
+  /// Opens «رأيك مسموع» on [suggestionId].
+  ///
+  /// A suggestion that has meanwhile been deleted is simply not on the board:
+  /// the member still lands where the notice pointed, which is the honest
+  /// answer — there is nothing left to show them.
+  void _showSuggestion(String suggestionId) {
+    if (!mounted) return;
+    ref.read(openSuggestionProvider.notifier).consumed();
+    _openSuggestions(context, focusId: suggestionId);
   }
 
   @override
@@ -434,6 +455,16 @@ class _AppShellState extends ConsumerState<AppShell> {
     ref.listen(openTodayProvider, (_, next) {
       if (next != null) _showToday(next);
     });
+    // The same for «رأيك مسموع»: a notice about a suggestion opens that board,
+    // not a group's wird.
+    ref.listen(openSuggestionProvider, (_, next) {
+      if (next == null) return;
+      // Opening a sub-screen mid-build would be illegal, so it waits for the
+      // frame to end — the request stays alive until then.
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _showSuggestion(next),
+      );
+    });
     // The Today tab's red dot: true while any of the caller's groups still
     // has a member who has not finished today. This is the same
     // `my_groups_today` read the Today screen already makes (one call for
@@ -523,9 +554,10 @@ class _AppShellState extends ConsumerState<AppShell> {
 
   /// «رأيك مسموع» is a pushed sub-screen, exactly like the profile: the bottom
   /// nav stays out of it, and back returns to Today where it was.
-  void _openSuggestions(BuildContext context) {
-    Navigator.of(context)
-        .push(KhatwaSubRoute<void>(builder: (_) => const SuggestionsScreen()));
+  void _openSuggestions(BuildContext context, {String? focusId}) {
+    Navigator.of(context).push(
+      KhatwaSubRoute<void>(builder: (_) => SuggestionsScreen(focusId: focusId)),
+    );
   }
 
   void _openNotifications(BuildContext context) {

@@ -563,6 +563,13 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
 
   void _readNow() {
     final today = _today;
+    final assignment = ref
+        .read(todayWirdProvider(widget.group.id))
+        .value
+        ?.assignment;
+    // The run's origin is the server's own record of the pointer the wird was
+    // issued from — never the account reading position, which is movable.
+    final startPointer = assignment?.startPointer;
     unawaited(
       openMushafReader(
         context,
@@ -572,12 +579,9 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
         wirdPages: <int>[
           for (var page = today.fromPage; page <= today.toPage; page++) page,
         ],
+        wirdStart: startPointer == null ? today.fromPage : startPointer + 1,
         onFinishWird: _finishWird,
-        assignmentId: ref
-            .read(todayWirdProvider(widget.group.id))
-            .value
-            ?.assignment
-            ?.id,
+        assignmentId: assignment?.id,
         groupId: widget.group.id,
       ),
     );
