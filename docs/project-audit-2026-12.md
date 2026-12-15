@@ -1,5 +1,11 @@
 # Khatwa — Master Project Audit
 
+> **Historical snapshot at `0cd7300`.** Current `main` is `5f8a1ee`. Several
+> findings are superseded — most importantly F1 (`referral_joined`, fixed in
+> `fc811b8`) and the suggestions model (`author_id` added in `fc811b8`,
+> `admin_reply` added in the same batch; public RPCs still return no author).
+> Read this as the audit of the tree as it was, not as the current state.
+
 **Scope:** architectural, functional, engineering, security, database, performance,
 UI/UX, documentation and automation audit of the whole repository.
 
@@ -190,7 +196,7 @@ improvement · **C** partially implemented · **D** documented/planned only ·
 | Mazayada (extra reading sessions) | A | `mazayadaSessionControllerProvider`, reader | `record_mazayada_session`, `complete_mazayada` | `mazayada_sessions.sql` (21 checks) | — |
 | Points economy | A | server-recomputed | `recompute_day_points`, `points_ledger` | `points_economy.sql` | Rules churned across 3 same-day migrations (§I) |
 | Ranking: 5 boards + app-wide | A | `ui/screens/ranking`, `globalLeaderboardProvider` | `group_leaderboard`, `leaderboard_days`, `global_totals` | `stage_d3_tiers_ranking.sql` | `tasks.md:554` still claims it "stays empty" (stale) |
-| Notifications: FCM push + inbox + prefs | B | `send-notifications`, `notification_provider.dart`, inbox screen | `notifications_log`, `notification_prefs` | `stage_c_*` SQL | **`referral_joined` render case missing** (§F) |
+| Notifications: FCM push + inbox + prefs | B | `send-notifications`, `notification_provider.dart`, inbox screen | `notifications_log`, `notification_prefs` | `stage_c_*` SQL | **`referral_joined` render case missing** (§F) — fixed on `main` in `fc811b8` |
 | Reminders (device-local) | A | `logic/services/reminder_service.dart`, `reminders_screen.dart` | none (by design) | manual | PRD/§12 still describes server reminders |
 | Khatmah archive + certificate | A | khatmah screen, `certificate_sheet` | `khatmahs`, `khatmah_members` | `phase_6*.sql` | — |
 | Public groups / discover | A | groups screen | `public_groups_list`, `public_groups` suite | yes | — |
@@ -198,7 +204,7 @@ improvement · **C** partially implemented · **D** documented/planned only ·
 | Join approval | A | groups/admin screens | `join_requests` | `phase_5b` SQL | — |
 | Group admin settings (warn/announce/roles/delete/hand-over) | A | `admin_settings_screen` | `warn_member`, `send_group_announcement`, `group_roles` | `stage_d_*` SQL | `tasks.md:715` vs `:149` contradiction |
 | App-admin dashboard | A | `ui/screens/app_admin` | `admin_*` RPCs, `app_admin_actions` | `stage_d2`, `stage_d_app_admin_security.sql` | — |
-| Suggestions board («رأيك مسموع») | A | `ui/screens/suggestions` | `suggestions*` | `batch_7_suggestions.sql` (29) | — |
+| Suggestions board («رأيك مسموع») | A | `ui/screens/suggestions` | `suggestions*` | `batch_7_suggestions.sql` (29) | Model changed on `main`: `author_id` (admin-only) + `admin_reply` added in `fc811b8` |
 | Referrals / invite | B | `redeem_invite_dialog.dart`, referral provider | `referrals`, `enter_referral_code`, `has_redeemed_invite` | `referrals.sql`, `stage_e_invite_redeem.sql` | Invite notification renders empty (§F) |
 | Mushaf reader (604 PNGs) | A | `lib/features/mushaf/` | app download; no server data | 6 tests | One route path bypasses `openMushafReader` (§D) |
 | Reading position (account-wide) | A | `reading_position_repository.dart` | `reading_positions` | `reading_position.sql`, test | — |
@@ -342,7 +348,7 @@ gap, because the backend holds every invariant the app trusts.
 ### Findings
 | # | Finding | Severity | Confidence | Evidence |
 |---|---|---|---|---|
-| F1 | `referral_joined` has no render case in `send-notifications` → empty «خطوة» inbox row | HIGH (functional) | HIGH | type CHECK `referrals.sql:1179`; enqueued `:1115,1125`; no `case "referral_joined"` in `send-notifications/index.ts` |
+| F1 | `referral_joined` has no render case in `send-notifications` → empty «خطوة» inbox row | HIGH (functional) | HIGH | type CHECK `referrals.sql:1179`; enqueued `:1115,1125`; no `case "referral_joined"` in `send-notifications/index.ts` (fixed on `main` in `fc811b8`) |
 | F2 | `is_app_admin(uuid)` granted to `authenticated` with default `auth.uid()` — any member can probe whether an arbitrary account is an app admin | LOW | HIGH | `20261209180000_…:1112`, def `:130` |
 | F3 | `freeze_price()` granted to `anon` (harmless constant, inconsistent with the anon-free surface) | LOW | HIGH | `20261212290000_points_economy.sql:45` |
 | F4 | `member_limit_requests.reviewed_by` FK has **no `ON DELETE`** (only such FK in the schema); deleting/self-deleting an app admin who reviewed a request fails on the FK | MEDIUM | HIGH | `20261210240000_…:333` vs sibling `reports.reviewed_by … on delete set null` |
@@ -462,7 +468,7 @@ Severity: S1 critical · S2 high · S3 medium · S4 low. Effort: S/M/L.
 
 | ID | Debt | Sev | Effort | Evidence | Recommended solution |
 |---|---|---|---|---|---|
-| J1 | `referral_joined` renders as an empty inbox row | S1 | S | no render case in `send-notifications/index.ts` | add the case (and a test) |
+| J1 | `referral_joined` renders as an empty inbox row | S1 | S | no render case in `send-notifications/index.ts` (**fixed on `main` in `fc811b8`**) | add the case (and a test) |
 | J2 | SQL suites not run by CI | S1 | M | `ci.yml` has no SQL step | add an ephemeral-Postgres job |
 | J3 | Migration history/config not reproducible | S2 | M | `supabase/README.md:12-18` | add `config.toml` + a baseline migration; adopt `db push` |
 | J4 | Docs/version drift (README v1.0.2; "six-character" code; PRD stale rules; tasks 1.2/1.3) | S2 | M | see §K | correct in one docs pass |
