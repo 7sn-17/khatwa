@@ -370,6 +370,17 @@ function render(row: PendingRow): { title: string; body: string } {
           ? d.excerpt
           : "اطّلع على رد الإدارة على اقتراحك في «رأيك مسموع».",
       };
+    case "penalty":
+      // A decision about this member — a warning, a mute, a points deduction,
+      // a pages/streak reset, or a group/app ban. No switch owns the kind, so
+      // it is always delivered. The reason is the admin's own words, so it is
+      // left as its own paragraph, never isolated or re-templated.
+      return {
+        title: "إجراء بخصوص حسابك",
+        body: typeof d.reason === "string" && d.reason.length > 0
+          ? d.reason
+          : "صدر إجراء بخصوص حسابك. راجع إدارة «خطوة» للتفاصيل.",
+      };
     default:
       return { title: "خطوة", body: "" };
   }
