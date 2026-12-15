@@ -782,6 +782,17 @@ the approved reference (with screenshot comparison evidence).
   `whats_new_dialog.dart`) are part of the design: restyle them freely, never
   their logic.
 
+### Design authority
+
+The agent and the operator do NOT design. Only the project owner
+designs. When the agent observes a design issue (color, layout,
+typography, spacing, navigation, or a new screen), it MUST report
+it to the owner and wait for an explicit owner decision. It MUST
+NOT propose alternative designs, MUST NOT implement any change,
+and MUST NOT treat "improvement" as authorization. The owner
+produces the design (or approves a specific change); the agent
+implements exactly what the owner specifies.
+
 ## Cloud resources (already created)
 - Supabase project `khatwa`, ref `nauuumdjpdqnqgcdtwkb`, `eu-central-1`;
   `pg_cron` + `pg_net` enabled. URL/keys go in `.env`.
