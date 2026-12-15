@@ -455,9 +455,12 @@ against it; never copy the HTML/CSS/JS and never use a WebView.
 
 **The approved design is preserved, not redesigned.** The existing screens are
 the product owner's approved design; OpenCode is not the design authority. Do
-not replace existing layouts, colours, typography, navigation, spacing or shared
-components without a verified defect or an explicitly approved requirement; this
-kind of work is targeted improvement, never a full redesign. A **new screen or a
+not replace existing layouts, colours, typography, navigation, spacing or
+shared components unless the owner explicitly approved the change. A verified
+defect is reported to the owner, who decides whether and how to fix it —
+neither the operator nor the agent implements design changes on their own
+judgment. This kind of work is targeted improvement, never a full redesign.
+A **new screen or a
 substantial visual change** gets its creative design from a specialised design
 tool / external design workflow, the owner reviews and approves that design
 **before** implementation, and it is then implemented natively in Flutter to match
