@@ -127,6 +127,45 @@ each is enforced by `20261215100000_sanction_ladder.sql` and proved by
 6. **The report category stays a separate, required dropdown** — as built in
    `20261215090000_reports_penalties_ui.sql`.
 
+## A report that names no group (owner, 2026-12-15)
+
+The leaderboard shows members the caller may share no group with, so there was
+someone to see and no way to flag them. That report is **not** a `reports` row
+with a null `group_id`: `public.reports` is group-scoped on purpose and nothing
+escalates out of it, and a null scope would have made every existing group read
+answer "is this row mine" differently.
+
+So it is its own table — `public.global_reports` — with its own reach:
+
+- **Filed** by `report_user_global(reported, category, reason, details)`. The
+  category is the same five the group form offers, the reason and the details
+  are required and sanitised server-side, and self-reporting is refused by the
+  call *and* by a CHECK.
+- **Read** only by the app admin. `admin_report_list` unions the two queues and
+  tags each row with its scope, so the admin sees one list; the app never gets
+  a second screen for it. The table has no client grants, and every RPC opens
+  with the `forbidden` guard.
+- **Settled** by `admin_report_resolve`, which dispatches to the table the id
+  belongs to, records who and how on the row, and appends
+  `global_report_resolved` to `app_admin_actions`.
+- **Deduped by an index, not a check-then-insert.** A partial unique index on
+  `(reporter_id, reported_id) where status = 'open'` refuses the second open
+  report; the RPC catches `unique_violation` and returns the row already there,
+  so two requests that arrive together cannot both be filed and a retry is
+  harmless.
+- A suspension stops a global report like every other member-facing write (the
+  same `refuse_suspended` trigger).
+
+The form is **one widget** for both scopes (`showReportFormSheet`): the reported
+member's name is context, never a field, and the scope lives in the caller's own
+`onSubmit`, so the group form and the ranking's could not drift apart. The
+ranking's app-wide profile sheet gained the entry row, and a group-screen report
+is still filed exactly where it was.
+
+`supabase/tests/batch_14_global_reports.sql` proves it (26 checks, green in the
+isolated harness): reach, the dedupe, the unioned queue, the dispatch on settle,
+the audit row, and that a plain member reads none of it.
+
 ## Built since
 
 **The UI, 2026-12-15.** The old inline reports list in Admin Settings is gone;
