@@ -139,10 +139,22 @@ jobs:
           VERSION_NAME="${VERSION_LINE%%+*}"
           VERSION_CODE="${VERSION_LINE##*+}"
           echo "version: ${VERSION_NAME}+${VERSION_CODE}"
-          if [ "${GITHUB_REF}" != "refs/heads/main" ] \
-             || [ "${GITHUB_EVENT_NAME}" != "push" ]; then
+          # Only a tag push or a manual dispatch publishes.
+          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ] \
+             || { [ "${GITHUB_EVENT_NAME}" = "push" ] \
+                  && [ "${GITHUB_REF}" != "refs/heads/main" ]; }; then
             echo "Tag or manual run: release."
             echo "should_release=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # Anything else here — most importantly a `pull_request` run, which is
+          # how a review branch is checked — never publishes. Letting it through
+          # meant every PR push tried to rebuild an already-archived
+          # `versionCode` (the `BASELINE_RELEASE_CONFLICT`) and, on a branch that
+          # did bump the version, would have published it.
+          if [ "${GITHUB_EVENT_NAME}" != "push" ]; then
+            echo "${GITHUB_EVENT_NAME} is not a release event; nothing to publish."
+            echo "should_release=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           # A tag pushed alongside **this commit** publishes the release; this
