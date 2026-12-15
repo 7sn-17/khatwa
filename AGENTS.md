@@ -556,6 +556,16 @@ design sign-off.
   > `Icons.favorite_border`) because that design asks for an outline heart that
   > fills, and every icon family the app ships is stroke-only (2026-12-12). Do
   > not "correct" either to Lucide — and do not extend the exception further.
+- **The Adhkar screen is the one second icon family, and it hides behind one
+  file.** `icon_monks` 0.4.3 is used **only** by
+  `lib/ui/widgets/design/adhkar_icons.dart` — the sole importer, and a guard
+  test fails the build if another appears. Screens ask for `AdhkarIcons.morning`,
+  never for `IconMonks.sunHorizon`, the same way they ask `Lu` for Lucide. Only
+  the **regular** weight, through the const shorthand: `IconMonks.fill.*` /
+  `.bold.*` resolves against another font family and bundles a second ~1 MB font.
+  Its dua glyph is `IconMonks.hands` (two open raised palms, the closest thing to
+  🤲 the package has — no exact cupped-hands glyph exists), because the design
+  forbids a pointing finger. See `docs/adhkar-screen.md`.
 - **The router decides every entry, in one place.** `appRouter` is a
   `@Riverpod(keepAlive: true)` provider whose `redirect` runs **before any route
   is built**, so no wrong screen can ever flash: signed in → `/` (the first-run
@@ -727,6 +737,23 @@ design sign-off.
   never from a decorative bool. The group's "start page" stepper and its
   "join by code" switch were exactly this bug: one wrote nothing anywhere and
   the other only moved a local flag.
+- **The Adhkar screen is one landing page, and its own rules are fixed.**
+  `lib/ui/screens/adhkar/` (full write-up: `docs/adhkar-screen.md`). The heading
+  is the page's own title «الأذكار» and the hero **never repeats it**. The six
+  tiles are static presentation metadata: **no counts** (the reference's
+  15/15/14/12/20/18 were never data) and «عرض الكل» stays hidden until it has a
+  destination. A tile is a button **only** when `onOpenCategory` is wired — with
+  no destination it renders identically but is inert, because a tap that goes
+  nowhere is the dead control above. The hero's day/night artwork is a pure
+  18:00–05:00 **Damascus** clock rule (`adhkar_period.dart`), never a network
+  call and never a prayer-times dependency. Every overlay **on** the owner's
+  photos reads `KhatwaTokens.dark` as tokens (`AdhkarStyle.overlay`), so that
+  text stays light in both themes while everything off the photos follows the
+  active one. The eight artworks live in `assets/adhkar/` and are addressed only
+  through `kAdhkarImageAssets`; `AdhkarImageSlotView` bounds the decode, crops
+  physically (the art does not mirror in RTL) and falls back to a token-drawn
+  surface rather than ever showing fake art. It is a **tab body**, not mounted in
+  the shell, and it takes the shell's `ScrollController` like every other tab.
 - **Caching is hybrid, and the split is a rule.** Dynamic reads — today's wird
   and the group day view, the leaderboards, the member's groups — are
   **network-first and are never painted stale**; Realtime and `KhatwaInvalidation`
