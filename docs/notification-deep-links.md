@@ -35,18 +35,31 @@ All three end in the same `_open`, so one fix covers every state.
 
 ## Still to do
 
-* **The inbox row itself does not route.** Tapping a card marks it read and
-  stops there. `UiNotification` carries `kind` but not the notice's `data`, so
-  routing from the sheet needs the suggestion id mapped through
-  `ui_models`/its mapper first. The push path above is already correct; this is
-  the remaining half.
 * **`admin_new_suggestion`** opens the board but does not switch it into admin
   mode or focus the new idea.
+* **A suggestion id on the inbox row.** The board opens on the list rather than
+  focused, because `my_notifications` returns the notice and not its payload.
+  Surfacing `data ->> 'suggestion_id'` as a column is what would let the inbox
+  highlight the idea the way the push already does.
 * **Android tag hygiene**: the FCM message carries no
   `android.notification.tag`, so a second notice of the same type can replace
   the first in the shade. Unverified on a device; needs a deliberate tag per
   type + target.
 * **Penalty / system notices** have no destination yet, because the penalties
-  UI does not exist (see `docs/reports-penalties.md`).
-* **Widget tests** for payload → route mapping (cold / background / foreground),
-  the missing-target fallback, and mark-read.
+  UI does not exist (see `docs/reports-penalties.md`). Until then they open the
+  group's Today when the notice names one, and otherwise stay put.
+* **Widget tests** for the tap itself (cold / background / foreground) and the
+  mark-read side effect; the mapping is already covered by
+  `test/ui/notification_target_test.dart`.
+
+## Built since
+
+* **The inbox row routes.** Tapping a card marks it read and then travels the
+  same value road a push does: a suggestion notice opens «رأيك مسموع», and every
+  group event opens **that group's** Today — the group rides on the row, so a
+  tap cannot land on whichever group happened to be selected. The decision is
+  the pure `notificationTarget` in `lib/ui/models/notification_target.dart`
+  (tested in `test/ui/notification_target_test.dart`), and `UiNotification` now
+  carries the server's own `type` beside the pill's label.
+* **The board can be asked for without a focus** (`OpenSuggestion.requestBoard`),
+  which is exactly the inbox's case: it has the notice, not the payload.

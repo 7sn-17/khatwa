@@ -2817,3 +2817,16 @@ Owner's second pass over the invitation work, in the same session.
   carrying cover/icon/picture/member_count), never about oneself and never a
   group only one belongs to; **no email, phone, FID, IP or token in the shape**.
   `supabase/tests/batch_8_member_profile_summary.sql` — **16 checks green live**.
+
+- [x] **Notification inbox routing — all types (owner, 2026-12-15).**
+  A tapped inbox row now marks read and travels the value road a push uses:
+  suggestion notices open «رأيك مسموع» (`OpenSuggestion.requestBoard`), every
+  group event opens **that group's** Today. The decision is the pure
+  `notificationTarget` (`lib/ui/models/notification_target.dart`), tested in
+  `test/ui/notification_target_test.dart`; `UiNotification` now carries the
+  server's own `type`.
+- [ ] **Master Batch UI** (not started): global `AppImageViewer`, the unified
+  `MemberProfileSheet` v2 over `member_profile_summary`, and the admin
+  reports/penalties screen over the new RPCs.
+- [ ] **Reading-log validation** (not started): ordered pages + dwell in
+  `complete_wird` / `record_mazayada_session`, legacy build-11 accepted with caps.
