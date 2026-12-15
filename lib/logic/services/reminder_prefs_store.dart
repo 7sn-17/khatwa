@@ -92,6 +92,24 @@ class ReminderPrefsStore {
     await rememberGroup(groupId);
   }
 
+  /// Whether one slot is switched on for [groupId].
+  ///
+  /// On by default, and a *slot* switch sits under the group's own switch: the
+  /// day-end warning can be turned off on its own without losing the morning
+  /// reminder, which is what the settings screen offers.
+  bool isSlotEnabled(String groupId, ReminderSlot slot) =>
+      _preferences.getBool(_slotEnabledKey(groupId, slot)) ?? true;
+
+  /// Switches one slot for [groupId] and remembers the group.
+  Future<void> setSlotEnabled(
+    String groupId,
+    ReminderSlot slot,
+    bool enabled,
+  ) async {
+    await _preferences.setBool(_slotEnabledKey(groupId, slot), enabled);
+    await rememberGroup(groupId);
+  }
+
   /// The `HH:mm` time for [groupId] in [slot], or the slot's default.
   String time(String groupId, ReminderSlot slot) =>
       _preferences.getString(_timeKey(groupId, slot)) ?? slot.defaultTime;
@@ -154,6 +172,9 @@ class ReminderPrefsStore {
   }
 
   String _groupEnabledKey(String groupId) => '$_prefix${groupId}_enabled';
+
+  String _slotEnabledKey(String groupId, ReminderSlot slot) =>
+      '$_prefix${groupId}_${slot.key}_enabled';
 
   String _timeKey(String groupId, ReminderSlot slot) =>
       '$_prefix${groupId}_${slot.key}';

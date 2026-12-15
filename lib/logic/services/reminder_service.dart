@@ -1,5 +1,6 @@
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:khatwa/core/constants/app_constants.dart';
+import 'package:khatwa/logic/services/reminder_plan.dart';
 import 'package:khatwa/logic/services/reminder_prefs_store.dart';
 import 'package:timezone/data/latest.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
@@ -12,11 +13,21 @@ import 'package:timezone/timezone.dart' as tz;
 /// so the fire instant is built in that zone whatever the phone's own timezone
 /// is.
 ///
+/// **Every reminder is its own dated one-shot** ([planReminders]). A repeating
+/// alarm is deliberately *not* used: the plugin's repeating form
+/// (`matchDateTimeComponents: time`) matches the next **time-of-day**, not the
+/// date, so an alarm armed "for tomorrow" before tonight's slot passes fires
+/// tonight. Worse, a fired notification cannot read the wird, so nothing on the
+/// device could stop a repeating evening warning from arriving on a day the
+/// member had already finished — which is exactly the bug this shape removes.
+/// One occurrence per `(group, slot, day)` has its own id, so today's day-end
+/// warning is cancelled by exactly that id, and tomorrow's is untouched.
+///
 /// Nothing here touches the network, and every failure is swallowed — a device
-/// where the plugin is unavailable must still open the app. The reminder copy
-/// is Arabic and fixed here on purpose: a notification is scheduled with no
-/// `BuildContext`, the same reason `AppConstants.shareTextAr` lives off the
-/// l10n pipeline.
+/// where the plugin is unavailable must open the app. The reminder copy is
+/// Arabic and fixed here on purpose: a notification is scheduled with no
+/// `BuildContext`, the same reason `AppConstants.shareTextAr` lives off l10n
+/// pipeline.
 class ReminderService {
   /// Creates the service over the device's own reminder store.
   ///
@@ -30,11 +41,6 @@ class ReminderService {
   static const String _channelId = 'wird_reminders';
   static const String _channelName = 'تذكيرات الورد';
   static const String _channelDescription = 'تذكير يومي بورد القرآن.';
-
-  static const List<ReminderSlot> _silencedOnFinish = [
-    ReminderSlot.afternoon,
-    ReminderSlot.evening,
-  ];
 
   static const NotificationDetails _details = NotificationDetails(
     android: AndroidNotificationDetails(
@@ -57,8 +63,8 @@ class ReminderService {
   /// Whether the OS last allowed the app to schedule exact alarms.
   bool get exactAllowed => _exactAllowed;
 
-  /// Prepares the timezone database and the plugin. Safe to call repeatedly,
-  /// and never throws: an unavailable plugin is not fatal, the whole feature is
+  /// Prepares the timezone database and the plugin. Safe to call again, and
+  /// never throws: an unavailable plugin is not fatal, the whole feature is
   /// fail-soft.
   Future<void> init() async {
     if (_ready) return;
@@ -132,18 +138,18 @@ class ReminderService {
     }
   }
 
-  /// Cancels this app's reminders and reschedules every group the store knows.
+  /// Reschedules every group the store knows, and the member's current ones.
   ///
   /// Idempotent and safe on every launch; it resets the clamped flag so the
-  /// sub-screen reads the state of the run it just caused.
-  /// [groupIds] is the member's current groups, when the caller has them (the
-  /// launch reschedule and the master switch do). They are remembered, so a
-  /// launch that cannot read them still reschedules without a network call;
-  /// with no list, the store's own known ids are used.
+  /// sub-screen reads the state of the run it just caused. [groupIds] is the
+  /// member's current groups, when the caller has them (the launch reschedule
+  /// and the master switch do). They are remembered, so a launch that cannot
+  /// read them still reschedules without a network call; with no list, the
+  /// store's own known ids are used.
   ///
-  /// Cancelling first is what makes it idempotent **and** what stops a group
-  /// the member has left from keeping its alarms: everything is cancelled, then
-  /// only the groups that still exist are scheduled.
+  /// Each group is armed from its own day, then the days it no longer needs are
+  /// cancelled — never the plugin's blanket cancel, which is what could wipe
+  /// reminders that are not ours.
   Future<void> syncAll({List<String>? groupIds}) async {
     await init();
     _lastClamped = false;
@@ -161,16 +167,11 @@ class ReminderService {
         return;
       }
       final exact = await exactAlarmsAllowed();
-      // Arm first, cancel after. A slot's id is deterministic, so arming it
-      // again simply replaces its own alarm — there is nothing to clear first.
-      // The old order cancelled every notification up front, so a process that
-      // died in between left the device with **no** reminders at all, which is
-      // the most likely way the day-end warning went missing.
       for (final groupId in live) {
-        await _scheduleGroup(groupId, exact: exact);
+        await _applyGroup(groupId, exact: exact);
       }
       // A group the member has left keeps its alarms otherwise: cancel only
-      // what is no longer theirs, and never anything that is not ours.
+      // is no longer theirs, and never anything that is not ours.
       for (final groupId in _store.knownGroupIds()) {
         if (!liveSet.contains(groupId)) await _cancelGroup(groupId);
       }
@@ -180,20 +181,43 @@ class ReminderService {
   }
 
   /// Reschedules one group after its settings changed, and records the group.
-  ///
-  /// Its reminders are cancelled first, so a new time or switch takes effect at
-  /// once.
   Future<void> syncGroup(String groupId) async {
     await init();
     _lastClamped = false;
     try {
-      await _cancelGroup(groupId);
       await _store.rememberGroup(groupId);
-      if (!_store.isMasterEnabled()) return;
+      if (!_store.isMasterEnabled()) {
+        await _cancelGroup(groupId);
+        return;
+      }
       final exact = await exactAlarmsAllowed();
-      await _scheduleGroup(groupId, exact: exact);
+      await _applyGroup(groupId, exact: exact);
     } on Object {
       // Fail-soft, as above.
+    }
+  }
+
+  /// Arms or cancels one group's reminders against the day's **real** state.
+  ///
+  /// The app calls this every time it (re)reads today's wird — a cold start, a
+  /// resume, a Realtime update, a finish made on **another device**, or an
+  /// offline finish that has only now synced — because a notification cannot
+  /// read the wird when it fires, so the only safe moment is while the
+  /// app is here looking at the answer. [todayCompleted] is authoritative, and
+  /// it is remembered too, so a later marker-only reschedule agrees with it.
+  Future<void> reconcile(String groupId, {required bool todayCompleted}) async {
+    await init();
+    _lastClamped = false;
+    try {
+      await _store.rememberGroup(groupId);
+      if (!_store.isMasterEnabled()) {
+        await _cancelGroup(groupId);
+        return;
+      }
+      final exact = await exactAlarmsAllowed();
+      await _applyGroup(groupId, exact: exact, completedToday: todayCompleted);
+    } on Object {
+      // Fail-soft: a reminder is never worth a visible failure.
     }
   }
 
@@ -211,58 +235,47 @@ class ReminderService {
     }
   }
 
-  /// Silences today's afternoon and evening reminders for [groupId] once its
-  /// wird is finished; the morning one is left alone.
+  /// Drops today's afternoon and day-end warnings for [groupId] once its wird
+  /// is finished; the morning one is left alone and tomorrow's are armed.
   ///
-  /// The plugin has no "skip today" schedule — a daily reminder is one
-  /// repeating alarm — so today's is cancelled and tomorrow's is armed again in
-  /// its place: the reminder stays alive without nagging tonight. The finish is
-  /// remembered for the day, so a cold start before midnight cannot re-arm it.
+  /// The finish is remembered for the day too, so a cold start before midnight
+  /// cannot re-arm what the day's own finish already silenced.
   Future<void> onWirdCompleted(String groupId) async {
     await init();
+    _lastClamped = false;
     try {
-      await _store.setCompletedOn(groupId, _todayKey());
-      for (final slot in _silencedOnFinish) {
-        await _plugin.cancel(id: notificationId(groupId, slot));
-      }
-      if (!_store.isMasterEnabled()) return;
-      await _rearmForTomorrow(groupId);
+      final exact = await exactAlarmsAllowed();
+      await _applyGroup(groupId, exact: exact, completedToday: true);
     } on Object {
       // Fail-soft.
     }
   }
 
-  /// Re-arms the afternoon and evening reminders after an undo.
+  /// Re-arms today's afternoon and day-end reminders after an undo.
   ///
-  /// A slot whose time is still ahead today is armed for today; one already
-  /// past is left where it is, so a past instant is never scheduled (which
-  /// would fire at once) and tomorrow's arm is never pulled forward.
+  /// A slot whose time is already past today is simply left out — the planner
+  /// never arms a past instant, which would fire the moment it is scheduled.
   Future<void> onWirdUndone(String groupId) async {
     await init();
+    _lastClamped = false;
     try {
-      await _store.setCompletedOn(groupId, null);
-      if (!_store.isMasterEnabled()) return;
       final exact = await exactAlarmsAllowed();
-      for (final slot in _silencedOnFinish) {
-        final time = _effectiveTime(groupId, slot);
-        final when = _todayAt(time);
-        if (when == null) continue;
-        await _schedule(groupId: groupId, slot: slot, when: when, exact: exact);
-      }
+      await _applyGroup(groupId, exact: exact, completedToday: false);
     } on Object {
       // Fail-soft.
     }
   }
 
-  /// The stable notification id for one `(groupId, slot)` pair.
+  /// The stable notification id for one `(groupId, slot, day)`.
   ///
   /// Dart's own `String.hashCode` is not stable across runs — it is seeded per
   /// process — so an id built from it would change every launch and leave
-  /// orphaned alarms behind. This hand-rolled FNV-1a hash of the pair is
+  /// orphaned alarms behind. This hand-rolled FNV-1a hash of the triple is
   /// deterministic, and folded into a positive 31-bit int, the range the
-  /// plugin's notification ids live in. A timestamp is never used.
-  static int notificationId(String groupId, ReminderSlot slot) {
-    final key = '$groupId:${slot.key}';
+  /// plugin's notification ids live in. A timestamp is never used, and the day
+  /// is part of the key so each day's occurrence is cancelled on its own.
+  static int notificationId(String groupId, ReminderSlot slot, String day) {
+    final key = '$groupId:${slot.key}:$day';
     var hash = 0x811c9dc5;
     for (final unit in key.codeUnits) {
       hash ^= unit;
@@ -273,7 +286,7 @@ class ReminderService {
 
   /// The id the settings screen's «تجربة الإشعار» button posts under.
   ///
-  /// Deliberately outside the `(group, slot)` space and never swept by a
+  /// Deliberately outside the `(group, slot, day)` space and never swept by a
   /// reschedule: a test the member asked for must not be cancelled by ordinary
   /// housekeeping. Only signing out clears it.
   static const int testNotificationId = 0x7FFF0001;
@@ -296,61 +309,84 @@ class ReminderService {
     }
   }
 
-  Future<void> _rearmForTomorrow(String groupId) async {
-    final exact = await exactAlarmsAllowed();
-    for (final slot in _silencedOnFinish) {
-      final time = _effectiveTime(groupId, slot);
-      await _schedule(
-        groupId: groupId,
-        slot: slot,
-        when: _tomorrowAt(time),
-        exact: exact,
-        // A **one-shot** for tomorrow, deliberately not a repeating alarm:
-        // with `matchDateTimeComponents: DateTimeComponents.time` the plugin
-        // ignores the date and arms the next *time-of-day* match — which, when
-        // the member finishes at 20:00 and the evening slot is 22:00, is
-        // **tonight**. That is exactly how a finished member kept getting the
-        // «لم تُتمّ وِردك بعد» warning. Tomorrow's single reminder still
-        // without opening the app; the daily repeat itself is restored by the
-        // next launch (syncAll), by which time "the next 22:00" is genuinely
-        // tomorrow.
-        repeat: false,
+  /// Brings one group's scheduled reminders to exactly what its day needs.
+  ///
+  /// When [completedToday] is given it is the authority (and is remembered);
+  /// otherwise the day's finish is read from the store, which is the
+  /// device-local witness written by [onWirdCompleted]. Occurrences are armed
+  /// **before** anything is cancelled — arming an occurrence replaces its own
+  /// dated id, so a process killed in the middle leaves a reminder too many,
+  /// never none at all.
+  Future<void> _applyGroup(
+    String groupId, {
+    required bool exact,
+    bool? completedToday,
+  }) async {
+    final now = _now();
+    final completed =
+        completedToday ?? _store.completedOn(groupId) == reminderDayKey(now);
+    if (completedToday != null) {
+      await _store.setCompletedOn(
+        groupId,
+        completedToday ? reminderDayKey(now) : null,
       );
+    }
+    final planned = planReminders(
+      groupId: groupId,
+      now: now,
+      completedToday: completed,
+      enabled: (slot) =>
+          _store.isGroupEnabled(groupId) && _store.isSlotEnabled(groupId, slot),
+      timeOf: (slot) => _effectiveTime(groupId, slot),
+    );
+    final plannedIds = <int>{
+      for (final occurrence in planned)
+        notificationId(groupId, occurrence.slot, occurrence.day),
+    };
+    for (final occurrence in planned) {
+      await _scheduleOccurrence(occurrence, exact: exact);
+    }
+    for (final day in _managedDays(now)) {
+      for (final slot in ReminderSlot.values) {
+        final id = notificationId(groupId, slot, day);
+        if (!plannedIds.contains(id)) await _plugin.cancel(id: id);
+      }
     }
   }
 
-  Future<void> _scheduleGroup(String groupId, {required bool exact}) async {
-    if (!_store.isGroupEnabled(groupId)) {
-      // A switched-off group must not keep an alarm from before the switch.
-      await _cancelGroup(groupId);
-      return;
-    }
-    // A wird finished today already silenced today's afternoon and evening
-    // reminders; arm them for tomorrow so a cold start the same day cannot
-    // bring them back and nag a member who is done.
-    //
-    // Tomorrow's arm is a one-shot on purpose: a *repeating* alarm matches the
-    // next time-of-day, so arming it "for tomorrow" before tonight's slot has
-    // passed would fire it tonight. The daily repeat is restored by the next
-    // next launch, by which time the next 22:00 really is tomorrow (see
-    // _rearmForTomorrow).
-    final completedToday = _store.completedOn(groupId) == _todayKey();
-    for (final slot in ReminderSlot.values) {
-      final time = _effectiveTime(groupId, slot);
-      final silenced = completedToday && _silencedOnFinish.contains(slot);
-      await _schedule(
-        groupId: groupId,
-        slot: slot,
-        when: silenced ? _tomorrowAt(time) : _nextAt(time),
-        exact: exact,
-        repeat: !silenced,
-      );
+  /// The days whose ids this device may be holding, oldest first.
+  ///
+  /// One day back — a plan made yesterday can still own today — through the end
+  /// of the plan window. An id outside this range cannot have been armed by any
+  /// recent run, and an occurrence in the past has already been delivered and
+  /// dropped by the OS.
+  Iterable<String> _managedDays(tz.TZDateTime now) sync* {
+    for (var offset = -1; offset <= kReminderPlanDays; offset++) {
+      yield reminderDayKey(now, offset);
     }
   }
+
+  Future<void> _scheduleOccurrence(
+    ReminderOccurrence occurrence, {
+    required bool exact,
+  }) => _plugin.zonedSchedule(
+    id: notificationId(occurrence.groupId, occurrence.slot, occurrence.day),
+    title: _title(occurrence.slot),
+    body: _body(occurrence.slot),
+    scheduledDate: occurrence.at,
+    notificationDetails: _details,
+    androidScheduleMode: exact
+        ? AndroidScheduleMode.exactAllowWhileIdle
+        : AndroidScheduleMode.inexactAllowWhileIdle,
+    // No `matchDateTimeComponents`: this is a dated one-shot, not a repeating
+    // time-of-day alarm. Repeats are what let a finished day be warned at.
+  );
 
   Future<void> _cancelGroup(String groupId) async {
-    for (final slot in ReminderSlot.values) {
-      await _plugin.cancel(id: notificationId(groupId, slot));
+    for (final day in _managedDays(_now())) {
+      for (final slot in ReminderSlot.values) {
+        await _plugin.cancel(id: notificationId(groupId, slot, day));
+      }
     }
   }
 
@@ -359,29 +395,6 @@ class ReminderService {
       await _cancelGroup(groupId);
     }
   }
-
-  Future<void> _schedule({
-    required String groupId,
-    required ReminderSlot slot,
-    required tz.TZDateTime when,
-    required bool exact,
-    bool repeat = true,
-  }) => _plugin.zonedSchedule(
-    id: notificationId(groupId, slot),
-    title: _title(slot),
-    body: _body(slot),
-    scheduledDate: when,
-    notificationDetails: _details,
-    androidScheduleMode: exact
-        ? AndroidScheduleMode.exactAllowWhileIdle
-        : AndroidScheduleMode.inexactAllowWhileIdle,
-    // Repeat daily at the same wall-clock time, so the reminder still arrives
-    // on a day the member does not open the app. Omitted for the one-shot
-    // "tomorrow only" arm a finished wird leaves behind — with it, the plugin
-    // would match the *next* time-of-day instead, i.e. tonight (see
-    // _rearmForTomorrow).
-    matchDateTimeComponents: repeat ? DateTimeComponents.time : null,
-  );
 
   Future<void> _createChannel() async {
     final android = _plugin
@@ -423,49 +436,9 @@ class ReminderService {
     return hhmm;
   }
 
-  /// The next Damascus instant at [time]: today when still ahead, else
-  /// tomorrow.
-  tz.TZDateTime _nextAt(String time) => _todayAt(time) ?? _tomorrowAt(time);
-
-  /// Today's Damascus instant at [time], or null once it has passed.
-  tz.TZDateTime? _todayAt(String time) {
-    final location = tz.getLocation(AppConstants.timeZone);
-    final now = tz.TZDateTime.now(location);
-    final minutes = _minutes(time);
-    final when = tz.TZDateTime(
-      location,
-      now.year,
-      now.month,
-      now.day,
-      minutes ~/ 60,
-      minutes % 60,
-    );
-    return when.isAfter(now) ? when : null;
-  }
-
-  /// Tomorrow's Damascus instant at [time].
-  tz.TZDateTime _tomorrowAt(String time) {
-    final location = tz.getLocation(AppConstants.timeZone);
-    final now = tz.TZDateTime.now(location);
-    final minutes = _minutes(time);
-    return tz.TZDateTime(
-      location,
-      now.year,
-      now.month,
-      now.day + 1,
-      minutes ~/ 60,
-      minutes % 60,
-    );
-  }
-
-  /// Today's Damascus date as `yyyy-MM-dd`, the shape the store keeps.
-  static String _todayKey() {
-    final location = tz.getLocation(AppConstants.timeZone);
-    final now = tz.TZDateTime.now(location);
-    final month = now.month.toString().padLeft(2, '0');
-    final day = now.day.toString().padLeft(2, '0');
-    return '${now.year}-$month-$day';
-  }
+  /// Damascus "now" — the app's only time authority.
+  static tz.TZDateTime _now() =>
+      tz.TZDateTime.now(tz.getLocation(AppConstants.timeZone));
 
   /// The notification copy each slot posts (Arabic, like the rest of the app).
   static String _title(ReminderSlot slot) => switch (slot) {
