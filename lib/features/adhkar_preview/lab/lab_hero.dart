@@ -85,20 +85,31 @@ class LabHero extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 10),
-                    Text(
-                      l10n.adhkarHeroTagline,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.start,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w400,
-                        height: 1.5,
-                        color: d.ink.withValues(alpha: 0.92),
+                    // The supporting line and its ornament share the phrase's
+                    // own width: `IntrinsicWidth` shrinks the column to the
+                    // text, so the line stops with the phrase rather than
+                    // spanning the whole text block (owner, 2026-12-17).
+                    IntrinsicWidth(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          Text(
+                            l10n.adhkarHeroTagline,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.start,
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w400,
+                              height: 1.5,
+                              color: d.ink.withValues(alpha: 0.92),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          const _OrnamentDivider(key: LabStyle.heroDividerKey),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 12),
-                    const _OrnamentDivider(),
                   ],
                 ),
               ),
@@ -130,7 +141,7 @@ class LabHero extends StatelessWidget {
 /// app already ships — no new dependency, and it sits upright inside the
 /// rotated diamond so it never looks tilted.
 class _OrnamentDivider extends StatelessWidget {
-  const _OrnamentDivider();
+  const _OrnamentDivider({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -173,7 +184,9 @@ class _OrnamentDivider extends StatelessWidget {
 
 /// The daily remembrance as a compact horizontal capsule: a gold marker on the
 /// text side, the excerpt on the other, and a translucent deep-green ground
-/// with the same hairline the cards' bars use.
+/// with the same hairline the cards' bars use. The excerpt is set one step
+/// larger than the old circle's so it fills more of the capsule's width while
+/// keeping its weight, colour and right-side alignment (owner, 2026-12-17).
 class _DhikrPill extends StatelessWidget {
   const _DhikrPill({required this.dhikr, required this.onTap, super.key});
 
@@ -224,7 +237,7 @@ class _DhikrPill extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.start,
                     style: TextStyle(
-                      fontSize: 11.5,
+                      fontSize: 13,
                       fontWeight: FontWeight.w600,
                       color: d.ink,
                     ),

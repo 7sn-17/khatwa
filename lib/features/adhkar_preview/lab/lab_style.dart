@@ -63,6 +63,10 @@ abstract final class LabStyle {
   /// The daily capsule's key, so a test can find it whatever the day picks.
   static const Key dhikrPillKey = ValueKey<String>('labDailyDhikr');
 
+  /// The hero ornament divider's key, so a test can measure it against the
+  /// supporting phrase it sits under.
+  static const Key heroDividerKey = ValueKey<String>('labHeroDivider');
+
   /// The action bar's arrow: a **right-pointing** chevron, never mirrored, as
   /// the owner required.
   static const IconData forwardArrow = Lu.chevronRight;

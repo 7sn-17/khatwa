@@ -79,6 +79,29 @@ void main() {
     );
   });
 
+  testWidgets('the ornament line spans the subtitle phrase, not the section', (
+    tester,
+  ) async {
+    await pumpLab(tester);
+    final phrase = tester.getRect(find.text(l10n.adhkarHeroTagline));
+    final divider = tester.getRect(find.byKey(LabStyle.heroDividerKey));
+    expect(divider.width, closeTo(phrase.width, 0.5));
+  });
+
+  testWidgets('the rotating remembrance is larger and still right-aligned', (
+    tester,
+  ) async {
+    await pumpLab(tester);
+    final pill = find.byKey(LabStyle.dhikrPillKey);
+    final text = tester.widget<Text>(
+      find.descendant(of: pill, matching: find.byType(Text)),
+    );
+    final dhikr = dailyDhikr(labDhikr(l10n), DateTime.now());
+    expect(text.data, dhikrExcerpt(dhikr.text, maxChars: 46));
+    expect(text.textAlign, TextAlign.start);
+    expect(text.style?.fontSize, 13);
+  });
+
   testWidgets(
     'the daily remembrance floats low in the banner, and is tappable',
     (tester) async {
@@ -203,20 +226,24 @@ void main() {
     // The real count, and the arrow pointing right — never the RTL caret.
     expect(find.textContaining('15 ذكرًا'), findsOneWidget);
     expect(find.textContaining('20 دعاءً'), findsOneWidget);
-    // The bar is reversed now: the gold button sits on the left, the count
-    // and its list mark on the right.
+    // The reference order, left to right: list mark, count, then the gold
+    // button at the far right.
     final firstCard = find.byType(LabCategoryCard).first;
-    final arrow = tester.getRect(
-      find.descendant(of: firstCard, matching: find.byIcon(Lu.chevronRight)),
+    final card = tester.getRect(firstCard);
+    final icon = tester.getRect(
+      find.descendant(of: firstCard, matching: find.byIcon(LabStyle.listIcon)),
     );
     final countText = tester.getRect(
       find.descendant(of: firstCard, matching: find.textContaining('15 ذكرًا')),
     );
-    expect(
-      arrow.center.dx,
-      lessThan(countText.center.dx),
-      reason: 'gold button on the left, the count on the right',
+    final arrow = tester.getRect(
+      find.descendant(of: firstCard, matching: find.byIcon(Lu.chevronRight)),
     );
+    expect(icon.center.dx, lessThan(countText.center.dx));
+    expect(countText.center.dx, lessThan(arrow.center.dx));
+    expect(icon.left, closeTo(card.left + LabStyle.barInset + 4, 1));
+    expect(arrow.right, closeTo(card.right - LabStyle.barInset - 4, 1));
+    expect(countText.left - icon.right, closeTo(6, 0.5));
     expect(find.byIcon(Lu.chevronRight), findsNWidgets(6));
   });
 

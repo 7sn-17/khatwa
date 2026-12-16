@@ -85,6 +85,15 @@ void main() {
     expect(adhkarCountLabel(l10n, categories.last), contains('دعاءً'));
   });
 
+  test('the rotating corpus keeps the short tasbih wording intact', () {
+    final tasbih = labDhikr(l10n)
+        .firstWhere((dhikr) => dhikr.id == 'tasbih-short');
+    expect(
+      tasbih.text,
+      'سُبْحَانَ اللَّهِ وَبِحَمْدِهِ، سُبْحَانَ اللَّهِ الْعَظِيمِ',
+    );
+  });
+
   test('the action bar arrow is the right-pointing glyph', () {
     expect(Lu.chevronRight, isNot(Lu.chevronLeft));
   });

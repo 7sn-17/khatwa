@@ -161,10 +161,10 @@ class _IconDisc extends StatelessWidget {
   }
 }
 
-/// The floating capsule: the gold button on the **left**, the list mark and the
-/// count on the right — the arrangement the owner asked for on the Morning and
-/// Evening cards, applied to all six so the grid stays one system (owner,
-/// 2026-12-17). A shape, never a footer panel.
+/// The floating capsule: the list mark at the **left**, the count immediately
+/// to its right, and the gold button at the **right** — the order of the
+/// owner's reference design, applied to all six cards (owner, 2026-12-17). A
+/// shape, never a footer panel.
 class _ActionBar extends StatelessWidget {
   const _ActionBar({this.countLabel});
 
@@ -183,36 +183,41 @@ class _ActionBar extends StatelessWidget {
       ),
       padding: const EdgeInsets.symmetric(horizontal: 4),
       child: Row(
-        // RTL: the first child sits on the right, so the list mark leads there,
-        // the count follows it, and the gold button lands on the left.
+        // RTL: the first child sits on the right, so the gold button leads
+        // there, the flexible space takes the middle, and the count and list
+        // mark land at the left with the count beside the icon.
         children: <Widget>[
+          const _GoldButton(),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Align(
+              // In RTL, `centerEnd` is the physical left: the count hugs the
+              // icon side, leaving the breathing room before the button.
+              alignment: AlignmentDirectional.centerEnd,
+              child: label == null
+                  ? const SizedBox.shrink()
+                  : Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.end,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: d.ink,
+                        fontFeatures: const <FontFeature>[
+                          FontFeature.tabularFigures(),
+                        ],
+                      ),
+                    ),
+            ),
+          ),
+          const SizedBox(width: 6),
           Icon(
             LabStyle.listIcon,
             size: LabStyle.barIcon,
             color: d.ink.withValues(alpha: 0.9),
           ),
-          const SizedBox(width: 6),
-          if (label != null)
-            Expanded(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.start,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: d.ink,
-                  fontFeatures: const <FontFeature>[
-                    FontFeature.tabularFigures(),
-                  ],
-                ),
-              ),
-            )
-          else
-            const Spacer(),
-          const SizedBox(width: 6),
-          const _GoldButton(),
         ],
       ),
     );

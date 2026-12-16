@@ -68,8 +68,8 @@ re-implementing them.
 | File | What it is |
 | --- | --- |
 | `lab_style.dart` | the shared geometry, plus `LabScrims`: the side (physical right), top and bottom gradients, all in `KhatwaTokens.dark` |
-| `lab_hero.dart` | the wide, full-bleed banner: «الأذكار» large and dominant, right-aligned with its supporting line and a gold **mosque-ornament divider** under it, and the **daily remembrance** as a capsule at the banner's bottom-right |
-| `lab_category_card.dart` | a wide landscape card: photo to the edges, icon at the upper **right**, words at the lower right, and the floating **capsule** bar (gold right-pointing button on the **left**, list mark and real count on the right — the same on all six cards) |
+| `lab_hero.dart` | the wide, full-bleed banner: «الأذكار» large and dominant, right-aligned with its supporting line and a gold **mosque-ornament divider** under it — the line is only as wide as the phrase, never the whole text block — and the **daily remembrance** as a capsule at the banner's bottom-right, its excerpt one step larger than the old circle's |
+| `lab_category_card.dart` | a wide landscape card: photo to the edges, icon at the upper **right**, words at the lower right, and the floating **capsule** bar (list mark at the far left, the real count immediately beside it, the gold right-pointing button at the far right — the same on all six cards) |
 | `lab_screen.dart` | the composition: hero, section row, two-column grid with 8 dp gaps, reminder strip — on the theme's own ground (`KhatwaTokens.bg`, i.e. Khatwa's screen colour in that mode, never a new shade) |
 | `lab_content.dart` | the remembrances, the deterministic daily pick, the excerpt rule and the lab's category counts |
 | `dhikr_detail_sheet.dart` | the sheet behind the capsule: the whole text, its source when one is known |
@@ -243,23 +243,27 @@ in `pubspec.yaml`, and therefore needs no `release_notes/` entry.
    itself is untouched and still launchable.
 2. Open it. It starts in the **dark** theme. The banner shows «الأذكار» large on
    the **right**, the supporting line «نور في القلب .. وطمأنينة في الحياة» under
-   it, and a thin gold line with a **mosque diamond** centred under that. No
-   second «الأذكار» is drawn anywhere.
+   it, and a thin gold line with a **mosque diamond** centred under that. The
+   line is exactly as wide as the supporting phrase, not as wide as the text
+   block. No second «الأذكار» is drawn anywhere.
 3. Confirm the ground behind the screen is **Khatwa's own screen colour** in
    that mode — it must match the app's other screens, not a separate green.
 4. The **daily remembrance capsule** sits at the banner's **bottom-right**: the
    excerpt on its left, a small gold dot on its right, on a translucent
-   deep-green pill with a hairline. Tap it: the sheet opens with the whole text,
-   and its source where one is known. It shows another remembrance tomorrow.
+   deep-green pill with a hairline. Its type is a little larger than the old
+   circle's, while its weight, colour and right-side alignment are unchanged.
+   Tap it: the sheet opens with the whole text, and its source where one is
+   known. It shows another remembrance tomorrow.
 5. Scroll «مجموعات الأذكار»: six wide cards in two columns, **الصباح first on
    the right**, small gaps and a thin outer margin — the grid reaches the screen
    edges.
 6. Each card: the photo fills it, **no top/bottom borders, strips or footer
    panel**, the gold category disc at the **upper right**, title and subtitle at
    the lower right.
-7. Each card's capsule: the **gold circular button on the left** (arrow pointing
-   **right**, never mirrored), the list mark and the real count on the right —
-   «15 ذكرًا»، «12 ذكرًا»، «14 ذكرًا»، «18 ذكرًا»، «20 دعاءً».
+7. Each card's capsule, left to right: the **list mark at the far left**, the
+   real count immediately beside it, then the **gold circular button at the far
+   right** (arrow pointing **right**, never mirrored) — «15 ذكرًا»، «12 ذكرًا»،
+   «14 ذكرًا»، «18 ذكرًا»، «20 دعاءً».
 8. On **الأدعية**: both hands **and the white sleeves** inside the card on the
    left, «الأدعية» / «دعاء لكل حال» on the right over the emptied side.
 9. With «محاكاة وجود وجهة» **off**, tapping a card does nothing (as shipped);
