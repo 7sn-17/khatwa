@@ -1,9 +1,9 @@
 # The Adhkar screen (الأذكار)
 
-A single landing screen for the Adhkar section: a heading, a hero on the owner's
-artwork, six category tiles and a closing reminder — the visual language of the
-Mushaf screen (flat `t.bg` ground, `t.card` surfaces, gold ornament, mint for
-state, IBM Plex Sans Arabic).
+A single landing screen for the Adhkar section: a hero on the owner's artwork
+(which carries the page's own heading), six category tiles and a closing
+reminder — the visual language of the Mushaf screen (flat `t.bg` ground,
+`t.card` surfaces, gold ornament, mint for state, IBM Plex Sans Arabic).
 
 ```
 lib/ui/screens/adhkar/
@@ -22,17 +22,19 @@ docs/adhkar-motion-audit.md               // the motion audit written before it
 
 ## Structure (top → bottom)
 
-1. **Heading** «الأذكار» — `KhatwaText.screenTitle(t.ink)`, start-aligned,
-   `Semantics(header: true)`. The page's own title; the hero never repeats it.
-2. **Hero** — `AdhkarImageSlot.image01` by day and `image08` at night, with the
-   tagline, the gold ornament divider and the verse chip.
-3. **Section row** — the grid mark, «مجموعات الأذكار», and (only when it has a
+1. **Hero** — `AdhkarImageSlot.image01` by day and `image08` at night. It
+   carries the page's own heading «الأذكار» (`KhatwaText.screenTitle`, over the
+   photo, and the screen's only `Semantics(header: true)`), with the supporting
+   phrase under it in a quieter line, then the gold ornament divider and the
+   verse chip. The title is **inside** the banner and appears nowhere else
+   (owner, 2026-12-16 — before that it stood above the hero).
+2. **Section row** — the grid mark, «مجموعات الأذكار», and (only when it has a
    destination) the «عرض الكل» chip.
-4. **Grid** — two columns, 12 dp gaps, `mainAxisExtent: 156 × clamp(textScale,
+3. **Grid** — two columns, 12 dp gaps, `mainAxisExtent: 156 × clamp(textScale,
    1.0, 1.3)`, filled right-to-left: الصباح، المساء، النوم، الصلاة، متنوعة،
    الأدعية.
-5. **Reminder strip** — «تذكّر دائمًا .. ذكر الله هو سر السعادة والطمأنينة».
-6. **122 dp bottom clearance**, the same the other tabs keep for the floating bar.
+4. **Reminder strip** — «تذكّر دائمًا .. ذكر الله هو سر السعادة والطمأنينة».
+5. **122 dp bottom clearance**, the same the other tabs keep for the floating bar.
 
 Page padding is `KhatwaSpace.page` (20) — the design's own page token — and the
 top padding is 16, matching the tab siblings.
@@ -43,15 +45,48 @@ Nothing hardcodes a hex. Everything **off** the photos reads
 `KhatwaTokens.of(context)` inside `build` (never cached in `State`), so the
 screen follows a day/night switch through the app's own `ThemeTransition`.
 
-Everything **on** the photos — the hero's tagline, ornament and verse; a card's
-title, subtitle, badge, footer and chevron — reads `AdhkarStyle.overlay`, which
-is `KhatwaTokens.dark` as **tokens**. That is the one deliberate exception, and
-it is what keeps the text light and the scrims dark in light theme too: the
-artwork is dark in both, so a theme-following overlay would make the light theme
-unreadable. `AdhkarStyle` also holds the shared geometry (`heroHeight` 190,
-`cardHeight` 156, `footerHeight` 44, `gridGap` 12, `badgeSize` 34,
-`chevronSize` 28, `photoBorderAlpha` 0.28, `footerScrimAlpha` 0.78) so the hero,
-the card and the strip cannot drift apart.
+Everything **on** the photos — the hero's heading, its supporting phrase, the
+ornament and the verse; a card's title, subtitle, badge, footer and chevron —
+reads `AdhkarStyle.overlay`, which is `KhatwaTokens.dark` as **tokens**. That is
+the one deliberate exception, and it is what keeps the text light and the scrims
+dark in light theme too: the artwork is dark in both, so a theme-following
+overlay would make the light theme unreadable. `AdhkarStyle` also holds the
+shared geometry (`heroHeight` 190, `cardHeight` 156, `footerHeight` 44,
+`gridGap` 12, `badgeSize` 34, `chevronSize` 28, `photoBorderAlpha` 0.28,
+`footerScrimAlpha` 0.78, `cardScrimFactor` 0.6) so the hero, the card and the
+strip cannot drift apart.
+
+### A card's scrims — one band, two gradients
+
+Everything that darkens a card sits in **one band along its bottom**
+(`cardScrimFactor`, 60 % of the height): the photograph above it keeps 100 % of
+its detail, nothing washes the picture as a whole, and the shading is
+concentrated where the words are (owner, 2026-12-16; the pair that came before
+covered the card's whole height).
+
+Inside that band there are two gradients, and both earn their place:
+
+1. **The owner's own** — transparent at the band's top edge, `0.12` two fifths of
+   the way down the card, `0.58` along its bottom edge, in the dark token colour
+   rather than a hex, so it stays harmonious with the dark theme. This is what
+   gives a card its "bottom gradient behind the title" without tinting the upper
+   picture.
+2. **The hero's treatment** — the same leading-edge wash the banner uses, fading
+   to nothing across the band. It is there because a card's title is
+   start-aligned: on a bright photograph (a sunrise sky, a sunlit valley) the
+   first gradient is still at an alpha of nearly nothing where the words begin.
+
+### The Morning card's strip
+
+A card's footer strip is the dark photo scrim (`AdhkarStyle.footerScrim`,
+alpha 0.78) — on every card except the **Morning** one, which takes
+`AdhkarStyle.morningStrip` (`#63845F`), the mid shade of the owner's «morning
+botanical» palette (owner, 2026-12-16). That dark scrim over the Morning
+artwork's warm sunrise read as brown; the green replaces it. It is **opaque** on
+purpose: a translucent green over that photograph bleeds straight back to the
+brown it is meant to remove. The choice stays on that one card so each artwork
+keeps its own atmosphere, and the gold disc, the strip's height, position and
+corners are untouched.
 
 The hero is a **minimum** of 190 and the tiles' rows grow with the text scale:
 nothing clips, nothing truncates a name to one line to fit, and no control ever
@@ -117,12 +152,19 @@ artwork is named. `AdhkarImageSlotView` draws a slot with three guarantees:
 | `image03` | المساء | `Alignment(-0.8, -0.4)` |
 | `image04` | الصلاة | `Alignment(-0.4, 0)` |
 | `image05` | النوم | `Alignment(-0.3, 0)` |
-| `image06` | الأدعية | `centerLeft` (hands left) |
+| `image06` | الأدعية | `Alignment(-0.25, 0)` (palms left) |
 | `image07` | متنوعة | `centerLeft` (leaves left) |
 | `image08` | hero, night | `centerLeft` |
 
 Re-shooting an artwork means replacing one file — no screen changes.
 Re-assigning a category means editing one line in `adhkarCategories`.
+
+The supplication photo is the one whose subject sits near its own centre, so its
+card pans it: an alignment towards the frame's **right** edge slides the picture
+**left**, which sets the raised hands in the card's left half and leaves the
+darker background free on the right for the title. It is a nudge (`-0.25`, owner
+2026-12-16), never far enough to cut a palm or a finger — and the other five
+crops are untouched, because each of those artworks was framed for its own card.
 
 ### Hero day and night
 
@@ -168,6 +210,19 @@ Each of these resolves a clash between the design spec and a standing repo rule;
    kept-alive tab would replay one on every return.
 5. **The PRD is untouched** — it is back-end only, and a design spec does not
    belong in it.
+6. **The heading moved into the hero** (owner, 2026-12-16). «الأذكار» used to be
+   a standalone `screenTitle` above the banner, and the hero was explicitly
+   forbidden from repeating it. The owner asked for one integrated banner
+   instead, so the heading is now the hero's own first line in the very same
+   token, and `adhkar_screen.dart` draws no heading at all. The old rule — and
+   the line in `AGENTS.md` that stated it — were corrected in the same change;
+   the screen is still a `screenTitle` page title for the accessibility tree,
+   which is why `Semantics(header: true)` moved with it.
+7. **A card's photo is untouched above the text band** (owner, 2026-12-16). The
+   earlier pair of scrims ran the card's full height, which tinted the whole
+   picture; the darkening now lives in the bottom band described above. The
+   leading wash is kept, and confined to that band, because it is what keeps a
+   start-aligned title readable on a bright photograph.
 
 ## Mounting it
 
@@ -207,7 +262,11 @@ Flutter SDK). Nothing here bumps `version:`; that is the owner's call.
 * `test/ui/adhkar_period_test.dart` — the day/night boundaries without a clock.
 * `test/ui/adhkar_icons_test.dart` — one importer of Icon Monks; no pointing
   finger; the dua glyph is `hands`, not `handsPraying`.
-* `test/ui/adhkar_screen_test.dart` — the heading and hero content, six tiles in
-  order with الصباح first at the **right**, no invented count, inert-vs-live
-  cards, the hidden «عرض الكل», the empty state, and no overflow at text scale 2.
+* `test/ui/adhkar_screen_test.dart` — the heading and hero content (including
+  that «الأذكار» lives **inside** the banner and appears exactly once), six
+  tiles in order with الصباح first at the **right**, no invented count,
+  inert-vs-live cards, the hidden «عرض الكل», the empty state, a card's scrims
+  confined to its bottom band, the Duas pan and the five crops it must not
+  touch, the Morning strip's green against the five dark ones, and no overflow
+  at text scale 2.
 * `docs/adhkar-motion-audit.md` — the motion table and its sources.

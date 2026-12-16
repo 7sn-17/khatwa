@@ -111,7 +111,10 @@ class _AdhkarCategoryCardState extends State<AdhkarCategoryCard> {
             end: 0,
             bottom: 0,
             height: AdhkarStyle.footerHeight,
-            child: _Footer(countLabel: countLabel),
+            child: _Footer(
+              countLabel: countLabel,
+              fill: _footerFillFor(category.id),
+            ),
           ),
           // A 1 dp gold hairline, painted over the artwork and inside the clip.
           Positioned.fill(
@@ -183,8 +186,24 @@ Alignment _cropFor(AdhkarCategoryId id) => switch (id) {
   AdhkarCategoryId.sleep => const Alignment(-0.3, 0),
   AdhkarCategoryId.afterPrayer => const Alignment(-0.4, 0),
   AdhkarCategoryId.misc => Alignment.centerLeft,
-  AdhkarCategoryId.duas => Alignment.centerLeft,
+  // The owner's supplication photo puts both open palms left of its own centre,
+  // and the card wants them on the **left**: panning towards the frame's right
+  // edge slides the picture left, so the hands settle in the card's left half
+  // with the darker background free on the right for the title (owner,
+  // 2026-12-16). A nudge, not a shove — far enough to move the composition,
+  // never far enough to cut a palm or a finger.
+  AdhkarCategoryId.duas => const Alignment(-0.25, 0),
 };
+
+/// The fill behind a card's footer strip.
+///
+/// Every card but one takes the dark photo scrim. The **Morning** card takes
+/// the owner's fresh green, because that dark scrim over its warm sunrise read
+/// as brown (owner, 2026-12-16) — and the choice stays on that card alone, so
+/// each artwork keeps its own atmosphere.
+Color _footerFillFor(AdhkarCategoryId id) => id == AdhkarCategoryId.morning
+    ? AdhkarStyle.morningStrip
+    : AdhkarStyle.footerScrim;
 
 /// The circular category badge, top-end of the card.
 class _Badge extends StatelessWidget {
@@ -209,56 +228,82 @@ class _Badge extends StatelessWidget {
   }
 }
 
-/// The two scrims that keep a card's words readable over any artwork: a
-/// vertical one for the text block and the footer, and a horizontal one on the
-/// leading half.
+/// The scrims that keep a card's words readable over any artwork.
+///
+/// Both live inside **one band at the bottom of the card** (owner,
+/// 2026-12-16): the photograph above it keeps 100 % of its detail, nothing
+/// washes the picture as a whole, and the shading is concentrated where the
+/// words actually are.
+///
+/// Inside the band there are two gradients, and both earn their place. The
+/// first is the owner's own: fully transparent at its top edge, a hint of shade
+/// a third of the way in, and enough darkness at the card's edge for white
+/// type. The second is the **hero's treatment** — a wash from the leading edge
+/// that fades out — because a card's title is start-aligned and would otherwise
+/// sit on the brightest part of a photograph (a sunrise sky, a lit valley)
+/// while the first gradient is still at an alpha of nearly nothing.
 class _CardScrims extends StatelessWidget {
   const _CardScrims();
 
   @override
   Widget build(BuildContext context) {
     const d = AdhkarStyle.overlay;
-    return Stack(
-      fit: StackFit.expand,
-      children: <Widget>[
-        DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: <Color>[
-                d.bg.withValues(alpha: 0),
-                d.bg.withValues(alpha: 0.70),
-              ],
-              stops: const <double>[0.25, 1],
+    return Align(
+      alignment: Alignment.bottomCenter,
+      child: FractionallySizedBox(
+        heightFactor: AdhkarStyle.cardScrimFactor,
+        widthFactor: 1,
+        child: Stack(
+          fit: StackFit.expand,
+          children: <Widget>[
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  // The owner's stops, measured on the whole card: transparent
+                  // until the band's top edge, 0.12 two fifths of the way down
+                  // the card, 0.58 along its bottom edge.
+                  colors: <Color>[
+                    d.bg.withValues(alpha: 0),
+                    d.bg.withValues(alpha: 0.12),
+                    d.bg.withValues(alpha: 0.58),
+                  ],
+                  stops: const <double>[0, 0.33, 1],
+                ),
+              ),
             ),
-          ),
-        ),
-        DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: AlignmentDirectional.centerStart,
-              end: AlignmentDirectional.centerEnd,
-              colors: <Color>[
-                d.bg.withValues(alpha: 0.45),
-                d.bg.withValues(alpha: 0),
-              ],
-              stops: const <double>[0, 0.6],
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: AlignmentDirectional.centerStart,
+                  end: AlignmentDirectional.centerEnd,
+                  colors: <Color>[
+                    d.bg.withValues(alpha: 0.62),
+                    d.bg.withValues(alpha: 0.26),
+                    d.bg.withValues(alpha: 0),
+                  ],
+                  stops: const <double>[0, 0.5, 1],
+                ),
+              ),
             ),
-          ),
+          ],
         ),
-      ],
+      ),
     );
   }
 }
 
 /// The card's footer strip: the count at the start, the gold chevron at the
-/// end.
+/// end, on [fill] — the dark photo scrim, or the Morning card's own green.
 ///
 /// When there is no honest count the strip shows the chevron alone — never a
 /// number nobody can vouch for.
 class _Footer extends StatelessWidget {
-  const _Footer({this.countLabel});
+  const _Footer({required this.fill, this.countLabel});
+
+  /// The strip's fill, behind the count and the disc.
+  final Color fill;
 
   final String? countLabel;
 
@@ -268,7 +313,7 @@ class _Footer extends StatelessWidget {
     final label = countLabel;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: d.bg.withValues(alpha: AdhkarStyle.footerScrimAlpha),
+        color: fill,
         border: Border(
           top: BorderSide(color: d.gold2.withValues(alpha: 0.25), width: 0.8),
         ),

@@ -8,19 +8,23 @@ import 'package:khatwa/ui/screens/adhkar/adhkar_period.dart';
 import 'package:khatwa/ui/screens/adhkar/adhkar_style.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The Adhkar hero: the owner's artwork behind a tagline, a gold ornament and
-/// the verse chip.
+/// The Adhkar hero: the page's own title and its supporting phrase over the
+/// owner's artwork, the gold ornament, and the verse in its own chip.
 ///
-/// The headline is the **tagline**, never the word «الأذكار» — that word is the
-/// page's own heading, and the hero must not repeat it.
+/// The banner carries **both** text lines (owner, 2026-12-16): «الأذكار» as the
+/// heading, in the design system's own `screenTitle` — the very style the
+/// separate heading used before — with the tagline beneath it, smaller and
+/// quieter. So the title is part of the artwork rather than a label standing
+/// above it, and it is the screen's only `Semantics(header: true)`: the hero is
+/// its one home, and no second «الأذكار» is drawn anywhere else.
 ///
 /// The widget owns its own day/night artwork, because that is a fact about the
 /// picture and nothing else on the screen needs it: it decides once at first
 /// build, re-decides when the app is resumed, and arms exactly one timer for
 /// the next 05:00 / 18:00 Damascus boundary — cancelled in `dispose`. Only the
 /// artwork cross-fades (over `KhatwaMotion.view`, and instantly under reduced
-/// motion); the tagline and the verse never move, and the switcher is keyed by
-/// the slot so an unrelated rebuild cannot re-trigger a fade.
+/// motion); the two text lines and the verse never move, and the switcher is
+/// keyed by the slot so an unrelated rebuild cannot re-trigger a fade.
 class AdhkarHeroCard extends StatefulWidget {
   /// Creates the hero card.
   const AdhkarHeroCard({
@@ -141,16 +145,33 @@ class _AdhkarHeroCardState extends State<AdhkarHeroCard>
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
+                            // The page's own title, in its upper text area. The
+                            // style is the same token the standalone heading
+                            // used, so the identity is unchanged — only its
+                            // home moved inside the banner.
+                            Semantics(
+                              header: true,
+                              child: Text(
+                                l10n.adhkar,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.start,
+                                style: KhatwaText.screenTitle(d.ink),
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            // The supporting phrase, under the title: a second
+                            // line, never a second headline.
                             Text(
                               l10n.adhkarHeroTagline,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               textAlign: TextAlign.start,
                               style: TextStyle(
-                                fontSize: narrow ? 18 : 20,
-                                fontWeight: FontWeight.w700,
-                                height: 1.3,
-                                color: d.ink,
+                                fontSize: narrow ? 14 : 15,
+                                fontWeight: FontWeight.w500,
+                                height: 1.45,
+                                color: d.ink.withValues(alpha: 0.94),
                               ),
                             ),
                             if (!tiny) ...<Widget>[

@@ -738,8 +738,13 @@ design sign-off.
   "join by code" switch were exactly this bug: one wrote nothing anywhere and
   the other only moved a local flag.
 - **The Adhkar screen is one landing page, and its own rules are fixed.**
-  `lib/ui/screens/adhkar/` (full write-up: `docs/adhkar-screen.md`). The heading
-  is the page's own title «الأذكار» and the hero **never repeats it**. The six
+  `lib/ui/screens/adhkar/` (full write-up: `docs/adhkar-screen.md`). The page's
+  own title «الأذكار» is drawn **inside** the hero banner, above its supporting
+  phrase (owner, 2026-12-16; it stood above the banner before, and the hero was
+  forbidden from repeating it). A card's darkening lives in **one band along its
+  bottom** — the photograph above it keeps 100 % of its detail — and the Morning
+  card's footer strip takes the owner's botanical green instead of the dark
+  scrim that read as brown over its sunrise. The six
   tiles are static presentation metadata: **no counts** (the reference's
   15/15/14/12/20/18 were never data) and «عرض الكل» stays hidden until it has a
   destination. A tile is a button **only** when `onOpenCategory` is wired — with

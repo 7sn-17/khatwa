@@ -42,4 +42,28 @@ abstract final class AdhkarStyle {
 
   /// The alpha of the footer strip's fill over the photo.
   static const double footerScrimAlpha = 0.78;
+
+  /// The fraction of a card's height, from the bottom, that its scrims cover.
+  ///
+  /// A card's photo is **untouched above this band** (owner, 2026-12-16): the
+  /// darkening exists to carry the title, its promise and the footer, not to
+  /// tint the picture. The band's top edge sits above the text block, which is
+  /// anchored `footerHeight + 8` from the card's bottom.
+  static const double cardScrimFactor = 0.6;
+
+  /// The fill behind a card's footer strip (the count row) — the dark photo
+  /// scrim every card uses unless its own artwork asks for something else.
+  static Color get footerScrim =>
+      overlay.bg.withValues(alpha: footerScrimAlpha);
+
+  /// The **Morning** card's footer strip (owner, 2026-12-16).
+  ///
+  /// The owner asked for a natural, fresh green instead of the brown the dark
+  /// scrim turned into over that card's warm sunrise. It is the mid shade of
+  /// their «morning botanical» palette: green enough to read as leaves beside
+  /// the photo's meadow, gentle rather than dark (so it is nothing like a
+  /// night green), and **opaque** — the scrim it replaces is translucent, and a
+  /// translucent green over that warm photograph bleeds straight back to the
+  /// brown it is meant to remove. Only this one card takes it.
+  static const Color morningStrip = Color(0xFF63845F);
 }

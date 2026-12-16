@@ -12,9 +12,10 @@ import 'package:material_ui/material_ui.dart';
 
 /// الأذكار — the Adhkar landing screen.
 ///
-/// Top to bottom: the heading, the hero (tagline + gold ornament + the verse on
-/// the owner's artwork), the «مجموعات الأذكار» label, the two-column grid of
-/// six categories, and the closing reminder strip.
+/// Top to bottom: the hero — which carries the page's own heading «الأذكار»
+/// above its supporting phrase (owner, 2026-12-16), so the title is part of the
+/// banner instead of standing above it — then the «مجموعات الأذكار» label, the
+/// two-column grid of six categories, and the closing reminder strip.
 ///
 /// It is **a tab body, not a screen of its own**: no bottom bar, no settings
 /// gear, no logo and no top pill — those belong to the shell — and it takes the
@@ -64,7 +65,6 @@ class AdhkarScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final t = KhatwaTokens.of(context);
     final items = categories ?? adhkarCategories(l10n);
     // The grid's rows grow with the member's font so a two-line name never
     // spills out of its tile; the clamp stops a huge scale from turning six
@@ -86,19 +86,9 @@ class AdhkarScreen extends StatelessWidget {
           ),
           sliver: SliverList.list(
             children: <Widget>[
-              // The page's own title, at the design system's sub-screen size —
-              // the hero does not repeat it.
-              Semantics(
-                header: true,
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Text(
-                    l10n.adhkar,
-                    style: KhatwaText.screenTitle(t.ink),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 14),
+              // The page's title is inside the hero, not above it (owner,
+              // 2026-12-16): the banner carries «الأذكار» over its tagline, so
+              // there is no second heading here to repeat it.
               const AdhkarHeroCard(),
               const SizedBox(height: 22),
               _SectionRow(

@@ -8,7 +8,9 @@ import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/ui/models/adhkar_category_view.dart';
 import 'package:khatwa/ui/screens/adhkar/adhkar_category_card.dart';
+import 'package:khatwa/ui/screens/adhkar/adhkar_hero_card.dart';
 import 'package:khatwa/ui/screens/adhkar/adhkar_screen.dart';
+import 'package:khatwa/ui/screens/adhkar/adhkar_style.dart';
 import 'package:khatwa/ui/widgets/design/adhkar_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -96,6 +98,29 @@ void main() {
     expect(find.text(l10n.adhkarDuas), findsOneWidget);
   });
 
+  testWidgets('the heading is inside the banner, and nowhere else', (
+    tester,
+  ) async {
+    final l10n = await AppLocalizations.delegate.load(const Locale('ar'));
+    await pumpScreen(
+      tester,
+      AdhkarScreen(scrollController: ScrollController()),
+    );
+
+    // One «الأذكار» on the whole screen, and it is the hero's own line —
+    // there is no second heading standing above the banner (owner,
+    // 2026-12-16), and the supporting phrase is the banner's second line.
+    expect(find.text(l10n.adhkar), findsOneWidget);
+    expect(
+      find.ancestor(
+        of: find.text(l10n.adhkar),
+        matching: find.byType(AdhkarHeroCard),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text(l10n.adhkarHeroTagline), findsOneWidget);
+  });
+
   testWidgets('the hero shows the day or the night artwork, and nothing else', (
     tester,
   ) async {
@@ -141,6 +166,127 @@ void main() {
       greaterThan(first.dy),
       reason: 'a third card is a new row',
     );
+  });
+
+  testWidgets('a card darkens only its lower band, never the whole photo', (
+    tester,
+  ) async {
+    await pumpScreen(
+      tester,
+      AdhkarScreen(scrollController: ScrollController()),
+    );
+    final cards = find.byType(AdhkarCategoryCard);
+    expect(cards, findsNWidgets(6));
+
+    for (var index = 0; index < 6; index++) {
+      final band = find.descendant(
+        of: cards.at(index),
+        matching: find.byType(FractionallySizedBox),
+      );
+      // One band per card, and it never reaches the top of the picture: the
+      // photo above it keeps 100 % of its detail (owner, 2026-12-16).
+      expect(band, findsOneWidget);
+      expect(
+        tester.widget<FractionallySizedBox>(band).heightFactor,
+        lessThan(1),
+        reason: 'upper image area: 100 % original visibility',
+      );
+
+      final gradients = tester
+          .widgetList<DecoratedBox>(
+            find.descendant(of: band, matching: find.byType(DecoratedBox)),
+          )
+          .map((box) => box.decoration)
+          .whereType<BoxDecoration>()
+          .map((decoration) => decoration.gradient)
+          .whereType<LinearGradient>()
+          .toList();
+
+      // The owner's own gradient, anchored to the bottom: it starts from
+      // nothing (so it protects the words, not the picture) and deepens
+      // towards the card's bottom edge.
+      final bottom = gradients.where((g) => g.begin == Alignment.topCenter);
+      expect(bottom, hasLength(1));
+      expect(bottom.single.colors.first.a, isZero);
+      expect(
+        bottom.single.colors.last.a,
+        greaterThan(bottom.single.colors.first.a),
+      );
+
+      // And the hero's leading wash, which must fade out completely so it can
+      // never tint the artwork as a whole.
+      final leading = gradients.where((g) => g.begin is AlignmentDirectional);
+      expect(leading, hasLength(1));
+      expect(leading.single.colors.last.a, isZero);
+    }
+  });
+
+  testWidgets('the Duas artwork is panned left, and the other crops stay', (
+    tester,
+  ) async {
+    await pumpScreen(
+      tester,
+      AdhkarScreen(scrollController: ScrollController()),
+    );
+    final cards = find.byType(AdhkarCategoryCard);
+
+    Alignment cropOf(Finder card) =>
+        tester
+                .widget<Image>(
+                  find.descendant(of: card, matching: find.byType(Image)),
+                )
+                .alignment
+            as Alignment;
+
+    // RTL order puts الأدعية last. Panning towards the frame's right edge
+    // slides the picture left, so the raised hands settle in the card's left
+    // half — a nudge, never a shove (owner, 2026-12-16).
+    final duas = cropOf(cards.at(5));
+    expect(duas.x, lessThan(0));
+    expect(duas.x, greaterThan(-0.6));
+
+    // Every other card keeps the crop its own artwork was framed with.
+    expect(cropOf(cards.at(0)), const Alignment(-0.7, 0));
+    expect(cropOf(cards.at(1)), const Alignment(-0.8, -0.4));
+    expect(cropOf(cards.at(2)), const Alignment(-0.3, 0));
+    expect(cropOf(cards.at(3)), const Alignment(-0.4, 0));
+    expect(cropOf(cards.at(4)), Alignment.centerLeft);
+  });
+
+  testWidgets('the Morning strip is green, and every gold disc is untouched', (
+    tester,
+  ) async {
+    await pumpScreen(
+      tester,
+      AdhkarScreen(scrollController: ScrollController()),
+    );
+    final cards = find.byType(AdhkarCategoryCard);
+
+    Finder stripsFilledWith(Color color) => find.descendant(
+      of: cards,
+      matching: find.byWidgetPredicate(
+        (widget) =>
+            widget is DecoratedBox &&
+            widget.decoration is BoxDecoration &&
+            (widget.decoration as BoxDecoration).color == color,
+      ),
+    );
+
+    // The owner's fresh green fills exactly one footer strip: the Morning
+    // card's, first in RTL order. It replaces the dark scrim that turned brown
+    // over that card's warm sunrise (owner, 2026-12-16).
+    expect(stripsFilledWith(AdhkarStyle.morningStrip), findsOneWidget);
+    expect(
+      find.descendant(
+        of: cards.at(0),
+        matching: stripsFilledWith(AdhkarStyle.morningStrip),
+      ),
+      findsOneWidget,
+    );
+
+    // The other five keep the dark scrim, and all six keep their gold chevron.
+    expect(stripsFilledWith(AdhkarStyle.footerScrim), findsNWidgets(5));
+    expect(find.byIcon(AdhkarIcons.chevron), findsNWidgets(6));
   });
 
   testWidgets('no count is invented, so the footer shows the chevron only', (
