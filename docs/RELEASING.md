@@ -106,8 +106,24 @@ step and a failed fetch now end the same way: `update.json` carries no
 the arm64 APK ships. The job's budget is 75 minutes, and the disk the arm64 pair
 left behind is freed before the third build starts.
 
-### The Telegram post is filled for you
+### A failed run can spend a versionCode — and that is not a bug
 
+If a release run dies **after** `Save OTA baselines` but before it publishes, the
+`patches` release already holds a baseline for that `versionCode`. The next run
+for the same `versionCode` may then be refused:
+
+```
+BASELINE_RELEASE_CONFLICT ... already archived with different content:
+files.libapp.so; bump versionCode
+```
+
+That is the patcher protecting the patch channel: a baseline must describe the
+exact binary that shipped. The `versionCode` was never published, so the fix is
+the message's own advice — bump it (`1.1.0+12` → `1.1.0+13`). The stale baseline
+is harmless: nothing ever shipped at that code, and the next run uploads an
+archive that still contains it.
+
+### The Telegram post is filled for you
 Every release also posts the APK to the channel `https://t.me/khatwa_a`, because
 `github.com` is blocked on some networks (Syria among them). The release run
 writes the ready-to-paste post with `tool/telegram_post.sh` — the same reviewed
