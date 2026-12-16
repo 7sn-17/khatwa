@@ -130,6 +130,9 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
   /// for the same location twice still seeds the page again.
   QcfSeed? _seed;
 
+  /// The boundary of the page on screen, for «مشاركة الصفحة كصورة».
+  final GlobalKey _pageKey = GlobalKey();
+
   Timer? _hideTimer;
   bool _chromeVisible = true;
   bool _zoomed = false;
@@ -460,64 +463,19 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
     await ref.read(readingDirectionControllerProvider.notifier).set(direction);
   }
 
-  /// Shares the page as an image: **the original printed page**, never a
-  /// capture of the screen.
+  /// Shares the page **as the reader lays it out**: the surah band, the basmala
+  /// and every line in the QCF script, at print resolution, with no chrome and
+  /// no selection.
   ///
-  /// The bytes come from the PNG the store downloaded from the mushaf's own
-  /// published source at full resolution — the same page the printed reader
-  /// renders. Nothing is re-rendered, so the dark-mode `ColorFilter`, the
-  /// chrome and every overlay are absent by construction, and nothing is
-  /// downscaled: a screenshot of the widget tree is exactly the blurry,
-  /// overlay-carrying image this replaced.
-  ///
-  /// The source PNG paints its paper as a transparent palette entry, so it is
-  /// flattened onto [kMushafPagePaper] first: a raw copy arrives with no
-  /// background and, on a dark chat theme, with invisible ink (the owner's
-  /// report). The composited copy is the printed page, opaque and legible
-  /// everywhere.
-  ///
-  /// A page that is not on the device yet is downloaded first (announced,
-  /// because that is a wait), and shared once it is really there.
+  /// It is captured from the page's own boundary, which the reader hands to the
+  /// page on screen — so the shared image is what the member is looking at, and
+  /// never a screenshot of the whole screen.
   Future<void> _sharePage() async {
     final l10n = AppLocalizations.of(context);
-    final store = ref.read(mushafPageStoreProvider);
-    final cached = ref.read(mushafPageFileProvider(_page));
-    File file;
-    if (cached != null) {
-      file = cached;
-    } else {
-      KhatwaToast.show(context, title: l10n.readerSharePreparing);
-      final result = await ref.read(mushafDownloaderProvider).fetchNow(_page);
-      if (!mounted) return;
-      if (!result.isSaved) {
-        // The page could not be fetched, so there is no honest image to share.
-        KhatwaToast.show(
-          context,
-          title: l10n.readerShareFailed,
-          type: ToastType.error,
-        );
-        return;
-      }
-      file = store.fileFor(_page);
-    }
-    // Prepare first, share second: the file handed to the sheet is the
-    // finished, opaque image — never the raw page (which has a transparent
-    // ground) and never a half-written one. `renderMushafPageForSharing`
-    // verifies the result and answers null when it is not whole; a page that
-    // will not decode is thrown away and fetched once more before the share
-    // gives up honestly.
-    var shareable = await renderMushafPageForSharing(file);
-    if (shareable == null) {
-      store.discard(_page);
-      final again = await ref.read(mushafDownloaderProvider).fetchNow(_page);
-      if (!mounted) return;
-      if (again.isSaved) {
-        shareable = await renderMushafPageForSharing(store.fileFor(_page));
-      }
-    }
+    KhatwaToast.show(context, title: l10n.readerSharePreparing);
+    final file = await renderPageForSharing(_pageKey, page: _page);
     if (!mounted) return;
-    final prepared = shareable;
-    if (prepared == null) {
+    if (file == null) {
       KhatwaToast.show(
         context,
         title: l10n.readerShareFailed,
@@ -528,7 +486,7 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
     try {
       await SharePlus.instance.share(
         ShareParams(
-          files: <XFile>[XFile(prepared.path, mimeType: 'image/png')],
+          files: <XFile>[XFile(file.path, mimeType: 'image/png')],
           subject: l10n.readerPageOf(l10n.page, _page, kMushafPageCount),
         ),
       );
@@ -892,6 +850,7 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
                     onSingleTap: _toggleChrome,
                     onToggleZoom: _toggleZoom,
                     seed: _seed,
+                    captureKey: index + 1 == _page ? _pageKey : null,
                     onGestureStart: _onGestureStart,
                     onGestureUpdate: _onGestureUpdate,
                     onGestureEnd: _onGestureEnd,
@@ -972,6 +931,7 @@ class _MushafPageText extends ConsumerWidget {
     required this.onGestureUpdate,
     required this.onGestureEnd,
     this.seed,
+    this.captureKey,
   });
 
   final int page;
@@ -983,6 +943,7 @@ class _MushafPageText extends ConsumerWidget {
   final GestureScaleUpdateCallback onGestureUpdate;
   final GestureScaleEndCallback onGestureEnd;
   final QcfSeed? seed;
+  final GlobalKey? captureKey;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1004,6 +965,7 @@ class _MushafPageText extends ConsumerWidget {
           onSingleTap: onSingleTap,
           onToggleZoom: onToggleZoom,
           seed: seed,
+          captureKey: captureKey,
         ),
       ),
     );

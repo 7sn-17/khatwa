@@ -5,9 +5,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khatwa/features/mushaf/application/qcf_providers.dart';
 import 'package:khatwa/features/mushaf/data/qcf_downloader.dart';
+import 'package:khatwa/features/mushaf/data/qcf_font_loader.dart';
 import 'package:khatwa/features/mushaf/data/qcf_pack.dart';
 import 'package:khatwa/features/mushaf/presentation/ayah_selection.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_names.dart';
+import 'package:khatwa/features/mushaf/presentation/share_ayah_card.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/mushaf_reader_provider.dart';
 import 'package:khatwa/ui/widgets/design/lu_icons.dart';
@@ -61,6 +63,7 @@ class QcfPageView extends ConsumerStatefulWidget {
     required this.onSingleTap,
     required this.onToggleZoom,
     this.seed,
+    this.captureKey,
     super.key,
   });
 
@@ -84,6 +87,12 @@ class QcfPageView extends ConsumerStatefulWidget {
   /// Only the page that actually prints it acts on it, so a caller can hand the
   /// same location to every page.
   final QcfSeed? seed;
+
+  /// The boundary the reader captures when it shares this page.
+  ///
+  /// Only the page on screen is given one, so "share this page" always means
+  /// the page the member is looking at.
+  final GlobalKey? captureKey;
 
   @override
   ConsumerState<QcfPageView> createState() => _QcfPageViewState();
@@ -164,6 +173,7 @@ class _QcfPageViewState extends ConsumerState<QcfPageView> {
           onSingleTap: widget.onSingleTap,
           onToggleZoom: widget.onToggleZoom,
           seed: widget.seed,
+          captureKey: widget.captureKey,
           bookmarkedAyahs: bookmarked,
           onToggleBookmark: (locations) =>
               unawaited(_toggleBookmark(locations)),
@@ -247,6 +257,7 @@ class _QcfPageBody extends StatefulWidget {
     required this.bookmarkedAyahs,
     required this.onToggleBookmark,
     this.seed,
+    this.captureKey,
   });
 
   final QcfPage page;
@@ -254,6 +265,7 @@ class _QcfPageBody extends StatefulWidget {
   final VoidCallback onSingleTap;
   final VoidCallback onToggleZoom;
   final QcfSeed? seed;
+  final GlobalKey? captureKey;
 
   /// The ayah locations saved on this device, so their lines carry a ribbon.
   final Set<String> bookmarkedAyahs;
@@ -515,8 +527,36 @@ class _QcfPageBodyState extends State<_QcfPageBody> {
 
   Future<void> _share() async {
     final l10n = AppLocalizations.of(context);
+    final selection = _selection;
+    if (selection == null) return;
+    KhatwaToast.show(context, title: l10n.readerSharePreparing);
+    final names = mushafSurahNames(l10n);
+    final reference = selection.reference(
+      (surah) => surah >= 1 && surah <= names.length ? names[surah - 1] : '',
+    );
+    final file = await MushafAyahCard.render(
+      glyphs: _selectionGlyphs(),
+      fontFamily: QcfFontLoader.familyOf(widget.page.page),
+      reference: reference,
+      appName: l10n.appName,
+      slogan: l10n.appTagline,
+    );
+    if (!mounted) return;
+    if (file == null) {
+      KhatwaToast.show(
+        context,
+        title: l10n.readerShareFailed,
+        type: ToastType.error,
+      );
+      return;
+    }
     try {
-      await SharePlus.instance.share(ShareParams(text: _copiedText(l10n)));
+      await SharePlus.instance.share(
+        ShareParams(
+          files: <XFile>[XFile(file.path, mimeType: 'image/png')],
+          subject: reference,
+        ),
+      );
     } on Object {
       if (!mounted) return;
       KhatwaToast.show(
@@ -527,6 +567,25 @@ class _QcfPageBodyState extends State<_QcfPageBody> {
     }
   }
 
+  /// The selected ayahs as the page's own glyph stream.
+  ///
+  /// It is the page font's stream, verse-end medallions included, which is what
+  /// makes the shared card read as the printed Quran rather than as a picture
+  /// of some text.
+  String _selectionGlyphs() {
+    final selection = _selection;
+    if (selection == null) return '';
+    final parts = <String>[];
+    for (final line in widget.page.lines) {
+      for (final word in line.words) {
+        if (!selection.contains(word.location)) continue;
+        if (word.glyphs.isEmpty) continue;
+        parts.add(word.glyphs);
+      }
+    }
+    return parts.join(' ');
+  }
+
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
@@ -534,55 +593,66 @@ class _QcfPageBodyState extends State<_QcfPageBody> {
     final lines = widget.page.lines;
     final palette = SelectionPalette(dark: dark);
     WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
+    final paperColour = dark ? _paperDark : _paper;
     return ColoredBox(
-      color: dark ? _paperDark : _paper,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final lineHeight = constraints.maxHeight / lines.length;
-            final byHeight = lineHeight / 1.85;
-            final byWidth = constraints.maxWidth / 17;
-            final size = byHeight < byWidth ? byHeight : byWidth;
-            return Directionality(
-              textDirection: TextDirection.rtl,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: _handleTap,
-                onDoubleTapDown: (details) =>
-                    _pendingTap = details.localPosition,
-                onDoubleTap: () {
-                  final at = _pendingTap;
-                  _pendingTap = null;
-                  if (at != null) _handleDoubleTap(at);
-                },
-                child: Stack(
-                  fit: StackFit.expand,
-                  clipBehavior: Clip.none,
-                  children: <Widget>[
-                    Column(
-                      children: <Widget>[
-                        for (var i = 0; i < lines.length; i++)
-                          SizedBox(
-                            height: lineHeight,
-                            child: _line(
-                              lines[i],
-                              family,
-                              size,
-                              dark,
-                              _lineFirst[i],
-                            ),
-                          ),
-                      ],
+      color: paperColour,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final lineHeight = constraints.maxHeight / lines.length;
+          final byHeight = lineHeight / 1.85;
+          final byWidth = constraints.maxWidth / 17;
+          final size = byHeight < byWidth ? byHeight : byWidth;
+          return Directionality(
+            textDirection: TextDirection.rtl,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: _handleTap,
+              onDoubleTapDown: (details) => _pendingTap = details.localPosition,
+              onDoubleTap: () {
+                final at = _pendingTap;
+                _pendingTap = null;
+                if (at != null) _handleDoubleTap(at);
+              },
+              child: Stack(
+                fit: StackFit.expand,
+                clipBehavior: Clip.none,
+                children: <Widget>[
+                  // What is shared: the paper and the printed lines, and never
+                  // the selection's own bar, which is a sibling above it.
+                  RepaintBoundary(
+                    key: widget.captureKey,
+                    child: ColoredBox(
+                      color: paperColour,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 6,
+                        ),
+                        child: Column(
+                          children: <Widget>[
+                            for (var i = 0; i < lines.length; i++)
+                              SizedBox(
+                                height: lineHeight,
+                                child: _line(
+                                  lines[i],
+                                  family,
+                                  size,
+                                  dark,
+                                  _lineFirst[i],
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
                     ),
-                    ..._bookmarkRibbons(palette),
-                    ..._selectionOverlay(palette),
-                  ],
-                ),
+                  ),
+                  ..._bookmarkRibbons(palette),
+                  ..._selectionOverlay(palette),
+                ],
               ),
-            );
-          },
-        ),
+            ),
+          );
+        },
       ),
     );
   }
