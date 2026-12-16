@@ -16,7 +16,11 @@ dependencies:
   # Pure-Dart Brotli: a downloaded QCF page font is stored compressed and
   # inflated in memory, with no native plugin (WOFF2 is not loadable).
   brotli_fast: ^1.0.0
-  cached_network_image: ^3.4.1
+  # 4.x's breaking change is "flutter/material.dart -> material_ui", which this
+  # app already mandates, on a Flutter above its floor. The CachedNetworkImage /
+  # CachedNetworkImageProvider API we use is unchanged. Folded from Dependabot
+  # #10; ships with the Stage 1 QCF release.
+  cached_network_image: ^4.1.1
   # SHA-256 of each downloaded font chunk, verified before it is installed.
   crypto: ^3.0.8
   cupertino_icons: ^2.0.0
