@@ -312,12 +312,16 @@ after changing models or `@riverpod` providers. CI =
   **A failed 32-bit build never sinks the release**: it retries the engine fetch
   and then publishes arm64 only, with `apkUrls` carrying no `armeabi-v7a` entry
   (so a 32-bit device reads "up to date", never a 404). **And neither does a
-  killed one** (owner, 2026-12-16d): the step carries `continue-on-error`, so a
-  SIGTERM from the runner — which never reaches the step's own fallback and on
-  that day failed the whole release, arm64 included — now ends the same way a
-  failed fetch does, with a following step stating in the summary whether the
-  32-bit APK is in the release. The job's own budget is 75 minutes: it runs three
-  full release builds.
+  killed one** (owner, 2026-12-16d): the build has a **job of its own**
+  (`arm32`), on a clean runner with no leftover Gradle daemons, its own cache
+  and its own budget; it is `continue-on-error`, its APK travels to the publish
+  job as an artifact, and the publish job depends on it with `always()` — so a
+  SIGTERM from the runner, which never reaches a step's own fallback and on that
+  day failed the whole release (arm64 included), now ends the same way a failed
+  fetch does. Standing in one job, the 32-bit build was also the third full
+  Gradle build there and resolved Maven from a cold cache: 429s, six attempts,
+  no APK — the cache step is what fixes that, and the log is `tee`d so a kill is
+  diagnosable instead of lost with the runner.
 - In-app APK updater lives in `lib/features/updates/` (domain → data →
   application → presentation). Waterfall: GitHub Releases API → Atom feed;
   60-minute cooldown + ETag; compares semantic version then Android `versionCode`;
