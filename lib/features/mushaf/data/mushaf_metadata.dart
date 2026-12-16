@@ -209,6 +209,25 @@ int mushafSurahOfPage(int page) => _lastStartingAt(
   (index) => kMushafSurahs[index].startPage,
 );
 
+/// Every surah printed on [page], in mushaf order.
+///
+/// A page inside one surah answers with one name; a page where a surah ends and
+/// another begins answers with both, and the mushaf's last page carries the
+/// three short surahs that share it. The page-tile grid names them from here,
+/// so it never reads a page file and never loads a font.
+List<int> mushafSurahsOnPage(int page) {
+  final target = clampMushafPage(page);
+  final result = <int>[];
+  for (var i = 0; i < kMushafSurahs.length; i++) {
+    final start = kMushafSurahs[i].startPage;
+    final end = i + 1 < kMushafSurahs.length
+        ? kMushafSurahs[i + 1].startPage
+        : kMushafPageCount + 1;
+    if (target >= start && target < end) result.add(kMushafSurahs[i].number);
+  }
+  return result;
+}
+
 /// The juz [page] falls in (1..30).
 int mushafJuzOfPage(int page) => _lastStartingAt(
   page,

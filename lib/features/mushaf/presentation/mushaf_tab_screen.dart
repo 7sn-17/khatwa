@@ -4,11 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khatwa/core/constants/app_constants.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
-import 'package:khatwa/features/mushaf/application/mushaf_providers.dart';
-import 'package:khatwa/features/mushaf/data/mushaf_downloader.dart';
 import 'package:khatwa/features/mushaf/data/mushaf_metadata.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_names.dart';
-import 'package:khatwa/features/mushaf/presentation/mushaf_night.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_sheets.dart';
 import 'package:khatwa/features/mushaf/presentation/open_mushaf_reader.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
@@ -1488,7 +1485,7 @@ class _PagesGridState extends State<_PagesGrid> {
               childAspectRatio: 0.76,
             ),
             itemCount: kMushafPageCount,
-            itemBuilder: (context, index) => _PageThumb(
+            itemBuilder: (context, index) => _PageTile(
               page: index + 1,
               onTap: () => widget.onTap(index + 1),
             ),
@@ -1499,53 +1496,58 @@ class _PagesGridState extends State<_PagesGrid> {
   }
 }
 
-/// The pages saved on this device, newest first.
+/// One page tile in the grid: the page's number and the surah (or surahs)
+/// printed on it.
 ///
-/// The same list the reader's bookmark button writes to (device-local, shared
-/// One page thumbnail in the grid.
-class _PageThumb extends ConsumerWidget {
-  const _PageThumb({required this.page, required this.onTap});
+/// Pure text drawn in Khatwa's own type — **no thumbnail**, no image, no font
+/// load. A page's script is only meaningful inside its own 2 MB page font, so a
+/// live preview would cost a download and a font load per cell to say what one
+/// line of text says exactly. The names come from the page→surah table, so the
+/// grid costs nothing in RAM, download or APK size.
+class _PageTile extends StatelessWidget {
+  const _PageTile({required this.page, required this.onTap});
 
   final int page;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    // A cell that is built is a cell that is on screen, so asking for the page
-    // here is exactly what "browsing warms the cache" means: lowest priority,
-    // and it never pre-empts the page the user actually opens.
-    ref.read(mushafDownloaderProvider).hint(<int>[
-      page,
-    ], priority: MushafDownloader.priorityVisible);
-    final file = ref.watch(mushafPageFileProvider(page));
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final tokens = KhatwaTokens.of(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    Widget thumb = const SizedBox.expand();
-    if (file != null) {
-      thumb = Image.file(
-        file,
-        fit: BoxFit.contain,
-        cacheWidth: 220,
-        errorBuilder: (context, error, stackTrace) => const SizedBox.expand(),
-      );
-      if (isDark) {
-        thumb = ColorFiltered(colorFilter: kMushafNightFilter, child: thumb);
-      }
-    }
+    final names = mushafSurahNames(l10n);
+    final label = mushafSurahsOnPage(page)
+        .map(
+          (surah) =>
+              surah >= 1 && surah <= names.length ? names[surah - 1] : '',
+        )
+        .where((name) => name.isNotEmpty)
+        .join(' · ');
     return _Pressable(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
-      child: Column(
-        children: <Widget>[
-          Expanded(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(10),
-              child: ColoredBox(color: tokens.soft, child: thumb),
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+        decoration: BoxDecoration(
+          color: tokens.card,
+          border: Border.all(color: tokens.line),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: <Widget>[
+            Text('$page', style: KhatwaText.rowTitle(tokens.ink)),
+            const SizedBox(height: 5),
+            Flexible(
+              child: Text(
+                label,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: KhatwaText.meta(tokens.muted),
+              ),
             ),
-          ),
-          const SizedBox(height: 4),
-          Text('$page', style: KhatwaText.meta(tokens.muted)),
-        ],
+          ],
+        ),
       ),
     );
   }

@@ -62,4 +62,23 @@ void main() {
     expect(clampMushafPage(605), kMushafPageCount);
     expect(kMushafPageCount, 604);
   });
+
+  test('a page names every surah printed on it', () {
+    // Inside one surah: one name.
+    expect(mushafSurahsOnPage(1), <int>[1]);
+    expect(mushafSurahsOnPage(2), <int>[2]);
+    expect(mushafSurahsOnPage(293), <int>[18]);
+    // The last page carries the three short surahs that share it.
+    expect(mushafSurahsOnPage(604), <int>[112, 113, 114]);
+    // A whole page never ends up nameless, and no surah is invented.
+    final named = <int>{};
+    for (var page = 1; page <= kMushafPageCount; page++) {
+      final surahs = mushafSurahsOnPage(page);
+      expect(surahs, isNotEmpty, reason: 'page $page has no surah');
+      named.addAll(surahs);
+    }
+    expect(named, hasLength(kMushafSurahs.length));
+    expect(mushafSurahsOnPage(0), <int>[1]);
+    expect(mushafSurahsOnPage(999), <int>[112, 113, 114]);
+  });
 }
