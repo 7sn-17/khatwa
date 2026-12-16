@@ -83,10 +83,11 @@ void main() {
         }
       }
 
-      final last = parsed.lines.last;
-      expect(last.isText, isTrue, reason: '$name must end on words');
+      // A page may legitimately end on a surah header (page 76:15 is An-Nisa's
+      // band), so the check is that the last **word** line ends on a verse.
+      final lastText = parsed.lines.lastWhere((l) => l.isText);
       expect(
-        last.words.any((w) => w.isVerseEnd),
+        lastText.words.last.isVerseEnd,
         isTrue,
         reason: '$name must end on a verse',
       );
