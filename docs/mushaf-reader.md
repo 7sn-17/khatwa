@@ -285,7 +285,9 @@ flows with no gap.
   restart and a rotation. It names the ayah, holds play/pause and one ayah either
   way, carries a hairline of the ayah's progress, and changes the reciter through
   a **named button of its own** — a pill with the microphone, the name and a
-  chevron — because tapping a sheikh's name was a button nobody could guess.
+  chevron — because tapping a sheikh's name was a button nobody could guess. It
+  is drawn above the mazayada strip and keeps the reader's bottom bar clear, so
+  a freshly placed card never lands on the chrome.
   The sheet behind it (`presentation/reciter_sheet.dart`) says beside each name
   whether it reads word by word or ayah by ayah; the list is long enough to have
   a search field. It sits outside the auto-hiding chrome: a recitation is a
@@ -331,6 +333,13 @@ with that ayah **selected**, through the same selection state the reader uses.
 
 Three browsing sections — **السور** (114), **الأجزاء** (30) and **الصفحات**
 (604 **page tiles**) — and every cell opens the one reader at its page.
+
+The section’s search is a **pure rule**, `mushafSurahMatches` in
+`data/mushaf_metadata.dart`: a surah matches when its name contains the query
+(folded, so diacritics and hamza forms do not matter), or when the query is the
+surah’s own number, or a page printed inside it — tested without a screen, with
+the tab passing its own localised names in. The مكية/مدنية filter is the tab’s
+own and never changes the rule.
 
 The page tiles are pure text drawn in Khatwa's own type: the page number and the
 surah (or surahs) printed on it, from `mushafSurahsOnPage` in

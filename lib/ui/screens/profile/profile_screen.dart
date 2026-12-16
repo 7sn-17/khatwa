@@ -302,11 +302,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   lineColor: line,
                   children: const <Widget>[
                     _ReadingDirectionRow(),
+                    _MushafStorageRow(),
                     _RecitationDownloadsRow(
                       icon: Lu.download,
                       tile: _TileTone.blue,
                     ),
-                    _MushafStorageRow(),
                   ],
                 ),
                 // The switches themselves live here, inline, under their own
