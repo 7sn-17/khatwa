@@ -94,22 +94,20 @@ abstract final class MushafAyahCard {
       final recorder = ui.PictureRecorder();
       final canvas = ui.Canvas(recorder);
 
-      canvas.drawRect(
-        const Rect.fromLTWH(0, 0, width, height),
-        Paint()..color = paper,
-      );
-      canvas.drawRect(
-        Rect.fromLTWH(
-          padding / 2,
-          padding / 2,
-          width - padding,
-          height - padding,
-        ),
-        Paint()
-          ..color = accent.withValues(alpha: 0.22)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2,
-      );
+      canvas
+        ..drawRect(Rect.fromLTWH(0, 0, width, height), Paint()..color = paper)
+        ..drawRect(
+          Rect.fromLTWH(
+            padding / 2,
+            padding / 2,
+            width - padding,
+            height - padding,
+          ),
+          Paint()
+            ..color = accent.withValues(alpha: 0.22)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2,
+        );
 
       var y = padding;
       ayah.paint(canvas, Offset(padding, y));
@@ -133,7 +131,7 @@ abstract final class MushafAyahCard {
 
       final baseline = height - padding - 48;
       if (icon != null) {
-        final size = 72.0;
+        const size = 72.0;
         canvas.drawImageRect(
           icon,
           Rect.fromLTWH(0, 0, icon.width.toDouble(), icon.height.toDouble()),
@@ -164,7 +162,7 @@ abstract final class MushafAyahCard {
         ),
         textDirection: TextDirection.rtl,
       )..layout(maxWidth: width - padding * 2);
-      final markX = width - padding;
+      const markX = width - padding;
       markPainter.paint(canvas, Offset(markX - markPainter.width, baseline));
       sloganPainter.paint(
         canvas,

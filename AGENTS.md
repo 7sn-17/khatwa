@@ -122,10 +122,10 @@ are **not** present here). So:
   drawn inside that native frame (the splash sequence starts from nothing, so an
   icon there would flash away), and `test/brand_ground_test.dart` fails CI if the
   two colours ever drift. Nothing else is fetched before `pub get` any more:
-  the mushaf is page images downloaded by the app itself (see the Mushaf bullet
-  below), so `FULL_MUSHAF_BUILD`, the QCF fonts and `third_party/quran_data`
-  are gone. Only the console steps stay manual (OAuth clients,
-  `google-services.json`, the FCM API) — see `docs/SETUP.md`.
+  the mushaf is a bundled layout pack plus page **fonts** the app downloads
+  itself (see the Mushaf bullet below), so `FULL_MUSHAF_BUILD` and
+  `third_party/quran_data` are gone. Only the console steps stay manual (OAuth
+  clients, `google-services.json`, the FCM API) — see `docs/SETUP.md`.
 
 ## Repository & branches
 - The repo is **public** (owner's decision) and is used to distribute the app.
@@ -224,7 +224,7 @@ the exact blocker. That exception is never a reason to request routine approval.
 
 ## Commands (run where Flutter exists; same as CI)
 ```
-./tool/bootstrap.sh                 # android/, brand assets, mushaf fonts, .env, pub get
+./tool/bootstrap.sh                 # android/, brand assets, .env, pub get
 dart run build_runner build --delete-conflicting-outputs   # codegen
 dart format lib test                # format
 flutter analyze                     # very_good_analysis + riverpod_lint
@@ -397,14 +397,20 @@ Strict downward dependency: **ui → logic → data**. Do not skip layers.
 - `lib/data/` — `models/`, `repositories/`, and the only `SupabaseClient`
   (`supabase/supabase_service.dart`). Only this layer touches Supabase/Firebase.
 - `lib/core/` — config, constants, theme, router.
-- **Mushaf:** the printed page images, and **one** reader for all of them.
-  Nothing of the Quran is bundled and no text layer exists: the app downloads
-  the 604 pages from their own published URLs into a versioned folder under the
-  app's support directory and keeps them forever. `lib/features/mushaf/` holds
-  the whole feature (see `docs/mushaf-reader.md`), and every entry point —
-  اقرأ الآن, the Mushaf tab, a bid, a deep link — goes through
-  `openMushafReader`, the single way in. Never add a second reader, a WebView,
-  or an image viewer for mushaf pages, and never draw app text on a page.
+- **Mushaf:** one **text** reader, drawn from a bundled layout pack plus one
+  downloaded font per page. `assets/qcf/` holds the pack (604 page files, ~4 MB:
+  every word's page-local glyph code and its plain text, generated and validated
+  by `tool/build_qcf_pack.mjs`), and the 604 QCF v2 page fonts (~0.33 MB each) are
+  the **only** thing downloaded — never bundled, never a page image.
+  `lib/features/mushaf/` holds the whole feature (see `docs/mushaf-reader.md`),
+  and every entry point — اقرأ الآن, the Mushaf tab, a bid, a deep link — goes
+  through `openMushafReader`, the single way in. Never add a second reader, a
+  WebView, or an image viewer, and **never draw app text on a page** (the surah
+  band and the basmala come from the page's own data/font). A glyph is meaningful
+  only in the font of its own page (`QCF_P002`), so a page is never drawn in
+  another page's font, and `QcfFontLoader` loads a family only for a page that is
+  actually rendered — the page on screen and its neighbours, never a list, a grid
+  or a thumbnail.
   **The position is one, and it belongs to the account**: the page the member was
   *last shown* — wird, mazayada, a surah jump, plain navigation, backward turns
   included — is saved the moment it changes (never on an open, never on a daily
@@ -415,10 +421,24 @@ Strict downward dependency: **ui → logic → data**. Do not skip layers.
   behind the first frame; a stale value never overwrites a newer one. Never add a
   second position, per-activity positions, or a device-wide one. The
   tab's **الأجزاء** section is the only road to the ajza' (never a second entry
-  card), its three quick tools are three separate cards, and a page leaves the
-  phone only flattened onto its paper (`presentation/mushaf_share_image.dart`):
-  the source PNG paints its ground with a transparent palette entry, so a raw
-  copy has no background and vanishes on a dark theme.
+  card), its three quick tools are three separate cards, and its **الصفحات** grid
+  is 604 **page tiles** — the page number and the surahs on it, in Khatwa's own
+  type, with no thumbnail and no font load. A page leaves the phone only through
+  `presentation/mushaf_share_image.dart`, which captures the page's own
+  `RepaintBoundary` (paper, subtitle band, basmala and lines; never the chrome and
+  never the selection bar), and an ayah leaves it only through
+  `presentation/share_ayah_card.dart`, which **paints** the card with a
+  `PictureRecorder` rather than capturing a widget.
+- **The mushaf's text is selectable, because it is text.** A page is glyph codes,
+  so selection is **whole ayahs** and the readable text is always the pack's plain
+  `text` field — never the glyph string. A single tap toggles the chrome and never
+  selects; a double tap at fit scale selects the ayah under the finger and while
+  zoomed it stays the reader's own fit toggle; the handles snap to ayah
+  boundaries. The bar is cream with an emerald accent in light mode and deep green
+  in dark — **never an emerald ground in light** (owner, 2026-12-16) — and holds
+  no diamond/square/line motif. An ayah bookmark draws a slim emerald ribbon in
+  the page's margin, never over a word. Copy, the ayah card and the search hit
+  all read the same plain text.
 - **Reading is sequential, and a jump is not reading.** A page counts only when
   it is the one after the page already read; the wird is complete when that run
   covers every page, and the card is due only when the member then turns past
@@ -532,8 +552,8 @@ design sign-off.
   rather than writing a literal in a widget.
 - **Fonts:** IBM Plex Sans Arabic (400/500/600/700) is **bundled** in
   `assets/fonts/ibm_plex_sans_arabic/` — never fetched at runtime (the app is
-  offline-first). Amiri is for surah names / headings only: a mushaf page is a
-  printed image, drawn with no font at all.
+  offline-first). Amiri is for surah names / headings only: a mushaf page is
+  drawn entirely in its own page font, and the surah band with Khatwa's own type.
 - **The bottom bar's third destination is «مجموعات», not «مجموعاتي».** The two
   used to share one string, so the tab and Today's own groups section read as the
   same thing. The tab now takes `l10n.groupsTitle` and the section keeps
@@ -689,7 +709,9 @@ design sign-off.
 - **A shared image proves itself before it leaves the phone.** Every export
   waits for a painted frame, checks the result (the exact size, and a complete
   PNG with its `IEND` chunk) and retries smaller if the GPU clamped it; the
-  mushaf page is re-fetched instead of sharing a page that would not decode.
+  mushaf page's own boundary is captured (never the screen), and an export that
+  does not come back whole fails with one clean sentence instead of sharing a
+  half picture.
   See `docs/phase-6-khatmah-archive.md` and `docs/mushaf-reader.md`.
 - **The loading engine is two shared widgets, and every wait goes through it.**
   `khatwa_load_gate.dart` (`KhatwaLoadGate` over an `AsyncValue`, and
@@ -1011,12 +1033,15 @@ ship, and CI is expected to refuse it.
   go through it, and the square PNG it returns is what `KhatwaAvatar` masks, so
   the circle the member framed is the circle every screen shows. Never upload
   the picked file raw and let `BoxFit.cover` decide the framing.
-- **The mushaf is the app's own download** (604 page images, one file per
-  page); the server never sends mushaf data and there is no Quran text in the
-  app. A page on the phone is served from the phone forever — never re-fetched
-  by an open, a restart or an APK update — and a page that is not there yet
-  downloads silently, with the page on screen always first in line. No Wi-Fi
-  rule, no prompt, no banner, no percentage, and one honest connection sentence
+- **The mushaf is the app's own download** — the page **fonts** (one small chunk
+  per page, 604 of them) beside a bundled layout pack; the server never sends
+  mushaf data. A font on the phone is served from the phone forever — never
+  re-fetched by an open, a restart or an APK update — and a font that is not
+  there yet downloads silently, with the page on screen always first in line.
+  The sweep runs in a foreground service with a progress notification, and its
+  queue is derived from the disk, so it resumes after a kill. No Wi-Fi
+  rule, no prompt, no banner, no percentage outside the one Settings row and the
+  notification, and one honest connection sentence
   only when an uncached page is opened with nothing reachable.
 - **The push tiers are a function of the group's size, and they live in one
   place** (`push_tier` on the server, `kRealtimeMaxMembers` in the app — both 30
