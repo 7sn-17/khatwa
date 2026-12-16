@@ -182,9 +182,15 @@ void main() {
   ) async {
     await pumpLab(tester);
 
-    // The capsule: a decoration rounded by exactly half its height.
+    // The capsule: a decoration rounded by exactly half its height. Scoped to
+    // the cards, because the hero's daily-remembrance capsule is one too.
     final capsules = tester
-        .widgetList<Container>(find.byType(Container))
+        .widgetList<Container>(
+          find.descendant(
+            of: find.byType(LabCategoryCard),
+            matching: find.byType(Container),
+          ),
+        )
         .where(
           (container) =>
               container.constraints?.maxHeight == LabStyle.barHeight ||
