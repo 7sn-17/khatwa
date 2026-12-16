@@ -211,7 +211,7 @@ class _DhikrPill extends StatelessWidget {
                 Container(
                   width: 5,
                   height: 5,
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: d.gold2,
                   ),
