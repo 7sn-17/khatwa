@@ -86,6 +86,11 @@ flutter:
     - .env
     - assets/icon/app_icon.png
     - assets/images/google_g.svg
+    # The approved surah band (light / dark), used **verbatim** on a page where
+    # a surah begins: the artwork itself, with the surah's name placed inside
+    # its own empty cartouche. Never redrawn, never restyled.
+    - assets/images/surah_header_light.png
+    - assets/images/surah_header_dark.png
     # The empty-state art: monoline SVG, tinted to the theme's own emerald by
     # KhatwaEmptyState, so one file reads in light and dark alike.
     - assets/illustrations/

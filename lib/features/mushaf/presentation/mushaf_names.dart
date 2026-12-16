@@ -123,3 +123,25 @@ List<String> mushafSurahNames(AppLocalizations l10n) => <String>[
   l10n.mushafAlflq,
   l10n.lastSurahLabel,
 ];
+
+/// The Arabic-Indic digits, as a printed mushaf writes them.
+const String _arabicNumerals = '٠١٢٣٤٥٦٧٨٩';
+
+/// [value] in the digits of a printed page (`604` → `٦٠٤`).
+///
+/// Used **only inside the mushaf's own page** — the page number and the juz in
+/// its frame — because that is print, not interface. Every other number in the
+/// app (a reference, a count, a page in the chrome) keeps the Latin digits the
+/// rest of the app uses.
+String arabicDigits(int value) {
+  final buffer = StringBuffer();
+  for (final rune in value.toString().runes) {
+    final digit = rune - 0x30;
+    buffer.write(
+      digit >= 0 && digit <= 9
+          ? _arabicNumerals[digit]
+          : String.fromCharCode(rune),
+    );
+  }
+  return buffer.toString();
+}

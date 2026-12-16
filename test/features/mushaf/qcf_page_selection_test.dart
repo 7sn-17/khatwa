@@ -1,0 +1,300 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show GlobalCupertinoLocalizations;
+import 'package:flutter/services.dart' show ByteData, FontLoader;
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:khatwa/features/mushaf/data/qcf_font_loader.dart';
+import 'package:khatwa/features/mushaf/data/qcf_pack.dart';
+import 'package:khatwa/features/mushaf/presentation/ayah_selection.dart';
+import 'package:khatwa/features/mushaf/presentation/qcf_page_view.dart';
+import 'package:khatwa/features/mushaf/presentation/surah_header_band.dart';
+import 'package:khatwa/l10n/app_localizations.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Guards the page's own gestures and its frame, against the **real** printed
+/// pack.
+///
+/// The bug this file exists for: the page measured its words against a `Stack`
+/// that was never given the key it was measured by, so every selection was
+/// built from an empty list of rectangles — a tap could select nothing, no
+/// handles ever appeared, and the bar never came up.
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  QcfPage pageOf(int page) => QcfPage.fromJson(
+    jsonDecode(
+      File('assets/qcf/pages/page-${page.toString().padLeft(3, '0')}.json')
+          .readAsStringSync(),
+    ) as Map<String, Object?>,
+  );
+
+  /// The page's words are drawn in a page font. In a test the real QCF glyphs
+  /// are not on the phone, so the app's own Arabic face stands in — the glyph
+  /// codes still lay out, and every word still has a rectangle, which is what
+  /// the selection reads.
+  setUpAll(() async {
+    final bytes = File(
+      'assets/fonts/ibm_plex_sans_arabic/IBMPlexSansArabic-Regular.ttf',
+    ).readAsBytesSync();
+    for (final page in <int>[1, 2, 3]) {
+      final loader = FontLoader(QcfFontLoader.familyOf(page))
+        ..addFont(Future<ByteData>.value(ByteData.sublistView(bytes)));
+      await loader.load();
+    }
+  });
+
+  Widget harness(
+    QcfPage page, {
+    VoidCallback? onSingleTap,
+    VoidCallback? onSelect,
+    VoidCallback? onToggleZoom,
+    ThemeData? theme,
+  }) {
+    final transform = TransformationController();
+    addTearDown(transform.dispose);
+    return MaterialApp(
+      theme: theme,
+      locale: const Locale('ar'),
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Scaffold(
+        body: QcfPageBody(
+          page: page,
+          transform: transform,
+          onSingleTap: onSingleTap ?? () {},
+          onToggleZoom: onToggleZoom ?? () {},
+          onSelect: onSelect ?? () {},
+          bookmarkedAyahs: const <String>{},
+          onToggleBookmark: (_) {},
+        ),
+      ),
+    );
+  }
+
+  /// The first drawn word of [line]'s own text.
+  Finder wordOn(QcfPage page, int line) =>
+      find.text(page.lines[line].words.first.glyphs).first;
+
+  testWidgets('a tap on an ayah selects it and raises its bar', (tester) async {
+    final page = pageOf(3);
+    var selected = 0;
+    await tester.pumpWidget(harness(page, onSelect: () => selected++));
+    await tester.pumpAndSettle();
+
+    // Nothing is selected yet, and nothing is measured for show.
+    expect(find.byType(AyahSelectionBar), findsNothing);
+
+    await tester.tap(wordOn(page, 0));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byType(AyahSelectionBar),
+      findsOneWidget,
+      reason: 'a tap on an ayah must select it',
+    );
+    expect(selected, 1);
+    // The bar names the ayah the tap landed on.
+    expect(find.textContaining('البقرة'), findsWidgets);
+  });
+
+  testWidgets('the handles and the wash are drawn once an ayah is marked', (
+    tester,
+  ) async {
+    final page = pageOf(3);
+    await tester.pumpWidget(harness(page));
+    await tester.pumpAndSettle();
+    await tester.tap(wordOn(page, 0));
+    await tester.pumpAndSettle();
+
+    // Two handles, one at each end of the selection.
+    expect(find.byType(AyahSelectionHandle), findsNWidgets(2));
+    // The bar carries the five actions, «تفسير» first.
+    expect(find.text('تفسير'), findsOneWidget);
+    expect(find.text('نسخ'), findsOneWidget);
+    expect(find.text('مشاركة'), findsOneWidget);
+    expect(find.text('علامة'), findsOneWidget);
+  });
+
+  testWidgets('tapping the ayah already selected keeps it', (tester) async {
+    final page = pageOf(3);
+    var selected = 0;
+    await tester.pumpWidget(harness(page, onSelect: () => selected++));
+    await tester.pumpAndSettle();
+
+    await tester.tap(wordOn(page, 0));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(wordOn(page, 0));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AyahSelectionBar), findsOneWidget);
+    expect(selected, 1, reason: 'the second tap is not a new selection');
+  });
+
+  testWidgets('a double tap is the reader zoom, not a second mark', (
+    tester,
+  ) async {
+    final page = pageOf(3);
+    var zoomed = 0;
+    await tester.pumpWidget(harness(page, onToggleZoom: () => zoomed++));
+    await tester.pumpAndSettle();
+
+    await tester.tap(wordOn(page, 0));
+    await tester.pump(const Duration(milliseconds: 80));
+    await tester.tap(wordOn(page, 0));
+    await tester.pumpAndSettle();
+
+    expect(zoomed, 1);
+    expect(find.byType(AyahSelectionBar), findsNothing);
+  });
+
+  testWidgets('a tap on the page margins is the chrome, never a selection', (
+    tester,
+  ) async {
+    final page = pageOf(3);
+    var chrome = 0;
+    await tester.pumpWidget(harness(page, onSingleTap: () => chrome++));
+    await tester.pumpAndSettle();
+
+    await tester.tapAt(const Offset(3, 3));
+    await tester.pumpAndSettle();
+
+    expect(chrome, 1);
+    expect(find.byType(AyahSelectionBar), findsNothing);
+  });
+
+  testWidgets('the frame names the surah, the juz and the page', (
+    tester,
+  ) async {
+    await tester.pumpWidget(harness(pageOf(3)));
+    await tester.pumpAndSettle();
+
+    // Page 3 is Al-Baqarah's second page, in the first juz.
+    expect(find.textContaining('البقرة'), findsOneWidget);
+    expect(find.textContaining('الجزء'), findsOneWidget);
+    expect(find.text('٣'), findsOneWidget);
+  });
+
+  testWidgets('the approved band is the artwork, in the mode\'s own version', (
+    tester,
+  ) async {
+    await tester.pumpWidget(harness(pageOf(2)));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SurahHeaderBand), findsOneWidget);
+    final image = tester.widget<Image>(
+      find.descendant(
+        of: find.byType(SurahHeaderBand),
+        matching: find.byType(Image),
+      ),
+    );
+    expect(
+      (image.image as AssetImage).assetName,
+      SurahHeaderBand.assetFor(dark: false),
+    );
+
+    await tester.pumpWidget(harness(pageOf(2), theme: ThemeData.dark()));
+    await tester.pumpAndSettle();
+    final darkImage = tester.widget<Image>(
+      find.descendant(
+        of: find.byType(SurahHeaderBand),
+        matching: find.byType(Image),
+      ),
+    );
+    expect(
+      (darkImage.image as AssetImage).assetName,
+      SurahHeaderBand.assetFor(dark: true),
+    );
+    // The name is in the cartouche, not drawn over the knots.
+    expect(find.textContaining('البقرة'), findsWidgets);
+  });
+
+  testWidgets('a short page keeps the script size and centres its block', (
+    tester,
+  ) async {
+    // Page 1 has eight lines. It used to stretch them over the whole height,
+    // which left voids between them and looked wrong; it now keeps the same
+    // line as every other page and sits as a centred block instead.
+    await tester.pumpWidget(harness(pageOf(1)));
+    await tester.pumpAndSettle();
+
+    final firstPage = pageOf(1);
+    final shortSpacing =
+        tester.getCenter(wordOn(firstPage, 2)).dy -
+        tester.getCenter(wordOn(firstPage, 1)).dy;
+
+    final page3 = pageOf(3);
+    await tester.pumpWidget(harness(page3));
+    await tester.pumpAndSettle();
+    final fullSpacing =
+        tester.getCenter(wordOn(page3, 1)).dy -
+        tester.getCenter(wordOn(page3, 0)).dy;
+
+    expect(
+      shortSpacing,
+      closeTo(fullSpacing, 1),
+      reason: 'the script size must not change from a short page to a full one',
+    );
+
+    // And the block is centred: as much air above it as below it.
+    await tester.pumpWidget(harness(firstPage));
+    await tester.pumpAndSettle();
+    final body = tester.getRect(find.byType(QcfPageBody));
+    final top = tester.getRect(wordOn(firstPage, 1)).center.dy;
+    final bottom = tester.getRect(wordOn(firstPage, 7)).center.dy;
+    expect(
+      (top - body.top) - (body.bottom - bottom),
+      closeTo(0, shortSpacing),
+      reason: 'the short page must be balanced, not crammed to the top',
+    );
+  });
+
+  testWidgets('a seeded ayah is selected and shown once the page is laid out', (
+    tester,
+  ) async {
+    final page = pageOf(3);
+    final location = page.lines
+        .firstWhere((line) => line.isText)
+        .words
+        .first
+        .location;
+    final transform = TransformationController();
+    addTearDown(transform.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('ar'),
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: QcfPageBody(
+            page: page,
+            transform: transform,
+            onSingleTap: () {},
+            onToggleZoom: () {},
+            onSelect: () {},
+            seed: QcfSeed(location),
+            bookmarkedAyahs: const <String>{},
+            onToggleBookmark: (_) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AyahSelectionBar), findsOneWidget);
+  });
+}

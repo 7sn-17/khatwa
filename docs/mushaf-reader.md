@@ -53,9 +53,24 @@ acts, so the member lands with the ayah selected.
   so a page is never drawn in another's.
 - Each line is a `FittedBox` of right-to-left `Text` runs, one per word, scaled to
   the line box — the printed layout, not a re-typed approximation.
-- A **surah band** carries the surah name in Khatwa's own type (the printed page
-  names surahs in a band the fonts do not provide); the **basmala** is drawn with
-  the page's own basmala glyph.
+- The page wears a **frame** (`_PageFrame`), because edge to edge read as
+  cramped: an outer margin, one hairline rule, an inner margin, a strip at the
+  top carrying «سورة …» on the right and «الجزء …» on the left, a strip at the
+  bottom carrying the page's own number, and the script between them. The two
+  strips are equal, so the text area is centred on the page. Numbers that belong
+  to the page itself (its number, the juz) are written in the Arabic-Indic digits
+  of print (`arabicDigits`); every interface number in the app keeps its own
+  form.
+- **One script size for the whole mushaf.** The size is computed from both the
+  frame's width and its height, and the lines are laid out at that size instead
+  of being stretched to fill the height. A full page fills its frame; the two
+  eight-line openings become a **centred block** rather than eight lines with
+  voids between them (owner's report, 2026-12-16).
+- A **surah band** is the owner's approved artwork, used **verbatim**
+  (`presentation/surah_header_band.dart`: the light band in light mode, the
+  deep-green and gold one at night), with the surah's name inside its own empty
+  cartouche — measured on the file at 0.170–0.830 of its width — and nothing else
+  drawn on it. The **basmala** is drawn as its own line.
 - **Night mode is the theme's colours**, never a colour filter: the page has a
   light and a dark paper, and the ink follows. Switching mode needs no reload.
 - **The page is never blank while it loads.** `_QcfPageLoading` shows a spinner
@@ -67,11 +82,10 @@ acts, so the member lands with the ayah selected.
   (an RTL layout would flip the pager a second time and the three reading
   directions would stop matching their descriptions). Direction is `axis` +
   `reverse` only.
-- Pinch to zoom, pan while zoomed, and a double tap that **arbitrates**: while
-  zoomed it is the reader's fit ↔ 2.4× toggle, at fit scale it selects the ayah
-  under the finger. A single-finger drag at fit scale still turns the page; a
-  drag that starts on a selection handle moves that handle and nothing else.
-  One gesture arbiter, documented in the widget.
+- Pinch to zoom, pan while zoomed, and a **tap that selects** (below). A
+  single-finger drag at fit scale still turns the page; a drag that starts on a
+  selection handle moves that handle and nothing else. One gesture arbiter,
+  documented in the widget.
 - The reader is a **route above the shell**, so while it is open the home shell's
   own `PageView` is parked and a horizontal swipe can only ever turn a Quran
   page. See `docs/shell-tabs.md` → *The gate*.
@@ -96,12 +110,17 @@ Chrome is a temporary overlay, one decision per control.
 
 ## Selection and the floating bar
 
-- A **single tap** toggles the chrome and **never selects**.
-- A **double tap at fit scale** selects the whole ayah under the finger; a
-  double tap elsewhere moves the selection; a tap on the page or the bar's
-  «إغلاق» clears it.
+- A **tap on an ayah selects that ayah** — it is the primary action, and it
+  answers at once (the page detects a double tap itself rather than registering
+  Flutter's recogniser, which would delay every single tap by its timeout).
+- A **tap on the page's own margins** clears an open selection, else toggles the
+  chrome. Selecting also takes the chrome out of the way, so the bar is never
+  tucked under the top bar.
+- A **double tap** is the reader's fit ↔ 2.4× toggle; the mark the first tap of
+  the pair made is taken back, so a zoom never leaves a stray selection.
 - Two **handles** extend and shrink the selection **ayah by ayah** and snap to
-  ayah boundaries; they grow while being dragged.
+  ayah boundaries; they grow while being dragged, and a handle dragged past the
+  page edge keeps extending instead of letting go.
 - The selection is an `AyahSelection` — whole ayah locations, never characters.
   A page is glyph codes, so the readable text is the pack's plain `text` field
   and never what is painted. `presentation/ayah_selection.dart` holds the model,
@@ -113,7 +132,11 @@ Chrome is a temporary overlay, one decision per control.
   actions onto a second line instead of clipping them.
 - Every drawn word's rectangle is **measured** from the render tree, with both
   corners converted as points, because the words sit inside a `FittedBox` that
-  scales at paint time.
+  scales at paint time. The words are measured against the page's own `Stack`,
+  which carries the key they are converted into — without it every rectangle is
+  empty and nothing can be selected at all (which is exactly what shipped once;
+  `test/features/mushaf/qcf_page_selection_test.dart` now holds it down against
+  the real pack).
 - **Copy uses the plain Unicode text**, with the reference, never the glyph
   codes.
 

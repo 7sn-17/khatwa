@@ -4,12 +4,14 @@ import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khatwa/features/mushaf/application/qcf_providers.dart';
+import 'package:khatwa/features/mushaf/data/mushaf_metadata.dart';
 import 'package:khatwa/features/mushaf/data/qcf_downloader.dart';
 import 'package:khatwa/features/mushaf/data/qcf_font_loader.dart';
 import 'package:khatwa/features/mushaf/data/qcf_pack.dart';
 import 'package:khatwa/features/mushaf/presentation/ayah_selection.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_names.dart';
 import 'package:khatwa/features/mushaf/presentation/share_ayah_card.dart';
+import 'package:khatwa/features/mushaf/presentation/surah_header_band.dart';
 import 'package:khatwa/features/mushaf/presentation/tafsir_sheet.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/mushaf_reader_provider.dart';
@@ -49,10 +51,12 @@ class QcfSeed {
 /// The page owns its own gestures, because it owns the only thing that can
 /// interpret them (the words drawn on it):
 ///
-/// * **single tap** — clears an open selection, otherwise [onSingleTap] (the
-///   reader's chrome toggle). A single tap never selects.
-/// * **double tap** — while zoomed it is the reader's own fit toggle; at fit
-///   scale it selects the ayah under the finger.
+/// * **tap on an ayah** — selects that whole ayah and raises the bar. It is the
+///   primary way into selection, so it must never need a second tap.
+/// * **tap on the page's margins** — clears an open selection, otherwise
+///   [onSingleTap] (the reader's chrome toggle).
+/// * **double tap** — the reader's fit ↔ zoomed toggle (a double tap is never
+///   needed to select, so it is free to zoom again).
 /// * **a drag that starts on a handle** moves that handle; every other drag is
 ///   left to the zoomable viewer and the pager above.
 class QcfPageView extends ConsumerStatefulWidget {
@@ -63,6 +67,7 @@ class QcfPageView extends ConsumerStatefulWidget {
     required this.transform,
     required this.onSingleTap,
     required this.onToggleZoom,
+    required this.onSelect,
     this.seed,
     this.captureKey,
     super.key,
@@ -80,8 +85,14 @@ class QcfPageView extends ConsumerStatefulWidget {
   /// A tap that no selection consumed.
   final VoidCallback onSingleTap;
 
-  /// The reader's fit ↔ zoomed toggle (a double tap while zoomed).
+  /// The reader's fit ↔ zoomed toggle (a double tap).
   final VoidCallback onToggleZoom;
+
+  /// An ayah has just been selected by a tap.
+  ///
+  /// The reader uses it to take its own chrome out of the way, so the bar the
+  /// selection raises is never tucked under the top bar.
+  final VoidCallback onSelect;
 
   /// An ayah to select as soon as this page is ready, e.g. a search hit.
   ///
@@ -168,11 +179,12 @@ class _QcfPageViewState extends ConsumerState<QcfPageView> {
         if (ready == null || !ready.fontLoaded) {
           return _QcfPageLoading(slow: _slow);
         }
-        return _QcfPageBody(
+        return QcfPageBody(
           page: ready.page,
           transform: widget.transform,
           onSingleTap: widget.onSingleTap,
           onToggleZoom: widget.onToggleZoom,
+          onSelect: widget.onSelect,
           seed: widget.seed,
           captureKey: widget.captureKey,
           bookmarkedAyahs: bookmarked,
@@ -249,23 +261,42 @@ class _QcfPageLoading extends StatelessWidget {
 
 /// The page itself: 15 fixed lines (8 on the two openings), justified, and the
 /// ayah selection drawn over them.
-class _QcfPageBody extends StatefulWidget {
-  const _QcfPageBody({
+///
+/// Public so the selection and the page frame can be tested against the real
+/// printed pack without a whole reader around them.
+class QcfPageBody extends StatefulWidget {
+  /// Creates one printed page.
+  const QcfPageBody({
     required this.page,
     required this.transform,
     required this.onSingleTap,
     required this.onToggleZoom,
+    required this.onSelect,
     required this.bookmarkedAyahs,
     required this.onToggleBookmark,
     this.seed,
     this.captureKey,
   });
 
+  /// The page's lines, from the bundled pack.
   final QcfPage page;
+
+  /// The viewer's own matrix, so a tap can tell fit from zoomed.
   final TransformationController transform;
+
+  /// A tap on the page's margins that no selection consumed.
   final VoidCallback onSingleTap;
+
+  /// The reader's fit ↔ zoomed toggle (a double tap).
   final VoidCallback onToggleZoom;
+
+  /// An ayah has just been selected by a tap.
+  final VoidCallback onSelect;
+
+  /// An ayah to select as soon as the page is measured.
   final QcfSeed? seed;
+
+  /// The boundary the reader captures when it shares this page.
   final GlobalKey? captureKey;
 
   /// The ayah locations saved on this device, so their lines carry a ribbon.
@@ -275,10 +306,10 @@ class _QcfPageBody extends StatefulWidget {
   final ValueChanged<List<String>> onToggleBookmark;
 
   @override
-  State<_QcfPageBody> createState() => _QcfPageBodyState();
+  State<QcfPageBody> createState() => _QcfPageBodyState();
 }
 
-class _QcfPageBodyState extends State<_QcfPageBody> {
+class _QcfPageBodyState extends State<QcfPageBody> {
   /// A rough height of the floating bar, used to choose above or below before
   /// the bar has been laid out (it is a constant in practice).
   static const double _barGuess = 54;
@@ -309,8 +340,19 @@ class _QcfPageBodyState extends State<_QcfPageBody> {
   AyahSelection? _selection;
   bool _dragging = false;
   bool? _draggingStart;
-  Offset? _pendingTap;
   QcfSeed? _pendingSeed;
+
+  /// The previous tap, for telling a double tap from two single ones.
+  ///
+  /// Done here rather than with `onDoubleTap` on purpose: registering Flutter's
+  /// double-tap recogniser delays **every** single tap by the double-tap
+  /// timeout, and a tap that selects must answer at once.
+  Offset? _lastTapAt;
+  DateTime? _lastTapTime;
+
+  /// How close in time and space two taps are one double tap.
+  static const Duration _doubleTapWindow = Duration(milliseconds: 330);
+  static const double _doubleTapSlop = 30;
 
   @override
   void initState() {
@@ -320,7 +362,7 @@ class _QcfPageBodyState extends State<_QcfPageBody> {
   }
 
   @override
-  void didUpdateWidget(covariant _QcfPageBody old) {
+  void didUpdateWidget(covariant QcfPageBody old) {
     super.didUpdateWidget(old);
     if (!identical(old.page, widget.page)) {
       _selection = null;
@@ -451,12 +493,6 @@ class _QcfPageBodyState extends State<_QcfPageBody> {
     return math.sqrt(dx * dx + dy * dy);
   }
 
-  void _selectAyah(Offset point) {
-    final index = _wordAt(point);
-    if (index == null) return;
-    setState(() => _selection = AyahSelection.single(_ayahOf[index]));
-  }
-
   /// Moves one end of the selection to the ayah under the finger.
   void _dragHandle({required bool start, required Offset global}) {
     final stack = _stackKey.currentContext?.findRenderObject() as RenderBox?;
@@ -487,15 +523,42 @@ class _QcfPageBodyState extends State<_QcfPageBody> {
     setState(() => _selection = null);
   }
 
-  void _handleDoubleTap(Offset local) {
-    if (widget.transform.value.getMaxScaleOnAxis() > 1.01) {
+  /// One tap, resolved by where it landed.
+  ///
+  /// A tap **on an ayah selects it** — the owner asked for exactly that, and it
+  /// is the page's primary action. A tap on the page's own margins clears an
+  /// open selection, else toggles the reader's chrome. Two taps in quick
+  /// succession are the reader's fit ↔ zoomed toggle instead (the mark the
+  /// first tap made is taken back, so a zoom never leaves a stray selection).
+  void _handleTapUp(TapUpDetails details) {
+    final at = details.localPosition;
+    final now = DateTime.now();
+    final lastAt = _lastTapAt;
+    final lastTime = _lastTapTime;
+    final isDouble =
+        lastAt != null &&
+        lastTime != null &&
+        now.difference(lastTime) < _doubleTapWindow &&
+        (lastAt - at).distance < _doubleTapSlop;
+    _lastTapAt = isDouble ? null : at;
+    _lastTapTime = isDouble ? null : now;
+    if (isDouble) {
+      _clearSelection();
       widget.onToggleZoom();
       return;
     }
-    _selectAyah(local);
-  }
-
-  void _handleTap() {
+    final index = _wordAt(at);
+    if (index != null) {
+      final location = _ayahOf[index];
+      final current = _selection;
+      // Tapping the ayah that is already the selection keeps it: a tap is not
+      // a toggle, and losing the mark to a second tap would be a bug.
+      if (current == null || current.count != 1 || current.first != location) {
+        setState(() => _selection = AyahSelection.single(location));
+        widget.onSelect();
+      }
+      return;
+    }
     if (_selection != null) {
       _clearSelection();
       return;
@@ -590,7 +653,7 @@ class _QcfPageBodyState extends State<_QcfPageBody> {
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final family = 'QCF_P${widget.page.page.toString().padLeft(3, '0')}';
+    final family = QcfFontLoader.familyOf(widget.page.page);
     final lines = widget.page.lines;
     final palette = SelectionPalette(dark: dark);
     WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
@@ -599,50 +662,80 @@ class _QcfPageBodyState extends State<_QcfPageBody> {
       color: paperColour,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final lineHeight = constraints.maxHeight / lines.length;
-          final byHeight = lineHeight / 1.85;
-          final byWidth = constraints.maxWidth / 17;
-          final size = byHeight < byWidth ? byHeight : byWidth;
+          final frame = _PageFrame.of(constraints, lines.length, dark: dark);
           return Directionality(
             textDirection: TextDirection.rtl,
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: _handleTap,
-              onDoubleTapDown: (details) => _pendingTap = details.localPosition,
-              onDoubleTap: () {
-                final at = _pendingTap;
-                _pendingTap = null;
-                if (at != null) _handleDoubleTap(at);
-              },
+              onTapUp: _handleTapUp,
               child: Stack(
+                // The one anchor every measured word is converted into. Without
+                // it nothing on the page has a rectangle, and a tap can select
+                // nothing at all.
+                key: _stackKey,
                 fit: StackFit.expand,
                 clipBehavior: Clip.none,
                 children: <Widget>[
-                  // What is shared: the paper and the printed lines, and never
-                  // the selection's own bar, which is a sibling above it.
+                  // What is shared: the frame, the paper and the printed lines.
+                  // Never the selection's own bar, a sibling above it.
                   RepaintBoundary(
                     key: widget.captureKey,
                     child: ColoredBox(
                       color: paperColour,
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 6,
+                        padding: EdgeInsets.symmetric(
+                          horizontal: frame.outerHorizontal,
+                          vertical: frame.outerVertical,
                         ),
-                        child: Column(
-                          children: <Widget>[
-                            for (var i = 0; i < lines.length; i++)
-                              SizedBox(
-                                height: lineHeight,
-                                child: _line(
-                                  lines[i],
-                                  family,
-                                  size,
-                                  dark,
-                                  _lineFirst[i],
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            border: Border.all(color: frame.rule, width: 1),
+                            borderRadius: BorderRadius.circular(frame.radius),
+                          ),
+                          child: Padding(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: frame.innerHorizontal,
+                              vertical: frame.innerVertical,
+                            ),
+                            child: Column(
+                              children: <Widget>[
+                                SizedBox(
+                                  height: frame.strip,
+                                  child: _topStrip(frame),
                                 ),
-                              ),
-                          ],
+                                Expanded(
+                                  // One script size across the whole mushaf,
+                                  // so a short page is a centred block rather
+                                  // than eight lines stretched over the full
+                                  // height with voids between them (which is
+                                  // what pages 1 and 2 looked like).
+                                  child: Center(
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: <Widget>[
+                                        for (var i = 0; i < lines.length; i++)
+                                          SizedBox(
+                                            height: frame.line,
+                                            child: _line(
+                                              lines[i],
+                                              family,
+                                              frame.size,
+                                              dark,
+                                              _lineFirst[i],
+                                              frame.line,
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                SizedBox(
+                                  height: frame.strip,
+                                  child: _bottomStrip(frame),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -658,17 +751,55 @@ class _QcfPageBodyState extends State<_QcfPageBody> {
     );
   }
 
+  /// The top of the page frame: the surah on the right, the juz on the left.
+  Widget _topStrip(_PageFrame frame) {
+    final l10n = AppLocalizations.of(context);
+    final names = mushafSurahNames(l10n);
+    final surahs = widget.page.surahs;
+    final first = surahs.isEmpty ? 1 : surahs.first;
+    final juz = mushafJuzOfPage(widget.page.page);
+    final style = frame.stripStyle;
+    return Row(
+      children: <Widget>[
+        Expanded(
+          child: Text(
+            l10n.mushafSurahName(
+              first >= 1 && first <= names.length ? names[first - 1] : '',
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.right,
+            style: style,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Text('${l10n.juz} ${arabicDigits(juz)}', maxLines: 1, style: style),
+      ],
+    );
+  }
+
+  /// The bottom of the page frame: the page's own number, as in print.
+  Widget _bottomStrip(_PageFrame frame) => Center(
+    child: Text(
+      arabicDigits(widget.page.page),
+      maxLines: 1,
+      style: frame.stripStyle,
+    ),
+  );
+
   Widget _line(
     QcfLine line,
     String family,
     double size,
     bool dark,
     int firstWord,
+    double lineHeight,
   ) {
     final ink = dark ? _inkDark : _ink;
     switch (line.type) {
       case QcfLineType.header:
-        return _HeaderBand(surah: line.surah ?? 1, size: size, dark: dark);
+        // The approved artwork, with the surah's name in its own cartouche.
+        return SurahHeaderBand(surah: line.surah ?? 1, height: lineHeight);
       case QcfLineType.basmala:
         return Center(
           child: Text(
@@ -891,102 +1022,102 @@ class _QcfPageBodyState extends State<_QcfPageBody> {
   }
 }
 
-/// The slim ornamental band that carries the surah name.
-class _HeaderBand extends StatelessWidget {
-  const _HeaderBand({
-    required this.surah,
+/// The printed page's own frame: its margins, its two strips and its script.
+///
+/// A page used to be drawn edge to edge, which read as cramped: the lines ran
+/// into the screen's own edges with nothing to hold them. The frame gives the
+/// page what print gives it — a margin, a strip at the top carrying the surah
+/// and the juz, a strip at the bottom carrying the page number, and one
+/// hairline rule around the whole of it.
+///
+/// The script size comes from **both** axes, and the block of lines is laid out
+/// at that size rather than stretched to fill the height. A full page fills its
+/// frame; a short page (the two eight-line openings) becomes a centred block
+/// instead of eight lines with voids between them.
+@immutable
+class _PageFrame {
+  const _PageFrame({
+    required this.outerHorizontal,
+    required this.outerVertical,
+    required this.innerHorizontal,
+    required this.innerVertical,
+    required this.strip,
+    required this.line,
     required this.size,
-    required this.dark,
+    required this.radius,
+    required this.rule,
+    required this.stripStyle,
   });
 
-  final int surah;
-  final double size;
-  final bool dark;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final names = mushafSurahNames(l10n);
-    final name = surah >= 1 && surah <= names.length ? names[surah - 1] : '';
+  /// Measures the frame for [constraints] and [lineCount] printed lines.
+  factory _PageFrame.of(
+    BoxConstraints constraints,
+    int lineCount, {
+    required bool dark,
+  }) {
+    final w = constraints.maxWidth;
+    final h = constraints.maxHeight;
+    final outerHorizontal = math.max(6.0, math.min(18.0, w * 0.035));
+    final outerVertical = math.max(4.0, math.min(14.0, h * 0.012));
+    final innerHorizontal = math.max(4.0, math.min(14.0, w * 0.018));
+    final innerVertical = math.max(3.0, math.min(10.0, h * 0.008));
+    final contentW = w - 2 * outerHorizontal - 2 * innerHorizontal;
+    final contentH = h - 2 * outerVertical - 2 * innerVertical;
+    final byWidth = math.max(1.0, contentW) / 17;
+    final strip = math.max(16.0, math.min(38.0, byWidth * 1.5));
+    final textH = math.max(1.0, contentH - 2 * strip);
+    final byHeight = textH / (lineCount * 1.85);
+    final size = math.max(1.0, math.min(byWidth, byHeight));
     final gold = dark ? const Color(0xFFC08A2E) : const Color(0xFF8A6A2F);
-    final ground = dark ? const Color(0xFF16261F) : const Color(0xFFF3E9D2);
-    final cartouche = dark ? const Color(0xFF0F1D18) : const Color(0xFFFBF3DF);
-    return Center(
-      child: Container(
-        height: size * 1.55,
-        margin: EdgeInsets.symmetric(horizontal: size * 0.5),
-        padding: EdgeInsets.symmetric(horizontal: size * 0.4),
-        decoration: BoxDecoration(
-          color: ground,
-          border: Border.all(color: gold, width: 1.1),
-          borderRadius: BorderRadius.circular(size * 0.18),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            _knot(gold, size),
-            SizedBox(width: size * 0.35),
-            Container(
-              padding: EdgeInsets.symmetric(
-                horizontal: size * 0.55,
-                vertical: size * 0.12,
-              ),
-              decoration: BoxDecoration(
-                color: cartouche,
-                border: Border.all(color: gold, width: 0.9),
-                borderRadius: BorderRadius.circular(size * 0.12),
-              ),
-              child: Text(
-                name,
-                maxLines: 1,
-                style: TextStyle(
-                  fontFamily: 'IBM Plex Sans Arabic',
-                  fontSize: size * 0.72,
-                  fontWeight: FontWeight.w600,
-                  color: dark ? _inkDark : _ink,
-                ),
-              ),
-            ),
-            SizedBox(width: size * 0.35),
-            _knot(gold, size),
-          ],
-        ),
+    return _PageFrame(
+      outerHorizontal: outerHorizontal,
+      outerVertical: outerVertical,
+      innerHorizontal: innerHorizontal,
+      innerVertical: innerVertical,
+      strip: strip,
+      line: size * 1.85,
+      size: size,
+      radius: 10,
+      // A hairline, not an ornament: it is the page's edge, the way a printed
+      // page has one, and it is quiet enough to disappear behind the script.
+      rule: gold.withValues(alpha: dark ? 0.30 : 0.24),
+      stripStyle: TextStyle(
+        fontFamily: 'IBM Plex Sans Arabic',
+        fontSize: math.max(10, strip * 0.42),
+        fontWeight: FontWeight.w500,
+        height: 1.1,
+        color: gold.withValues(alpha: dark ? 0.85 : 0.95),
       ),
     );
   }
 
-  /// A small interlaced knot at each end of the band — never a diamond.
-  Widget _knot(Color gold, double size) => SizedBox(
-    width: size * 0.9,
-    height: size * 0.9,
-    child: CustomPaint(painter: _KnotPainter(gold)),
-  );
-}
+  /// Margin between the screen's edge and the frame's rule.
+  final double outerHorizontal;
 
-class _KnotPainter extends CustomPainter {
-  const _KnotPainter(this.color);
+  /// Margin between the screen's edge and the frame's rule.
+  final double outerVertical;
 
-  final Color color;
+  /// Margin between the frame's rule and the page's content.
+  final double innerHorizontal;
 
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 0.9
-      ..strokeCap = StrokeCap.round;
-    final r = size.shortestSide;
-    canvas
-      ..drawCircle(Offset(r * 0.5, r * 0.5), r * 0.42, paint)
-      ..drawArc(
-        Rect.fromCircle(center: Offset(r * 0.5, r * 0.5), radius: r * 0.24),
-        0.4,
-        4.7,
-        false,
-        paint,
-      );
-  }
+  /// Margin between the frame's rule and the page's content.
+  final double innerVertical;
 
-  @override
-  bool shouldRepaint(_KnotPainter old) => old.color != color;
+  /// The height of the top and bottom strips (surah/juz, page number).
+  final double strip;
+
+  /// One printed line's slot, at the frame's own script size.
+  final double line;
+
+  /// The script size the page is drawn at.
+  final double size;
+
+  /// The rule's corner radius.
+  final double radius;
+
+  /// The frame's hairline.
+  final Color rule;
+
+  /// The strips' type.
+  final TextStyle stripStyle;
 }

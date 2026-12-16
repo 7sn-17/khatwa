@@ -369,6 +369,15 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
     if (_chromeVisible) _scheduleHide();
   }
 
+  /// An ayah was tapped: the chrome steps aside for the selection's own bar.
+  ///
+  /// Only ever hides — a tap that marks an ayah must not also toggle the
+  /// chrome back on, or the bar would land under the top bar.
+  void _onSelect() {
+    _hideTimer?.cancel();
+    if (_chromeVisible) setState(() => _chromeVisible = false);
+  }
+
   void _toggleZoom() {
     setState(() {
       if (_zoomed) {
@@ -820,6 +829,7 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
                     transform: _transform,
                     onSingleTap: _toggleChrome,
                     onToggleZoom: _toggleZoom,
+                    onSelect: _onSelect,
                     seed: _seed,
                     captureKey: index + 1 == _page ? _pageKey : null,
                     onGestureStart: _onGestureStart,
@@ -898,6 +908,7 @@ class _MushafPageText extends ConsumerWidget {
     required this.transform,
     required this.onSingleTap,
     required this.onToggleZoom,
+    required this.onSelect,
     required this.onGestureStart,
     required this.onGestureUpdate,
     required this.onGestureEnd,
@@ -910,6 +921,7 @@ class _MushafPageText extends ConsumerWidget {
   final TransformationController transform;
   final VoidCallback onSingleTap;
   final VoidCallback onToggleZoom;
+  final VoidCallback onSelect;
   final GestureScaleStartCallback onGestureStart;
   final GestureScaleUpdateCallback onGestureUpdate;
   final GestureScaleEndCallback onGestureEnd;
@@ -935,6 +947,7 @@ class _MushafPageText extends ConsumerWidget {
           transform: transform,
           onSingleTap: onSingleTap,
           onToggleZoom: onToggleZoom,
+          onSelect: onSelect,
           seed: seed,
           captureKey: captureKey,
         ),
