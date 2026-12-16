@@ -94,11 +94,17 @@ class RecitationStore {
     return timings;
   }
 
+  /// One document's file name on disk (`7-1.json` for reciter 7, surah 1).
+  ///
+  /// A flat name on purpose: the key carries a slash, and a path that names a
+  /// folder which does not exist is a cache that silently never writes.
+  static String _fileName(String key) => '${key.replaceAll('/', '-')}.json';
+
   Future<String?> _readCache(String key) async {
     final directory = await _directory();
     if (directory == null) return null;
     try {
-      final file = File('${directory.path}/$key.json');
+      final file = File('${directory.path}/${_fileName(key)}');
       if (!file.existsSync()) return null;
       return await file.readAsString();
     } on Object {
@@ -134,7 +140,7 @@ class RecitationStore {
     final directory = await _directory();
     if (directory == null) return;
     try {
-      await File('${directory.path}/$key.json').writeAsString(body);
+      await File('${directory.path}/${_fileName(key)}').writeAsString(body);
     } on Object {
       // Caching is an optimisation; failing to cache is not failing to play.
     }

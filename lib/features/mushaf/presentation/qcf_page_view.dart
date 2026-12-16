@@ -757,7 +757,7 @@ class _QcfPageBodyState extends State<QcfPageBody> {
       color: paperColour,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final frame = _PageFrame.of(constraints, lines.length, dark: dark);
+          final frame = _PageFrame.of(constraints, dark: dark);
           return Directionality(
             textDirection: TextDirection.rtl,
             child: GestureDetector(
@@ -1208,12 +1208,13 @@ class _PageFrame {
     required this.stripStyle,
   });
 
-  /// Measures the frame for [constraints] and [lineCount] printed lines.
-  factory _PageFrame.of(
-    BoxConstraints constraints,
-    int lineCount, {
-    required bool dark,
-  }) {
+  /// Measures the frame for [constraints].
+  ///
+  /// The script size is computed against a **full page's** line count, always:
+  /// that is what keeps one script size across the whole mushaf. A full page
+  /// then fills its frame exactly; a short page keeps the same size and sits as
+  /// a centred block, which is what the two openings are.
+  factory _PageFrame.of(BoxConstraints constraints, {required bool dark}) {
     final w = constraints.maxWidth;
     final h = constraints.maxHeight;
     final outerHorizontal = math.max<double>(
@@ -1231,7 +1232,7 @@ class _PageFrame {
     final byWidth = math.max<double>(1, contentW) / 17;
     final strip = math.max<double>(16, math.min<double>(38, byWidth * 1.5));
     final textH = math.max<double>(1, contentH - 2 * strip);
-    final byHeight = textH / (lineCount * 1.85);
+    final byHeight = textH / (kQcfDefaultLines * 1.85);
     final size = math.max<double>(1, math.min<double>(byWidth, byHeight));
     final gold = dark ? const Color(0xFFC08A2E) : const Color(0xFF8A6A2F);
     return _PageFrame(
