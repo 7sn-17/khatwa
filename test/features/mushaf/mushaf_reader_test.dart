@@ -212,7 +212,7 @@ void main() {
       // The overlay names the page.
       expect(find.textContaining('604'), findsWidgets);
       expect(find.byType(PageView), findsOneWidget);
-      // The page comes from the pack, not a PNG image, and night is the
+      // The page comes from the pack, not a PNG image; night is
       // the theme's own colours — never a colour filter over an image.
       expect(find.byType(QcfPageView), findsWidgets);
       expect(find.byType(ColorFiltered), findsNothing);
