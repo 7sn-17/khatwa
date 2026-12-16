@@ -387,16 +387,22 @@ class _VersionBox extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 2),
-        Text(
-          version,
-          textDirection: TextDirection.ltr,
-          style: TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.w800,
-            height: 1.25,
-            color: versionColor,
-            fontFamily: AppTheme.fontFamily,
-            fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+        // A version is one unbreakable string: at a large system font it scales
+        // down instead of pushing its box out of the route.
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            version,
+            textDirection: TextDirection.ltr,
+            maxLines: 1,
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+              height: 1.25,
+              color: versionColor,
+              fontFamily: AppTheme.fontFamily,
+              fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+            ),
           ),
         ),
       ],
@@ -445,6 +451,11 @@ class _WhatsNewBox extends StatelessWidget {
     final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
     final pri = isDark ? KhatwaColors.emeraldDark : KhatwaColors.emerald;
     final sections = _parse();
+    // "مرّر لقراءة الكل" is a nicety, not information: at a large system
+    // font it would crowd the heading out of its own row (and a
+    // self-wrapping Arabic word reads badly), so it simply gives way.
+    // Nothing overflows — the rule the whole app follows.
+    final showScrollHint = MediaQuery.textScalerOf(context).scale(1) <= 1.3;
     return Container(
       padding: const EdgeInsets.fromLTRB(15, 13, 15, 6),
       decoration: BoxDecoration(
@@ -475,14 +486,19 @@ class _WhatsNewBox extends StatelessWidget {
                   ),
                 ),
               ),
-              Text(
-                l10n.whatsNewScrollHint,
-                style: TextStyle(
-                  fontSize: 11,
-                  color: muted,
-                  fontFamily: AppTheme.fontFamily,
+              if (showScrollHint)
+                Flexible(
+                  child: Text(
+                    l10n.whatsNewScrollHint,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: muted,
+                      fontFamily: AppTheme.fontFamily,
+                    ),
+                  ),
                 ),
-              ),
             ],
           ),
           const SizedBox(height: 9),

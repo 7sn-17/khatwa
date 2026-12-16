@@ -100,18 +100,21 @@ class _ResumingClient extends http.BaseClient {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  // The sizes are the ones the fake source actually serves (_FakeClient):
+  // a finished file is checked against its catalog's own `file_size` before it
+  // is renamed into place, so a fixture that lied would fail every download.
   Map<String, Object?> catalogJson() => <String, Object?>{
     'audio_files': <Object?>[
       <String, Object?>{
         'chapter_id': 2,
         'audio_url': 'https://example.test/2.mp3',
-        'file_size': 3000,
+        'file_size': _FakeClient.audioBytes,
         'duration': 40000,
       },
       <String, Object?>{
         'chapter_id': 1,
         'audio_url': 'https://example.test/1.mp3',
-        'file_size': 1000,
+        'file_size': _FakeClient.audioBytes,
         'duration': 20000,
       },
       // A file with no URL is not something the app can fetch.
@@ -123,7 +126,7 @@ void main() {
     test('lists the surahs the reciter publishes, in order', () {
       final chapters = ChapterAudio.catalogFromJson(catalogJson())!;
       expect(chapters.map((chapter) => chapter.chapter), <int>[1, 2]);
-      expect(chapters.first.bytes, 1000);
+      expect(chapters.first.bytes, _FakeClient.audioBytes);
       expect(chapters.first.duration, const Duration(seconds: 20));
     });
 

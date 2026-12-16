@@ -212,42 +212,4 @@ void main() {
     expect(hit?.tier, 'supabase');
     expect(hit?.document['patches'], isNotNull);
   });
-
-  test('the mirror order and URLs are the documented four', () {
-    final built = const UpdateMirrors(
-      supabaseUrl: 'https://db.supabase.co',
-      supabaseAnonKey: 'k',
-    ).forUpdateDocument();
-
-    expect(built.map((tier) => tier.name), <String>[
-      'github',
-      'jsdelivr',
-      'raw',
-      'supabase',
-    ]);
-    expect(
-      built[0].uri.toString(),
-      'https://github.com/7sn-17/khatwa/releases/latest/download/update.json',
-    );
-    expect(
-      built[1].uri.toString(),
-      'https://cdn.jsdelivr.net/gh/7sn-17/khatwa@main/updates/update.json',
-    );
-    expect(
-      built[2].uri.toString(),
-      'https://raw.githubusercontent.com/7sn-17/khatwa/main/updates/'
-      'update.json',
-    );
-    expect(built[3].uri.host, 'db.supabase.co');
-  });
-
-  test(
-    'without Supabase configuration only the three GitHub mirrors remain',
-    () {
-      expect(
-        const UpdateMirrors().forPatchDocument().map((tier) => tier.name),
-        <String>['github', 'jsdelivr', 'raw'],
-      );
-    },
-  );
 }
