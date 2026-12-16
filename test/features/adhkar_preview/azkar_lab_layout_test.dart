@@ -1,0 +1,183 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:khatwa/features/adhkar_preview/lab/lab_category_card.dart';
+import 'package:khatwa/features/adhkar_preview/lab/lab_content.dart';
+import 'package:khatwa/features/adhkar_preview/lab/lab_hero.dart';
+import 'package:khatwa/features/adhkar_preview/lab/lab_screen.dart';
+import 'package:khatwa/features/adhkar_preview/lab/lab_style.dart';
+import 'package:khatwa/l10n/app_localizations.dart';
+import 'package:khatwa/ui/screens/adhkar/adhkar_image_slots.dart';
+import 'package:khatwa/ui/widgets/design/lu_icons.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// The Azkar Lab's layout rules: what the owner asked to see, held down.
+void main() {
+  late AppLocalizations l10n;
+
+  setUpAll(() async {
+    l10n = await AppLocalizations.delegate.load(const Locale('ar'));
+  });
+
+  Future<void> pumpLab(WidgetTester tester, {double width = 392.73}) async {
+    tester.view.physicalSize = Size(width * 3, 2400);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final dhikr = dailyDhikr(labDhikr(l10n), DateTime.now());
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('ar'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: const <LocalizationsDelegate<Object>>[
+          AppLocalizations.delegate,
+        ],
+        home: Scaffold(
+          body: LabScreen(
+            scrollController: ScrollController(),
+            categories: labCategories(l10n),
+            dhikr: dhikr,
+            onOpenDhikr: () => showTestSheet(tester, dhikr),
+            imageSlot: AdhkarImageSlot.image01,
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+  }
+
+  /// A stand-in for the real sheet, so the tap can be observed without
+  /// depending on the modal route in a lab test.
+  void showTestSheet(WidgetTester tester, LabDhikr dhikr) {
+    tester
+        .state<NavigatorState>(find.byType(Navigator))
+        .push(
+          MaterialPageRoute<void>(
+            builder: (context) => Scaffold(body: Text(dhikr.text)),
+          ),
+        );
+  }
+
+  testWidgets('the banner is wide, landscape and full bleed', (tester) async {
+    await pumpLab(tester);
+    final hero = find.byType(LabHero);
+    final size = tester.getSize(hero);
+    expect(size.width, closeTo(392.73, 1), reason: 'it touches both edges');
+    expect(
+      size.width / size.height,
+      greaterThan(1.4),
+      reason: 'a wide banner, never a square card',
+    );
+    // The title is inside the banner, with the supporting line under it.
+    expect(find.text(l10n.adhkar), findsOneWidget);
+    expect(find.text(l10n.adhkarHeroTagline), findsOneWidget);
+  });
+
+  testWidgets(
+    'the daily remembrance floats low in the banner, and is tappable',
+    (tester) async {
+      await pumpLab(tester);
+      final heroBox = tester.getRect(find.byType(LabHero));
+      final excerpt = find.textContaining('…');
+      expect(
+        excerpt,
+        findsWidgets,
+        reason: 'a long text is excerpted, never cut',
+      );
+      final circleBox = tester.getRect(excerpt.first);
+      expect(
+        circleBox.center.dy,
+        greaterThan(heroBox.center.dy),
+        reason: 'near the bottom, not in the middle',
+      );
+      expect(
+        circleBox.center.dx,
+        lessThan(heroBox.center.dx),
+        reason: 'on the free side, clear of the title',
+      );
+
+      await tester.tap(excerpt.first);
+      await tester.pumpAndSettle();
+      // The detail view carries the whole remembrance, not the excerpt.
+      final dhikr = dailyDhikr(labDhikr(l10n), DateTime.now());
+      expect(find.text(dhikr.text), findsOneWidget);
+    },
+  );
+
+  testWidgets('six wide cards, minimal gaps, edge to edge', (tester) async {
+    await pumpLab(tester);
+    final cards = find.byType(LabCategoryCard);
+    expect(cards, findsNWidgets(6));
+
+    final first = tester.getRect(cards.at(0));
+    final second = tester.getRect(cards.at(1));
+    expect(first.width / first.height, greaterThan(1.1), reason: 'landscape');
+    expect(second.left - first.right, closeTo(LabStyle.gridGap, 0.5));
+    expect(
+      first.right,
+      closeTo(392.73 - LabStyle.pageInset, 1),
+      reason: 'the grid reaches the screen edge, RTL first on the right',
+    );
+  });
+
+  testWidgets('the icon sits upper right, the words lower right', (
+    tester,
+  ) async {
+    await pumpLab(tester);
+    final card = tester.getRect(find.byType(LabCategoryCard).first);
+    final disc = tester.getRect(
+      find.descendant(
+        of: find.byType(LabCategoryCard).first,
+        matching: find.byType(Icon).first,
+      ),
+    );
+    expect(
+      disc.center.dx,
+      greaterThan(card.center.dx),
+      reason: 'right, not left',
+    );
+    expect(disc.center.dy, lessThan(card.center.dy), reason: 'upper half');
+
+    final title = tester.getRect(
+      find.descendant(
+        of: find.byType(LabCategoryCard).first,
+        matching: find.text(l10n.adhkarMorning),
+      ),
+    );
+    expect(title.center.dx, greaterThan(card.center.dx));
+    expect(title.center.dy, greaterThan(card.center.dy), reason: 'lower half');
+    expect(
+      title.top,
+      greaterThan(disc.bottom),
+      reason: 'the words never reach the icon',
+    );
+  });
+
+  testWidgets('every card carries a capsule bar with the count and the arrow', (
+    tester,
+  ) async {
+    await pumpLab(tester);
+
+    // The capsule: a decoration rounded by exactly half its height.
+    final capsules = tester
+        .widgetList<Container>(find.byType(Container))
+        .where(
+          (container) =>
+              container.constraints?.maxHeight == LabStyle.barHeight ||
+              (container.decoration is BoxDecoration &&
+                  (container.decoration! as BoxDecoration).borderRadius ==
+                      BorderRadius.circular(LabStyle.barRadius)),
+        );
+    expect(capsules, hasLength(6));
+
+    // The real count, and the arrow pointing right — never the RTL caret.
+    expect(find.textContaining('15 ذكرًا'), findsOneWidget);
+    expect(find.textContaining('20 دعاءً'), findsOneWidget);
+    expect(find.byIcon(Lu.chevronRight), findsNWidgets(6));
+  });
+
+  testWidgets('the tab still holds one narrow phone', (tester) async {
+    await pumpLab(tester, width: 320);
+    expect(tester.takeException(), isNull);
+    expect(find.byType(LabCategoryCard), findsNWidgets(6));
+    expect(find.text(l10n.adhkar), findsOneWidget);
+  });
+}

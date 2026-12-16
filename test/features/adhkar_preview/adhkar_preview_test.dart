@@ -2,9 +2,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/features/adhkar_preview/adhkar_preview_app.dart';
 import 'package:khatwa/features/adhkar_preview/adhkar_preview_home.dart';
+import 'package:khatwa/features/adhkar_preview/lab/lab_category_card.dart';
+import 'package:khatwa/features/adhkar_preview/lab/lab_hero.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
-import 'package:khatwa/ui/screens/adhkar/adhkar_category_card.dart';
-import 'package:khatwa/ui/screens/adhkar/adhkar_hero_card.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -39,7 +39,7 @@ void main() {
   /// The InkWell a category card owns — the header's segmented controls have
   /// their own, so a count must be scoped to the cards.
   Finder cardInkWells() => find.descendant(
-    of: find.byType(AdhkarCategoryCard),
+    of: find.byType(LabCategoryCard),
     matching: find.byType(InkWell),
   );
 
@@ -64,13 +64,10 @@ void main() {
     // And it is the banner's own line: the preview must show the integrated
     // banner (owner, 2026-12-16), not a heading standing above the hero.
     expect(
-      find.ancestor(
-        of: find.text(l10n.adhkar),
-        matching: find.byType(AdhkarHeroCard),
-      ),
+      find.ancestor(of: find.text(l10n.adhkar), matching: find.byType(LabHero)),
       findsOneWidget,
     );
-    expect(find.byType(AdhkarCategoryCard), findsNWidgets(6));
+    expect(find.byType(LabCategoryCard), findsNWidgets(6));
     expect(find.text(l10n.adhkarReminder), findsOneWidget);
     expect(brightnessOf(tester), Brightness.dark);
   });
@@ -78,7 +75,7 @@ void main() {
   testWidgets('the same screen renders in the light theme', (tester) async {
     await pumpPreview(tester, initialMode: ThemeMode.light);
     expect(brightnessOf(tester), Brightness.light);
-    expect(find.byType(AdhkarCategoryCard), findsNWidgets(6));
+    expect(find.byType(LabCategoryCard), findsNWidgets(6));
   });
 
   testWidgets("the theme control drives the app's own theme notifier", (
@@ -112,7 +109,7 @@ void main() {
     // …and back to the real screen, whose hero follows the clock.
     await tester.tap(find.text('الشاشة'));
     await settle(tester);
-    expect(find.byType(AdhkarCategoryCard), findsNWidgets(6));
+    expect(find.byType(LabCategoryCard), findsNWidgets(6));
   });
 
   testWidgets('the palette view shows one identity at a time', (tester) async {

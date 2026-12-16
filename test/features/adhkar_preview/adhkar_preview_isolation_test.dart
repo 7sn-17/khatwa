@@ -14,7 +14,9 @@ import 'package:flutter_test/flutter_test.dart';
 /// See `docs/adhkar-preview.md`.
 const String _previewDir = 'lib/features/adhkar_preview';
 
-/// The production screen the preview exists to show.
+/// The production Adhkar *pieces* the lab composes with (its images, its
+/// reminder strip, its overlay palette, its day/night rule) — the lab writes
+/// its own design, but it never re-invents those.
 const String _screenPrefix = 'package:khatwa/ui/screens/adhkar/';
 
 /// Third-party packages the preview must never reach for.
@@ -51,7 +53,7 @@ List<File> _dartFilesIn(String directory) =>
         .toList(growable: false);
 
 void main() {
-  test('the preview drives the real screen and nothing production-wired', () {
+  test('the lab composes the real pieces and is nothing production-wired', () {
     final offenders = <String>[];
     var reachesTheScreen = false;
 
@@ -88,7 +90,7 @@ void main() {
       reachesTheScreen,
       isTrue,
       reason:
-          'The preview exists to show the real screen; it must import '
+          'The lab must reuse the production Adhkar pieces; it has to import '
           '$_screenPrefix.',
     );
   });

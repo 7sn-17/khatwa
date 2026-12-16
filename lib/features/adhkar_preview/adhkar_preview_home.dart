@@ -1,9 +1,13 @@
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
+import 'package:khatwa/features/adhkar_preview/lab/dhikr_detail_sheet.dart';
+import 'package:khatwa/features/adhkar_preview/lab/lab_content.dart';
+import 'package:khatwa/features/adhkar_preview/lab/lab_screen.dart';
+import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/ui/models/adhkar_category_view.dart';
 import 'package:khatwa/ui/screens/adhkar/adhkar_hero_card.dart';
 import 'package:khatwa/ui/screens/adhkar/adhkar_image_slots.dart';
-import 'package:khatwa/ui/screens/adhkar/adhkar_screen.dart';
+import 'package:khatwa/ui/screens/adhkar/adhkar_period.dart';
 import 'package:khatwa/ui/screens/adhkar/adhkar_style.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
 import 'package:khatwa/ui/widgets/design/lu_icons.dart';
@@ -181,28 +185,41 @@ class _AdhkarPreviewHomeState extends State<AdhkarPreviewHome> {
     );
   }
 
-  Widget _body() => switch (_view) {
-    AdhkarPreviewView.screen => AdhkarScreen(
-      scrollController: _screenScroll,
-      onOpenCategory: _simulateDestination ? _previewOpen : null,
-      onViewAll: _simulateDestination
-          ? () => _note('محاكاة فتح «كل الأقسام»')
-          : null,
-    ),
-    AdhkarPreviewView.dayHero => _heroSample(
-      slot: AdhkarImageSlot.image01,
-      title: 'الهيرو بصورة النهار',
-      caption:
-          'تُعرض بين 05:00 و18:00 بتوقيت دمشق — والشعار والزخرفة '
-          'والآية لا يتغيّران.',
-    ),
-    AdhkarPreviewView.nightHero => _heroSample(
-      slot: AdhkarImageSlot.image08,
-      title: 'الهيرو بصورة الليل',
-      caption: 'تُعرض بين 18:00 و05:00 بتوقيت دمشق.',
-    ),
-    AdhkarPreviewView.palette => _paletteSample(),
-  };
+  Widget _body() {
+    final l10n = AppLocalizations.of(context);
+    final now = DateTime.now();
+    final dhikr = dailyDhikr(labDhikr(l10n), now);
+    return switch (_view) {
+      // The refined design: built in the lab, so the production screen and the
+      // app itself stay untouched (owner, 2026-12-17).
+      AdhkarPreviewView.screen => LabScreen(
+        scrollController: _screenScroll,
+        categories: labCategories(l10n),
+        dhikr: dhikr,
+        onOpenDhikr: () => showLabDhikrSheet(context, dhikr),
+        imageSlot: isNightNow(now)
+            ? AdhkarImageSlot.image08
+            : AdhkarImageSlot.image01,
+        onOpenCategory: _simulateDestination ? _previewOpen : null,
+        onViewAll: _simulateDestination
+            ? () => _note('محاكاة فتح «كل الأقسام»')
+            : null,
+      ),
+      AdhkarPreviewView.dayHero => _heroSample(
+        slot: AdhkarImageSlot.image01,
+        title: 'الهيرو بصورة النهار',
+        caption:
+            'تُعرض بين 05:00 و18:00 بتوقيت دمشق — والشعار والزخرفة '
+            'والآية لا يتغيّران.',
+      ),
+      AdhkarPreviewView.nightHero => _heroSample(
+        slot: AdhkarImageSlot.image08,
+        title: 'الهيرو بصورة الليل',
+        caption: 'تُعرض بين 18:00 و05:00 بتوقيت دمشق.',
+      ),
+      AdhkarPreviewView.palette => _paletteSample(),
+    };
+  }
 
   /// The two identities, as the tokens that build them.
   ///

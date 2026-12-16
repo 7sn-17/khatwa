@@ -57,6 +57,43 @@ exposes nothing, because what actually keeps the harness away from the backend
 is the isolation test forbidding any import of `khatwa/logic/` or
 `khatwa/data/`.
 
+### The refined lab design (2026-12-17)
+
+`lib/features/adhkar_preview/lab/` holds the owner's visual refinement. It is
+**lab code**: production `lib/ui/screens/adhkar/` was not touched, and the lab
+composes with the app's pieces (the eight artworks, the overlay palette, the
+reminder strip, the Icon Monks glyphs, the counts' ICU plurals) rather than
+re-implementing them.
+
+| File | What it is |
+| --- | --- |
+| `lab_style.dart` | the shared geometry, plus `LabScrims`: the side (physical right), top and bottom gradients, all in `KhatwaTokens.dark` |
+| `lab_hero.dart` | the wide, full-bleed banner: «الأذكار» large and dominant, the supporting line under it, and the **daily remembrance** in a floating circle near the bottom |
+| `lab_category_card.dart` | a wide landscape card: photo to the edges, icon at the upper **right**, words at the lower right, and the floating **capsule** bar (list mark + real count on the left, gold right-pointing button on the right) |
+| `lab_screen.dart` | the composition: hero, section row, two-column grid with 8 dp gaps, reminder strip |
+| `lab_content.dart` | the remembrances, the deterministic daily pick, the excerpt rule and the lab's category counts |
+| `dhikr_detail_sheet.dart` | the sheet behind the circle: the whole text, its source when one is known |
+
+**Content rules, enforced in code.** Nothing is invented: no verse, no hadith,
+no citation, no explanation. A source is drawn **only** where this repository
+already carries it — today that is the hero verse and its reference from
+`app_ar.arb` — and every other entry renders **no** source line, because a
+missing reference is acceptable and a guessed one is not. `labDhikr` is a
+**seed set for the design**: the full verified corpus (references,
+explanations, repeat counts) has to come from the owner's approved source and
+replaces the list; it is never extended from memory. A test pins this: exactly
+one entry may carry a source, and it is the verse.
+
+The daily pick is deterministic by **Damascus day** (`DamascusTime.wall`), so a
+day shows one remembrance from morning to night, the next day moves on, and no
+entry repeats until the list has come round. A long text is excerpted on a word
+boundary with an ellipsis in the circle, and shown whole in the sheet.
+
+The Duas card is the one with custom framing: it keeps the leftmost window of
+its photograph, so **both hands and the white sleeves** stay inside the card
+(the card is landscape and the photo is 16:9, which is what that crop is for),
+and the words sit over the emptied right side.
+
 ### One deliberate deviation — and the defect it uncovered
 
 The preview's root wraps the whole tree in a `Directionality` (RTL). It is the
@@ -102,10 +139,12 @@ the production id ever appears.
 The header is the only preview-only UI. It carries:
 
 1. **Four views** —
-   * «الشاشة»: the whole screen, scrolling, exactly as it would ship (with no
-     destination wired, so the cards are honestly inert);
-   * «نهار»: the real hero with the day artwork forced;
-   * «ليل»: the real hero with the night artwork forced;
+   * «الشاشة»: **the refined Azkar Lab design** — a wide immersive banner, the
+     daily remembrance circle, and six wide category cards with floating
+     capsule bars (see below). It is built inside the lab, so the production
+     Adhkar screen and the app itself are untouched;
+   * «نهار»: the hero artwork with the day photo forced;
+   * «ليل»: the hero artwork with the night photo forced;
    * «الألوان»: the palette itself — the ground, surfaces, chips, hairlines,
      type, the action green, gold and the card strip, plus a real primary
      button. The Adhkar screen draws no filled action or chip, so this is the
