@@ -55,6 +55,9 @@ abstract final class LabStyle {
   /// Adhkar vocabulary.
   static const IconData listIcon = AdhkarIcons.count;
 
+  /// The daily circle's key, so a test can find it whatever text the day picks.
+  static const Key dhikrCircleKey = ValueKey<String>('labDailyDhikr');
+
   /// The action bar's arrow: a **right-pointing** chevron, never mirrored, as
   /// the owner required.
   static const IconData forwardArrow = Lu.chevronRight;

@@ -100,7 +100,11 @@ class LabHero extends StatelessWidget {
               PositionedDirectional(
                 start: 18,
                 bottom: 16,
-                child: _DhikrCircle(dhikr: dhikr, onTap: onOpenDhikr),
+                child: _DhikrCircle(
+                  key: LabStyle.dhikrCircleKey,
+                  dhikr: dhikr,
+                  onTap: onOpenDhikr,
+                ),
               ),
             ],
           ),
@@ -113,7 +117,7 @@ class LabHero extends StatelessWidget {
 /// The floated circular remembrance: a translucent deep-green disc, a delicate
 /// gold ring, the excerpt centred, and the source when one is known.
 class _DhikrCircle extends StatelessWidget {
-  const _DhikrCircle({required this.dhikr, required this.onTap});
+  const _DhikrCircle({required this.dhikr, required this.onTap, super.key});
 
   final LabDhikr dhikr;
   final VoidCallback onTap;

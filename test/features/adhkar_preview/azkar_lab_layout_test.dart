@@ -76,13 +76,13 @@ void main() {
     (tester) async {
       await pumpLab(tester);
       final heroBox = tester.getRect(find.byType(LabHero));
-      final excerpt = find.textContaining('…');
+      final circle = find.byKey(LabStyle.dhikrCircleKey);
       expect(
-        excerpt,
+        circle,
         findsWidgets,
-        reason: 'a long text is excerpted, never cut',
+        reason: 'the daily remembrance is drawn, once',
       );
-      final circleBox = tester.getRect(excerpt.first);
+      final circleBox = tester.getRect(circle);
       expect(
         circleBox.center.dy,
         greaterThan(heroBox.center.dy),
@@ -94,7 +94,7 @@ void main() {
         reason: 'on the free side, clear of the title',
       );
 
-      await tester.tap(excerpt.first);
+      await tester.tap(circle);
       await tester.pumpAndSettle();
       // The detail view carries the whole remembrance, not the excerpt.
       final dhikr = dailyDhikr(labDhikr(l10n), DateTime.now());
@@ -110,7 +110,9 @@ void main() {
     final first = tester.getRect(cards.at(0));
     final second = tester.getRect(cards.at(1));
     expect(first.width / first.height, greaterThan(1.1), reason: 'landscape');
-    expect(second.left - first.right, closeTo(LabStyle.gridGap, 0.5));
+    // RTL: the first card is the right-hand one, so the gap runs from its
+    // left edge to the second card's right edge.
+    expect(first.left - second.right, closeTo(LabStyle.gridGap, 0.5));
     expect(
       first.right,
       closeTo(392.73 - LabStyle.pageInset, 1),
