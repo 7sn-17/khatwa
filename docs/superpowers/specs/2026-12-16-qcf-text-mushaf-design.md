@@ -56,11 +56,12 @@ native additions end OTA patching and need owner approval.
 | **C** | QCF text; layout **bundled** (tiny); **fonts downloaded** per page, stored compressed, inflated in memory | **Chosen** |
 
 Print **[owner]**: QCF **V2 (1421H)**, layout read as `code_v2`/`line_v2`. Storage
-**[owner]**: compressed on device, inflated per page — see §7.3 for the measured
-correction to the 93 MB figure. Delivery **[owner]**: many small chunks from free
+**[owner]**: compressed on device, inflated per page — measured **≈114.5 MiB** at
+Brotli quality 11 (§7.1). Delivery **[owner]**: many small chunks from free
 mirrors, silent background download, resume after kill/restart/offline, SHA-256 per
-chunk, atomic install, priority wird → current page + neighbours → rest, no
-weak-internet wording. Stage order **[call]**: two stages (§11).
+chunk, atomic install, priority wird → current page + neighbours → rest, and the
+reader's own loading state rather than a blank page. Stage order **[call]**: two
+stages (§11).
 
 ## 5. What was verified (evidence)
 
@@ -75,7 +76,7 @@ weak-internet wording. Stage order **[call]**: two stages (§11).
 | Helper fonts | The pinned commit has **no `QCF_BSML.TTF`**; it carries `assets/fonts/arsura.ttf` (~1 MB, the surah-name face). The basmala glyph font is `QCF_BSML.TTF` from `quran/quran.com-images` (`res/fonts/QCF_BSML.TTF`, 303 KB, on jsDelivr + raw). Exact URLs in §10 |
 | Mirror behaviour | jsDelivr `200 font/ttf`, **gzip on the wire** (page 2: 358 KB → 101 KB), and it **does** answer `206` with `accept-ranges: bytes` — but over the *compressed* representation, which is why a `.part` must never cross encodings or tiers (§6.3). GitHub raw: `206`, ranges over identity bytes |
 | Format | `FontLoader` accepts **TTF/OTF only** (Flutter's own docs); WOFF2 renders tofu |
-| Font size (measured) | raw **199 MiB (208 MB)** (tree sum); **gzip ≈130 MB**; **Brotli ≈93 MB** (57-page even sample, gzip ratio median 0.658) |
+| Font size (measured) | raw **199 MiB (208 MB)** (tree sum) · gzip **≈130 MB** · **Brotli q11 ≈114.5 MiB** (72-page even sample, ratio 0.560). WOFF2 is ~93 MB but needs a WOFF2 decoder + glyph transform — not used |
 | Font lifecycle | `FontLoader` has **no unload** (flutter#78997, #71826 — open): a family stays resident for the process → §6.4 |
 | Dart runtime | Dart 3.14 `dart:io` has **no** zstd/brotli codec; pure-Dart decoders exist (`brotli_fast`, `archive` zstd) |
 | Tafsir | QuranEnc, no key, CORS open; republication **permitted** (unmodified + publisher + QuranEnc + version, and update to the latest issued version). الميسر ≈2.4 MB text, المختصر ≈1.8 MB (derived from a full fetch) |
@@ -325,7 +326,7 @@ the connection.
 |---|---|---|
 | Layout pack | ~3 MB raw / ~0.8 MB gzip | **bundled** (≈1 MB of APK) |
 | Tafsir (if bundled) | ~2.4 MB (الميسر) / ~1.8 MB (المختصر) text | **bundled** |
-| Fonts, full set | raw **199 MiB (208 MB)** · gzip **≈130 MB** · **Brotli ≈93 MB** | **downloaded**, stored compressed |
+| Fonts, full set | raw **199 MiB (208 MB)** · gzip **≈130 MB** · **Brotli ≈114.5 MiB** | **downloaded**, stored compressed |
 
 **APK delta:** layout (+tafsir if bundled) ≈ **1 MB, or ≈3–5 MB with tafsir** —
 the fonts add nothing to the APK. **On device:** the sweep downloads pages the
@@ -335,11 +336,16 @@ the priority order matters.
 
 ### 7.1 Storage codec — **Brotli [owner]**
 Store each page font as **Brotli** via pure-Dart `brotli_fast` (no native code,
-OTA-safe): **≈93 MB** for the full set, versus ≈130 MB for gzip and 199 MiB (208 MB)
-raw. jsDelivr already serves Brotli, so the wire transfer is small too. SHA-256 is
-verified on the **raw TTF after inflation**, then the bytes are re-compressed and
-stored; the codec is one constant. The downloaded set is **permanent** — it survives
-app updates and is never re-fetched in normal use.
+OTA-safe): **≈114.5 MiB** for the full set, measured at quality 11 over a 72-page
+even sample — versus ≈130 MB for gzip and 199 MiB (208 MB) raw. The ~93 MB figure
+is WOFF2, which transforms the glyphs before compressing; using it would need a
+WOFF2 decoder and a second codec, so the pack stores the TTF compressed as-is —
+"compressed on device, inflated per page", at a measured ≈114.5 MiB. jsDelivr
+serves the font already compressed, so the wire transfer is small too (the cost is
+one quality-11 encode per chunk, in a background isolate). SHA-256 is verified on
+the **raw TTF after inflation**, then the bytes are re-compressed and stored; the
+codec is one constant. The downloaded set is **permanent** — it survives app
+updates and is never re-fetched in normal use.
 
 ## 8. Files added / changed / deleted
 
