@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:khatwa/features/mushaf/application/recitation_downloads.dart';
 import 'package:khatwa/features/mushaf/data/recitation_audio_store.dart';
+import 'package:khatwa/features/mushaf/data/recitation_store.dart';
 import 'package:khatwa/features/mushaf/data/recitation_reciters.dart';
 import 'package:khatwa/features/mushaf/data/recitation_timings.dart';
 
@@ -58,6 +59,12 @@ class _ResumingClient extends http.BaseClient {
 
   int _audioCalls = 0;
 
+  /// Half the bytes, then the connection drops.
+  static Stream<List<int>> _halfThenDropped(List<int> half) async* {
+    yield half;
+    throw StateError('dropped');
+  }
+
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     if (request.url.path.endsWith('/audio_files')) {
@@ -75,8 +82,7 @@ class _ResumingClient extends http.BaseClient {
       // Half of the file, then the connection dies.
       final half = List<int>.filled(total ~/ 2, 7);
       return http.StreamedResponse(
-        Stream<List<int>>.fromIterable(<List<int>>[half])
-            .followedBy(Stream<List<int>>.error(StateError('dropped'))),
+        _halfThenDropped(half),
         200,
         contentLength: total,
       );
