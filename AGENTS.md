@@ -431,7 +431,9 @@ Strict downward dependency: **ui → logic → data**. Do not skip layers.
   left, strip at the bottom with the page's own number in the Arabic-Indic digits
   of print, and the script between them. One script size for the whole mushaf, so
   the two eight-line openings are a **centred block**, never eight lines stretched
-  over the height with voids between them.
+  over the height with voids between them. The **basmala** is
+  `assets/images/basmala.png` — the print's own mark from the fonts' repository,
+  grey-and-alpha, tinted by the page's ink — never re-typed app text.
   **The position is one, and it belongs to the account**: the page the member was
   *last shown* — wird, mazayada, a surah jump, plain navigation, backward turns
   included — is saved the moment it changes (never on an open, never on a daily

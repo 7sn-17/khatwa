@@ -70,7 +70,10 @@ acts, so the member lands with the ayah selected.
   (`presentation/surah_header_band.dart`: the light band in light mode, the
   deep-green and gold one at night), with the surah's name inside its own empty
   cartouche — measured on the file at 0.170–0.830 of its width — and nothing else
-  drawn on it. The **basmala** is drawn as its own line.
+  drawn on it. The **basmala** is the print's own mark too:
+  `assets/images/basmala.png`, brought from the same repository as the page fonts,
+  grey-and-alpha so the page's ink tints it (near-black by day, ivory at night,
+  one file). It is never re-typed as app text.
 - **Night mode is the theme's colours**, never a colour filter: the page has a
   light and a dark paper, and the ink follows. Switching mode needs no reload.
 - **The page is never blank while it loads.** `_QcfPageLoading` shows a spinner
