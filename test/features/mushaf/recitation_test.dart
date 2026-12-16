@@ -13,10 +13,12 @@ import 'package:khatwa/features/mushaf/data/recitation_timings.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  /// One surah's document, in the source's own shape: a bare word entry (a word
-  /// the alignment gave no window) is part of the real data, so it is part of
-  /// the fixture.
-  String document({int wordsOnly = 0}) => jsonEncode(<String, Object?>{
+  /// One surah's document, in the source's own shape.
+  ///
+  /// `[4]` is a **bare word entry** — a word the alignment placed without a
+  /// window of its own. It is part of the real data, so it is part of the
+  /// fixture, and it must never become an invented interval.
+  String document({bool wordWindows = true}) => jsonEncode(<String, Object?>{
     'audio_files': <Map<String, Object?>>[
       <String, Object?>{
         'audio_url': 'https://example.test/qdc/reciter/1.mp3',
@@ -26,15 +28,15 @@ void main() {
             'verse_key': '1:1',
             'timestamp_from': 0,
             'timestamp_to': 5840,
-            'segments': <List<int>>[
-              <int>[1, 0, 580],
-              <int>[2, 580, 1409],
-              if (wordsOnly == 0) ...<List<int>>[
-                <int>[3, 1409, 2502],
-                <int>[4],
-                <int>[4, 2502, 5840],
-              ],
-            ],
+            'segments': wordWindows
+                ? <List<int>>[
+                    <int>[1, 0, 580],
+                    <int>[2, 580, 1409],
+                    <int>[3, 1409, 2502],
+                    <int>[4],
+                    <int>[4, 2502, 5840],
+                  ]
+                : <List<int>>[],
           },
           <String, Object?>{
             'verse_key': '1:2',
@@ -58,12 +60,13 @@ void main() {
       expect(timings.verses.first.location, '1:1');
       expect(timings.verses.first.start, Duration.zero);
       expect(timings.verses.first.end, const Duration(milliseconds: 5840));
-      // Three windows and one bare index, which carries no interval and is
-      // dropped rather than invented.
-      expect(timings.verses.first.words, hasLength(3));
+      // Four windows; the bare index carries no interval and is dropped
+      // rather than invented.
+      expect(timings.verses.first.words, hasLength(4));
       expect(timings.verses.first.words.map((word) => word.word), <int>[
         0,
         1,
+        2,
         3,
       ]);
     });
@@ -82,9 +85,10 @@ void main() {
       final timings = RecitationTimings.fromJson(
         jsonDecode(document()) as Map<String, Object?>,
       )!;
+      // 600 ms is inside the second word's window (580-1409).
       const t = Duration(milliseconds: 600);
       expect(timings.verseAt(t)?.location, '1:1');
-      expect(timings.verseAt(t)?.wordAt(t), 0);
+      expect(timings.verseAt(t)?.wordAt(t), 1);
       const later = Duration(milliseconds: 3000);
       expect(timings.verseAt(later)?.wordAt(later), 3);
       // In the silence between two ayahs the one that just passed keeps the
@@ -100,7 +104,7 @@ void main() {
 
     test('a reciter with no word windows marks the whole ayah', () {
       final timings = RecitationTimings.fromJson(
-        jsonDecode(document(wordsOnly: 1)) as Map<String, Object?>,
+        jsonDecode(document(wordWindows: false)) as Map<String, Object?>,
       )!;
       expect(timings.verses.first.words, isEmpty);
       expect(

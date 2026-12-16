@@ -263,7 +263,6 @@ class RecitationController extends _$RecitationController {
   Future<void> _seekTo(VerseTiming? verse) async {
     if (verse == null) return;
     await _player.seek(verse.start);
-    if (state.status == RecitationStatus.paused) unawaited(_player.play());
     state = state.copyWith(
       location: verse.location,
       ayahStart: verse.start,
@@ -274,6 +273,9 @@ class RecitationController extends _$RecitationController {
   }
 
   Future<void> _open({required int chapter, required String location}) async {
+    // Nothing to mark while the next recording is being opened: a stale set of
+    // timings against a new file would highlight the wrong ayah for a moment.
+    _timings = null;
     try {
       final timings = await ref
           .read(recitationStoreProvider)

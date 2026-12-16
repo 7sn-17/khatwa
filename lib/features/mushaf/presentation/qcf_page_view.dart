@@ -421,15 +421,16 @@ class _QcfPageBodyState extends State<QcfPageBody> {
   bool? _draggingStart;
   QcfSeed? _pendingSeed;
 
-  /// The previous tap, for telling a double tap from two single ones.
+  /// The previous tap, and the window in which a second one is a double tap.
   ///
   /// Done here rather than with `onDoubleTap` on purpose: registering Flutter's
   /// double-tap recogniser delays **every** single tap by the double-tap
-  /// timeout, and a tap that selects must answer at once.
+  /// timeout, and a tap that selects must answer at once. A timer closes the
+  /// window, so the page keeps no notion of "now" of its own.
   Offset? _lastTapAt;
-  DateTime? _lastTapTime;
+  Timer? _doubleTapTimer;
 
-  /// How close in time and space two taps are one double tap.
+  /// How close in space two taps are one double tap, and how long they have.
   static const Duration _doubleTapWindow = Duration(milliseconds: 330);
   static const double _doubleTapSlop = 30;
 
@@ -441,6 +442,12 @@ class _QcfPageBodyState extends State<QcfPageBody> {
   }
 
   @override
+  void dispose() {
+    _doubleTapTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
   void didUpdateWidget(covariant QcfPageBody old) {
     super.didUpdateWidget(old);
     if (!identical(old.page, widget.page)) {
@@ -448,6 +455,8 @@ class _QcfPageBodyState extends State<QcfPageBody> {
       _rects = <Rect>[];
       _dragging = false;
       _draggingStart = null;
+      _lastTapAt = null;
+      _doubleTapTimer?.cancel();
       _index();
       _pendingSeed = widget.seed;
       return;
@@ -622,21 +631,17 @@ class _QcfPageBodyState extends State<QcfPageBody> {
   /// first tap made is taken back, so a zoom never leaves a stray selection).
   void _handleTapUp(TapUpDetails details) {
     final at = details.localPosition;
-    final now = DateTime.now();
     final lastAt = _lastTapAt;
-    final lastTime = _lastTapTime;
-    final isDouble =
-        lastAt != null &&
-        lastTime != null &&
-        now.difference(lastTime) < _doubleTapWindow &&
-        (lastAt - at).distance < _doubleTapSlop;
-    _lastTapAt = isDouble ? null : at;
-    _lastTapTime = isDouble ? null : now;
+    final isDouble = lastAt != null && (lastAt - at).distance < _doubleTapSlop;
+    _doubleTapTimer?.cancel();
     if (isDouble) {
+      _lastTapAt = null;
       _clearSelection();
       widget.onToggleZoom();
       return;
     }
+    _lastTapAt = at;
+    _doubleTapTimer = Timer(_doubleTapWindow, () => _lastTapAt = null);
     final index = _wordAt(at);
     if (index != null) {
       final location = _ayahOf[index];

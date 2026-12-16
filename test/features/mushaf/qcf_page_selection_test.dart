@@ -85,6 +85,15 @@ void main() {
   Finder wordOn(QcfPage page, int line) =>
       find.text(page.lines[line].words.first.glyphs).first;
 
+  /// A single tap on [finder], with the double-tap window left to close — so the
+  /// tap is a single one, and no timer is still pending when the test ends.
+  Future<void> tapWord(WidgetTester tester, Finder finder) async {
+    await tester.tap(finder);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+  }
+
   testWidgets('a tap on an ayah selects it and raises its bar', (tester) async {
     final page = pageOf(3);
     var selected = 0;
@@ -94,8 +103,7 @@ void main() {
     // Nothing is selected yet, and nothing is measured for show.
     expect(find.byType(AyahSelectionBar), findsNothing);
 
-    await tester.tap(wordOn(page, 0));
-    await tester.pumpAndSettle();
+    await tapWord(tester, wordOn(page, 0));
 
     expect(
       find.byType(AyahSelectionBar),
@@ -113,8 +121,7 @@ void main() {
     final page = pageOf(3);
     await tester.pumpWidget(harness(page));
     await tester.pumpAndSettle();
-    await tester.tap(wordOn(page, 0));
-    await tester.pumpAndSettle();
+    await tapWord(tester, wordOn(page, 0));
 
     // Two handles, one at each end of the selection.
     expect(find.byType(AyahSelectionHandle), findsNWidgets(2));
@@ -131,10 +138,8 @@ void main() {
     await tester.pumpWidget(harness(page, onSelect: () => selected++));
     await tester.pumpAndSettle();
 
-    await tester.tap(wordOn(page, 0));
-    await tester.pump(const Duration(milliseconds: 500));
-    await tester.tap(wordOn(page, 0));
-    await tester.pumpAndSettle();
+    await tapWord(tester, wordOn(page, 0));
+    await tapWord(tester, wordOn(page, 0));
 
     expect(find.byType(AyahSelectionBar), findsOneWidget);
     expect(selected, 1, reason: 'the second tap is not a new selection');
@@ -151,6 +156,8 @@ void main() {
     await tester.tap(wordOn(page, 0));
     await tester.pump(const Duration(milliseconds: 80));
     await tester.tap(wordOn(page, 0));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
 
     expect(zoomed, 1);
@@ -166,6 +173,8 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.tapAt(const Offset(3, 3));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
 
     expect(chrome, 1);

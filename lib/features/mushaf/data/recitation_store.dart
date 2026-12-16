@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
@@ -125,7 +124,9 @@ class RecitationStore {
       throw RecitationUnavailable('http-${response.statusCode}');
     }
     final body = response.body;
-    unawaited(_writeCache(key, body));
+    // Written **before** the document is handed back: a member who loses the
+    // connection a second after the first listen still has that surah.
+    await _writeCache(key, body);
     return body;
   }
 
