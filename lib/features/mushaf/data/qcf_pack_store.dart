@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:brotli_fast/brotli_fast.dart';
 import 'package:crypto/crypto.dart';
