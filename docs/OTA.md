@@ -101,12 +101,14 @@ Rules:
 - **Deterministic.** `404` means "not published here" and moves on at once; a
   `4xx`/`5xx` is never retried.
 - **Fresh enough.** GitHub Releases and `raw.githubusercontent.com` serve a new
-  catalog within seconds; jsDelivr and Statically cache the branch copy for a
-  few hours, so the **leading** tier can briefly describe the previous release.
-  That is safe by construction: an older catalog is never "newer" than the
-  installed build, so the worst case is a delayed notification, never a wrong
-  one — and a delayed notification a blocked member can act on beats an accurate
-  one they can never reach.
+  catalog within seconds, and CI **purges the leading CDN copy** the moment it
+  commits the new one (jsDelivr caches a `@branch` URL for hours and would
+  otherwise keep describing the previous release). Statically has no purge API,
+  so it is the one tier that can lag by a few hours — and a lagging tier can
+  only *delay* a notification, never name a wrong version: an older catalog is
+  never "newer" than the installed build, so the worst case is a late prompt,
+  never a wrong one. A delayed nudge a blocked member can act on beats an
+  accurate one they can never reach.
 - **Honest at the edge.** Only when everything fails does the UI show one
   sentence: `offline` → "لا يوجد اتصال بالإنترنت.", `timeout` → "انتهت مهلة
   الاتصال بالخادم.", `server` → "الخادم غير متاح حاليًا.". A mirror that

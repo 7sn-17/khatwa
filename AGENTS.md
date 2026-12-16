@@ -611,8 +611,9 @@ Strict downward dependency: **ui → logic → data**. Do not skip layers.
   authority being first left a blocked member with nothing while a good copy sat
   on a CDN they can reach (owner, 2026-12-16d). jsDelivr and Statically are not
   GitHub; `raw.githubusercontent.com` and `github.com` are. The cost is
-  freshness: a CDN may serve the previous catalog for a few hours, which can
-  only *delay* a notification, never name a wrong version.
+  freshness: a CDN may serve the previous catalog for hours, so CI **purges the
+  jsDelivr copy** as it commits the new one (`purge.jsdelivr.net`), and the
+  remaining lag can only *delay* a notification, never name a wrong version.
   Only those few-KB JSON documents are mirrored: **the APK and the `.fptc`
   patch are never copied into Supabase** (free-tier egress), and jsDelivr cannot
   serve release assets anyway. CI keeps the committed `updates/*.json` copies
