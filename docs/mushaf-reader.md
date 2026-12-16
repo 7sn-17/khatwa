@@ -209,6 +209,50 @@ connection at all — like the printed page itself.
   wrong font is meaningless.
 - Nothing here touches the server — no table, no job, no realtime channel.
 
+## Recitation
+
+The bar's «استماع» plays the selected ayah and carries on from it. All of it
+follows the voice: each surah is played as **one continuous file**, seeked to the
+ayah the member asked for, and the highlight is read from that same document's
+word timings — so the mark and the voice cannot drift apart, and ayah after ayah
+flows with no gap.
+
+- **Twelve reciters**, bundled as a list (`data/recitation_reciters.dart`), never
+  fetched: العفاسي · السديس · عبد الباسط (مرتل، مجوّد) · الشاطري · الرفاعي ·
+  الحصري (مرتل، المعلّم) · المنشاوي (مرتل، مجوّد) · الشريم · القاسم.
+- **Word timings, with an honest fallback.** Eleven carry word-by-word windows;
+  عبد المحسن القاسم carries verse windows only, so his recitation marks the
+  **whole ayah**. A word is never invented from an average pace.
+- **Nothing is rehosted.** The audio streams from the recitation service; the app
+  caches only the small timings document (`data/recitation_store.dart`: memory
+  and disk), so a surah listened to once plays and highlights with **no
+  connection at all**. A cached document is a cache *hit*, not a stale guess: it
+  is the same recording.
+- **The player** (`presentation/recitation_bar.dart`) keeps a strip of its own —
+  never covered, never covering the page — and sits **outside** the auto-hiding
+  chrome: a recitation is a state, not a menu. It names the reciter and the ayah,
+  holds play/pause, one ayah forward or back, a hairline of the ayah's progress,
+  and one tap opens the reciter sheet (`presentation/reciter_sheet.dart`), which
+  says beside each name whether it reads word by word or ayah by ayah. It stacks
+  above the mazayada bar when a session is open.
+- **The page follows the voice.** `RecitationController.cursor` is a
+  `ValueNotifier<RecitationCursor?>` — the ayah and the word — and the page's wash
+  listens to it **alone**, so five word changes a second never rebuild a page.
+  The reader watches the *ayah* only (`select((state) => state.location)`) and
+  turns the page when the recitation crosses it.
+- **An ayah split across two pages** still highlights the right word: the page
+  counts from the **ayah's** first word, not the page's (`QcfPageView` resolves
+  the offset from the pack).
+- **Background playback** with a media notification and lock-screen controls
+  (`just_audio_background`). The generated manifest gains the media service, the
+  media-button receiver and `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, and
+  `MainActivity` extends `AudioServiceActivity` (its display-fix reader
+  untouched). `main.dart` arms the background layer **best-effort**: a device
+  where the service cannot start still plays the Quran in the app.
+- One typed failure (`RecitationUnavailable`) becomes one clean sentence
+  («تعذّر تشغيل التلاوة الآن.») with «إعادة المحاولة» — never a host, a code or a
+  tier. Attribution lives in About → «المصادر والتراخيص».
+
 ## Search
 
 The Mushaf tab's **بحث** keeps finding surah names and page numbers (an integer
@@ -328,25 +372,33 @@ lib/features/mushaf/
   data/qcf_text_index.dart         the whole Quran's plain text, for search
   data/tafsir_source.dart          the tafsir registry (books, publishers, editions)
   data/tafsir_store.dart           the bundled books, read a surah at a time
+  data/recitation_reciters.dart    the twelve reciters, and which read word by word
+  data/recitation_timings.dart     one surah's audio, its ayahs and their words
+  data/recitation_store.dart       the timings document, fetched once and kept
   data/mushaf_metadata.dart        the 114 surahs + 30 ajza' (numbers only)
   data/mushaf_run_store.dart       the wird run's own local note
   data/reading_direction.dart      the three options and their pager mapping
   application/mushaf_providers.dart  the reading direction
   application/qcf_providers.dart   the runtime, the ayah search, the warm-up
   application/tafsir_providers.dart  the store and the registry
+  application/recitation_controller.dart  the player, and the word cursor
   application/wird_reading.dart    the sequential-reading rule
   presentation/mushaf_reader_screen.dart  the one reader
-  presentation/qcf_page_view.dart         the page, its loading state, selection
+  presentation/qcf_page_view.dart         the page, its frame, selection, wash
+  presentation/surah_header_band.dart     the approved band, and the name in it
   presentation/ayah_selection.dart        the selection model, palette and bar
   presentation/tafsir_sheet.dart          the selection's tafsir, and the picker
+  presentation/recitation_bar.dart        the player's own bar
+  presentation/reciter_sheet.dart         the reciter picker
   presentation/share_ayah_card.dart       the ayah card, painted
   presentation/mushaf_share_image.dart    the page export (boundary → PNG)
   presentation/open_mushaf_reader.dart    the one entry point
   presentation/mushaf_tab_screen.dart     the tab (سور / أجزاء / صفحات / بحث)
-  presentation/mushaf_names.dart    the 114 names, from l10n
+  presentation/mushaf_names.dart    the 114 names, from l10n, and the digits
   presentation/mushaf_sheets.dart   bookmarks + go-to-page
 assets/qcf/                        the bundled pack (604 page files + manifest)
 assets/tafsir/                     the bundled books (2 × 114 files + manifest)
+assets/images/surah_header_*.png   the owner's approved band (light / dark)
 tool/build_qcf_pack.mjs            regenerates and validates the pack
 tool/build_tafsir_pack.mjs         fetches and validates the tafsir corpus
 ```

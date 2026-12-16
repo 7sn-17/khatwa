@@ -414,11 +414,24 @@ Strict downward dependency: **ui → logic → data**. Do not skip layers.
   and every entry point — اقرأ الآن, the Mushaf tab, a bid, a deep link — goes
   through `openMushafReader`, the single way in. Never add a second reader, a
   WebView, or an image viewer, and **never draw app text on a page** (the surah
-  band and the basmala come from the page's own data/font). A glyph is meaningful
-  only in the font of its own page (`QCF_P002`), so a page is never drawn in
-  another page's font, and `QcfFontLoader` loads a family only for a page that is
-  actually rendered — the page on screen and its neighbours, never a list, a grid
-  or a thumbnail.
+  band is the owner's approved artwork, and the basmala is the page's own). A
+  glyph is meaningful only in the font of its own page (`QCF_P002`), so a page is
+  never drawn in another page's font, and `QcfFontLoader` loads a family only for
+  a page that is actually rendered — the page on screen and its neighbours, never
+  a list, a grid or a thumbnail.
+  **The surah band is the approved image, not a drawing.**
+  `assets/images/surah_header_light.png` and `surah_header_dark.png` (819 × 92,
+  the owner's own artwork) are used **verbatim**, light in light mode and the
+  deep-green one at night, with the surah's name placed inside their empty
+  cartouche (`presentation/surah_header_band.dart`; the cartouche sits at
+  0.170–0.830 of the width). Never redraw it, never restyle it, never substitute
+  a second band, and never stretch it off its aspect.
+  **A page wears a frame** (`_PageFrame` in `qcf_page_view.dart`): margin,
+  hairline, strip at the top with «سورة …» on the right and «الجزء …» on the
+  left, strip at the bottom with the page's own number in the Arabic-Indic digits
+  of print, and the script between them. One script size for the whole mushaf, so
+  the two eight-line openings are a **centred block**, never eight lines stretched
+  over the height with voids between them.
   **The position is one, and it belongs to the account**: the page the member was
   *last shown* — wird, mazayada, a surah jump, plain navigation, backward turns
   included — is saved the moment it changes (never on an open, never on a daily
@@ -439,14 +452,38 @@ Strict downward dependency: **ui → logic → data**. Do not skip layers.
   `PictureRecorder` rather than capturing a widget.
 - **The mushaf's text is selectable, because it is text.** A page is glyph codes,
   so selection is **whole ayahs** and the readable text is always the pack's plain
-  `text` field — never the glyph string. A single tap toggles the chrome and never
-  selects; a double tap at fit scale selects the ayah under the finger and while
-  zoomed it stays the reader's own fit toggle; the handles snap to ayah
-  boundaries. The bar is cream with an emerald accent in light mode and deep green
+  `text` field — never the glyph string. **A tap on an ayah selects it** (owner,
+  2026-12-16 — a double tap is not needed and a single tap must never only toggle
+  the chrome); a tap on the page's margins clears the selection, else toggles the
+  chrome; a double tap is the fit ↔ zoomed toggle; the handles snap to ayah
+  boundaries. The tap is detected in the page, not through Flutter's
+  `onDoubleTap`, because registering that delays every single tap by its timeout.
+  The words are measured against the page's own `Stack`, which **must carry
+  `_stackKey`** — without it every rectangle is empty and nothing can be selected
+  at all (the bug the owner found on device; `qcf_page_selection_test.dart` holds
+  it down). The bar is cream with an emerald accent in light mode and deep green
   in dark — **never an emerald ground in light** (owner, 2026-12-16) — and holds
   no diamond/square/line motif. An ayah bookmark draws a slim emerald ribbon in
   the page's margin, never over a word. Copy, the ayah card and the search hit
   all read the same plain text.
+- **Recitation follows the voice, not an estimate.** The bar's «استماع» plays the
+  selected ayah from the **surah's one continuous file** and reads the highlight
+  from the same document's **word timings**; a reciter whose source carries only
+  verse timings marks the **whole ayah** — a word is never invented. Twelve
+  reciters are a **bundled list** (`data/recitation_reciters.dart`), the audio is
+  streamed from the source and **never rehosted**, and only the small timings
+  document is cached (`data/recitation_store.dart`), so a surah listened to once
+  plays offline. The player's bar keeps a strip of its own outside the auto-hiding
+  chrome; the page's wash listens to `RecitationController.cursor` **alone** (a
+  `ValueNotifier`, five word changes a second) while the reader watches only the
+  *ayah*, so a moving highlight never rebuilds a page. An ayah split across two
+  printed pages counts from the **ayah's** first word, not the page's. Background
+  playback is `just_audio` + `just_audio_background` — the generated manifest
+  carries the media service, the media-button receiver and
+  `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `MainActivity` extends
+  `AudioServiceActivity`, and `main.dart` arms it **best-effort** so a device
+  where the service cannot start still plays. Never add a second player, never
+  fetch the audio through our server, and never cache the audio itself.
 - **Reading is sequential, and a jump is not reading.** A page counts only when
   it is the one after the page already read; the wird is complete when that run
   covers every page, and the card is due only when the member then turns past

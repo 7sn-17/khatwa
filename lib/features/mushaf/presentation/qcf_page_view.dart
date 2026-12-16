@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khatwa/features/mushaf/application/qcf_providers.dart';
+import 'package:khatwa/features/mushaf/application/recitation_controller.dart';
 import 'package:khatwa/features/mushaf/data/mushaf_metadata.dart';
 import 'package:khatwa/features/mushaf/data/qcf_downloader.dart';
 import 'package:khatwa/features/mushaf/data/qcf_font_loader.dart';
@@ -96,7 +97,7 @@ class QcfPageView extends ConsumerStatefulWidget {
   /// selection raises is never tucked under the top bar.
   final VoidCallback onSelect;
 
-  /// The member asked to hear [locations], starting at the first.
+  /// The member asked to hear the given locations, starting at the first.
   final ValueChanged<List<String>> onListen;
 
   /// What is being recited right now, if anything.
@@ -357,7 +358,7 @@ class QcfPageBody extends StatefulWidget {
   /// An ayah has just been selected by a tap.
   final VoidCallback onSelect;
 
-  /// The member asked to hear [locations], starting at the first.
+  /// The member asked to hear the given locations, starting at the first.
   final ValueChanged<List<String>> onListen;
 
   /// What is being recited right now, if anything.
@@ -1207,17 +1208,23 @@ class _PageFrame {
   }) {
     final w = constraints.maxWidth;
     final h = constraints.maxHeight;
-    final outerHorizontal = math.max(6, math.min(18, w * 0.035));
-    final outerVertical = math.max(4, math.min(14, h * 0.012));
-    final innerHorizontal = math.max(4, math.min(14, w * 0.018));
-    final innerVertical = math.max(3, math.min(10, h * 0.008));
+    final outerHorizontal = math.max<double>(
+      6,
+      math.min<double>(18, w * 0.035),
+    );
+    final outerVertical = math.max<double>(4, math.min<double>(14, h * 0.012));
+    final innerHorizontal = math.max<double>(
+      4,
+      math.min<double>(14, w * 0.018),
+    );
+    final innerVertical = math.max<double>(3, math.min<double>(10, h * 0.008));
     final contentW = w - 2 * outerHorizontal - 2 * innerHorizontal;
     final contentH = h - 2 * outerVertical - 2 * innerVertical;
-    final byWidth = math.max(1, contentW) / 17;
-    final strip = math.max(16, math.min(38, byWidth * 1.5));
-    final textH = math.max(1, contentH - 2 * strip);
+    final byWidth = math.max<double>(1, contentW) / 17;
+    final strip = math.max<double>(16, math.min<double>(38, byWidth * 1.5));
+    final textH = math.max<double>(1, contentH - 2 * strip);
     final byHeight = textH / (lineCount * 1.85);
-    final size = math.max(1, math.min(byWidth, byHeight));
+    final size = math.max<double>(1, math.min<double>(byWidth, byHeight));
     final gold = dark ? const Color(0xFFC08A2E) : const Color(0xFF8A6A2F);
     return _PageFrame(
       outerHorizontal: outerHorizontal,

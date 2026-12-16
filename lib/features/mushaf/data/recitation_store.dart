@@ -31,12 +31,14 @@ class RecitationUnavailable implements Exception {
 /// request.
 class RecitationStore {
   /// Creates a store over [client] (which tests can replace).
-  RecitationStore({
-    http.Client? client,
-    Directory? cacheDir,
-    this.memorySize = 4,
-  }) : _client = client ?? http.Client(),
-       _cacheDir = cacheDir;
+  RecitationStore({http.Client? client, this.cacheDir, this.memorySize = 4})
+    : _client = client ?? http.Client();
+
+  /// Where the documents are kept between launches.
+  ///
+  /// Null until the app's support directory is asked for; a test passes
+  /// its own.
+  final Directory? cacheDir;
 
   /// How many surahs are kept parsed in memory.
   final int memorySize;
@@ -45,7 +47,7 @@ class RecitationStore {
   static const Duration requestTimeout = Duration(seconds: 20);
 
   final http.Client _client;
-  Directory? _cacheDir;
+  Directory? _resolvedCacheDir;
   final LinkedHashMap<String, RecitationTimings> _memory =
       LinkedHashMap<String, RecitationTimings>();
   final Map<String, Future<RecitationTimings>> _loading =
@@ -138,13 +140,13 @@ class RecitationStore {
   }
 
   Future<Directory?> _directory() async {
-    final cached = _cacheDir;
+    final cached = cacheDir ?? _resolvedCacheDir;
     if (cached != null) return cached;
     try {
       final support = await getApplicationSupportDirectory();
       final directory = Directory('${support.path}/recitation');
       if (!directory.existsSync()) directory.createSync(recursive: true);
-      return _cacheDir = directory;
+      return _resolvedCacheDir = directory;
     } on Object {
       return null;
     }

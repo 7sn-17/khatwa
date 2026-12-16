@@ -178,12 +178,9 @@ class RecitationController extends _$RecitationController {
     return const RecitationState();
   }
 
-  /// The reciter the player is on.
-  Reciter get reciter => _reciter;
-
   /// Hands the player the surah names the reader already holds, so the media
   /// notification reads «سورة البقرة» and not a number.
-  void useSurahNames(String Function(int surah) names) => _nameOf = names;
+  set surahNames(String Function(int surah) names) => _nameOf = names;
 
   /// Opens [location] and starts reciting it.
   Future<void> start({required String location, Reciter? reciter}) async {

@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 ///
 /// The list is **bundled**, not fetched: it is twelve names, and a recitation
 /// must be reachable even when the catalog end is not. Each one is played from
-/// the recitation service's own per-surah audio (see [RecitationSource]); the
+/// the recitation service's own per-surah audio (see `RecitationSource`); the
 /// app rehosts nothing.
 ///
 /// [wordTimings] is measured, not assumed: with it the player highlights the

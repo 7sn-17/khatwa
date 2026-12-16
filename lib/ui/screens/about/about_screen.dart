@@ -344,6 +344,13 @@ class AboutScreen extends ConsumerWidget {
                         isDark: isDark,
                       ),
                     ],
+                    Divider(height: 1, color: line),
+                    _SourceRow(
+                      icon: Lu.volume2,
+                      title: l10n.aboutSourceRecitationTitle,
+                      detail: l10n.aboutSourceRecitationDetail,
+                      isDark: isDark,
+                    ),
                   ],
                 ),
               ),

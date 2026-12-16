@@ -59,7 +59,7 @@ class SurahHeaderBand extends StatelessWidget {
               return Stack(
                 fit: StackFit.expand,
                 children: <Widget>[
-                  Image.asset(assetFor(dark: dark), fit: BoxFit.fill),
+                  Image.asset(assetFor(dark: dark), fit: BoxFit.cover),
                   Align(
                     alignment: Alignment.center,
                     child: FractionallySizedBox(

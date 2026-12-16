@@ -245,12 +245,8 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
     // The player names what it plays in the media notification, and the names
     // are the app's own strings: hand it the same list the reader uses.
     final names = mushafSurahNames(AppLocalizations.of(context));
-    ref
-        .read(recitationControllerProvider.notifier)
-        .useSurahNames(
-          (surah) =>
-              surah >= 1 && surah <= names.length ? names[surah - 1] : '',
-        );
+    ref.read(recitationControllerProvider.notifier).surahNames = (surah) =>
+        surah >= 1 && surah <= names.length ? names[surah - 1] : '';
   }
 
   /// Starts the recitation at [location], keeping the member's place after it.
@@ -889,8 +885,9 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
                     onToggleZoom: _toggleZoom,
                     onSelect: _onSelect,
                     onListen: (locations) {
-                      if (locations.isNotEmpty)
+                      if (locations.isNotEmpty) {
                         _startRecitation(locations.first);
+                      }
                     },
                     cursor: ref
                         .read(recitationControllerProvider.notifier)

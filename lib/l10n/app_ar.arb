@@ -1127,6 +1127,8 @@
   "aboutSourceScriptDetail": "خطوط مجمع الملك فهد لطباعة المصحف الشريف (KFGQPC) — رواية حفص عن عاصم، إصدار 1421هـ.",
   "aboutSourceLayoutTitle": "تخطيط الصفحات",
   "aboutSourceLayoutDetail": "604 صفحات، 15 سطراً لكل صفحة، و8 لصفحتي الافتتاح.",
+  "aboutSourceRecitationTitle": "التلاوة",
+  "aboutSourceRecitationDetail": "تسجيلات صوتية من Quran.com (مؤسسة القرآن الكريم)، تُبثّ من مصدرها ولا تُستضاف عندنا.",
   "aboutDesc": "وردك القرآني اليومي، تقرأه مع رفقتك\nوتحافظ به على ثباتك يوماً بعد يوم.",
   "aboutFeatureDailyTitle": "ورد يومي",
   "aboutFeatureDailyDetail": "صفحاتك كل يوم بحسب ما اخترته مجموعتك.",
