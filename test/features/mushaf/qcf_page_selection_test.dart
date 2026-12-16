@@ -151,24 +151,39 @@ void main() {
     // many ayahs — so the end has to snap on to another one.
     final body = tester.getRect(find.byType(QcfPageBody));
     final gesture = await tester.startGesture(endBefore);
-    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 20));
+    // A finger moves in steps, not one jump.
+    await gesture.moveTo(Offset.lerp(endBefore, body.center, 0.5)!);
+    await tester.pump(const Duration(milliseconds: 20));
     await gesture.moveTo(body.center);
-    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 20));
     await gesture.up();
     await tester.pumpAndSettle();
 
+    String bar() => tester
+        .widgetList<Text>(find.byType(Text))
+        .map((text) => text.data ?? '')
+        .where((line) => line.isNotEmpty)
+        .join(' | ');
+
+    // The dragged end followed the finger, and the selection is now a range of
+    // whole ayahs (the bar reads «البقرة ٦–١٦» rather than one ayah).
+    expect(
+      find.textContaining('–'),
+      findsOneWidget,
+      reason: 'the bar says: ${bar()}',
+    );
     // The end that was not dragged has not moved: it is the gesture's anchor.
     expect(
       tester.getCenter(find.byType(AyahSelectionHandle).first),
       startBefore,
+      reason: 'the bar says: ${bar()}',
     );
-    // The dragged end followed the finger, and the selection is now a range of
-    // whole ayahs (the bar reads «البقرة ١٧–١٩» rather than one ayah).
     expect(
       tester.getCenter(find.byType(AyahSelectionHandle).last),
       isNot(endBefore),
+      reason: 'the bar says: ${bar()}',
     );
-    expect(find.textContaining('–'), findsOneWidget);
   });
 
   testWidgets('tapping the ayah already selected keeps it', (tester) async {
