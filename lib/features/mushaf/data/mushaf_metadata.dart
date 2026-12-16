@@ -220,17 +220,28 @@ List<int> mushafSurahsOnPage(int page) {
   final result = <int>[];
   for (var i = 0; i < kMushafSurahs.length; i++) {
     final start = kMushafSurahs[i].startPage;
-    final end = i + 1 < kMushafSurahs.length
-        ? kMushafSurahs[i + 1].startPage
-        : kMushafPageCount + 1;
-    // A surah runs to the page before the next one starts — except when two
-    // surahs start on the same page (the mushaf's last page carries three), in
-    // which case that page belongs to both.
-    if (target >= start && (target < end || end == start)) {
+    if (target < start) continue;
+    // A surah whose first page this is belongs here — several short surahs can
+    // start on one page (the last page carries three).
+    if (target == start) {
       result.add(kMushafSurahs[i].number);
+      continue;
     }
+    // Otherwise it belongs here only while no later surah has begun, and the
+    // boundary is the next page a surah *starts* on — not the next row in the
+    // table, which may be another surah sharing this one's start page.
+    if (target < _nextStartAfter(i)) result.add(kMushafSurahs[i].number);
   }
   return result;
+}
+
+/// The first page after [index] that a surah starts on, or one past the mushaf.
+int _nextStartAfter(int index) {
+  final start = kMushafSurahs[index].startPage;
+  for (var i = index + 1; i < kMushafSurahs.length; i++) {
+    if (kMushafSurahs[i].startPage > start) return kMushafSurahs[i].startPage;
+  }
+  return kMushafPageCount + 1;
 }
 
 /// The juz [page] falls in (1..30).
