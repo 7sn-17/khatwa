@@ -549,3 +549,33 @@ Everything in §13 landed except **tafsir**, and one engineering call changed:
 - **Deferred on purpose:** repeat-with-counts and a speed control (neither was
   asked for in this round), and the per-ayah **download** of audio for offline
   listening (the timings are cached; the audio still streams).
+
+## 16. Round 2 on device: what the owner's second pass asked for (2026-12-16c)
+
+Ten fixes, and the shape they settled into:
+
+- **The frame is gone; the page fills the screen.** The margins and the hairline
+  read as a shrunken page, so the script now runs edge to edge with only two thin
+  strips: the surah on the right and the juz on the left above it, the page's
+  number below it. One script size, computed against a full page's fifteen lines,
+  keeps the two eight-line openings a centred block instead of eight lines
+  stretched over the height.
+- **The surah's name is print.** Amiri (OFL) is bundled for it — in the strip and
+  inside the approved band's cartouche. A Quranic naskh, not the interface face.
+- **Selection drags are anchored and smooth.** The far end is taken once, at the
+  start of the gesture, and never re-derived; the picker weighs the line before
+  the word; and the selection is its own listenable, so a drag redraws a wash and
+  two handles rather than the eighty text runs a page is made of.
+- **The ayah card is the image.** No inner rule, no letterbox, everything centred.
+- **The reciter list is the source's, verified per reciter** — thirty-seven, of
+  which fifteen carry a window for every word. المنشاوي's *mujawwad* entry is
+  dropped: its audio 404s at the source itself.
+- **The tafsir sheet is a reading surface**, with the ayah in the Quranic face on
+  its own ground, and the corpus's rights line moved to About for good.
+- **The player is a floating card** the member places anywhere, with the reciter
+  on a named button.
+- **«تحميل القراء»**: a reciter's audio, downloadable whole, one at a time, with
+  sizes from the source's own catalog, per-surah progress, pause/cancel and a
+  delete that asks first — and playback that prefers the phone.
+- **The Quran download answers its press**, in the row and in the shade: working
+  «إيقاف مؤقت»/«متابعة» and «إلغاء» wired back to the sweep's own queue.

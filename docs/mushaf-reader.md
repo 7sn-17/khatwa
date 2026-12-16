@@ -53,19 +53,22 @@ acts, so the member lands with the ayah selected.
   so a page is never drawn in another's.
 - Each line is a `FittedBox` of right-to-left `Text` runs, one per word, scaled to
   the line box — the printed layout, not a re-typed approximation.
-- The page wears a **frame** (`_PageFrame`), because edge to edge read as
-  cramped: an outer margin, one hairline rule, an inner margin, a strip at the
-  top carrying «سورة …» on the right and «الجزء …» on the left, a strip at the
-  bottom carrying the page's own number, and the script between them. The two
-  strips are equal, so the text area is centred on the page. Numbers that belong
-  to the page itself (its number, the juz) are written in the Arabic-Indic digits
-  of print (`arabicDigits`); every interface number in the app keeps its own
-  form.
-- **One script size for the whole mushaf.** The size is computed from both the
-  frame's width and its height, and the lines are laid out at that size instead
-  of being stretched to fill the height. A full page fills its frame; the two
-  eight-line openings become a **centred block** rather than eight lines with
-  voids between them (owner's report, 2026-12-16).
+- The script **fills the screen** (`_PageFrame`): no margin, no hairline, no
+  frame (owner, 2026-12-16c). The only things outside it are a thin strip at the
+  top carrying «سورة …» on the right and «الجزء …» on the left, and one at the
+  bottom carrying the page's own number. The strips never scale with the system
+  font — they are page furniture, and they must never spill over the script.
+  Numbers that belong to the page itself (its number, the juz) are written in the
+  Arabic-Indic digits of print (`arabicDigits`); every interface number in the
+  app keeps its own form.
+- **The surah's name is print, not interface copy**: it is set in the Quranic
+  naskh the app bundles (Amiri, OFL, `assets/fonts/amiri/`), in the strip and
+  inside the band's cartouche.
+- **One script size for the whole mushaf**, computed against a **full page's**
+  fifteen lines whatever the page's own count. A full page fills the height
+  between the strips; the two eight-line openings keep that size and become a
+  **centred block** rather than eight lines stretched over the page with voids
+  between them (owner's report, 2026-12-16).
 - A **surah band** is the owner's approved artwork, used **verbatim**
   (`presentation/surah_header_band.dart`: the light band in light mode, the
   deep-green and gold one at night), with the surah's name inside its own empty
@@ -124,6 +127,15 @@ Chrome is a temporary overlay, one decision per control.
 - Two **handles** extend and shrink the selection **ayah by ayah** and snap to
   ayah boundaries; they grow while being dragged, and a handle dragged past the
   page edge keeps extending instead of letting go.
+- **A drag is anchored** (owner's report, 2026-12-16c). The end that is not being
+  dragged is taken **once**, when the gesture begins, and is never re-derived
+  from the selection as it changes — that is what used to let both ends move at
+  once. Crossing the anchor flips the range without moving it. The picker weighs
+  the **line** before the word, so a finger dragged down the page lands on the
+  ayah under it rather than on whatever is nearest in a straight line.
+- **The selection is its own listenable** (`_selectionNotifier`): a drag redraws
+  a wash and two handles, never the eighty text runs the page is made of, which
+  is what makes the gesture smooth.
 - The selection is an `AyahSelection` — whole ayah locations, never characters.
   A page is glyph codes, so the readable text is the pack's plain `text` field
   and never what is painted. `presentation/ayah_selection.dart` holds the model,
@@ -166,9 +178,13 @@ row jumps to it and selects it, and each ayah row has its own delete.
   sentence when it is not.
 - **An ayah**: `presentation/share_ayah_card.dart` renders a card — the selected
   ayahs in their own page font (verse-end medallions included), their reference,
-  and «خطوة» + «خطوة صغيرة.. تبني عادة عظيمة» with the app's mark. It is painted
+  one gold hairline, and «خطوة» + the tagline with the app's mark. It is painted
   with a `PictureRecorder`, not captured from a widget, so the export cannot
   depend on what happens to be on screen and its geometry can be tested.
+  **The card is the image** (owner, 2026-12-16c): the paper runs edge to edge
+  with no inner rule and no letterboxing, and the whole composition is centred —
+  so a short ayah keeps a card of its own proportions instead of being pushed to
+  the top of a void.
 
 ## Tafsir
 
@@ -199,17 +215,25 @@ connection at all — like the printed page itself.
 - **Keyed by location, never by page.** `TafsirStore.ayah(source, surah, ayah)`
   is a lookup on `surah:ayah`, so an ayah the printed mushaf splits across two
   pages still reads as one, complete explanation.
-- **The sheet** (`presentation/tafsir_sheet.dart`): one ayah or a range read
-  alike — each ayah gets its reference, the ayah itself, a plain divider and its
-  explanation, in order. Switching between الميسر and المختصر re-reads the
+- **The sheet** (`presentation/tafsir_sheet.dart`) is a **reading surface**
+  (owner, 2026-12-16c): a head with a gold medallion, the title and the
+  selection's own reference; then, per ayah, a small emerald reference pill, the
+  ayah quoted on a soft ground of its own, and the explanation justified under
+  it in an unhurried line height — with a footnote set off by a quiet margin rule
+  when the book published one. Switching between الميسر and المختصر re-reads the
   explanations **without touching the selection**, which belongs to the page
-  behind the sheet. Copy and share take the whole sheet as text, attribution
-  included. A large system font wraps and the picker's chips grow rather than
-  ellipsise: nothing truncates, nothing overflows.
-- **The ayah inside the sheet** is drawn in its page font when that page's font
-  is already in the engine, and in IBM Plex Sans Arabic (the pack's plain text,
-  always complete) when it is not. A page font is never faked: a glyph in the
-  wrong font is meaningless.
+  behind the sheet. A large system font wraps and the picker's chips grow rather
+  than ellipsise: nothing truncates, nothing overflows.
+- **The ayah inside the sheet is the Quranic face** (Amiri) in the pack's own
+  fully vocalised text — the same words, never re-typed by us — because a sheet
+  is a reading surface, not the printed page: a glyph is meaningful only in its
+  own page font, and a page font that happens not to be loaded must never leave
+  the ayah unreadable. (The page itself still draws its own glyph stream.)
+- **The publisher, the edition and the corpus's terms are not in the sheet.**
+  They live in About → «المصادر والتراخيص» and nowhere else (owner, 2026-12-16c):
+  a member reading an explanation does not need a rights line between them and
+  the text. The **copied and shared** text keeps them, because a passage that
+  leaves the app must carry its source.
 - Nothing here touches the server — no table, no job, no realtime channel.
 
 ## Recitation
@@ -220,24 +244,52 @@ ayah the member asked for, and the highlight is read from that same document's
 word timings — so the mark and the voice cannot drift apart, and ayah after ayah
 flows with no gap.
 
-- **Twelve reciters**, bundled as a list (`data/recitation_reciters.dart`), never
-  fetched: العفاسي · السديس · عبد الباسط (مرتل، مجوّد) · الشاطري · الرفاعي ·
-  الحصري (مرتل، المعلّم) · المنشاوي (مرتل، مجوّد) · الشريم · القاسم.
-- **Word timings, with an honest fallback.** Eleven carry word-by-word windows;
-  عبد المحسن القاسم carries verse windows only, so his recitation marks the
-  **whole ayah**. A word is never invented from an average pace.
+- **Thirty-seven reciters**, bundled as a list
+  (`data/recitation_reciters.dart`), never fetched — and **verified per reciter**
+  against the source itself, chapter by chapter, because the owner asked for «as
+  many as the source properly supports» (2026-12-16c). The picker groups them by
+  what the highlight will do and carries a search field.
+- **Word timings, with an honest fallback.** `kWordReciters` (fifteen) carry a
+  window for **every word** of every surah, so the mark moves with the spoken
+  word: العفاسي · السديس · عبد الباسط (مرتل، مجوّد) · الشاطري · الرفاعي · الحصري
+  (مرتل، المعلّم) · المنشاوي (مرتل، تعليم الأطفال) · الشريم · الدوسري · الطنيجي ·
+  خالد الجليل · هادي توري. `kAyahReciters` (twenty-two) carry the ayah's window
+  only — القاسم · الغامدي · فارس عباد · سهل ياسين · بوخاطر · العجمي · البدير ·
+  عزيز عليلى · مصطفى إسماعيل · الطبلاوي · القطامي · المطرود · نعينع · العلاقمي ·
+  السويسي · البنا · عبد الله علي جابر · المعيقلي · بندر بليلة · الجهني · بصفر ·
+  محمد جبريل — so their recitation marks the **whole ayah**. A word is never
+  invented from an average pace. المنشاوي's *mujawwad* entry is deliberately
+  absent: its audio answers 404 at the source itself, and the app does not offer
+  a reciter a member cannot hear.
+- **A reciter can also be downloaded whole** (owner, 2026-12-16c): Settings →
+  القراءة → «تحميل القراء» (`presentation/downloads_screen.dart`, state in
+  `application/recitation_downloads.dart`, bytes in
+  `data/recitation_audio_store.dart`). One reciter at a time — this is a
+  free-tier app, and three parallel transfers against one source is not a
+  feature — surah by surah in mushaf order, skipping what is already stored (so
+  a cancelled download is cheap to take up again). The sizes come from the
+  source's own catalog (one small request per reciter, cached), never from a
+  guess. Each file is written to `.part` and renamed only when it is whole, and
+  a surah's timings document is fetched with its audio, so a downloaded reciter
+  **highlights with no connection too**. The player prefers the stored file;
+  deleting a reciter asks first and shows what it frees.
 - **Nothing is rehosted.** The audio streams from the recitation service; the app
   caches only the small timings document (`data/recitation_store.dart`: memory
   and disk), so a surah listened to once plays and highlights with **no
   connection at all**. A cached document is a cache *hit*, not a stale guess: it
   is the same recording.
-- **The player** (`presentation/recitation_bar.dart`) keeps a strip of its own —
-  never covered, never covering the page — and sits **outside** the auto-hiding
-  chrome: a recitation is a state, not a menu. It names the reciter and the ayah,
-  holds play/pause, one ayah forward or back, a hairline of the ayah's progress,
-  and one tap opens the reciter sheet (`presentation/reciter_sheet.dart`), which
-  says beside each name whether it reads word by word or ayah by ayah. It stacks
-  above the mazayada bar when a session is open.
+- **The player is a floating card** (`presentation/recitation_card.dart`,
+  owner 2026-12-16c): it **floats over the page and takes no space from it** —
+  the page keeps the whole screen — and the member **drags it anywhere**, its
+  place kept on the device as a fraction of the free space so it survives a
+  restart and a rotation. It names the ayah, holds play/pause and one ayah either
+  way, carries a hairline of the ayah's progress, and changes the reciter through
+  a **named button of its own** — a pill with the microphone, the name and a
+  chevron — because tapping a sheikh's name was a button nobody could guess.
+  The sheet behind it (`presentation/reciter_sheet.dart`) says beside each name
+  whether it reads word by word or ayah by ayah; the list is long enough to have
+  a search field. It sits outside the auto-hiding chrome: a recitation is a
+  state, not a menu.
 - **The page follows the voice.** `RecitationController.cursor` is a
   `ValueNotifier<RecitationCursor?>` — the ayah and the word — and the page's wash
   listens to it **alone**, so five word changes a second never rebuild a page.
@@ -343,6 +395,21 @@ chunk per page.
   with a bar in the shade. It is fail-soft — a refused background start on
   Android 12+ is swallowed and the sweep simply continues in-process — and it
   appears exactly as long as the sweep runs.
+- **The member can answer it from the shade** (owner, 2026-12-16c): the
+  notification carries «إيقاف مؤقت»/«متابعة» and «إلغاء», and those taps travel
+  back through the same `khatwa/download_service` channel to the queue
+  (`QcfDownloader.pause`/`start`/`cancel`). A **held** sweep keeps its
+  notification — it is a state, not an end, and the text says «التنزيل متوقف
+  مؤقتاً» — while a **cancelled** one takes it down and leaves what landed. `pause`
+  is deliberately not `running = false`: the shade has to know the difference.
+  The page on screen is unaffected either way, because it goes through
+  `fetchNow` outside the sweep.
+- **The Settings row answers the press too.** It starts the sweep and says so at
+  once — a toast, a spinner in the row, a bar that moves — and while it runs it
+  offers the same pause/resume the shade does, so a member looking at the app
+  never has to reach for the shade to stop it. Tapping it once the mushaf is
+  complete says so instead of doing nothing (owner's report: "no response to the
+  press, only a notification").
 - There is **no** Wi-Fi rule, no prompt, no banner and no percentage anywhere
   except the one Settings row and the notification. The one connection notice in
   the app appears when it is true and blocking: an **uncached** page opened with
@@ -385,13 +452,18 @@ lib/features/mushaf/
   application/qcf_providers.dart   the runtime, the ayah search, the warm-up
   application/tafsir_providers.dart  the store and the registry
   application/recitation_controller.dart  the player, and the word cursor
+  application/recitation_downloads.dart   the one download at a time, and its state
+  data/recitation_audio_store.dart        a reciter's audio on the phone
   application/wird_reading.dart    the sequential-reading rule
   presentation/mushaf_reader_screen.dart  the one reader
   presentation/qcf_page_view.dart         the page, its frame, selection, wash
   presentation/surah_header_band.dart     the approved band, and the name in it
   presentation/ayah_selection.dart        the selection model, palette and bar
   presentation/tafsir_sheet.dart          the selection's tafsir, and the picker
-  presentation/recitation_bar.dart        the player's own bar
+  presentation/recitation_card.dart       the player: a card the member places
+  presentation/downloads_screen.dart      Settings → تحميل القراء
+  data/recitation_reciters.dart           the verified reciter list
+  data/recitation_timings.dart            the source, its documents and the catalog
   presentation/reciter_sheet.dart         the reciter picker
   presentation/share_ayah_card.dart       the ayah card, painted
   presentation/mushaf_share_image.dart    the page export (boundary → PNG)

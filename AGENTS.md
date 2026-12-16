@@ -426,14 +426,20 @@ Strict downward dependency: **ui → logic → data**. Do not skip layers.
   cartouche (`presentation/surah_header_band.dart`; the cartouche sits at
   0.170–0.830 of the width). Never redraw it, never restyle it, never substitute
   a second band, and never stretch it off its aspect.
-  **A page wears a frame** (`_PageFrame` in `qcf_page_view.dart`): margin,
-  hairline, strip at the top with «سورة …» on the right and «الجزء …» on the
-  left, strip at the bottom with the page's own number in the Arabic-Indic digits
-  of print, and the script between them. One script size for the whole mushaf, so
-  the two eight-line openings are a **centred block**, never eight lines stretched
-  over the height with voids between them. The **basmala** is
-  `assets/images/basmala.png` — the print's own mark from the fonts' repository,
-  grey-and-alpha, tinted by the page's ink — never re-typed app text.
+  **A page wears only two strips** (`_PageFrame` in `qcf_page_view.dart`): the
+  script **fills the screen** — no margin, no rule, no frame (owner,
+  2026-12-16c: «remove the page frame borders and margins entirely») — with a
+  thin strip at the top carrying «سورة …» on the right and «الجزء …» on the left
+  and one at the bottom carrying the page's own number in the Arabic-Indic digits
+  of print. The surah's name is **print**, set in the Quranic naskh the app
+  bundles (Amiri, OFL, `assets/fonts/amiri/`), and the strips never scale with
+  the system font, so a large text scale cannot spill them over the script. One
+  script size for the whole mushaf — computed against a **full page's** fifteen
+  lines — so the two eight-line openings keep it and sit as a **centred block**,
+  never eight lines stretched over the height with voids between them. The
+  **basmala** is `assets/images/basmala.png` — the print's own mark from the
+  fonts' repository, grey-and-alpha, tinted by the page's ink — never re-typed
+  app text.
   **The position is one, and it belongs to the account**: the page the member was
   *last shown* — wird, mazayada, a surah jump, plain navigation, backward turns
   included — is saved the moment it changes (never on an open, never on a daily
@@ -463,7 +469,14 @@ Strict downward dependency: **ui → logic → data**. Do not skip layers.
   The words are measured against the page's own `Stack`, which **must carry
   `_stackKey`** — without it every rectangle is empty and nothing can be selected
   at all (the bug the owner found on device; `qcf_page_selection_test.dart` holds
-  it down). The bar is cream with an emerald accent in light mode and deep green
+  it down). **A handle drag is anchored** (owner, 2026-12-16c): the end that is
+  not being dragged is taken **once**, when the gesture begins, and both ends are
+  never re-derived from the selection being changed — and the selection lives in
+  its own listenable (`_selectionNotifier`), so a drag redraws a wash and two
+  handles instead of the eighty text runs a page is made of. The picker decides
+  by the **line** before the word, so a finger dragged down the page moves the
+  end to the ayah under it. The bar is cream with an emerald accent in light mode
+  and deep green
   in dark — **never an emerald ground in light** (owner, 2026-12-16) — and holds
   no diamond/square/line motif. An ayah bookmark draws a slim emerald ribbon in
   the page's margin, never over a word. Copy, the ayah card and the search hit
@@ -471,21 +484,41 @@ Strict downward dependency: **ui → logic → data**. Do not skip layers.
 - **Recitation follows the voice, not an estimate.** The bar's «استماع» plays the
   selected ayah from the **surah's one continuous file** and reads the highlight
   from the same document's **word timings**; a reciter whose source carries only
-  verse timings marks the **whole ayah** — a word is never invented. Twelve
-  reciters are a **bundled list** (`data/recitation_reciters.dart`), the audio is
+  verse timings marks the **whole ayah** — a word is never invented. The reciters
+  are a **bundled list** (`data/recitation_reciters.dart`), verified per reciter
+  against the source itself and split by what the highlight will do —
+  `kWordReciters` (a window for every word) and `kAyahReciters` (the ayah's
+  window) — thirty-seven of them, with a search field in the picker. The audio is
   streamed from the source and **never rehosted**, and only the small timings
   document is cached (`data/recitation_store.dart`), so a surah listened to once
-  plays offline. The player's bar keeps a strip of its own outside the auto-hiding
-  chrome; the page's wash listens to `RecitationController.cursor` **alone** (a
-  `ValueNotifier`, five word changes a second) while the reader watches only the
-  *ayah*, so a moving highlight never rebuilds a page. An ayah split across two
-  printed pages counts from the **ayah's** first word, not the page's. Background
-  playback is `just_audio` + `just_audio_background` — the generated manifest
-  carries the media service, the media-button receiver and
-  `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `MainActivity` extends
-  `AudioServiceActivity`, and `main.dart` arms it **best-effort** so a device
-  where the service cannot start still plays. Never add a second player, never
-  fetch the audio through our server, and never cache the audio itself.
+  plays offline. **A member may also download a reciter whole**
+  (`data/recitation_audio_store.dart` + «تحميل القراء» in Settings → القراءة):
+  one reciter at a time, surah by surah, sizes from the source's own catalog,
+  written `.part` first and renamed when whole, and the player prefers the stored
+  file over the network. The player is a **floating card**
+  (`presentation/recitation_card.dart`): the member drags it anywhere and its
+  place is kept on the device, and the reciter is changed by a **named button of
+  its own** — never by tapping the sheikh's name. The page's wash listens to
+  `RecitationController.cursor` **alone** (a `ValueNotifier`, five word changes a
+  second) while the reader watches only the *ayah*, so a moving highlight never
+  rebuilds a page. An ayah split across two printed pages counts from the
+  **ayah's** first word, not the page's. Background playback is `just_audio` +
+  `just_audio_background` — the generated manifest carries the media service, the
+  media-button receiver and `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `MainActivity`
+  extends `AudioServiceActivity`, and `main.dart` arms it **best-effort** so a
+  device where the service cannot start still plays. Never add a second player,
+  never fetch the audio through our server, and never cache the audio itself
+  except through the member's own download.
+- **The mushaf's own download answers the member.** The row in Settings →
+  القراءة starts the sweep and says so at once (a toast, a spinner, a bar), and
+  the shade's notification carries **working** «إيقاف مؤقت»/«متابعة» and «إلغاء»
+  — the actions travel back through the same `khatwa/download_service` channel to
+  the queue (`QcfDownloader.pause`/`start`/`cancel`), so the notification never
+  pretends to have stopped something it cannot see. A paused sweep keeps its
+  notification (a held state, not an end); a cancelled one takes it down and
+  leaves what landed. A page the reader is looking at is fetched by `fetchNow`,
+  outside the sweep, so holding or cancelling never leaves a member on a page
+  that will not load.
 - **Reading is sequential, and a jump is not reading.** A page counts only when
   it is the one after the page already read; the wird is complete when that run
   covers every page, and the card is due only when the member then turns past
@@ -599,8 +632,11 @@ design sign-off.
   rather than writing a literal in a widget.
 - **Fonts:** IBM Plex Sans Arabic (400/500/600/700) is **bundled** in
   `assets/fonts/ibm_plex_sans_arabic/` — never fetched at runtime (the app is
-  offline-first). Amiri is for surah names / headings only: a mushaf page is
-  drawn entirely in its own page font, and the surah band with Khatwa's own type.
+  offline-first). **Amiri** (400/700, OFL, `assets/fonts/amiri/`) is the Quranic
+  naskh the app sets **print** in: a surah's name on the page and inside the
+  approved band's cartouche, and the ayah quoted in the tafsir sheet — a mushaf
+  page itself is drawn entirely in its own page font, and everything the member
+  taps stays in the app's own face.
 - **The bottom bar's third destination is «مجموعات», not «مجموعاتي».** The two
   used to share one string, so the tab and Today's own groups section read as the
   same thing. The tab now takes `l10n.groupsTitle` and the section keeps
