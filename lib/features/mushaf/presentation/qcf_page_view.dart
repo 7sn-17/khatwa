@@ -9,6 +9,7 @@ import 'package:khatwa/features/mushaf/data/qcf_pack.dart';
 import 'package:khatwa/features/mushaf/presentation/ayah_selection.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_names.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
+import 'package:khatwa/logic/providers/mushaf_reader_provider.dart';
 import 'package:khatwa/ui/widgets/design/lu_icons.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
@@ -20,6 +21,20 @@ const Color _paper = Color(0xFFFBF7EE);
 const Color _paperDark = Color(0xFF0B1513);
 const Color _ink = Color(0xFF14110B);
 const Color _inkDark = Color(0xFFF3EEE2);
+
+/// A request to open a page with one ayah already selected.
+///
+/// It is the **object** that carries the request, not the string: the reader
+/// makes a new one every time it means to seed again (a search hit, then an
+/// ayah bookmark), so the same location asked for twice still reads as a new
+/// request rather than being ignored as "unchanged".
+class QcfSeed {
+  /// Asks for [location] to be selected.
+  const QcfSeed(this.location);
+
+  /// The `surah:ayah` location.
+  final String location;
+}
 
 /// One printed page, drawn from the QCF glyph stream in its own page font.
 ///
@@ -45,7 +60,7 @@ class QcfPageView extends ConsumerStatefulWidget {
     required this.transform,
     required this.onSingleTap,
     required this.onToggleZoom,
-    this.seedLocation,
+    this.seed,
     super.key,
   });
 
@@ -68,7 +83,7 @@ class QcfPageView extends ConsumerStatefulWidget {
   ///
   /// Only the page that actually prints it acts on it, so a caller can hand the
   /// same location to every page.
-  final String? seedLocation;
+  final QcfSeed? seed;
 
   @override
   ConsumerState<QcfPageView> createState() => _QcfPageViewState();
@@ -133,6 +148,7 @@ class _QcfPageViewState extends ConsumerState<QcfPageView> {
   @override
   Widget build(BuildContext context) {
     final runtime = ref.watch(qcfRuntimeProvider).value;
+    final bookmarked = ref.watch(mushafAyahBookmarksProvider).toSet();
     if (runtime == null) return const _QcfPageLoading(slow: false);
     if (_future == null) _begin();
     return FutureBuilder<_PageReady>(
@@ -147,9 +163,27 @@ class _QcfPageViewState extends ConsumerState<QcfPageView> {
           transform: widget.transform,
           onSingleTap: widget.onSingleTap,
           onToggleZoom: widget.onToggleZoom,
-          seedLocation: widget.seedLocation,
+          seed: widget.seed,
+          bookmarkedAyahs: bookmarked,
+          onToggleBookmark: (locations) =>
+              unawaited(_toggleBookmark(locations)),
         );
       },
+    );
+  }
+
+  /// Marks (or clears) every ayah of [locations], and says which it did.
+  Future<void> _toggleBookmark(List<String> locations) async {
+    if (locations.isEmpty) return;
+    final l10n = AppLocalizations.of(context);
+    final before = ref.read(mushafAyahBookmarksProvider);
+    final allSaved = locations.every(before.contains);
+    await ref.read(mushafAyahBookmarksProvider.notifier).toggleAll(locations);
+    if (!mounted) return;
+    KhatwaToast.show(
+      context,
+      title: allSaved ? l10n.ayahBookmarkRemoved : l10n.ayahBookmarked,
+      icon: allSaved ? Lu.bookmark : Lu.bookMarked,
     );
   }
 }
@@ -210,14 +244,22 @@ class _QcfPageBody extends StatefulWidget {
     required this.transform,
     required this.onSingleTap,
     required this.onToggleZoom,
-    this.seedLocation,
+    required this.bookmarkedAyahs,
+    required this.onToggleBookmark,
+    this.seed,
   });
 
   final QcfPage page;
   final TransformationController transform;
   final VoidCallback onSingleTap;
   final VoidCallback onToggleZoom;
-  final String? seedLocation;
+  final QcfSeed? seed;
+
+  /// The ayah locations saved on this device, so their lines carry a ribbon.
+  final Set<String> bookmarkedAyahs;
+
+  /// Marks (or clears) the selected ayahs.
+  final ValueChanged<List<String>> onToggleBookmark;
 
   @override
   State<_QcfPageBody> createState() => _QcfPageBodyState();
@@ -255,13 +297,13 @@ class _QcfPageBodyState extends State<_QcfPageBody> {
   bool _dragging = false;
   bool? _draggingStart;
   Offset? _pendingTap;
-  String? _pendingSeed;
+  QcfSeed? _pendingSeed;
 
   @override
   void initState() {
     super.initState();
     _index();
-    _pendingSeed = widget.seedLocation;
+    _pendingSeed = widget.seed;
   }
 
   @override
@@ -273,12 +315,11 @@ class _QcfPageBodyState extends State<_QcfPageBody> {
       _dragging = false;
       _draggingStart = null;
       _index();
-      _pendingSeed = widget.seedLocation;
+      _pendingSeed = widget.seed;
       return;
     }
-    if (widget.seedLocation != null &&
-        widget.seedLocation != old.seedLocation) {
-      _pendingSeed = widget.seedLocation;
+    if (widget.seed != null && !identical(widget.seed, old.seed)) {
+      _pendingSeed = widget.seed;
     }
   }
 
@@ -348,8 +389,8 @@ class _QcfPageBodyState extends State<_QcfPageBody> {
     final seed = _pendingSeed;
     if (seed == null) return;
     _pendingSeed = null;
-    if (!_ayahs.contains(seed)) return;
-    _selection = AyahSelection.single(seed);
+    if (!_ayahs.contains(seed.location)) return;
+    _selection = AyahSelection.single(seed.location);
     if (!inBuild) setState(() {});
   }
 
@@ -491,6 +532,7 @@ class _QcfPageBodyState extends State<_QcfPageBody> {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final family = 'QCF_P${widget.page.page.toString().padLeft(3, '0')}';
     final lines = widget.page.lines;
+    final palette = SelectionPalette(dark: dark);
     WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
     return ColoredBox(
       color: dark ? _paperDark : _paper,
@@ -533,7 +575,8 @@ class _QcfPageBodyState extends State<_QcfPageBody> {
                           ),
                       ],
                     ),
-                    ..._selectionOverlay(SelectionPalette(dark: dark)),
+                    ..._bookmarkRibbons(palette),
+                    ..._selectionOverlay(palette),
                   ],
                 ),
               ),
@@ -598,6 +641,41 @@ class _QcfPageBodyState extends State<_QcfPageBody> {
 
   Key? _keyFor(int index) =>
       index >= 0 && index < _keys.length ? _keys[index] : null;
+
+  /// A slim emerald ribbon in the margin beside every bookmarked ayah's line.
+  ///
+  /// It sits in the page's own padding, never over a word — a mark that hid the
+  /// text it marks would be worse than no mark at all.
+  List<Widget> _bookmarkRibbons(SelectionPalette palette) {
+    if (widget.bookmarkedAyahs.isEmpty || _rects.isEmpty) {
+      return const <Widget>[];
+    }
+    final seen = <String>{};
+    final ribbons = <Widget>[];
+    for (var i = 0; i < _keys.length; i++) {
+      final ayah = _ayahOf[i];
+      if (!widget.bookmarkedAyahs.contains(ayah) || !seen.add(ayah)) continue;
+      final rect = _rects[i];
+      if (rect.isEmpty) continue;
+      ribbons.add(
+        Positioned(
+          left: 0.5,
+          top: rect.top,
+          width: 3.5,
+          height: rect.height + 4,
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: palette.accent,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+    return ribbons;
+  }
 
   /// The wash under the selected words, the two handles and the bar.
   List<Widget> _selectionOverlay(SelectionPalette palette) {
@@ -701,6 +779,13 @@ class _QcfPageBodyState extends State<_QcfPageBody> {
             label: label,
             reference: reference,
             actions: <AyahSelectionAction>[
+              AyahSelectionAction(
+                icon: selection.locations.every(widget.bookmarkedAyahs.contains)
+                    ? Lu.bookMarked
+                    : Lu.bookmark,
+                label: l10n.ayahBookmark,
+                onTap: () => widget.onToggleBookmark(selection.locations),
+              ),
               AyahSelectionAction(
                 icon: Lu.copy,
                 label: l10n.copy,

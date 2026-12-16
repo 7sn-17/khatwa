@@ -8,6 +8,7 @@ import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/core/time/damascus_time.dart';
 import 'package:khatwa/features/mushaf/application/mushaf_providers.dart';
+import 'package:khatwa/features/mushaf/application/qcf_providers.dart';
 import 'package:khatwa/features/mushaf/application/wird_reading.dart';
 import 'package:khatwa/features/mushaf/data/mushaf_downloader.dart';
 import 'package:khatwa/features/mushaf/data/mushaf_metadata.dart';
@@ -123,6 +124,12 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
   final TransformationController _transform = TransformationController();
   late final PageController _pages;
   late int _page;
+
+  /// An ayah the reader was asked to open already selected (a search hit, an
+  /// ayah bookmark). A fresh object is made for every such request, so asking
+  /// for the same location twice still seeds the page again.
+  QcfSeed? _seed;
+
   Timer? _hideTimer;
   bool _chromeVisible = true;
   bool _zoomed = false;
@@ -173,6 +180,8 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
   @override
   void initState() {
     super.initState();
+    final highlight = widget.highlightLocation;
+    if (highlight != null) _seed = QcfSeed(highlight);
     // The member's own position first — the page on the phone, which is what
     // «اقرأ الآن» means everywhere (wird, mazayada, plain navigation) — and the
     // caller's page only when there is nothing saved yet.
@@ -419,8 +428,32 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
   }
 
   /// Opens the saved bookmarks **over** the page, never as a second screen.
-  void _openBookmarks() =>
-      unawaited(showMushafBookmarksSheet(context, onOpenPage: _goTo));
+  void _openBookmarks() {
+    // The ayah list needs the index to know which page a saved ayah lives on;
+    // asking for it now means the tap that follows is instant.
+    unawaited(ref.read(qcfSearchWarmupProvider.future));
+    unawaited(
+      showMushafBookmarksSheet(
+        context,
+        onOpenPage: _goTo,
+        onOpenAyah: _openBookmarkAyah,
+      ),
+    );
+  }
+
+  /// Jumps to a bookmarked ayah and marks it, so the member sees where they
+  /// landed (the same selection the reader's own double tap makes).
+  Future<void> _openBookmarkAyah(String location) async {
+    final runtime = await ref.read(qcfRuntimeProvider.future);
+    final ayahs = await runtime.index.ensure();
+    if (!mounted) return;
+    for (final ayah in ayahs) {
+      if (ayah.location != location) continue;
+      setState(() => _seed = QcfSeed(location));
+      _goTo(ayah.page);
+      return;
+    }
+  }
 
   /// Picks one direction outright (the quick-settings sheet).
   Future<void> _setDirection(ReadingDirection direction) async {
@@ -858,7 +891,7 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
                     transform: _transform,
                     onSingleTap: _toggleChrome,
                     onToggleZoom: _toggleZoom,
-                    seedLocation: widget.highlightLocation,
+                    seed: _seed,
                     onGestureStart: _onGestureStart,
                     onGestureUpdate: _onGestureUpdate,
                     onGestureEnd: _onGestureEnd,
@@ -938,7 +971,7 @@ class _MushafPageText extends ConsumerWidget {
     required this.onGestureStart,
     required this.onGestureUpdate,
     required this.onGestureEnd,
-    this.seedLocation,
+    this.seed,
   });
 
   final int page;
@@ -949,7 +982,7 @@ class _MushafPageText extends ConsumerWidget {
   final GestureScaleStartCallback onGestureStart;
   final GestureScaleUpdateCallback onGestureUpdate;
   final GestureScaleEndCallback onGestureEnd;
-  final String? seedLocation;
+  final QcfSeed? seed;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -970,7 +1003,7 @@ class _MushafPageText extends ConsumerWidget {
           transform: transform,
           onSingleTap: onSingleTap,
           onToggleZoom: onToggleZoom,
-          seedLocation: seedLocation,
+          seed: seed,
         ),
       ),
     );
