@@ -291,15 +291,27 @@ results, and tapping jumps to the page with that ayah **selected** (the same
 selection state §6.5 uses) so the member sees where they landed. The index is the
 bundled `text` field of the layout pack; no server, no new table.
 
-### 6.10 Audio (Stage 2, native → full APK)
+### 6.10 Audio (Stage 2, native → full APK) — **built, source corrected**
 
-mp3quran v4: reciters, per-surah MP3, ayah and word timings, no key. Play from the
-selection; word-level highlight where word timings exist, ayah-level otherwise
-(never a guessed duration); auto-advance the page; repeat ayah/range with counts;
-background playback with a media notification and lock-screen controls. Stack:
-`just_audio` + `just_audio_background` (+ `audio_session`, `wakelock_plus`). Audio
-and timings cached per surah (bounded LRU), never rehosted, attributed. **Native
-additions → a full APK and a new OTA baseline.**
+**The source changed, and this is the one engineering call of Stage 2.** §5's
+note said mp3quran; measuring it settled the opposite. mp3quran publishes
+reciters and per-surah MP3s and **no timings at all**, so a highlight from it
+would be invented. The Quran Foundation's own recitation API
+(`api.qurancdn.com/api/qdc/audio/reciters/{id}/audio_files?chapter=N&segments=true`,
+no key, CORS open, long-cached) carries, per surah: one continuous file, every
+ayah's window, and — for most reciters — **every word's window**. That is the
+only free source that makes word-by-word true, so the design follows the data.
+Audio streams from the source's own CDN (range requests verified, `206`).
+
+Play from the selection; word-level highlight where word windows exist,
+ayah-level otherwise (never a guessed duration); the page follows the recitation
+across the break; background playback with a media notification and lock-screen
+controls. Stack: `just_audio` + `just_audio_background` (its own transitive
+`audio_service`/`audio_session`; `wakelock_plus` was **not** added — the
+background service is what keeps a screen-off listen alive, and a wake lock
+would be a fourth plugin for nothing). What is cached per surah is the **timings
+document only** (memory and disk), never the audio, which is rehosted nowhere and
+attributed in About. **Native additions → a full APK and a new OTA baseline.**
 
 ### 6.11 Migration and PNG deletion
 
@@ -507,3 +519,33 @@ Everything in §13 landed except **tafsir**, and one engineering call changed:
 - **Deferred on purpose:** Ibn Kathir, al-Tabari, al-Sa'di and the rest are
   **not** bundled (owner, 2026-12-16). The registry is data precisely so they can
   arrive as on-demand downloads without reworking the sheet, About or the store.
+
+## 15. Stage 2 built, and the fixes the owner's device test asked for (2026-12-16b)
+
+- **Selection was broken, and the cause was one missing key.** The page measured
+  every word's rectangle against its own `Stack`, and the `Stack` never carried
+  the key the measuring used — so every rectangle was empty, `_wordAt` always
+  answered nothing, no handle appeared, and the bar never came up. The key is
+  back, and the interaction is now what the owner asked for: **a tap on an ayah
+  selects it** (not a double tap), a tap on the margins clears or toggles the
+  chrome, and a double tap is the zoom again — detected by the page itself, since
+  registering Flutter's recogniser delays every single tap by its timeout.
+  `qcf_page_selection_test.dart` holds all of it against the real pack.
+- **The page wears a frame.** Margin, hairline, a top strip («سورة …» right,
+  «الجزء …» left), a bottom strip (the page's own number in the digits of print),
+  and the script between them, at one script size computed against a **full**
+  page's fifteen lines. The two eight-line openings are therefore a centred block
+  instead of eight lines stretched over the height — the voids the owner saw.
+- **The surah band is the owner's own artwork**, both images (819 x 92), used
+  verbatim with the name in the empty cartouche (0.170-0.830 of the width). The
+  drawn band and its knot painter are gone.
+- **The basmala is the print's own mark**, `assets/images/Basmala.png` from the
+  same pinned commit as the page fonts, grey-and-alpha so the page's ink tints it.
+  Re-typed Arabic on a printed page was the wrong answer.
+- **Recitation** (§6.10) with twelve reciters, per-surah continuous audio,
+  word-level highlight from the source's own windows, the ayah fallback, a bar of
+  its own, the page following the voice, background playback, and the timings
+  document cached so a surah listened to once replays offline.
+- **Deferred on purpose:** repeat-with-counts and a speed control (neither was
+  asked for in this round), and the per-ayah **download** of audio for offline
+  listening (the timings are cached; the audio still streams).
