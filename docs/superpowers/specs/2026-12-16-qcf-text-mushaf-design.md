@@ -1,9 +1,19 @@
 # Khatwa — QCF text mushaf (replacing the PNG pages)
 
-Date: 2026-12-16 · rev 2 (after the fresh-builder review)
-Status: **proposed — awaiting owner approval**
-Owner decisions are marked **[owner]**; engineering calls **[call]**; still open
-**[OPEN]**.
+Date: 2026-12-16 · rev 3 (**approved** — decisions locked, three additions)
+Status: **approved — implementation started**
+Owner decisions are **[owner]**; engineering calls **[call]**. Nothing is open.
+
+Rev 3 locked: the الصفحات grid is **page tiles**; font RAM is bounded by a
+**raster-cache fallback** (never the unbounded ceiling); storage is **Brotli** via
+pure-Dart `brotli_fast`; **both tafsirs** (الميسر default, المختصر second); **ayah-
+text search** added to بحث; and three owner requirements — the Settings
+**«تحميل القرآن»** completion item, a **background download service with a
+progress-bar notification**, and the existing silence/priority/atomicity rules.
+
+**Consequence of the background service:** a true foreground service is native, so
+**Stage 1 is no longer pure Dart** — its first release is a new OTA host (full APK),
+not a patch.
 
 ## 1. Intent and why
 
@@ -119,9 +129,18 @@ header/basmala" from "text fills all 15".
   current discipline. A failure is silent.
 - **Inflation runs off the UI thread** (a background isolate) so a page turn never
   janks; the inflated bytes are handed to `FontLoader`.
+- **A background service keeps the download alive [owner].** The sweep runs in a
+  **foreground service** with a progress-bar notification («تحميل القرآن» + a
+  percentage), so it continues after the member leaves the app, across the screen
+  going off, on a weak link, and after the process is killed or the phone reboots
+  (the disk-derived queue resumes). Small chunks, exponential backoff, atomic
+  per-chunk install — no case breaks it. On Android 14+ the service declares the
+  `dataSync` foreground type and `POST_NOTIFICATIONS`; it stops itself when the
+  queue is empty and is never a persistent background presence afterwards. This is
+  a **native** addition (§11).
 - **No weak-internet indication** anywhere. A page whose font is not there yet
-  shows the existing pending state and appears by itself; the one connection
-  sentence stays reserved for "no internet at all", as today.
+  shows the reader's own loading state (§6.4.2), and the one connection sentence
+  stays reserved for "no internet at all", as today.
 
 ### 6.4 Rendering the page — and the font-memory reality
 
@@ -133,16 +152,35 @@ the whole process, so "evict distant pages" is impossible. The design therefore
   screen and its immediate neighbours (built ahead of a turn), plus a page being
   shared as an image. Fast scrubbing jumps straight to the target, so the pages it
   flies over are never built and never load.
-- **Ceiling, stated honestly:** ≈344 KB per *page visited in the session*, never
-  released. Ordinary reading touches a handful (a few MB). A session that opens
-  several hundred distinct pages accumulates the whole set (~208 MB) and could OOM
-  on a low-RAM phone. **[call]** mitigations: never preload beyond the neighbours;
-  never render the browse grid with live fonts (§6.4.1); if a future Flutter
-  exposes an unload, use it. **[OPEN]** whether to add a hard cap on distinct pages
-  rendered per session (e.g. beyond N, render from a raster cache instead of a new
-  family) — see §12.
-- **Never a wrong font:** if the page font is not loaded, the pending state shows —
-  never a fallback face.
+- **Bounded by a raster fallback [owner].** Fonts are *stored* permanently on disk
+  (downloaded once, kept across updates, never re-downloaded — they grow app
+  storage exactly as the PNG pages do today). **RAM residency** is the separate
+  concern. The loader keeps at most **N distinct page fonts resident in a session**
+  (N conservative, e.g. 24). Past N it stops registering new families and renders
+  the page from a **decoded raster** — laid out once and captured to an image that
+  is exactly the frame, so the member sees no difference and a wrong font is never
+  shown. Invisible to the reader, proven by a many-pages test (§9). If a future
+  Flutter exposes an unload, it replaces the fallback. **The unbounded ceiling is
+  never accepted.**
+- **Never a wrong font:** if the page font is not loaded, the reader's loading
+  state shows (§6.4.2) — never a fallback face, never a blank page.
+
+#### 6.4.2 The page loading state [owner]
+
+A page that is not ready **never shows blank** — members read a blank page as
+"the app is broken". The page area holds a centred loading state in Khatwa
+identity: a `KhatwaSpinner` above **«جاري تحميل الصفحة»**, on the page's own
+ground (cream light / deep green dark, the header colour), filling the page area so
+nothing jumps when the page arrives. When the chunk is slow or stalled (a request
+timed out, or the sweep is backing off), a **small weak-signal icon** appears beside
+the text so the member understands the connection is the cause, not the app. The
+page replaces the state with the app's existing 150 ms fade.
+
+The indicator lives **inside the reader's page-loading state only**. It is not a
+toast, a banner or a setting; no weak-internet wording appears anywhere else, and
+the existing "no internet at all" behaviour (one honest sentence + retry) is
+unchanged. New strings: `mushafPageLoading` (and its slow/weak variant), Arabic +
+English.
 - **Layout:** one fixed column of 15 lines (8 on pages 1–2). Each `text` line is a
   justified Row of **word spans** — the glyph stream carries no spaces, so spacing
   between words is explicit, not text wrapping. `surah-header` and `basmala` lines
@@ -176,21 +214,15 @@ the whole process, so "evict distant pages" is impossible. The design therefore
   selection exists moves a handle only when it starts on a handle. One arbiter, one
   table, documented in the widget.
 
-#### 6.4.1 The 604-thumbnail grid (**[OPEN]** — owner decides)
+#### 6.4.1 The 604-cell grid — **page tiles [owner]**
 
-Today the Mushaf tab's **الصفحات** section is 604 mini **PNG** thumbnails
-(`_PagesGrid`/`_PageThumb`). With no PNGs, "604 live text pages" needs **all 604
-fonts downloaded and resident** — the exact unbounded case §6.4 rules out, plus a
-~130 MB download just to browse. Options:
-
-1. **Page tiles (recommended):** each cell shows the page number and the surah
-   name(s) on it, drawn in the app font; the whole grid is then text-free and costs
-   nothing. Tapping still opens the page.
-2. **Live preview for pages already rendered in the session only** — cheap, but
-   inconsistent by nature.
-3. **Install-time generated thumbnails** — a build step producing 604 small images
-   bundled in the APK (~2–4 MB); the grid looks like today, at the cost of APK size
-   and a build dependency on the fonts.
+The Mushaf tab's **الصفحات** section becomes 604 **page tiles**: each cell shows the
+page number and the surah name(s) on that page, drawn in IBM Plex Sans Arabic in
+Khatwa's own tile style (the design tokens, light/dark, large-font safe, RTL). No
+font is loaded and no image is shipped, so the grid costs nothing in RAM, download
+or APK size; tapping still opens the page. The other two sections (السور، الأجزاء)
+are unchanged. The old PNG thumbnail widget (`_PageThumb`/`_PagesGrid`'s
+`Image.file` cells) is deleted with the PNG system.
 
 ### 6.5 Selection and the floating options bar
 
@@ -206,14 +238,15 @@ glyph codes), with the reference and diacritics intact.
 
 ### 6.6 Tafsir
 
-QuranEnc (الميسر and/or المختصر), **bundled offline** with attribution, publisher
-and version shown; a `TafsirSource` registry so a second source is a data + entry
-change. QuranEnc's terms require updating to the latest issued version — a bundled
-snapshot can only refresh with an APK or a patch, which is accepted and noted in
-the sources area. **[OPEN]** which source (or both), and whether ~2–4 MB of bundled
-text is acceptable. Sheet: the ayah in the mushaf font, its reference, a plain
-divider, then the tafsir in IBM Plex Sans Arabic; previous/next ayah; copy/share;
-grouped-ayah ranges handled.
+QuranEnc, **bundled offline**, **both sources [owner]**: التفسير الميسر (default) and
+المختصر في التفسير (second), each with its publisher, QuranEnc and version shown in
+the sources area and in the sheet's quiet footer. A `TafsirSource` registry makes
+the third source a data + entry change. QuranEnc's terms require updating to the
+latest issued version; a bundled snapshot refreshes with an APK or a patch, which is
+accepted. The picker appears because more than one source now exists — a two-item
+choice on the sheet, defaulting to الميسر. Sheet: the ayah in the mushaf font, its
+reference, a plain divider, then the tafsir in IBM Plex Sans Arabic; previous/next
+ayah; copy/share; grouped-ayah ranges handled.
 
 ### 6.7 Sharing
 
@@ -234,13 +267,16 @@ over the text, correct on any page/line); the page bookmark keeps its place. Lis
 jump (briefly highlighting the target ayah) and delete stay in sync. No new server
 schema.
 
-### 6.9 Search (**[OPEN]**)
+### 6.9 Search — **ayah text search [owner]**
 
-The Mushaf tab **does** have a بحث entry point, but it searches **surah names and
-page numbers**, not ayah text. Either it stays as it is (the data layer still
-exposes the plain text for a later change), or ayah-text search is added to that
-same entry point (diacritic-insensitive, results with surah/ayah + snippet, jump
-with the ayah selected). The owner decides; the doc does not assume.
+The Mushaf tab's بحث is extended: it keeps finding surah names and page numbers
+(typing an integer 1–604 still jumps to that page) **and** searches the Quran's plain
+Uthmani text, diacritic-insensitive, in a space that contains a space (two words)
+when the query is a single letter — the repo's existing rule of never searching a
+lone character. Results show surah/ayah + a short snippet, capped at the first
+results, and tapping jumps to the page with that ayah **selected** (the same
+selection state §6.5 uses) so the member sees where they landed. The index is the
+bundled `text` field of the layout pack; no server, no new table.
 
 ### 6.10 Audio (Stage 2, native → full APK)
 
@@ -272,6 +308,17 @@ patch reaches users on next launch — neither is a safe test. **[call]** add a
 and **skip** publishing and catalog mirroring. The owner tests the artifact; only
 then do we publish.
 
+### 6.13 Settings → القراءة: «تحميل القرآن» [owner]
+
+The current downloaded-pages counter is replaced by one item, **«تحميل القرآن»**, that
+shows **completion out of 100** — the installed page fonts over the 604 (by chunk
+count, which is what the member understands: "47%"). Tapping it **starts or
+continues** the download (starting the background service if it is not running);
+when complete it reads «مكتمل» and tapping it opens nothing new. While the sweep is
+running the same number moves as chunks land. This is the only place the pack's
+state appears (the old "pages / MB" row is removed); it never says anything about
+the connection.
+
 ## 7. Sizes (measured)
 
 | Item | Size | Where |
@@ -286,13 +333,13 @@ member has not read; a member who reads a juz' stores a few MB. If the whole 604
 ever swept, the footprint is the font figure above — the honest statement, and why
 the priority order matters.
 
-### 7.1 Storage codec — **correction** [OPEN]
-"~93 MB" is the **Brotli** size, not gzip (my earlier number conflated them).
-Plain **gzip** (`dart:io`, no new dependency) = **≈130 MB**; **Brotli** (pure-Dart
-`brotli_fast`, no native code, OTA-safe) = **≈93 MB**, and jsDelivr already serves
-it so the wire transfer is smaller too. Both store compressed and inflate per page
-as specified. **This document assumes Brotli**, since that is the size the owner
-asked for; the codec is one constant.
+### 7.1 Storage codec — **Brotli [owner]**
+Store each page font as **Brotli** via pure-Dart `brotli_fast` (no native code,
+OTA-safe): **≈93 MB** for the full set, versus ≈130 MB for gzip and 199 MiB (208 MB)
+raw. jsDelivr already serves Brotli, so the wire transfer is small too. SHA-256 is
+verified on the **raw TTF after inflation**, then the bytes are re-compressed and
+stored; the codec is one constant. The downloaded set is **permanent** — it survives
+app updates and is never re-fetched in normal use.
 
 ## 8. Files added / changed / deleted
 
@@ -363,27 +410,23 @@ helpers the pack does not carry.
 
 ## 11. Staging
 
-**Stage 1 — the text mushaf (pure Dart).** Layout bundled, fonts downloaded, viewer
-swapped, every existing feature kept; then selection + bar, copy/share, tafsir,
-bookmarks. Delivered to the owner as a **test APK**, not a patch.
+**Stage 1 — the text mushaf (native: new OTA host).** Layout bundled, fonts
+downloaded through the **native background service**, viewer swapped, every existing
+feature kept; then selection + bar, copy/share, tafsir (both sources), bookmarks,
+ayah-text search, the page-tile grid, and the Settings «تحميل القرآن» item.
+Delivered to the owner as a **test APK**, not a patch. Because the foreground
+service is native, this APK is a **new OTA host**.
 
-**Stage 2 — recitation (native → full APK).** mp3quran timings, word highlight,
-background playback, repeat; then the PNG system is deleted.
+**Stage 2 — recitation (native).** mp3quran timings, word highlight, background
+playback, repeat; then the PNG system is deleted.
 
-## 12. Open items for the owner
+## 12. Decisions (all resolved — kept for the record)
 
-1. **The grid** (§6.4.1): page tiles (recommended) / live previews for rendered
-   pages only / install-time thumbnails.
-2. **A cap on distinct pages rendered per session** (§6.4) to bound resident fonts
-   on low-RAM phones — accept the ceiling as-is, or add the raster-cache fallback.
-3. **Storage codec** (§7.1): Brotli ≈93 MB (assumed) vs gzip ≈130 MB.
-4. **Tafsir** (§6.6): which source, or both, and accept a pinned snapshot?
-5. **Search** (§6.9): leave as-is, or add ayah-text search to the existing بحث?
-6. **Stage order** (§11): confirm two stages.
-7. **Dependency approvals:** `crypto`, the compression codec, and (Stage 2) the
-   native audio stack — each needs a Lockfile run.
-8. **Licence:** seek a written grant from QUL/KFGQPC before publishing, or proceed
-   with the as-is + attribution posture?
+Page-tile grid · raster-cache font fallback · Brotli (`brotli_fast`) · both tafsirs
+(الميسر default) · ayah-text search · two stages · dependencies approved (`crypto`,
+`brotli_fast`, the foreground-service plugin, and the Stage-2 audio stack) · KFGQPC
+attribution in About · **Stage 1 is not blocked on a written grant** (proceed with the
+as-is + attribution posture).
 
 ## 13. What is left to the builder
 

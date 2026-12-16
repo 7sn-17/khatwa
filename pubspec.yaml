@@ -13,7 +13,12 @@ dependencies:
   # Damascus time here (flutter_local_notifications already pulls it in, but the
   # depend_on_referenced_packages lint wants it declared).
   android_intent_plus: ^6.1.0
+  # Pure-Dart Brotli: a downloaded QCF page font is stored compressed and
+  # inflated in memory, with no native plugin (WOFF2 is not loadable).
+  brotli_fast: ^1.0.0
   cached_network_image: ^3.4.1
+  # SHA-256 of each downloaded font chunk, verified before it is installed.
+  crypto: ^3.0.8
   cupertino_icons: ^2.0.0
   cupertino_ui: ^1.1.7
   firebase_analytics: ^13.1.0
@@ -80,6 +85,10 @@ flutter:
     # The empty-state art: monoline SVG, tinted to the theme's own emerald by
     # KhatwaEmptyState, so one file reads in light and dark alike.
     - assets/illustrations/
+    # The QCF layout pack: one JSON per printed page plus the font manifest.
+    # Small enough to bundle, so the page text never waits on a download.
+    - assets/qcf/
+    - assets/qcf/pages/
   # The one UI family of the approved design. Bundled (not fetched at runtime)
   # because the app is offline-first and must never wait on a font download.
   fonts:
