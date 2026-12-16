@@ -128,23 +128,29 @@ void main() {
     tester,
   ) async {
     await pumpLab(tester);
-    final card = tester.getRect(find.byType(LabCategoryCard).first);
-    // The category glyph is unique to its card, so this finds the disc itself.
-    final disc = tester.getRect(find.byIcon(AdhkarIcons.morning));
-    expect(
-      disc.center.dx,
-      greaterThan(card.center.dx),
-      reason: 'right, not left',
+    final cardFinder = find.byType(LabCategoryCard).first;
+    final card = tester.getRect(cardFinder);
+
+    // The disc is anchored to `start`, which is the physical right in RTL —
+    // stated as the anchor it is, so the assertion cannot drift from the rule.
+    final discAnchor = tester.widget<PositionedDirectional>(
+      find
+          .ancestor(
+            of: find.byIcon(AdhkarIcons.morning),
+            matching: find.byType(PositionedDirectional),
+          )
+          .first,
     );
+    expect(discAnchor.start, isNotNull);
+    expect(discAnchor.end, isNull, reason: 'start is the right in RTL');
+
+    final disc = tester.getRect(find.byIcon(AdhkarIcons.morning));
     expect(disc.center.dy, lessThan(card.center.dy), reason: 'upper half');
 
     final title = tester.getRect(
-      find.descendant(
-        of: find.byType(LabCategoryCard).first,
-        matching: find.text(l10n.adhkarMorning),
-      ),
+      find.descendant(of: cardFinder, matching: find.text(l10n.adhkarMorning)),
     );
-    expect(title.center.dx, greaterThan(card.center.dx));
+    expect(title.center.dx, greaterThan(card.center.dx), reason: 'right side');
     expect(title.center.dy, greaterThan(card.center.dy), reason: 'lower half');
     expect(
       title.top,
