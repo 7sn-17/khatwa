@@ -193,6 +193,63 @@ class RecitationTimings {
   }
 }
 
+/// One surah's audio file as the source publishes it.
+///
+/// The **whole reciter's catalog** is one small request, which is what lets the
+/// download screen say how much a reciter takes before anything is fetched.
+@immutable
+class ChapterAudio {
+  /// Creates one chapter's audio.
+  const ChapterAudio({
+    required this.chapter,
+    required this.url,
+    required this.bytes,
+    required this.duration,
+  });
+
+  /// The surah number (1..114).
+  final int chapter;
+
+  /// Where the file is.
+  final String url;
+
+  /// Its size, as the source reports it.
+  final int bytes;
+
+  /// How long it runs.
+  final Duration duration;
+
+  /// Reads a reciter's whole catalog.
+  ///
+  /// Returns null when the source answers with nothing usable — no reciter, or
+  /// a reciter whose files it does not publish — which is an answer, not a
+  /// failure.
+  static List<ChapterAudio>? catalogFromJson(Map<String, Object?> json) {
+    final files = json['audio_files'];
+    if (files is! List || files.isEmpty) return null;
+    final chapters = <ChapterAudio>[];
+    for (final entry in files) {
+      if (entry is! Map) continue;
+      final chapter = (entry['chapter_id'] as num?)?.toInt();
+      final url = entry['audio_url'] as String?;
+      if (chapter == null || url == null || url.isEmpty) continue;
+      chapters.add(
+        ChapterAudio(
+          chapter: chapter,
+          url: url,
+          bytes: (entry['file_size'] as num?)?.toInt() ?? 0,
+          duration: Duration(
+            milliseconds: (entry['duration'] as num?)?.toInt() ?? 0,
+          ),
+        ),
+      );
+    }
+    if (chapters.isEmpty) return null;
+    chapters.sort((a, b) => a.chapter.compareTo(b.chapter));
+    return chapters;
+  }
+}
+
 /// The recitation service: which reciter and surah are asked for, and where.
 ///
 /// Deliberately one small class: the endpoint is one URL, and the app never
@@ -208,6 +265,13 @@ abstract final class RecitationSource {
         'https://api.qurancdn.com/api/qdc/audio/reciters/$reciter/audio_files'
         '?chapter=$chapter&segments=true',
       );
+
+  /// The same endpoint with no chapter: the reciter's **whole** catalog, one
+  /// entry per surah with its size — what the download screen's figures are
+  /// read from, and what the downloader walks.
+  static Uri catalogUri({required int reciter}) => Uri.parse(
+    'https://api.qurancdn.com/api/qdc/audio/reciters/$reciter/audio_files',
+  );
 
   /// Where the timings document was published, for the app's sources area.
   static const String attribution = 'Quran.com (Quran Foundation)';

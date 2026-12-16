@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 import 'package:khatwa/features/mushaf/data/mushaf_metadata.dart';
+import 'package:khatwa/features/mushaf/data/recitation_audio_store.dart';
 import 'package:khatwa/features/mushaf/data/recitation_reciters.dart';
 import 'package:khatwa/features/mushaf/data/recitation_store.dart';
 import 'package:khatwa/features/mushaf/data/recitation_timings.dart';
@@ -14,6 +15,11 @@ part 'recitation_controller.g.dart';
 /// The recitation documents, read and cached on this device.
 @Riverpod(keepAlive: true)
 RecitationStore recitationStore(Ref ref) => RecitationStore();
+
+/// The member's own copies of reciters' audio, for listening with no
+/// connection at all.
+@Riverpod(keepAlive: true)
+RecitationAudioStore recitationAudioStore(Ref ref) => RecitationAudioStore();
 
 /// What the player is doing.
 enum RecitationStatus {
@@ -281,16 +287,21 @@ class RecitationController extends _$RecitationController {
           .read(recitationStoreProvider)
           .timings(reciter: _reciter.id, chapter: chapter);
       if (_loadedChapter != chapter) {
+        // A reciter the member downloaded plays from the phone, not from the
+        // network: that is what makes a download worth its bytes.
+        final stored = await ref
+            .read(recitationAudioStoreProvider)
+            .file(reciter: _reciter.id, chapter: chapter);
+        final tag = MediaItem(
+          id: '${_reciter.id}:$chapter',
+          title: _title(chapter),
+          artist: _reciter.label,
+          album: 'خطوة',
+        );
         await _player.setAudioSource(
-          AudioSource.uri(
-            Uri.parse(timings.audioUrl),
-            tag: MediaItem(
-              id: '${_reciter.id}:$chapter',
-              title: _title(chapter),
-              artist: _reciter.label,
-              album: 'خطوة',
-            ),
-          ),
+          stored == null
+              ? AudioSource.uri(Uri.parse(timings.audioUrl), tag: tag)
+              : AudioSource.file(stored.path, tag: tag),
         );
         _loadedChapter = chapter;
       }

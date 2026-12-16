@@ -44,7 +44,11 @@ void main() {
     return container;
   }
 
-  Widget reader({ThemeData? theme}) => UncontrolledProviderScope(
+  Widget reader({
+    ThemeData? theme,
+    int initialPage = 1,
+    List<int> wirdPages = const <int>[],
+  }) => UncontrolledProviderScope(
     container: container(),
     child: MaterialApp(
       theme: theme,
@@ -60,7 +64,11 @@ void main() {
         GlobalCupertinoLocalizations.delegate,
       ],
       supportedLocales: AppLocalizations.supportedLocales,
-      home: const MushafReaderScreen(initialPage: 1),
+      home: MushafReaderScreen(
+        initialPage: initialPage,
+        wirdPages: wirdPages,
+        wirdStart: wirdPages.isEmpty ? null : wirdPages.first,
+      ),
     ),
   );
 
@@ -131,6 +139,34 @@ void main() {
     await settleTurn(tester);
     expect(currentPage(tester), 2);
 
+    await settleOverlay(tester);
+  });
+
+  testWidgets('a wird opens on its own first page, not on a page outside it', (
+    tester,
+  ) async {
+    // The wird is pages 20–24 and the caller hands page 300 (what the account
+    // might say). A saved position is account-wide and freely movable, so it
+    // can neither seed nor skip today's wird: the reader opens on the wird's
+    // own first page.
+    await tester.pumpWidget(
+      reader(initialPage: 300, wirdPages: <int>[20, 21, 22, 23, 24]),
+    );
+    await tester.pump();
+
+    expect(currentPage(tester), 20);
+    await settleOverlay(tester);
+  });
+
+  testWidgets('a wird keeps the member inside it when the page is its own', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      reader(initialPage: 22, wirdPages: <int>[20, 21, 22, 23, 24]),
+    );
+    await tester.pump();
+
+    expect(currentPage(tester), 22);
     await settleOverlay(tester);
   });
 

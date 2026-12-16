@@ -80,6 +80,11 @@ class AppConstants {
   static String mushafDownloadNotificationBodyAr(int installed, int total) =>
       '$installed من $total';
 
+  /// The notification's body while the member has held the sweep: the shade
+  /// then offers «متابعة» instead of «إيقاف مؤقت».
+  static const String mushafDownloadPausedNotificationBodyAr =
+      'التنزيل متوقف مؤقتاً';
+
   /// A group invite code is exactly four uppercase letters or digits (owner,
   /// 2026-12-13): short enough to read off a screen and type on a phone.
   static const int inviteCodeLength = 4;

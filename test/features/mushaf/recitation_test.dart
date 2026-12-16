@@ -122,18 +122,52 @@ void main() {
   });
 
   group('the reciters', () {
-    test('are twelve, each with its own id', () {
-      expect(kReciters, hasLength(12));
-      expect(kReciters.map((reciter) => reciter.id).toSet(), hasLength(12));
+    test('are many, each with its own id and a name', () {
+      // The list is the source's own catalogue, verified per reciter: fifteen
+      // that carry word windows and twenty-two that carry the ayah's window.
+      expect(kReciters.length, greaterThan(30));
+      expect(
+        kReciters.map((reciter) => reciter.id).toSet(),
+        hasLength(kReciters.length),
+      );
       for (final reciter in kReciters) {
         expect(reciter.name.trim(), isNotEmpty);
       }
     });
 
-    test('say which ones carry word timings', () {
-      final without = kReciters.where((reciter) => !reciter.wordTimings);
-      expect(without, hasLength(1));
-      expect(without.single.id, 11);
+    test('say which ones carry word timings, and the two lists agree', () {
+      expect(kWordReciters, isNotEmpty);
+      expect(kAyahReciters, isNotEmpty);
+      for (final reciter in kWordReciters) {
+        expect(reciter.wordTimings, isTrue, reason: reciter.label);
+      }
+      for (final reciter in kAyahReciters) {
+        expect(reciter.wordTimings, isFalse, reason: reciter.label);
+      }
+      // The whole list is the two lists, word-by-word first.
+      expect(kReciters.take(kWordReciters.length), kWordReciters);
+      expect(kReciters.length, kWordReciters.length + kAyahReciters.length);
+      // The ayah-only reciters are the ones the app takes the fallback for.
+      expect(
+        kReciters.where((reciter) => !reciter.wordTimings),
+        hasLength(kAyahReciters.length),
+      );
+    });
+
+    test('are searched by name, however it is spelled', () {
+      expect(searchReciters(''), kReciters);
+      // Alef and hamza are the same letter to a member typing fast, and a
+      // trailing ha is a ta marbuta.
+      expect(searchReciters('مشاري').map((reciter) => reciter.id), contains(7));
+      expect(
+        searchReciters('العفاسي').map((reciter) => reciter.id),
+        contains(7),
+      );
+      expect(
+        searchReciters('الحصري').map((reciter) => reciter.id),
+        containsAll(<int>[6, 12]),
+      );
+      expect(searchReciters('لا أحد'), isEmpty);
     });
 
     test('a stored choice that no longer exists falls back to the default', () {

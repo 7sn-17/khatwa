@@ -1,5 +1,12 @@
 import 'package:khatwa/l10n/app_localizations.dart';
 
+/// The family of the Quranic naskh the app bundles for print-set Arabic.
+///
+/// A surah's name on a page, and the band's cartouche, are **print**, not
+/// interface copy: they are set in Amiri (OFL, bundled) the way a mushaf sets
+/// them, while everything the member taps stays in the app's own face.
+const String kQuranicFace = 'Amiri';
+
 /// The 114 surah names, in mushaf order, in the app's own language.
 ///
 /// Names are the one part of the mushaf metadata that is *display*, so they

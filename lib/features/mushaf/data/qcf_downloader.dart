@@ -54,6 +54,13 @@ class QcfDownloader {
   /// Whether the sweep is working (for the notification and the settings row).
   final ValueNotifier<bool> running = ValueNotifier<bool>(false);
 
+  /// Whether the member has held the sweep.
+  ///
+  /// Kept apart from [running] on purpose: a paused sweep is still something
+  /// the shade should show — with «متابعة» on it — while a finished or
+  /// cancelled one takes the notification away.
+  final ValueNotifier<bool> paused = ValueNotifier<bool>(false);
+
   static final Stopwatch _clock = Stopwatch()..start();
 
   final Set<int> _inFlight = <int>{};
@@ -95,6 +102,7 @@ class QcfDownloader {
   void start() {
     if (_disposed) return;
     _paused = false;
+    paused.value = false;
     if (_queue.isEmpty) {
       running.value = false;
       return;
@@ -108,12 +116,32 @@ class QcfDownloader {
     _pump();
   }
 
-  /// Stops work without forgetting anything; [start] resumes.
+  /// Holds the sweep where it is; [start] carries on from the same page.
+  ///
+  /// The page on screen is **not** affected: a font the reader needs is fetched
+  /// by `fetchNow`, outside this queue, so holding the sweep never leaves a
+  /// member staring at a page that will not load.
   void pause() {
+    if (_disposed || _paused) return;
     _paused = true;
     _timer?.cancel();
     _timer = null;
+    paused.value = true;
+  }
+
+  /// Stops the sweep and takes its notification down. What landed stays.
+  ///
+  /// [start] takes it up again, and works out what is still missing from the
+  /// disk — which is why a cancel costs nothing but the pages not yet fetched.
+  void cancel() {
+    if (_disposed) return;
+    _paused = true;
+    _timer?.cancel();
+    _timer = null;
+    paused.value = false;
     running.value = false;
+    _remaining = null;
+    _started = false;
   }
 
   /// Asks for [pages] to be fetched, soonest first, in [priority] order.
@@ -244,6 +272,9 @@ class QcfDownloader {
   void _bump() {
     revision.value++;
     _stats = null;
-    if (_queue.isEmpty) running.value = false;
+    if (_queue.isEmpty) {
+      running.value = false;
+      paused.value = false;
+    }
   }
 }

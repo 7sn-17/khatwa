@@ -250,8 +250,9 @@ class _BarAction extends StatelessWidget {
 /// One draggable end of a selection.
 ///
 /// It is a plain filled circle with a rim — never a diamond or a square motif
-/// (the owner's rule for this reader). It grows a little while it is dragged,
-/// so the finger can see it is holding something.
+/// (the owner's rule for this reader). It grows a little while it is dragged
+/// and carries a soft shadow then, so the finger can see that it is holding
+/// something and which of the two ends it has.
 class AyahSelectionHandle extends StatelessWidget {
   /// Creates a handle.
   const AyahSelectionHandle({
@@ -279,14 +280,14 @@ class AyahSelectionHandle extends StatelessWidget {
   final VoidCallback onDragEnd;
 
   /// The handle's hit size (a finger, not a pixel).
-  static const double hitSize = 34;
+  static const double hitSize = 40;
 
   /// The visible circle's diameter.
-  static const double circleSize = 15;
+  static const double circleSize = 16;
 
   @override
   Widget build(BuildContext context) {
-    final size = circleSize * (dragging ? 1.35 : 1);
+    final size = circleSize * (dragging ? 1.3 : 1);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onPanStart: (_) => onDragStart(),
@@ -303,7 +304,16 @@ class AyahSelectionHandle extends StatelessWidget {
             decoration: BoxDecoration(
               color: palette.accent,
               shape: BoxShape.circle,
-              border: Border.all(color: palette.handleRim, width: 1.6),
+              border: Border.all(color: palette.handleRim, width: 1.8),
+              boxShadow: dragging
+                  ? <BoxShadow>[
+                      BoxShadow(
+                        color: const Color(0x59000000),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
+                      ),
+                    ]
+                  : null,
             ),
           ),
         ),

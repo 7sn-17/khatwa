@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
@@ -14,6 +15,12 @@ import 'package:path_provider/path_provider.dart';
 /// on what happens to be on screen (the reader may be zoomed, or the member may
 /// have scrolled the chrome away), and its geometry can be tested.
 ///
+/// The card **is** the image: the paper runs edge to edge with no frame, no
+/// inner rule and no letterboxing (owner, 2026-12-16c). The ayah is the centre
+/// of it, the whole block is centred on the card, and the card grows with the
+/// ayah — so a long verse is never clipped and a short one is never lost in
+/// paper.
+///
 /// The script is the **page's own glyph stream in the page's own font** — a
 /// glyph means nothing outside it — so the card shows the printed Quran, not a
 /// screenshot and not a re-typed approximation.
@@ -21,8 +28,8 @@ abstract final class MushafAyahCard {
   /// The card's width in export pixels.
   static const double width = 1080;
 
-  /// The card's padding.
-  static const double padding = 88;
+  /// The card's margin from its own edge to the text.
+  static const double padding = 96;
 
   /// The ayah's type size.
   static const double glyphSize = 52;
@@ -32,6 +39,13 @@ abstract final class MushafAyahCard {
 
   /// The mark's type size.
   static const double markSize = 40;
+
+  /// The slogan's type size.
+  static const double sloganSize = 28;
+
+  /// The shortest card. A one-line ayah still gets a card of its own
+  /// proportions rather than a strip of paper.
+  static const double minHeight = 640;
 
   /// The card's ground (paper, day and night alike: a shared card is read in
   /// someone else's chat, not in the sharer's theme).
@@ -46,6 +60,19 @@ abstract final class MushafAyahCard {
   /// The card's quiet second colour.
   static const Color muted = Color(0xFF6B6558);
 
+  /// The card's ornament: one hairline between the ayah's reference and the
+  /// app's own mark.
+  static const Color rule = Color(0x338A6A2F);
+
+  /// How far the ayah stands from its reference.
+  static const double _ayahGap = 46;
+
+  /// How far the reference stands from the ornament.
+  static const double _ruleGap = 42;
+
+  /// How far the ornament stands from the mark.
+  static const double _markGap = 34;
+
   /// The height the card will take for [glyphs]: it grows with the ayah, so a
   /// long verse is never clipped and a short one is never lost in paper.
   static double heightFor(String glyphs, TextStyle style) {
@@ -54,11 +81,17 @@ abstract final class MushafAyahCard {
   }
 
   static double _heightFor(double ayahHeight) {
-    const double footer = 96;
-    final total =
-        padding + ayahHeight + 48 + referenceSize * 1.4 + 64 + footer + padding;
-    if (total < 780) return 780;
-    return total;
+    final block =
+        ayahHeight +
+        _ayahGap +
+        referenceSize * 1.35 +
+        _ruleGap +
+        2 +
+        _markGap +
+        markSize * 1.3 +
+        10 +
+        sloganSize * 1.3;
+    return math.max(minHeight, block + padding * 2);
   }
 
   static TextPainter _ayahPainter(String glyphs, TextStyle style) =>
@@ -88,8 +121,6 @@ abstract final class MushafAyahCard {
     );
     final ayah = _ayahPainter(glyphs, style);
     final height = _heightFor(ayah.height);
-    final baseline = height - padding - 48;
-    const markX = width - padding;
 
     final referencePainter = TextPainter(
       text: TextSpan(
@@ -97,12 +128,12 @@ abstract final class MushafAyahCard {
         style: const TextStyle(
           fontFamily: 'IBM Plex Sans Arabic',
           fontSize: referenceSize,
+          fontWeight: FontWeight.w600,
           color: accent,
         ),
       ),
       textDirection: TextDirection.rtl,
     )..layout(maxWidth: width - padding * 2);
-    final referenceY = padding + ayah.height + 48;
 
     final markPainter = TextPainter(
       text: TextSpan(
@@ -121,51 +152,77 @@ abstract final class MushafAyahCard {
         text: slogan,
         style: const TextStyle(
           fontFamily: 'IBM Plex Sans Arabic',
-          fontSize: 28,
+          fontSize: sloganSize,
           color: muted,
         ),
       ),
       textDirection: TextDirection.rtl,
     )..layout(maxWidth: width - padding * 2);
 
+    // The whole composition is centred on the card: the ayah is its centre of
+    // gravity, never a block pushed to the top with a void under it.
+    final block =
+        ayah.height +
+        _ayahGap +
+        referencePainter.height +
+        _ruleGap +
+        2 +
+        _markGap +
+        markSize * 1.3 +
+        10 +
+        sloganPainter.height;
+    var y = (height - block) / 2;
+    final ayahY = y;
+    y += ayah.height + _ayahGap;
+    final referenceY = y;
+    y += referencePainter.height + _ruleGap;
+    final ruleY = y;
+    y += 2 + _markGap;
+    final markY = y;
+    final sloganY = markY + markSize * 1.3 + 10;
+
+    // The mark's icon sits beside the name, both centred as one lockup.
+    const iconSize = 68.0;
+    const iconGap = 18.0;
+    final lockupWidth = iconSize + iconGap + markPainter.width;
+    final lockupLeft = (width - lockupWidth) / 2;
+    const ruleWidth = 132.0;
+
     ui.Image? icon;
     try {
       final mark = await _appIcon();
       icon = mark;
-      const markSizePx = 72.0;
       final recorder = ui.PictureRecorder();
       // Every draw the canvas itself makes is one cascade, and the text is
-      // painted onto it afterwards: a painter cannot join a cascade, and a
-      // cascade, and a card is one flat composition.
+      // painted onto it afterwards: a painter cannot join a cascade, and a card
+      // is one flat composition.
       final canvas = ui.Canvas(recorder)
         ..drawRect(Rect.fromLTWH(0, 0, width, height), Paint()..color = paper)
         ..drawRect(
-          Rect.fromLTWH(
-            padding / 2,
-            padding / 2,
-            width - padding,
-            height - padding,
-          ),
-          Paint()
-            ..color = accent.withValues(alpha: 0.22)
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2,
+          Rect.fromLTWH((width - ruleWidth) / 2, ruleY, ruleWidth, 2),
+          Paint()..color = rule,
         )
         ..drawImageRect(
           mark,
           Rect.fromLTWH(0, 0, mark.width.toDouble(), mark.height.toDouble()),
-          Rect.fromLTWH(padding, baseline, markSizePx, markSizePx),
+          Rect.fromLTWH(lockupLeft, markY, iconSize, iconSize),
           Paint(),
         );
-      ayah.paint(canvas, const Offset(padding, padding));
+      ayah.paint(canvas, Offset(padding, ayahY));
       referencePainter.paint(
         canvas,
         Offset((width - referencePainter.width) / 2, referenceY),
       );
-      markPainter.paint(canvas, Offset(markX - markPainter.width, baseline));
+      markPainter.paint(
+        canvas,
+        Offset(
+          lockupLeft + iconSize + iconGap,
+          markY + (iconSize - markSize * 1.3) / 2,
+        ),
+      );
       sloganPainter.paint(
         canvas,
-        Offset(markX - sloganPainter.width, baseline + 44),
+        Offset((width - sloganPainter.width) / 2, sloganY),
       );
 
       final image = await recorder.endRecording().toImage(

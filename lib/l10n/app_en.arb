@@ -485,6 +485,79 @@
   "reciterHint": "Choose a reciter; the recitation starts at the selected ayah and carries on.",
   "reciterWordByWord": "Word by word",
   "reciterAyahByAyah": "Ayah by ayah",
+  "reciterSearchHint": "Search for a reciter",
+  "reciterSearchEmpty": "No reciter by that name.",
+  "reciterGroupWord": "Word by word",
+  "reciterGroupAyah": "Ayah by ayah",
+  "recitationDownloadsTitle": "Download reciters",
+  "recitationDownloadsHint": "Download a reciter's recitation to listen with no connection.",
+  "recitationDownloadAction": "Download",
+  "recitationDownloading": "Downloading",
+  "recitationDownloaded": "Downloaded",
+  "recitationDownloadPausedLabel": "Paused",
+  "recitationDownloadPause": "Pause",
+  "recitationDownloadResume": "Resume",
+  "recitationDownloadCancel": "Cancel",
+  "recitationDownloadDelete": "Delete audio",
+  "recitationDownloadDeleteTitle": "Delete {name}'s audio?",
+  "@recitationDownloadDeleteTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "recitationDownloadDeleteBody": "It is removed from this device; the recitation stays available when you are online.",
+  "recitationDownloadDeleted": "Removed {name} from this device.",
+  "@recitationDownloadDeleted": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "recitationDownloadDone": "{name}'s recitation is downloaded.",
+  "@recitationDownloadDone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "recitationDownloadSizeUnknown": "Reading the size…",
+  "recitationDownloadFailed": "The download could not finish now; it resumes when the connection is back.",
+  "recitationDownloadNeedConnection": "A connection is needed to start.",
+  "recitationDownloadChapters": "{done} of 114 surahs",
+  "@recitationDownloadChapters": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      }
+    }
+  },
+  "recitationDownloadOnDevice": "On this device: {size}",
+  "@recitationDownloadOnDevice": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "recitationDownloadTotal": "Full size: {size}",
+  "@recitationDownloadTotal": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "recitationOfflineReady": "Plays with no connection",
+  "unitMegabyte": "MB",
+  "unitGigabyte": "GB",
+  "mushafDownloadStarted": "The mushaf pages are downloading. It carries on in the background and you can close the app.",
+  "mushafDownloadAlreadyComplete": "Every mushaf page is already on this device.",
+  "mushafDownloadPausedToast": "The mushaf page download is paused.",
+  "readingDownloadsSubtitle": "Download reciters' audio to listen with no connection.",
   "bookmarkRemove": "Remove bookmark",
   "bookmarkSaved": "Page saved",
   "bookmarkRemoved": "Bookmark removed",

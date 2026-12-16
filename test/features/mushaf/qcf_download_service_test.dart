@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:khatwa/features/mushaf/data/qcf_download_service.dart';
 import 'package:khatwa/features/mushaf/data/qcf_downloader.dart';
@@ -35,28 +36,52 @@ class _RecordingHost implements QcfServiceHost {
   int starts = 0;
   int stops = 0;
   bool live = false;
+  bool paused = false;
   int progress = -1;
   String? text;
+
+  /// The callbacks the service listens for, so a test can play the member.
+  VoidCallback? onPause;
+  VoidCallback? onResume;
+  VoidCallback? onCancel;
 
   @override
   Future<void> start({
     required String title,
     required String text,
     required int progress,
+    required bool paused,
   }) async {
     calls.add('start');
     starts++;
     live = true;
     this.progress = progress;
     this.text = text;
+    this.paused = paused;
   }
 
   @override
-  Future<bool> update({required int progress, String? text}) async {
+  Future<bool> update({
+    required int progress,
+    String? text,
+    required bool paused,
+  }) async {
     calls.add('update');
     this.progress = progress;
+    this.paused = paused;
     if (text != null) this.text = text;
     return live;
+  }
+
+  @override
+  void listen({
+    required VoidCallback onPause,
+    required VoidCallback onResume,
+    required VoidCallback onCancel,
+  }) {
+    this.onPause = onPause;
+    this.onResume = onResume;
+    this.onCancel = onCancel;
   }
 
   @override
@@ -113,6 +138,55 @@ void main() {
     await _settle(downloader);
 
     expect(host.calls, isEmpty);
+    notifier.dispose();
+    downloader.dispose();
+  });
+
+  test('the shade can hold the sweep and let it go again', () async {
+    final downloader = QcfDownloader(_FakeStore());
+    final host = _RecordingHost();
+    final notifier = QcfServiceNotifier(downloader: downloader, host: host);
+
+    downloader.start();
+    await Future<void>.delayed(Duration.zero);
+    // The member taps «إيقاف مؤقت» in the shade.
+    host.onPause?.call();
+    await _settle(downloader);
+
+    // The notification is still up — a held sweep is a state, not an end —
+    // and it now carries the paused wording.
+    expect(host.live, isTrue);
+    expect(host.stops, 0);
+    expect(host.paused, isTrue);
+    expect(downloader.running.value, isFalse);
+    expect(downloader.paused.value, isTrue);
+
+    // «متابعة» carries on from the same page.
+    host.onResume?.call();
+    await _settle(downloader);
+
+    expect(downloader.isComplete, isTrue);
+    expect(host.stops, 1);
+    notifier.dispose();
+    downloader.dispose();
+  });
+
+  test('the shade can cancel the sweep outright', () async {
+    final downloader = QcfDownloader(_FakeStore());
+    final host = _RecordingHost();
+    final notifier = QcfServiceNotifier(downloader: downloader, host: host);
+
+    downloader.start();
+    await Future<void>.delayed(Duration.zero);
+    host.onCancel?.call();
+    await _settle(downloader);
+
+    // Cancelled: the queue stops, the notification goes, and nothing about it
+    // stays latched — a later start works from what is on the disk.
+    expect(host.live, isFalse);
+    expect(downloader.running.value, isFalse);
+    expect(downloader.paused.value, isFalse);
+
     notifier.dispose();
     downloader.dispose();
   });

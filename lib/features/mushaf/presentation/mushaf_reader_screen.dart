@@ -20,7 +20,7 @@ import 'package:khatwa/features/mushaf/presentation/mushaf_names.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_share_image.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_sheets.dart';
 import 'package:khatwa/features/mushaf/presentation/qcf_page_view.dart';
-import 'package:khatwa/features/mushaf/presentation/recitation_bar.dart';
+import 'package:khatwa/features/mushaf/presentation/recitation_card.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/mazayada_provider.dart';
 import 'package:khatwa/logic/providers/mushaf_reader_provider.dart';
@@ -808,16 +808,13 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
     final mazayadaHeight = session != null || _startingMazayada
         ? _MazayadaBar.height + bottomInset
         : 0.0;
-    // The recitation is a state, not a menu: while it is open its bar keeps a
-    // strip of its own, so the page above is never covered and the chrome can
-    // still hide around it.
+    // The recitation is a state, not a menu. Its card floats over the page and
+    // takes no space from it — the member puts it where they want it — so the
+    // page keeps the whole screen even while a recitation is open.
     final reciting = ref.watch(
       recitationControllerProvider.select((state) => state.active),
     );
-    final recitationHeight = reciting
-        ? RecitationBar.height + bottomInset
-        : 0.0;
-    final barHeight = mazayadaHeight + recitationHeight;
+    final barHeight = mazayadaHeight;
     // The recitation crosses the page break by itself; the reader follows it.
     ref.listen(recitationControllerProvider.select((state) => state.location), (
       previous,
@@ -942,13 +939,11 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
                 ),
               ),
             ],
-            if (recitationHeight > 0)
-              Positioned(
-                bottom: mazayadaHeight,
-                left: 0,
-                right: 0,
-                child: const RecitationBar(),
-              ),
+            if (reciting)
+              // The card floats above the page and above the chrome: a
+              // recitation is a state, so nothing may hide it, and its own
+              // place is the member's to choose.
+              const Positioned.fill(child: RecitationCard()),
             if (mazayadaHeight > 0)
               Positioned(
                 bottom: 0,

@@ -493,10 +493,14 @@ class MainActivity : AudioServiceActivity() {
         // The mushaf sweep is Dart's; this channel only starts, updates and
         // stops the foreground service that keeps the process alive and puts
         // the 604 page fonts in the shade. It is deliberately fail-soft.
-        MethodChannel(
+        val channel = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             "%CHANNEL%",
-        ).setMethodCallHandler { call, result ->
+        )
+        // The service answers the member's own taps in the shade (pause,
+        // resume, cancel) through this same channel, so give it one.
+        QcfDownloadService.channel = channel
+        channel.setMethodCallHandler { call, result ->
             when (call.method) {
                 "start" -> {
                     QcfDownloadService.start(
@@ -504,6 +508,7 @@ class MainActivity : AudioServiceActivity() {
                         call.argument<String>("title") ?: "",
                         call.argument<String>("text") ?: "",
                         call.argument<Int>("progress") ?: 0,
+                        call.argument<Boolean>("paused") ?: false,
                     )
                     result.success(true)
                 }
@@ -512,6 +517,7 @@ class MainActivity : AudioServiceActivity() {
                         QcfDownloadService.update(
                             call.argument<Int>("progress") ?: 0,
                             call.argument<String>("text"),
+                            call.argument<Boolean>("paused") ?: false,
                         ),
                     )
                 }
@@ -536,29 +542,52 @@ QCF_DOWNLOAD_SERVICE_TEMPLATE = '''%PACKAGE%
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import io.flutter.plugin.common.MethodChannel
 
 /** Keeps the mushaf sweep alive while the member is away from the app. */
 class QcfDownloadService : Service() {
     companion object {
         private const val CHANNEL_ID = "khatwa_mushaf_download"
         private const val NOTIFICATION_ID = 4201
+        private const val ACTION_PAUSE = "khatwa.qcf.pause"
+        private const val ACTION_RESUME = "khatwa.qcf.resume"
+        private const val ACTION_CANCEL = "khatwa.qcf.cancel"
+
+        /**
+         * The channel back to Dart, handed over by MainActivity when the engine
+         * is up. Null while there is no engine (a process the system restarted
+         * for the service alone): an action then simply does nothing to the
+         * queue, which is the honest answer.
+         */
+        @Volatile
+        var channel: MethodChannel? = null
 
         @Volatile
         private var instance: QcfDownloadService? = null
 
         /** Starts (or re-arms) the service and shows the first progress frame. */
-        fun start(context: Context, title: String, text: String, progress: Int) {
+        fun start(
+            context: Context,
+            title: String,
+            text: String,
+            progress: Int,
+            paused: Boolean,
+        ) {
             val intent = Intent(context, QcfDownloadService::class.java)
                 .putExtra("title", title)
                 .putExtra("text", text)
                 .putExtra("progress", progress)
+                .putExtra("paused", paused)
             try {
                 ContextCompat.startForegroundService(context, intent)
             } catch (_: Exception) {
@@ -568,9 +597,9 @@ class QcfDownloadService : Service() {
         }
 
         /** Moves the notification's bar. Returns whether the service is live. */
-        fun update(progress: Int, text: String?): Boolean {
+        fun update(progress: Int, text: String?, paused: Boolean): Boolean {
             val live = instance ?: return false
-            live.show(progress, text)
+            live.show(progress, text, paused)
             return true
         }
 
@@ -582,6 +611,7 @@ class QcfDownloadService : Service() {
     private var title: String = ""
     private var text: String = ""
     private var progress: Int = 0
+    private var paused: Boolean = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -590,7 +620,26 @@ class QcfDownloadService : Service() {
         intent?.getStringExtra("title")?.let { if (it.isNotEmpty()) title = it }
         intent?.getStringExtra("text")?.let { if (it.isNotEmpty()) text = it }
         progress = intent?.getIntExtra("progress", progress) ?: progress
-        show(progress, text)
+        paused = intent?.getBooleanExtra("paused", paused) ?: paused
+        // A tap in the shade: answer Dart, then show the new state. Dart owns
+        // the queue, so the notification never pretends to have stopped
+        // something it cannot see.
+        when (intent?.action) {
+            ACTION_PAUSE -> {
+                paused = true
+                notifyDart("pause")
+            }
+            ACTION_RESUME -> {
+                paused = false
+                notifyDart("resume")
+            }
+            ACTION_CANCEL -> {
+                notifyDart("cancel")
+                stopSelf()
+                return START_NOT_STICKY
+            }
+        }
+        show(progress, text, paused)
         return START_NOT_STICKY
     }
 
@@ -600,8 +649,50 @@ class QcfDownloadService : Service() {
         super.onDestroy()
     }
 
-    private fun show(progress: Int, text: String?) {
+    /** Tells Dart what the member tapped, on the thread the channel needs. */
+    private fun notifyDart(method: String) {
+        val channel = channel ?: return
+        Handler(Looper.getMainLooper()).post {
+            try {
+                channel.invokeMethod(method, null)
+            } catch (_: Exception) {
+                // A channel that is gone is an app that is gone.
+            }
+        }
+    }
+
+    /** Opens the app when the notification itself is tapped. */
+    private fun contentIntent(): PendingIntent? = try {
+        val launch = packageManager.getLaunchIntentForPackage(packageName)
+        if (launch == null) {
+            null
+        } else {
+            PendingIntent.getActivity(
+                this,
+                0,
+                launch,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+        }
+    } catch (_: Exception) {
+        null
+    }
+
+    /** The pending intent behind one action button. */
+    private fun action(action: String, requestCode: Int): PendingIntent {
+        val intent = Intent(this, QcfDownloadService::class.java).setAction(action)
+        return PendingIntent.getService(
+            this,
+            requestCode,
+            intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+    }
+
+    private fun show(progress: Int, text: String?, paused: Boolean) {
         if (!text.isNullOrEmpty()) this.text = text
+        this.progress = progress
+        this.paused = paused
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
             manager.getNotificationChannel(CHANNEL_ID) == null
@@ -623,6 +714,25 @@ class QcfDownloadService : Service() {
             .setOnlyAlertOnce(true)
             .setSilent(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setContentIntent(contentIntent())
+        if (paused) {
+            builder.addAction(
+                android.R.drawable.ic_media_play,
+                "متابعة",
+                action(ACTION_RESUME, 2),
+            )
+        } else {
+            builder.addAction(
+                android.R.drawable.ic_media_pause,
+                "إيقاف مؤقت",
+                action(ACTION_PAUSE, 1),
+            )
+        }
+        builder.addAction(
+            android.R.drawable.ic_menu_close_clear_cancel,
+            "إلغاء",
+            action(ACTION_CANCEL, 3),
+        )
         startForeground(NOTIFICATION_ID, builder.build())
     }
 }

@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:khatwa/features/mushaf/data/qcf_font_loader.dart';
 import 'package:khatwa/features/mushaf/data/qcf_pack.dart';
 import 'package:khatwa/features/mushaf/presentation/ayah_selection.dart';
+import 'package:khatwa/features/mushaf/presentation/mushaf_names.dart';
 import 'package:khatwa/features/mushaf/presentation/qcf_page_view.dart';
 import 'package:khatwa/features/mushaf/presentation/surah_header_band.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
@@ -132,6 +133,41 @@ void main() {
     expect(find.text('علامة'), findsOneWidget);
   });
 
+  testWidgets('a handle drag anchors the far end and snaps ayah by ayah', (
+    tester,
+  ) async {
+    final page = pageOf(3);
+    await tester.pumpWidget(harness(page));
+    await tester.pumpAndSettle();
+    await tapWord(tester, wordOn(page, 0));
+
+    final startBefore = tester.getCenter(
+      find.byType(AyahSelectionHandle).first,
+    );
+    final endBefore = tester.getCenter(find.byType(AyahSelectionHandle).last);
+
+    // Pull the far handle two lines down the page.
+    final gesture = await tester.startGesture(endBefore);
+    await tester.pump();
+    await gesture.moveTo(tester.getCenter(wordOn(page, 2)));
+    await tester.pump();
+    await gesture.up();
+    await tester.pumpAndSettle();
+
+    // The end that was not dragged has not moved: it is the gesture's anchor.
+    expect(
+      tester.getCenter(find.byType(AyahSelectionHandle).first),
+      startBefore,
+    );
+    // The dragged end followed the finger, and the selection is now a range of
+    // whole ayahs (the bar reads «البقرة ١٧–١٩» rather than one ayah).
+    expect(
+      tester.getCenter(find.byType(AyahSelectionHandle).last),
+      isNot(endBefore),
+    );
+    expect(find.textContaining('–'), findsOneWidget);
+  });
+
   testWidgets('tapping the ayah already selected keeps it', (tester) async {
     final page = pageOf(3);
     var selected = 0;
@@ -181,7 +217,7 @@ void main() {
     expect(find.byType(AyahSelectionBar), findsNothing);
   });
 
-  testWidgets('the frame names the surah, the juz and the page', (
+  testWidgets('the strips name the surah, the juz and the page', (
     tester,
   ) async {
     await tester.pumpWidget(harness(pageOf(3)));
@@ -191,6 +227,46 @@ void main() {
     expect(find.textContaining('البقرة'), findsOneWidget);
     expect(find.textContaining('الجزء'), findsOneWidget);
     expect(find.text('٣'), findsOneWidget);
+
+    // The surah's name is print, not interface copy: it is set in the Quranic
+    // face the app bundles (owner, 2026-12-16c).
+    final surah = tester.widget<Text>(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Text &&
+            (widget.data ?? '').startsWith('سورة') &&
+            widget.style?.fontFamily == kQuranicFace,
+      ),
+    );
+    expect(surah.style?.fontFamily, 'Amiri');
+  });
+
+  testWidgets('the page fills the screen between the two thin strips', (
+    tester,
+  ) async {
+    // The frame's margins and hairline are gone (owner, 2026-12-16c): a page is
+    // the screen, and the only thing outside the script is the strip carrying
+    // the surah and the juz above it and the page's number below it.
+    final page = pageOf(3);
+    await tester.pumpWidget(harness(page));
+    await tester.pumpAndSettle();
+
+    final body = tester.getRect(find.byType(QcfPageBody));
+
+    final slot =
+        tester.getCenter(wordOn(page, 1)).dy -
+        tester.getCenter(wordOn(page, 0)).dy;
+    final first = tester.getCenter(wordOn(page, 0)).dy;
+    var lastIndex = page.lines.length - 1;
+    while (lastIndex > 0 && !page.lines[lastIndex].isText) {
+      lastIndex--;
+    }
+    final last = tester.getCenter(wordOn(page, lastIndex)).dy;
+
+    // At most a slot and a half of page furniture at either end: the script
+    // reaches both edges instead of sitting in the middle of the screen.
+    expect(first - body.top, lessThan(slot * 1.5));
+    expect(body.bottom - last, lessThan(slot * 1.5));
   });
 
   testWidgets("the basmala is the print's own mark, tinted to the page", (
@@ -275,10 +351,11 @@ void main() {
       reason: 'the script size must not change from a short page to a full one',
     );
 
-    // And the block is centred: as much air above it as below it. The block is
-    // eight slots — the band and seven text lines — so its top is a slot and a
-    // half above the first text line's centre, and its bottom half a slot
-    // below the last one's.
+    // And the block is centred: as much air above it as below it, within the
+    // strip the page keeps for its own furniture. The block is eight slots —
+    // the band and seven text lines — so its top is a slot and a half above the
+    // first text line's centre, and its bottom half a slot below the last
+    // one's.
     await tester.pumpWidget(harness(firstPage));
     await tester.pumpAndSettle();
     final body = tester.getRect(find.byType(QcfPageBody));
@@ -291,13 +368,13 @@ void main() {
     final bottomGap = body.bottom - blockBottom;
     expect(
       (topGap - bottomGap).abs(),
-      lessThan(2),
+      lessThan(slot),
       reason: 'the short page must be balanced, not crammed to the top',
     );
     expect(
       topGap,
       greaterThan(slot * 2),
-      reason: 'the short page must breathe, not start at the frame',
+      reason: 'the short page must breathe, not start at the strip',
     );
   });
 

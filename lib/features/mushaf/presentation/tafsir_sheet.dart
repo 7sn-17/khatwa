@@ -7,7 +7,6 @@ import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/features/mushaf/application/qcf_providers.dart';
 import 'package:khatwa/features/mushaf/application/tafsir_providers.dart';
 import 'package:khatwa/features/mushaf/data/qcf_data.dart';
-import 'package:khatwa/features/mushaf/data/qcf_font_loader.dart';
 import 'package:khatwa/features/mushaf/data/tafsir_source.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_names.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
@@ -81,10 +80,15 @@ class TafsirAyah {
 
 /// The tafsir of a member's selection, in the app's own Arabic type.
 ///
-/// One ayah or a range reads the same way: every selected ayah gets its text,
-/// its reference and its explanation, in order. Switching the book re-reads the
+/// One ayah or a range reads the same way: every selected ayah gets its own
+/// block — the reference, the ayah itself on a quiet ground, and the
+/// explanation under it — in order. Switching the book re-reads the
 /// explanations **without touching the selection behind the sheet**, which is
 /// the member's, not the sheet's.
+///
+/// The book's edition and the corpus's terms live in About → «المصادر
+/// والتراخيص» and nowhere else (owner, 2026-12-16c): a member reading an ayah's
+/// explanation does not need a rights line between them and the text.
 class TafsirSheet extends ConsumerStatefulWidget {
   /// Creates the sheet.
   const TafsirSheet({required this.locations, required this.page, super.key});
@@ -184,8 +188,9 @@ class _TafsirSheetState extends ConsumerState<TafsirSheet> {
     unawaited(_read(++_token));
   }
 
-  /// The whole sheet as one message: the ayah, its reference, its explanation
-  /// and where the explanation came from.
+  /// The whole sheet as one message: each ayah, its reference and its
+  /// explanation, and — unlike the sheet itself — where the explanation came
+  /// from, because a copied or shared passage must carry its source.
   String _asText(AppLocalizations l10n, bool arabic) {
     final entries = _entries ?? const <TafsirAyah>[];
     final names = mushafSurahNames(l10n);
@@ -235,57 +240,55 @@ class _TafsirSheetState extends ConsumerState<TafsirSheet> {
     }
   }
 
+  /// What the header says under its title: the selection's own reference.
+  String _headerReference(AppLocalizations l10n) {
+    final names = mushafSurahNames(l10n);
+    final locations = widget.locations;
+    final first = locations.first.split(':');
+    final last = locations.last.split(':');
+    final firstSurah = int.tryParse(first.first) ?? 0;
+    final firstName = firstSurah >= 1 && firstSurah <= names.length
+        ? names[firstSurah - 1]
+        : '';
+    if (locations.length == 1) return '$firstName ${first.last}';
+    final lastSurah = int.tryParse(last.first) ?? 0;
+    final lastName = lastSurah >= 1 && lastSurah <= names.length
+        ? names[lastSurah - 1]
+        : '';
+    return firstSurah == lastSurah
+        ? '$firstName ${first.last}–${last.last}'
+        : '$firstName ${first.last} - $lastName ${last.last}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final tokens = KhatwaTokens.of(context);
     final arabic = Localizations.localeOf(context).languageCode == 'ar';
     final manifest = _manifest;
-    final source = manifest?.byId(_sourceId ?? '');
-    // Watching the runtime is what brings the ayah words in when the sheet is
-    // opened before the reader's own runtime settled.
-    final runtime = ref.watch(qcfRuntimeProvider).value;
     return SafeArea(
       child: ConstrainedBox(
         // Never the whole screen: the sheet slides over the page it explains,
         // and the member must still see the page behind it.
         constraints: BoxConstraints(
-          maxHeight: MediaQuery.sizeOf(context).height * 0.86,
+          maxHeight: MediaQuery.sizeOf(context).height * 0.88,
         ),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+          padding: const EdgeInsets.fromLTRB(18, 10, 18, 14),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               const KhatwaSheetGrabHandle(),
-              const SizedBox(height: 10),
-              Row(
-                children: <Widget>[
-                  const Icon(Lu.bookOpen, size: 20, color: KhatwaColors.gold),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      l10n.tafsirTitle,
-                      style: KhatwaText.rowTitle(tokens.ink),
-                    ),
-                  ),
-                  _SheetAction(
-                    icon: Lu.copy,
-                    label: l10n.copy,
-                    onTap: () => unawaited(_copy(arabic)),
-                    ink: tokens.ink,
-                  ),
-                  _SheetAction(
-                    icon: Lu.share2,
-                    label: l10n.share,
-                    onTap: () => unawaited(_share(arabic)),
-                    ink: tokens.ink,
-                  ),
-                ],
+              const SizedBox(height: 12),
+              _Header(
+                reference: _headerReference(l10n),
+                tokens: tokens,
+                onCopy: () => unawaited(_copy(arabic)),
+                onShare: () => unawaited(_share(arabic)),
               ),
               if (manifest != null && manifest.sources.length > 1) ...<Widget>[
-                const SizedBox(height: 10),
+                const SizedBox(height: 12),
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
@@ -299,8 +302,8 @@ class _TafsirSheetState extends ConsumerState<TafsirSheet> {
                   ],
                 ),
               ],
-              const SizedBox(height: 14),
-              Flexible(child: _body(l10n, tokens, arabic, source, runtime)),
+              const SizedBox(height: 16),
+              Flexible(child: _body(l10n, tokens)),
             ],
           ),
         ),
@@ -308,13 +311,7 @@ class _TafsirSheetState extends ConsumerState<TafsirSheet> {
     );
   }
 
-  Widget _body(
-    AppLocalizations l10n,
-    KhatwaTokens tokens,
-    bool arabic,
-    TafsirSource? source,
-    QcfRuntime? runtime,
-  ) {
+  Widget _body(AppLocalizations l10n, KhatwaTokens tokens) {
     if (_failed) {
       return _Note(
         text: l10n.tafsirLoadFailed,
@@ -333,8 +330,6 @@ class _TafsirSheetState extends ConsumerState<TafsirSheet> {
       );
     }
     final names = mushafSurahNames(l10n);
-    final data = runtime?.data;
-    final fonts = runtime?.fonts;
     return ListView(
       shrinkWrap: true,
       padding: EdgeInsets.zero,
@@ -344,166 +339,192 @@ class _TafsirSheetState extends ConsumerState<TafsirSheet> {
             entry: entry,
             reference: '${names[entry.surah - 1]} ${entry.ayah}',
             missing: l10n.tafsirMissing,
-            data: data,
-            fonts: fonts,
-            page: widget.page,
+            tokens: tokens,
           ),
-          const SizedBox(height: 22),
+          const SizedBox(height: 20),
         ],
-        if (source != null)
-          Text(
-            _edition(l10n, source, arabic),
-            style: KhatwaText.meta(tokens.muted),
+      ],
+    );
+  }
+}
+
+/// The sheet's head: what is being explained, and the two things a member does
+/// with it.
+class _Header extends StatelessWidget {
+  const _Header({
+    required this.reference,
+    required this.tokens,
+    required this.onCopy,
+    required this.onShare,
+  });
+
+  final String reference;
+  final KhatwaTokens tokens;
+  final VoidCallback onCopy;
+  final VoidCallback onShare;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Row(
+      children: <Widget>[
+        // The medallion is the sheet's one piece of emphasis, so the title is
+        // not one more line of identical type.
+        Container(
+          width: 42,
+          height: 42,
+          decoration: BoxDecoration(
+            color: KhatwaColors.gold.withValues(alpha: 0.14),
+            shape: BoxShape.circle,
           ),
-        if (source != null) ...<Widget>[
-          const SizedBox(height: 4),
-          Text(
-            l10n.tafsirAttribution,
-            style: KhatwaText.meta(tokens.muted.withValues(alpha: 0.85)),
+          child: const Icon(Lu.bookOpen, size: 21, color: KhatwaColors.gold),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Text(l10n.tafsirTitle, style: KhatwaText.rowTitle(tokens.ink)),
+              const SizedBox(height: 2),
+              Text(
+                reference,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textDirection: TextDirection.rtl,
+                style: KhatwaText.meta(tokens.pri),
+              ),
+            ],
           ),
-        ],
-        const SizedBox(height: 6),
+        ),
+        _SheetAction(
+          icon: Lu.copy,
+          label: l10n.copy,
+          onTap: onCopy,
+          ink: tokens.ink,
+        ),
+        _SheetAction(
+          icon: Lu.share2,
+          label: l10n.share,
+          onTap: onShare,
+          ink: tokens.ink,
+        ),
       ],
     );
   }
 }
 
 /// One ayah of the selection: its reference, the ayah itself, and its tafsir.
-class _AyahBlock extends StatefulWidget {
+///
+/// The ayah is quoted in the Quranic face the app bundles (Amiri) in the
+/// pack's own vocalised text, on a ground of its own so the eye can tell the
+/// word of Allah from the explanation of it — and the explanation follows in
+/// the app's reading face, justified and unhurried.
+class _AyahBlock extends StatelessWidget {
   const _AyahBlock({
     required this.entry,
     required this.reference,
     required this.missing,
-    required this.page,
-    this.data,
-    this.fonts,
+    required this.tokens,
   });
 
   final TafsirAyah entry;
   final String reference;
   final String missing;
-  final int page;
-  final QcfData? data;
-  final QcfFontLoader? fonts;
-
-  @override
-  State<_AyahBlock> createState() => _AyahBlockState();
-}
-
-class _AyahBlockState extends State<_AyahBlock> {
-  List<QcfAyahWord>? _words;
-  int _token = 0;
-
-  @override
-  void didUpdateWidget(covariant _AyahBlock old) {
-    super.didUpdateWidget(old);
-    // The entry arrives with its words (the sheet read them); this re-read is
-    // for the one case they were not available yet — a runtime that settled
-    // after the sheet opened.
-    if (old.data != widget.data ||
-        old.entry.location != widget.entry.location) {
-      unawaited(_resolve());
-    }
-  }
-
-  Future<void> _resolve() async {
-    final data = widget.data;
-    if (data == null) return;
-    final token = ++_token;
-    final words = await data.ayahWords(
-      widget.entry.location,
-      nearPage: widget.page,
-    );
-    if (!mounted || token != _token) return;
-    setState(() => _words = words);
-  }
+  final KhatwaTokens tokens;
 
   @override
   Widget build(BuildContext context) {
-    final tokens = KhatwaTokens.of(context);
-    // The entry's own words when the reader handed them over, else what the
-    // pack said — the same words either way, so the ayah never reads short.
-    final words = _words ?? widget.entry.words;
-    final fonts = widget.fonts;
-    final drawGlyphs =
-        fonts != null &&
-        words.isNotEmpty &&
-        words.every((word) => fonts.isLoaded(word.page));
+    final text = entry.text.trim();
+    final tafsir = entry.tafsir;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        Text(
-          widget.reference,
-          textDirection: TextDirection.rtl,
-          style: TextStyle(
-            fontFamily: 'IBM Plex Sans Arabic',
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
-            color: tokens.pri,
-          ),
+        Row(
+          children: <Widget>[
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: tokens.pri.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                reference,
+                textDirection: TextDirection.rtl,
+                style: TextStyle(
+                  fontFamily: 'IBM Plex Sans Arabic',
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  height: 1.4,
+                  color: tokens.pri,
+                ),
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: 8),
-        if (drawGlyphs)
-          Directionality(
-            textDirection: TextDirection.rtl,
-            child: Wrap(
-              spacing: 4,
-              runSpacing: 4,
-              children: <Widget>[
-                for (final word in words)
-                  if (word.glyphs.isNotEmpty)
-                    Text(
-                      word.glyphs,
-                      textDirection: TextDirection.rtl,
-                      style: TextStyle(
-                        fontFamily: QcfFontLoader.familyOf(word.page),
-                        fontSize: 21,
-                        height: 1.85,
-                        color: tokens.ink,
-                      ),
-                    ),
-              ],
+        const SizedBox(height: 10),
+        if (text.isNotEmpty)
+          Container(
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+            decoration: BoxDecoration(
+              color: tokens.soft,
+              borderRadius: BorderRadius.circular(18),
             ),
-          )
-        else if (words.isNotEmpty)
-          Text(
-            words.map((word) => word.text).join(' '),
-            textDirection: TextDirection.rtl,
-            textAlign: TextAlign.justify,
-            style: TextStyle(
-              fontFamily: 'IBM Plex Sans Arabic',
-              fontSize: 16,
-              height: 2,
-              color: tokens.ink,
+            child: Text(
+              text,
+              textDirection: TextDirection.rtl,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: kQuranicFace,
+                fontSize: 25,
+                height: 2,
+                color: tokens.ink,
+              ),
             ),
           ),
-        const SizedBox(height: 12),
-        Divider(height: 1, color: tokens.line),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
         Text(
-          widget.entry.tafsir ?? widget.missing,
+          tafsir ?? missing,
           textDirection: TextDirection.rtl,
           textAlign: TextAlign.justify,
           style: TextStyle(
             fontFamily: 'IBM Plex Sans Arabic',
-            fontSize: 15,
-            height: 2,
-            color: widget.entry.tafsir == null
+            fontSize: 15.5,
+            height: 2.15,
+            color: tafsir == null
                 ? tokens.muted
                 : tokens.ink.withValues(alpha: 0.92),
           ),
         ),
-        if (widget.entry.note != null) ...<Widget>[
-          const SizedBox(height: 10),
-          Text(
-            widget.entry.note!,
-            textDirection: TextDirection.rtl,
-            style: TextStyle(
-              fontFamily: 'IBM Plex Sans Arabic',
-              fontSize: 12.5,
-              height: 1.8,
-              color: tokens.muted,
-            ),
+        if (entry.note != null) ...<Widget>[
+          const SizedBox(height: 12),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              // A quiet margin rule: a footnote is part of the book, not a
+              // second voice in the same paragraph.
+              Container(
+                width: 2,
+                height: 34,
+                margin: const EdgeInsetsDirectional.only(top: 2, end: 10),
+                decoration: BoxDecoration(
+                  color: tokens.line,
+                  borderRadius: BorderRadius.circular(1),
+                ),
+              ),
+              Expanded(
+                child: Text(
+                  entry.note!,
+                  textDirection: TextDirection.rtl,
+                  style: TextStyle(
+                    fontFamily: 'IBM Plex Sans Arabic',
+                    fontSize: 12.5,
+                    height: 1.9,
+                    color: tokens.muted,
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ],

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:khatwa/core/constants/app_constants.dart';
 import 'package:khatwa/features/mushaf/data/qcf_downloader.dart';
@@ -16,13 +17,26 @@ abstract interface class QcfServiceHost {
     required String title,
     required String text,
     required int progress,
+    required bool paused,
   });
 
   /// Moves the notification's bar. Returns whether the service is live.
-  Future<bool> update({required int progress, String? text});
+  Future<bool> update({
+    required int progress,
+    String? text,
+    required bool paused,
+  });
 
   /// Takes the notification down.
   Future<void> stop();
+
+  /// Listens for the member's own answers **in the shade**: the notification
+  /// carries «إيقاف مؤقت»/«متابعة» and «إلغاء», and those taps come back here.
+  void listen({
+    required VoidCallback onPause,
+    required VoidCallback onResume,
+    required VoidCallback onCancel,
+  });
 }
 
 /// The real host: one method channel to the generated `QcfDownloadService`.
@@ -40,25 +54,51 @@ class MethodChannelQcfServiceHost implements QcfServiceHost {
     required String title,
     required String text,
     required int progress,
+    required bool paused,
   }) async {
     await _invoke('start', <String, Object?>{
       'title': title,
       'text': text,
       'progress': progress,
+      'paused': paused,
     });
   }
 
   @override
-  Future<bool> update({required int progress, String? text}) async {
+  Future<bool> update({
+    required int progress,
+    String? text,
+    required bool paused,
+  }) async {
     final live = await _invoke('update', <String, Object?>{
       'progress': progress,
       'text': ?text,
+      'paused': paused,
     });
     return live == true;
   }
 
   @override
   Future<void> stop() => _invoke('stop', const <String, Object?>{});
+
+  @override
+  void listen({
+    required VoidCallback onPause,
+    required VoidCallback onResume,
+    required VoidCallback onCancel,
+  }) {
+    channel.setMethodCallHandler((call) async {
+      switch (call.method) {
+        case 'pause':
+          onPause();
+        case 'resume':
+          onResume();
+        case 'cancel':
+          onCancel();
+      }
+      return null;
+    });
+  }
 
   /// Never throws: a missing channel is not an error the member should meet.
   Future<Object?> _invoke(String method, Map<String, Object?> args) async {
@@ -82,27 +122,48 @@ class NoopQcfServiceHost implements QcfServiceHost {
     required String title,
     required String text,
     required int progress,
+    required bool paused,
   }) async {}
 
   @override
-  Future<bool> update({required int progress, String? text}) async => false;
+  Future<bool> update({
+    required int progress,
+    String? text,
+    required bool paused,
+  }) async => false;
 
   @override
   Future<void> stop() async {}
+
+  @override
+  void listen({
+    required VoidCallback onPause,
+    required VoidCallback onResume,
+    required VoidCallback onCancel,
+  }) {}
 }
 
 /// Mirrors the sweep into the Android notification shade.
 ///
-/// It watches the downloader's own `running` and `revision`, so the service is
-/// exactly as alive as the sweep is: it appears with the first gesture that
-/// starts a download, moves once per landed font, and goes when the 604th font
-/// lands. It never touches the queue — that stays the downloader's.
+/// It watches the downloader's own `running` and `paused`, so the shade says
+/// exactly what the sweep is doing — and it is where the member's taps in the
+/// shade come back to the queue: «إيقاف مؤقت» holds it, «متابعة» carries on,
+/// «إلغاء» stops it and takes the notification down. The queue keeps the state;
+/// this only ever mirrors it.
 class QcfServiceNotifier {
   /// Creates the notifier and starts listening.
   QcfServiceNotifier({required this.downloader, required this.host}) {
-    downloader.running.addListener(_onRunning);
+    downloader.running.addListener(_onState);
+    downloader.paused.addListener(_onState);
     downloader.revision.addListener(_onProgress);
-    if (downloader.running.value) unawaited(_sync());
+    host.listen(
+      onPause: downloader.pause,
+      onResume: downloader.start,
+      onCancel: downloader.cancel,
+    );
+    if (downloader.running.value || downloader.paused.value) {
+      unawaited(_sync());
+    }
   }
 
   /// The sweep being mirrored.
@@ -116,14 +177,17 @@ class QcfServiceNotifier {
   bool _pending = false;
   bool _disposed = false;
   int _lastPercent = -1;
+  bool _lastPaused = false;
 
   /// Whether the service is currently up.
   bool get isLive => _live;
 
-  void _onRunning() => unawaited(_sync());
+  void _onState() => unawaited(_sync());
 
   void _onProgress() {
-    if (downloader.running.value) unawaited(_sync());
+    if (downloader.running.value || downloader.paused.value) {
+      unawaited(_sync());
+    }
   }
 
   /// Brings the notification into step with the sweep: one place decides
@@ -138,7 +202,7 @@ class QcfServiceNotifier {
     try {
       while (true) {
         _pending = false;
-        if (downloader.running.value) {
+        if (downloader.running.value || downloader.paused.value) {
           await _show();
         } else {
           await _hide();
@@ -153,18 +217,23 @@ class QcfServiceNotifier {
   Future<void> _show() async {
     final stats = downloader.stats;
     final percent = stats.percent;
-    if (percent == _lastPercent && _live) return;
+    final paused = downloader.paused.value;
+    if (percent == _lastPercent && _live && paused == _lastPaused) return;
     _lastPercent = percent;
-    final body = AppConstants.mushafDownloadNotificationBodyAr(
-      stats.installed,
-      stats.total,
-    );
-    _live = await host.update(progress: percent, text: body);
+    _lastPaused = paused;
+    final body = paused
+        ? AppConstants.mushafDownloadPausedNotificationBodyAr
+        : AppConstants.mushafDownloadNotificationBodyAr(
+            stats.installed,
+            stats.total,
+          );
+    _live = await host.update(progress: percent, text: body, paused: paused);
     if (_live) return;
     await host.start(
       title: AppConstants.mushafDownloadNotificationTitleAr,
       text: body,
       progress: percent,
+      paused: paused,
     );
     _live = true;
   }
@@ -179,7 +248,8 @@ class QcfServiceNotifier {
   /// Stops listening. The notification is taken down by the sweep's own end.
   void dispose() {
     _disposed = true;
-    downloader.running.removeListener(_onRunning);
+    downloader.running.removeListener(_onState);
+    downloader.paused.removeListener(_onState);
     downloader.revision.removeListener(_onProgress);
   }
 }

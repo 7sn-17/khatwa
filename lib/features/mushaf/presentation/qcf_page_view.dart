@@ -416,9 +416,25 @@ class _QcfPageBodyState extends State<QcfPageBody> {
   /// Each word's rectangle, in this page's own coordinates, after layout.
   List<Rect> _rects = <Rect>[];
 
-  AyahSelection? _selection;
+  /// The selection, as its own listenable.
+  ///
+  /// A drag changes it on every pointer move, and a page that rebuilt for each
+  /// one would rebuild the eighty text runs it is made of — which is exactly
+  /// what made dragging feel like it was pulling the whole page along. Only the
+  /// overlay listens, so a drag redraws a wash and two handles.
+  final ValueNotifier<AyahSelection?> _selectionNotifier =
+      ValueNotifier<AyahSelection?>(null);
+
+  AyahSelection? get _selection => _selectionNotifier.value;
+
+  /// The end of the selection that stays put for the whole gesture.
+  ///
+  /// Taken once, when the drag begins: re-deriving it from the selection being
+  /// changed is what let both ends move at once.
+  String? _dragAnchor;
+
   bool _dragging = false;
-  bool? _draggingStart;
+  bool _draggingStart = false;
   QcfSeed? _pendingSeed;
 
   /// The previous tap, and the window in which a second one is a double tap.
@@ -444,6 +460,7 @@ class _QcfPageBodyState extends State<QcfPageBody> {
   @override
   void dispose() {
     _doubleTapTimer?.cancel();
+    _selectionNotifier.dispose();
     super.dispose();
   }
 
@@ -451,10 +468,10 @@ class _QcfPageBodyState extends State<QcfPageBody> {
   void didUpdateWidget(covariant QcfPageBody old) {
     super.didUpdateWidget(old);
     if (!identical(old.page, widget.page)) {
-      _selection = null;
+      _selectionNotifier.value = null;
       _rects = <Rect>[];
       _dragging = false;
-      _draggingStart = null;
+      _dragAnchor = null;
       _lastTapAt = null;
       _doubleTapTimer?.cancel();
       _index();
@@ -544,7 +561,7 @@ class _QcfPageBodyState extends State<QcfPageBody> {
     if (seed == null) return;
     _pendingSeed = null;
     if (!_ayahs.contains(seed.location)) return;
-    _selection = AyahSelection.single(seed.location);
+    _selectionNotifier.value = AyahSelection.single(seed.location);
     if (!inBuild) setState(() {});
   }
 
@@ -582,6 +599,12 @@ class _QcfPageBodyState extends State<QcfPageBody> {
     return best;
   }
 
+  /// How far [point] is from [rect], counting the line before the word.
+  ///
+  /// The vertical gap is weighted fully and the horizontal one by a third: a
+  /// finger dragged down the page must move the end to the ayah **under it**,
+  /// never to whichever word happens to be nearest in a straight line across
+  /// the gutter. A tap inside a word still has both, and still answers zero.
   static double _distanceTo(Rect rect, Offset point) {
     final dx = point.dx < rect.left
         ? rect.left - point.dx
@@ -589,37 +612,58 @@ class _QcfPageBodyState extends State<QcfPageBody> {
     final dy = point.dy < rect.top
         ? rect.top - point.dy
         : (point.dy > rect.bottom ? point.dy - rect.bottom : 0);
-    return math.sqrt(dx * dx + dy * dy);
+    return math.sqrt(dx * dx * 0.09 + dy * dy);
   }
 
-  /// Moves one end of the selection to the ayah under the finger.
+  /// Moves one end of the selection, with the other end held exactly where it
+  /// was when the gesture began.
+  ///
+  /// The unit is the ayah — a glyph means nothing outside its own page font, so
+  /// a selection can never be a character range — and the moving end snaps to
+  /// the ayah under the finger. Crossing the anchor flips the range without
+  /// moving the anchor, so nothing ever jumps to the other side of the page.
   void _dragHandle({required bool start, required Offset global}) {
+    final anchor = _dragAnchor;
     final stack = _stackKey.currentContext?.findRenderObject() as RenderBox?;
-    final selection = _selection;
-    if (stack == null || selection == null) return;
+    if (anchor == null || stack == null) return;
     final index = _wordAt(
       stack.globalToLocal(global),
       tolerance: double.infinity,
     );
     if (index == null) return;
     final target = _ayahs.indexOf(_ayahOf[index]);
-    final firstIndex = _ayahs.indexOf(selection.first);
-    final lastIndex = _ayahs.indexOf(selection.last);
-    if (target < 0 || firstIndex < 0 || lastIndex < 0) return;
-    final a = start ? target : firstIndex;
-    final b = start ? lastIndex : target;
-    final lo = a < b ? a : b;
-    final hi = a < b ? b : a;
+    final fixed = _ayahs.indexOf(anchor);
+    if (target < 0 || fixed < 0) return;
+    final lo = target < fixed ? target : fixed;
+    final hi = target < fixed ? fixed : target;
+    final next = AyahSelection(<String>[
+      for (var i = lo; i <= hi; i++) _ayahs[i],
+    ]);
+    if (next != _selection) _selectionNotifier.value = next;
+  }
+
+  /// Takes hold of one end: the other end becomes the gesture's anchor.
+  void _startDrag({required bool start}) {
+    final selection = _selection;
+    if (selection == null) return;
+    _dragAnchor = start ? selection.last : selection.first;
     setState(() {
-      _selection = AyahSelection(<String>[
-        for (var i = lo; i <= hi; i++) _ayahs[i],
-      ]);
+      _dragging = true;
+      _draggingStart = start;
+    });
+  }
+
+  void _endDrag() {
+    if (!_dragging) return;
+    setState(() {
+      _dragging = false;
+      _dragAnchor = null;
     });
   }
 
   void _clearSelection() {
     if (_selection == null) return;
-    setState(() => _selection = null);
+    _selectionNotifier.value = null;
   }
 
   /// One tap, resolved by where it landed.
@@ -649,7 +693,7 @@ class _QcfPageBodyState extends State<QcfPageBody> {
       // Tapping the ayah that is already the selection keeps it: a tap is not
       // a toggle, and losing the mark to a second tap would be a bug.
       if (current == null || current.count != 1 || current.first != location) {
-        setState(() => _selection = AyahSelection.single(location));
+        _selectionNotifier.value = AyahSelection.single(location);
         widget.onSelect();
       }
       return;
@@ -771,72 +815,68 @@ class _QcfPageBodyState extends State<QcfPageBody> {
                 fit: StackFit.expand,
                 clipBehavior: Clip.none,
                 children: <Widget>[
-                  // What is shared: the frame, the paper and the printed lines.
-                  // Never the selection's own bar, a sibling above it.
+                  // What is shared: the paper, the two strips and the printed
+                  // lines — never the selection's own bar, a sibling above it.
                   RepaintBoundary(
                     key: widget.captureKey,
                     child: ColoredBox(
                       color: paperColour,
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: frame.outerHorizontal,
-                          vertical: frame.outerVertical,
-                        ),
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            border: Border.all(color: frame.rule, width: 1),
-                            borderRadius: BorderRadius.circular(frame.radius),
+                      // The page fills the screen: the strips are the only
+                      // thing outside the script (owner, 2026-12-16c — the
+                      // margins and the hairline are gone).
+                      child: Column(
+                        children: <Widget>[
+                          SizedBox(
+                            height: frame.header,
+                            child: _topStrip(frame),
                           ),
-                          child: Padding(
-                            padding: EdgeInsets.symmetric(
-                              horizontal: frame.innerHorizontal,
-                              vertical: frame.innerVertical,
-                            ),
-                            child: Column(
-                              children: <Widget>[
-                                SizedBox(
-                                  height: frame.strip,
-                                  child: _topStrip(frame),
-                                ),
-                                Expanded(
-                                  // One script size across the whole mushaf,
-                                  // so a short page is a centred block rather
-                                  // than eight lines stretched over the full
-                                  // height with voids between them (which is
-                                  // what pages 1 and 2 looked like).
-                                  child: Center(
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: <Widget>[
-                                        for (var i = 0; i < lines.length; i++)
-                                          SizedBox(
-                                            height: frame.line,
-                                            child: _line(
-                                              lines[i],
-                                              family,
-                                              frame.size,
-                                              dark,
-                                              _lineFirst[i],
-                                              frame.line,
-                                            ),
-                                          ),
-                                      ],
+                          Expanded(
+                            // One script size across the whole mushaf, so a
+                            // short page keeps it and sits as a centred block
+                            // rather than eight lines stretched over the full
+                            // height with voids between them.
+                            child: Center(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: <Widget>[
+                                  for (var i = 0; i < lines.length; i++)
+                                    SizedBox(
+                                      height: frame.line,
+                                      child: _line(
+                                        lines[i],
+                                        family,
+                                        frame.size,
+                                        dark,
+                                        _lineFirst[i],
+                                        frame.line,
+                                      ),
                                     ),
-                                  ),
-                                ),
-                                SizedBox(
-                                  height: frame.strip,
-                                  child: _bottomStrip(frame),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
-                        ),
+                          SizedBox(
+                            height: frame.footer,
+                            child: _bottomStrip(frame),
+                          ),
+                        ],
                       ),
                     ),
                   ),
                   ..._bookmarkRibbons(palette),
-                  ..._selectionOverlay(palette),
+                  // The selection is its own listenable, and only this layer
+                  // listens to it: a handle dragged across the page redraws the
+                  // wash and the two handles, never the eighty text runs the
+                  // page is made of. That is what makes the drag smooth.
+                  Positioned.fill(
+                    child: ValueListenableBuilder<AyahSelection?>(
+                      valueListenable: _selectionNotifier,
+                      builder: (context, selection, _) => Stack(
+                        clipBehavior: Clip.none,
+                        children: _selectionOverlay(selection, palette),
+                      ),
+                    ),
+                  ),
                   if (widget.cursor != null)
                     ValueListenableBuilder<RecitationCursor?>(
                       valueListenable: widget.cursor!,
@@ -852,39 +892,53 @@ class _QcfPageBodyState extends State<QcfPageBody> {
     );
   }
 
-  /// The top of the page frame: the surah on the right, the juz on the left.
+  /// The top of the page: the surah on the right, the juz opposite it.
+  ///
+  /// Print's own type, not the interface's: the surah's name is set in the
+  /// Quranic face the app bundles for it (Amiri), and the strip is page
+  /// furniture — it never grows with the system font, so a large text scale
+  /// cannot spill it over the script.
   Widget _topStrip(_PageFrame frame) {
     final l10n = AppLocalizations.of(context);
     final names = mushafSurahNames(l10n);
     final surahs = widget.page.surahs;
     final first = surahs.isEmpty ? 1 : surahs.first;
     final juz = mushafJuzOfPage(widget.page.page);
-    final style = frame.stripStyle;
-    return Row(
-      children: <Widget>[
-        Expanded(
-          child: Text(
-            l10n.mushafSurahName(
-              first >= 1 && first <= names.length ? names[first - 1] : '',
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: Text(
+              l10n.mushafSurahName(
+                first >= 1 && first <= names.length ? names[first - 1] : '',
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.right,
+              textScaler: TextScaler.noScaling,
+              style: frame.nameStyle,
             ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.right,
-            style: style,
           ),
-        ),
-        const SizedBox(width: 8),
-        Text('${l10n.juz} ${arabicDigits(juz)}', maxLines: 1, style: style),
-      ],
+          const SizedBox(width: 8),
+          Text(
+            '${l10n.juz} ${arabicDigits(juz)}',
+            maxLines: 1,
+            textScaler: TextScaler.noScaling,
+            style: frame.metaStyle,
+          ),
+        ],
+      ),
     );
   }
 
-  /// The bottom of the page frame: the page's own number, as in print.
+  /// The bottom of the page: the page's own number, as in print.
   Widget _bottomStrip(_PageFrame frame) => Center(
     child: Text(
       arabicDigits(widget.page.page),
       maxLines: 1,
-      style: frame.stripStyle,
+      textScaler: TextScaler.noScaling,
+      style: frame.metaStyle,
     ),
   );
 
@@ -1028,8 +1082,10 @@ class _QcfPageBodyState extends State<QcfPageBody> {
   }
 
   /// The wash under the selected words, the two handles and the bar.
-  List<Widget> _selectionOverlay(SelectionPalette palette) {
-    final selection = _selection;
+  List<Widget> _selectionOverlay(
+    AyahSelection? selection,
+    SelectionPalette palette,
+  ) {
     if (selection == null || _rects.isEmpty) return const <Widget>[];
     final byLine = <int, Rect>{};
     var first = -1;
@@ -1090,16 +1146,10 @@ class _QcfPageBodyState extends State<QcfPageBody> {
         top: firstRect.top - AyahSelectionHandle.hitSize / 2,
         child: AyahSelectionHandle(
           palette: palette,
-          dragging: _dragging && _draggingStart == true,
-          onDragStart: () => setState(() {
-            _dragging = true;
-            _draggingStart = true;
-          }),
+          dragging: _dragging && _draggingStart,
+          onDragStart: () => _startDrag(start: true),
           onDragUpdate: (global) => _dragHandle(start: true, global: global),
-          onDragEnd: () => setState(() {
-            _dragging = false;
-            _draggingStart = null;
-          }),
+          onDragEnd: _endDrag,
         ),
       ),
       Positioned(
@@ -1107,16 +1157,10 @@ class _QcfPageBodyState extends State<QcfPageBody> {
         top: lastRect.bottom - AyahSelectionHandle.hitSize / 2,
         child: AyahSelectionHandle(
           palette: palette,
-          dragging: _dragging && _draggingStart == false,
-          onDragStart: () => setState(() {
-            _dragging = true;
-            _draggingStart = false;
-          }),
+          dragging: _dragging && !_draggingStart,
+          onDragStart: () => _startDrag(start: false),
           onDragUpdate: (global) => _dragHandle(start: false, global: global),
-          onDragEnd: () => setState(() {
-            _dragging = false;
-            _draggingStart = null;
-          }),
+          onDragEnd: _endDrag,
         ),
       ),
       Positioned(
@@ -1181,109 +1225,83 @@ class _QcfPageBodyState extends State<QcfPageBody> {
   }
 }
 
-/// The printed page's own frame: its margins, its two strips and its script.
+/// The page's own measure: two strips and the script between them.
 ///
-/// A page used to be drawn edge to edge, which read as cramped: the lines ran
-/// into the screen's own edges with nothing to hold them. The frame gives the
-/// page what print gives it — a margin, a strip at the top carrying the surah
-/// and the juz, a strip at the bottom carrying the page number, and one
-/// hairline rule around the whole of it.
+/// A page **fills the screen**. The only thing outside the script is the thin
+/// strip at the top carrying the surah and the juz and the one at the bottom
+/// carrying the page's number — no margin, no rule, no frame (owner,
+/// 2026-12-16c: “remove the page frame borders and margins entirely”).
 ///
-/// The script size comes from **both** axes, and the block of lines is laid out
-/// at that size rather than stretched to fill the height. A full page fills its
-/// frame; a short page (the two eight-line openings) becomes a centred block
-/// instead of eight lines with voids between them.
+/// The script size is computed against a **full page's** line count, always, so
+/// one size serves the whole mushaf: a full page fills its height exactly, and
+/// a short page — the two eight-line openings — keeps that size and sits as a
+/// centred block instead of eight lines stretched over the screen.
 @immutable
 class _PageFrame {
   const _PageFrame({
-    required this.outerHorizontal,
-    required this.outerVertical,
-    required this.innerHorizontal,
-    required this.innerVertical,
-    required this.strip,
+    required this.header,
+    required this.footer,
     required this.line,
     required this.size,
-    required this.radius,
-    required this.rule,
-    required this.stripStyle,
+    required this.nameStyle,
+    required this.metaStyle,
   });
 
-  /// Measures the frame for [constraints].
-  ///
-  /// The script size is computed against a **full page's** line count, always:
-  /// that is what keeps one script size across the whole mushaf. A full page
-  /// then fills its frame exactly; a short page keeps the same size and sits as
-  /// a centred block, which is what the two openings are.
+  /// Measures the page for [constraints].
   factory _PageFrame.of(BoxConstraints constraints, {required bool dark}) {
     final w = constraints.maxWidth;
     final h = constraints.maxHeight;
-    final outerHorizontal = math.max<double>(
-      6,
-      math.min<double>(18, w * 0.035),
-    );
-    final outerVertical = math.max<double>(4, math.min<double>(14, h * 0.012));
-    final innerHorizontal = math.max<double>(
-      4,
-      math.min<double>(14, w * 0.018),
-    );
-    final innerVertical = math.max<double>(3, math.min<double>(10, h * 0.008));
-    final contentW = w - 2 * outerHorizontal - 2 * innerHorizontal;
-    final contentH = h - 2 * outerVertical - 2 * innerVertical;
-    final byWidth = math.max<double>(1, contentW) / 17;
-    final strip = math.max<double>(16, math.min<double>(38, byWidth * 1.5));
-    final textH = math.max<double>(1, contentH - 2 * strip);
+    final header = math.max<double>(18, math.min<double>(30, h * 0.032));
+    final footer = math.max<double>(16, math.min<double>(26, h * 0.028));
+    final textH = math.max<double>(1, h - header - footer);
+    // The width is what caps the script: seventeen words are the widest line
+    // the printed mushaf has, so a size that fits seventeen fits every line at
+    // its own size, and no line is ever silently scaled down on its own.
+    final byWidth = math.max<double>(1, w - 8) / 17;
     final byHeight = textH / (kQcfDefaultLines * 1.85);
     final size = math.max<double>(1, math.min<double>(byWidth, byHeight));
     final gold = dark ? const Color(0xFFC08A2E) : const Color(0xFF8A6A2F);
     return _PageFrame(
-      outerHorizontal: outerHorizontal,
-      outerVertical: outerVertical,
-      innerHorizontal: innerHorizontal,
-      innerVertical: innerVertical,
-      strip: strip,
-      line: size * 1.85,
+      header: header,
+      footer: footer,
+      // One slot per printed line: a full page's fifteen slots are the whole
+      // height between the strips.
+      line: textH / kQcfDefaultLines,
       size: size,
-      radius: 10,
-      // A hairline, not an ornament: it is the page's edge, the way a printed
-      // page has one, and it is quiet enough to disappear behind the script.
-      rule: gold.withValues(alpha: dark ? 0.30 : 0.24),
-      stripStyle: TextStyle(
-        fontFamily: 'IBM Plex Sans Arabic',
-        fontSize: math.max(10, strip * 0.42),
-        fontWeight: FontWeight.w500,
-        height: 1.1,
-        color: gold.withValues(alpha: dark ? 0.85 : 0.95),
+      // Print's own face for the page's furniture. Amiri is the Quranic naskh
+      // the app bundles: a surah's name is not interface copy, and it is set
+      // the way a mushaf sets it.
+      nameStyle: TextStyle(
+        fontFamily: kQuranicFace,
+        fontSize: math.max<double>(11, header * 0.82),
+        fontWeight: FontWeight.w700,
+        height: 1,
+        color: gold,
+      ),
+      metaStyle: TextStyle(
+        fontFamily: kQuranicFace,
+        fontSize: math.max<double>(10, footer * 0.8),
+        height: 1,
+        color: gold.withValues(alpha: dark ? 0.8 : 0.9),
       ),
     );
   }
 
-  /// Margin between the screen's edge and the frame's rule.
-  final double outerHorizontal;
+  /// The strip at the top: the surah's name and the juz.
+  final double header;
 
-  /// Margin between the screen's edge and the frame's rule.
-  final double outerVertical;
+  /// The strip at the bottom: the page's number.
+  final double footer;
 
-  /// Margin between the frame's rule and the page's content.
-  final double innerHorizontal;
-
-  /// Margin between the frame's rule and the page's content.
-  final double innerVertical;
-
-  /// The height of the top and bottom strips (surah/juz, page number).
-  final double strip;
-
-  /// One printed line's slot, at the frame's own script size.
+  /// One printed line's slot, at the page's own script size.
   final double line;
 
   /// The script size the page is drawn at.
   final double size;
 
-  /// The rule's corner radius.
-  final double radius;
+  /// The surah's name, in the Quranic face.
+  final TextStyle nameStyle;
 
-  /// The frame's hairline.
-  final Color rule;
-
-  /// The strips' type.
-  final TextStyle stripStyle;
+  /// The juz and the page number.
+  final TextStyle metaStyle;
 }

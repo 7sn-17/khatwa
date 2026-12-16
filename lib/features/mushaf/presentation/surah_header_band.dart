@@ -73,9 +73,9 @@ class SurahHeaderBand extends StatelessWidget {
                           textDirection: TextDirection.rtl,
                           textScaler: TextScaler.noScaling,
                           style: TextStyle(
-                            fontFamily: 'IBM Plex Sans Arabic',
-                            fontSize: bandHeight * 0.5,
-                            fontWeight: FontWeight.w600,
+                            fontFamily: kQuranicFace,
+                            fontSize: bandHeight * 0.56,
+                            fontWeight: FontWeight.w700,
                             height: 1,
                             color: ink,
                           ),

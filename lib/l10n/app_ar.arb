@@ -362,6 +362,79 @@
   "reciterHint": "اختر قارئاً؛ تبدأ التلاوة من الآية المحددة ثم تتابع بعدها.",
   "reciterWordByWord": "بالكلمة",
   "reciterAyahByAyah": "بالآية",
+  "reciterSearchHint": "ابحث باسم القارئ",
+  "reciterSearchEmpty": "لا يوجد قارئ بهذا الاسم.",
+  "reciterGroupWord": "بكلمة بكلمة",
+  "reciterGroupAyah": "آية بآية",
+  "recitationDownloadsTitle": "تحميل القراء",
+  "recitationDownloadsHint": "نزّل صوت قارئ كاملاً ليعمل بلا إنترنت.",
+  "recitationDownloadAction": "تنزيل",
+  "recitationDownloading": "جارٍ التنزيل",
+  "recitationDownloaded": "محمَّل",
+  "recitationDownloadPausedLabel": "متوقف مؤقتاً",
+  "recitationDownloadPause": "إيقاف مؤقت",
+  "recitationDownloadResume": "متابعة",
+  "recitationDownloadCancel": "إلغاء",
+  "recitationDownloadDelete": "حذف الصوت",
+  "recitationDownloadDeleteTitle": "حذف صوت {name}؟",
+  "@recitationDownloadDeleteTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "recitationDownloadDeleteBody": "يُحذف من جهازك، ويبقى في المكتبة للاستماع عند الاتصال.",
+  "recitationDownloadDeleted": "حُذف صوت ⁨{name}⁩ من جهازك.",
+  "@recitationDownloadDeleted": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "recitationDownloadDone": "اكتمل تنزيل صوت ⁨{name}⁩.",
+  "@recitationDownloadDone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "recitationDownloadSizeUnknown": "يُقرأ الحجم…",
+  "recitationDownloadFailed": "تعذّر إكمال التنزيل الآن؛ يُكمَل عند عودة الاتصال.",
+  "recitationDownloadNeedConnection": "يلزم اتصال بالإنترنت للبدء.",
+  "recitationDownloadChapters": "{done} من ١١٤ سورة",
+  "@recitationDownloadChapters": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      }
+    }
+  },
+  "recitationDownloadOnDevice": "على جهازك: {size}",
+  "@recitationDownloadOnDevice": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "recitationDownloadTotal": "الحجم الكامل: {size}",
+  "@recitationDownloadTotal": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "recitationOfflineReady": "يُسمع بلا إنترنت",
+  "unitMegabyte": "م.ب",
+  "unitGigabyte": "ج.ب",
+  "mushafDownloadStarted": "بدأ تنزيل صفحات المصحف. يُكمِل في الخلفية ويمكنك إغلاق التطبيق.",
+  "mushafDownloadAlreadyComplete": "صفحات المصحف كاملة على جهازك.",
+  "mushafDownloadPausedToast": "أُوقف تنزيل صفحات المصحف مؤقتاً.",
+  "readingDownloadsSubtitle": "تنزيل صوت القرّاء للاستماع بلا إنترنت.",
   "bookmarkRemove": "إزالة العلامة",
   "bookmarkSaved": "حُفظت الصفحة",
   "bookmarkRemoved": "أُزيلت العلامة",

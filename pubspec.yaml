@@ -127,6 +127,15 @@ flutter:
           weight: 600
         - asset: assets/fonts/ibm_plex_sans_arabic/IBMPlexSansArabic-Bold.ttf
           weight: 700
+    # Amiri: the Quranic naskh the app sets a surah's name in on the page, and
+    # the print-set headings of the mushaf. Bundled like the rest (OFL 1.1, the
+    # licence beside it) — the reader must never wait on a font download.
+    - family: Amiri
+      fonts:
+        - asset: assets/fonts/amiri/Amiri-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/amiri/Amiri-Bold.ttf
+          weight: 700
     # Lucide, used for every content icon (the bottom bar keeps Material's
     # outlined/filled pairs). Vendored + mapped by codepoint: see
     # tool/generate_lucide_icons.mjs and lib/ui/widgets/design/lu_icons.dart.

@@ -7,6 +7,8 @@ import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/features/mushaf/application/mushaf_providers.dart';
 import 'package:khatwa/features/mushaf/application/qcf_providers.dart';
+import 'package:khatwa/features/mushaf/data/qcf_downloader.dart';
+import 'package:khatwa/features/mushaf/presentation/downloads_screen.dart';
 import 'package:khatwa/features/mushaf/data/reading_direction.dart';
 import 'package:khatwa/features/updates/application/check_everything.dart';
 import 'package:khatwa/features/updates/application/installed_app.dart';
@@ -299,6 +301,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   lineColor: line,
                   children: const <Widget>[
                     _ReadingDirectionRow(),
+                    _RecitationDownloadsRow(
+                      icon: Lu.download,
+                      tile: _TileTone.blue,
+                    ),
                     _MushafStorageRow(),
                   ],
                 ),
@@ -1952,73 +1958,162 @@ class _ReadingDirectionSheet extends StatelessWidget {
 
 /// Settings → القراءة → what of the mushaf is already on this device.
 ///
-/// Deliberately quiet and read-only. A setting is the one place download state
-/// may be shown; everywhere else it stays out of the way — no banner, no
-/// prompt, no barrier, and no talk about the connection.
+/// A setting is the one place download state may be shown; everywhere else it
+/// stays out of the way — no banner, no prompt, no barrier, and no talk about
+/// the connection. It is also a **control**, not a gauge: a tap starts the
+/// sweep and answers at once (a toast, and the row's own state), and while it
+/// runs it offers «إيقاف مؤقت» — the same two answers the notification gives,
+/// because a member who is looking at the app should not have to reach for the
+/// shade to stop it (owner, 2026-12-16c).
 class _MushafStorageRow extends ConsumerWidget {
   const _MushafStorageRow();
 
   @override
-  @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final tokens = KhatwaTokens.of(context);
-    final runtime = ref.watch(qcfRuntimeProvider).value;
-    final downloader = runtime?.downloader;
+    final downloader = ref.watch(qcfRuntimeProvider).value?.downloader;
     if (downloader == null) return const SizedBox(height: 64);
-    return ValueListenableBuilder<int>(
-      valueListenable: downloader.revision,
-      builder: (context, revision, _) {
+    return ListenableBuilder(
+      listenable: Listenable.merge(<Listenable>[
+        downloader.revision,
+        downloader.running,
+        downloader.paused,
+      ]),
+      builder: (context, _) {
         final stats = downloader.stats;
         final done = stats.isComplete;
-        return InkWell(
-          onTap: done ? null : downloader.start,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-            child: Row(
-              children: <Widget>[
-                Icon(LucideIcons.cloudDownload, size: 20, color: tokens.muted),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Row(
-                        children: <Widget>[
-                          Expanded(
-                            child: Text(
-                              l10n.mushafDownloadTitle,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: KhatwaText.rowTitle(tokens.ink),
+        final running = downloader.running.value;
+        final paused = downloader.paused.value;
+        return Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: () => _start(context, l10n, downloader, done: done),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+              child: Row(
+                children: <Widget>[
+                  if (running || paused)
+                    SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: Center(
+                        child: KhatwaSpinner(color: tokens.pri, size: 16),
+                      ),
+                    )
+                  else
+                    Icon(Lu.cloudDownload, size: 20, color: tokens.muted),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Row(
+                          children: <Widget>[
+                            Expanded(
+                              child: Text(
+                                l10n.mushafDownloadTitle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: KhatwaText.rowTitle(tokens.ink),
+                              ),
                             ),
-                          ),
-                          Text(
-                            done
-                                ? l10n.mushafDownloadComplete
-                                : '${stats.percent}%',
-                            style: KhatwaText.rowSub(tokens.muted),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 7),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(3),
-                        child: LinearProgressIndicator(
-                          value: (stats.percent / 100).clamp(0, 1),
-                          minHeight: 4,
-                          backgroundColor: tokens.line,
-                          color: tokens.pri,
+                            if (running || paused)
+                              IconButton(
+                                onPressed: running
+                                    ? downloader.pause
+                                    : downloader.start,
+                                tooltip: running
+                                    ? l10n.recitationDownloadPause
+                                    : l10n.recitationDownloadResume,
+                                iconSize: 18,
+                                visualDensity: VisualDensity.compact,
+                                color: tokens.pri,
+                                icon: Icon(
+                                  running
+                                      ? LucideIcons.pause
+                                      : LucideIcons.play,
+                                ),
+                              ),
+                            Text(
+                              paused
+                                  ? l10n.recitationDownloadPausedLabel
+                                  : done
+                                  ? l10n.mushafDownloadComplete
+                                  : '${stats.percent}%',
+                              style: KhatwaText.rowSub(tokens.muted),
+                            ),
+                          ],
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 7),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(3),
+                          child: LinearProgressIndicator(
+                            value: (stats.percent / 100).clamp(0, 1),
+                            minHeight: 4,
+                            backgroundColor: tokens.line,
+                            color: paused ? tokens.muted : tokens.pri,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         );
       },
+    );
+  }
+
+  /// Answers the tap **at once**: the sweep starts, and one sentence says so.
+  /// A member who taps and sees nothing has no way to tell a download that
+  /// began from a button that did nothing (owner, 2026-12-16c).
+  void _start(
+    BuildContext context,
+    AppLocalizations l10n,
+    QcfDownloader downloader, {
+    required bool done,
+  }) {
+    if (done) {
+      KhatwaToast.show(
+        context,
+        title: l10n.mushafDownloadAlreadyComplete,
+        icon: Lu.check,
+      );
+      return;
+    }
+    downloader.start();
+    KhatwaToast.show(
+      context,
+      title: l10n.mushafDownloadStarted,
+      icon: Lu.cloudDownload,
+    );
+  }
+}
+
+/// Settings → القراءة → «تحميل القراء»: the reciters' own audio, kept on the
+/// phone for listening with no connection.
+class _RecitationDownloadsRow extends StatelessWidget {
+  const _RecitationDownloadsRow({required this.icon, required this.tile});
+
+  final IconData icon;
+  final _TileTone tile;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return _SettingsRow(
+      icon: icon,
+      tile: tile,
+      title: l10n.recitationDownloadsTitle,
+      subtitle: l10n.readingDownloadsSubtitle,
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => const RecitationDownloadsScreen(),
+        ),
+      ),
     );
   }
 }
