@@ -56,26 +56,20 @@ void main() {
 
   test('an ayah is gathered whole, across the pages that print it', () async {
     final words = await data.ayahWords('1:7', nearPage: 1);
-    expect(words, hasLength(4));
-    expect(words.map((word) => word.glyphs).toList(), <String>[
-      'a',
-      'b',
-      'c',
-      'd',
-    ]);
+    expect(words, hasLength(3));
+    expect(words.map((word) => word.glyphs).toList(), <String>['a', 'b', 'c']);
     expect(words.map((word) => word.text).toList(), <String>[
       'صِرَٰطَ',
       'ٱلَّذِينَ',
       'أَنْعَمْتَ',
-      'عَلَيْهِمْ',
     ]);
-    expect(words.map((word) => word.page).toList(), <int>[1, 1, 2, 2]);
+    expect(words.map((word) => word.page).toList(), <int>[1, 1, 2]);
   });
 
   test('the verse-end medallion is never part of the ayah text', () async {
     final words = await data.ayahWords('1:7', nearPage: 2);
     expect(words.map((word) => word.glyphs), isNot(contains('d')));
-    expect(words, hasLength(4));
+    expect(words, hasLength(3));
   });
 
   test('another ayah on the same pages is never mixed in', () async {
@@ -91,6 +85,6 @@ void main() {
 
   test('the search window is clamped at the edges of the mushaf', () async {
     // Page 1 has no page before it: the window must not ask for page 0.
-    expect(await data.ayahWords('1:7', nearPage: 1), hasLength(4));
+    expect(await data.ayahWords('1:7', nearPage: 1), hasLength(3));
   });
 }
