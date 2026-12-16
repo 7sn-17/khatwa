@@ -672,6 +672,8 @@
   "save": "حفظ",
   "search": "بحث",
   "searchSurahOrPage": "ابحث عن سورة أو رقم صفحة",
+  "searchAyahResults": "نتائج الآيات",
+  "searchAyahEmpty": "لا توجد آيات بهذه الكلمات.",
   "settings": "الإعدادات",
   "settingsSaved": "تم حفظ الإعدادات",
   "share": "مشاركة",

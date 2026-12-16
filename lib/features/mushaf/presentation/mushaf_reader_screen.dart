@@ -51,11 +51,18 @@ class MushafReaderScreen extends ConsumerStatefulWidget {
     this.assignmentId,
     this.groupId,
     this.resumeFromSaved = true,
+    this.highlightLocation,
     super.key,
   });
 
   /// The 1-based page to open on.
   final int initialPage;
+
+  /// An ayah (`surah:ayah`) to open **selected**, e.g. from a search hit.
+  ///
+  /// The reader hands it to every page and only the one that prints it acts, so
+  /// the member lands on the page with the ayah already marked.
+  final String? highlightLocation;
 
   /// The wird's own first page **as the server recorded it**
   /// (`start_pointer + 1`), or null to take it from [wirdPages].
@@ -851,6 +858,7 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
                     transform: _transform,
                     onSingleTap: _toggleChrome,
                     onToggleZoom: _toggleZoom,
+                    seedLocation: widget.highlightLocation,
                     onGestureStart: _onGestureStart,
                     onGestureUpdate: _onGestureUpdate,
                     onGestureEnd: _onGestureEnd,
@@ -930,6 +938,7 @@ class _MushafPageText extends ConsumerWidget {
     required this.onGestureStart,
     required this.onGestureUpdate,
     required this.onGestureEnd,
+    this.seedLocation,
   });
 
   final int page;
@@ -940,6 +949,7 @@ class _MushafPageText extends ConsumerWidget {
   final GestureScaleStartCallback onGestureStart;
   final GestureScaleUpdateCallback onGestureUpdate;
   final GestureScaleEndCallback onGestureEnd;
+  final String? seedLocation;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -960,6 +970,7 @@ class _MushafPageText extends ConsumerWidget {
           transform: transform,
           onSingleTap: onSingleTap,
           onToggleZoom: onToggleZoom,
+          seedLocation: seedLocation,
         ),
       ),
     );

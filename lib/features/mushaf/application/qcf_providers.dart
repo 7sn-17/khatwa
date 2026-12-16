@@ -6,6 +6,7 @@ import 'package:khatwa/features/mushaf/data/qcf_download_service.dart';
 import 'package:khatwa/features/mushaf/data/qcf_downloader.dart';
 import 'package:khatwa/features/mushaf/data/qcf_font_loader.dart';
 import 'package:khatwa/features/mushaf/data/qcf_pack_store.dart';
+import 'package:khatwa/features/mushaf/data/qcf_text_index.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -21,6 +22,7 @@ class QcfRuntime {
     required this.downloader,
     required this.fonts,
     required this.service,
+    required this.index,
   });
 
   /// The bundled layout pack.
@@ -37,6 +39,9 @@ class QcfRuntime {
 
   /// Mirrors the sweep into the Android notification shade.
   final QcfServiceNotifier service;
+
+  /// The whole Quran's plain text, assembled from the pack for search.
+  final QcfTextIndex index;
 }
 
 /// Builds the runtime once per process, after the font manifest is read.
@@ -69,7 +74,28 @@ Future<QcfRuntime> qcfRuntime(Ref ref) async {
     downloader: downloader,
     fonts: fonts,
     service: service,
+    index: QcfTextIndex(data),
   );
+}
+
+/// The ayahs whose text contains [query], from the bundled pack.
+///
+/// Keyed by the query itself, so typing and deleting re-uses what was already
+/// found instead of re-scanning the whole Quran for every keystroke.
+@riverpod
+Future<List<QcfAyah>> qcfAyahSearch(Ref ref, String query) async {
+  final runtime = await ref.watch(qcfRuntimeProvider.future);
+  return runtime.index.search(query);
+}
+
+/// Warms the ayah index so the first search is not the one that pays for it.
+///
+/// Called when the Mushaf tab opens: the pass over the 604 bundled pages runs
+/// in the background, and by the time a member types, it has finished.
+@Riverpod(keepAlive: true)
+Future<void> qcfSearchWarmup(Ref ref) async {
+  final runtime = await ref.watch(qcfRuntimeProvider.future);
+  await runtime.index.ensure();
 }
 
 Future<Directory> _qcfDirectory() async {

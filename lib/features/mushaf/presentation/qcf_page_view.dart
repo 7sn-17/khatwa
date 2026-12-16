@@ -45,6 +45,7 @@ class QcfPageView extends ConsumerStatefulWidget {
     required this.transform,
     required this.onSingleTap,
     required this.onToggleZoom,
+    this.seedLocation,
     super.key,
   });
 
@@ -62,6 +63,12 @@ class QcfPageView extends ConsumerStatefulWidget {
 
   /// The reader's fit ↔ zoomed toggle (a double tap while zoomed).
   final VoidCallback onToggleZoom;
+
+  /// An ayah to select as soon as this page is ready, e.g. a search hit.
+  ///
+  /// Only the page that actually prints it acts on it, so a caller can hand the
+  /// same location to every page.
+  final String? seedLocation;
 
   @override
   ConsumerState<QcfPageView> createState() => _QcfPageViewState();
@@ -140,6 +147,7 @@ class _QcfPageViewState extends ConsumerState<QcfPageView> {
           transform: widget.transform,
           onSingleTap: widget.onSingleTap,
           onToggleZoom: widget.onToggleZoom,
+          seedLocation: widget.seedLocation,
         );
       },
     );
@@ -202,12 +210,14 @@ class _QcfPageBody extends StatefulWidget {
     required this.transform,
     required this.onSingleTap,
     required this.onToggleZoom,
+    this.seedLocation,
   });
 
   final QcfPage page;
   final TransformationController transform;
   final VoidCallback onSingleTap;
   final VoidCallback onToggleZoom;
+  final String? seedLocation;
 
   @override
   State<_QcfPageBody> createState() => _QcfPageBodyState();
@@ -245,11 +255,13 @@ class _QcfPageBodyState extends State<_QcfPageBody> {
   bool _dragging = false;
   bool? _draggingStart;
   Offset? _pendingTap;
+  String? _pendingSeed;
 
   @override
   void initState() {
     super.initState();
     _index();
+    _pendingSeed = widget.seedLocation;
   }
 
   @override
@@ -261,6 +273,12 @@ class _QcfPageBodyState extends State<_QcfPageBody> {
       _dragging = false;
       _draggingStart = null;
       _index();
+      _pendingSeed = widget.seedLocation;
+      return;
+    }
+    if (widget.seedLocation != null &&
+        widget.seedLocation != old.seedLocation) {
+      _pendingSeed = widget.seedLocation;
     }
   }
 
@@ -314,8 +332,25 @@ class _QcfPageBodyState extends State<_QcfPageBody> {
       );
       rects.add(Rect.fromPoints(topLeft, bottomRight));
     }
-    if (_sameRects(rects, _rects)) return;
-    setState(() => _rects = rects);
+    if (_sameRects(rects, _rects)) {
+      _applySeed();
+      return;
+    }
+    setState(() {
+      _rects = rects;
+      _applySeed(inBuild: true);
+    });
+  }
+
+  /// Selects a location handed in from outside (a search hit) once the page has
+  /// been measured. It is applied once, and only by the page that prints it.
+  void _applySeed({bool inBuild = false}) {
+    final seed = _pendingSeed;
+    if (seed == null) return;
+    _pendingSeed = null;
+    if (!_ayahs.contains(seed)) return;
+    _selection = AyahSelection.single(seed);
+    if (!inBuild) setState(() {});
   }
 
   static bool _sameRects(List<Rect> a, List<Rect> b) {
