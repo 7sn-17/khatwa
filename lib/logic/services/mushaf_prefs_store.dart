@@ -126,7 +126,7 @@ class MushafPrefsStore {
     await _writeAyahBookmarks(<String>[...saved]..remove(location));
   }
 
-  /// Whether [location] looks like `surah:ayah` with real numbers.
+  /// Whether [value] looks like `surah:ayah` with real numbers.
   static bool _isLocation(String value) {
     final parts = value.split(':');
     if (parts.length != 2) return false;
