@@ -10,6 +10,7 @@ import 'package:khatwa/features/adhkar_preview/lab/lab_screen.dart';
 import 'package:khatwa/features/adhkar_preview/lab/lab_style.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/ui/screens/adhkar/adhkar_image_slots.dart';
+import 'package:khatwa/ui/widgets/design/adhkar_icons.dart';
 import 'package:khatwa/ui/widgets/design/lu_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -128,12 +129,8 @@ void main() {
   ) async {
     await pumpLab(tester);
     final card = tester.getRect(find.byType(LabCategoryCard).first);
-    final disc = tester.getRect(
-      find.descendant(
-        of: find.byType(LabCategoryCard).first,
-        matching: find.byType(Icon).first,
-      ),
-    );
+    // The category glyph is unique to its card, so this finds the disc itself.
+    final disc = tester.getRect(find.byIcon(AdhkarIcons.morning));
     expect(
       disc.center.dx,
       greaterThan(card.center.dx),
