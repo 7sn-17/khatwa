@@ -55,6 +55,12 @@ dependencies:
   image_picker: ^1.1.2
   intl: ^0.20.3
   json_annotation: ^4.12.0
+  # Recitation (design §6.10): one player, and the background/media-notification
+  # layer over it — a lock-screen control and a live notification while the
+  # member listens with the screen off. `just_audio_background` re-exports the
+  # `MediaItem` tag, so `audio_service` itself is not a direct dependency.
+  just_audio: ^0.10.6
+  just_audio_background: ^0.0.1-beta.17
   lucide_icons_flutter: ^4.0.4
   material_ui: ^1.12.0
   package_info_plus: ^10.2.2
