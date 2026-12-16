@@ -1271,10 +1271,6 @@ class _ChromeIconButton extends StatelessWidget {
 
 /// The temporary bottom bar: a slim scrubber, and «إنهاء الورد» in a wird.
 class _ReaderBottomBar extends StatelessWidget {
-  /// The bar's own height, before the system's bottom inset: the floating
-  /// recitation card keeps this much clear so it never lands on the chrome.
-  static const double height = 74;
-
   const _ReaderBottomBar({
     required this.page,
     required this.onSeek,
@@ -1283,6 +1279,10 @@ class _ReaderBottomBar extends StatelessWidget {
     required this.onQuickSettings,
     required this.onFinish,
   });
+
+  /// The bar's own height, before the system's bottom inset: the floating
+  /// recitation card keeps this much clear so it never lands on the chrome.
+  static const double height = 74;
 
   final int page;
   final ValueChanged<int> onSeek;

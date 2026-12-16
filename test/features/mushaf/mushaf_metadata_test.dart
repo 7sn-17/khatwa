@@ -23,12 +23,7 @@ void main() {
   });
 
   group("the tab's search rule", () {
-    const List<String> names = <String>[
-      'الفاتحة',
-      'البقرة',
-      'آل عمران',
-      'النساء',
-    ];
+    const names = <String>['الفاتحة', 'البقرة', 'آل عمران', 'النساء'];
 
     test('finds a surah by name, folded', () {
       expect(mushafSurahMatches(2, 'البقرة', names), isTrue);
@@ -118,7 +113,3 @@ void main() {
     expect(mushafSurahsOnPage(999), <int>[112, 113, 114]);
   });
 }
-
-// The Mushaf tab's search rule, tested where it lives rather than through a
-// screen: the tab passes its own localised names in.
-void _searchTests() {}
