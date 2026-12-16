@@ -86,16 +86,23 @@ void main() {
   Finder wordOn(QcfPage page, int line) =>
       find.text(page.lines[line].words.first.glyphs).first;
 
-  /// A single tap on [finder], with the double-tap window left to close, so
-  /// the tap is a single one and no timer is still pending when the test ends.
-  Future<void> tapWord(WidgetTester tester, Finder finder) async {
+  /// Two taps on [finder] inside the double-tap window.
+  ///
+  /// Selecting an ayah takes two taps (owner, 2026-12-17: a single tap selects
+  /// too eagerly while reading), so every test that used to tap once now taps
+  /// twice — and the window is left to close, so no timer outlives the test.
+  Future<void> doubleTapWord(WidgetTester tester, Finder finder) async {
+    await tester.tap(finder);
+    await tester.pump(const Duration(milliseconds: 60));
     await tester.tap(finder);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
   }
 
-  testWidgets('a tap on an ayah selects it and raises its bar', (tester) async {
+  testWidgets('two taps on an ayah select it and raise its bar', (
+    tester,
+  ) async {
     final page = pageOf(3);
     var selected = 0;
     await tester.pumpWidget(harness(page, onSelect: () => selected++));
@@ -104,16 +111,42 @@ void main() {
     // Nothing is selected yet, and nothing is measured for show.
     expect(find.byType(AyahSelectionBar), findsNothing);
 
-    await tapWord(tester, wordOn(page, 0));
+    await doubleTapWord(tester, wordOn(page, 0));
 
     expect(
       find.byType(AyahSelectionBar),
       findsOneWidget,
-      reason: 'a tap on an ayah must select it',
+      reason: 'two taps on an ayah must select it',
     );
     expect(selected, 1);
     // The bar names the ayah the tap landed on.
     expect(find.textContaining('البقرة'), findsWidgets);
+  });
+
+  testWidgets('one tap on an ayah does not select it', (tester) async {
+    final page = pageOf(3);
+    var chrome = 0;
+    var selected = 0;
+    await tester.pumpWidget(
+      harness(page, onSingleTap: () => chrome++, onSelect: () => selected++),
+    );
+    await tester.pumpAndSettle();
+
+    // One tap answers after the double-tap window, so nothing happens at once.
+    await tester.tap(wordOn(page, 0));
+    await tester.pump(const Duration(milliseconds: 80));
+    expect(find.byType(AyahSelectionBar), findsNothing);
+    expect(chrome, 0);
+
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(
+      find.byType(AyahSelectionBar),
+      findsNothing,
+      reason: 'a single tap must not mark an ayah',
+    );
+    expect(selected, 0);
+    expect(chrome, 1, reason: 'it is the chrome, once the window has closed');
   });
 
   testWidgets('the handles and the wash are drawn once an ayah is marked', (
@@ -122,7 +155,7 @@ void main() {
     final page = pageOf(3);
     await tester.pumpWidget(harness(page));
     await tester.pumpAndSettle();
-    await tapWord(tester, wordOn(page, 0));
+    await doubleTapWord(tester, wordOn(page, 0));
 
     // Two handles, one at each end of the selection.
     expect(find.byType(AyahSelectionHandle), findsNWidgets(2));
@@ -139,7 +172,7 @@ void main() {
     final page = pageOf(3);
     await tester.pumpWidget(harness(page));
     await tester.pumpAndSettle();
-    await tapWord(tester, wordOn(page, 0));
+    await doubleTapWord(tester, wordOn(page, 0));
 
     final startBefore = tester.getCenter(
       find.byType(AyahSelectionHandle).first,
@@ -192,24 +225,23 @@ void main() {
     await tester.pumpWidget(harness(page, onSelect: () => selected++));
     await tester.pumpAndSettle();
 
-    await tapWord(tester, wordOn(page, 0));
-    await tapWord(tester, wordOn(page, 0));
+    await doubleTapWord(tester, wordOn(page, 0));
+    await doubleTapWord(tester, wordOn(page, 0));
 
     expect(find.byType(AyahSelectionBar), findsOneWidget);
-    expect(selected, 1, reason: 'the second tap is not a new selection');
+    expect(selected, 1, reason: 'the second mark is not a new selection');
   });
 
-  testWidgets('a double tap is the reader zoom, not a second mark', (
-    tester,
-  ) async {
+  testWidgets('two taps on the page paper are the reader zoom', (tester) async {
     final page = pageOf(3);
     var zoomed = 0;
     await tester.pumpWidget(harness(page, onToggleZoom: () => zoomed++));
     await tester.pumpAndSettle();
 
-    await tester.tap(wordOn(page, 0));
-    await tester.pump(const Duration(milliseconds: 80));
-    await tester.tap(wordOn(page, 0));
+    // On the page's own paper, where no word can be meant, two taps zoom.
+    await tester.tapAt(const Offset(3, 3));
+    await tester.pump(const Duration(milliseconds: 60));
+    await tester.tapAt(const Offset(3, 3));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
@@ -435,5 +467,67 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(AyahSelectionBar), findsOneWidget);
+  });
+
+  testWidgets('the surah band keeps its shape and its space from the edges', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(392, 800)
+      ..devicePixelRatio = 1
+      ..padding = FakeViewPadding.zero
+      ..viewPadding = FakeViewPadding.zero;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(harness(pageOf(2)));
+    await tester.pumpAndSettle();
+
+    final page = tester.getRect(find.byType(QcfPageBody));
+    // The artwork's own box, inside the band (which spans the whole line).
+    final band = tester.getRect(
+      find.descendant(
+        of: find.byType(SurahHeaderBand),
+        matching: find.byType(Image),
+      ),
+    );
+
+    // The artwork's own shape — never stretched, never cropped.
+    expect(
+      band.width / band.height,
+      closeTo(SurahHeaderBand.artworkAspect, 0.05),
+    );
+    // And it stops short of both edges: the report was that it ran flush
+    // against them.
+    expect(band.width, lessThan(page.width));
+    expect(band.left, greaterThan(page.left + 8));
+    expect(band.right, lessThan(page.right - 8));
+  });
+
+  testWidgets('the two strips clear the system bars', (tester) async {
+    tester.view
+      ..physicalSize = const Size(392, 800)
+      ..devicePixelRatio = 1
+      // A status bar and a gesture bar, as a real phone reports them.
+      ..padding = const FakeViewPadding(top: 24, bottom: 48)
+      ..viewPadding = const FakeViewPadding(top: 24, bottom: 48);
+    addTearDown(tester.view.reset);
+
+    final page = pageOf(3);
+    await tester.pumpWidget(harness(page));
+    await tester.pumpAndSettle();
+
+    final body = tester.getRect(find.byType(QcfPageBody));
+    final surah = tester.getRect(
+      find.byWidgetPredicate(
+        (widget) => widget is Text && (widget.data ?? '').startsWith('سورة'),
+      ),
+    );
+    // The page's own number, which is the bottom strip's whole content.
+    final number = tester.getRect(find.text('٣'));
+
+    // The print sits *inside* both bars instead of under them, while the paper
+    // still reaches the screen's edges.
+    expect(surah.top, greaterThanOrEqualTo(body.top + 23.5));
+    expect(number.bottom, lessThanOrEqualTo(body.bottom - 47.5));
   });
 }

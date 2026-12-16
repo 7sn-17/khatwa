@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:khatwa/features/mushaf/presentation/mushaf_names.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,17 +14,32 @@ import 'package:material_ui/material_ui.dart';
 /// in the app's own Arabic face.
 ///
 /// The artwork is never stretched to a different shape — its aspect is fixed —
-/// and the name is scaled down if a long name ever meets a narrow page, so the
-/// cartouche is never overflowed.
+/// and it is never cropped either: the band takes the page's [sideInset] into
+/// account, so a full page's line height (which would make it wider than the
+/// screen) leaves it shorter instead of running under the screen's edges, and
+/// the name is scaled down if a long name meets a narrow page, so the cartouche
+/// is never overflowed.
 class SurahHeaderBand extends StatelessWidget {
   /// Creates the band for [surah] (1..114).
-  const SurahHeaderBand({required this.surah, required this.height, super.key});
+  const SurahHeaderBand({
+    required this.surah,
+    required this.height,
+    this.sideInset = 0,
+    super.key,
+  });
 
   /// The surah whose name goes in the cartouche.
   final int surah;
 
   /// The printed line's height; the band fits inside it, never past it.
   final double height;
+
+  /// The breathing space the band keeps from the page's edges, on both sides.
+  ///
+  /// The artwork's width follows its height, so without this the band at a full
+  /// page's line height is wider than the phone and `BoxFit.cover` cropped it
+  /// flat against both edges (owner's report, 2026-12-17).
+  final double sideInset;
 
   /// The artwork's own aspect ratio (819 × 92).
   static const double artworkAspect = 819 / 92;
@@ -48,47 +65,54 @@ class SurahHeaderBand extends StatelessWidget {
     // The name's ink follows the artwork: the dark band's cartouche is deep
     // green, so its name is the cream of the light band, never black on black.
     final ink = dark ? const Color(0xFFF6EDD6) : const Color(0xFF3B2F1A);
-    return Center(
-      child: SizedBox(
-        height: height,
-        child: AspectRatio(
-          aspectRatio: artworkAspect,
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final bandHeight = constraints.maxHeight;
-              return Stack(
-                fit: StackFit.expand,
-                children: <Widget>[
-                  Image.asset(assetFor(dark: dark), fit: BoxFit.cover),
-                  Align(
-                    child: FractionallySizedBox(
-                      widthFactor: cartoucheRight - cartoucheLeft,
-                      heightFactor: 0.62,
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          name,
-                          maxLines: 1,
-                          softWrap: false,
-                          textDirection: TextDirection.rtl,
-                          textScaler: TextScaler.noScaling,
-                          style: TextStyle(
-                            fontFamily: kQuranicFace,
-                            fontSize: bandHeight * 0.56,
-                            fontWeight: FontWeight.w700,
-                            height: 1,
-                            color: ink,
-                          ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // The one size that keeps the artwork whole *and* inside the page: the
+        // width that is left after the side inset, at the artwork's own aspect.
+        final available = math.max<double>(
+          1,
+          constraints.maxWidth - sideInset * 2,
+        );
+        final bandHeight = math.min(height, available / artworkAspect);
+        final bandWidth = bandHeight * artworkAspect;
+        return Center(
+          child: SizedBox(
+            width: bandWidth,
+            height: bandHeight,
+            child: Stack(
+              fit: StackFit.expand,
+              children: <Widget>[
+                // `contain`, never `cover`: the box is already the
+                // shape, so nothing is cropped and nothing is stretched.
+                Image.asset(assetFor(dark: dark), fit: BoxFit.contain),
+                Align(
+                  child: FractionallySizedBox(
+                    widthFactor: cartoucheRight - cartoucheLeft,
+                    heightFactor: 0.62,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        name,
+                        maxLines: 1,
+                        softWrap: false,
+                        textDirection: TextDirection.rtl,
+                        textScaler: TextScaler.noScaling,
+                        style: TextStyle(
+                          fontFamily: kQuranicFace,
+                          fontSize: bandHeight * 0.56,
+                          fontWeight: FontWeight.w700,
+                          height: 1,
+                          color: ink,
                         ),
                       ),
                     ),
                   ),
-                ],
-              );
-            },
+                ),
+              ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

@@ -280,8 +280,13 @@ class SuggestionsBoard extends _$SuggestionsBoard {
   ///
   /// Optimistic on purpose: the heart and the number move at once, the server's
   /// own row replaces them a moment later, and a refusal puts the card back
-  /// exactly as it was. The re-sort is **not** done here — the screen waits
-  /// ~520 ms first, so the card does not jump out from under the finger.
+  /// exactly as it was. The write names the **state the member means**
+  /// (`!likedByMe`) rather than a flip, so a card whose view of the world is
+  /// stale can no longer turn a tap into its opposite — which is exactly what
+  /// happened on 2026-12-17, when the admin read forgot `liked_by_me` and every
+  /// tap removed a like the member still had. The re-sort is not done here —
+  /// the screen waits ~520 ms first, so the card does not jump out from under
+  /// the finger.
   ///
   /// A like belongs to **any** suggestion the member can see, «تم تنفيذها»
   /// included: the server allows it (its only condition is "not deleted"), the
@@ -301,20 +306,18 @@ class SuggestionsBoard extends _$SuggestionsBoard {
     if (at < 0) return;
     final before = list[at];
 
-    final next = before.likedByMe
-        ? (before.likesCount > 0 ? before.likesCount - 1 : 0)
-        : before.likesCount + 1;
-    final flipped = before.copyWith(
-      likedByMe: !before.likedByMe,
-      likesCount: next,
-    );
+    final wanted = !before.likedByMe;
+    final next = wanted
+        ? before.likesCount + 1
+        : (before.likesCount > 0 ? before.likesCount - 1 : 0);
+    final flipped = before.copyWith(likedByMe: wanted, likesCount: next);
     state = AsyncValue<SuggestionsState>.data(
       _place(current, before.id, flipped, inDone: inDone),
     );
     try {
       final settled = await ref
           .read(suggestionsRepositoryProvider)
-          .toggleLike(before.id);
+          .setLike(before.id, liked: wanted);
       final now = state.value ?? current;
       state = AsyncValue<SuggestionsState>.data(
         _place(now, settled.id, settled, inDone: inDone),

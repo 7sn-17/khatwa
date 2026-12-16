@@ -88,6 +88,18 @@ Future<List<QcfAyah>> qcfAyahSearch(Ref ref, String query) async {
   return await runtime.index.search(query);
 }
 
+/// The ayah at an explicit reference (`surah:ayah`), or null when there is
+/// none.
+///
+/// This is what «البقرة ٢٥٥» resolves through: the printed index is the only
+/// thing that knows which page an ayah falls on, so the tab can open the page
+/// with that ayah already marked instead of guessing at it.
+@riverpod
+Future<QcfAyah?> qcfAyahAt(Ref ref, String location) async {
+  final runtime = await ref.watch(qcfRuntimeProvider.future);
+  return await runtime.index.byLocation(location);
+}
+
 /// Warms the ayah index so the first search is not the one that pays for it.
 ///
 /// Called when the Mushaf tab opens: the pass over the 604 bundled pages runs

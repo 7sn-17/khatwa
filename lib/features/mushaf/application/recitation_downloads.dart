@@ -38,6 +38,8 @@ class ReciterDownload {
     this.chapters = 0,
     this.bytes = 0,
     this.totalBytes,
+    this.chaptersTotal = 0,
+    this.chapterFraction = 0,
   });
 
   /// The reciter this is about.
@@ -52,17 +54,39 @@ class ReciterDownload {
   /// How many bytes those surahs take.
   final int bytes;
 
-  /// What the whole reciter takes, once the catalog has been read.
+  /// What the whole reciter takes, according to the source's own catalogue.
+  ///
+  /// An **estimate**, and the screen says so: those entries do not match the
+  /// bytes the source actually serves (measured, and off in both directions).
   final int? totalBytes;
+
+  /// How many surahs the source publishes for this reciter.
+  final int chaptersTotal;
+
+  /// How far into the surah being fetched the transfer is (0..1), when the
+  /// source said how long that surah is.
+  final double chapterFraction;
 
   /// Whether anything is on the phone at all.
   bool get hasAudio => chapters > 0;
 
-  /// How far along the download is (0..1), or null while the total is unknown.
+  /// A short name for the download, used in the status line.
+  int get chaptersLeft {
+    final left = chaptersTotal - chapters;
+    return left < 0 ? 0 : left;
+  }
+
+  /// How far along the download is (0..1), or null when there is nothing to
+  /// show.
+  ///
+  /// Counted in **surahs**, with the surah in flight adding its own share. A
+  /// byte total cannot be honest here: it would have to come from the source's
+  /// catalogue, whose figures do not match the bytes served — so the bar used
+  /// to stop short of the end on a download that had actually finished.
   double? get progress {
-    final total = totalBytes;
-    if (total == null || total <= 0) return null;
-    return (bytes / total).clamp(0.0, 1.0);
+    final total = chaptersTotal;
+    if (total <= 0) return null;
+    return ((chapters + chapterFraction) / total).clamp(0.0, 1.0);
   }
 
   /// Whether the whole reciter is here.
@@ -74,12 +98,16 @@ class ReciterDownload {
     int? chapters,
     int? bytes,
     int? totalBytes,
+    int? chaptersTotal,
+    double? chapterFraction,
   }) => ReciterDownload(
     reciter: reciter,
     status: status ?? this.status,
     chapters: chapters ?? this.chapters,
     bytes: bytes ?? this.bytes,
     totalBytes: totalBytes ?? this.totalBytes,
+    chaptersTotal: chaptersTotal ?? this.chaptersTotal,
+    chapterFraction: chapterFraction ?? this.chapterFraction,
   );
 }
 
@@ -140,7 +168,11 @@ class RecitationDownloads extends _$RecitationDownloads {
       for (final chapter in catalog) {
         total += chapter.bytes;
       }
-      _update(reciter, (current) => current.copyWith(totalBytes: total));
+      _update(
+        reciter,
+        (current) =>
+            current.copyWith(totalBytes: total, chaptersTotal: catalog.length),
+      );
     } on Object {
       // The size is a courtesy; a member offline still sees what is stored.
     }
@@ -179,6 +211,8 @@ class RecitationDownloads extends _$RecitationDownloads {
       (current) => current.copyWith(
         status: ReciterDownloadStatus.running,
         totalBytes: total,
+        chaptersTotal: catalog.length,
+        chapterFraction: 0,
       ),
     );
     var chapters = await store.chaptersOn(reciter.id);
@@ -186,22 +220,51 @@ class RecitationDownloads extends _$RecitationDownloads {
     for (final chapter in catalog) {
       if (_stop || _wantsPause || !ref.mounted) break;
       var stored = false;
+      var fraction = 0.0;
       try {
-        await store.download(reciter: reciter.id, chapter: chapter);
-        // The surah's timings go with its audio: a downloaded reciter must
-        // highlight with no connection too, which is the whole point of it.
-        await timings.timings(reciter: reciter.id, chapter: chapter.chapter);
+        await store.download(
+          reciter: reciter.id,
+          chapter: chapter,
+          // The surah in flight carries its own share of the bar, from the
+          // length the *transfer* reports. A point at a time keeps a whole
+          // reciter from rebuilding the screen once per 64 KB chunk.
+          onProgress: (received, total) {
+            if (total <= 0 || !ref.mounted) return;
+            final next = (received / total).clamp(0.0, 1.0);
+            if ((next - fraction).abs() < 0.01) return;
+            fraction = next;
+            _update(
+              reciter,
+              (current) => current.copyWith(chapterFraction: next),
+            );
+          },
+        );
         stored = true;
+        // The surah's timings travel with its audio, so a downloaded reciter
+        // highlights with no connection at all. A timings hiccup is **not** a
+        // failed surah: the audio is what the member asked for, and the
+        // highlight is fetched from the network when they listen.
+        try {
+          await timings.timings(reciter: reciter.id, chapter: chapter.chapter);
+        } on Object {
+          // The audio stands on its own.
+        }
       } on Object {
         stored = false;
       }
       if (!ref.mounted) return;
       if (stored) {
         chapters++;
-        bytes += chapter.bytes;
+        // The real bytes on the phone, not the catalogue's estimate: that is
+        // what the row's "on device" figure means.
+        bytes = await store.bytesOn(reciter.id);
         _update(
           reciter,
-          (current) => current.copyWith(chapters: chapters, bytes: bytes),
+          (current) => current.copyWith(
+            chapters: chapters,
+            bytes: bytes,
+            chapterFraction: 0,
+          ),
         );
       } else {
         _active = null;

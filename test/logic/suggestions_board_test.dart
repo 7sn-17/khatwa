@@ -112,7 +112,7 @@ void main() {
 
   test('a like is optimistic, then settles on the server number', () async {
     stubActive(<Suggestion>[_suggestion('a', likes: 2)]);
-    when(() => repository.toggleLike('a'))
+    when(() => repository.setLike('a', liked: true))
         .thenAnswer((_) async => _suggestion('a', likes: 3, liked: true));
 
     final container = makeContainer();
@@ -132,6 +132,31 @@ void main() {
     expect(settled.single.likedByMe, isTrue);
   });
 
+  // The reported bug (owner, 2026-12-17): the admin read had lost
+  // `liked_by_me`, so a card the member had already liked came back looking
+  // unliked and the next tap *removed* the like — the heart went out and the
+  // number fell. The write now says what the member means, so a stale card can
+  // only ever be corrected, never inverted.
+  test('a stale card cannot invert the member’s intent', () async {
+    stubActive(<Suggestion>[_suggestion('a', likes: 3)]);
+    when(() => repository.setLike('a', liked: true))
+        .thenAnswer((_) async => _suggestion('a', likes: 3, liked: true));
+
+    final container = makeContainer();
+    final notifier = container.read(suggestionsBoardProvider.notifier);
+    await notifier.future;
+    final card = container.read(suggestionsBoardProvider).value!.active.single;
+
+    await notifier.like(card);
+
+    // The server was told «I like this», and its own row is what lands: the
+    // like is there and the count is the server's — never 4, never 2.
+    verify(() => repository.setLike('a', liked: true)).called(1);
+    final settled = container.read(suggestionsBoardProvider).value!.active;
+    expect(settled.single.likedByMe, isTrue);
+    expect(settled.single.likesCount, 3);
+  });
+
   // The reported bug (owner, 2026-12-13): the like handler searched only the
   // active list and returned early otherwise, so a tap on an implemented card
   // did nothing at all — no heart, no count, and no request.
@@ -147,7 +172,7 @@ void main() {
         _suggestion('done', likes: 5, status: SuggestionStatus.done),
       ],
     );
-    when(() => repository.toggleLike('done')).thenAnswer(
+    when(() => repository.setLike('done', liked: true)).thenAnswer(
       (_) async => _suggestion(
         'done',
         likes: 6,
@@ -171,14 +196,14 @@ void main() {
     final settled = container.read(suggestionsBoardProvider).value!.done;
     expect(settled.single.likesCount, 6);
     expect(settled.single.likedByMe, isTrue);
-    verify(() => repository.toggleLike('done')).called(1);
+    verify(() => repository.setLike('done', liked: true)).called(1);
     // «تم تنفيذها» keeps its own order, and the active list is untouched.
     expect(container.read(suggestionsBoardProvider).value!.active, isEmpty);
   });
 
   test('a refused like puts the card back exactly and rethrows', () async {
     stubActive(<Suggestion>[_suggestion('a', likes: 2)]);
-    when(() => repository.toggleLike('a'))
+    when(() => repository.setLike('a', liked: true))
         .thenThrow(const SuggestionException(SuggestionError.notFound));
 
     final container = makeContainer();
@@ -197,7 +222,7 @@ void main() {
       _suggestion('a', likes: 2),
       _suggestion('b', likes: 2),
     ]);
-    when(() => repository.toggleLike('b'))
+    when(() => repository.setLike('b', liked: true))
         .thenAnswer((_) async => _suggestion('b', likes: 5, liked: true));
 
     final container = makeContainer();

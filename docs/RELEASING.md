@@ -123,6 +123,27 @@ the message's own advice — bump it (`1.1.0+12` → `1.1.0+13`). The stale base
 is harmless: nothing ever shipped at that code, and the next run uploads an
 archive that still contains it.
 
+### Deleting a version and re-releasing it (owner, 2026-12-17)
+
+A version can be **replaced** — the same version name, a corrected, complete
+build — when the round's own work turned up problems worth fixing rather than
+patching, and nobody has the build in hand yet:
+
+```bash
+gh release delete v1.1.0 --yes --cleanup-tag   # the release **and** its tag
+# bump `version: 1.1.0+15` — the code must move: a rebuilt arm64 host cannot
+# reuse a `flutter_patcher` baseline that is already archived, and an installed
+# 1.1.0+14 must be offered the corrected build — then commit and merge to main
+```
+
+The `main` push publishes `v1.1.0` again, **complete**: both APKs, an OTA host,
+a fresh catalog, a fresh Telegram post and new baselines. Two rules make this
+safe rather than clever: never reuse a `versionCode` for a different build, and
+never re-release a version members are already running — bump the version name
+for that. The cost, stated plainly, is the window between the delete and the
+publish (CI's own build time), in which `releases/latest/download/…` answers
+404; the Telegram channel carries the same APK and is unaffected.
+
 ### The Telegram post is filled for you
 Every release also posts the APK to the channel `https://t.me/khatwa_a`, because
 `github.com` is blocked on some networks (Syria among them). The release run

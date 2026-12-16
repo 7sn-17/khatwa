@@ -109,10 +109,15 @@ class RecitationAudioStore {
   /// audio host answers `206` for these files (measured on
   /// `download.quranicaudio.com`, BunnyCDN). A source that ignores the range
   /// answers `200` with the whole file, which is then written from the start
-  /// rather than appended to a part it does not match. The file is renamed into
-  /// place only when it is whole, and its length is checked against the size
-  /// the source's own catalog reported, so a truncated stream can never pass as
-  /// a downloaded surah.
+  /// rather than appended to a part it does not match.
+  ///
+  /// What "whole" means is decided by **the transfer itself**: every byte the
+  /// response promised must have arrived, or the part stays for the next
+  /// attempt. It deliberately does *not* compare the length with the size the
+  /// source's catalogue reports. Those figures are stale, in both directions
+  /// (Al-Fātiḥa: 839,808 catalogued against 793,327 served; Āl ʿImrān served
+  /// *larger* than its own entry), so trusting them refused every surah — which
+  /// is why «تحميل القراء» downloaded nothing at all until 2026-12-17.
   Future<void> download({
     required int reciter,
     required ChapterAudio chapter,
@@ -128,19 +133,15 @@ class RecitationAudioStore {
     }
     final part = File('${target.path}.part');
     var offset = part.existsSync() ? part.lengthSync() : 0;
-    if (chapter.bytes > 0 && offset >= chapter.bytes) {
-      // As long as the whole file, so it cannot be a usable part: start over.
-      part.deleteSync();
-      offset = 0;
-    }
 
-    final http.StreamedResponse response;
-    try {
-      final request = http.Request('GET', Uri.parse(chapter.url));
-      if (offset > 0) request.headers['Range'] = 'bytes=$offset-';
-      response = await _client.send(request).timeout(requestTimeout);
-    } on Object {
-      throw const RecitationUnavailable('offline');
+    var response = await _send(chapter.url, offset);
+    // A part already as long as the file the source really has cannot be
+    // continued — `Range: bytes=N-` is answered `416`. That surah starts over.
+    if (response.statusCode == 416) {
+      await response.stream.drain<void>();
+      if (part.existsSync()) part.deleteSync();
+      offset = 0;
+      response = await _send(chapter.url, 0);
     }
     if (response.statusCode != 200 && response.statusCode != 206) {
       throw RecitationUnavailable('http-${response.statusCode}');
@@ -149,9 +150,9 @@ class RecitationAudioStore {
     final resumed = offset > 0 && response.statusCode == 206;
     if (!resumed) offset = 0;
     final contentLength = response.contentLength;
-    final total = contentLength == null
-        ? chapter.bytes
-        : offset + contentLength;
+    // `0` means "the source did not say": the caller then shows the surah it is
+    // on rather than inventing a percentage.
+    final total = contentLength == null ? 0 : offset + contentLength;
 
     final sink = part.openWrite(
       mode: resumed ? FileMode.append : FileMode.write,
@@ -161,7 +162,7 @@ class RecitationAudioStore {
       await for (final chunk in response.stream) {
         sink.add(chunk);
         received += chunk.length;
-        onProgress?.call(received, total == 0 ? received : total);
+        onProgress?.call(received, total);
       }
       await sink.flush();
     } on Object {
@@ -172,14 +173,22 @@ class RecitationAudioStore {
     }
     await sink.close();
 
-    final size = part.lengthSync();
-    if (size <= 0 || (chapter.bytes > 0 && size != chapter.bytes)) {
-      // Not the file the source promised — a truncated stream, or a source that
-      // answered with something else. Throw it away so the next run is clean.
-      if (chapter.bytes > 0) part.deleteSync();
+    if (received <= 0 ||
+        (contentLength != null && received != offset + contentLength)) {
       throw const RecitationUnavailable('incomplete');
     }
     await part.rename(target.path);
+  }
+
+  /// One plain or ranged GET, under the transport's own timeout.
+  Future<http.StreamedResponse> _send(String url, int offset) async {
+    try {
+      final request = http.Request('GET', Uri.parse(url));
+      if (offset > 0) request.headers['Range'] = 'bytes=$offset-';
+      return await _client.send(request).timeout(requestTimeout);
+    } on Object {
+      throw const RecitationUnavailable('offline');
+    }
   }
 
   /// Removes everything stored for [reciter].

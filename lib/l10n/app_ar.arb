@@ -367,7 +367,7 @@
   "reciterGroupWord": "بكلمة بكلمة",
   "reciterGroupAyah": "آية بآية",
   "recitationDownloadsTitle": "تحميل القراء",
-  "recitationDownloadsHint": "نزّل صوت قارئ كاملاً ليعمل بلا إنترنت.",
+  "recitationDownloadsHint": "نزّل صوت قارئ كاملاً ليعمل بلا إنترنت. تُنزَّل السور واحدةً واحدة، ويمكنك إيقافه في أي وقت والاحتفاظ بما نزل.",
   "recitationDownloadAction": "تنزيل",
   "recitationDownloading": "جارٍ التنزيل",
   "recitationDownloaded": "محمَّل",
@@ -420,7 +420,7 @@
       }
     }
   },
-  "recitationDownloadTotal": "الحجم الكامل: {size}",
+  "recitationDownloadTotal": "صوت المصحف كاملاً ≈ {size}",
   "@recitationDownloadTotal": {
     "placeholders": {
       "size": {
@@ -643,7 +643,8 @@
   "report": "إبلاغ",
   "save": "حفظ",
   "search": "بحث",
-  "searchSurahOrPage": "ابحث عن سورة أو رقم صفحة",
+  "searchMushafHint": "ابحث عن آية أو سورة أو جزء أو صفحة",
+  "searchAyahHit": "آية {ayah} · {surah}",
   "searchAyahResults": "نتائج الآيات",
   "searchAyahEmpty": "لا توجد آيات بهذه الكلمات.",
   "settings": "الإعدادات",

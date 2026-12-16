@@ -139,12 +139,9 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
   bool _chromeVisible = true;
   bool _zoomed = false;
 
-  /// How far a gesture must travel along the pager axis to turn the page.
-  static const double _swipeThreshold = 44;
-
   /// How fast a short gesture must be to count as a flick. A quick swipe turns
-  /// the page even below [_swipeThreshold], which is what makes every direction
-  /// feel responsive instead of demanding a long deliberate drag.
+  /// the page even below the distance threshold, which is what makes every
+  /// direction feel responsive instead of demanding a long deliberate drag.
   static const double _flickVelocity = 260;
 
   /// How long a page turn takes. Short on purpose: the page should feel like it
@@ -318,8 +315,9 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
     final page = clampMushafPage(index + 1);
     setState(() => _page = page);
     _warm(page);
-    unawaited(_remember(page));
-    _noteReading(page);
+    // The reading position and the wird's progress are committed when the pages
+    // settle (see [_commitPage]): this fires at the halfway point of a drag,
+    // and a page the member pulled back is a page nobody read.
     _scheduleHide();
     // A turn always starts from the whole page.
     _transform.value = Matrix4.identity();
@@ -342,45 +340,111 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
     }
     setState(() => _page = target);
     _warm(target);
-    unawaited(_remember(target));
-    _noteReading(target);
+    // A jump is deliberate, so it is recorded at once rather than waited for.
+    _commitPage(target);
     _scheduleHide();
   }
 
-  void _onGestureStart(ScaleStartDetails details) => _swipe = 0;
+  /// The index and the pager offset the finger's drag began at.
+  int _dragFromPage = 0;
+  double _dragFrom = 0;
 
+  /// The page whose settling has already been recorded, so the account's
+  /// position and the wird's progress are each committed once per page.
+  int? _committedPage;
+
+  /// How far a drag must travel to turn the page on its own, as a fraction of
+  /// the page. Under it the page comes back — unless the gesture was thrown.
+  static const double _turnFraction = 0.35;
+
+  /// What a throw is worth in that decision, as a fraction of a page.
+  ///
+  /// A quick flick therefore turns even from a few pixels, and a throw *back*
+  /// can pull a drag that had already gone past the halfway point home again —
+  /// so the page lands where the hand left it, not where it happened to drift.
+  static const double _flickWeight = 0.6;
+
+  void _onGestureStart(ScaleStartDetails details) {
+    _swipe = 0;
+    _dragFromPage = (_pages.page ?? (_page - 1).toDouble()).round();
+    _dragFrom = _pages.hasClients ? _pages.position.pixels : 0;
+  }
+
+  /// The page follows the hand.
+  ///
+  /// The pager's own offset moves with the finger, 1:1, in all three reading
+  /// directions — instead of the drag being measured and released as a jump
+  /// (owner, 2026-12-17: «متناسق مع حركة اليد»). The pager is the thing that
+  /// moves, so the page under the finger is the page that arrives, and nothing
+  /// is rebuilt per frame to do it.
   void _onGestureUpdate(ScaleUpdateDetails details) {
     _swipe += _direction.isVertical
         ? details.focalPointDelta.dy
         : details.focalPointDelta.dx;
+    if (_zoomed || !_pages.hasClients) return;
+    final position = _pages.position;
+    final target = (_dragFrom + _travel).clamp(
+      position.minScrollExtent,
+      position.maxScrollExtent,
+    );
+    if (target != position.pixels) position.jumpTo(target);
   }
 
-  /// A gesture that ends at fit scale turns the page — a drag past
-  /// [_swipeThreshold], or a quick flick past [_flickVelocity]. One that ends
-  /// zoomed is a pan, and never turns it.
+  /// How far the gesture has travelled **towards the next page**.
   ///
-  /// The reading direction decides **both** which axis is measured and which
-  /// way counts as onwards, so all three modes run the same code path:
-  /// «الأسفل» measures the vertical axis (a swipe up continues), «اليمين» the
-  /// horizontal one reversed so a swipe right continues, «اليسار» the
-  /// horizontal one unreversed. Judging the travel on the horizontal axis
-  /// alone is what made only «اليمين» work.
-  void _onGestureEnd(ScaleEndDetails details) {
-    final travelled = _direction.reversed ? _swipe : -_swipe;
+  /// Positive means onwards, whichever direction the mushaf is read in, so the
+  /// rest of the code reasons about one sign (see [ReadingDirection]); the
+  /// axis, the sign and the pager's own `reverse` never disagree because this
+  /// is the same expression the threshold used to be judged by.
+  double get _travel => _direction.reversed ? _swipe : -_swipe;
+
+  /// Where the hand left the page, and how fast it was thrown.
+  ///
+  /// A drag that has travelled [_turnFraction] of the page turns; a throw turns
+  /// even a short one; a throw back can undo a long one. The settle itself is
+  /// quick and proportional to the distance left, so a page that is almost
+  /// there lands almost at once and a long throw does not float.
+  Future<void> _onGestureEnd(ScaleEndDetails details) async {
+    final travel = _travel;
     _swipe = 0;
-    if (_zoomed) return;
+    if (_zoomed || !_pages.hasClients) return;
+    final position = _pages.position;
+    final viewport = position.viewportDimension;
+    if (viewport <= 0) return;
     final flick = _direction.isVertical
         ? details.velocity.pixelsPerSecond.dy
         : details.velocity.pixelsPerSecond.dx;
     final flung = _direction.reversed ? flick : -flick;
-    if (travelled.abs() < _swipeThreshold && flung.abs() < _flickVelocity) {
-      return;
-    }
-    final onwards = travelled.abs() >= _swipeThreshold
-        ? travelled > 0
-        : flung > 0;
-    final turn = onwards ? _pages.nextPage : _pages.previousPage;
-    unawaited(turn(duration: _turnDuration, curve: Curves.easeOutCubic));
+    final page = _pages.page;
+    if (page == null) return;
+
+    final thrown = flung.abs() >= _flickVelocity ? (flung > 0 ? 1.0 : -1.0) : 0;
+    final settle = travel / viewport + thrown * _flickWeight;
+    final step = settle >= _turnFraction
+        ? 1
+        : (settle <= -_turnFraction ? -1 : 0);
+    final target = (_dragFromPage + step).clamp(0, kMushafPageCount - 1);
+
+    final remaining = (target - page).abs().clamp(0.0, 1.0);
+    await _pages.animateToPage(
+      target,
+      duration: Duration(milliseconds: (140 + 180 * remaining).round()),
+      curve: Curves.easeOutCubic,
+    );
+    if (!mounted) return;
+    // The page is recorded when it has **settled**: onPageChanged fires at the
+    // halfway point of a drag, so recording there would count a page the member
+    // pulled back.
+    _commitPage(clampMushafPage(target + 1));
+  }
+
+  /// Records the page the member has settled on: the account's reading
+  /// position, and this session's own progress through the wird.
+  void _commitPage(int page) {
+    if (page == _committedPage) return;
+    _committedPage = page;
+    unawaited(_remember(page));
+    _noteReading(page);
   }
 
   void _scheduleHide() {
