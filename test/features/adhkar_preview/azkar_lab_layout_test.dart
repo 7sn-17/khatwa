@@ -150,7 +150,21 @@ void main() {
     final title = tester.getRect(
       find.descendant(of: cardFinder, matching: find.text(l10n.adhkarMorning)),
     );
-    expect(title.center.dx, greaterThan(card.center.dx), reason: 'right side');
+    // The words are start-aligned (the right, in RTL) in a box that reaches
+    // the card's text inset — the glyphs sit on the right even though the box
+    // is as wide as the card.
+    expect(
+      tester
+          .widget<Text>(
+            find.descendant(
+              of: cardFinder,
+              matching: find.text(l10n.adhkarMorning),
+            ),
+          )
+          .textAlign,
+      TextAlign.start,
+    );
+    expect(title.right, closeTo(card.right - 10, 1));
     expect(title.center.dy, greaterThan(card.center.dy), reason: 'lower half');
     expect(
       title.top,
