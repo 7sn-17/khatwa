@@ -335,7 +335,6 @@ class _ReciterDownloadRow extends ConsumerWidget {
               Expanded(
                 child: KhatwaButton(
                   label: l10n.recitationDownloadDelete,
-                  kind: KhatwaButtonKind.primary,
                   height: 46,
                   expand: true,
                   onPressed: () => Navigator.of(dialogContext).pop(true),
@@ -391,14 +390,14 @@ class _RowAction extends StatelessWidget {
             tooltip: l10n.recitationDownloadPause,
             iconSize: 20,
             color: tokens.ink,
-            icon: Icon(LucideIcons.pause),
+            icon: const Icon(LucideIcons.pause),
           ),
           IconButton(
             onPressed: onCancel,
             tooltip: l10n.recitationDownloadCancel,
             iconSize: 20,
             color: tokens.muted,
-            icon: Icon(Lu.x),
+            icon: const Icon(Lu.x),
           ),
         ],
       );
@@ -409,7 +408,7 @@ class _RowAction extends StatelessWidget {
         tooltip: l10n.recitationDownloadResume,
         iconSize: 22,
         color: tokens.pri,
-        icon: Icon(LucideIcons.play),
+        icon: const Icon(LucideIcons.play),
       );
     }
     if (download.hasAudio) {
@@ -418,7 +417,7 @@ class _RowAction extends StatelessWidget {
         tooltip: l10n.recitationDownloadDelete,
         iconSize: 20,
         color: tokens.muted,
-        icon: Icon(Lu.trash2),
+        icon: const Icon(Lu.trash2),
       );
     }
     return Padding(

@@ -124,12 +124,12 @@ class _RecitationCardState extends ConsumerState<RecitationCard> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final bounds = Size(constraints.maxWidth, constraints.maxHeight);
-        final width = math.min(
+        final width = math.min<double>(
           RecitationCard.preferredWidth,
-          math.max(0, bounds.width - 24),
+          math.max<double>(0, bounds.width - 24),
         );
-        final freeX = math.max(0.0, bounds.width - _size.width);
-        final freeY = math.max(0.0, bounds.height - _size.height);
+        final freeX = math.max<double>(0, bounds.width - _size.width);
+        final freeY = math.max<double>(0, bounds.height - _size.height);
         final left = (_fraction.dx * freeX).clamp(0.0, freeX);
         final top = (_fraction.dy * freeY).clamp(0.0, freeY);
         return Stack(
@@ -274,7 +274,7 @@ class _Card extends StatelessWidget {
                     visualDensity: VisualDensity.compact,
                     iconSize: 18,
                     color: tokens.muted,
-                    icon: Icon(Lu.x),
+                    icon: const Icon(Lu.x),
                   ),
                 ],
               ),

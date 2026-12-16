@@ -1,7 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:khatwa/features/mushaf/application/recitation_controller.dart';
 import 'package:khatwa/features/mushaf/data/mushaf_metadata.dart';
-import 'package:khatwa/features/mushaf/data/recitation_audio_store.dart';
 import 'package:khatwa/features/mushaf/data/recitation_reciters.dart';
 import 'package:khatwa/features/mushaf/data/recitation_timings.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';

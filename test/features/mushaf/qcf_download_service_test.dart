@@ -63,8 +63,8 @@ class _RecordingHost implements QcfServiceHost {
   @override
   Future<bool> update({
     required int progress,
-    String? text,
     required bool paused,
+    String? text,
   }) async {
     calls.add('update');
     this.progress = progress;

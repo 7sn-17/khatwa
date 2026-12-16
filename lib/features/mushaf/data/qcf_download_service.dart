@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:khatwa/core/constants/app_constants.dart';
 import 'package:khatwa/features/mushaf/data/qcf_downloader.dart';
@@ -23,8 +22,8 @@ abstract interface class QcfServiceHost {
   /// Moves the notification's bar. Returns whether the service is live.
   Future<bool> update({
     required int progress,
-    String? text,
     required bool paused,
+    String? text,
   });
 
   /// Takes the notification down.
@@ -67,8 +66,8 @@ class MethodChannelQcfServiceHost implements QcfServiceHost {
   @override
   Future<bool> update({
     required int progress,
-    String? text,
     required bool paused,
+    String? text,
   }) async {
     final live = await _invoke('update', <String, Object?>{
       'progress': progress,
@@ -128,8 +127,8 @@ class NoopQcfServiceHost implements QcfServiceHost {
   @override
   Future<bool> update({
     required int progress,
-    String? text,
     required bool paused,
+    String? text,
   }) async => false;
 
   @override

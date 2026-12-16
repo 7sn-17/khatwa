@@ -10,10 +10,12 @@ import 'package:khatwa/features/mushaf/data/recitation_timings.dart';
 
 /// A client that answers the catalog with JSON and every audio file with bytes.
 class _FakeClient extends http.BaseClient {
-  _FakeClient({required this.catalog, this.audioBytes = 5000});
+  _FakeClient({required this.catalog});
 
   final Map<String, Object?> catalog;
-  final int audioBytes;
+
+  /// How many bytes every audio file answers with.
+  static const int audioBytes = 5000;
   int audioRequests = 0;
 
   @override
@@ -28,7 +30,7 @@ class _FakeClient extends http.BaseClient {
     }
     audioRequests++;
     // Three chunks, so the writer really streams rather than slurps.
-    final chunk = List<int>.filled(audioBytes ~/ 3, 7);
+    final chunk = List<int>.filled(_FakeClient.audioBytes ~/ 3, 7);
     return http.StreamedResponse(
       Stream<List<int>>.fromIterable(<List<int>>[chunk, chunk, chunk]),
       200,
