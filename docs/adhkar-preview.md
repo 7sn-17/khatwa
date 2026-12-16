@@ -101,11 +101,16 @@ the production id ever appears.
 
 The header is the only preview-only UI. It carries:
 
-1. **Three views** —
-   * «الشاشة كما ستُنشر»: the whole screen, scrolling, exactly as it would ship
-     (with no destination wired, so the cards are honestly inert);
-   * «هيرو: صورة النهار»: the real hero with the day artwork forced;
-   * «هيرو: صورة الليل»: the real hero with the night artwork forced.
+1. **Four views** —
+   * «الشاشة»: the whole screen, scrolling, exactly as it would ship (with no
+     destination wired, so the cards are honestly inert);
+   * «نهار»: the real hero with the day artwork forced;
+   * «ليل»: the real hero with the night artwork forced;
+   * «الألوان»: the palette itself — the ground, surfaces, chips, hairlines,
+     type, the action green, gold and the card strip, plus a real primary
+     button. The Adhkar screen draws no filled action or chip, so this is the
+     only way to check `pri` and `card2` on the device, and switching the theme
+     here shows the two identities side by side (component by component).
 2. **A theme control** — فاتح / غامق / النظام, wired to `khatwaThemeNotifier`,
    so the switch runs the app's real theme transition.
 3. **A simulation switch** — «محاكاة وجود وجهة للأقسام», which wires the cards
@@ -211,21 +216,26 @@ in `pubspec.yaml`, and therefore needs no `release_notes/` entry.
 6. On the **الأدعية** tile, confirm the raised hands sit in the **left** half of
    the card with space to their right, that both palms and fingers are whole and
    naturally lit, and that the shading does not reach them.
-7. On the **أذكار الصباح** tile, confirm the bottom strip is a natural, fresh
-   **green** (not brown) and that its gold arrow disc is unchanged. The other
-   five tiles keep their own look.
+7. On **every** tile, confirm the bottom strip is green — the morning sage, not
+   brown — and that its gold arrow disc is unchanged. All six, not just one.
 8. Tap a tile: nothing happens. That is correct as shipped — no destination
    exists yet.
 9. Turn the simulation switch on and tap a tile again: the card presses, ripples,
    and the preview answers. Turn it off again.
-10. Switch the theme to **فاتح**, then **غامق**: the whole app switches with its
-    own cross-fade, the photo overlays stay light in both, nothing flashes, and
-    the new gradients and the green strip look right in both themes.
-11. Switch to **هيرو: صورة النهار** and **هيرو: صورة الليل** and confirm both
-    artworks are the ones you approved, with the copy and ornament unchanged.
-12. Set **النظام** and confirm the preview follows the phone's own day/night
+10. Switch the theme to **فاتح**, then **غامق**: the whole preview switches with
+    the app's own cross-fade. Light is the **Morning** identity (a soft
+    green-tinted ground, white cards, sage chips and hairlines); dark is the
+    **Evening** identity (a deep green ground and cards). The six strips follow
+    it — sage → deep green — gold stays gold in both, and nothing flashes.
+11. Open **الألوان** in each mode and compare the two: the ground, card, chip,
+    hairline, type, action green, gold and strip are one family per mode, and
+    the primary green is **different** in each. In both, «زر أساسي» is white on
+    that green — confirm it is readable.
+12. Switch to **نهار** and **ليل** and confirm both artworks are the ones you
+    approved, with the copy and ornament unchanged.
+13. Set **النظام** and confirm the preview follows the phone's own day/night
     setting.
-13. With the system font scale at 1.3 and at 2.0, confirm nothing overflows or
+14. With the system font scale at 1.3 and at 2.0, confirm nothing overflows or
     clips, and that the grid and the reminder strip stay readable.
-14. Scroll the whole screen and confirm it moves vertically only — there is no
+15. Scroll the whole screen and confirm it moves vertically only — there is no
     horizontal swipe of any kind.

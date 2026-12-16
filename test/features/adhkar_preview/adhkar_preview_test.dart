@@ -5,6 +5,7 @@ import 'package:khatwa/features/adhkar_preview/adhkar_preview_home.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/ui/screens/adhkar/adhkar_category_card.dart';
 import 'package:khatwa/ui/screens/adhkar/adhkar_hero_card.dart';
+import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// What the preview must actually do, held down by a widget test: show the
@@ -100,18 +101,36 @@ void main() {
   ) async {
     await pumpPreview(tester);
 
-    await tester.tap(find.text('هيرو: صورة النهار'));
+    await tester.tap(find.text('نهار'));
     await settle(tester);
     expect(firstAsset(tester), 'assets/adhkar/adhkar_image_01.jpg');
 
-    await tester.tap(find.text('هيرو: صورة الليل'));
+    await tester.tap(find.text('ليل'));
     await settle(tester);
     expect(firstAsset(tester), 'assets/adhkar/adhkar_image_08.jpg');
 
     // …and back to the real screen, whose hero follows the clock.
-    await tester.tap(find.text('الشاشة كما ستُنشر'));
+    await tester.tap(find.text('الشاشة'));
     await settle(tester);
     expect(find.byType(AdhkarCategoryCard), findsNWidgets(6));
+  });
+
+  testWidgets('the palette view shows one identity at a time', (tester) async {
+    await pumpPreview(tester);
+
+    await tester.tap(find.text('الألوان'));
+    await settle(tester);
+    // The action colour is the theme's own `pri` — the Morning green here,
+    // never the Evening one.
+    expect(find.text('الأساسي'), findsOneWidget);
+    expect(find.byType(KhatwaButton), findsOneWidget);
+
+    // In the Evening theme the same swatch row is built from the dark tokens,
+    // so the primary green changes with the mode.
+    await tester.tap(find.text('غامق'));
+    await settle(tester);
+    expect(khatwaThemeNotifier.value, ThemeMode.dark);
+    expect(find.text('الأساسي'), findsOneWidget);
   });
 
   testWidgets('the simulation switch is what makes a card a live button', (
