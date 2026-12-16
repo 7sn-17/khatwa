@@ -5,25 +5,53 @@ import 'package:khatwa/features/mushaf/data/qcf_pack.dart';
 const String _marksPattern =
     '[\u0610-\u061a\u064b-\u065f\u0670\u0640\u06d6-\u06ed\u08d3-\u08ff]';
 
+const String _arabicIndicDigits = '٠١٢٣٤٥٦٧٨٩';
+const String _extendedArabicIndicDigits = '۰۱۲۳۴۵۶۷۸۹';
+const String _latinDigits = '0123456789';
+
 final RegExp _marks = RegExp(_marksPattern);
 final RegExp _spaces = RegExp(r'\s+');
 
+/// Arabic-Indic and Persian digits read as the Latin ones, so `٢٥٥` and `255`
+/// are the same query — which is what lets a member write an āyah reference
+/// («البقرة ٢٥٥») on an Arabic keyboard at all.
+String _foldDigits(String input) {
+  final out = StringBuffer();
+  for (final rune in input.runes) {
+    final character = String.fromCharCode(rune);
+    var index = _arabicIndicDigits.indexOf(character);
+    if (index < 0) index = _extendedArabicIndicDigits.indexOf(character);
+    out.write(index < 0 ? character : _latinDigits[index]);
+  }
+  return out.toString();
+}
+
 /// Normalises Arabic for a search: no diacritics, no hamza forms, no ta'
-/// marbuta or alef maqsura differences, one space between words.
+/// marbuta or alef maqsura differences, digits read as one set, Latin in one
+/// case, one space between words.
 ///
 /// The pack carries the Uthmani text with its diacritics intact (that is what
 /// is copied and shared), so the *query* and the index are both folded here and
-/// the member may type `الله` and find `ٱللَّهِ`.
-String normalizeArabicForSearch(String input) => input
-    .replaceAll(_marks, '')
-    .replaceAll('أ', 'ا')
-    .replaceAll('إ', 'ا')
-    .replaceAll('آ', 'ا')
-    .replaceAll('ٱ', 'ا')
-    .replaceAll('ة', 'ه')
-    .replaceAll('ى', 'ي')
-    .replaceAll(_spaces, ' ')
-    .trim();
+/// the member may type `الله`, `ألله` or `اللّه` and find `ٱللَّهِ`, `الله` or
+/// `اللّٰه` — and `٢:٢٥٥`, `2:255` or `2 : ٢٥٥` and mean one āyah. Latin is
+/// folded too, so a reference typed in any case is the same reference.
+String normalizeArabicForSearch(String input) => _foldDigits(
+  input
+      .replaceAll(_marks, '')
+      .replaceAll('أ', 'ا')
+      .replaceAll('إ', 'ا')
+      .replaceAll('آ', 'ا')
+      .replaceAll('ٱ', 'ا')
+      .replaceAll('ؤ', 'و')
+      .replaceAll('ئ', 'ي')
+      // A standalone hamza is a carrier-less hamza: «قرآن» and «قران» are
+      // the same word to a searching member, so it is dropped rather than
+      // kept as a character nothing else has.
+      .replaceAll('ء', '')
+      .replaceAll('ة', 'ه')
+      .replaceAll('ى', 'ي')
+      .toLowerCase(),
+).replaceAll(_spaces, ' ').trim();
 
 /// One ayah of the Quran, with the text the member reads and the folded form
 /// the search matches.
@@ -116,5 +144,18 @@ class QcfTextIndex {
       }
     }
     return hits;
+  }
+
+  /// The ayah at [location] (`surah:ayah`), or null when there is none.
+  ///
+  /// This is what an explicit reference needs («البقرة ٢٥٥»): only the printed
+  /// index knows which page an ayah falls on, so the reference is resolved
+  /// through it rather than guessed from a table.
+  Future<QcfAyah?> byLocation(String location) async {
+    final ayahs = await ensure();
+    for (final ayah in ayahs) {
+      if (ayah.location == location) return ayah;
+    }
+    return null;
   }
 }

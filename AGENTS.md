@@ -435,21 +435,38 @@ Strict downward dependency: **ui → logic → data**. Do not skip layers.
   deep-green one at night, with the surah's name placed inside their empty
   cartouche (`presentation/surah_header_band.dart`; the cartouche sits at
   0.170–0.830 of the width). Never redraw it, never restyle it, never substitute
-  a second band, and never stretch it off its aspect.
+  a second band, never stretch it off its aspect, and never let it touch the
+  screen's edges: it is measured against the page's own side inset
+  (`_PageFrame.bandSide`) so the whole artwork shows (owner, 2026-12-17: at a
+  full page's line height it was wider than the phone and `cover` cropped it
+  flush against both sides).
   **A page wears only two strips** (`_PageFrame` in `qcf_page_view.dart`): the
   script **fills the screen** — no margin, no rule, no frame (owner,
   2026-12-16c: «remove the page frame borders and margins entirely») — with a
   thin strip at the top carrying «سورة …» on the right and «الجزء …» on the left
   and one at the bottom carrying the page's own number in the Arabic-Indic digits
-  of print. The surah's name is **print**, set in the Quranic naskh the app
-  bundles (Amiri, OFL, `assets/fonts/amiri/`), and the strips never scale with
-  the system font, so a large text scale cannot spill them over the script. One
+  of print. **The strips clear the system bars** (`_PageFrame` takes the view
+  padding): the paper still reaches the screen's edge, but the print sits below
+  the status icons and above the gesture bar, because under them it is unreadable
+  (owner, 2026-12-17: «سورة …» and «الجزء …» were «غير واضح» and the page number
+  sat inside the navigation bar). The surah's name is **print**, set in the
+  Quranic naskh the app bundles (Amiri, OFL, `assets/fonts/amiri/`), and the
+  strips never scale with the system font, so a large text scale cannot spill
+  them over the script. One
   script size for the whole mushaf — computed against a **full page's** fifteen
   lines — so the two eight-line openings keep it and sit as a **centred block**,
   never eight lines stretched over the height with voids between them. The
   **basmala** is `assets/images/basmala.png` — the print's own mark from the
   fonts' repository, grey-and-alpha, tinted by the page's ink — never re-typed
   app text.
+  **A page turns under the finger.** The drag moves the pager itself, 1:1, in all
+  three reading directions, instead of being measured and released as a jump; on
+  release the turn completes or returns, decided by the distance travelled *and*
+  the throw, with a settle that is quick and proportional to what is left (owner,
+  2026-12-17: «متناسق مع حركة اليد… وسرعته»). The account's position and the
+  wird's progress are committed when the pages **settle** (`_commitPage`), never
+  by `onPageChanged` — which fires at the halfway point of a drag, and a page the
+  member pulled back is a page nobody read.
   **The position is one, and it belongs to the account**: the page the member was
   *last shown* — wird, mazayada, a surah jump, plain navigation, backward turns
   included — is saved the moment it changes (never on an open, never on a daily
@@ -470,12 +487,15 @@ Strict downward dependency: **ui → logic → data**. Do not skip layers.
   `PictureRecorder` rather than capturing a widget.
 - **The mushaf's text is selectable, because it is text.** A page is glyph codes,
   so selection is **whole ayahs** and the readable text is always the pack's plain
-  `text` field — never the glyph string. **A tap on an ayah selects it** (owner,
-  2026-12-16 — a double tap is not needed and a single tap must never only toggle
-  the chrome); a tap on the page's margins clears the selection, else toggles the
-  chrome; a double tap is the fit ↔ zoomed toggle; the handles snap to ayah
-  boundaries. The tap is detected in the page, not through Flutter's
-  `onDoubleTap`, because registering that delays every single tap by its timeout.
+  `text` field — never the glyph string. **Two taps on an ayah select it** (owner,
+  2026-12-17 — one tap selected too eagerly while reading: a page is turned, and
+  the chrome raised, far more often than an ayah is marked); **one tap** dismisses
+  an open selection, else toggles the chrome, and waits out the double-tap window
+  because on a word it may still become a selection; **two taps on the page's own
+  paper** are the fit ↔ zoomed toggle; the handles snap to ayah boundaries and
+  take a **finger-sized** touch area, not a pixel one. The tap is detected in the
+  page, not through Flutter's `onDoubleTap`, which would take every tap — and a
+  zoomed page's drag — out of the page's own gesture handling.
   The words are measured against the page's own `Stack`, which **must carry
   `_stackKey`** — without it every rectangle is empty and nothing can be selected
   at all (the bug the owner found on device; `qcf_page_selection_test.dart` holds
@@ -512,9 +532,16 @@ Strict downward dependency: **ui → logic → data**. Do not skip layers.
   written `.part` first and renamed when whole, and the player prefers the stored
   file over the network. **A killed download resumes**: a `.part` is continued
   with an HTTP `Range` from the byte it stopped at (a `200` to a ranged request
-  means the whole file — then it is written from the start), and the finished
-  file's length is checked against the source's own size before it is renamed, so
-  a truncated stream can never pass as a downloaded surah. The player is a
+  means the whole file, and a `416` starts that surah over), and **the transfer
+  is the only authority on completeness** — every byte the response promised, or
+  the part stays for the next attempt. Never compare the length with the size the
+  source's catalogue reports: those figures are stale in *both* directions
+  (Al-Fātiḥa 839,808 catalogued against 793,327 served; Āl ʿImrān served larger
+  than its entry), and trusting them refused every surah after fetching it, which
+  is why «تحميل القراء» downloaded nothing at all until 2026-12-17. The figures
+  are a **label** («صوت المصحف كاملاً ≈ …»: 114 files, ~15 hours, 1.6–3.3 GB per
+  reciter), and the progress bar counts **surahs**, with the surah in flight
+  adding its own share, so a finished download reads 100%. The player is a
   **floating card**
   (`presentation/recitation_card.dart`): the member drags it anywhere and its
   place is kept on the device, and the reciter is changed by a **named button of
@@ -529,6 +556,19 @@ Strict downward dependency: **ui → logic → data**. Do not skip layers.
   device where the service cannot start still plays. Never add a second player,
   never fetch the audio through our server, and never cache the audio itself
   except through the member's own download.
+- **The tab's one search field answers several kinds of question.**
+  `parseMushafQuery` (a pure function in `data/mushaf_metadata.dart`) reads the
+  field: words → the āyah text search; «البقرة» or «36» → the surah (the list
+  filters, so a name stays a name); «البقرة ٢٥٥», «2:255», «٢:٢٥٥», «سورة البقرة
+  آية ٢٥٥» → that āyah, opened on its page **with the āyah marked**; «الجزء ٣» →
+  the juz; «صفحة ٣٠٠» or «300» (above 114) → the page. Áyah, juz and page get one
+  card that goes straight there, because they have no list of their own. Every
+  comparison is **folded** (`normalizeArabicForSearch`: no diacritics, no hamza
+  forms, no ta' marbuta or alef maqsura, Arabic-Indic **and** Persian digits read
+  as Latin ones, Latin in one case), so `٢:٢٥٥`, `2:255` and «البقرة ٢٥٥» are
+  one āyah — an āyah reference is resolved through the printed index
+  (`qcfAyahAt`), which is the only thing that knows a page number, and a result
+  is named «آية …».
 - **The mushaf's own download answers the member.** The row in Settings →
   القراءة starts the sweep and says so at once (a toast, a spinner, a bar), and
   the shade's notification carries **working** «إيقاف مؤقت»/«متابعة» and «إلغاء»
@@ -1211,8 +1251,16 @@ ship, and CI is expected to refuse it.
   — so there is no «اقتراحك» badge and no member-side delete. The author is
   stored (`suggestions.author_id`, filled server-side from `auth.uid()`) but is
   returned **only** by `admin_list_suggestions`, which opens with the `forbidden`
-  guard; the table has no client grants at all, so nothing leaks. Likes do know
-  their member (one per member), because a vote is not an authorship. An admin's
+  guard; the table has no client grants at all, so nothing leaks. **The admin's
+  row is the public shape plus the author** — so it carries `liked_by_me` and
+  honours `p_sort` exactly as `list_suggestions` does. It did not (until
+  2026-12-17), and the cost was the owner's own board: every heart came back
+  unliked after a refresh and the next tap *removed* the like. A like is written
+  as the **state the member means** (`set_suggestion_like(p_suggestion, p_liked)`,
+  idempotent in both directions), never as a flip, so a card whose view is stale
+  can correct itself but can never invert the member's intent;
+  `toggle_suggestion_like` stays for the builds already in the wild. Likes do
+  know their member (one per member), because a vote is not an authorship. An admin's
   reply (`admin_reply_suggestion`) is public, appears in both card lists, and is
   the only way the board talks back. `created_at`/`completed_at` are for ordering
   only and are never displayed. Both tables are revoked from `anon`/`authenticated`, so the

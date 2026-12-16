@@ -490,7 +490,7 @@
   "reciterGroupWord": "Word by word",
   "reciterGroupAyah": "Ayah by ayah",
   "recitationDownloadsTitle": "Download reciters",
-  "recitationDownloadsHint": "Download a reciter's recitation to listen with no connection.",
+  "recitationDownloadsHint": "Download a reciter's recitation to listen with no connection. Surahs arrive one at a time, and you can stop at any point and keep what has come.",
   "recitationDownloadAction": "Download",
   "recitationDownloading": "Downloading",
   "recitationDownloaded": "Downloaded",
@@ -543,7 +543,7 @@
       }
     }
   },
-  "recitationDownloadTotal": "Full size: {size}",
+  "recitationDownloadTotal": "The whole Qur'ān's audio ≈ {size}",
   "@recitationDownloadTotal": {
     "placeholders": {
       "size": {
@@ -766,7 +766,8 @@
   "report": "إبلاغ",
   "save": "حفظ",
   "search": "بحث",
-  "searchSurahOrPage": "ابحث عن سورة أو رقم صفحة",
+  "searchMushafHint": "Search for an āyah, a surah, a juz or a page",
+  "searchAyahHit": "Āyah {ayah} · {surah}",
   "searchAyahResults": "نتائج الآيات",
   "searchAyahEmpty": "لا توجد آيات بهذه الكلمات.",
   "settings": "الإعدادات",

@@ -182,6 +182,31 @@ void main() {
       expect(client.audioRequests, 1);
     });
 
+    test('a stale catalogue size never blocks a surah', () async {
+      // The source's own `file_size` is **not** the number of bytes it serves —
+      // Al-Fātiḥa is catalogued at 839,808 against 793,327 served, and Āl
+      // ʿImrān the other way round (measured 2026-12-17). Comparing the two
+      // refused every surah after it had already been fetched, which is why
+      // «تحميل القراء» downloaded nothing. Completeness is the transfer's
+      // own business now; the catalogue's figure is only a label.
+      final client = _FakeClient(catalog: catalogJson());
+      final store = RecitationAudioStore(client: client, root: directory);
+      final chapters = await store.catalog(7);
+      final original = chapters[1];
+      final mislabelled = ChapterAudio(
+        chapter: original.chapter,
+        url: original.url,
+        bytes: original.bytes + 4096,
+        duration: original.duration,
+      );
+
+      await store.download(reciter: 7, chapter: mislabelled);
+
+      final file = await store.file(reciter: 7, chapter: original.chapter);
+      expect(file, isNotNull);
+      expect(await file!.length(), _FakeClient.audioBytes);
+    });
+
     test('a connection lost half-way is resumed, not restarted', () async {
       const total = 5000;
       final catalog = <String, Object?>{

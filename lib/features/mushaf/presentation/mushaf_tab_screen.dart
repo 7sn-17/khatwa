@@ -153,6 +153,56 @@ class _MushafScreenState extends ConsumerState<MushafScreen>
     );
   }
 
+  /// Opens an explicit reference — «البقرة ٢٥٥» — on its own page, with the
+  /// āyah marked the moment it arrives.
+  ///
+  /// The printed index is the only thing that knows which page an āyah falls
+  /// on, so the lookup is awaited; it is in memory by the time a member has
+  /// typed a reference, and a reference that resolves to nothing simply leaves
+  /// the board as it is.
+  Future<void> _openAyahLocation(String location) async {
+    final ayah = await ref.read(qcfAyahAtProvider(location).future);
+    if (!mounted || ayah == null) return;
+    _openAyah(ayah);
+  }
+
+  /// What the one field was asked for: a reference, a surah, or text.
+  ///
+  /// The rule itself is [parseMushafQuery], a pure function, so the tab and the
+  /// reader can never disagree about what was typed.
+  MushafQuery get _parsed =>
+      parseMushafQuery(_query, names: mushafSurahNames(l10n));
+
+  /// The direct target a reference names, or null when the query is text or a
+  /// surah.
+  ///
+  /// A surah is deliberately **not** a card: the surah list below is the surah
+  /// navigator, a name already filters it, and a second door to the same place
+  /// would only be noise. An āyah, a juz and a page have no such list, so they
+  /// get the one card that goes straight there.
+  Widget? _referenceCard(AppLocalizations l10n) => switch (_parsed) {
+    MushafAyahQuery(:final surah, :final ayah, :final location) =>
+      _ReferenceCard(
+        icon: LucideIcons.bookOpen,
+        label: l10n.searchAyahHit(
+          arabicDigits(ayah),
+          l10n.mushafSurahName(mushafSurahNames(l10n)[surah - 1]),
+        ),
+        onTap: () => unawaited(_openAyahLocation(location)),
+      ),
+    MushafJuzQuery(:final juz) => _ReferenceCard(
+      icon: LucideIcons.layers,
+      label: '${l10n.juz} ${arabicDigits(juz)}',
+      onTap: () => _openJuz(juz),
+    ),
+    MushafPageQuery(:final page) => _ReferenceCard(
+      icon: LucideIcons.book,
+      label: l10n.mushafPage(arabicDigits(page)),
+      onTap: () => unawaited(_openPage(page)),
+    ),
+    MushafTextQuery() || MushafSurahQuery() => null,
+  };
+
   /// The tab's own folding for names and page numbers, on the same rules the
   /// ayah search uses (so `الله` finds `ٱللَّهِ` in both).
   String _normalize(String value) => normalizeArabicForSearch(value);
@@ -190,6 +240,9 @@ class _MushafScreenState extends ConsumerState<MushafScreen>
     final l10n = AppLocalizations.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final surahs = _filteredSurahs;
+    // What the one field was asked for, resolved once: a reference the tab can
+    // go straight to, or text (the āyah list), or a surah (the list itself).
+    final reference = _referenceCard(l10n);
     // The page the reader last stored, or page 1 (سورة الفاتحة) until the
     // user has read anything here — a real start, never an invented page.
     final currentPage = ref.watch(mushafReadingPositionProvider) ?? 1;
@@ -300,7 +353,7 @@ class _MushafScreenState extends ConsumerState<MushafScreen>
                                 // for the mushaf view is 16px.
                                 KhatwaSearchField(
                                   controller: _searchController,
-                                  hintText: l10n.searchSurahOrPage,
+                                  hintText: l10n.searchMushafHint,
                                   onChanged: (value) =>
                                       setState(() => _query = value),
                                   borderRadius: 16,
@@ -347,9 +400,13 @@ class _MushafScreenState extends ConsumerState<MushafScreen>
                             ),
                           ),
                           const SizedBox(height: 14),
-                          if (_searchesAyahs)
+                          if (reference != null)
+                            reference
+                          else if (_searchesAyahs)
                             _AyahResults(query: _query, onOpen: _openAyah),
-                          if (surahs.isEmpty && !_searchesAyahs)
+                          if (reference == null &&
+                              surahs.isEmpty &&
+                              !_searchesAyahs)
                             Padding(
                               padding: const EdgeInsets.only(top: 24),
                               child: KhatwaEmptyState(
@@ -358,7 +415,7 @@ class _MushafScreenState extends ConsumerState<MushafScreen>
                                 detail: l10n.noSearchResults,
                               ),
                             )
-                          else
+                          else if (reference == null)
                             AnimatedSwitcher(
                               duration: const Duration(milliseconds: 220),
                               switchInCurve: Curves.easeOutCubic,
@@ -1495,10 +1552,15 @@ class _PagesGridState extends State<_PagesGrid> {
             controller: widget.scrollController,
             padding: const EdgeInsets.fromLTRB(16, 6, 16, 96),
             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 4,
+              // Three across, and **one fixed height for every tile** (owner,
+              // 2026-12-17: the grid read as compressed and inconsistent). An
+              // aspect ratio made a tile's height follow its width, so a tile
+              // carrying three surah names squeezed the same box a bare number
+              // had, and four columns left no width for a name at all.
+              crossAxisCount: 3,
               mainAxisSpacing: 10,
               crossAxisSpacing: 10,
-              childAspectRatio: 0.76,
+              mainAxisExtent: 78,
             ),
             itemCount: kMushafPageCount,
             itemBuilder: (context, index) => _PageTile(
@@ -1570,6 +1632,64 @@ class _AyahResults extends ConsumerWidget {
   }
 }
 
+/// The target a reference names — «آية ٢٥٥ · سورة البقرة», «الجزء ٣»,
+/// «صفحة ٣٠٠» — with one tap that goes straight there.
+///
+/// It is the whole answer for a reference: a member who knows what they want
+/// should not have to walk a list to it. The one tap opens the printed page,
+/// and for an āyah the āyah arrives already marked.
+class _ReferenceCard extends StatelessWidget {
+  const _ReferenceCard({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  /// The kind's own glyph: the reader's for an āyah, the juz', the page's.
+  final IconData icon;
+
+  /// What it opens, named the way the rest of the tab names it.
+  final String label;
+
+  /// Opens it.
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = KhatwaTokens.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: _Pressable(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+          decoration: BoxDecoration(
+            color: tokens.card,
+            border: Border.all(color: tokens.line),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Row(
+            children: <Widget>[
+              Icon(icon, size: 18, color: tokens.pri),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: KhatwaText.rowTitle(tokens.ink),
+                ),
+              ),
+              Icon(LucideIcons.chevronLeft, size: 18, color: tokens.muted),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// One ayah hit: its reference and the first two lines of its text.
 class _AyahHitRow extends StatelessWidget {
   const _AyahHitRow({
@@ -1601,7 +1721,10 @@ class _AyahHitRow extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Text(
-                '$surahName ${ayah.ayah}',
+                l10n.searchAyahHit(
+                  arabicDigits(ayah.ayah),
+                  l10n.mushafSurahName(surahName),
+                ),
                 style: KhatwaText.rowTitle(tokens.ink),
               ),
               const SizedBox(height: 4),

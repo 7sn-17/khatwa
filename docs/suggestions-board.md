@@ -37,7 +37,8 @@ was built, the invariants that must not be reopened, and where each piece lives.
 | `list_suggestions(sort, scope, limit, offset)` | one page in the one public shape; `active` = everything not implemented, `done` = implemented; `likes` orders by count then newest, `newest` by creation |
 | `get_suggestion_stats()` | active / in progress / implemented |
 | `create_suggestion(title, body, category)` | validates and stores **no sender**; at most ten a day |
-| `toggle_suggestion_like(id)` | add or remove, returning the settled row |
+| `set_suggestion_like(id, liked)` | write the caller's like **as the state they mean**; idempotent both ways (saying «I like this» twice is one like), returning the settled public row. The app calls this. |
+| `toggle_suggestion_like(id)` | add or remove, returning the settled row — kept for the builds already in the wild |
 | `admin_set_suggestion_status(id, status)` | app admin only; sets/clears `completed_at` |
 | `admin_delete_suggestion(id)` / `admin_restore_suggestion(id)` | app admin only; soft delete + undo, each appended to the insert-only `app_admin_actions` |
 

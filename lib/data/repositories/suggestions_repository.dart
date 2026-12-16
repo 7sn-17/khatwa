@@ -36,7 +36,12 @@ class SuggestionsRepository {
     bool asAdmin = false,
   }) async => _rows(
     await _rpc(asAdmin ? 'admin_list_suggestions' : 'list_suggestions', {
-      if (!asAdmin) 'p_sort': sort.wire,
+      // Both reads order the active list the same way, so the sort chips mean
+      // the same thing whichever shape the caller gets. Until 2026-12-17 the
+      // admin read was sent no sort at all *and* had none — so on an app
+      // admin's board the chips did nothing, and the «الأكثر طلباً» first-place
+      // ribbon sat on whatever card was newest.
+      'p_sort': sort.wire,
       'p_scope': 'active',
       'p_limit': limit,
       'p_offset': offset,
@@ -44,13 +49,17 @@ class SuggestionsRepository {
   );
 
   /// One page of «تم تنفيذها», newest completion first.
+  ///
+  /// The order is completion, not likes, so the sort is not a choice here — but
+  /// it is still sent, so both reads are called the same way and neither relies
+  /// on a server-side default.
   Future<List<Suggestion>> fetchDone({
     int limit = 30,
     int offset = 0,
     bool asAdmin = false,
   }) async => _rows(
     await _rpc(asAdmin ? 'admin_list_suggestions' : 'list_suggestions', {
-      if (!asAdmin) 'p_sort': 'likes',
+      'p_sort': SuggestionSort.likes.wire,
       'p_scope': 'done',
       'p_limit': limit,
       'p_offset': offset,
@@ -115,10 +124,22 @@ class SuggestionsRepository {
     await _rpc('mark_suggestions_seen', const <String, Object?>{});
   }
 
-  /// Adds or removes the caller's like and returns the settled row, so the
-  /// screen replaces its optimistic copy with the server's own count.
-  Future<Suggestion> toggleLike(String id) async => _one(
-    await _rpc('toggle_suggestion_like', <String, Object?>{'p_suggestion': id}),
+  /// Writes the caller's like as the **state they mean**, and returns the
+  /// settled row, so the screen replaces its optimistic copy with the server's
+  /// own count.
+  ///
+  /// Deliberately not a flip. A flip is destructive whenever the card's view of
+  /// the world is stale, and that is not hypothetical: on 2026-12-17 a read
+  /// that had lost one field made every card look unliked, so a tap removed a
+  /// the member had already liked **removed** it — the heart went out and the
+  /// number fell. Saying «I like this» twice changes nothing and pays nothing
+  /// twice, so a stale tap can no longer invert itself, and the settled row
+  /// corrects whatever the card was showing.
+  Future<Suggestion> setLike(String id, {required bool liked}) async => _one(
+    await _rpc('set_suggestion_like', <String, Object?>{
+      'p_suggestion': id,
+      'p_liked': liked,
+    }),
   );
 
   /// Moves a suggestion to a new state (the app admin only).

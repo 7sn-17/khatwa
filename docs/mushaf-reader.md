@@ -116,17 +116,22 @@ Chrome is a temporary overlay, one decision per control.
 
 ## Selection and the floating bar
 
-- A **tap on an ayah selects that ayah** — it is the primary action, and it
-  answers at once (the page detects a double tap itself rather than registering
-  Flutter's recogniser, which would delay every single tap by its timeout).
-- A **tap on the page's own margins** clears an open selection, else toggles the
-  chrome. Selecting also takes the chrome out of the way, so the bar is never
-  tucked under the top bar.
-- A **double tap** is the reader's fit ↔ 2.4× toggle; the mark the first tap of
-  the pair made is taken back, so a zoom never leaves a stray selection.
+- **Two taps on an ayah** select that ayah and raise the bar. One tap was too
+  eager while reading (owner, 2026-12-17): a page is turned, and the chrome
+  raised, far more often than an ayah is marked.
+- **One tap** dismisses an open selection; with nothing selected it toggles the
+  chrome. It answers after the double-tap window (260 ms), because on a word it
+  may still become a selection — the page detects the pair itself rather than
+  registering Flutter's recogniser, which would take every tap, and a zoomed
+  page's drag, out of the page's own gesture handling.
+- **Two taps on the page's own paper** (no word under the finger) are the reader's
+  fit ↔ 2.4× toggle; a selection is cleared on the way, so a zoom never leaves a
+  stray mark.
 - Two **handles** extend and shrink the selection **ayah by ayah** and snap to
-  ayah boundaries; they grow while being dragged, and a handle dragged past the
-  page edge keeps extending instead of letting go.
+  ayah boundaries; they grow while being dragged, a handle dragged past the page
+  edge keeps extending instead of letting go, and each handle carries a
+  **finger-sized touch area** (56 px) around its small visible circle, so it is
+  easy to catch and easy to move.
 - **A drag is anchored** (owner's report, 2026-12-16c). The end that is not being
   dragged is taken **once**, when the gesture begins, and is never re-derived
   from the selection as it changes — that is what used to let both ends move at
@@ -272,13 +277,28 @@ flows with no gap.
   guess. Each file is written to `.part` and renamed only when it is whole, and
   a surah's timings document is fetched with its audio, so a downloaded reciter
   **highlights with no connection too**. **A killed download resumes**: the
-  `.part` is continued with an HTTP `Range` from the byte it stopped at, and a
+  `.part` is continued with an HTTP `Range` from the byte it stopped at, a
   source that answers `200` to a ranged request (the whole file) is written from
-  the start rather than appended to a part it does not match. The finished
-  file's length is checked against the size the source's own catalog reported
-  before it is renamed, so a truncated stream never passes as a surah. The
-  player prefers the stored file; deleting a reciter asks first and shows what
-  it frees.
+  the start rather than appended to a part it does not match, and a `416` — a
+  part already as long as the file — starts that surah over.
+
+  **The transfer is the only authority on completeness.** Every byte the response
+  promised must have arrived, or the part stays for the next attempt; the length
+  is deliberately *not* compared with the size the source's catalogue reports,
+  because those figures are stale in both directions (Al-Fātiḥa: 839,808
+  catalogued against 793,327 served; Āl ʿImrān served *larger* than its entry).
+  Comparing them refused every surah after it had already been fetched, so
+  «تحميل القراء» downloaded **nothing at all** until 2026-12-17 — the figures are
+  a label, not a check. A timings hiccup is not a failed surah either: the audio
+  is what the member asked for, and the highlight is fetched from the network
+  when they listen.
+
+  Sizes are the **whole Qur'ān** — 114 files, about fifteen hours, 1.6 GB for
+  al-ʿAfāsy and 2.5–3.3 GB for others — and the row says so («صوت المصحف كاملاً
+  ≈ …»). The progress bar counts **surahs**, with the surah in flight adding its
+  own share from the length the transfer reports, so a finished download reads
+  100% instead of stopping short. The player prefers the stored file; deleting a
+  reciter asks first and shows what it frees.
 - **The hosts were audited for a blocked network** (owner, 2026-12-16d, after
   testing the app on a Syrian line himself): the timings/catalog API is
   `api.qurancdn.com`, and the audio files are served by
@@ -325,8 +345,32 @@ flows with no gap.
 
 ## Search
 
-The Mushaf tab's **بحث** keeps finding surah names and page numbers (an integer
-1–604 still jumps to that page) **and** searches the Quran's own text.
+The Mushaf tab's **بحث** answers **several kinds of question** (owner,
+2026-12-17: «البحث عن آية يدعم عدّة أنواع»), decided by one pure function,
+`parseMushafQuery` in `data/mushaf_metadata.dart`:
+
+| what is typed | what it means |
+|---|---|
+| words («الرحمن») | the āyah text search, as below |
+| «البقرة», «البقره», «36» | that surah — the list below filters to it |
+| «البقرة ٢٥٥», «2:255», «٢:٢٥٥», «سورة البقرة آية ٢٥٥», «البقر ٥» | that āyah, opened on its page **with the āyah marked** |
+| «الجزء ٣», «جزء 3» | the juz's first page |
+| «صفحة ٣٠٠», «ص ٣٠٠», «300» (above 114) | that page |
+
+An āyah, a juz and a page each get **one card that goes straight there**, because
+they have no list of their own; a surah does not, because the surah list *is* the
+navigator. An āyah reference is resolved through the printed index
+(`qcfAyahAt`), which is the only thing that knows which page an āyah falls on,
+and a reference the surah does not have («الفاتحة ٩») stays a text query instead
+of jumping into nothing.
+
+Every comparison is **folded** (`normalizeArabicForSearch` in
+`data/qcf_text_index.dart`): no diacritics or Quranic marks, no tatweel, no hamza
+forms (أ إ آ ٱ → ا, ؤ → و, ئ → ي, a bare ء dropped), «ة» = «ه», «ى» = «ي», and —
+new in this round — **Arabic-Indic `٠-٩` and Persian `۰-۹` digits read as Latin
+ones**, so «٢:٢٥٥» and `2:255` are one reference, and **Latin folded to one
+case**. The index folds the same way, so a member may type `الله`, `ألله` or
+`اللّه` and find `ٱللَّهِ`.
 
 `data/qcf_text_index.dart` is the index: the pack *is* the index, because a page
 file already carries the plain `text` of every word it prints, so the whole Quran

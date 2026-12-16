@@ -53,12 +53,16 @@ class QcfSeed {
 /// The page owns its own gestures, because it owns the only thing that can
 /// interpret them (the words drawn on it):
 ///
-/// * **tap on an ayah** — selects that whole ayah and raises the bar. It is the
-///   primary way into selection, so it must never need a second tap.
-/// * **tap on the page's margins** — clears an open selection, otherwise
-///   [onSingleTap] (the reader's chrome toggle).
-/// * **double tap** — the reader's fit ↔ zoomed toggle (a double tap is never
-///   needed to select, so it is free to zoom again).
+/// * **two taps on an ayah** — selects that whole ayah and raises the bar. The
+///   owner asked for selection to take two taps (2026-12-17), after a single
+///   tap proved too eager to select while reading: a page is turned and the
+///   chrome is raised far more often than an ayah is marked.
+/// * **one tap** — dismisses an open selection, otherwise [onSingleTap] (the
+///   reader's chrome toggle). On a word it waits out the double-tap window,
+///   because that is where a selection can begin; on the page's own paper it
+///   answers at once.
+/// * **two taps on the page's paper** (no word under the finger) — the reader's
+///   fit ↔ zoomed toggle.
 /// * **a drag that starts on a handle** moves that handle; every other drag is
 ///   left to the zoomable viewer and the pager above.
 class QcfPageView extends ConsumerStatefulWidget {
@@ -447,7 +451,11 @@ class _QcfPageBodyState extends State<QcfPageBody> {
   Timer? _doubleTapTimer;
 
   /// How close in space two taps are one double tap, and how long they have.
-  static const Duration _doubleTapWindow = Duration(milliseconds: 330);
+  /// How long two taps may be apart and still count as one act.
+  ///
+  /// Short on purpose: every single tap waits this out before it answers (the
+  /// chrome, a dismissal), so it is the length of a pause a member notices.
+  static const Duration _doubleTapWindow = Duration(milliseconds: 260);
   static const double _doubleTapSlop = 30;
 
   @override
@@ -668,36 +676,62 @@ class _QcfPageBodyState extends State<QcfPageBody> {
 
   /// One tap, resolved by where it landed.
   ///
-  /// A tap **on an ayah selects it** — the owner asked for exactly that, and it
-  /// is the page's primary action. A tap on the page's own margins clears an
-  /// open selection, else toggles the reader's chrome. Two taps in quick
-  /// succession are the reader's fit ↔ zoomed toggle instead (the mark the
-  /// first tap made is taken back, so a zoom never leaves a stray selection).
+  /// **Two taps on an ayah select it** (owner, 2026-12-17): a single tap while
+  /// reading selects far too eagerly, and a page is turned — or the chrome
+  /// raised — much more often than an ayah is marked. One tap therefore means
+  /// «dismiss, or chrome», and only waits out the double-tap window when it
+  /// lands on a word, which is the one place a second tap can mean something.
+  /// Two taps on the page's own paper keep the fit ↔ zoomed toggle.
+  ///
+  /// The tap is still detected here rather than through Flutter's
+  /// `onDoubleTap`, because registering that would delay *every* tap by its
+  /// timeout — including the ones on paper, which have no second meaning at
+  /// all — and because a zoomed page must hand its drag to the viewer.
   void _handleTapUp(TapUpDetails details) {
     final at = details.localPosition;
     final lastAt = _lastTapAt;
     final isDouble = lastAt != null && (lastAt - at).distance < _doubleTapSlop;
     _doubleTapTimer?.cancel();
+    _doubleTapTimer = null;
+
     if (isDouble) {
       _lastTapAt = null;
-      _clearSelection();
-      widget.onToggleZoom();
-      return;
-    }
-    _lastTapAt = at;
-    _doubleTapTimer = Timer(_doubleTapWindow, () => _lastTapAt = null);
-    final index = _wordAt(at);
-    if (index != null) {
+      _pendingTapAt = null;
+      final index = _wordAt(at);
+      if (index == null) {
+        // Two taps on the page's own paper, where no word can be meant.
+        _clearSelection();
+        widget.onToggleZoom();
+        return;
+      }
       final location = _ayahOf[index];
       final current = _selection;
       // Tapping the ayah that is already the selection keeps it: a tap is not
       // a toggle, and losing the mark to a second tap would be a bug.
       if (current == null || current.count != 1 || current.first != location) {
         _selectionNotifier.value = AyahSelection.single(location);
-        widget.onSelect();
       }
+      widget.onSelect();
       return;
     }
+
+    _lastTapAt = at;
+    // Whatever this tap will mean, it waits the window out: on a word it may
+    // become a selection, on the page's paper it may become a zoom, and acting
+    // on the first tap would flash the chrome on the way to either.
+    _pendingTapAt = at;
+    _doubleTapTimer = Timer(_doubleTapWindow, () {
+      _lastTapAt = null;
+      final pending = _pendingTapAt;
+      _pendingTapAt = null;
+      if (pending == null || !mounted) return;
+      _answerSingleTap();
+    });
+  }
+
+  /// What one tap means, once it is certain no second tap is coming: a tap
+  /// dismisses an open selection, otherwise it toggles the reader's chrome.
+  void _answerSingleTap() {
     if (_selection != null) {
       _clearSelection();
       return;
@@ -801,7 +835,17 @@ class _QcfPageBodyState extends State<QcfPageBody> {
       color: paperColour,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final frame = _PageFrame.of(constraints, dark: dark);
+          // The system bars are the page's business only where its own print
+          // sits: the paper still reaches the screen's edges, and the strips
+          // keep clear of the status icons and the gesture bar (owner's report,
+          // 2026-12-17).
+          final view = MediaQuery.viewPaddingOf(context);
+          final frame = _PageFrame.of(
+            constraints,
+            dark: dark,
+            safeTop: view.top,
+            safeBottom: view.bottom,
+          );
           return Directionality(
             textDirection: TextDirection.rtl,
             child: GestureDetector(
@@ -827,8 +871,14 @@ class _QcfPageBodyState extends State<QcfPageBody> {
                       child: Column(
                         children: <Widget>[
                           SizedBox(
-                            height: frame.header,
-                            child: _topStrip(frame),
+                            // The strip itself plus the system bar it must
+                            // clear: the paper still reaches the screen's edge,
+                            // the print does not reach under the status icons.
+                            height: frame.header + frame.safeTop,
+                            child: Padding(
+                              padding: EdgeInsets.only(top: frame.safeTop),
+                              child: _topStrip(frame),
+                            ),
                           ),
                           Expanded(
                             // One script size across the whole mushaf, so a
@@ -849,6 +899,7 @@ class _QcfPageBodyState extends State<QcfPageBody> {
                                         dark,
                                         _lineFirst[i],
                                         frame.line,
+                                        frame.bandSide,
                                       ),
                                     ),
                                 ],
@@ -856,8 +907,13 @@ class _QcfPageBodyState extends State<QcfPageBody> {
                             ),
                           ),
                           SizedBox(
-                            height: frame.footer,
-                            child: _bottomStrip(frame),
+                            height: frame.footer + frame.safeBottom,
+                            child: Padding(
+                              padding: EdgeInsets.only(
+                                bottom: frame.safeBottom,
+                              ),
+                              child: _bottomStrip(frame),
+                            ),
                           ),
                         ],
                       ),
@@ -949,12 +1005,19 @@ class _QcfPageBodyState extends State<QcfPageBody> {
     bool dark,
     int firstWord,
     double lineHeight,
+    double bandSide,
   ) {
     final ink = dark ? _inkDark : _ink;
     switch (line.type) {
       case QcfLineType.header:
         // The approved artwork, with the surah's name in its own cartouche.
-        return SurahHeaderBand(surah: line.surah ?? 1, height: lineHeight);
+        // [bandSide] is the page's own side inset: the band keeps its shape and
+        // shows whole instead of being cropped against the screen's edges.
+        return SurahHeaderBand(
+          surah: line.surah ?? 1,
+          height: lineHeight,
+          sideInset: bandSide,
+        );
       case QcfLineType.basmala:
         // The basmala is the print's own mark, brought from the same
         // repository as the page fonts (`assets/images/basmala.png`, the
@@ -1245,15 +1308,33 @@ class _PageFrame {
     required this.size,
     required this.nameStyle,
     required this.metaStyle,
+    required this.safeTop,
+    required this.safeBottom,
+    required this.bandSide,
   });
 
   /// Measures the page for [constraints].
-  factory _PageFrame.of(BoxConstraints constraints, {required bool dark}) {
+  factory _PageFrame.of(
+    BoxConstraints constraints, {
+    required bool dark,
+    double safeTop = 0,
+    double safeBottom = 0,
+  }) {
     final w = constraints.maxWidth;
     final h = constraints.maxHeight;
     final header = math.max<double>(18, math.min<double>(30, h * 0.032));
     final footer = math.max<double>(16, math.min<double>(26, h * 0.028));
-    final textH = math.max<double>(1, h - header - footer);
+    // The strips are the page's own print, and the page fills the screen — so
+    // they are the one thing that must sit *inside* the system bars instead of
+    // under them (owner's report, 2026-12-17: «سورة …» and «الجزء …» were
+    // unreadable behind the status icons, and the page's number sat in the
+    // gesture bar). The bars take their room from the script, never from the
+    // paper: the page still fills the screen, and the script keeps its own one
+    // size and stays a centred block.
+    final textH = math.max<double>(
+      1,
+      h - header - footer - safeTop - safeBottom,
+    );
     // The width is what caps the script: seventeen words are the widest line
     // the printed mushaf has, so a size that fits seventeen fits every line at
     // its own size, and no line is ever silently scaled down on its own.
@@ -1268,6 +1349,12 @@ class _PageFrame {
       // height between the strips.
       line: textH / kQcfDefaultLines,
       size: size,
+      safeTop: math.max<double>(0, safeTop),
+      safeBottom: math.max<double>(0, safeBottom),
+      // The band's own breathing space from the page's edges: a little wider
+      // than the strips' padding, so the artwork reads as a band the page keeps
+      // rather than a strip that happens to stop short.
+      bandSide: math.max<double>(16, w * 0.05),
       // Print's own face for the page's furniture. Amiri is the Quranic naskh
       // the app bundles: a surah's name is not interface copy, and it is set
       // the way a mushaf sets it.
@@ -1286,6 +1373,16 @@ class _PageFrame {
       ),
     );
   }
+
+  /// The app bar (status bar / gesture bar) the strips must clear, and the
+  /// empty paper that is *not* script.
+  final double safeTop;
+
+  /// The navigation bar's own height at the bottom of the screen.
+  final double safeBottom;
+
+  /// The side space the approved surah band keeps from the page's edges.
+  final double bandSide;
 
   /// The strip at the top: the surah's name and the juz.
   final double header;
