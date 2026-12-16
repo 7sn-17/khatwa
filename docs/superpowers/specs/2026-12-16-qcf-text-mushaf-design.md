@@ -61,11 +61,11 @@ weak-internet wording. Stage order **[call]**: two stages (§11).
 | Layout source | Quran.com API v4, **no key**: `words=true`, `word_fields=…code_v2,line_v2,v2_page,text_uthmani,char_type_name,position`; group by **each word's own** `v2_page`/`line_v2` (naive per-verse grouping mis-assigns ~56 straddling ayahs) |
 | Non-word lines | 114 surah-header + 112 basmala = 226, **derived from `line_v2` gaps** — treated as derived, and validated like everything else (§9). A header can sit on the last line of one page and its basmala on the first line of the next (page 76:15 header, page 77:1 basmala) |
 | Glyph agreement | `code_v2` == the third-party layout datasets == the historical `third_party/quran_data`, byte-for-byte (2:1 = `U+FC41 U+FC42`; 2:2 = `U+FC43…`) — a two-ayah sample; the independent oracle is the re-vendored dataset (§9) |
-| Fonts | 604 × `QCF2{page:03d}.ttf`, `github.com/m4hmoud-atef/flutter-quran-app` (was `Epic-Apps-Hub/…`), pinned `ee04103b170c0d638eb72a0b1314829d7dc347c0`, `assets/fonts/QCF2BSMLfonts/`. **Repo tree summed: 208.1 MB** (median 334 KB, page 1 = 619 KB, max 863 KB) |
+| Fonts | 604 × `QCF2{page:03d}.ttf`, `github.com/m4hmoud-atef/flutter-quran-app` (was `Epic-Apps-Hub/…`), pinned `ee04103b170c0d638eb72a0b1314829d7dc347c0`, `assets/fonts/QCF2BSMLfonts/`. **Repo tree summed: 198.5 MiB = 208 MB** (604 files; median 334 KB, page 1 = 604 KB, max 864 KB) |
 | Helper fonts | The pinned commit has **no `QCF_BSML.TTF`**; it carries `assets/fonts/arsura.ttf` (~1 MB, the surah-name face). The basmala glyph font is `QCF_BSML.TTF` from `quran/quran.com-images` (`res/fonts/QCF_BSML.TTF`, 303 KB, on jsDelivr + raw). Exact URLs in §10 |
 | Mirror behaviour | jsDelivr `200 font/ttf`, **gzip on the wire** (page 2: 358 KB → 101 KB), and it **does** answer `206` with `accept-ranges: bytes` — but over the *compressed* representation, which is why a `.part` must never cross encodings or tiers (§6.3). GitHub raw: `206`, ranges over identity bytes |
 | Format | `FontLoader` accepts **TTF/OTF only** (Flutter's own docs); WOFF2 renders tofu |
-| Font size (measured) | raw **208 MB** (tree sum); **gzip ≈130 MB**; **Brotli ≈93 MB** (57-page even sample: gzip ratio median 0.658) |
+| Font size (measured) | raw **199 MiB (208 MB)** (tree sum); **gzip ≈130 MB**; **Brotli ≈93 MB** (57-page even sample, gzip ratio median 0.658) |
 | Font lifecycle | `FontLoader` has **no unload** (flutter#78997, #71826 — open): a family stays resident for the process → §6.4 |
 | Dart runtime | Dart 3.14 `dart:io` has **no** zstd/brotli codec; pure-Dart decoders exist (`brotli_fast`, `archive` zstd) |
 | Tafsir | QuranEnc, no key, CORS open; republication **permitted** (unmodified + publisher + QuranEnc + version, and update to the latest issued version). الميسر ≈2.4 MB text, المختصر ≈1.8 MB (derived from a full fetch) |
@@ -278,7 +278,7 @@ then do we publish.
 |---|---|---|
 | Layout pack | ~3 MB raw / ~0.8 MB gzip | **bundled** (≈1 MB of APK) |
 | Tafsir (if bundled) | ~2.4 MB (الميسر) / ~1.8 MB (المختصر) text | **bundled** |
-| Fonts, full set | raw **208 MB** · gzip **≈130 MB** · **Brotli ≈93 MB** | **downloaded**, stored compressed |
+| Fonts, full set | raw **199 MiB (208 MB)** · gzip **≈130 MB** · **Brotli ≈93 MB** | **downloaded**, stored compressed |
 
 **APK delta:** layout (+tafsir if bundled) ≈ **1 MB, or ≈3–5 MB with tafsir** —
 the fonts add nothing to the APK. **On device:** the sweep downloads pages the
