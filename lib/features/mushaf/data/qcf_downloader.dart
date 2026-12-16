@@ -219,7 +219,7 @@ class QcfDownloader {
           _bump();
         } else {
           _failures[page] = result.failure ?? QcfChunkFailure.offline;
-          _blockedUntil = _clock.elapsed + _penalty;
+          _blockedUntil = _clock.elapsed + _penalty + _jitter();
           if (_penalty < maxPenalty) _penalty = _penalty * 2;
         }
         _pump();
@@ -236,6 +236,10 @@ class QcfDownloader {
       _timer = Timer(wait + const Duration(milliseconds: 20), _pump);
     }
   }
+
+  /// A little jitter, so a fleet that lost the same network never retries in
+  /// lockstep.
+  static Duration _jitter() => Duration(milliseconds: Random().nextInt(500));
 
   void _bump() {
     revision.value++;

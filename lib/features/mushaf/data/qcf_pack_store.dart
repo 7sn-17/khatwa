@@ -126,6 +126,7 @@ class QcfPackStore implements QcfChunkSource {
   File fileFor(int page) => File('${directory.path}/$page.br');
 
   /// Whether [page]'s font is on the phone.
+  @override
   bool hasPage(int page) {
     if (_present.contains(page)) return true;
     final file = fileFor(page);
@@ -135,6 +136,7 @@ class QcfPackStore implements QcfChunkSource {
   }
 
   /// How many fonts are stored and how much disk they take.
+  @override
   QcfPackStats stats() {
     var installed = 0;
     var bytes = 0;
@@ -181,6 +183,7 @@ class QcfPackStore implements QcfChunkSource {
   ///
   /// Tries the mirrors in order, verifies the manifest's SHA-256, compresses,
   /// and renames into place. Never throws.
+  @override
   Future<QcfChunkResult> install(int page) async {
     if (hasPage(page)) return const QcfChunkResult.saved();
     final entry = expected[page];

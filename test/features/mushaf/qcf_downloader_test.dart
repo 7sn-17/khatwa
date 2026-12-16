@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:khatwa/features/mushaf/data/qcf_downloader.dart';
 import 'package:khatwa/features/mushaf/data/qcf_pack.dart';
@@ -48,8 +46,8 @@ void main() {
   test('the wird is fetched before the sweep reaches those pages', () async {
     final store = _FakeStore();
     final downloader = QcfDownloader(store)
-      ..hint(<int>[300, 301], priority: QcfDownloader.priorityWird);
-    downloader.start();
+      ..hint(<int>[300, 301], priority: QcfDownloader.priorityWird)
+      ..start();
     await _settle(downloader);
 
     expect(store.order.take(3), containsAll(<int>[300, 301]));
@@ -62,8 +60,8 @@ void main() {
     final store = _FakeStore();
     final downloader = QcfDownloader(store)
       ..hint(<int>[10, 11], priority: QcfDownloader.priorityWird)
-      ..request(500);
-    downloader.start();
+      ..request(500)
+      ..start();
     await _settle(downloader);
 
     expect(store.order.first, 500);
