@@ -16,6 +16,7 @@ import 'package:khatwa/features/mushaf/data/mushaf_downloader.dart';
 import 'package:khatwa/features/mushaf/data/mushaf_page_store.dart';
 import 'package:khatwa/features/mushaf/data/reading_direction.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_reader_screen.dart';
+import 'package:khatwa/features/mushaf/presentation/qcf_page_view.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
 import 'package:material_ui/material_ui.dart';
@@ -202,18 +203,21 @@ void main() {
     expect(find.byType(Slider), findsNothing);
   });
 
-  testWidgets('the reader adds nothing on the page and follows the app mode', (
-    tester,
-  ) async {
-    await tester.pumpWidget(reader(theme: ThemeData.dark()));
-    await tester.pump();
+  testWidgets(
+    'the reader shows the QCF page and takes its colours from the theme',
+    (tester) async {
+      await tester.pumpWidget(reader(theme: ThemeData.dark()));
+      await tester.pump();
 
-    // The overlay names the page; the page itself carries no app text.
-    expect(find.textContaining('604'), findsWidgets);
-    expect(find.byType(PageView), findsOneWidget);
-    // Night mode is a render filter, not a second image.
-    expect(find.byType(ColorFiltered), findsWidgets);
+      // The overlay names the page.
+      expect(find.textContaining('604'), findsWidgets);
+      expect(find.byType(PageView), findsOneWidget);
+      // The page is drawn from the pack, not from a PNG image, and night mode is
+      // the theme's own colours — never a colour filter over an image.
+      expect(find.byType(QcfPageView), findsWidgets);
+      expect(find.byType(ColorFiltered), findsNothing);
 
-    await settleOverlay(tester);
-  });
+      await settleOverlay(tester);
+    },
+  );
 }
