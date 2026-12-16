@@ -1,9 +1,11 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:khatwa/features/mushaf/data/qcf_pack.dart';
 import 'package:khatwa/features/mushaf/data/tafsir_source.dart';
+import 'package:khatwa/features/mushaf/data/tafsir_store.dart';
 
 /// Guards the bundled tafsir corpus.
 ///
@@ -13,6 +15,8 @@ import 'package:khatwa/features/mushaf/data/tafsir_source.dart';
 /// explanation in each book, nothing else is there, no entry is empty, and the
 /// registry states who published each book and which edition it is.
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   final root = Directory.current;
   final manifest = TafsirManifest.fromJson(
     jsonDecode(
@@ -116,4 +120,16 @@ void main() {
       },
     );
   }
+
+  test('the books are declared as assets and the store reads them', () async {
+    // The tests above read the files off disk; this one goes through the real
+    // bundle, which is where a missing `assets:` declaration would show up —
+    // on a member's phone, and nowhere else.
+    expect(await rootBundle.load('assets/tafsir/manifest.json'), isNotNull);
+    final store = TafsirStore();
+    final manifest = await store.manifest();
+    expect(manifest.sources, hasLength(2));
+    expect(await store.ayah('moyassar', 1, 1), isNotNull);
+    expect(await store.ayah('mukhtasar', 114, 6), isNotNull);
+  });
 }
