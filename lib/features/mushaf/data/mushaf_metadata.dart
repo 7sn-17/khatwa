@@ -1,4 +1,5 @@
 import 'package:khatwa/core/constants/app_constants.dart';
+import 'package:khatwa/features/mushaf/data/qcf_text_index.dart';
 
 /// One surah's navigation metadata.
 ///
@@ -257,6 +258,29 @@ MushafSurah mushafSurahOf(int surah) =>
 
 /// [surah] clamped to a real surah number.
 int clampSurahNumber(int surah) => surah.clamp(1, kMushafSurahs.length);
+
+/// Whether [query] names [surah] in the Mushaf tab's search: its **name**
+/// contains it (folded, so diacritics and hamza forms do not matter), or the
+/// query is the surah's own number, or a page printed inside it.
+///
+/// [names] is the 114 names in mushaf order, from the app's own localisation —
+/// the table itself stays language-neutral. Pure, so the rule the tab searches
+/// by can be tested without a screen around it.
+bool mushafSurahMatches(int surah, String query, List<String> names) {
+  final folded = normalizeArabicForSearch(query);
+  if (folded.isEmpty) return true;
+  if (surah < 1 || surah > kMushafSurahs.length) return false;
+  if (surah <= names.length &&
+      normalizeArabicForSearch(names[surah - 1]).contains(folded)) {
+    return true;
+  }
+  final number = int.tryParse(folded);
+  if (number == null) return false;
+  if (number == surah) return true;
+  final start = kMushafSurahs[surah - 1].startPage;
+  final end = _nextStartAfter(surah - 1) - 1;
+  return number >= start && number <= end;
+}
 
 /// The 1-based number of the entry [count] whose `startPage` is the last one
 /// at or before [page]. Binary search: the tables are strictly ordered.

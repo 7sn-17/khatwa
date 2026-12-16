@@ -34,7 +34,12 @@ import 'package:material_ui/material_ui.dart';
 ///   through the ayah the voice is.
 class RecitationCard extends ConsumerStatefulWidget {
   /// Creates the card.
-  const RecitationCard({super.key});
+  const RecitationCard({this.bottomInset = 0, super.key});
+
+  /// Space the card keeps clear at the bottom of the screen — the reader's own
+  /// bottom strip and the system's inset — so a freshly placed card never lands
+  /// on top of the chrome that stops the reading.
+  final double bottomInset;
 
   /// Where the card's place is kept on the device (two fractions).
   static const String positionXKey = 'mushaf.recitation.card.x';
@@ -94,7 +99,7 @@ class _RecitationCardState extends ConsumerState<RecitationCard> {
   void _drag(Offset delta, Size bounds) {
     final free = Offset(
       math.max(1, bounds.width - _size.width),
-      math.max(1, bounds.height - _size.height),
+      math.max(1, bounds.height - widget.bottomInset - _size.height),
     );
     final next = Offset(
       (_fraction.dx * free.dx + delta.dx) / free.dx,
@@ -129,7 +134,8 @@ class _RecitationCardState extends ConsumerState<RecitationCard> {
           math.max<double>(0, bounds.width - 24),
         );
         final freeX = math.max<double>(0, bounds.width - _size.width);
-        final freeY = math.max<double>(0, bounds.height - _size.height);
+        final usable = math.max<double>(0, bounds.height - widget.bottomInset);
+        final freeY = math.max<double>(0, usable - _size.height);
         final left = (_fraction.dx * freeX).clamp(0.0, freeX);
         final top = (_fraction.dy * freeY).clamp(0.0, freeY);
         return Stack(

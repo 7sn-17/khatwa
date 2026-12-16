@@ -939,11 +939,6 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
                 ),
               ),
             ],
-            if (reciting)
-              // The card floats above the page and above the chrome: a
-              // recitation is a state, so nothing may hide it, and its own
-              // place is the member's to choose.
-              const Positioned.fill(child: RecitationCard()),
             if (mazayadaHeight > 0)
               Positioned(
                 bottom: 0,
@@ -954,6 +949,16 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
                   starting: _startingMazayada,
                   busy: _endingMazayada,
                   onEnd: () => unawaited(_endMazayada()),
+                ),
+              ),
+            if (reciting)
+              // The card floats above the page, above the chrome and above
+              // the mazayada strip: a recitation is a state, so nothing may
+              // hide it, its own place is the member's to choose, and a
+              // freshly placed one keeps clear of the strip below.
+              Positioned.fill(
+                child: RecitationCard(
+                  bottomInset: bottomInset + _ReaderBottomBar.height,
                 ),
               ),
           ],
@@ -1266,6 +1271,10 @@ class _ChromeIconButton extends StatelessWidget {
 
 /// The temporary bottom bar: a slim scrubber, and «إنهاء الورد» in a wird.
 class _ReaderBottomBar extends StatelessWidget {
+  /// The bar's own height, before the system's bottom inset: the floating
+  /// recitation card keeps this much clear so it never lands on the chrome.
+  static const double height = 74;
+
   const _ReaderBottomBar({
     required this.page,
     required this.onSeek,

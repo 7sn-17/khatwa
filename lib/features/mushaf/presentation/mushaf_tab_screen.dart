@@ -161,29 +161,24 @@ class _MushafScreenState extends ConsumerState<MushafScreen>
   /// thousands of them, so it is never searched.
   bool get _searchesAyahs => _normalize(_query).length >= 2;
 
+  /// The surahs the tab is showing: the مكية/مدنية filter, then the search —
+  /// by name (folded, so diacritics and hamza forms do not matter), by surah
+  /// number, or by a page printed inside the surah. The rule itself lives in
+  /// [mushafSurahMatches], where it can be tested without a screen.
   List<int> get _filteredSurahs {
-    final query = _normalize(_query);
-    final all = List<int>.generate(114, (i) => i + 1);
-    return all.where((surah) {
-      if (_filter == _SurahFilter.makki && _madaniSurahs.contains(surah)) {
-        return false;
-      }
-      if (_filter == _SurahFilter.madani && !_madaniSurahs.contains(surah)) {
-        return false;
-      }
-      if (query.isEmpty) return true;
-      final name = _normalize(mushafSurahNames(l10n)[surah - 1]);
-      if (name.contains(query)) return true;
-      final number = int.tryParse(query);
-      if (number == null) return false;
-      if (number == surah) return true;
-      final start = kMushafSurahs[surah - 1].startPage;
-      final end = surah < 114
-          ? kMushafSurahs[surah].startPage - 1
-          : AppConstants.totalMushafPages;
-      return number >= start && number <= end;
-    }).toList();
+    final names = mushafSurahNames(l10n);
+    return <int>[
+      for (var surah = 1; surah <= 114; surah++)
+        if (_passesFilter(surah) && mushafSurahMatches(surah, _query, names))
+          surah,
+    ];
   }
+
+  bool _passesFilter(int surah) => switch (_filter) {
+    _SurahFilter.all => true,
+    _SurahFilter.makki => !_madaniSurahs.contains(surah),
+    _SurahFilter.madani => _madaniSurahs.contains(surah),
+  };
 
   String _countText(AppLocalizations l10n, int count) {
     if (count == 0) return '';

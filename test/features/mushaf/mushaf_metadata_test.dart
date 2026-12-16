@@ -22,6 +22,42 @@ void main() {
     );
   });
 
+  group("the tab's search rule", () {
+    const List<String> names = <String>[
+      'الفاتحة',
+      'البقرة',
+      'آل عمران',
+      'النساء',
+    ];
+
+    test('finds a surah by name, folded', () {
+      expect(mushafSurahMatches(2, 'البقرة', names), isTrue);
+      // Diacritics and hamza forms are the member typing fast, not a different
+      // surah.
+      expect(mushafSurahMatches(3, 'ال عمران', names), isTrue);
+      expect(mushafSurahMatches(3, 'آل عمران', names), isTrue);
+      expect(mushafSurahMatches(2, 'الناس', names), isFalse);
+    });
+
+    test('finds a surah by its own number, or by a page inside it', () {
+      expect(mushafSurahMatches(6, '6', names), isTrue);
+      final start = kMushafSurahs[5].startPage;
+      final after = kMushafSurahs[6].startPage;
+      expect(mushafSurahMatches(6, '$start', names), isTrue);
+      // The next surah's first page belongs to the next surah.
+      expect(mushafSurahMatches(6, '$after', names), isFalse);
+      expect(mushafSurahMatches(7, '$after', names), isTrue);
+      // A page of the last surah is not a page of the first.
+      expect(mushafSurahMatches(1, '604', names), isFalse);
+      expect(mushafSurahMatches(114, '604', names), isTrue);
+    });
+
+    test('an empty query keeps every surah', () {
+      expect(mushafSurahMatches(1, '', names), isTrue);
+      expect(mushafSurahMatches(2, '   ', names), isTrue);
+    });
+  });
+
   test('the juz table is complete and ordered', () {
     expect(kMushafAjza, hasLength(30));
     expect(kMushafAjza.first.startPage, 1);
@@ -82,3 +118,7 @@ void main() {
     expect(mushafSurahsOnPage(999), <int>[112, 113, 114]);
   });
 }
+
+// The Mushaf tab's search rule, tested where it lives rather than through a
+// screen: the tab passes its own localised names in.
+void _searchTests() {}
