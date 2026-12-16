@@ -275,16 +275,29 @@ void main() {
       reason: 'the script size must not change from a short page to a full one',
     );
 
-    // And the block is centred: as much air above it as below it.
+    // And the block is centred: as much air above it as below it. The block is
+    // eight slots — the band and seven text lines — so its top is a slot and a
+    // half above the first text line's centre, and its bottom half a slot
+    // below the last one's.
     await tester.pumpWidget(harness(firstPage));
     await tester.pumpAndSettle();
     final body = tester.getRect(find.byType(QcfPageBody));
-    final top = tester.getRect(wordOn(firstPage, 1)).center.dy;
-    final bottom = tester.getRect(wordOn(firstPage, 7)).center.dy;
+    final slot = shortSpacing;
+    final blockTop =
+        tester.getRect(wordOn(firstPage, 1)).center.dy - 1.5 * slot;
+    final blockBottom =
+        tester.getRect(wordOn(firstPage, 7)).center.dy + 0.5 * slot;
+    final topGap = blockTop - body.top;
+    final bottomGap = body.bottom - blockBottom;
     expect(
-      (top - body.top) - (body.bottom - bottom),
-      closeTo(0, shortSpacing),
+      (topGap - bottomGap).abs(),
+      lessThan(2),
       reason: 'the short page must be balanced, not crammed to the top',
+    );
+    expect(
+      topGap,
+      greaterThan(slot * 2),
+      reason: 'the short page must breathe, not start at the frame',
     );
   });
 
