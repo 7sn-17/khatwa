@@ -85,7 +85,7 @@ Future<QcfRuntime> qcfRuntime(Ref ref) async {
 @riverpod
 Future<List<QcfAyah>> qcfAyahSearch(Ref ref, String query) async {
   final runtime = await ref.watch(qcfRuntimeProvider.future);
-  return runtime.index.search(query);
+  return await runtime.index.search(query);
 }
 
 /// Warms the ayah index so the first search is not the one that pays for it.

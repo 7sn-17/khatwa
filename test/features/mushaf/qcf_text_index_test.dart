@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,7 +17,7 @@ class _FakeBundle extends CachingAssetBundle {
     final body =
         pages[key] ??
         (key.startsWith('assets/qcf/pages/') ? '{"page":0,"lines":[]}' : null);
-    if (body == null) throw FlutterError('missing asset: $key');
+    if (body == null) throw StateError('missing asset: $key');
     return ByteData.sublistView(Uint8List.fromList(utf8.encode(body)));
   }
 }
