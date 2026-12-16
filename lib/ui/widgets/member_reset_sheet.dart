@@ -188,8 +188,7 @@ class _MemberResetSheetState extends State<MemberResetSheet> {
   static const int minReasonChars = 5;
 
   /// Whether the written reason is long enough for the server.
-  bool get _reasonOk =>
-      _reason.text.trim().length >= MemberResetSheet.minReasonChars;
+  bool get _reasonOk => _reason.text.trim().length >= minReasonChars;
 
   Future<void> _send() async {
     if (_busy) return;
