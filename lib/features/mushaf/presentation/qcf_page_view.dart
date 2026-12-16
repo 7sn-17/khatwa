@@ -897,15 +897,17 @@ class _QcfPageBodyState extends State<QcfPageBody> {
         // The approved artwork, with the surah's name in its own cartouche.
         return SurahHeaderBand(surah: line.surah ?? 1, height: lineHeight);
       case QcfLineType.basmala:
+        // The basmala is the print's own mark, brought from the same
+        // repository as the page fonts (`assets/images/basmala.png`, the
+        // owner's instruction): a drawn one never sat right. It is a
+        // grey-and-alpha image, so the page's own ink tints it and night mode
+        // needs no second file.
         return Center(
-          child: Text(
-            'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ',
-            maxLines: 1,
-            style: TextStyle(
-              fontFamily: 'IBM Plex Sans Arabic',
-              fontSize: size * 0.8,
-              color: ink,
-            ),
+          child: Image.asset(
+            'assets/images/basmala.png',
+            height: lineHeight * 0.58,
+            color: ink,
+            semanticLabel: 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ',
           ),
         );
       case QcfLineType.text:

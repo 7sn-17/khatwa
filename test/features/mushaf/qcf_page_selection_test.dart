@@ -184,6 +184,27 @@ void main() {
     expect(find.text('٣'), findsOneWidget);
   });
 
+  testWidgets('the basmala is the print\'s own mark, tinted to the page', (
+    tester,
+  ) async {
+    await tester.pumpWidget(harness(pageOf(2)));
+    await tester.pumpAndSettle();
+
+    final basmala = tester.widget<Image>(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Image &&
+            widget.image is AssetImage &&
+            (widget.image as AssetImage).assetName ==
+                'assets/images/basmala.png',
+      ),
+    );
+    // Grey-and-alpha artwork, so the page's own ink gives it its colour and
+    // night mode needs no second file.
+    expect(basmala.color, isNotNull);
+    expect(basmala.semanticLabel, isNotEmpty);
+  });
+
   testWidgets("the approved band is the artwork, in the mode's own version", (
     tester,
   ) async {

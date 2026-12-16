@@ -240,20 +240,19 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
     super.dispose();
   }
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    // The player names what it plays in the media notification, and the names
-    // are the app's own strings: hand it the same list the reader uses.
-    final names = mushafSurahNames(AppLocalizations.of(context));
-    ref.read(recitationControllerProvider.notifier).surahNames = (surah) =>
-        surah >= 1 && surah <= names.length ? names[surah - 1] : '';
-  }
-
   /// Starts the recitation at [location], keeping the member's place after it.
   void _startRecitation(String location) {
+    // The player names what it plays in the media notification, and those names
+    // are the app's own strings: hand it the list the reader already holds.
+    final names = mushafSurahNames(AppLocalizations.of(context));
     unawaited(
-      ref.read(recitationControllerProvider.notifier).start(location: location),
+      ref
+          .read(recitationControllerProvider.notifier)
+          .start(
+            location: location,
+            nameOf: (surah) =>
+                surah >= 1 && surah <= names.length ? names[surah - 1] : '',
+          ),
     );
   }
 

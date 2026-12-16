@@ -178,15 +178,18 @@ class RecitationController extends _$RecitationController {
     return const RecitationState();
   }
 
-  /// Hands the player the surah names the reader already holds, so the media
-  /// notification reads «سورة البقرة» and not a number.
-  set surahNames(String Function(int surah) names) => _nameOf = names;
-
-  /// The names the player was handed, if any.
-  String Function(int surah)? get surahNames => _nameOf;
-
   /// Opens [location] and starts reciting it.
-  Future<void> start({required String location, Reciter? reciter}) async {
+  ///
+  /// [nameOf] lets the reader hand over the surah names it already holds, so
+  /// the media notification reads «سورة البقرة» rather than a number. It is
+  /// kept for the rest of the session, which is what the next surah needs when
+  /// the recitation carries on past the end of this one.
+  Future<void> start({
+    required String location,
+    String Function(int surah)? nameOf,
+    Reciter? reciter,
+  }) async {
+    if (nameOf != null) _nameOf = nameOf;
     final chosen = reciter ?? _reciter;
     _reciter = chosen;
     final chapter = int.parse(location.split(':').first);

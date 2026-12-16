@@ -97,6 +97,9 @@ flutter:
     # its own empty cartouche. Never redrawn, never restyled.
     - assets/images/surah_header_light.png
     - assets/images/surah_header_dark.png
+    # The basmala mark, from the same repository as the page fonts: the print's
+    # own drawing of it, grey-and-alpha so the page's ink tints it.
+    - assets/images/basmala.png
     # The empty-state art: monoline SVG, tinted to the theme's own emerald by
     # KhatwaEmptyState, so one file reads in light and dark alike.
     - assets/illustrations/
