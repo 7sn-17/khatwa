@@ -46,10 +46,11 @@ class LabCategoryCard extends StatelessWidget {
             cacheHeight: 480,
           ),
           const LabScrims(bottom: true),
-          // The category icon: upper **right**, gold, in a soft disc.
+          // The category icon: upper **right** (`start` in RTL), gold, in a
+          // soft disc.
           PositionedDirectional(
             top: 8,
-            end: 8,
+            start: 8,
             child: _IconDisc(icon: category.badge),
           ),
           // The words: lower right, clear of both the icon and the bar.

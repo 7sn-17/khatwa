@@ -100,7 +100,6 @@ class LabHero extends StatelessWidget {
               PositionedDirectional(
                 // `end` is the physical LEFT in RTL: the free side of the
                 // banner, clear of the title and its line.
-                // clear of the title and its line.
                 end: 16,
                 bottom: 16,
                 child: _DhikrCircle(
