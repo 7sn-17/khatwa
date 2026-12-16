@@ -218,7 +218,7 @@ class KhatwaOutlineButton extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final isDark = scheme.brightness == Brightness.dark;
     // Dark mode: the value is bright --pri (#4CC5A5) — dark
-    // emerald (#0E5A4F) on a dark card is nearly invisible.
+    // emerald (#63845F) on a dark card is nearly invisible.
     final accent = isDark ? KhatwaColors.emeraldDark : KhatwaColors.emerald;
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 52),
@@ -324,7 +324,7 @@ class StatBlock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // Dark mode: the value is bright --pri (#4CC5A5) — dark
-    // emerald (#0E5A4F) on a dark card is nearly invisible.
+    // emerald (#63845F) on a dark card is nearly invisible.
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final accent = isDark ? KhatwaColors.emeraldDark : KhatwaColors.emerald;
     final Widget child = Column(
@@ -437,7 +437,7 @@ class KhatwaEmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // Dark mode: bright --pri tile + icon — the dark-emerald tile
-    // (#0E5A4F at 12%) and icon were nearly invisible on dark.
+    // (#63845F at 12%) and icon were nearly invisible on dark.
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final accent = isDark ? KhatwaColors.emeraldDark : KhatwaColors.emerald;
     final art = compact ? 104.0 : 132.0;

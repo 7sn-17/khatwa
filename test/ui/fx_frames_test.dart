@@ -9,6 +9,7 @@ import 'package:flutter_localizations/flutter_localizations.dart'
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
+import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_celebration.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -48,10 +49,10 @@ void main() {
       home: RepaintBoundary(
         key: cardKey,
         child: ColoredBox(
-          // A ground that is neither the light card (white) nor the dark one
-          // (#142520), so "the card is painted" is measurable in both themes,
-          // and so "the scrim is transparent at t=0" cannot be mistaken for
-          // "the card is missing".
+          // A ground that is neither the light card (white) nor the dark card
+          // (the Evening deep green), so "the card is painted" is measurable
+          // in both themes, and so "the scrim is transparent at t=0" cannot be
+          // mistaken for "the card is missing".
           color: const Color(0xFF7F7F7F),
           // `KhatwaCelebration` is a `Positioned.fill`, so it must be a direct
           // child of the Stack.
@@ -93,7 +94,15 @@ void main() {
 
   /// The darkest pixel's channel sum, and how many pixels are the card ground.
   ({int darkest, int ground}) probe(Uint8List bytes, {required bool dark}) {
-    final ground = dark ? 0x14 : 0xFF;
+    // The card's own fill, read from the tokens it is painted with — the dark
+    // set's card (the Evening deep green now, whatever it becomes next) or the
+    // light set's white — so a palette change cannot silently turn this probe
+    // into a test of nothing.
+    final card = dark ? KhatwaTokens.dark.card : KhatwaTokens.light.card;
+    final argb = card.toARGB32();
+    final cardR = (argb >> 16) & 0xFF;
+    final cardG = (argb >> 8) & 0xFF;
+    final cardB = argb & 0xFF;
     var darkest = 255 * 3;
     var groundCount = 0;
     for (var i = 0; i + 3 < bytes.length; i += 4) {
@@ -102,12 +111,7 @@ void main() {
       final b = bytes[i + 2];
       final sum = r + g + b;
       if (sum < darkest) darkest = sum;
-      // The card's own fill: #142520 in dark, #FFFFFF in light.
-      if (dark) {
-        if (r == 0x14 && g == 0x25 && b == 0x20) groundCount++;
-      } else {
-        if (r == ground && g == ground && b == ground) groundCount++;
-      }
+      if (r == cardR && g == cardG && b == cardB) groundCount++;
     }
     return (darkest: darkest, ground: groundCount);
   }
@@ -160,8 +164,8 @@ void main() {
         final bytes = await rgba(tester, image);
         final result = probe(bytes, dark: dark);
 
-        // A pure black pixel is the reported square. The card's ground is a
-        // dark green (#142520) in dark mode, never black.
+        // A pure black pixel is the reported square. The card's ground is the
+        // Evening deep green in dark mode, never black.
         expect(
           result.darkest,
           greaterThan(0),

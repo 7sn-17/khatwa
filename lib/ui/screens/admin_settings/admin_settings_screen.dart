@@ -2932,12 +2932,12 @@ class _GsIconOption extends StatelessWidget {
                     // the row below.
                     boxShadow: <BoxShadow>[
                       BoxShadow(
-                        color: const Color(0xFF0E5A4F).withValues(alpha: 0.16),
+                        color: KhatwaColors.emerald.withValues(alpha: 0.16),
                         blurRadius: 6,
                         offset: const Offset(0, 2),
                       ),
                       BoxShadow(
-                        color: const Color(0xFF0E5A4F).withValues(alpha: 0.10),
+                        color: KhatwaColors.emerald.withValues(alpha: 0.10),
                         blurRadius: 10,
                         offset: const Offset(0, 3),
                       ),
