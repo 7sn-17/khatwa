@@ -1,6 +1,9 @@
+import 'dart:ui' show Locale;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:khatwa/features/adhkar_preview/lab/lab_content.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
+import 'package:khatwa/ui/models/adhkar_category_view.dart';
 import 'package:khatwa/ui/widgets/design/lu_icons.dart';
 
 /// The Azkar Lab's content rules, held down without a widget tree.

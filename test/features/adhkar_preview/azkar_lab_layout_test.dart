@@ -35,25 +35,21 @@ void main() {
             scrollController: ScrollController(),
             categories: labCategories(l10n),
             dhikr: dhikr,
-            onOpenDhikr: () => showTestSheet(tester, dhikr),
+            onOpenDhikr: () {
+              tester
+                  .state<NavigatorState>(find.byType(Navigator))
+                  .push(
+                    MaterialPageRoute<void>(
+                      builder: (context) => Scaffold(body: Text(dhikr.text)),
+                    ),
+                  );
+            },
             imageSlot: AdhkarImageSlot.image01,
           ),
         ),
       ),
     );
     await tester.pump();
-  }
-
-  /// A stand-in for the real sheet, so the tap can be observed without
-  /// depending on the modal route in a lab test.
-  void showTestSheet(WidgetTester tester, LabDhikr dhikr) {
-    tester
-        .state<NavigatorState>(find.byType(Navigator))
-        .push(
-          MaterialPageRoute<void>(
-            builder: (context) => Scaffold(body: Text(dhikr.text)),
-          ),
-        );
   }
 
   testWidgets('the banner is wide, landscape and full bleed', (tester) async {
