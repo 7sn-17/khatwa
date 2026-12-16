@@ -359,17 +359,6 @@
   "remindersEmptyTitle": "لا مجموعات بعد",
   "bookmarksEmpty": "اضغط على العلامة في شريط القارئ لتحفظ صفحتك وتعود إليها متى شئت.",
   "mushafBookmarksTab": "العلامات",
-  "mushafDownloaded": "تم تحميل صور المصحف {pages} من {total}",
-  "@mushafDownloaded": {
-    "placeholders": {
-      "pages": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
   "cancel": "إلغاء",
   "checkForUpdates": "التحقق من وجود تحديث",
   "chooseColor": "اختر لوناً",

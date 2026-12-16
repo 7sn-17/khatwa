@@ -482,17 +482,6 @@
   "remindersEmptyTitle": "No groups yet",
   "bookmarksEmpty": "Tap the bookmark in the reader bar to keep a page and come back to it.",
   "mushafBookmarksTab": "Bookmarks",
-  "mushafDownloaded": "Downloaded mushaf page images {pages} of {total}",
-  "@mushafDownloaded": {
-    "placeholders": {
-      "pages": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
   "cancel": "إلغاء",
   "checkForUpdates": "التحقق من وجود تحديث",
   "chooseColor": "اختر لوناً",

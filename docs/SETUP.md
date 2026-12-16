@@ -39,13 +39,14 @@ Flutter package needed). Re-run that script after replacing the artwork.
 Generated `*.g.dart` / `*.freezed.dart` / l10n Dart are gitignored and produced
 by `build_runner` / `flutter pub get`.
 
-The mushaf needs nothing at build time. Its 604 printed page images are
-downloaded by the app itself, from their own published URLs, the first time each
-page is needed, and kept in a versioned folder under the app's support
-directory: there is no fetch step, no gitignored asset folder, and no
-`FULL_MUSHAF_BUILD`. The APK carries no mushaf payload at all, and a page that
-has been read once is on the phone for the life of the install. See
-`docs/mushaf-reader.md`.
+The mushaf needs nothing fetched at build time beyond what is committed: the
+layout pack (`assets/qcf/`) and the two tafsir books (`assets/tafsir/`) are in
+the repository, and the 604 **page fonts** are downloaded by the app itself, from
+their own published URLs, the first time each page is needed, and kept in a
+versioned folder under the app's support directory: there is no fetch step, no
+gitignored asset folder, and no `FULL_MUSHAF_BUILD`. A font that has landed is on
+the phone for the life of the install, and the text itself never waits on a
+download. See `docs/mushaf-reader.md`.
 
 The **UI fonts are committed**, not fetched: IBM Plex Sans Arabic
 (400/500/600/700) in `assets/fonts/ibm_plex_sans_arabic/` and the single Lucide
