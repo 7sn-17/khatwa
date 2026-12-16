@@ -311,7 +311,13 @@ after changing models or `@riverpod` providers. CI =
   else. Never add a per-ABI patch catalog — there is only ever one patchable ABI.
   **A failed 32-bit build never sinks the release**: it retries the engine fetch
   and then publishes arm64 only, with `apkUrls` carrying no `armeabi-v7a` entry
-  (so a 32-bit device reads "up to date", never a 404).
+  (so a 32-bit device reads "up to date", never a 404). **And neither does a
+  killed one** (owner, 2026-12-16d): the step carries `continue-on-error`, so a
+  SIGTERM from the runner — which never reaches the step's own fallback and on
+  that day failed the whole release, arm64 included — now ends the same way a
+  failed fetch does, with a following step stating in the summary whether the
+  32-bit APK is in the release. The job's own budget is 75 minutes: it runs three
+  full release builds.
 - In-app APK updater lives in `lib/features/updates/` (domain → data →
   application → presentation). Waterfall: GitHub Releases API → Atom feed;
   60-minute cooldown + ETag; compares semantic version then Android `versionCode`;
@@ -491,11 +497,21 @@ Strict downward dependency: **ui → logic → data**. Do not skip layers.
   window) — thirty-seven of them, with a search field in the picker. The audio is
   streamed from the source and **never rehosted**, and only the small timings
   document is cached (`data/recitation_store.dart`), so a surah listened to once
-  plays offline. **A member may also download a reciter whole**
+  plays offline. **The hosts were audited for a blocked network** (owner,
+  2026-12-16d): the timings and catalog API is `api.qurancdn.com`, and the audio
+  itself is served by `download.quranicaudio.com` (**BunnyCDN**, no
+  `github.com` anywhere in the path, and it answers HTTP `206` — measured), so
+  nothing in recitation depends on a host Syria blocks. **A member may also
+  download a reciter whole**
   (`data/recitation_audio_store.dart` + «تحميل القراء» in Settings → القراءة):
   one reciter at a time, surah by surah, sizes from the source's own catalog,
   written `.part` first and renamed when whole, and the player prefers the stored
-  file over the network. The player is a **floating card**
+  file over the network. **A killed download resumes**: a `.part` is continued
+  with an HTTP `Range` from the byte it stopped at (a `200` to a ranged request
+  means the whole file — then it is written from the start), and the finished
+  file's length is checked against the source's own size before it is renamed, so
+  a truncated stream can never pass as a downloaded surah. The player is a
+  **floating card**
   (`presentation/recitation_card.dart`): the member drags it anywhere and its
   place is kept on the device, and the reciter is changed by a **named button of
   its own** — never by tapping the sheikh's name. The page's wash listens to
@@ -582,14 +598,31 @@ Strict downward dependency: **ui → logic → data**. Do not skip layers.
   sits above the router in `lib/app.dart`; `main.dart` arms crash protection via
   `PatchBootstrap` before `runApp`. Keep OTA fail-soft: it must never block a
   screen or crash the app. See `docs/OTA.md`.
-- **Update catalogs go through mirror tiers:** `update.json` and `patch.json`
-  are read in order — GitHub Releases → jsDelivr → `raw.githubusercontent.com`
-  → Supabase (`app_catalogs`) — by one shared fetcher
-  (`data/mirrored_json.dart`), silently and with per-tier timeouts + backoff.
+- **Update catalogs go through mirror tiers, free mirrors first:** `update.json`
+  and `patch.json` are read in order — **jsDelivr → Statically →
+  `raw.githubusercontent.com` → GitHub Releases → Supabase** (`app_catalogs`) —
+  by one shared fetcher (`data/mirrored_json.dart`), silently and with per-tier
+  timeouts + backoff. The order is a product rule, not a preference:
+  `github.com` is **blocked on some networks (Syria among them)**, so the
+  authority being first left a blocked member with nothing while a good copy sat
+  on a CDN they can reach (owner, 2026-12-16d). jsDelivr and Statically are not
+  GitHub; `raw.githubusercontent.com` and `github.com` are. The cost is
+  freshness: a CDN may serve the previous catalog for a few hours, which can
+  only *delay* a notification, never name a wrong version.
   Only those few-KB JSON documents are mirrored: **the APK and the `.fptc`
   patch are never copied into Supabase** (free-tier egress), and jsDelivr cannot
   serve release assets anyway. CI keeps the committed `updates/*.json` copies
   and the `app_catalogs` rows in sync with each release/patch.
+- **The binary has a second door, and it is always open.** `github.com` blocked
+  means the APK URL the catalog names cannot be fetched, so the release is also
+  posted by the owner to the Telegram channel **`https://t.me/khatwa_a`**
+  (`AppConstants.telegramChannelUrl`, the same address on the website):
+  the update dialog keeps «تحديث» and «لاحقاً» and **always** shows
+  «تحميل من تيليجرام» beside them — never only after a failure, because whether
+  GitHub answers on the member's own connection is not knowable from here —
+  and the release run **fills the ready-to-paste channel post**
+  (`tool/telegram_post.sh`, printed in the run summary), leaving the owner one
+  manual step: upload the APK and paste it.
 - **One long-lived HTTP client:** the update feature shares a single keep-alive
   `http.Client` and **never** closes it from a provider's `onDispose`. Closing
   the client while a request is in flight is what produced `Bad state: Client

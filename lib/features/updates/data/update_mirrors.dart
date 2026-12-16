@@ -2,22 +2,35 @@ import 'package:khatwa/features/updates/data/mirrored_json.dart';
 
 /// Builds the ordered mirror list for the two small update catalogs.
 ///
-/// Only **catalogs** are mirrored. The heavy binaries (the 26 MB APK and the
-/// ~3.5 MB `.fptc` patch) stay on GitHub Releases: Supabase's free-tier egress
-/// is 5 GB/month and jsDelivr cannot serve release assets, so copying them
-/// anywhere else would either drain the quota or simply not work.
+/// Only **catalogs** are mirrored. The heavy binaries (the ~30 MB APK and the
+/// ~4 MB `.fptc` patch) stay on GitHub Releases — and are posted to the
+/// Telegram channel as well, because `github.com` itself is blocked on some
+/// networks (Syria among them): Supabase's free-tier egress is 5 GB/month and
+/// jsDelivr cannot serve release assets, so copying a binary anywhere else
+/// would either drain the quota or simply not work.
 ///
-/// Order, most authoritative first:
+/// Order, the **free mirrors first** (owner, 2026-12-16d: a member in Syria
+/// must never be left without an update because the first tier is unreachable):
 ///
-/// 1. **GitHub Releases** — the asset CI publishes with the release (or the
-///    rolling `patches` release). The source of truth.
-/// 2. **jsDelivr** — a global CDN reading the copy committed at `updates/`.
-///    Keeps working when `github.com` (but not `githubusercontent.com`) is
-///    blocked or rate-limited.
-/// 3. **raw.githubusercontent.com** — the same committed copy, straight from
-///    GitHub's static host.
-/// 4. **Supabase** — a tiny `app_catalogs` row, the last resort when GitHub is
+/// 1. **jsDelivr** — a global CDN reading the copy committed at `updates/`.
+///    First because it answers where `github.com` is blocked, and because a
+///    CDN read is cheap.
+/// 2. **Statically** — the same committed copy through a second CDN, for the
+///    networks jsDelivr is throttled, filtered or blocked on.
+/// 3. **raw.githubusercontent.com** — the same copy, straight from GitHub's
+///    static host.
+/// 4. **GitHub Releases** — the asset CI publishes with the release: the
+///    freshness authority, but the first thing a blocked network cannot reach,
+///    which is why it no longer leads.
+/// 5. **Supabase** — a tiny `app_catalogs` row, the last resort when GitHub is
 ///    unreachable altogether. Never holds a binary.
+///
+/// The trade-off, stated plainly: the three CDN tiers read a copy that a
+/// release commits to `main`, and a CDN may serve it for a few hours after
+/// that. A catalog that is a few hours old answers "up to date" rather than
+/// pointing at a release that exists — which is the honest answer a blocked
+/// member can act on, and the alternative (a tier they cannot reach) answers
+/// nothing at all.
 class UpdateMirrors {
   /// Creates a mirror list.
   const UpdateMirrors({
@@ -76,13 +89,16 @@ class UpdateMirrors {
     final repo = githubRepo;
     final tiers = <MirrorTier>[
       MirrorTier(
-        name: 'github',
-        uri: Uri.parse('https://github.com/$repo/${document.releasePath}'),
-      ),
-      MirrorTier(
         name: 'jsdelivr',
         uri: Uri.parse(
           'https://cdn.jsdelivr.net/gh/$repo@$branch/'
+          '${UpdateMirrors.directory}/${document.name}',
+        ),
+      ),
+      MirrorTier(
+        name: 'statically',
+        uri: Uri.parse(
+          'https://cdn.statically.io/gh/$repo/$branch/'
           '${UpdateMirrors.directory}/${document.name}',
         ),
       ),
@@ -92,6 +108,10 @@ class UpdateMirrors {
           'https://raw.githubusercontent.com/$repo/$branch/'
           '${UpdateMirrors.directory}/${document.name}',
         ),
+      ),
+      MirrorTier(
+        name: 'github',
+        uri: Uri.parse('https://github.com/$repo/${document.releasePath}'),
       ),
     ];
 

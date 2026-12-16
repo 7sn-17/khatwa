@@ -1022,6 +1022,8 @@
   "updateAvailableTitle": "وصل تحديث جديد لخطوة",
   "updateAvailableSub": "حدّث الآن لتحصل على آخر التحسينات والإصلاحات.",
   "later": "لاحقاً",
+  "updateTelegram": "تحميل من تيليجرام",
+  "updateTelegramHint": "إن لم يعمل زر التحديث عندك، التطبيق متوفّر أيضاً في قناة تيليجرام.",
   "checkingUpdate": "جارٍ التحقق…",
   "signOutMessage": "يمكنك تسجيل الدخول مجدداً في أي وقت بحساب Google.",
   "yesSignOut": "نعم، خروج",

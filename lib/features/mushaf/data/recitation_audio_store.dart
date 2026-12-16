@@ -102,11 +102,17 @@ class RecitationAudioStore {
     return total;
   }
 
-  /// Fetches one surah into the store, reporting [onProgress] as it lands.
+  /// Fetches one surah into the store, resuming a `.part` where it stopped.
   ///
-  /// A file that is already there is left alone: the download resumes by
-  /// skipping what it has, which is also what makes a cancelled download cheap
-  /// to restart.
+  /// A kill or a lost connection leaves what landed in `<n>.mp3.part`, and
+  /// the next run asks the source for the rest with an HTTP `Range` — the
+  /// audio host answers `206` for these files (measured on
+  /// `download.quranicaudio.com`, BunnyCDN). A source that ignores the range
+  /// answers `200` with the whole file, which is then written from the start
+  /// rather than appended to a part it does not match. The file is renamed into
+  /// place only when it is whole, and its length is checked against the size
+  /// the source's own catalog reported, so a truncated stream can never pass as
+  /// a downloaded surah.
   Future<void> download({
     required int reciter,
     required ChapterAudio chapter,
@@ -116,35 +122,63 @@ class RecitationAudioStore {
     if (directory == null) throw const RecitationUnavailable('no-storage');
     final target = File('${directory.path}/${chapter.chapter}.mp3');
     if (target.existsSync() && target.lengthSync() > 0) {
-      onProgress?.call(chapter.bytes, chapter.bytes);
+      final size = target.lengthSync();
+      onProgress?.call(size, size);
       return;
     }
     final part = File('${target.path}.part');
-    final request = http.Request('GET', Uri.parse(chapter.url));
+    var offset = part.existsSync() ? part.lengthSync() : 0;
+    if (chapter.bytes > 0 && offset >= chapter.bytes) {
+      // As long as the whole file, so it cannot be a usable part: start over.
+      part.deleteSync();
+      offset = 0;
+    }
+
     final http.StreamedResponse response;
     try {
+      final request = http.Request('GET', Uri.parse(chapter.url));
+      if (offset > 0) request.headers['Range'] = 'bytes=$offset-';
       response = await _client.send(request).timeout(requestTimeout);
     } on Object {
       throw const RecitationUnavailable('offline');
     }
-    if (response.statusCode != 200) {
+    if (response.statusCode != 200 && response.statusCode != 206) {
       throw RecitationUnavailable('http-${response.statusCode}');
     }
-    final sink = part.openWrite();
-    var received = 0;
+    // A `200` to a ranged request means the whole file is on its way.
+    final resumed = offset > 0 && response.statusCode == 206;
+    if (!resumed) offset = 0;
+    final contentLength = response.contentLength;
+    final total = contentLength == null
+        ? chapter.bytes
+        : offset + contentLength;
+
+    final sink = part.openWrite(
+      mode: resumed ? FileMode.append : FileMode.write,
+    );
+    var received = offset;
     try {
       await for (final chunk in response.stream) {
         sink.add(chunk);
         received += chunk.length;
-        onProgress?.call(received, response.contentLength ?? chapter.bytes);
+        onProgress?.call(received, total == 0 ? received : total);
       }
       await sink.flush();
     } on Object {
+      // What landed stays in the part: that is exactly what the next attempt
+      // resumes from.
       await sink.close();
-      if (part.existsSync()) part.deleteSync();
       throw const RecitationUnavailable('offline');
     }
     await sink.close();
+
+    final size = part.lengthSync();
+    if (size <= 0 || (chapter.bytes > 0 && size != chapter.bytes)) {
+      // Not the file the source promised — a truncated stream, or a source that
+      // answered with something else. Throw it away so the next run is clean.
+      if (chapter.bytes > 0) part.deleteSync();
+      throw const RecitationUnavailable('incomplete');
+    }
     await part.rename(target.path);
   }
 

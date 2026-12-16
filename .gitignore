@@ -42,3 +42,8 @@ android/key.properties
 
 # --- flutter_patcher build records (baselines live off-repo, in the release) ---
 .flutter_patcher/
+
+# --- Release automation output (generated on release day, never committed) ---
+# `tool/telegram_post.sh` writes the ready-to-paste channel post; the release
+# job fills it from release_notes/ar.txt and prints it in the run summary.
+release_notes/telegram_ar.txt

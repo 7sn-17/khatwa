@@ -42,6 +42,55 @@ class _FakeClient extends http.BaseClient {
   }
 }
 
+/// A source that drops the connection half-way once, then answers a `Range`.
+///
+/// This is what a lost connection on a weak network looks like — the bytes that
+/// landed stay in a `.part`, and the next attempt continues from them instead
+/// of starting the surah again.
+class _ResumingClient extends http.BaseClient {
+  _ResumingClient({required this.catalog, required this.total});
+
+  final Map<String, Object?> catalog;
+  final int total;
+
+  /// Every `Range` header this client was sent, in order.
+  final List<String?> rangeHeaders = <String?>[];
+
+  int _audioCalls = 0;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    if (request.url.path.endsWith('/audio_files')) {
+      final body = utf8.encode(jsonEncode(catalog));
+      return http.StreamedResponse(
+        Stream<List<int>>.value(body),
+        200,
+        contentLength: body.length,
+      );
+    }
+    _audioCalls++;
+    final range = request.headers['Range'];
+    rangeHeaders.add(range);
+    if (_audioCalls == 1) {
+      // Half of the file, then the connection dies.
+      final half = List<int>.filled(total ~/ 2, 7);
+      return http.StreamedResponse(
+        Stream<List<int>>.fromIterable(<List<int>>[half])
+            .followedBy(Stream<List<int>>.error(StateError('dropped'))),
+        200,
+        contentLength: total,
+      );
+    }
+    final from = int.parse(range!.split('=').last.split('-').first);
+    final rest = List<int>.filled(total - from, 7);
+    return http.StreamedResponse(
+      Stream<List<int>>.value(rest),
+      206,
+      contentLength: rest.length,
+    );
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -122,6 +171,41 @@ void main() {
       await withClient.download(reciter: 7, chapter: chapters[1]);
       await withClient.download(reciter: 7, chapter: chapters[1]);
       expect(client.audioRequests, 1);
+    });
+
+    test('a connection lost half-way is resumed, not restarted', () async {
+      const total = 5000;
+      final catalog = <String, Object?>{
+        'audio_files': <Object?>[
+          <String, Object?>{
+            'chapter_id': 2,
+            'audio_url': 'https://example.test/2.mp3',
+            'file_size': total,
+            'duration': 40000,
+          },
+        ],
+      };
+      final client = _ResumingClient(catalog: catalog, total: total);
+      final store = RecitationAudioStore(client: client, root: directory);
+      final chapters = await store.catalog(7);
+
+      await expectLater(
+        store.download(reciter: 7, chapter: chapters.first),
+        throwsA(isA<RecitationUnavailable>()),
+      );
+      // What landed is kept, as a part — that is what makes the next run cheap.
+      final part = File('${directory.path}/7/2.mp3.part');
+      expect(part.existsSync(), isTrue);
+      expect(part.lengthSync(), total ~/ 2);
+
+      await store.download(reciter: 7, chapter: chapters.first);
+
+      // The second attempt asked for the rest, and only the rest.
+      expect(client.rangeHeaders, <String?>[null, 'bytes=${total ~/ 2}-']);
+      final file = await store.file(reciter: 7, chapter: 2);
+      expect(file, isNotNull);
+      expect(await file!.length(), total);
+      expect(part.existsSync(), isFalse);
     });
 
     test('deleting a reciter removes everything of his', () async {

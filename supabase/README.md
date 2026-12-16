@@ -1161,13 +1161,15 @@ announcements. See `docs/phase-4-points-bids-freeze.md`.
 `public.app_catalogs` is the **last tier** of the in-app update fallback: one
 row per catalog (`kind` = `update` | `patch`) holding the same few-KB JSON that
 CI publishes with each release (`update.json`) and each hotfix (`patch.json`).
-The app reads GitHub Releases → jsDelivr → raw GitHub first and only queries this
-table when github.com itself is unreachable.
+The app reads jsDelivr → Statically → raw GitHub → GitHub Releases first and
+only queries this table when none of them answers: the free mirrors lead because
+`github.com` is blocked on some networks (Syria among them), so this row is what
+is left when every CDN path fails.
 
 - Public read (`anon`, `authenticated`); **no** insert/update policy — only the
   service role (used by CI via the optional `SUPABASE_SERVICE_ROLE_KEY` secret)
   can write, on conflict of `kind`.
-- **Never put a binary here.** The APK (~26 MB) and `.fptc` patches stay on
+- **Never put a binary here.** The APK (~30 MB) and `.fptc` patches stay on
   GitHub Releases: the free tier allows 5 GB/month egress, which a handful of
   installs would exhaust. This table exists to point at those URLs, nothing more.
 - A row that is older than the installed build is harmless — an older catalog

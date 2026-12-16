@@ -250,7 +250,7 @@ when `github.com` is blocked: they commit `updates/update.json` /
 `updates/patch.json` (served by jsDelivr and `raw.githubusercontent.com`) and
 upsert an `app_catalogs` row in Supabase. The Supabase write needs
 `SUPABASE_SERVICE_ROLE_KEY`; without it the step warns and skips. **No binary is
-ever copied into Supabase** — catalogs are a few KB, while the APK is ~26 MB and
+ever copied into Supabase** — catalogs are a few KB, while the APK is ~30 MB and
 the free tier allows 5 GB/month egress.
 
 Secrets: `ENV_FILE` (the whole `.env`), `GOOGLE_SERVICES_JSON` (the full

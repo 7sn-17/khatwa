@@ -271,8 +271,21 @@ flows with no gap.
   source's own catalog (one small request per reciter, cached), never from a
   guess. Each file is written to `.part` and renamed only when it is whole, and
   a surah's timings document is fetched with its audio, so a downloaded reciter
-  **highlights with no connection too**. The player prefers the stored file;
-  deleting a reciter asks first and shows what it frees.
+  **highlights with no connection too**. **A killed download resumes**: the
+  `.part` is continued with an HTTP `Range` from the byte it stopped at, and a
+  source that answers `200` to a ranged request (the whole file) is written from
+  the start rather than appended to a part it does not match. The finished
+  file's length is checked against the size the source's own catalog reported
+  before it is renamed, so a truncated stream never passes as a surah. The
+  player prefers the stored file; deleting a reciter asks first and shows what
+  it frees.
+- **The hosts were audited for a blocked network** (owner, 2026-12-16d, after
+  testing the app on a Syrian line himself): the timings/catalog API is
+  `api.qurancdn.com`, and the audio files are served by
+  `download.quranicaudio.com`, which answers as **BunnyCDN** — a global CDN, not
+  GitHub — and supports HTTP `Range` (`206`, measured, which is what the resume
+  above uses). No recitation path — streamed or downloaded — touches
+  `github.com`, so nothing here stalls where GitHub is blocked.
 - **Nothing is rehosted.** The audio streams from the recitation service; the app
   caches only the small timings document (`data/recitation_store.dart`: memory
   and disk), so a surah listened to once plays and highlights with **no

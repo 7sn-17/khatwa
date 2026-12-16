@@ -1145,6 +1145,8 @@
   "updateAvailableTitle": "وصل تحديث جديد لخطوة",
   "updateAvailableSub": "حدّث الآن لتحصل على آخر التحسينات والإصلاحات.",
   "later": "لاحقاً",
+  "updateTelegram": "Download from Telegram",
+  "updateTelegramHint": "If the update button does not work for you, the app is also on our Telegram channel.",
   "checkingUpdate": "جارٍ التحقق…",
   "signOutMessage": "يمكنك تسجيل الدخول مجدداً في أي وقت بحساب Google.",
   "yesSignOut": "نعم، خروج",

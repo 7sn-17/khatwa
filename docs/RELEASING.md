@@ -93,6 +93,29 @@ writes a catalog whose `apkUrls` carries only `armeabi-v7a` — so a 64-bit phon
 on the patched build is answered *up to date* instead of downloading an APK over
 itself. `docs/OTA.md` → *Dual-track releases* explains the whole rule.
 
+### The 32-bit build can never sink the release — including when it is killed
+
+The 32-bit step carries `continue-on-error`, and a step *after* it states in the
+run summary whether the 32-bit APK is in the release. That is not belt-and-
+braces, it is the fix for 2026-12-16: that run's 32-bit step was **SIGTERM'd by
+the runner** (exit 143) ninety seconds in, which never reached the step's own
+graceful fallback — it failed the job and skipped signing and publishing
+altogether, taking the arm64 release down with a build nobody needed. A killed
+step and a failed fetch now end the same way: `update.json` carries no
+`armeabi-v7a` URL, a 32-bit device is answered *up to date* (never a 404), and
+the arm64 APK ships. The job's budget is 75 minutes, and the disk the arm64 pair
+left behind is freed before the third build starts.
+
+### The Telegram post is filled for you
+
+Every release also posts the APK to the channel `https://t.me/khatwa_a`, because
+`github.com` is blocked on some networks (Syria among them). The release run
+writes the ready-to-paste post with `tool/telegram_post.sh` — the same reviewed
+body as `release_notes/ar.txt`, plus the version line and the APK names — prints
+it in the run summary under **Telegram post — ready to paste in the channel**,
+and keeps it in the run's artifacts. **Your only manual step is uploading the
+APK(s) to the channel and pasting that post.**
+
 ## 4. What CI does
 
 Everything lives in the single workflow `.github/workflows/ci.yml`:
@@ -149,7 +172,8 @@ Everything lives in the single workflow `.github/workflows/ci.yml`:
    the `ota` flag — uploads the build artifact, and publishes the GitHub Release
    with `Khatwa.apk`, `Khatwa-armeabi-v7a.apk` and `update.json`,
 9. mirrors the catalog, so the in-app fallback stays truthful: it commits
-   `updates/update.json` (served by jsDelivr and `raw.githubusercontent.com`,
+   `updates/update.json` (served by jsDelivr, Statically and
+   `raw.githubusercontent.com`,
    pushed with `[skip ci]`) and upserts one `app_catalogs` row in Supabase when
    the optional `SUPABASE_SERVICE_ROLE_KEY` secret exists. **Only the tiny JSON
    catalogs are mirrored — never the APK or a `.fptc` patch** (Supabase's
