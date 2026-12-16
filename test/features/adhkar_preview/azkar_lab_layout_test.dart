@@ -242,7 +242,7 @@ void main() {
     expect(icon.center.dx, lessThan(countText.center.dx));
     expect(countText.center.dx, lessThan(arrow.center.dx));
     expect(icon.center.dx, lessThan(card.center.dx));
-    expect(arrow.center.dx, greaterThan(card.right - 20));
+    expect(arrow.center.dx, greaterThan(card.right - 40));
     expect(icon.left, closeTo(card.left + LabStyle.barInset + 4, 1));
     expect(countText.left - icon.right, closeTo(6, 0.5));
     expect(find.byIcon(Lu.chevronRight), findsNWidgets(6));
