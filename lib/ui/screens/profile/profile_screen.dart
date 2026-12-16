@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:khatwa/core/constants/app_constants.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
+import 'package:khatwa/features/mushaf/application/qcf_providers.dart';
 import 'package:khatwa/features/mushaf/application/mushaf_providers.dart';
 import 'package:khatwa/features/mushaf/data/mushaf_metadata.dart';
 import 'package:khatwa/features/mushaf/data/reading_direction.dart';
@@ -1959,46 +1960,66 @@ class _MushafStorageRow extends ConsumerWidget {
   const _MushafStorageRow();
 
   @override
+  @override
   Widget build(BuildContext context, WidgetRef ref) {
-    ref.watch(mushafRevisionProvider);
     final l10n = AppLocalizations.of(context);
     final tokens = KhatwaTokens.of(context);
-    final stats = ref.watch(mushafDownloaderProvider).stats;
-    // One line and a slim bar: the three stacked lines this used to show were
-    // taller than the row and were being clipped. It reports, it never opens.
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-      child: Row(
-        children: <Widget>[
-          Icon(LucideIcons.cloudDownload, size: 20, color: tokens.muted),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+    final runtime = ref.watch(qcfRuntimeProvider).value;
+    final downloader = runtime?.downloader;
+    if (downloader == null) return const SizedBox(height: 64);
+    return ValueListenableBuilder<int>(
+      valueListenable: downloader.revision,
+      builder: (context, revision, _) {
+        final stats = downloader.stats;
+        final done = stats.isComplete;
+        return InkWell(
+          onTap: done ? null : downloader.start,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+            child: Row(
               children: <Widget>[
-                Text(
-                  l10n.mushafDownloaded(stats.cachedPages, kMushafPageCount),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: KhatwaText.rowTitle(tokens.ink),
-                ),
-                const SizedBox(height: 7),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(3),
-                  child: LinearProgressIndicator(
-                    value: (stats.cachedPages / kMushafPageCount).clamp(0, 1),
-                    minHeight: 4,
-                    backgroundColor: tokens.line,
-                    color: tokens.pri,
+                Icon(LucideIcons.cloudDownload, size: 20, color: tokens.muted),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: Text(
+                              l10n.mushafDownloadTitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: KhatwaText.rowTitle(tokens.ink),
+                            ),
+                          ),
+                          Text(
+                            done
+                                ? l10n.mushafDownloadComplete
+                                : '${stats.percent}%',
+                            style: KhatwaText.rowSub(tokens.muted),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 7),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(3),
+                        child: LinearProgressIndicator(
+                          value: (stats.percent / 100).clamp(0, 1),
+                          minHeight: 4,
+                          backgroundColor: tokens.line,
+                          color: tokens.pri,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
             ),
           ),
-          const SizedBox(width: 12),
-          Text(stats.readableSize, style: KhatwaText.rowSub(tokens.muted)),
-        ],
-      ),
+        );
+      },
     );
   }
 }
