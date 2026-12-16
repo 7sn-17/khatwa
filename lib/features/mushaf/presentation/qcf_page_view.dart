@@ -11,6 +11,7 @@ import 'package:khatwa/features/mushaf/presentation/mushaf_names.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/ui/widgets/design/lu_icons.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
+import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
