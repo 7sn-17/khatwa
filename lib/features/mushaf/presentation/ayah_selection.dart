@@ -152,8 +152,8 @@ class AyahSelectionBar extends StatelessWidget {
         child: Wrap(
           alignment: WrapAlignment.center,
           crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 6,
-          runSpacing: 0,
+          spacing: 2,
+          runSpacing: 2,
           children: <Widget>[
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 132),
