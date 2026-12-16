@@ -26,6 +26,15 @@ on:
           publishing anything. Nothing is ever released by a drill.
         type: boolean
         default: false
+      test_build:
+        description: >-
+          Builds and signs both APKs and uploads them as run artifacts, but
+          publishes **nothing**: no GitHub Release, no `patches` baseline
+          archive, no mirror rows. Use it to prove a native change (Kotlin,
+          manifest, Gradle) compiles and produces a patchable host before a
+          real release — `verify` cannot see Android code at all.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -531,7 +540,7 @@ jobs:
             build/release-input/
 
       - name: Save OTA baselines
-        if: env.OTA_HOST == 'true'
+        if: env.OTA_HOST == 'true' && inputs.test_build != true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -853,6 +862,7 @@ jobs:
           retention-days: 30
 
       - name: Publish to GitHub Releases
+        if: ${{ inputs.test_build != true }}
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ env.RELEASE_TAG }}
@@ -873,6 +883,7 @@ jobs:
       # Only the tiny catalog is mirrored. The 26 MB APK is never copied
       # anywhere else: Supabase's free-tier egress would not survive it.
       - name: Mirror the release catalog (CDN copies + Supabase)
+        if: ${{ inputs.test_build != true }}
         continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -217,6 +217,11 @@ MANIFEST_PERMISSIONS = (
     "android.permission.WAKE_LOCK",
     "android.permission.VIBRATE",
     "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
+    # The QCF download sweeper is a foreground service (see QcfDownloadService):
+    # Android 14+ requires the typed DATA_SYNC grant beside the base one, and a
+    # `dataSync` service without it is refused at startForeground.
+    "android.permission.FOREGROUND_SERVICE",
+    "android.permission.FOREGROUND_SERVICE_DATA_SYNC",
 )
 
 # <meta-data> entries merged into the release <application>. Each tuple is
@@ -275,6 +280,19 @@ MANIFEST_RECEIVERS = (
         '"com.htc.intent.action.QUICKBOOT_POWERON" />\n'
         "        </intent-filter>\n"
         "    </receiver>\n",
+    ),
+)
+
+
+# The QCF download sweeper's foreground service. Declared `dataSync` so Android
+# 14+ accepts the typed grant, and unexported because only the app starts it.
+# The marker is the class name, so a second run never adds it twice.
+MANIFEST_SERVICES = (
+    (
+        "QcfDownloadService",
+        '    <service android:name=".QcfDownloadService"\n'
+        '        android:exported="false"\n'
+        '        android:foregroundServiceType="dataSync" />\n',
     ),
 )
 
@@ -356,6 +374,18 @@ def patch_manifest() -> None:
         )
         added_receivers.append(marker)
 
+    added_services = []
+    for marker, tag in MANIFEST_SERVICES:
+        if marker in text:
+            continue
+        text = re.sub(
+            r"(<application\b[^>]*>)",
+            lambda match, tag=tag: f"{match.group(1)}\n{tag}",
+            text,
+            count=1,
+        )
+        added_services.append(marker)
+
     manifest.write_text(text, encoding="utf-8")
     if added_permissions:
         print(f"added permissions: {', '.join(added_permissions)}")
@@ -363,6 +393,8 @@ def patch_manifest() -> None:
         print(f"added meta-data: {', '.join(added_meta)}")
     if added_receivers:
         print(f"added receivers: {', '.join(added_receivers)}")
+    if added_services:
+        print(f"added services: {', '.join(added_services)}")
 
 
 # --- MainActivity: the retired «إصلاح التشوهات البصرية» switch ---------------
@@ -391,27 +423,187 @@ def patch_manifest() -> None:
 
 DISPLAY_FIX_MARKER = "display_fix.marker"
 
-MAIN_ACTIVITY_TEMPLATE = '''{package}
+# The channel between Dart and the sweep's foreground service. It is also how
+# this script recognises the generation of MainActivity it writes, so adding it
+# does not rewrite a file that already carries it.
+DOWNLOAD_CHANNEL = "khatwa/download_service"
+
+MAIN_ACTIVITY_TEMPLATE = '''%PACKAGE%
 
 import android.os.Bundle
 import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
 
-class MainActivity : FlutterActivity() {{
-    override fun onCreate(savedInstanceState: Bundle?) {{
+class MainActivity : FlutterActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
         // «إصلاح التشوهات البصرية»: when the member turned the fix on, the
         // marker exists and the engine must start without Impeller. This runs
         // before super.onCreate, which is what builds the engine's flags.
-        try {{
-            val marker = java.io.File(filesDir, "{marker}")
+        try {
+            val marker = java.io.File(filesDir, "%MARKER%")
             if (marker.exists()) intent?.putExtra("enable-impeller", false)
-        }} catch (_: Exception) {{
+        } catch (_: Exception) {
             // A marker we cannot read is a fix we do not apply: never let this
             // stop the app from opening.
-        }}
+        }
         super.onCreate(savedInstanceState)
-    }}
-}}
+    }
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        // The mushaf sweep is Dart's; this channel only starts, updates and
+        // stops the foreground service that keeps the process alive and puts
+        // the 604 page fonts in the shade. It is deliberately fail-soft.
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "%CHANNEL%",
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "start" -> {
+                    QcfDownloadService.start(
+                        this,
+                        call.argument<String>("title") ?: "",
+                        call.argument<String>("text") ?: "",
+                        call.argument<Int>("progress") ?: 0,
+                    )
+                    result.success(true)
+                }
+                "update" -> {
+                    result.success(
+                        QcfDownloadService.update(
+                            call.argument<Int>("progress") ?: 0,
+                            call.argument<String>("text"),
+                        ),
+                    )
+                }
+                "stop" -> {
+                    QcfDownloadService.stop(this)
+                    result.success(true)
+                }
+                else -> result.notImplemented()
+            }
+        }
+    }
+}
 '''
+
+# The sweep's foreground service, written beside MainActivity in the same
+# package. Deliberately tiny: Dart owns the queue and the bytes, Android only
+# needs a live process and a notification the member can see in the shade.
+# Fail-soft everywhere — a refused `startForegroundService` (Android 12+ refuses
+# a background start) must never throw into Dart, because the sweep simply
+# continues in-process and resumes on the next launch.
+QCF_DOWNLOAD_SERVICE_TEMPLATE = '''%PACKAGE%
+
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.os.IBinder
+import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
+
+/** Keeps the mushaf sweep alive while the member is away from the app. */
+class QcfDownloadService : Service() {
+    companion object {
+        private const val CHANNEL_ID = "khatwa_mushaf_download"
+        private const val NOTIFICATION_ID = 4201
+
+        @Volatile
+        private var instance: QcfDownloadService? = null
+
+        /** Starts (or re-arms) the service and shows the first progress frame. */
+        fun start(context: Context, title: String, text: String, progress: Int) {
+            val intent = Intent(context, QcfDownloadService::class.java)
+                .putExtra("title", title)
+                .putExtra("text", text)
+                .putExtra("progress", progress)
+            try {
+                ContextCompat.startForegroundService(context, intent)
+            } catch (_: Exception) {
+                // Android 12+ refuses a background start. The sweep keeps going
+                // in-process, so this is not an error the member should meet.
+            }
+        }
+
+        /** Moves the notification's bar. Returns whether the service is live. */
+        fun update(progress: Int, text: String?): Boolean {
+            val live = instance ?: return false
+            live.show(progress, text)
+            return true
+        }
+
+        fun stop(context: Context) {
+            context.stopService(Intent(context, QcfDownloadService::class.java))
+        }
+    }
+
+    private var title: String = ""
+    private var text: String = ""
+    private var progress: Int = 0
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        instance = this
+        intent?.getStringExtra("title")?.let { if (it.isNotEmpty()) title = it }
+        intent?.getStringExtra("text")?.let { if (it.isNotEmpty()) text = it }
+        progress = intent?.getIntExtra("progress", progress) ?: progress
+        show(progress, text)
+        return START_NOT_STICKY
+    }
+
+    override fun onDestroy() {
+        instance = null
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        super.onDestroy()
+    }
+
+    private fun show(progress: Int, text: String?) {
+        if (!text.isNullOrEmpty()) this.text = text
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            manager.getNotificationChannel(CHANNEL_ID) == null
+        ) {
+            manager.createNotificationChannel(
+                NotificationChannel(
+                    CHANNEL_ID,
+                    "تحميل القرآن",
+                    NotificationManager.IMPORTANCE_LOW,
+                ),
+            )
+        }
+        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.stat_sys_download)
+            .setContentTitle(title)
+            .setContentText(this.text)
+            .setProgress(100, progress.coerceIn(0, 100), false)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setSilent(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+        startForeground(NOTIFICATION_ID, builder.build())
+    }
+}
+'''
+
+
+def _main_activity_file() -> pathlib.Path:
+    candidates = sorted(ANDROID.glob("app/src/main/kotlin/**/MainActivity.kt"))
+    if not candidates:
+        fail("MainActivity.kt not found; cannot wire the display-fix flag")
+    return candidates[0]
+
+
+def _app_package(activity: pathlib.Path) -> str:
+    original = activity.read_text(encoding="utf-8")
+    match = re.search(r"(?m)^\s*package\s+([\w.]+)", original)
+    if match is None:
+        fail("MainActivity.kt has no package declaration")
+    return match.group(1)
 
 
 def patch_main_activity() -> None:
@@ -419,27 +611,38 @@ def patch_main_activity() -> None:
 
     The generated template is a one-line class, so the file is replaced rather
     than edited, and its package declaration is preserved. Idempotent: a file
-    that already mentions the marker is left alone.
+    that already mentions the marker **and** the download channel is left alone.
     """
-    candidates = sorted(ANDROID.glob("app/src/main/kotlin/**/MainActivity.kt"))
-    if not candidates:
-        fail("MainActivity.kt not found; cannot wire the display-fix flag")
-    activity = candidates[0]
+    activity = _main_activity_file()
     original = activity.read_text(encoding="utf-8")
-    if DISPLAY_FIX_MARKER in original:
+    if DISPLAY_FIX_MARKER in original and DOWNLOAD_CHANNEL in original:
         print("MainActivity already carries the display-fix flag")
         return
-    match = re.search(r"(?m)^\s*package\s+([\w.]+)", original)
-    if match is None:
-        fail("MainActivity.kt has no package declaration")
     activity.write_text(
-        MAIN_ACTIVITY_TEMPLATE.format(
-            package=f"package {match.group(1)}",
-            marker=DISPLAY_FIX_MARKER,
+        MAIN_ACTIVITY_TEMPLATE.replace(
+            "%PACKAGE%", f"package {_app_package(activity)}"
+        ).replace("%MARKER%", DISPLAY_FIX_MARKER).replace("%CHANNEL%", DOWNLOAD_CHANNEL),
+        encoding="utf-8",
+    )
+    print("patched MainActivity.kt (display-fix engine flag + download channel)")
+
+
+def patch_download_service() -> None:
+    """Write the sweep's foreground service beside MainActivity.
+
+    Replaced rather than edited, like MainActivity: the class is ours, it is
+    never produced by `flutter create`, and its package must match the activity's.
+    """
+    activity = _main_activity_file()
+    service = activity.parent / "QcfDownloadService.kt"
+    service.write_text(
+        QCF_DOWNLOAD_SERVICE_TEMPLATE.replace(
+            "%PACKAGE%", f"package {_app_package(activity)}"
         ),
         encoding="utf-8",
     )
-    print("patched MainActivity.kt (display-fix engine flag)")
+    print("wrote QcfDownloadService.kt (foreground sweep service)")
+
 
 
 def _insert_before_block_close(text: str, block: str, line: str) -> str:
@@ -617,6 +820,7 @@ def main() -> None:
     patch_gradle()
     patch_manifest()
     patch_main_activity()
+    patch_download_service()
     patch_google_services(require=not args.skip_keystore)
     print("android configuration ready")
 

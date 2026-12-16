@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 import 'package:khatwa/features/mushaf/data/qcf_data.dart';
+import 'package:khatwa/features/mushaf/data/qcf_download_service.dart';
 import 'package:khatwa/features/mushaf/data/qcf_downloader.dart';
 import 'package:khatwa/features/mushaf/data/qcf_font_loader.dart';
 import 'package:khatwa/features/mushaf/data/qcf_pack_store.dart';
@@ -19,6 +20,7 @@ class QcfRuntime {
     required this.store,
     required this.downloader,
     required this.fonts,
+    required this.service,
   });
 
   /// The bundled layout pack.
@@ -32,6 +34,9 @@ class QcfRuntime {
 
   /// The engine's font registry.
   final QcfFontLoader fonts;
+
+  /// Mirrors the sweep into the Android notification shade.
+  final QcfServiceNotifier service;
 }
 
 /// Builds the runtime once per process, after the font manifest is read.
@@ -43,6 +48,10 @@ Future<QcfRuntime> qcfRuntime(Ref ref) async {
   final client = http.Client();
   final store = QcfPackStore(folder, expected: manifest, client: client);
   final downloader = QcfDownloader(store);
+  final service = QcfServiceNotifier(
+    downloader: downloader,
+    host: const MethodChannelQcfServiceHost(),
+  );
   final fonts = QcfFontLoader((page) async {
     final stored = await store.fontBytes(page);
     if (stored != null) return stored;
@@ -51,6 +60,7 @@ Future<QcfRuntime> qcfRuntime(Ref ref) async {
     return await store.fontBytes(page);
   });
   ref
+    ..onDispose(service.dispose)
     ..onDispose(downloader.dispose)
     ..onDispose(client.close);
   return QcfRuntime(
@@ -58,6 +68,7 @@ Future<QcfRuntime> qcfRuntime(Ref ref) async {
     store: store,
     downloader: downloader,
     fonts: fonts,
+    service: service,
   );
 }
 
