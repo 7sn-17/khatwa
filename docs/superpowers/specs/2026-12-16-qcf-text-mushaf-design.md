@@ -1,357 +1,393 @@
 # Khatwa — QCF text mushaf (replacing the PNG pages)
 
-Date: 2026-12-16
+Date: 2026-12-16 · rev 2 (after the fresh-builder review)
 Status: **proposed — awaiting owner approval**
-Owner decisions locked in this document are marked **[owner]**; engineering
-calls are marked **[call]**; anything still open is marked **[OPEN]**.
+Owner decisions are marked **[owner]**; engineering calls **[call]**; still open
+**[OPEN]**.
 
 ## 1. Intent and why
 
-The reader today shows 604 downloaded PNG page images (~70 MB,
+The reader shows 604 downloaded PNG page images (~70 MB,
 `maknon/Quran/pages-hafs/{page}.png`). A PNG page is opaque: no text to select,
 copy, search, share as words, highlight per ayah, or sync audio to.
 
-Replace the inner page viewer with the **original QCF method** — the one this app
-was built on before Stage E: one font per printed page plus a per-word glyph
-stream, so the page keeps the printed line and page breaks exactly. Everything
-else about the reader stays.
+Replace the inner page viewer with the **original QCF method** — one font per
+printed page plus a per-word glyph stream — so the page keeps the printed line and
+page breaks exactly. Everything else about the reader stays.
 
 ## 2. Goals / non-goals / anti-goals
 
-**Goals.** Every one of the 604 pages renders in the true Madinah script, exactly
-as printed (15 lines; pages 1–2 are the two decorated 8-line openings), fullscreen
-and borderless; text that can be selected, copied, shared, searched, and
-highlighted per ayah; ayah-level and word-level recitation; tafsir; a page and
-ayah bookmark. The reader's existing chrome and behaviour are preserved.
+**Goals.** All 604 pages render in the true Madinah script, exactly as printed
+(15 lines; pages 1–2 are the two decorated 8-line openings), fullscreen and
+borderless; text that can be selected, copied, shared, searched and highlighted
+per ayah; ayah-level and word-level recitation; tafsir; page and ayah bookmarks.
+The reader's chrome and behaviour are preserved.
 
-**Non-goals.** No change to the wird/points/streak logic. No new server tables,
-jobs or realtime channels (the mushaf stays 100% local). No iOS work. No second
-reader.
+**Non-goals.** No change to wird/points/streak logic. No new server tables, jobs or
+realtime channels. No iOS work. No second reader.
 
-**Anti-goals.** A wrong or substitute font (tofu) ever being visible; a reflowed
-page; a decorative diamond/square/line motif anywhere; any weak-internet wording;
-a screen that waits on the full download before it can be read.
+**Anti-goals.** A wrong/substitute font (tofu) ever visible; a reflowed page; a
+diamond/square/line motif anywhere; any weak-internet wording; a screen that waits
+on the full download; an out-of-memory crash on a low-RAM phone.
 
-## 3. Constraints (from `AGENTS.md`)
+## 3. Constraints (`AGENTS.md`)
 
-- Trunk-based; a short-lived branch → PR → `main`; the owner approves merges.
-- No Flutter/Android SDK in this checkout: CI is the only place `analyze`/`test`
-  run; the SQL harness runs locally.
-- The UI layer never touches Supabase; the mushaf feature stays free-tier and
-  offline-first.
-- Dependencies: added/upgraded only with a stated reason and a green Lockfile run;
-  native additions need owner approval (they end OTA patching for that host).
-- The single entry point `openMushafReader` stays the only way into a page.
+Trunk-based, branch → PR → `main`, owner approves merges. No Flutter/Android SDK
+here — CI runs the checks, the SQL harness runs locally. One entry point,
+`openMushafReader`. Dependencies need a stated reason + a green Lockfile run;
+native additions end OTA patching and need owner approval.
 
 ## 4. Approaches considered
 
 | | Approach | Verdict |
 |---|---|---|
 | **A** | Keep PNG pages, add a text layer beside them | Rejected — two sources of truth, no exact selection, doubles storage |
-| **B** | QCF text with the fonts **bundled** in the APK | Rejected — ~203 MB of assets in every APK *and* every future APK/update |
-| **C** | QCF text; layout **bundled** (it is tiny); **fonts downloaded** per page, silently, kept compressed on device | **Chosen** |
+| **B** | QCF text with the fonts **bundled** in the APK | Rejected — ~208 MB of assets in every APK and every update |
+| **C** | QCF text; layout **bundled** (tiny); **fonts downloaded** per page, stored compressed, inflated in memory | **Chosen** |
 
-Within C, the print: **[owner]** QCF **V2 (1421H)** — the print the app originally
-used and the one the Complex still sells; layout read as `code_v2`/`line_v2`.
-Storage: **[owner]** compressed on device, inflated in memory per page — see §7.3
-for the measured correction.
+Print **[owner]**: QCF **V2 (1421H)**, layout read as `code_v2`/`line_v2`. Storage
+**[owner]**: compressed on device, inflated per page — see §7.3 for the measured
+correction to the 93 MB figure. Delivery **[owner]**: many small chunks from free
+mirrors, silent background download, resume after kill/restart/offline, SHA-256 per
+chunk, atomic install, priority wird → current page + neighbours → rest, no
+weak-internet wording. Stage order **[call]**: two stages (§11).
 
-Delivery: **[owner]** the font pack is many small chunks served from free mirrors;
-silent background download; resume after kill/restart/offline; SHA-256 per chunk;
-atomic install after verification; priority wird → current page + neighbours →
-the rest; no weak-internet indication. Stage order: **[call]** two stages (below).
-
-## 5. What was verified (evidence, not assumption)
+## 5. What was verified (evidence)
 
 | Thing | Finding |
 |---|---|
-| Page grid | **604 pages; 15 lines each; pages 1–2 are 8 lines** (swept all 604 files; 0 errors). 9,046 lines total |
-| Word data | 83,665 words/markers; **0 missing glyphs**; every page ends on a verse end (âyet-berkenar) |
-| Layout source | Quran.com API v4, **no key**: `words=true`, `word_fields=…code_v2,line_v2,v2_page,text_uthmani,char_type_name,position`; group by **each word's own** `v2_page`/`line_v2` (the naive per-verse grouping mis-assigns ~56 straddling ayahs) |
-| Non-word lines | 114 surah-header lines + 112 basmala lines = 226; a header can sit on the **last line of one page** and its basmala on the **first line of the next** (page 76:15 header, page 77:1 basmala) |
-| Glyph agreement | Quran.com `code_v2` == the third-party layout datasets == the historical `third_party/quran_data` glyphs, byte-for-byte for 2:1 (`U+FC41 U+FC42`) and 2:2 (`U+FC43…`) |
-| Fonts | 604 × `QCF2{page:03d}.ttf`, `github.com/m4hmoud-atef/flutter-quran-app` (formerly `Epic-Apps-Hub/…`), pinned `ee04103b170c0d638eb72a0b1314829d7dc347c0`, folder `assets/fonts/QCF2BSMLfonts/` |
-| Mirror tiers (measured) | jsDelivr `200 font/ttf`, **serves gzip** (page 2: 101 KB on the wire); GitHub raw `206`, `accept-ranges: bytes` (**resumable**), no gzip; Statically `301→200`, ranges ok |
-| Format | Flutter `FontLoader` accepts **TTF/OTF only**; WOFF2 renders tofu. KFGQPC licence forbids subsetting/converting |
-| Font size (measured, 57 evenly-spread pages) | raw **≈203 MB**; **gzip ≈130 MB**; **Brotli ≈93 MB**. gzip ratio median 0.658 (page 2 is an outlier at 0.28) |
-| Dart runtime | Dart 3.14 `dart:io` has **no** zstd/brotli codec; pure-Dart decoders exist (`brotli_fast`, `archive` zstd, …) |
-| Tafsir | QuranEnc, no key, CORS open; **bundling permitted** (unmodified + publisher + QuranEnc + version). الميسر ≈2.4 MB text, المختصر ≈1.8 MB |
-| Audio | mp3quran v4 gives **word-level timings with no key** (verified for 11 reciters); needs native plugins |
-| Licence posture | QUL and the third-party layout repos say "all rights reserved" → **we generate our own layout pack** from the public API and attribute KFGQPC; fonts are shipped/downloaded **as-is** |
+| Page grid | 604 pages; **15 lines each; pages 1–2 are 8 lines** — swept all 604 layout files, 0 errors; 9,046 lines total |
+| Word data | 83,665 words/markers; 0 missing glyphs; every page ends on a verse end (âyet-berkenar, e.g. page 48 = 2:282 alone across 15 lines) |
+| Layout source | Quran.com API v4, **no key**: `words=true`, `word_fields=…code_v2,line_v2,v2_page,text_uthmani,char_type_name,position`; group by **each word's own** `v2_page`/`line_v2` (naive per-verse grouping mis-assigns ~56 straddling ayahs) |
+| Non-word lines | 114 surah-header + 112 basmala = 226, **derived from `line_v2` gaps** — treated as derived, and validated like everything else (§9). A header can sit on the last line of one page and its basmala on the first line of the next (page 76:15 header, page 77:1 basmala) |
+| Glyph agreement | `code_v2` == the third-party layout datasets == the historical `third_party/quran_data`, byte-for-byte (2:1 = `U+FC41 U+FC42`; 2:2 = `U+FC43…`) — a two-ayah sample; the independent oracle is the re-vendored dataset (§9) |
+| Fonts | 604 × `QCF2{page:03d}.ttf`, `github.com/m4hmoud-atef/flutter-quran-app` (was `Epic-Apps-Hub/…`), pinned `ee04103b170c0d638eb72a0b1314829d7dc347c0`, `assets/fonts/QCF2BSMLfonts/`. **Repo tree summed: 208.1 MB** (median 334 KB, page 1 = 619 KB, max 863 KB) |
+| Helper fonts | The pinned commit has **no `QCF_BSML.TTF`**; it carries `assets/fonts/arsura.ttf` (~1 MB, the surah-name face). The basmala glyph font is `QCF_BSML.TTF` from `quran/quran.com-images` (`res/fonts/QCF_BSML.TTF`, 303 KB, on jsDelivr + raw). Exact URLs in §10 |
+| Mirror behaviour | jsDelivr `200 font/ttf`, **gzip on the wire** (page 2: 358 KB → 101 KB), and it **does** answer `206` with `accept-ranges: bytes` — but over the *compressed* representation, which is why a `.part` must never cross encodings or tiers (§6.3). GitHub raw: `206`, ranges over identity bytes |
+| Format | `FontLoader` accepts **TTF/OTF only** (Flutter's own docs); WOFF2 renders tofu |
+| Font size (measured) | raw **208 MB** (tree sum); **gzip ≈130 MB**; **Brotli ≈93 MB** (57-page even sample: gzip ratio median 0.658) |
+| Font lifecycle | `FontLoader` has **no unload** (flutter#78997, #71826 — open): a family stays resident for the process → §6.4 |
+| Dart runtime | Dart 3.14 `dart:io` has **no** zstd/brotli codec; pure-Dart decoders exist (`brotli_fast`, `archive` zstd) |
+| Tafsir | QuranEnc, no key, CORS open; republication **permitted** (unmodified + publisher + QuranEnc + version, and update to the latest issued version). الميسر ≈2.4 MB text, المختصر ≈1.8 MB (derived from a full fetch) |
+| Audio | mp3quran v4 gives **word-level timings with no key** (11 reciters verified); needs native plugins |
+| Licence | QUL and the third-party layout repos say "all rights reserved" → **we generate our own layout pack** and attribute KFGQPC. Fonts are downloaded **as-is** (no subset/conversion) — a deliberate posture, not a legal determination |
 
 ## 6. The design
 
 ### 6.1 Data model
 
-Per page, an ordered list of **lines** (1..15, or 1..8 on pages 1–2). Each line has
-a `type`:
+Per page, an ordered list of lines (1..15, or 1..8 on pages 1–2). Each line:
+`text` (ordered words, each `{location:"s:a:w", glyphs:"<code_v2>",
+text:"<uthmani>"}`, verse-end markers as their own entries) · `surah-header`
+(`surah: N`) · `basmala`. A per-page high-water flag distinguishes "last line is a
+header/basmala" from "text fills all 15".
 
-- `text` — ordered words; each word = `{ location: "s:a:w", glyphs: "<code_v2>",
-  text: "<uthmani>" }`; verse-end markers are their own entry;
-- `surah-header` — `surah: N` (name resolved from the existing 114 l10n names);
-- `basmala` — rendered with the basmala glyph font, not typed in a UI font.
-
-Every page also carries a high-water flag so the reader can tell a page whose last
-line is a header/basmala from one whose text fills all 15.
-
-### 6.2 What is bundled vs downloaded
+### 6.2 Bundled vs downloaded
 
 - **Bundled in the APK:** the layout pack — one JSON per page (~3 MB raw, ~0.8 MB
-  gzip) plus a manifest (`pack version`, per-file SHA-256, byte sizes). Small
-  enough that the *text* never waits on a download; only a **font** can be
-  pending.
+  gzip) + a manifest (pack version, per-file SHA-256, byte sizes) — so the *text*
+  never waits on a download; only a **font** can be pending. **Committed** to the
+  repo and validated offline in CI (not regenerated in CI, which would be 604
+  flaky network calls).
 - **Downloaded, per page:** one font chunk (~344 KB raw). Never bundled.
-
-The pack is produced by a repo tool, `tool/build_qcf_pack.mjs` (Node, no deps
-beyond built-ins), which fetches from the public API, derives the header/basmala
-lines, and writes the JSON + manifest. The derived output is validated in CI
-(§9) and independently checked against the pinned third-party dataset as an oracle.
+- Produced by `tool/build_qcf_pack.mjs` (Node, built-ins only).
 
 ### 6.3 Font chunk delivery
 
 - **Mirror order [owner]:** jsDelivr → Statically → GitHub raw, with `qurancdn` and
-  `fonts.quran.ws` as 4th/5th reachability backups. Exact templates in §10.
-- **Chunk = one page font.** Downloaded silently, stored **compressed** on device
-  (see §7.3), and inflated in memory only when that page is rendered.
-- **Queue is derived from disk** — "every page font not on the phone yet" — so a
-  background kill, an app restart or a reboot resumes exactly where it stopped.
-  No queue file that can go stale. This is the existing `MushafDownloader`
-  philosophy, evolved.
-- **Resume:** a partial chunk resumes with an HTTP `Range` on tiers that support
-  it (raw); a tier that ignores `Range` (jsDelivr) simply refetches that one small
-  chunk. Either way the *pack* is never restarted.
-- **Priority [owner]:** the wird's own pages first, then the page on screen and its
+  `fonts.quran.ws` as 4th/5th reachability backups (§10).
+- **Chunk = one page font.** Downloaded silently; stored compressed; inflated in
+  memory only when that page is rendered.
+- **Whole-chunk fetch, verified, installed atomically [call].** Each chunk is
+  fetched in full (no cross-tier `Range` resume — a `.part` started against one
+  encoding/tier must never be continued against another, because the byte offsets
+  differ and the corrupt file would only be caught after a full download). Write
+  `N.part` → verify → rename. A chunk that fails is simply queued again later.
+- **Resume is at the pack level:** the queue is derived from disk — "every page
+  font not on the phone yet" — so a kill, a restart or a reboot continues exactly
+  where it stopped. This is the existing `MushafDownloader` philosophy, evolved;
+  no queue file that can go stale.
+- **Encoding normalisation:** a chunk is downloaded (preferring the tier's gzip for
+  bandwidth), then **inflated → SHA-256 verified on the raw TTF → re-compressed
+  with our chosen codec → stored**. Deterministic across tiers and codecs.
+- **Priority [owner]:** the wird's pages, then the page on screen and its
   neighbours, then the rest. The on-screen page is fetched **outside** the
-  concurrency limit so it always pre-empts the sweep.
-- **Integrity:** SHA-256 of the raw TTF, per page, from the bundled manifest; a
-  mismatch or a short file is discarded and refetched. Verified **before** install.
-- **Atomic install:** write `N.part` → verify → rename into place.
-- **Backoff:** exponential with jitter, capped, reset on the first success —
-  reusing the current discipline. A failure is silent.
-- **No weak-internet indication** anywhere, in any state. A page whose font is not
-  there yet shows the existing pending state and appears by itself; the one
-  connection sentence stays reserved for "no internet at all", as today.
+  concurrency limit so it pre-empts the sweep.
+- **Integrity:** SHA-256 per page from the bundled manifest; a mismatch or a short
+  file is discarded and refetched.
+- **Backoff:** exponential with jitter, capped, reset on first success — the
+  current discipline. A failure is silent.
+- **Inflation runs off the UI thread** (a background isolate) so a page turn never
+  janks; the inflated bytes are handed to `FontLoader`.
+- **No weak-internet indication** anywhere. A page whose font is not there yet
+  shows the existing pending state and appears by itself; the one connection
+  sentence stays reserved for "no internet at all", as today.
 
-### 6.4 Rendering the page
+### 6.4 Rendering the page — and the font-memory reality
 
-- One fixed column: 15 lines (8 on pages 1–2). Each `text` line is a justified Row
-  of word spans in **that page's font**; `surah-header` and `basmala` lines are
-  centred. The font size is computed from the available width **and** height so all
-  15 lines always fit on any phone; the page ignores the system text scale
-  (`TextScaler.noScaling`) — only the reader's own zoom scales it.
-- **Never a wrong font:** if the page font is not loaded, the pending state is
-  shown — never a fallback face.
-- Fonts are loaded lazily through `FontLoader` over the inflated bytes, with a
-  **bounded LRU of loaded families** (evict distant pages) and neighbour preload,
-  so fast scrubbing across hundreds of pages neither flashes nor blows up memory.
+**`FontLoader` has no unload.** A family registered for a page stays resident for
+the whole process, so "evict distant pages" is impossible. The design therefore
+**bounds what it loads, not what it keeps**:
+
+- A page font is loaded **only when that page is actually rendered** — the page on
+  screen and its immediate neighbours (built ahead of a turn), plus a page being
+  shared as an image. Fast scrubbing jumps straight to the target, so the pages it
+  flies over are never built and never load.
+- **Ceiling, stated honestly:** ≈344 KB per *page visited in the session*, never
+  released. Ordinary reading touches a handful (a few MB). A session that opens
+  several hundred distinct pages accumulates the whole set (~208 MB) and could OOM
+  on a low-RAM phone. **[call]** mitigations: never preload beyond the neighbours;
+  never render the browse grid with live fonts (§6.4.1); if a future Flutter
+  exposes an unload, use it. **[OPEN]** whether to add a hard cap on distinct pages
+  rendered per session (e.g. beyond N, render from a raster cache instead of a new
+  family) — see §12.
+- **Never a wrong font:** if the page font is not loaded, the pending state shows —
+  never a fallback face.
+- **Layout:** one fixed column of 15 lines (8 on pages 1–2). Each `text` line is a
+  justified Row of **word spans** — the glyph stream carries no spaces, so spacing
+  between words is explicit, not text wrapping. `surah-header` and `basmala` lines
+  are centred. Font size is computed from the available width **and** height so all
+  15 lines fit on any phone; the page ignores the system text scale
+  (`TextScaler.noScaling`) — only the reader's zoom scales it.
 - **Fullscreen and borderless:** no frame, no border, no decorative motif. Paper
   cream in light mode, deep green-black in dark; ink natural black / ivory.
-- **Surah header band:** the approved design — a slim beige band with a thin
-  double-line frame and a symmetric interlaced-knot ornament with a small circle
-  at each end, a cream cartouche in the centre, the surah name inside it in the
-  header glyph font; at night the same geometry in gold on deep green with a white
-  name. The ornament ends never stretch; only the cartouche's empty space flexes.
-  One reusable widget, used for every surah start, on any line, at any width.
-- **Basmala:** the original basmala glyph, centred on its own line, wherever the
-  printed page has it (never typed in the UI font).
+- **Surah header band:** the approved design — a slim beige band, thin double-line
+  frame, symmetric interlaced-knot ornament with a small circle at each end, a
+  cream cartouche in the centre, the surah name inside it. At night the same
+  geometry in gold on deep green with a white name. Ornament ends never stretch;
+  only the cartouche flexes. One reusable widget, for every surah start, on any
+  line, at any width.
+- **The header name is the mushaf's own** (`surah-header` line → the `arsura` face),
+  **not** the app's `l10n` name — moot when Arabic, and it keeps English builds out
+  of an Arabic glyph font. The tab and menus keep using the `l10n` names as UI
+  strings. This also reconciles "nothing of ours is drawn on the page".
+- **Basmala:** the original basmala glyph (`QCF_BSML`), centred on its own line.
 - **Night mode** is the theme's own colours, not a colour filter; the PNG
   `ColorFilter` path (`mushaf_night.dart`) is retired.
-- Paging, the scrubber, the three directions, go-to and zoom keep their current
-  behaviour and gestures.
+- **RTL:** the pager stays pinned LTR (as today, so the three directions keep
+  matching their descriptions) while each line is laid out RTL with an explicit
+  `Directionality`; justification is per-word. The two are independent and stated
+  here so a builder does not conflate them.
+- **Gestures:** the reader's zoomable page currently owns every gesture (a scale
+  recogniser swallows drags). Selection is added **without** fighting it:
+  double-tap is interpreted by one arbiter — at fit scale it selects the ayah under
+  the finger; zoomed, it toggles fit ↔ 2.4× (today's behaviour). A single finger
+  drag at fit scale still turns the page; two fingers always zoom; a drag while a
+  selection exists moves a handle only when it starts on a handle. One arbiter, one
+  table, documented in the widget.
+
+#### 6.4.1 The 604-thumbnail grid (**[OPEN]** — owner decides)
+
+Today the Mushaf tab's **الصفحات** section is 604 mini **PNG** thumbnails
+(`_PagesGrid`/`_PageThumb`). With no PNGs, "604 live text pages" needs **all 604
+fonts downloaded and resident** — the exact unbounded case §6.4 rules out, plus a
+~130 MB download just to browse. Options:
+
+1. **Page tiles (recommended):** each cell shows the page number and the surah
+   name(s) on it, drawn in the app font; the whole grid is then text-free and costs
+   nothing. Tapping still opens the page.
+2. **Live preview for pages already rendered in the session only** — cheap, but
+   inconsistent by nature.
+3. **Install-time generated thumbnails** — a build step producing 604 small images
+   bundled in the APK (~2–4 MB); the grid looks like today, at the cost of APK size
+   and a build dependency on the fonts.
 
 ### 6.5 Selection and the floating options bar
 
-- A single tap toggles the chrome / fullscreen and **never selects**.
-- A **double tap on an ayah** selects the whole ayah (never word-by-word).
-- Two handles extend/shrink the selection ayah by ayah, across lines and (at the
-  page edge) across pages; handles grow slightly while dragging and snap to ayah
-  boundaries. A double tap elsewhere moves the selection immediately; a tap on
-  empty page area, or the bar's close affordance, clears it.
-- A compact, rounded, soft-shadowed bar sits above the selection (flips below when
-  space is short), showing a count for a range, with: استماع، تفسير، نسخ، مشاركة،
-  علامة. Cream/emerald in light mode; deep green in dark. **No diamond/square/line
-  motifs.** Copy uses the plain Unicode text (never glyph codes), with the
-  reference, diacritics intact.
+Single tap toggles the chrome / fullscreen and **never selects**. A **double tap on
+an ayah** selects the whole ayah. Two handles extend/shrink ayah by ayah, across
+lines and, at the page edge, across pages; handles grow while dragging and snap to
+ayah boundaries. A double tap elsewhere moves the selection; a tap on empty page
+area or the bar's close clears it. A compact, rounded, soft-shadowed bar sits above
+the selection (flips below when space is short), showing a count for a range, with
+استماع · تفسير · نسخ · مشاركة · علامة. Cream/emerald in light mode, deep green in
+dark. **No diamond/square/line motifs.** Copy uses the plain Unicode text (never
+glyph codes), with the reference and diacritics intact.
 
 ### 6.6 Tafsir
 
 QuranEnc (الميسر and/or المختصر), **bundled offline** with attribution, publisher
 and version shown; a `TafsirSource` registry so a second source is a data + entry
-change, never a redesign. A calm sheet: the ayah in the mushaf font, its
-reference, a plain divider, then the tafsir in IBM Plex Sans Arabic; previous/next
-ayah; copy/share; grouped-ayah entries handled by range. The source picker appears
-only when more than one source exists.
+change. QuranEnc's terms require updating to the latest issued version — a bundled
+snapshot can only refresh with an APK or a patch, which is accepted and noted in
+the sources area. **[OPEN]** which source (or both), and whether ~2–4 MB of bundled
+text is acceptable. Sheet: the ayah in the mushaf font, its reference, a plain
+divider, then the tafsir in IBM Plex Sans Arabic; previous/next ayah; copy/share;
+grouped-ayah ranges handled.
 
 ### 6.7 Sharing
 
-- **Ayah card:** height adapts to the ayah length (a short ayah gives a short card);
-  the ayah in the mushaf font; the reference in a thin UI font; paper/deep-green
-  ground; a tiny app icon in one corner and «خطوة» + **«خطوة صغيرة.. تبني عادة
-  عظيمة»** in the other. The retired slogan must not appear. Rendered to a
-  high-resolution PNG through a `RepaintBoundary` after the fonts are ready; the
-  in-app preview and the exported image share one layout.
+- **Ayah card:** height adapts to the ayah length; the ayah in the mushaf font; the
+  reference in a thin UI font; paper/deep-green ground; a tiny app icon in one
+  corner and «خطوة» + **«خطوة صغيرة.. تبني عادة عظيمة»** in the other (the retired
+  slogan must not appear). Rendered to a high-resolution PNG through a
+  `RepaintBoundary` after the fonts are ready; the preview and the export share one
+  layout.
 - **Page image:** the existing share button shares the page exactly as shown —
-  header band, basmala, all lines in QCF script, no chrome, no selection, no
-  highlight — rendered from the same text layout, waiting for font readiness.
+  header band, basmala, all lines in QCF script, no chrome, no selection — from the
+  same text layout, waiting for font readiness.
 
 ### 6.8 Bookmarks
 
 An ayah bookmark draws a slim emerald ribbon in the margin beside its line (never
-over the text, correct on any page/line); the existing page bookmark keeps its
-place. The list, jump (briefly highlighting the target ayah), and delete stay in
-sync. **No new server schema** — bookmarks remain device state.
+over the text, correct on any page/line); the page bookmark keeps its place. List,
+jump (briefly highlighting the target ayah) and delete stay in sync. No new server
+schema.
 
-### 6.9 Search
+### 6.9 Search (**[OPEN]**)
 
-Only if an entry point already exists in the reader/menu; results show
-surah/ayah + snippet and jump to the page with the ayah highlighted. If no entry
-point exists, the data layer exposes the plain text and we add nothing.
+The Mushaf tab **does** have a بحث entry point, but it searches **surah names and
+page numbers**, not ayah text. Either it stays as it is (the data layer still
+exposes the plain text for a later change), or ayah-text search is added to that
+same entry point (diacritic-insensitive, results with surah/ayah + snippet, jump
+with the ayah selected). The owner decides; the doc does not assume.
 
 ### 6.10 Audio (Stage 2, native → full APK)
 
-mp3quran v4: reciters, per-surah MP3, **ayah and word timings**, no key. Play from
-the selection; word-level highlight where the reciter has word timings, ayah-level
-otherwise (never a guessed duration); auto-advance the page; repeat ayah/range
-with counts; background playback with a media notification and lock-screen
-controls. Stack: `just_audio` + `just_audio_background` (+ `audio_session`,
-`wakelock_plus`). Audio and timings cached per surah (LRU bounded), never
-rehosted, attributed. **This adds native plugins → a full APK, not an OTA patch.**
+mp3quran v4: reciters, per-surah MP3, ayah and word timings, no key. Play from the
+selection; word-level highlight where word timings exist, ayah-level otherwise
+(never a guessed duration); auto-advance the page; repeat ayah/range with counts;
+background playback with a media notification and lock-screen controls. Stack:
+`just_audio` + `just_audio_background` (+ `audio_session`, `wakelock_plus`). Audio
+and timings cached per surah (bounded LRU), never rehosted, attributed. **Native
+additions → a full APK and a new OTA baseline.**
 
 ### 6.11 Migration and PNG deletion
 
-The position, bookmarks, wird and settings are untouched. Until a device's font
-for a page exists, that page may fall back to its already-downloaded PNG (only if
-present), so a migration never shows a blank mushaf; fresh installs download no
-PNG. Once the pack is verified on a device, the PNG system is deleted: the page
-files, `mushaf_page_store.dart`'s PNG logic, the Maknoon URL, `png_check.dart` if
-it becomes unused, and every page-image reference. Never delete a user's PNGs
-before the replacement is verified.
+Position, bookmarks, wird and settings are untouched. **[call] Per-page swap:**
+when page N's font is verified, page N's PNG (if present) is deleted — storage
+never doubles and no whole-set gate is needed. Until then a page with a PNG still
+shows it if its font is not ready, so an upgrade never shows a blank mushaf; fresh
+installs download no PNG. (This is stricter than "keep PNGs until the pack is
+verified complete": the risk of a verified font later failing is nil, whereas
+holding ~70 MB for a full sweep is real.) When the last PNG is gone, the PNG system
+is deleted: `mushaf_page_store.dart`'s PNG logic, the Maknoon URL, `png_check.dart`
+if unused, `_MushafPageImage`, and every page-image reference.
 
 ### 6.12 A test APK without publishing
 
-Today any manual `workflow_dispatch` run **publishes a GitHub Release**, which the
-in-app updater hands to every user at once — and an OTA patch reaches users on the
-next launch, so neither is a safe test. **[call]** add a `test_build` input to
-`ci.yml`: it builds and signs the APK, runs the OTA gate and uploads the artifact,
-but **skips** "Publish to GitHub Releases" and the catalog mirroring. The owner
-tests the artifact from the run; only then do we publish.
+Any manual `workflow_dispatch` run **publishes a GitHub Release** today, and an OTA
+patch reaches users on next launch — neither is a safe test. **[call]** add a
+`test_build` input to `ci.yml`: build, sign, run the OTA gate, upload the artifact,
+and **skip** publishing and catalog mirroring. The owner tests the artifact; only
+then do we publish.
 
-## 7. Sizes (measured, not estimated from marketing figures)
+## 7. Sizes (measured)
 
-### 7.1 Layout pack
-~3 MB raw / ~0.8 MB gzip — **bundled**, so the APK grows by roughly 1 MB.
+| Item | Size | Where |
+|---|---|---|
+| Layout pack | ~3 MB raw / ~0.8 MB gzip | **bundled** (≈1 MB of APK) |
+| Tafsir (if bundled) | ~2.4 MB (الميسر) / ~1.8 MB (المختصر) text | **bundled** |
+| Fonts, full set | raw **208 MB** · gzip **≈130 MB** · **Brotli ≈93 MB** | **downloaded**, stored compressed |
 
-### 7.2 Fonts, full set
-| | raw | gzip | Brotli |
-|---|---|---|---|
-| 604 page fonts | ≈203 MB | **≈130 MB** | **≈93 MB** |
+**APK delta:** layout (+tafsir if bundled) ≈ **1 MB, or ≈3–5 MB with tafsir** —
+the fonts add nothing to the APK. **On device:** the sweep downloads pages the
+member has not read; a member who reads a juz' stores a few MB. If the whole 604 is
+ever swept, the footprint is the font figure above — the honest statement, and why
+the priority order matters.
 
-### 7.3 Storage codec — **correction, and the one open sub-decision** [OPEN]
-The owner's instruction is "stored gzipped (~93 MB)". **The 93 MB figure is
-wrong for gzip** — it is the *Brotli/WOFF2* size. My own earlier message
-conflated the two; the measured numbers are above.
-
-- **gzip** (`dart:io`, zero new dependencies): **≈130 MB** on device.
-- **Brotli** (pure-Dart `brotli_fast`, no native code, OTA-safe): **≈93 MB** — the
-  figure asked for, and what jsDelivr already serves, so the wire transfer is
-  smaller too.
-
-Both store compressed and inflate in memory per page, as the owner specified;
-Brotli is the same architecture with one different codec. **This document assumes
-Brotli unless the owner says otherwise**, because it is the only way to reach the
-size the owner asked for. Either way the codec is one constant.
-
-### 7.4 On-device footprint in practice
-The sweep downloads pages the member has not read; a member who reads a juz'
-stores a handful of megabytes. **If the whole 604 is ever swept, the full set is
-the footprint above** — the honest statement, and the reason the priority order
-matters.
+### 7.1 Storage codec — **correction** [OPEN]
+"~93 MB" is the **Brotli** size, not gzip (my earlier number conflated them).
+Plain **gzip** (`dart:io`, no new dependency) = **≈130 MB**; **Brotli** (pure-Dart
+`brotli_fast`, no native code, OTA-safe) = **≈93 MB**, and jsDelivr already serves
+it so the wire transfer is smaller too. Both store compressed and inflate per page
+as specified. **This document assumes Brotli**, since that is the size the owner
+asked for; the codec is one constant.
 
 ## 8. Files added / changed / deleted
 
-**Added (feature, following the existing layering):**
-`data/qcf_pack.dart` (manifest, URLs, verification) ·
-`data/qcf_pack_store.dart` (permanent store, compressed chunks, resume, atomic
-install) · `data/qcf_data.dart` (page → lines → words + manifest loader) ·
-`data/qcf_font_loader.dart` (lazy `FontLoader`, LRU, neighbour preload) ·
-`presentation/qcf_page_view.dart` · `presentation/surah_header_band.dart` ·
-`presentation/ayah_selection.dart` · `presentation/tafsir_sheet.dart` +
-`data/tafsir/` · `presentation/share_ayah_card.dart` · `audio/…` (Stage 2) ·
-tests mirroring each · `tool/build_qcf_pack.mjs` + a pack validation suite.
+**Added:** `data/qcf_pack.dart` · `data/qcf_pack_store.dart` · `data/qcf_data.dart`
+· `data/qcf_font_loader.dart` · `presentation/qcf_page_view.dart` ·
+`presentation/surah_header_band.dart` · `presentation/ayah_selection.dart` ·
+`presentation/tafsir_sheet.dart` + `data/tafsir/` ·
+`presentation/share_ayah_card.dart` · `audio/…` (Stage 2) · tests mirroring each ·
+`tool/build_qcf_pack.mjs` · a pack validation suite · a QCF font test fixture.
 
-**Changed:** `mushaf_reader_screen.dart` (inner viewer swapped, selection wired),
-`mushaf_tab_screen.dart` (thumbnails), `mushaf_sheets.dart`,
-`open_mushaf_reader.dart`, `mushaf_providers.dart`, `mushaf_metadata.dart`
-(verified against the layout), `pubspec.yaml` (pinned deps only), `ci.yml`
-(`test_build`), Android manifest (Stage 2 audio only), the sources/attribution
-area, `docs/mushaf-reader.md`, `tasks.md`/`POST_AUDIT_ROADMAP.md`, `AGENTS.md`.
+**Changed:** `mushaf_reader_screen.dart` (viewer + selection), `mushaf_tab_screen.dart`
+(grid + thumbnails), `mushaf_sheets.dart`, `open_mushaf_reader.dart`,
+`mushaf_providers.dart`, `mushaf_metadata.dart`, `pubspec.yaml` (pinned deps only),
+`ci.yml` (`test_build`), Android manifest (Stage 2), the sources/attribution area,
+`docs/mushaf-reader.md`, `tasks.md`/`POST_AUDIT_ROADMAP.md`, and `AGENTS.md`.
 
-**Deleted (after verified migration):** the Maknoon PNG URL and its fetching /
-rendering, downloaded-PNG handling, `png_check.dart` if unused, PNG-only
-tests/fixtures, `mushaf_night.dart`'s filter path and `_MushafPageImage`.
+**`AGENTS.md` sweep (a single bullet is not enough):** the *Mushaf* section ("the
+printed page images", "the app's own download", "nothing of the Quran is bundled"),
+*Design system → Fonts* ("a mushaf page is a printed image, drawn with no font at
+all"), *Updates*, and *Files* all describe the PNG system and must be rewritten
+together with this change.
+
+**Deleted (after the per-page migration):** the Maknoon URL and its fetching /
+rendering, downloaded-PNG handling, `png_check.dart` if unused, PNG-only tests and
+fixtures, `mushaf_night.dart`'s filter path and `_MushafPageImage`.
 
 ## 9. Verification plan
 
-- **Unit:** pack manifest + checksum; glyph validation (604 pages, pages 1–2 = 8
-  lines, pages 3–604 = 15, 6,236 ayahs once and in order, every page on verse
-  boundaries, 83,665 words); selection extend/shrink/move/clear and cross-page;
-  timing lookup; tafsir grouped ranges; share-card sizing.
-- **Widget:** header band at many widths in both modes with the longest names;
-  floating-bar placement and colours; single tap toggles without selecting; double
-  tap selects; double tap elsewhere moves.
-- **Golden/screenshot (where tooling allows):** pages 1, 2, 255, 293, 604 in light
-  and dark; header close-up; selection + bar; tafsir sheet; share card.
-- **Performance:** fast scrubbing across hundreds of pages with a bounded font
-  cache; cold start on an empty store.
+- **Pack tool test:** 604 pages; pages 1–2 = 8 lines, pages 3–604 = 15; 6,236
+  ayahs once and in order; every page on verse boundaries; 83,665 words; every word
+  has non-empty glyphs; the 226 header/basmala lines match the independent oracle
+  (the re-vendored `third_party/quran_data` at a pinned commit — the live API is
+  not independent of itself).
+- **Unit:** manifest/checksum; selection extend/shrink/move/clear + cross-page;
+  timing lookup; tafsir grouped ranges; share-card sizing; page-share raster.
+- **Widget:** header band across widths/modes with the longest names; bar placement
+  and colours; single tap toggles without selecting; double tap selects; double tap
+  elsewhere moves; the gesture arbiter (tap vs double-tap vs pinch vs page turn).
+- **Golden/screenshot (where tooling allows, with a real QCF font fixture):** pages
+  1, 2, 255, 293, 604 light + dark; header close-up; selection + bar; tafsir sheet;
+  share card.
+- **Performance/memory:** fast scrub across hundreds of pages; distinct rendered
+  pages vs resident fonts; cold start with an empty store (expect the wird's page
+  to be pending until its font lands — the same shape as today).
 - **CI/local:** `./tool/preflight.sh`, `flutter analyze`, `flutter test`,
-  `./tool/sql_tests_isolated.sh` (unchanged by this work), and the release build.
-- **Reciter check (Stage 2):** a tool that verifies every shipped reciter's audio
-  and timing endpoints respond and parse, dropping any that fail.
-- **Final report must state:** actual measured pack/on-device sizes, the final
-  reciter list and timing coverage, the tafsir source and version, the APK size
-  delta, and every native/plugin change that forces a full APK.
+  `./tool/sql_tests_isolated.sh`, the release build.
+- **Stage 2:** a tool verifying every shipped reciter's audio + timing endpoints;
+  dropping failures.
+- **Final report must state:** measured pack/on-device sizes, the reciter list and
+  timing coverage, the tafsir source and version, the APK delta, and every native
+  change that forces a full APK.
 
-## 10. Exact font mirror to use [owner asked to confirm]
+## 10. Exact font sources [owner asked to confirm]
 
-Pinned commit `ee04103b170c0d638eb72a0b1314829d7dc347c0`,
-file `assets/fonts/QCF2BSMLfonts/QCF2{page:03d}.ttf`:
+Pinned commit `ee04103b170c0d638eb72a0b1314829d7dc347c0`. Page fonts,
+`assets/fonts/QCF2BSMLfonts/QCF2{page:03d}.ttf`:
 
 1. `https://cdn.jsdelivr.net/gh/m4hmoud-atef/flutter-quran-app@{commit}/assets/fonts/QCF2BSMLfonts/QCF2{page:03d}.ttf`
 2. `https://cdn.statically.io/gh/m4hmoud-atef/flutter-quran-app/{commit}/assets/fonts/QCF2BSMLfonts/QCF2{page:03d}.ttf`
 3. `https://raw.githubusercontent.com/m4hmoud-atef/flutter-quran-app/{commit}/assets/fonts/QCF2BSMLfonts/QCF2{page:03d}.ttf`
-4. backup: `https://static.qurancdn.com/fonts/quran/hafs/v2/ttf/p{page}.ttf`
-5. backup: `https://fonts.quran.ws/assets/fonts/qpc-hafs-v2/QCF2{page:03d}.ttf`
+4. backup `https://static.qurancdn.com/fonts/quran/hafs/v2/ttf/p{page}.ttf`
+5. backup `https://fonts.quran.ws/assets/fonts/qpc-hafs-v2/QCF2{page:03d}.ttf`
 
-Both owner names resolve (`Epic-Apps-Hub` → `m4hmoud-atef`); the canonical name
-above is used and the commit is pinned so a later edit upstream cannot change our
-build. Basmala and surah-name glyph fonts come from the same lineage
-(`QCF_BSML.TTF`).
+**Surah-name face:** `assets/fonts/arsura.ttf` at the same pinned commit.
+**Basmala glyph font:** `QCF_BSML.TTF` from `quran/quran.com-images`
+(`res/fonts/QCF_BSML.TTF`), on jsDelivr and raw. These two are the small, fixed
+helpers the pack does not carry.
 
 ## 11. Staging
 
-**Stage 1 — the text mushaf (pure Dart, OTA-safe).** Layout bundled, fonts
-downloaded, viewer swapped, every existing feature kept; then selection + bar,
-copy/share, tafsir, bookmarks. Delivered to the owner as a **test APK**, not a
-patch.
+**Stage 1 — the text mushaf (pure Dart).** Layout bundled, fonts downloaded, viewer
+swapped, every existing feature kept; then selection + bar, copy/share, tafsir,
+bookmarks. Delivered to the owner as a **test APK**, not a patch.
 
 **Stage 2 — recitation (native → full APK).** mp3quran timings, word highlight,
 background playback, repeat; then the PNG system is deleted.
 
 ## 12. Open items for the owner
 
-1. **Storage codec:** Brotli ≈93 MB (assumed, reaches the number you asked for)
-   vs plain gzip ≈130 MB. (§7.3)
-2. **Stage order:** confirm two stages (text mushaf first) rather than one APK
-   with everything. (§11)
-3. **Dependency approvals:** `crypto` (SHA-256, pure Dart), the compression codec,
-   and — Stage 2 — the native audio stack; each needs a Lockfile run per policy.
-4. **Licence record:** the QUL/KFGQPC statement is "all rights reserved". We
-   generate our own layout pack and download the fonts as-is; whether to seek a
-   written grant before publishing is the owner's call.
+1. **The grid** (§6.4.1): page tiles (recommended) / live previews for rendered
+   pages only / install-time thumbnails.
+2. **A cap on distinct pages rendered per session** (§6.4) to bound resident fonts
+   on low-RAM phones — accept the ceiling as-is, or add the raster-cache fallback.
+3. **Storage codec** (§7.1): Brotli ≈93 MB (assumed) vs gzip ≈130 MB.
+4. **Tafsir** (§6.6): which source, or both, and accept a pinned snapshot?
+5. **Search** (§6.9): leave as-is, or add ayah-text search to the existing بحث?
+6. **Stage order** (§11): confirm two stages.
+7. **Dependency approvals:** `crypto`, the compression codec, and (Stage 2) the
+   native audio stack — each needs a Lockfile run.
+8. **Licence:** seek a written grant from QUL/KFGQPC before publishing, or proceed
+   with the as-is + attribution posture?
 
 ## 13. What is left to the builder
 
 The pack tool and its validation; the store/downloader evolution; the font loader
-and the page viewer; the header band; selection + bar; tafsir; share; bookmarks;
-the Stage-2 audio feature; the migration and the PNG deletion; the CI `test_build`
-path; and every doc listed in §8.
+and page viewer (with the gesture arbiter); the header band; the grid replacement;
+selection + bar; tafsir; share; bookmarks; Stage-2 audio; the per-page migration and
+the PNG deletion; the CI `test_build` path; and every doc in §8.
