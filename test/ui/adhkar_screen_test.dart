@@ -21,33 +21,41 @@ void main() {
   /// Wraps a screen the way the app does (screen util, the Arabic
   /// localisations, the real theme, an RTL direction). [dark] pumps the Evening
   /// identity, so a test can prove the two modes differ.
-  Widget app(Widget child, {TextScaler? textScaler, bool dark = false}) =>
-      ScreenUtilInit(
-        designSize: const Size(392.73, 800.73),
-        splitScreenMode: true,
-        builder: (context, _) => MaterialApp(
-          theme: dark ? AppTheme.dark : AppTheme.light,
-          locale: const Locale('ar'),
-          supportedLocales: AppLocalizations.supportedLocales,
-          localizationsDelegates: const [
-            AppLocalizations.delegate,
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
-          home: Builder(
-            builder: (context) {
-              final data = MediaQuery.of(context);
-              return MediaQuery(
-                data: textScaler == null
-                    ? data
-                    : data.copyWith(textScaler: textScaler),
-                child: Scaffold(body: child),
-              );
-            },
-          ),
-        ),
-      );
+  Widget app(
+    Widget child, {
+    TextScaler? textScaler,
+    bool dark = false,
+  }) => ScreenUtilInit(
+    designSize: const Size(392.73, 800.73),
+    splitScreenMode: true,
+    builder: (context, _) => MaterialApp(
+      // Exactly how `lib/app.dart` builds it: both themes present, the mode
+      // chosen explicitly, so a dark pump cannot fall back to Material's own
+      // default dark theme (which carries no Khatwa tokens).
+      theme: AppTheme.light,
+      darkTheme: AppTheme.dark,
+      themeMode: dark ? ThemeMode.dark : ThemeMode.light,
+      locale: const Locale('ar'),
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      home: Builder(
+        builder: (context) {
+          final data = MediaQuery.of(context);
+          return MediaQuery(
+            data: textScaler == null
+                ? data
+                : data.copyWith(textScaler: textScaler),
+            child: Scaffold(body: child),
+          );
+        },
+      ),
+    ),
+  );
 
   /// A viewport wide enough for the design's two columns and tall enough for
   /// all six cards, so nothing is lazily unbuilt when a test looks for it.
@@ -285,6 +293,13 @@ void main() {
       tester,
       AdhkarScreen(scrollController: ScrollController()),
       dark: true,
+    );
+    // First prove the pump really is the Evening theme — otherwise the two
+    // assertions below would be measuring the same palette twice.
+    expect(
+      Theme.of(tester.element(find.byType(AdhkarCategoryCard).first))
+          .brightness,
+      Brightness.dark,
     );
     expect(stripsFilledWith(KhatwaColors.stripDark), findsNWidgets(6));
     expect(stripsFilledWith(KhatwaColors.stripLight), findsNothing);
