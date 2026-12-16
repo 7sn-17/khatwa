@@ -223,7 +223,12 @@ List<int> mushafSurahsOnPage(int page) {
     final end = i + 1 < kMushafSurahs.length
         ? kMushafSurahs[i + 1].startPage
         : kMushafPageCount + 1;
-    if (target >= start && target < end) result.add(kMushafSurahs[i].number);
+    // A surah runs to the page before the next one starts — except when two
+    // surahs start on the same page (the mushaf's last page carries three), in
+    // which case that page belongs to both.
+    if (target >= start && (target < end || end == start)) {
+      result.add(kMushafSurahs[i].number);
+    }
   }
   return result;
 }

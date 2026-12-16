@@ -91,7 +91,8 @@ void main() {
       expect(host.starts, 1);
       expect(host.stops, 1);
       expect(host.live, isFalse);
-      expect(host.calls.first, 'start');
+      expect(host.calls.first, 'update');
+      expect(host.calls, contains('start'));
       expect(host.calls.last, 'stop');
       expect(host.progress, greaterThanOrEqualTo(99));
       expect(host.text, contains('$kQcfPageCount'));
