@@ -1,5 +1,5 @@
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:khatwa/core/constants/app_constants.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/features/mushaf/application/tafsir_providers.dart';
@@ -88,7 +88,7 @@ class AboutScreen extends ConsumerWidget {
     // The bundled tafsir books, read from their own registry so their
     // publishers and editions are stated once, where they are built.
     final tafsirSources =
-        ref.watch(tafsirManifestProvider).valueOrNull?.sources ??
+        ref.watch(tafsirManifestProvider).value?.sources ??
         const <TafsirSource>[];
     final card = isDark ? KhatwaColors.darkCard : KhatwaColors.lightCard;
     final line = isDark ? KhatwaColors.darkLine : KhatwaColors.lightLine;
@@ -338,8 +338,8 @@ class AboutScreen extends ConsumerWidget {
                         icon: Lu.feather,
                         title: source.nameFor(arabic: arabic),
                         detail: l10n.tafsirEdition(
-                          publisher: source.publisherFor(arabic: arabic),
-                          edition: source.editionFor(arabic: arabic),
+                          source.publisherFor(arabic: arabic),
+                          source.editionFor(arabic: arabic),
                         ),
                         isDark: isDark,
                       ),

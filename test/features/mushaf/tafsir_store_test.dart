@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,17 +19,34 @@ class _FakeBundle extends CachingAssetBundle {
   }
 }
 
-const String _manifest =
-    '{"version":1,"attribution":"QuranEnc.com","sources":['
-    '{"id":"moyassar","name":"التفسير الميسر","nameEn":"Al-Muyassar",'
-    '"publisher":"مجمع الملك فهد","publisherEn":"King Fahd Complex",'
-    '"edition":"إصدار ١.٠.٠","editionEn":"Version 1.0.0",'
-    '"ayahCount":6236,"default":true},'
-    '{"id":"mukhtasar","name":"المختصر في التفسير","nameEn":"Al-Mukhtasar",'
-    '"publisher":"مركز تفسير","publisherEn":"Tafsir Center",'
-    '"edition":"نسخة 2026-12-16","editionEn":"Snapshot 2026-12-16",'
-    '"ayahCount":6236}'
-    ']}';
+/// The registry, in the shape `tool/build_tafsir_pack.mjs` writes.
+final String _manifest = jsonEncode(<String, Object?>{
+  'version': 1,
+  'attribution': 'QuranEnc.com',
+  'sources': <Map<String, Object?>>[
+    <String, Object?>{
+      'id': 'moyassar',
+      'name': 'التفسير الميسر',
+      'nameEn': 'Al-Muyassar',
+      'publisher': 'مجمع الملك فهد',
+      'publisherEn': 'King Fahd Complex',
+      'edition': 'إصدار ١.٠.٠',
+      'editionEn': 'Version 1.0.0',
+      'ayahCount': 6236,
+      'default': true,
+    },
+    <String, Object?>{
+      'id': 'mukhtasar',
+      'name': 'المختصر في التفسير',
+      'nameEn': 'Al-Mukhtasar',
+      'publisher': 'مركز تفسير',
+      'publisherEn': 'Tafsir Center',
+      'edition': 'نسخة 2026-12-16',
+      'editionEn': 'Snapshot 2026-12-16',
+      'ayahCount': 6236,
+    },
+  ],
+});
 
 void main() {
   late TafsirStore store;
@@ -39,10 +55,13 @@ void main() {
     store = TafsirStore(
       bundle: _FakeBundle(<String, String>{
         'assets/tafsir/manifest.json': _manifest,
-        'assets/tafsir/moyassar/002.json':
-            '{"ayah":{"1":"﴿الٓمٓ﴾ حروف","255":"آية الكرسي"}}',
-        'assets/tafsir/mukhtasar/002.json':
-            '{"ayah":{"1":"باسم الله أبدأ"},"notes":{"1":"حاشية الناشر"}}',
+        'assets/tafsir/moyassar/002.json': jsonEncode(<String, Object?>{
+          'ayah': <String, Object?>{'1': '﴿الٓمٓ﴾ حروف', '255': 'آية الكرسي'},
+        }),
+        'assets/tafsir/mukhtasar/002.json': jsonEncode(<String, Object?>{
+          'ayah': <String, Object?>{'1': 'باسم الله أبدأ'},
+          'notes': <String, Object?>{'1': 'حاشية الناشر'},
+        }),
       }),
     );
   });

@@ -141,7 +141,7 @@ class _TafsirSheetState extends ConsumerState<TafsirSheet> {
       _failed = false;
     });
     final store = ref.read(tafsirStoreProvider);
-    final data = ref.read(qcfRuntimeProvider).valueOrNull?.data;
+    final data = ref.read(qcfRuntimeProvider).value?.data;
     final entries = <TafsirAyah>[];
     try {
       for (final location in widget.locations) {
@@ -201,16 +201,17 @@ class _TafsirSheetState extends ConsumerState<TafsirSheet> {
     }
     final source = _manifest?.byId(_sourceId ?? '');
     if (source != null) {
-      buffer.writeln(_edition(l10n, source, arabic));
-      buffer.writeln(l10n.tafsirAttribution);
+      buffer
+        ..writeln(_edition(l10n, source, arabic))
+        ..writeln(l10n.tafsirAttribution);
     }
     return buffer.toString().trim();
   }
 
   String _edition(AppLocalizations l10n, TafsirSource source, bool arabic) =>
       l10n.tafsirEdition(
-        publisher: source.publisherFor(arabic: arabic),
-        edition: source.editionFor(arabic: arabic),
+        source.publisherFor(arabic: arabic),
+        source.editionFor(arabic: arabic),
       );
 
   Future<void> _copy(bool arabic) async {
@@ -243,7 +244,7 @@ class _TafsirSheetState extends ConsumerState<TafsirSheet> {
     final source = manifest?.byId(_sourceId ?? '');
     // Watching the runtime is what brings the ayah words in when the sheet is
     // opened before the reader's own runtime settled.
-    final runtime = ref.watch(qcfRuntimeProvider).valueOrNull;
+    final runtime = ref.watch(qcfRuntimeProvider).value;
     return SafeArea(
       child: ConstrainedBox(
         // Never the whole screen: the sheet slides over the page it explains,

@@ -98,7 +98,7 @@ void main() {
             reason: 'ayahs of $surah in ${source.id}',
           );
           for (final entry in ayahs.entries) {
-            final text = entry.value as String;
+            final text = entry.value! as String;
             expect(text.trim(), isNotEmpty, reason: '$surah:${entry.key}');
             expect(
               text.contains('<') || text.contains('>'),

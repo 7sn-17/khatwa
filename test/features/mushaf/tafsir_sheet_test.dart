@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:cupertino_ui/cupertino_ui.dart'
     show GlobalCupertinoLocalizations;
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -29,28 +29,45 @@ class _FakeBundle extends CachingAssetBundle {
   }
 }
 
-const String _manifest =
-    '{"version":1,"attribution":"QuranEnc.com","sources":['
-    '{"id":"moyassar","name":"التفسير الميسر","nameEn":"Al-Muyassar",'
-    '"publisher":"مجمع الملك فهد لطباعة المصحف الشريف",'
-    '"publisherEn":"King Fahd Complex",'
-    '"edition":"إصدار ١.٠.٠","editionEn":"Version 1.0.0",'
-    '"ayahCount":6236,"default":true},'
-    '{"id":"mukhtasar","name":"المختصر في تفسير القرآن الكريم",'
-    '"nameEn":"Al-Mukhtasar",'
-    '"publisher":"مركز تفسير للدراسات القرآنية",'
-    '"publisherEn":"Tafsir Center",'
-    '"edition":"نسخة 2026-12-16","editionEn":"Snapshot 2026-12-16",'
-    '"ayahCount":6236}'
-    ']}';
+final String _manifest = jsonEncode(<String, Object?>{
+  'version': 1,
+  'attribution': 'QuranEnc.com',
+  'sources': <Map<String, Object?>>[
+    <String, Object?>{
+      'id': 'moyassar',
+      'name': 'التفسير الميسر',
+      'nameEn': 'Al-Muyassar',
+      'publisher': 'مجمع الملك فهد لطباعة المصحف الشريف',
+      'publisherEn': 'King Fahd Complex',
+      'edition': 'إصدار ١.٠.٠',
+      'editionEn': 'Version 1.0.0',
+      'ayahCount': 6236,
+      'default': true,
+    },
+    <String, Object?>{
+      'id': 'mukhtasar',
+      'name': 'المختصر في تفسير القرآن الكريم',
+      'nameEn': 'Al-Mukhtasar',
+      'publisher': 'مركز تفسير للدراسات القرآنية',
+      'publisherEn': 'Tafsir Center',
+      'edition': 'نسخة 2026-12-16',
+      'editionEn': 'Snapshot 2026-12-16',
+      'ayahCount': 6236,
+    },
+  ],
+});
 
-const Map<String, String> _bundle = <String, String>{
+final Map<String, String> _bundle = <String, String>{
   'assets/tafsir/manifest.json': _manifest,
-  'assets/tafsir/moyassar/002.json':
-      '{"ayah":{"1":"تفسير الميسر للآية الأولى",'
-      '"2":"تفسير الميسر للآية الثانية"}}',
-  'assets/tafsir/mukhtasar/002.json':
-      '{"ayah":{"1":"تفسير المختصر للآية الأولى"}}',
+  'assets/tafsir/moyassar/002.json': jsonEncode(<String, Object?>{
+    'ayah': <String, Object?>{
+      '1': 'تفسير الميسر للآية الأولى',
+      '2': 'تفسير الميسر للآية الثانية',
+    },
+  }),
+  'assets/tafsir/mukhtasar/002.json': jsonEncode(<String, Object?>{
+    'ayah': <String, Object?>{'1': 'تفسير المختصر للآية الأولى'},
+  }),
 };
 
 void main() {
@@ -64,7 +81,7 @@ void main() {
   /// the bundled books are for.
   Widget sheet({TextScaler textScaler = TextScaler.noScaling}) {
     final container = ProviderContainer(
-      overrides: <Override>[
+      overrides: [
         tafsirStoreProvider.overrideWithValue(
           TafsirStore(bundle: _FakeBundle(_bundle)),
         ),
