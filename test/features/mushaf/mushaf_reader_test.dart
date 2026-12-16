@@ -1,19 +1,10 @@
-import 'dart:async';
-import 'dart:io';
-
 import 'package:cupertino_ui/cupertino_ui.dart'
     show GlobalCupertinoLocalizations;
 import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:khatwa/core/storage/shared_preferences_provider.dart';
-import 'package:khatwa/features/mushaf/application/mushaf_providers.dart';
-import 'package:khatwa/features/mushaf/application/mushaf_storage.dart';
-import 'package:khatwa/features/mushaf/data/mushaf_downloader.dart';
-import 'package:khatwa/features/mushaf/data/mushaf_page_store.dart';
 import 'package:khatwa/features/mushaf/data/reading_direction.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_reader_screen.dart';
 import 'package:khatwa/features/mushaf/presentation/qcf_page_view.dart';
@@ -22,48 +13,23 @@ import 'package:khatwa/logic/providers/auth_provider.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// A downloader that never fetches anything.
-///
-/// These tests are about the reader tree and its gestures. A real sweep would
-/// leave timers behind - the store's 30s request timeout and the sweep's
-/// back-off - and `flutter_test` rightly refuses to pass a test with a timer
-/// still pending, since neither of them dies with the widget tree.
-class _QuietDownloader extends MushafDownloader {
-  _QuietDownloader(super.store);
-
-  @override
-  void start() {}
-
-  @override
-  void hint(Iterable<int> pages, {required int priority}) {}
-
-  @override
-  void request(int page) {}
-}
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late Directory directory;
   late SharedPreferences preferences;
 
   setUp(() async {
-    directory = Directory.systemTemp.createTempSync('mushaf-reader-test');
     SharedPreferences.setMockInitialValues(<String, Object>{});
     preferences = await SharedPreferences.getInstance();
   });
 
-  tearDown(() {
-    if (directory.existsSync()) directory.deleteSync(recursive: true);
-  });
-
-  /// A client that never answers: the reader is on screen, nothing is cached,
-  /// and no download ever finishes — so the gestures are the only thing moving.
-  http.Client silentClient() =>
-      MockClient((_) => Completer<http.Response>().future);
-
-  /// The three device-local dependencies the reader reads, overridden the way
-  /// the other tests do it: one container, disposed with the test.
+  /// The device-local dependencies the reader reads, overridden the way the
+  /// other tests do it: one container, disposed with the test.
+  ///
+  /// The QCF runtime is deliberately **not** overridden: in a widget test its
+  /// storage lookup cannot resolve, so every page stays in the loading state —
+  /// which is exactly the state these gesture tests need, with no font loaded
+  /// and no sweep left running behind them.
   ProviderContainer container() {
     final container = ProviderContainer(
       overrides: [
@@ -71,13 +37,6 @@ void main() {
         // These tests are about the tree and its gestures: no account, so the
         // reading position stays in memory and nothing reaches the network.
         currentUserProvider.overrideWithValue(null),
-        mushafPagesDirectoryProvider.overrideWithValue(directory),
-        mushafHttpClientProvider.overrideWithValue(silentClient()),
-        mushafDownloaderProvider.overrideWith(
-          (_) => _QuietDownloader(
-            MushafPageStore(directory, client: silentClient()),
-          ),
-        ),
       ],
     );
     addTearDown(container.dispose);

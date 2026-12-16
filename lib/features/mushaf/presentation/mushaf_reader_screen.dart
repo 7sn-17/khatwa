@@ -10,7 +10,7 @@ import 'package:khatwa/core/time/damascus_time.dart';
 import 'package:khatwa/features/mushaf/application/mushaf_providers.dart';
 import 'package:khatwa/features/mushaf/application/qcf_providers.dart';
 import 'package:khatwa/features/mushaf/application/wird_reading.dart';
-import 'package:khatwa/features/mushaf/data/mushaf_downloader.dart';
+import 'package:khatwa/features/mushaf/data/qcf_downloader.dart';
 import 'package:khatwa/features/mushaf/data/mushaf_metadata.dart';
 import 'package:khatwa/features/mushaf/data/mushaf_run_store.dart';
 import 'package:khatwa/features/mushaf/data/reading_direction.dart';
@@ -242,43 +242,18 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
   /// then the rest of the wird, then its immediate neighbours. File and network
   /// work only — it never rebuilds anything.
   void _warm(int page) {
-    final downloader = ref.read(mushafDownloaderProvider)..request(page);
+    final downloader = ref.read(qcfRuntimeProvider).value?.downloader;
+    if (downloader == null) return;
+    downloader.request(page);
     if (widget.wirdPages.isNotEmpty) {
-      downloader.hint(
-        widget.wirdPages,
-        priority: MushafDownloader.priorityWird,
-      );
+      downloader.hint(widget.wirdPages, priority: QcfDownloader.priorityWird);
     }
     downloader.hint(<int>[
       page - 1,
       page + 1,
       page - 2,
       page + 2,
-    ], priority: MushafDownloader.priorityNeighbour);
-  }
-
-  /// Decodes the neighbours that are already on the phone, so a turn lands on a
-  /// ready image instead of decoding in front of the reader.
-  void _predecodeNeighbours() {
-    for (final page in <int>[_page - 1, _page + 1]) {
-      if (page < 1 || page > kMushafPageCount) continue;
-      final file = ref.read(mushafPageFileProvider(page));
-      if (file == null) continue;
-      unawaited(
-        precacheImage(
-          ResizeImage(FileImage(file), width: _decodeWidth),
-          context,
-        ),
-      );
-    }
-  }
-
-  /// The width one page is decoded at: the screen's, in physical pixels.
-  /// Decoding at more than that is memory spent on pixels nobody can see.
-  int get _decodeWidth {
-    final size = MediaQuery.sizeOf(context);
-    final ratio = MediaQuery.devicePixelRatioOf(context);
-    return (size.width * ratio).round().clamp(320, 4096);
+    ], priority: QcfDownloader.priorityNeighbour);
   }
 
   Future<void> _remember(int page) =>
@@ -315,9 +290,6 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
     _scheduleHide();
     // A turn always starts from the whole page.
     _transform.value = Matrix4.identity();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _predecodeNeighbours();
-    });
   }
 
   void _goTo(int page) {
