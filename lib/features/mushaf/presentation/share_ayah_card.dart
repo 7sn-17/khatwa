@@ -124,10 +124,8 @@ abstract final class MushafAyahCard {
         ),
         textDirection: TextDirection.rtl,
       )..layout(maxWidth: width - padding * 2);
-      referencePainter.paint(
-        canvas,
-        Offset((width - referencePainter.width) / 2, y),
-      );
+      final referenceOffset = Offset((width - referencePainter.width) / 2, y);
+      referencePainter.paint(canvas, referenceOffset);
 
       final baseline = height - padding - 48;
       if (icon != null) {
