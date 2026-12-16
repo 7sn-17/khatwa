@@ -2,6 +2,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:khatwa/core/constants/app_constants.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
+import 'package:khatwa/ui/widgets/design/lu_icons.dart';
 import 'package:khatwa/ui/widgets/hero_arc.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -299,6 +300,32 @@ class AboutScreen extends StatelessWidget {
                   ],
                 ),
               ),
+              _SectionLabel(label: l10n.aboutSourcesTitle),
+              Container(
+                decoration: BoxDecoration(
+                  color: card,
+                  border: Border.all(color: line),
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  children: <Widget>[
+                    _SourceRow(
+                      icon: Lu.bookOpen,
+                      title: l10n.aboutSourceScriptTitle,
+                      detail: l10n.aboutSourceScriptDetail,
+                      isDark: isDark,
+                    ),
+                    Divider(height: 1, color: line),
+                    _SourceRow(
+                      icon: Lu.list,
+                      title: l10n.aboutSourceLayoutTitle,
+                      detail: l10n.aboutSourceLayoutDetail,
+                      isDark: isDark,
+                    ),
+                  ],
+                ),
+              ),
             ],
           ),
         ),
@@ -442,6 +469,75 @@ class _SectionLabel extends StatelessWidget {
           color: isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted,
           fontFamily: AppTheme.fontFamily,
         ),
+      ),
+    );
+  }
+}
+
+/// One source-and-licence row (the mushaf's script, its layout). It reports,
+/// it never opens: attribution is a statement, not a link.
+class _SourceRow extends StatelessWidget {
+  const _SourceRow({
+    required this.icon,
+    required this.title,
+    required this.detail,
+    required this.isDark,
+  });
+
+  final IconData icon;
+  final String title;
+  final String detail;
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = isDark ? KhatwaColors.darkInk : KhatwaColors.lightInk;
+    final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
+    final tileBg = isDark ? KhatwaColors.darkSoft : KhatwaColors.lightSoft;
+    final tileFg = isDark ? KhatwaColors.emeraldDark : KhatwaColors.emerald;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 14),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: tileBg,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            alignment: Alignment.center,
+            child: Icon(icon, size: 19, color: tileFg),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
+                    color: ink,
+                    fontFamily: AppTheme.fontFamily,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  detail,
+                  style: TextStyle(
+                    fontSize: 12,
+                    height: 1.8,
+                    color: muted,
+                    fontFamily: AppTheme.fontFamily,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
