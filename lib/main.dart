@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:just_audio_background/just_audio_background.dart';
 import 'package:khatwa/core/bootstrap/app_bootstrap.dart';
 import 'package:khatwa/core/bootstrap/startup_crash_screen.dart';
 import 'package:khatwa/core/storage/shared_preferences_provider.dart';
@@ -21,6 +22,19 @@ void main() {
         // Arm OTA crash protection before the first frame. Best-effort: a
         // failure here never delays or blocks launch (see PatchBootstrap).
         await PatchBootstrap.initialize();
+
+        // The recitation's media notification and lock-screen controls. Also
+        // best-effort: a device where the service cannot start still plays the
+        // Quran in the app, it simply has no notification to show.
+        try {
+          await JustAudioBackground.init(
+            androidNotificationChannelId: 'com.hasan.khatwa.recitation',
+            androidNotificationChannelName: 'التلاوة',
+            androidNotificationOngoing: true,
+          );
+        } on Object catch (error) {
+          debugPrint('Recitation background unavailable: $error');
+        }
 
         FlutterError.onError = (details) {
           FlutterError.presentError(details);

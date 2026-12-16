@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:cupertino_ui/cupertino_ui.dart'
     show GlobalCupertinoLocalizations;
@@ -43,7 +42,7 @@ void main() {
     ).readAsBytesSync();
     for (final page in <int>[1, 2, 3]) {
       final loader = FontLoader(QcfFontLoader.familyOf(page))
-        ..addFont(Future<ByteData>.value(ByteData.sublistView(bytes)));
+        ..addFont(Future<ByteData>.syncValue(ByteData.sublistView(bytes)));
       await loader.load();
     }
   });
@@ -184,7 +183,7 @@ void main() {
     expect(find.text('٣'), findsOneWidget);
   });
 
-  testWidgets('the approved band is the artwork, in the mode\'s own version', (
+  testWidgets("the approved band is the artwork, in the mode's own version", (
     tester,
   ) async {
     await tester.pumpWidget(harness(pageOf(2)));

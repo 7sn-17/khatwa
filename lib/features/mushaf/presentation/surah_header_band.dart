@@ -55,19 +55,11 @@ class SurahHeaderBand extends StatelessWidget {
           aspectRatio: artworkAspect,
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final width = constraints.maxWidth;
               final bandHeight = constraints.maxHeight;
               return Stack(
                 fit: StackFit.expand,
                 children: <Widget>[
-                  Image.asset(
-                    assetFor(dark: dark),
-                    fit: BoxFit.fill,
-                    filterQuality: FilterQuality.medium,
-                    // The page is drawn at fit scale and only ever scales with
-                    // the reader's own zoom, which does not re-raster the page.
-                    gaplessPlayback: true,
-                  ),
+                  Image.asset(assetFor(dark: dark), fit: BoxFit.fill),
                   Align(
                     alignment: Alignment.center,
                     child: FractionallySizedBox(

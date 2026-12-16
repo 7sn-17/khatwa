@@ -8,6 +8,7 @@ import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/core/time/damascus_time.dart';
 import 'package:khatwa/features/mushaf/application/mushaf_providers.dart';
 import 'package:khatwa/features/mushaf/application/qcf_providers.dart';
+import 'package:khatwa/features/mushaf/application/recitation_controller.dart';
 import 'package:khatwa/features/mushaf/application/wird_reading.dart';
 import 'package:khatwa/features/mushaf/data/mushaf_metadata.dart';
 import 'package:khatwa/features/mushaf/data/mushaf_run_store.dart';
@@ -18,6 +19,7 @@ import 'package:khatwa/features/mushaf/presentation/mushaf_names.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_share_image.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_sheets.dart';
 import 'package:khatwa/features/mushaf/presentation/qcf_page_view.dart';
+import 'package:khatwa/features/mushaf/presentation/recitation_bar.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/mazayada_provider.dart';
 import 'package:khatwa/logic/providers/mushaf_reader_provider.dart';
@@ -235,6 +237,42 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
       ..dispose();
     _pages.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // The player names what it plays in the media notification, and the names
+    // are the app's own strings: hand it the same list the reader uses.
+    final names = mushafSurahNames(AppLocalizations.of(context));
+    ref
+        .read(recitationControllerProvider.notifier)
+        .useSurahNames(
+          (surah) =>
+              surah >= 1 && surah <= names.length ? names[surah - 1] : '',
+        );
+  }
+
+  /// Starts the recitation at [location], keeping the member's place after it.
+  void _startRecitation(String location) {
+    unawaited(
+      ref.read(recitationControllerProvider.notifier).start(location: location),
+    );
+  }
+
+  /// Follows the recitation across the page break.
+  ///
+  /// Only the **ayah** is watched, never the position: a page turns once every
+  /// few seconds, not five times a second.
+  Future<void> _followRecitation(String location) async {
+    final runtime = await ref.read(qcfRuntimeProvider.future);
+    final ayahs = await runtime.index.ensure();
+    if (!mounted) return;
+    for (final ayah in ayahs) {
+      if (ayah.location != location) continue;
+      if (ayah.page != _page) _goTo(ayah.page);
+      return;
+    }
   }
 
   /// Asks for everything this page needs, in priority order: the page itself,
@@ -770,9 +808,29 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
     final session = assignmentId == null
         ? null
         : ref.watch(mazayadaSessionControllerProvider(assignmentId));
-    final barHeight = session != null || _startingMazayada
-        ? _MazayadaBar.height + MediaQuery.paddingOf(context).bottom
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
+    final mazayadaHeight = session != null || _startingMazayada
+        ? _MazayadaBar.height + bottomInset
         : 0.0;
+    // The recitation is a state, not a menu: while it is open its bar keeps a
+    // strip of its own, so the page above is never covered and the chrome can
+    // still hide around it.
+    final reciting = ref.watch(
+      recitationControllerProvider.select((state) => state.active),
+    );
+    final recitationHeight = reciting
+        ? RecitationBar.height + bottomInset
+        : 0.0;
+    final barHeight = mazayadaHeight + recitationHeight;
+    // The recitation crosses the page break by itself; the reader follows it.
+    ref.listen(recitationControllerProvider.select((state) => state.location), (
+      previous,
+      next,
+    ) {
+      if (next != null && next != previous) {
+        unawaited(_followRecitation(next));
+      }
+    });
     // A session that ended without a connection lands as soon as there is one.
     if (assignmentId != null) ref.watch(pendingMazayadaProvider);
     // The completion card is raised after the frame it was decided in, never
@@ -830,6 +888,13 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
                     onSingleTap: _toggleChrome,
                     onToggleZoom: _toggleZoom,
                     onSelect: _onSelect,
+                    onListen: (locations) {
+                      if (locations.isNotEmpty)
+                        _startRecitation(locations.first);
+                    },
+                    cursor: ref
+                        .read(recitationControllerProvider.notifier)
+                        .cursor,
                     seed: _seed,
                     captureKey: index + 1 == _page ? _pageKey : null,
                     onGestureStart: _onGestureStart,
@@ -880,7 +945,14 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
                 ),
               ),
             ],
-            if (barHeight > 0)
+            if (recitationHeight > 0)
+              Positioned(
+                bottom: mazayadaHeight,
+                left: 0,
+                right: 0,
+                child: const RecitationBar(),
+              ),
+            if (mazayadaHeight > 0)
               Positioned(
                 bottom: 0,
                 left: 0,
@@ -909,9 +981,11 @@ class _MushafPageText extends ConsumerWidget {
     required this.onSingleTap,
     required this.onToggleZoom,
     required this.onSelect,
+    required this.onListen,
     required this.onGestureStart,
     required this.onGestureUpdate,
     required this.onGestureEnd,
+    this.cursor,
     this.seed,
     this.captureKey,
   });
@@ -922,6 +996,8 @@ class _MushafPageText extends ConsumerWidget {
   final VoidCallback onSingleTap;
   final VoidCallback onToggleZoom;
   final VoidCallback onSelect;
+  final ValueChanged<List<String>> onListen;
+  final ValueListenable<RecitationCursor?>? cursor;
   final GestureScaleStartCallback onGestureStart;
   final GestureScaleUpdateCallback onGestureUpdate;
   final GestureScaleEndCallback onGestureEnd;
@@ -948,6 +1024,8 @@ class _MushafPageText extends ConsumerWidget {
           onSingleTap: onSingleTap,
           onToggleZoom: onToggleZoom,
           onSelect: onSelect,
+          onListen: onListen,
+          cursor: cursor,
           seed: seed,
           captureKey: captureKey,
         ),

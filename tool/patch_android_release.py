@@ -222,6 +222,11 @@ MANIFEST_PERMISSIONS = (
     # `dataSync` service without it is refused at startForeground.
     "android.permission.FOREGROUND_SERVICE",
     "android.permission.FOREGROUND_SERVICE_DATA_SYNC",
+    # The recitation player is a foreground service too, of the media type:
+    # `just_audio_background` keeps the voice alive with the screen off and puts
+    # a media notification in the shade. Same rule — the typed grant is required
+    # by Android 14+ beside the base one.
+    "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
 )
 
 # <meta-data> entries merged into the release <application>. Each tuple is
@@ -259,6 +264,16 @@ NOTIFICATIONS_RECEIVER_PACKAGE = "com.dexterous.flutterlocalnotifications"
 
 MANIFEST_RECEIVERS = (
     (
+        "MediaButtonReceiver",
+        '    <receiver\n'
+        '        android:name="com.ryanheise.audioservice.MediaButtonReceiver"\n'
+        '        android:exported="true">\n'
+        "        <intent-filter>\n"
+        '            <action android:name="android.intent.action.MEDIA_BUTTON" />\n'
+        "        </intent-filter>\n"
+        "    </receiver>\n",
+    ),
+    (
         "ScheduledNotificationReceiver",
         '    <receiver android:exported="false" '
         f'android:name="{NOTIFICATIONS_RECEIVER_PACKAGE}'
@@ -293,6 +308,23 @@ MANIFEST_SERVICES = (
         '    <service android:name=".QcfDownloadService"\n'
         '        android:exported="false"\n'
         '        android:foregroundServiceType="dataSync" />\n',
+    ),
+    # The recitation player's background service, copied from
+    # just_audio_background's README: media playback type, exported (the system
+    # media browser binds to it), and the media-browser intent filter. The
+    # marker is the filter's action, which nothing else in the manifest carries
+    # — the activity's own name (`…AudioServiceActivity`) is a different string.
+    (
+        "android.media.browse.MediaBrowserService",
+        '    <service\n'
+        '        android:name="com.ryanheise.audioservice.AudioService"\n'
+        '        android:foregroundServiceType="mediaPlayback"\n'
+        '        android:exported="true">\n'
+        "        <intent-filter>\n"
+        '            <action android:name='
+        '"android.media.browse.MediaBrowserService" />\n'
+        "        </intent-filter>\n"
+        "    </service>\n",
     ),
 )
 
@@ -423,6 +455,12 @@ def patch_manifest() -> None:
 
 DISPLAY_FIX_MARKER = "display_fix.marker"
 
+# MainActivity extends audio_service's activity so the recitation player's
+# background service can bind to it (just_audio_background's documented setup;
+# it is a FlutterActivity subclass, so the engine hooks below are unchanged).
+# Also the marker that says a MainActivity carries the recitation wiring.
+AUDIO_ACTIVITY_BASE = "AudioServiceActivity"
+
 # The channel between Dart and the sweep's foreground service. It is also how
 # this script recognises the generation of MainActivity it writes, so adding it
 # does not rewrite a file that already carries it.
@@ -431,11 +469,11 @@ DOWNLOAD_CHANNEL = "khatwa/download_service"
 MAIN_ACTIVITY_TEMPLATE = '''%PACKAGE%
 
 import android.os.Bundle
-import io.flutter.embedding.android.FlutterActivity
+import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
-class MainActivity : FlutterActivity() {
+class MainActivity : AudioServiceActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         // «إصلاح التشوهات البصرية»: when the member turned the fix on, the
         // marker exists and the engine must start without Impeller. This runs
@@ -615,7 +653,11 @@ def patch_main_activity() -> None:
     """
     activity = _main_activity_file()
     original = activity.read_text(encoding="utf-8")
-    if DISPLAY_FIX_MARKER in original and DOWNLOAD_CHANNEL in original:
+    if (
+        DISPLAY_FIX_MARKER in original
+        and DOWNLOAD_CHANNEL in original
+        and AUDIO_ACTIVITY_BASE in original
+    ):
         print("MainActivity already carries the display-fix flag")
         return
     activity.write_text(

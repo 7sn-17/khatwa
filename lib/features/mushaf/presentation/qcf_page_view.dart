@@ -68,7 +68,9 @@ class QcfPageView extends ConsumerStatefulWidget {
     required this.onSingleTap,
     required this.onToggleZoom,
     required this.onSelect,
+    required this.onListen,
     this.seed,
+    this.cursor,
     this.captureKey,
     super.key,
   });
@@ -94,6 +96,16 @@ class QcfPageView extends ConsumerStatefulWidget {
   /// selection raises is never tucked under the top bar.
   final VoidCallback onSelect;
 
+  /// The member asked to hear [locations], starting at the first.
+  final ValueChanged<List<String>> onListen;
+
+  /// What is being recited right now, if anything.
+  ///
+  /// A listenable rather than a value: the cursor moves with every word, and a
+  /// page that rebuilt for each one would rebuild eighty text runs five times a
+  /// second. Only the wash listens to it.
+  final ValueListenable<RecitationCursor?>? cursor;
+
   /// An ayah to select as soon as this page is ready, e.g. a search hit.
   ///
   /// Only the page that actually prints it acts on it, so a caller can hand the
@@ -115,22 +127,67 @@ class _QcfPageViewState extends ConsumerState<QcfPageView> {
   Timer? _slowTimer;
   bool _slow = false;
 
+  /// The recitation's word offset: how many words of the ayah being recited are
+  /// printed on an earlier page. Zero for the vast majority; non-zero for the
+  /// few ayahs the mushaf splits across two pages, where the page's first word
+  /// is not the ayah's first word.
+  int _wordOffset = 0;
+  String? _offsetFor;
+
   @override
   void initState() {
     super.initState();
     _begin();
+    widget.cursor?.addListener(_onCursor);
+    _onCursor();
   }
 
   @override
   void didUpdateWidget(covariant QcfPageView old) {
     super.didUpdateWidget(old);
-    if (old.page != widget.page) _begin();
+    if (old.page != widget.page) {
+      _begin();
+      _offsetFor = null;
+      _wordOffset = 0;
+      _onCursor();
+    }
+    if (old.cursor != widget.cursor) {
+      old.cursor?.removeListener(_onCursor);
+      widget.cursor?.addListener(_onCursor);
+      _offsetFor = null;
+      _onCursor();
+    }
   }
 
   @override
   void dispose() {
+    widget.cursor?.removeListener(_onCursor);
     _slowTimer?.cancel();
     super.dispose();
+  }
+
+  /// The recitation moved to another ayah: work out where its words sit on this
+  /// page, so a split ayah's highlight still lands on the spoken word.
+  void _onCursor() {
+    final location = widget.cursor?.value?.location;
+    if (location == null || location == _offsetFor) return;
+    _offsetFor = location;
+    unawaited(_resolveWordOffset(location));
+  }
+
+  Future<void> _resolveWordOffset(String location) async {
+    final runtime = ref.read(qcfRuntimeProvider).value;
+    if (runtime == null) return;
+    final words = await runtime.data.ayahWords(location, nearPage: widget.page);
+    if (!mounted || _offsetFor != location) return;
+    var offset = 0;
+    for (var i = 0; i < words.length; i++) {
+      if (words[i].page == widget.page) {
+        offset = i;
+        break;
+      }
+    }
+    if (offset != _wordOffset) setState(() => _wordOffset = offset);
   }
 
   void _begin() {
@@ -185,6 +242,9 @@ class _QcfPageViewState extends ConsumerState<QcfPageView> {
           onSingleTap: widget.onSingleTap,
           onToggleZoom: widget.onToggleZoom,
           onSelect: widget.onSelect,
+          onListen: widget.onListen,
+          cursor: widget.cursor,
+          wordOffset: _wordOffset,
           seed: widget.seed,
           captureKey: widget.captureKey,
           bookmarkedAyahs: bookmarked,
@@ -272,10 +332,14 @@ class QcfPageBody extends StatefulWidget {
     required this.onSingleTap,
     required this.onToggleZoom,
     required this.onSelect,
+    required this.onListen,
     required this.bookmarkedAyahs,
     required this.onToggleBookmark,
+    this.cursor,
+    this.wordOffset = 0,
     this.seed,
     this.captureKey,
+    super.key,
   });
 
   /// The page's lines, from the bundled pack.
@@ -292,6 +356,15 @@ class QcfPageBody extends StatefulWidget {
 
   /// An ayah has just been selected by a tap.
   final VoidCallback onSelect;
+
+  /// The member asked to hear [locations], starting at the first.
+  final ValueChanged<List<String>> onListen;
+
+  /// What is being recited right now, if anything.
+  final ValueListenable<RecitationCursor?>? cursor;
+
+  /// How many of the recited ayah's words precede this page.
+  final int wordOffset;
 
   /// An ayah to select as soon as the page is measured.
   final QcfSeed? seed;
@@ -330,6 +403,10 @@ class _QcfPageBodyState extends State<QcfPageBody> {
 
   /// The index of the first word of each printed line.
   List<int> _lineFirst = <int>[];
+
+  /// Each drawn word's index inside its own ayah, parallel to [_keys]; -1 for
+  /// the verse-end medallion, which is not a word the voice recites.
+  List<int> _wordIndexOf = <int>[];
 
   /// The distinct ayahs drawn on the page, in reading order.
   List<String> _ayahs = <String>[];
@@ -384,8 +461,11 @@ class _QcfPageBodyState extends State<QcfPageBody> {
     final ayahOf = <String>[];
     final lineOf = <int>[];
     final lineFirst = <int>[];
+    final wordIndexOf = <int>[];
     final ayahs = <String>[];
     var line = 0;
+    var currentAyah = '';
+    var nextWord = 0;
     for (final printed in widget.page.lines) {
       lineFirst.add(keys.length);
       if (printed.isText) {
@@ -393,6 +473,13 @@ class _QcfPageBodyState extends State<QcfPageBody> {
           keys.add(GlobalKey());
           ayahOf.add(word.location);
           lineOf.add(line);
+          if (word.location != currentAyah) {
+            currentAyah = word.location;
+            nextWord = 0;
+          }
+          // A verse-end medallion is never spoken, so it must not shift the
+          // index the recitation's word timings count with.
+          wordIndexOf.add(word.isVerseEnd ? -1 : nextWord++);
           if (!ayahs.contains(word.location)) ayahs.add(word.location);
         }
         line++;
@@ -402,6 +489,7 @@ class _QcfPageBodyState extends State<QcfPageBody> {
     _ayahOf = ayahOf;
     _lineOf = lineOf;
     _lineFirst = lineFirst;
+    _wordIndexOf = wordIndexOf;
     _ayahs = ayahs;
   }
 
@@ -742,6 +830,12 @@ class _QcfPageBodyState extends State<QcfPageBody> {
                   ),
                   ..._bookmarkRibbons(palette),
                   ..._selectionOverlay(palette),
+                  if (widget.cursor != null)
+                    ValueListenableBuilder<RecitationCursor?>(
+                      valueListenable: widget.cursor!,
+                      builder: (context, cursor, _) =>
+                          _recitationLayer(cursor, palette),
+                    ),
                 ],
               ),
             ),
@@ -879,6 +973,51 @@ class _QcfPageBodyState extends State<QcfPageBody> {
     return ribbons;
   }
 
+  /// The wash under the word (or ayah) being recited.
+  ///
+  /// Nothing else is drawn: the sound is the message, and the mark is only
+  /// there to let the eye follow it. A reciter the source carries no word
+  /// timings for washes the whole ayah instead, which is the same widget with
+  /// `word == null` — never a guessed word.
+  Widget _recitationLayer(RecitationCursor? cursor, SelectionPalette palette) {
+    if (cursor == null || _rects.isEmpty) return const SizedBox.shrink();
+    final marks = <Widget>[];
+    for (var i = 0; i < _keys.length; i++) {
+      if (_ayahOf[i] != cursor.location) continue;
+      final word = cursor.word;
+      if (word != null) {
+        final index = _wordIndexOf[i];
+        // The medallion has no spoken index, and a split ayah's words are
+        // counted from the ayah's first word, not the page's.
+        if (index < 0 || index + widget.wordOffset != word) continue;
+      }
+      final rect = _rects[i];
+      if (rect.isEmpty) continue;
+      marks.add(
+        Positioned(
+          left: rect.left - 2,
+          top: rect.top - 1.5,
+          width: rect.width + 4,
+          height: rect.height + 3,
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: palette.recitation,
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+    if (marks.isEmpty) return const SizedBox.shrink();
+    return Positioned.fill(
+      child: IgnorePointer(
+        child: Stack(clipBehavior: Clip.none, children: marks),
+      ),
+    );
+  }
+
   /// The wash under the selected words, the two handles and the bar.
   List<Widget> _selectionOverlay(SelectionPalette palette) {
     final selection = _selection;
@@ -982,6 +1121,17 @@ class _QcfPageBodyState extends State<QcfPageBody> {
             reference: reference,
             actions: <AyahSelectionAction>[
               AyahSelectionAction(
+                icon: Lu.volume2,
+                label: l10n.listen,
+                onTap: () {
+                  // The mark has done its job: the recitation's own highlight
+                  // takes over from here, and the member watches the page.
+                  final locations = selection.locations;
+                  _clearSelection();
+                  widget.onListen(locations);
+                },
+              ),
+              AyahSelectionAction(
                 icon: Lu.bookOpen,
                 label: l10n.tafsirAction,
                 onTap: () => unawaited(
@@ -1057,17 +1207,17 @@ class _PageFrame {
   }) {
     final w = constraints.maxWidth;
     final h = constraints.maxHeight;
-    final outerHorizontal = math.max(6.0, math.min(18.0, w * 0.035));
-    final outerVertical = math.max(4.0, math.min(14.0, h * 0.012));
-    final innerHorizontal = math.max(4.0, math.min(14.0, w * 0.018));
-    final innerVertical = math.max(3.0, math.min(10.0, h * 0.008));
+    final outerHorizontal = math.max(6, math.min(18, w * 0.035));
+    final outerVertical = math.max(4, math.min(14, h * 0.012));
+    final innerHorizontal = math.max(4, math.min(14, w * 0.018));
+    final innerVertical = math.max(3, math.min(10, h * 0.008));
     final contentW = w - 2 * outerHorizontal - 2 * innerHorizontal;
     final contentH = h - 2 * outerVertical - 2 * innerVertical;
-    final byWidth = math.max(1.0, contentW) / 17;
-    final strip = math.max(16.0, math.min(38.0, byWidth * 1.5));
-    final textH = math.max(1.0, contentH - 2 * strip);
+    final byWidth = math.max(1, contentW) / 17;
+    final strip = math.max(16, math.min(38, byWidth * 1.5));
+    final textH = math.max(1, contentH - 2 * strip);
     final byHeight = textH / (lineCount * 1.85);
-    final size = math.max(1.0, math.min(byWidth, byHeight));
+    final size = math.max(1, math.min(byWidth, byHeight));
     final gold = dark ? const Color(0xFFC08A2E) : const Color(0xFF8A6A2F);
     return _PageFrame(
       outerHorizontal: outerHorizontal,

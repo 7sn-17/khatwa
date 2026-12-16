@@ -108,6 +108,13 @@ class SelectionPalette {
   /// The wash painted under selected words.
   Color get wash => dark ? const Color(0x338FD3B4) : const Color(0x2E14603F);
 
+  /// The wash under the word (or ayah) being recited.
+  ///
+  /// Warm on purpose: the recitation's mark and the member's selection can be
+  /// on the page at the same time, and two emerald washes would be one wash.
+  Color get recitation =>
+      dark ? const Color(0x33E8C46A) : const Color(0x33C08A2E);
+
   /// The rim around a handle, so it reads on any ground.
   Color get handleRim =>
       dark ? const Color(0xFF0B1513) : const Color(0xFFFFFDF6);
@@ -209,7 +216,7 @@ class _BarAction extends StatelessWidget {
       onTap: action.busy ? null : action.onTap,
       borderRadius: BorderRadius.circular(12),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
