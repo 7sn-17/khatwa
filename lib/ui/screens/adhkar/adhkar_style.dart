@@ -1,4 +1,5 @@
 import 'package:khatwa/core/theme/design_tokens.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The geometry and the photo-overlay palette the Adhkar screen shares across
 /// its own widgets.
