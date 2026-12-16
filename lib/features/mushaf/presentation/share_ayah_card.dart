@@ -88,13 +88,56 @@ abstract final class MushafAyahCard {
     );
     final ayah = _ayahPainter(glyphs, style);
     final height = _heightFor(ayah.height);
+    final baseline = height - padding - 48;
+    const markX = width - padding;
+
+    final referencePainter = TextPainter(
+      text: TextSpan(
+        text: reference,
+        style: const TextStyle(
+          fontFamily: 'IBM Plex Sans Arabic',
+          fontSize: referenceSize,
+          color: accent,
+        ),
+      ),
+      textDirection: TextDirection.rtl,
+    )..layout(maxWidth: width - padding * 2);
+    final referenceY = padding + ayah.height + 48;
+
+    final markPainter = TextPainter(
+      text: TextSpan(
+        text: appName,
+        style: const TextStyle(
+          fontFamily: 'IBM Plex Sans Arabic',
+          fontSize: markSize,
+          fontWeight: FontWeight.w800,
+          color: ink,
+        ),
+      ),
+      textDirection: TextDirection.rtl,
+    )..layout(maxWidth: width - padding * 2);
+    final sloganPainter = TextPainter(
+      text: TextSpan(
+        text: slogan,
+        style: const TextStyle(
+          fontFamily: 'IBM Plex Sans Arabic',
+          fontSize: 28,
+          color: muted,
+        ),
+      ),
+      textDirection: TextDirection.rtl,
+    )..layout(maxWidth: width - padding * 2);
+
     ui.Image? icon;
     try {
-      icon = await _appIcon();
+      final mark = await _appIcon();
+      icon = mark;
+      const markSizePx = 72.0;
       final recorder = ui.PictureRecorder();
-      final canvas = ui.Canvas(recorder);
-
-      canvas
+      // Every draw the canvas itself makes is one cascade, and the text is
+      // painted onto it afterwards: a painter cannot join a cascade, and a
+      // cascade, and a card is one flat composition.
+      final canvas = ui.Canvas(recorder)
         ..drawRect(Rect.fromLTWH(0, 0, width, height), Paint()..color = paper)
         ..drawRect(
           Rect.fromLTWH(
@@ -107,60 +150,18 @@ abstract final class MushafAyahCard {
             ..color = accent.withValues(alpha: 0.22)
             ..style = PaintingStyle.stroke
             ..strokeWidth = 2,
-        );
-
-      var y = padding;
-      ayah.paint(canvas, Offset(padding, y));
-      y += ayah.height + 48;
-
-      final referencePainter = TextPainter(
-        text: TextSpan(
-          text: reference,
-          style: const TextStyle(
-            fontFamily: 'IBM Plex Sans Arabic',
-            fontSize: referenceSize,
-            color: accent,
-          ),
-        ),
-        textDirection: TextDirection.rtl,
-      )..layout(maxWidth: width - padding * 2);
-      final referenceOffset = Offset((width - referencePainter.width) / 2, y);
-      referencePainter.paint(canvas, referenceOffset);
-
-      final baseline = height - padding - 48;
-      if (icon != null) {
-        const size = 72.0;
-        canvas.drawImageRect(
-          icon,
-          Rect.fromLTWH(0, 0, icon.width.toDouble(), icon.height.toDouble()),
-          Rect.fromLTWH(padding, baseline, size, size),
+        )
+        ..drawImageRect(
+          mark,
+          Rect.fromLTWH(0, 0, mark.width.toDouble(), mark.height.toDouble()),
+          Rect.fromLTWH(padding, baseline, markSizePx, markSizePx),
           Paint(),
         );
-      }
-      final markPainter = TextPainter(
-        text: TextSpan(
-          text: appName,
-          style: const TextStyle(
-            fontFamily: 'IBM Plex Sans Arabic',
-            fontSize: markSize,
-            fontWeight: FontWeight.w800,
-            color: ink,
-          ),
-        ),
-        textDirection: TextDirection.rtl,
-      )..layout(maxWidth: width - padding * 2);
-      final sloganPainter = TextPainter(
-        text: TextSpan(
-          text: slogan,
-          style: const TextStyle(
-            fontFamily: 'IBM Plex Sans Arabic',
-            fontSize: 28,
-            color: muted,
-          ),
-        ),
-        textDirection: TextDirection.rtl,
-      )..layout(maxWidth: width - padding * 2);
-      const markX = width - padding;
+      ayah.paint(canvas, Offset(padding, padding));
+      referencePainter.paint(
+        canvas,
+        Offset((width - referencePainter.width) / 2, referenceY),
+      );
       markPainter.paint(canvas, Offset(markX - markPainter.width, baseline));
       sloganPainter.paint(
         canvas,
@@ -190,7 +191,12 @@ abstract final class MushafAyahCard {
     }
   }
 
-  static Future<ui.Image?> _appIcon() async {
+  /// The app's mark, or a one-pixel blank when the asset cannot be read.
+  ///
+  /// Never null, on purpose: the card's canvas draws the mark inside its single
+  /// cascade, so there is nothing conditional to branch on — a card without the
+  /// asset simply has no visible mark.
+  static Future<ui.Image> _appIcon() async {
     try {
       final data = await rootBundle.load('assets/icon/app_icon.png');
       final codec = await ui.instantiateImageCodec(
@@ -199,7 +205,8 @@ abstract final class MushafAyahCard {
       final frame = await codec.getNextFrame();
       return frame.image;
     } on Object {
-      return null;
+      final recorder = ui.PictureRecorder();
+      return recorder.endRecording().toImageSync(1, 1);
     }
   }
 
