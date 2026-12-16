@@ -5,8 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:khatwa/features/mushaf/application/recitation_downloads.dart';
 import 'package:khatwa/features/mushaf/data/recitation_audio_store.dart';
-import 'package:khatwa/features/mushaf/data/recitation_store.dart';
 import 'package:khatwa/features/mushaf/data/recitation_reciters.dart';
+import 'package:khatwa/features/mushaf/data/recitation_store.dart';
 import 'package:khatwa/features/mushaf/data/recitation_timings.dart';
 
 /// A client that answers the catalog with JSON and every audio file with bytes.
