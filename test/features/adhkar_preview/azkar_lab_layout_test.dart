@@ -71,6 +71,12 @@ void main() {
     // The title is inside the banner, with the supporting line under it.
     expect(find.text(l10n.adhkar), findsOneWidget);
     expect(find.text(l10n.adhkarHeroTagline), findsOneWidget);
+    // The title is the dominant element of the banner.
+    expect(
+      tester.widget<Text>(find.text(l10n.adhkar)).style?.fontSize,
+      greaterThan(40),
+      reason: 'it must read as the page title, not a label',
+    );
   });
 
   testWidgets(
@@ -78,25 +84,25 @@ void main() {
     (tester) async {
       await pumpLab(tester);
       final heroBox = tester.getRect(find.byType(LabHero));
-      final circle = find.byKey(LabStyle.dhikrCircleKey);
+      final pill = find.byKey(LabStyle.dhikrPillKey);
       expect(
-        circle,
+        pill,
         findsWidgets,
         reason: 'the daily remembrance is drawn, once',
       );
-      final circleBox = tester.getRect(circle);
+      final pillBox = tester.getRect(pill);
       expect(
-        circleBox.center.dy,
+        pillBox.center.dy,
         greaterThan(heroBox.center.dy),
-        reason: 'near the bottom, not in the middle',
+        reason: 'at the bottom of the banner',
       );
       expect(
-        circleBox.center.dx,
-        lessThan(heroBox.center.dx),
-        reason: 'on the free side, clear of the title',
+        pillBox.center.dx,
+        greaterThan(heroBox.center.dx),
+        reason: 'bottom-right of the banner, as asked',
       );
 
-      await tester.tap(circle);
+      await tester.tap(pill);
       await tester.pumpAndSettle();
       // The detail view carries the whole remembrance, not the excerpt.
       final dhikr = dailyDhikr(labDhikr(l10n), DateTime.now());
@@ -191,6 +197,20 @@ void main() {
     // The real count, and the arrow pointing right — never the RTL caret.
     expect(find.textContaining('15 ذكرًا'), findsOneWidget);
     expect(find.textContaining('20 دعاءً'), findsOneWidget);
+    // The bar is reversed now: the gold button sits on the left, the count
+    // and its list mark on the right.
+    final firstCard = find.byType(LabCategoryCard).first;
+    final arrow = tester.getRect(
+      find.descendant(of: firstCard, matching: find.byIcon(Lu.chevronRight)),
+    );
+    final countText = tester.getRect(
+      find.descendant(of: firstCard, matching: find.textContaining('15 ذكرًا')),
+    );
+    expect(
+      arrow.center.dx,
+      lessThan(countText.center.dx),
+      reason: 'gold button on the left, the count on the right',
+    );
     expect(find.byIcon(Lu.chevronRight), findsNWidgets(6));
   });
 

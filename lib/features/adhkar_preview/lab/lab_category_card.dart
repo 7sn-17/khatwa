@@ -161,8 +161,10 @@ class _IconDisc extends StatelessWidget {
   }
 }
 
-/// The floating capsule: list mark and count on the left, the gold button on
-/// the right — a shape, never a footer panel.
+/// The floating capsule: the gold button on the **left**, the list mark and the
+/// count on the right — the arrangement the owner asked for on the Morning and
+/// Evening cards, applied to all six so the grid stays one system (owner,
+/// 2026-12-17). A shape, never a footer panel.
 class _ActionBar extends StatelessWidget {
   const _ActionBar({this.countLabel});
 
@@ -181,17 +183,22 @@ class _ActionBar extends StatelessWidget {
       ),
       padding: const EdgeInsets.symmetric(horizontal: 4),
       child: Row(
-        // RTL: the first child sits on the right, so the gold button leads and
-        // the list mark lands on the physical left, exactly as the owner asked.
+        // RTL: the first child sits on the right, so the list mark leads there,
+        // the count follows it, and the gold button lands on the left.
         children: <Widget>[
-          const _GoldButton(),
-          const SizedBox(width: 8),
+          Icon(
+            LabStyle.listIcon,
+            size: LabStyle.barIcon,
+            color: d.ink.withValues(alpha: 0.9),
+          ),
+          const SizedBox(width: 6),
           if (label != null)
-            Flexible(
+            Expanded(
               child: Text(
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.start,
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
@@ -201,13 +208,11 @@ class _ActionBar extends StatelessWidget {
                   ],
                 ),
               ),
-            ),
-          const SizedBox(width: 8),
-          Icon(
-            LabStyle.listIcon,
-            size: LabStyle.barIcon,
-            color: d.ink.withValues(alpha: 0.9),
-          ),
+            )
+          else
+            const Spacer(),
+          const SizedBox(width: 6),
+          const _GoldButton(),
         ],
       ),
     );

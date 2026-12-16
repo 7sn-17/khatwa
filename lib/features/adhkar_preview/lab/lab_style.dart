@@ -48,15 +48,20 @@ abstract final class LabStyle {
   /// The category icon disc, top-right of a card.
   static const double discSize = 30;
 
-  /// The daily remembrance circle in the hero.
-  static const double circleSize = 124;
+  /// The hero text block's inset from the start edge (the physical right in
+  /// RTL), and how much of the width it may use.
+  static const double heroTextInset = 18;
+  static const double heroTextWidthFactor = 0.72;
+
+  /// The daily remembrance capsule's inset from the hero's bottom edge.
+  static const double dhikrPillInset = 14;
 
   /// The icon that says "there is a list behind this", from the app's own
   /// Adhkar vocabulary.
   static const IconData listIcon = AdhkarIcons.count;
 
-  /// The daily circle's key, so a test can find it whatever text the day picks.
-  static const Key dhikrCircleKey = ValueKey<String>('labDailyDhikr');
+  /// The daily capsule's key, so a test can find it whatever the day picks.
+  static const Key dhikrPillKey = ValueKey<String>('labDailyDhikr');
 
   /// The action bar's arrow: a **right-pointing** chevron, never mirrored, as
   /// the owner required.

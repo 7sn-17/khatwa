@@ -68,11 +68,11 @@ re-implementing them.
 | File | What it is |
 | --- | --- |
 | `lab_style.dart` | the shared geometry, plus `LabScrims`: the side (physical right), top and bottom gradients, all in `KhatwaTokens.dark` |
-| `lab_hero.dart` | the wide, full-bleed banner: «الأذكار» large and dominant, the supporting line under it, and the **daily remembrance** in a floating circle near the bottom |
-| `lab_category_card.dart` | a wide landscape card: photo to the edges, icon at the upper **right**, words at the lower right, and the floating **capsule** bar (list mark + real count on the left, gold right-pointing button on the right) |
-| `lab_screen.dart` | the composition: hero, section row, two-column grid with 8 dp gaps, reminder strip |
+| `lab_hero.dart` | the wide, full-bleed banner: «الأذكار» large and dominant, right-aligned with its supporting line and a gold **mosque-ornament divider** under it, and the **daily remembrance** as a capsule at the banner's bottom-right |
+| `lab_category_card.dart` | a wide landscape card: photo to the edges, icon at the upper **right**, words at the lower right, and the floating **capsule** bar (gold right-pointing button on the **left**, list mark and real count on the right — the same on all six cards) |
+| `lab_screen.dart` | the composition: hero, section row, two-column grid with 8 dp gaps, reminder strip — on the theme's own ground (`KhatwaTokens.bg`, i.e. Khatwa's screen colour in that mode, never a new shade) |
 | `lab_content.dart` | the remembrances, the deterministic daily pick, the excerpt rule and the lab's category counts |
-| `dhikr_detail_sheet.dart` | the sheet behind the circle: the whole text, its source when one is known |
+| `dhikr_detail_sheet.dart` | the sheet behind the capsule: the whole text, its source when one is known |
 
 **Content rules, enforced in code.** Nothing is invented: no verse, no hadith,
 no citation, no explanation. A source is drawn **only** where this repository
@@ -87,7 +87,7 @@ one entry may carry a source, and it is the verse.
 The daily pick is deterministic by **Damascus day** (`DamascusTime.wall`), so a
 day shows one remembrance from morning to night, the next day moves on, and no
 entry repeats until the list has come round. A long text is excerpted on a word
-boundary with an ellipsis in the circle, and shown whole in the sheet.
+boundary with an ellipsis in the capsule, and shown whole in the sheet.
 
 The Duas card is the one with custom framing: it keeps the leftmost window of
 its photograph, so **both hands and the white sleeves** stay inside the card
@@ -139,10 +139,11 @@ the production id ever appears.
 The header is the only preview-only UI. It carries:
 
 1. **Four views** —
-   * «الشاشة»: **the refined Azkar Lab design** — a wide immersive banner, the
-     daily remembrance circle, and six wide category cards with floating
-     capsule bars (see below). It is built inside the lab, so the production
-     Adhkar screen and the app itself are untouched;
+   * «الشاشة»: **the refined Azkar Lab design** — a wide immersive banner with
+     its title, ornament divider and the daily-remembrance capsule, then six
+     wide category cards with floating capsule bars (see below). It is built
+     inside the lab, so the production Adhkar screen and the app itself are
+     untouched;
    * «نهار»: the hero artwork with the day photo forced;
    * «ليل»: the hero artwork with the night photo forced;
    * «الألوان»: the palette itself — the ground, surfaces, chips, hairlines,
@@ -238,43 +239,42 @@ in `pubspec.yaml`, and therefore needs no `release_notes/` entry.
 
 ## Manual verification list (owner, on the phone)
 
-1. Install `adhkar-preview.apk`; confirm it appears as **Adhkar Preview** and
-   that Khatwa itself is untouched and still launchable.
-2. Open it. It starts in the **dark** theme. Confirm the banner carries
-   «الأذكار» **inside it**, above the supporting phrase «نور في القلب ..
-   وطمأنينة في الحياة», with comfortable space between the two — and that no
-   second «الأذكار» is drawn above the banner.
-3. Confirm the banner still shows the verse ﴿ أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ
-   الْقُلُوبُ ﴾ with «(الرعد: 28)» under the gold ornament.
-4. Scroll through «مجموعات الأذكار»: six tiles in two columns, in the order
-   أذكار الصباح، أذكار المساء، أذكار النوم، أذكار الصلاة، أذكار متنوعة، الأدعية —
-   with **أذكار الصباح first, on the right**. Confirm no numbers on the tiles and
-   no «عرض الكل».
-5. On every tile, confirm the picture is untouched at the top and only its lower
-   band is darkened behind the words — no grey wash over the whole photograph.
-6. On the **الأدعية** tile, confirm the raised hands sit in the **left** half of
-   the card with space to their right, that both palms and fingers are whole and
-   naturally lit, and that the shading does not reach them.
-7. On **every** tile, confirm the bottom strip is green — the morning sage, not
-   brown — and that its gold arrow disc is unchanged. All six, not just one.
-8. Tap a tile: nothing happens. That is correct as shipped — no destination
-   exists yet.
-9. Turn the simulation switch on and tap a tile again: the card presses, ripples,
-   and the preview answers. Turn it off again.
-10. Switch the theme to **فاتح**, then **غامق**: the whole preview switches with
-    the app's own cross-fade. Light is the **Morning** identity (a soft
-    green-tinted ground, white cards, sage chips and hairlines); dark is the
-    **Evening** identity (a deep green ground and cards). The six strips follow
-    it — sage → deep green — gold stays gold in both, and nothing flashes.
-11. Open **الألوان** in each mode and compare the two: the ground, card, chip,
-    hairline, type, action green, gold and strip are one family per mode, and
-    the primary green is **different** in each. In both, «زر أساسي» is white on
-    that green — confirm it is readable.
-12. Switch to **نهار** and **ليل** and confirm both artworks are the ones you
-    approved, with the copy and ornament unchanged.
-13. Set **النظام** and confirm the preview follows the phone's own day/night
-    setting.
-14. With the system font scale at 1.3 and at 2.0, confirm nothing overflows or
-    clips, and that the grid and the reminder strip stay readable.
-15. Scroll the whole screen and confirm it moves vertically only — there is no
-    horizontal swipe of any kind.
+1. Install the APK; confirm it appears as **Adhkar Preview** and that Khatwa
+   itself is untouched and still launchable.
+2. Open it. It starts in the **dark** theme. The banner shows «الأذكار» large on
+   the **right**, the supporting line «نور في القلب .. وطمأنينة في الحياة» under
+   it, and a thin gold line with a **mosque diamond** centred under that. No
+   second «الأذكار» is drawn anywhere.
+3. Confirm the ground behind the screen is **Khatwa's own screen colour** in
+   that mode — it must match the app's other screens, not a separate green.
+4. The **daily remembrance capsule** sits at the banner's **bottom-right**: the
+   excerpt on its left, a small gold dot on its right, on a translucent
+   deep-green pill with a hairline. Tap it: the sheet opens with the whole text,
+   and its source where one is known. It shows another remembrance tomorrow.
+5. Scroll «مجموعات الأذكار»: six wide cards in two columns, **الصباح first on
+   the right**, small gaps and a thin outer margin — the grid reaches the screen
+   edges.
+6. Each card: the photo fills it, **no top/bottom borders, strips or footer
+   panel**, the gold category disc at the **upper right**, title and subtitle at
+   the lower right.
+7. Each card's capsule: the **gold circular button on the left** (arrow pointing
+   **right**, never mirrored), the list mark and the real count on the right —
+   «15 ذكرًا»، «12 ذكرًا»، «14 ذكرًا»، «18 ذكرًا»، «20 دعاءً».
+8. On **الأدعية**: both hands **and the white sleeves** inside the card on the
+   left, «الأدعية» / «دعاء لكل حال» on the right over the emptied side.
+9. With «محاكاة وجود وجهة» **off**, tapping a card does nothing (as shipped);
+   turn it **on** and the card presses, ripples and the preview answers.
+10. Switch **فاتح** then **غامق**: the preview cross-fades with the app's own
+    transition. Light is the Morning sage family, dark the Evening deep greens;
+    the capsule, the bars and the ground follow, gold stays identical, nothing
+    flashes.
+11. Open **الألوان** in each mode: one family per mode, a different primary
+    green in each, and «زر أساسي» readable in both.
+12. **نهار** and **ليل** show the two approved artworks; the copy and the
+    ornament are unchanged.
+13. **النظام** follows the phone's own day/night setting.
+14. At font scale 1.3 and 2.0 nothing overflows — the capsule's excerpt
+    ellipsises instead of clipping.
+15. RTL and safe areas: the first tile is the right-hand one; nothing hides
+    under the status bar or the gesture strip; the screen scrolls vertically
+    only.

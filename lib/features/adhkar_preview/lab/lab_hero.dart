@@ -1,13 +1,16 @@
 /// The Azkar Lab hero: a wide, full-bleed landscape banner with the page's
-/// title, its supporting line, and the **daily remembrance** floating in a
-/// circle near the bottom — tappable, and the way into the detail sheet
+/// title, its supporting line, a mosque-ornament divider, and the **daily
+/// remembrance** as a horizontal capsule at the bottom of the text side
 /// (owner, 2026-12-17).
 library;
+
+import 'dart:math' as math;
 
 import 'package:khatwa/features/adhkar_preview/lab/lab_content.dart';
 import 'package:khatwa/features/adhkar_preview/lab/lab_style.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/ui/screens/adhkar/adhkar_image_slots.dart';
+import 'package:khatwa/ui/widgets/design/adhkar_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The lab's hero banner.
@@ -20,7 +23,7 @@ class LabHero extends StatelessWidget {
     super.key,
   });
 
-  /// Today's remembrance, shown in the floating circle.
+  /// Today's remembrance, shown in the capsule.
   final LabDhikr dhikr;
 
   /// Opens the remembrance's detail sheet.
@@ -56,12 +59,13 @@ class LabHero extends StatelessWidget {
                 cacheWidth: (width * ratio).round(),
               ),
               const LabScrims(),
-              // Title and its supporting line, upper right, generous left inset
-              // so the circle below never collides with them.
+              // Title, supporting line and the ornament, hard against the
+              // start (the physical right in RTL) — a right-aligned block, not
+              // a centred one.
               PositionedDirectional(
-                start: LabStyle.circleSize * 0.94,
-                end: 20,
-                top: narrow ? 20 : 26,
+                top: narrow ? 16 : 22,
+                start: LabStyle.heroTextInset,
+                width: width * LabStyle.heroTextWidthFactor,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
@@ -73,14 +77,14 @@ class LabHero extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         textAlign: TextAlign.start,
                         style: TextStyle(
-                          fontSize: narrow ? 30 : 36,
+                          fontSize: narrow ? 38 : 46,
                           fontWeight: FontWeight.w700,
-                          height: 1.15,
+                          height: 1.12,
                           color: d.ink,
                         ),
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 10),
                     Text(
                       l10n.adhkarHeroTagline,
                       maxLines: 2,
@@ -93,19 +97,23 @@ class LabHero extends StatelessWidget {
                         color: d.ink.withValues(alpha: 0.92),
                       ),
                     ),
+                    const SizedBox(height: 12),
+                    const _OrnamentDivider(),
                   ],
                 ),
               ),
-              // The daily remembrance, near the bottom on the free side.
+              // The daily remembrance: a capsule at the bottom, on the same
+              // text side, clear of the title block above it.
               PositionedDirectional(
-                // `end` is the physical LEFT in RTL: the free side of the
-                // banner, clear of the title and its line.
-                end: 16,
-                bottom: 16,
-                child: _DhikrCircle(
-                  key: LabStyle.dhikrCircleKey,
-                  dhikr: dhikr,
-                  onTap: onOpenDhikr,
+                bottom: LabStyle.dhikrPillInset,
+                start: LabStyle.heroTextInset,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: width * 0.7),
+                  child: _DhikrPill(
+                    key: LabStyle.dhikrPillKey,
+                    dhikr: dhikr,
+                    onTap: onOpenDhikr,
+                  ),
                 ),
               ),
             ],
@@ -116,10 +124,58 @@ class LabHero extends StatelessWidget {
   }
 }
 
-/// The floated circular remembrance: a translucent deep-green disc, a delicate
-/// gold ring, the excerpt centred, and the source when one is known.
-class _DhikrCircle extends StatelessWidget {
-  const _DhikrCircle({required this.dhikr, required this.onTap, super.key});
+/// A thin gold line with a diamond holding a mosque glyph, centred on it.
+///
+/// The glyph is `AdhkarIcons.afterPrayer`, which is the Icon Monks `mosque` the
+/// app already ships — no new dependency, and it sits upright inside the
+/// rotated diamond so it never looks tilted.
+class _OrnamentDivider extends StatelessWidget {
+  const _OrnamentDivider();
+
+  @override
+  Widget build(BuildContext context) {
+    const d = LabStyle.overlay;
+    final line = d.gold.withValues(alpha: 0.5);
+    return Row(
+      children: <Widget>[
+        Expanded(child: Container(height: 1, color: line)),
+        const SizedBox(width: 8),
+        SizedBox(
+          width: 22,
+          height: 22,
+          child: Stack(
+            alignment: Alignment.center,
+            children: <Widget>[
+              Transform.rotate(
+                angle: math.pi / 4,
+                child: Container(
+                  width: 15,
+                  height: 15,
+                  decoration: BoxDecoration(
+                    color: d.bg.withValues(alpha: 0.35),
+                    border: Border.all(
+                      color: d.gold2.withValues(alpha: 0.75),
+                      width: 1,
+                    ),
+                  ),
+                ),
+              ),
+              Icon(AdhkarIcons.afterPrayer, size: 12, color: d.goldText),
+            ],
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(child: Container(height: 1, color: line)),
+      ],
+    );
+  }
+}
+
+/// The daily remembrance as a compact horizontal capsule: a gold marker on the
+/// text side, the excerpt on the other, and a translucent deep-green ground
+/// with the same hairline the cards' bars use.
+class _DhikrPill extends StatelessWidget {
+  const _DhikrPill({required this.dhikr, required this.onTap, super.key});
 
   final LabDhikr dhikr;
   final VoidCallback onTap;
@@ -127,55 +183,54 @@ class _DhikrCircle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const d = LabStyle.overlay;
-    final source = dhikr.source;
     return Semantics(
       button: true,
       label: dhikr.text,
-      child: ClipOval(
-        child: Material(
-          color: d.bg.withValues(alpha: 0.55),
-          child: InkWell(
-            onTap: onTap,
-            child: Container(
-              width: LabStyle.circleSize,
-              height: LabStyle.circleSize,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: d.gold2.withValues(alpha: 0.42),
-                  width: 1,
-                ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(LabStyle.barRadius),
+          child: Container(
+            height: LabStyle.barHeight,
+            constraints: const BoxConstraints(minWidth: 120),
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(
+              color: d.bg.withValues(alpha: 0.55),
+              borderRadius: BorderRadius.circular(LabStyle.barRadius),
+              border: Border.all(
+                color: d.gold2.withValues(alpha: 0.28),
+                width: 0.8,
               ),
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: <Widget>[
-                  Flexible(
-                    child: Text(
-                      dhikrExcerpt(dhikr.text, maxChars: 46),
-                      maxLines: 4,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        height: 1.45,
-                        color: d.ink,
-                      ),
+            ),
+            // RTL: the first child sits on the right, so the gold marker leads
+            // there and the excerpt occupies the capsule's left side.
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Container(
+                  width: 5,
+                  height: 5,
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: d.gold2,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    dhikrExcerpt(dhikr.text, maxChars: 46),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.start,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: d.ink,
                     ),
                   ),
-                  if (source != null) ...<Widget>[
-                    const SizedBox(height: 4),
-                    Text(
-                      source,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 9, color: d.goldText),
-                    ),
-                  ],
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),

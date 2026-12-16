@@ -53,76 +53,85 @@ class LabScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final t = KhatwaTokens.of(context);
     final open = onOpenCategory;
     final viewAll = onViewAll;
 
-    return CustomScrollView(
-      controller: scrollController,
-      physics: const ClampingScrollPhysics(),
-      slivers: <Widget>[
-        // Full bleed: the banner touches both edges, as asked.
-        SliverToBoxAdapter(
-          child: LabHero(
-            dhikr: dhikr,
-            onOpenDhikr: onOpenDhikr,
-            imageSlot: imageSlot,
-          ),
-        ),
-        SliverPadding(
-          padding: const EdgeInsetsDirectional.fromSTEB(
-            LabStyle.pageInset + 4,
-            14,
-            LabStyle.pageInset + 4,
-            0,
-          ),
-          sliver: SliverList.list(
-            children: <Widget>[
-              _SectionRow(
-                title: l10n.adhkarCategoriesTitle,
-                viewAllLabel: viewAll == null ? null : l10n.adhkarViewAll,
-                onViewAll: viewAll,
-              ),
-              const SizedBox(height: 10),
-            ],
-          ),
-        ),
-        SliverPadding(
-          padding: const EdgeInsetsDirectional.fromSTEB(
-            LabStyle.pageInset,
-            0,
-            LabStyle.pageInset,
-            0,
-          ),
-          sliver: SliverGrid.builder(
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              crossAxisSpacing: LabStyle.gridGap,
-              mainAxisSpacing: LabStyle.gridGap,
-              childAspectRatio: 1 / LabStyle.cardRatio,
+    // The ground is Khatwa's own screen colour — the same token the app paints
+    // behind every screen in that mode (the dark token's `bg` in dark),
+    // never a new shade (owner, 2026-12-17).
+    return ColoredBox(
+      color: t.bg,
+      child: CustomScrollView(
+        controller: scrollController,
+        physics: const ClampingScrollPhysics(),
+        slivers: <Widget>[
+          // Full bleed: the banner touches both edges, as asked.
+          SliverToBoxAdapter(
+            child: LabHero(
+              dhikr: dhikr,
+              onOpenDhikr: onOpenDhikr,
+              imageSlot: imageSlot,
             ),
-            itemCount: categories.length,
-            itemBuilder: (context, index) {
-              final category = categories[index];
-              return LabCategoryCard(
-                category: category,
-                countLabel: adhkarCountLabel(l10n, category),
-                onTap: open == null ? null : () => open(category.id),
-              );
-            },
           ),
-        ),
-        SliverPadding(
-          padding: const EdgeInsetsDirectional.fromSTEB(
-            LabStyle.pageInset,
-            14,
-            LabStyle.pageInset,
-            122,
+          SliverPadding(
+            padding: const EdgeInsetsDirectional.fromSTEB(
+              LabStyle.pageInset + 4,
+              14,
+              LabStyle.pageInset + 4,
+              0,
+            ),
+            sliver: SliverList.list(
+              children: <Widget>[
+                _SectionRow(
+                  title: l10n.adhkarCategoriesTitle,
+                  viewAllLabel: viewAll == null ? null : l10n.adhkarViewAll,
+                  onViewAll: viewAll,
+                ),
+                const SizedBox(height: 10),
+              ],
+            ),
           ),
-          sliver: SliverList.list(
-            children: <Widget>[AdhkarReminderStrip(text: l10n.adhkarReminder)],
+          SliverPadding(
+            padding: const EdgeInsetsDirectional.fromSTEB(
+              LabStyle.pageInset,
+              0,
+              LabStyle.pageInset,
+              0,
+            ),
+            sliver: SliverGrid.builder(
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                crossAxisSpacing: LabStyle.gridGap,
+                mainAxisSpacing: LabStyle.gridGap,
+                childAspectRatio: 1 / LabStyle.cardRatio,
+              ),
+              itemCount: categories.length,
+              itemBuilder: (context, index) {
+                final category = categories[index];
+                return LabCategoryCard(
+                  category: category,
+                  countLabel: adhkarCountLabel(l10n, category),
+                  onTap: open == null ? null : () => open(category.id),
+                );
+              },
+            ),
           ),
-        ),
-      ],
+          SliverPadding(
+            padding: const EdgeInsetsDirectional.fromSTEB(
+              LabStyle.pageInset,
+              14,
+              LabStyle.pageInset,
+              122,
+            ),
+            sliver: SliverList.list(
+              children: <Widget>[
+                AdhkarReminderStrip(text: l10n.adhkarReminder),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
