@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:khatwa/features/mushaf/data/qcf_data.dart';
 import 'package:khatwa/features/mushaf/data/qcf_downloader.dart';
@@ -49,7 +48,7 @@ Future<QcfRuntime> qcfRuntime(Ref ref) async {
     if (stored != null) return stored;
     final result = await downloader.fetchNow(page);
     if (!result.isSaved) return null;
-    return store.fontBytes(page);
+    return await store.fontBytes(page);
   });
   ref
     ..onDispose(downloader.dispose)

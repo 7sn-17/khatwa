@@ -33,7 +33,7 @@ class QcfFontLoader {
 
   /// Makes sure [page]'s font is loaded, answering whether it now is.
   Future<bool> ensure(int page) {
-    if (_loaded.contains(page)) return Future<bool>.value(true);
+    if (_loaded.contains(page)) return Future<bool>.syncValue(true);
     final inFlight = _loading[page];
     if (inFlight != null) return inFlight;
     final future = _load(page);

@@ -11,14 +11,13 @@ import 'package:khatwa/features/mushaf/application/mushaf_providers.dart';
 import 'package:khatwa/features/mushaf/application/wird_reading.dart';
 import 'package:khatwa/features/mushaf/data/mushaf_downloader.dart';
 import 'package:khatwa/features/mushaf/data/mushaf_metadata.dart';
-import 'package:khatwa/features/mushaf/data/mushaf_page_store.dart';
 import 'package:khatwa/features/mushaf/data/mushaf_run_store.dart';
 import 'package:khatwa/features/mushaf/data/reading_direction.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_done_card.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_names.dart';
-import 'package:khatwa/features/mushaf/presentation/mushaf_night.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_share_image.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_sheets.dart';
+import 'package:khatwa/features/mushaf/presentation/qcf_page_view.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/mazayada_provider.dart';
 import 'package:khatwa/logic/providers/mushaf_reader_provider.dart';
@@ -850,10 +849,10 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
                     allowImplicitScrolling: true,
                     itemCount: kMushafPageCount,
                     onPageChanged: _onPageChanged,
-                    itemBuilder: (context, index) => _MushafPageImage(
+                    itemBuilder: (context, index) => _MushafPageText(
                       page: index + 1,
+                      wirdPages: widget.wirdPages,
                       transform: _transform,
-                      decodeWidth: _decodeWidth,
                       onDoubleTap: _toggleZoom,
                       onGestureStart: _onGestureStart,
                       onGestureUpdate: _onGestureUpdate,
@@ -923,12 +922,13 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
   }
 }
 
-/// One page of the mushaf: the whole printed page, fit to the screen.
-class _MushafPageImage extends ConsumerWidget {
-  const _MushafPageImage({
+/// One page of the mushaf: the printed page drawn from the QCF pack, fit to the
+/// screen and zoomable.
+class _MushafPageText extends ConsumerWidget {
+  const _MushafPageText({
     required this.page,
+    required this.wirdPages,
     required this.transform,
-    required this.decodeWidth,
     required this.onDoubleTap,
     required this.onGestureStart,
     required this.onGestureUpdate,
@@ -936,8 +936,8 @@ class _MushafPageImage extends ConsumerWidget {
   });
 
   final int page;
+  final List<int> wirdPages;
   final TransformationController transform;
-  final int decodeWidth;
   final VoidCallback onDoubleTap;
   final GestureScaleStartCallback onGestureStart;
   final GestureScaleUpdateCallback onGestureUpdate;
@@ -945,30 +945,7 @@ class _MushafPageImage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final file = ref.watch(mushafPageFileProvider(page));
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final image = file == null
-        ? _MushafPagePending(page: page)
-        : Image.file(
-            file,
-            fit: BoxFit.contain,
-            width: double.infinity,
-            height: double.infinity,
-            cacheWidth: decodeWidth,
-            // A turn must never flash white: the page that is leaving stays
-            // until the new one has decoded.
-            gaplessPlayback: true,
-            errorBuilder: (context, error, stackTrace) {
-              // A file that is there but will not decode is thrown away and
-              // fetched again — never shown, and never fatal.
-              scheduleMicrotask(() {
-                ref.read(mushafPageStoreProvider).discard(page);
-                ref.read(mushafDownloaderProvider).request(page);
-              });
-              return _MushafPagePending(page: page);
-            },
-          );
-    final content = RepaintBoundary(
+    return RepaintBoundary(
       // Double-tap is handled here rather than inside the viewer: the viewer's
       // own double-tap callback is not part of its API, and a `GestureDetector`
       // that only watches double taps never competes with a drag or a pinch.
@@ -984,46 +961,8 @@ class _MushafPageImage extends ConsumerWidget {
           onInteractionStart: onGestureStart,
           onInteractionUpdate: onGestureUpdate,
           onInteractionEnd: onGestureEnd,
-          child: image,
+          child: QcfPageView(page: page, wirdPages: wirdPages),
         ),
-      ),
-    );
-    if (!isDark) return content;
-    return ColorFiltered(colorFilter: kMushafNightFilter, child: content);
-  }
-}
-
-/// What is on screen while a page is not (yet) on the phone.
-///
-/// The plain page ground of the current theme, plus a minimal indicator — and
-/// the one connection notice of the whole app, shown only when it is true and
-/// blocking: this exact page is not on the phone and nothing can be reached.
-/// There is no percentage, no button, and no weak-internet chatter anywhere.
-class _MushafPagePending extends ConsumerWidget {
-  const _MushafPagePending({required this.page});
-
-  final int page;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    ref.watch(mushafRevisionProvider);
-    final tokens = KhatwaTokens.of(context);
-    final offline =
-        ref.watch(mushafDownloaderProvider).failureFor(page) ==
-        MushafDownloadFailure.offline;
-    return ColoredBox(
-      color: tokens.bg,
-      child: Center(
-        child: offline
-            ? Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 32),
-                child: Text(
-                  AppLocalizations.of(context).mushafOffline,
-                  textAlign: TextAlign.center,
-                  style: KhatwaText.body(tokens.muted),
-                ),
-              )
-            : KhatwaSpinner(color: tokens.pri, size: 22),
       ),
     );
   }

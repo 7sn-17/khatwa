@@ -61,7 +61,7 @@ class _QcfPageViewState extends ConsumerState<QcfPageView> {
   void _begin() {
     _slowTimer?.cancel();
     _slow = false;
-    final runtime = ref.read(qcfRuntimeProvider).valueOrNull;
+    final runtime = ref.read(qcfRuntimeProvider).value;
     if (runtime == null) {
       _future = null;
       return;
@@ -93,7 +93,7 @@ class _QcfPageViewState extends ConsumerState<QcfPageView> {
 
   @override
   Widget build(BuildContext context) {
-    final runtime = ref.watch(qcfRuntimeProvider).valueOrNull;
+    final runtime = ref.watch(qcfRuntimeProvider).value;
     if (runtime == null) return const _QcfPageLoading(slow: false);
     if (_future == null) _begin();
     return FutureBuilder<_PageReady>(
