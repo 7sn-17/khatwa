@@ -1,7 +1,7 @@
 # Khatwa — QCF text mushaf (replacing the PNG pages)
 
 Date: 2026-12-16 · rev 3 (**approved** — decisions locked, three additions)
-Status: **approved — implementation started**
+Status: **approved — implemented, one item deferred (see the closing note)**
 Owner decisions are **[owner]**; engineering calls **[call]**. Nothing is open.
 
 Rev 3 locked: the الصفحات grid is **page tiles**; font RAM is bounded by a
@@ -440,3 +440,47 @@ The pack tool and its validation; the store/downloader evolution; the font loade
 and page viewer (with the gesture arbiter); the header band; the grid replacement;
 selection + bar; tafsir; share; bookmarks; Stage-2 audio; the per-page migration and
 the PNG deletion; the CI `test_build` path; and every doc in §8.
+
+## 14. Built (2026-12-16)
+
+Everything in §13 landed except **tafsir**, and one engineering call changed:
+
+- **Pack** — `tool/build_qcf_pack.mjs` generates and validates
+  `assets/qcf/` (604 pages, 6,236 ayahs, 83,665 words, 226 header/basmala
+  lines); the independent oracle agrees on all 604 pages. The pack is bundled
+  (4.05 MB); the 604 page fonts are downloaded.
+- **Fonts** — Brotli store (`brotli_fast`), SHA-256 per chunk against a bundled
+  manifest, atomic install, a mirror chain at a pinned upstream commit, and a
+  silent sweep (wird → on-screen page and neighbours → rest) whose queue is
+  derived from the disk.
+- **The sweep's service** — `QcfDownloadService`, a native Android foreground
+  service with a progress notification (§6.11's consequence), fail-soft, mirrored
+  from the downloader by `QcfServiceNotifier`.
+- **The reader** — the page drawn from the pack (15/8 lines, surah band,
+  basmala), the loading state, night as the theme's colours, and the PNG system
+  deleted with a one-time storage reclamation.
+- **Selection and its bar** — ayah-level, handles that snap, cream/emerald in
+  light and deep green in dark.
+- **Bookmarks** — a page bookmark and an ayah bookmark with a margin ribbon.
+- **Search** — the pack *is* the index (§6.9); a hit opens with the ayah selected.
+- **The grid** — 604 page tiles (§6.4.1).
+- **Sharing** — the page captured from its own boundary; the ayah painted as a
+  card (§6.7).
+- **Font RAM [call, rewritten]** — the design's *raster-cache fallback* is not
+  possible: rasterising a page still needs its font loaded, and Flutter has no
+  font unload (flutter#78997). The bounded rule the owner chose instead (option
+  **a**, 2026-12-16) is what is built: a family is loaded **only for a page that
+  is actually rendered** — the page on screen and its neighbours — and the
+  ceiling is that of the pages rendered in a session, taken honestly rather than
+  hidden. `QcfFontLoader` is the one place that loads, and nothing but
+  `QcfPageView` calls it.
+
+**Deferred — tafsir (§6.6).** Not built. The sura endpoint
+(`quranenc.com/api/v1/translation/sura/{book}/{sura}`) serves the text, but the
+book's own **publisher and version** — which §6.6 requires the sheet to show, and
+QuranEnc's terms require on republication — are not exposed by any documented
+endpoint (`/translations/list` lists translations only; `/tafsirs/list` lists
+tafsir *translations*; the browse page carries no version). The text was not
+bundled rather than attribute it with an invented version. Nothing else in §6.6
+is affected: the bar has room for the action, and adding it is a data + entry
+change plus the picker.
