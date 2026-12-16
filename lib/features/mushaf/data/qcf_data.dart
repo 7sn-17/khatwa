@@ -43,7 +43,7 @@ class QcfData {
     final cached = _cache.remove(page);
     if (cached != null) {
       _cache[page] = cached;
-      return Future<QcfPage>.value(cached);
+      return Future<QcfPage>.syncValue(cached);
     }
     final inFlight = _loading[page];
     if (inFlight != null) return inFlight;

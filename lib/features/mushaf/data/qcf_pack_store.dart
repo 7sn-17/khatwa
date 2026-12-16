@@ -88,12 +88,8 @@ class QcfPackStats {
 /// inflation**, then compressed and renamed into place atomically.
 class QcfPackStore {
   /// Creates a store over [directory].
-  QcfPackStore(
-    this.directory, {
-    required Map<int, QcfFontEntry> expected,
-    http.Client? client,
-  }) : _expected = expected,
-       _client = client ?? http.Client();
+  QcfPackStore(this.directory, {required this.expected, http.Client? client})
+    : _client = client ?? http.Client();
 
   /// The versioned folder under the app's support directory.
   static const String folderName = 'mushaf_qcf_v2';
@@ -107,7 +103,7 @@ class QcfPackStore {
   /// Where the fonts live.
   final Directory directory;
 
-  final Map<int, QcfFontEntry> _expected;
+  final Map<int, QcfFontEntry> expected;
   final http.Client _client;
 
   /// Pages already checked and found stored, so a rebuild does no file I/O.
@@ -174,8 +170,8 @@ class QcfPackStore {
   /// and renames into place. Never throws.
   Future<QcfChunkResult> install(int page) async {
     if (hasPage(page)) return const QcfChunkResult.saved();
-    final expected = _expected[page];
-    if (expected == null || expected.sha256.isEmpty) {
+    final entry = expected[page];
+    if (entry == null || entry.sha256.isEmpty) {
       return const QcfChunkResult.failed(QcfChunkFailure.corrupt);
     }
     var failure = QcfChunkFailure.unavailable;
@@ -189,8 +185,8 @@ class QcfPackStore {
         }
         final bytes = response.bodyBytes;
         if (bytes.length < minimumBytes ||
-            bytes.length != expected.bytes ||
-            _sha256(bytes) != expected.sha256) {
+            bytes.length != entry.bytes ||
+            _sha256(bytes) != entry.sha256) {
           // A whole answer arrived but it is not the font: the server answered,
           // so this is never reported as the member's connection.
           failure = QcfChunkFailure.corrupt;
