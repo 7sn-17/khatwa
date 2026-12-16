@@ -308,9 +308,9 @@ class AyahSelectionHandle extends StatelessWidget {
               boxShadow: dragging
                   ? const <BoxShadow>[
                       BoxShadow(
-                        color: const Color(0x59000000),
+                        color: Color(0x59000000),
                         blurRadius: 8,
-                        offset: const Offset(0, 2),
+                        offset: Offset(0, 2),
                       ),
                     ]
                   : null,
