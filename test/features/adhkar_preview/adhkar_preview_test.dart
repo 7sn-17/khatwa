@@ -4,6 +4,7 @@ import 'package:khatwa/features/adhkar_preview/adhkar_preview_app.dart';
 import 'package:khatwa/features/adhkar_preview/adhkar_preview_home.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/ui/screens/adhkar/adhkar_category_card.dart';
+import 'package:khatwa/ui/screens/adhkar/adhkar_hero_card.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// What the preview must actually do, held down by a widget test: show the
@@ -59,6 +60,15 @@ void main() {
     await pumpPreview(tester);
 
     expect(find.text(l10n.adhkar), findsOneWidget);
+    // And it is the banner's own line: the preview must show the integrated
+    // banner (owner, 2026-12-16), not a heading standing above the hero.
+    expect(
+      find.ancestor(
+        of: find.text(l10n.adhkar),
+        matching: find.byType(AdhkarHeroCard),
+      ),
+      findsOneWidget,
+    );
     expect(find.byType(AdhkarCategoryCard), findsNWidgets(6));
     expect(find.text(l10n.adhkarReminder), findsOneWidget);
     expect(brightnessOf(tester), Brightness.dark);

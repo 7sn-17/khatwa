@@ -196,25 +196,36 @@ in `pubspec.yaml`, and therefore needs no `release_notes/` entry.
 
 1. Install `adhkar-preview.apk`; confirm it appears as **Adhkar Preview** and
    that Khatwa itself is untouched and still launchable.
-2. Open it. It starts in the **dark** theme. Confirm the heading «الأذكار»
-   appears once and that the hero does **not** repeat it.
-3. Confirm the hero shows «أذكارك اليومية في متناول يدك» with the verse
-   ﴿ أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ ﴾ and «(الرعد: 28)».
+2. Open it. It starts in the **dark** theme. Confirm the banner carries
+   «الأذكار» **inside it**, above the supporting phrase «نور في القلب ..
+   وطمأنينة في الحياة», with comfortable space between the two — and that no
+   second «الأذكار» is drawn above the banner.
+3. Confirm the banner still shows the verse ﴿ أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ
+   الْقُلُوبُ ﴾ with «(الرعد: 28)» under the gold ornament.
 4. Scroll through «مجموعات الأذكار»: six tiles in two columns, in the order
    أذكار الصباح، أذكار المساء، أذكار النوم، أذكار الصلاة، أذكار متنوعة، الأدعية —
    with **أذكار الصباح first, on the right**. Confirm no numbers on the tiles and
    no «عرض الكل».
-5. Tap a tile: nothing happens. That is correct as shipped — no destination
+5. On every tile, confirm the picture is untouched at the top and only its lower
+   band is darkened behind the words — no grey wash over the whole photograph.
+6. On the **الأدعية** tile, confirm the raised hands sit in the **left** half of
+   the card with space to their right, that both palms and fingers are whole and
+   naturally lit, and that the shading does not reach them.
+7. On the **أذكار الصباح** tile, confirm the bottom strip is a natural, fresh
+   **green** (not brown) and that its gold arrow disc is unchanged. The other
+   five tiles keep their own look.
+8. Tap a tile: nothing happens. That is correct as shipped — no destination
    exists yet.
-6. Turn the simulation switch on and tap a tile again: the card presses, ripples,
+9. Turn the simulation switch on and tap a tile again: the card presses, ripples,
    and the preview answers. Turn it off again.
-7. Switch the theme to **فاتح**, then **غامق**: the whole app switches with its
-   own cross-fade, the photo overlays stay light in both, and nothing flashes.
-8. Switch to **هيرو: صورة النهار** and **هيرو: صورة الليل** and confirm both
-   artworks are the ones you approved, with the copy and ornament unchanged.
-9. Set **النظام** and confirm the preview follows the phone's own day/night
-   setting.
-10. With the system font scale at 1.3 and at 2.0, confirm nothing overflows or
+10. Switch the theme to **فاتح**, then **غامق**: the whole app switches with its
+    own cross-fade, the photo overlays stay light in both, nothing flashes, and
+    the new gradients and the green strip look right in both themes.
+11. Switch to **هيرو: صورة النهار** and **هيرو: صورة الليل** and confirm both
+    artworks are the ones you approved, with the copy and ornament unchanged.
+12. Set **النظام** and confirm the preview follows the phone's own day/night
+    setting.
+13. With the system font scale at 1.3 and at 2.0, confirm nothing overflows or
     clips, and that the grid and the reminder strip stay readable.
-11. Scroll the whole screen and confirm it moves vertically only — there is no
+14. Scroll the whole screen and confirm it moves vertically only — there is no
     horizontal swipe of any kind.
