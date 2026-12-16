@@ -157,7 +157,7 @@ abstract final class MushafAyahCard {
           Rect.fromLTWH(padding, baseline, markSizePx, markSizePx),
           Paint(),
         );
-      ayah.paint(canvas, Offset(padding, padding));
+      ayah.paint(canvas, const Offset(padding, padding));
       referencePainter.paint(
         canvas,
         Offset((width - referencePainter.width) / 2, referenceY),
