@@ -825,39 +825,35 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
               left: 0,
               right: 0,
               bottom: barHeight,
-              child: GestureDetector(
-                onTap: _toggleChrome,
-                // The pager is pinned to left-to-right on purpose: in the
-                // Arabic locale an RTL layout would flip a horizontal pager a
-                // second time, and the three directions would stop matching
-                // their own descriptions.
-                child: Directionality(
-                  textDirection: TextDirection.ltr,
-                  child: PageView.builder(
-                    controller: _pages,
-                    scrollDirection: direction.isVertical
-                        ? Axis.vertical
-                        : Axis.horizontal,
-                    reverse: direction.reversed,
-                    // The zoomable page owns every gesture; the pager only ever
-                    // moves when this screen asks it to (see _onGestureEnd).
-                    physics: const NeverScrollableScrollPhysics(),
-                    // Build (and start decoding) one page either side. Without
-                    // this the next page is created *during* the turn, so its
-                    // first frame waits on a disk decode — the hitch the reader
-                    // felt when changing pages.
-                    allowImplicitScrolling: true,
-                    itemCount: kMushafPageCount,
-                    onPageChanged: _onPageChanged,
-                    itemBuilder: (context, index) => _MushafPageText(
-                      page: index + 1,
-                      wirdPages: widget.wirdPages,
-                      transform: _transform,
-                      onDoubleTap: _toggleZoom,
-                      onGestureStart: _onGestureStart,
-                      onGestureUpdate: _onGestureUpdate,
-                      onGestureEnd: _onGestureEnd,
-                    ),
+              // The page itself interprets its own taps now: a selection it
+              // owns, and the chrome toggle it hands back up (see QcfPageView).
+              child: Directionality(
+                textDirection: TextDirection.ltr,
+                child: PageView.builder(
+                  controller: _pages,
+                  scrollDirection: direction.isVertical
+                      ? Axis.vertical
+                      : Axis.horizontal,
+                  reverse: direction.reversed,
+                  // The zoomable page owns every gesture; the pager only ever
+                  // moves when this screen asks it to (see _onGestureEnd).
+                  physics: const NeverScrollableScrollPhysics(),
+                  // Build (and start decoding) one page either side. Without
+                  // this the next page is created *during* the turn, so its
+                  // first frame waits on a disk decode — the hitch the reader
+                  // felt when changing pages.
+                  allowImplicitScrolling: true,
+                  itemCount: kMushafPageCount,
+                  onPageChanged: _onPageChanged,
+                  itemBuilder: (context, index) => _MushafPageText(
+                    page: index + 1,
+                    wirdPages: widget.wirdPages,
+                    transform: _transform,
+                    onSingleTap: _toggleChrome,
+                    onToggleZoom: _toggleZoom,
+                    onGestureStart: _onGestureStart,
+                    onGestureUpdate: _onGestureUpdate,
+                    onGestureEnd: _onGestureEnd,
                   ),
                 ),
               ),
@@ -929,7 +925,8 @@ class _MushafPageText extends ConsumerWidget {
     required this.page,
     required this.wirdPages,
     required this.transform,
-    required this.onDoubleTap,
+    required this.onSingleTap,
+    required this.onToggleZoom,
     required this.onGestureStart,
     required this.onGestureUpdate,
     required this.onGestureEnd,
@@ -938,7 +935,8 @@ class _MushafPageText extends ConsumerWidget {
   final int page;
   final List<int> wirdPages;
   final TransformationController transform;
-  final VoidCallback onDoubleTap;
+  final VoidCallback onSingleTap;
+  final VoidCallback onToggleZoom;
   final GestureScaleStartCallback onGestureStart;
   final GestureScaleUpdateCallback onGestureUpdate;
   final GestureScaleEndCallback onGestureEnd;
@@ -946,22 +944,22 @@ class _MushafPageText extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return RepaintBoundary(
-      // Double-tap is handled here rather than inside the viewer: the viewer's
-      // own double-tap callback is not part of its API, and a `GestureDetector`
-      // that only watches double taps never competes with a drag or a pinch.
-      child: GestureDetector(
-        onDoubleTap: onDoubleTap,
-        child: InteractiveViewer(
-          transformationController: transform,
-          minScale: 1,
-          maxScale: 4,
-          // Panning only has an effect once zoomed: at fit scale the page
-          // already fits, so the clamp leaves it exactly where it is - while
-          // the interaction still reports its travel to the screen above.
-          onInteractionStart: onGestureStart,
-          onInteractionUpdate: onGestureUpdate,
-          onInteractionEnd: onGestureEnd,
-          child: QcfPageView(page: page, wirdPages: wirdPages),
+      child: InteractiveViewer(
+        transformationController: transform,
+        minScale: 1,
+        maxScale: 4,
+        // Panning only has an effect once zoomed: at fit scale the page
+        // already fits, so the clamp leaves it exactly where it is - while
+        // the interaction still reports its travel to the screen above.
+        onInteractionStart: onGestureStart,
+        onInteractionUpdate: onGestureUpdate,
+        onInteractionEnd: onGestureEnd,
+        child: QcfPageView(
+          page: page,
+          wirdPages: wirdPages,
+          transform: transform,
+          onSingleTap: onSingleTap,
+          onToggleZoom: onToggleZoom,
         ),
       ),
     );

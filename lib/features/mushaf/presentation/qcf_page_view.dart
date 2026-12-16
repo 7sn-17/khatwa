@@ -1,13 +1,18 @@
 import 'dart:async';
+import 'dart:math' as math;
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khatwa/features/mushaf/application/qcf_providers.dart';
 import 'package:khatwa/features/mushaf/data/qcf_downloader.dart';
 import 'package:khatwa/features/mushaf/data/qcf_pack.dart';
+import 'package:khatwa/features/mushaf/presentation/ayah_selection.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_names.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
+import 'package:khatwa/ui/widgets/design/lu_icons.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:share_plus/share_plus.dart';
 
 /// The cream of the printed page and the ink on it (light / dark).
 const Color _paper = Color(0xFFFBF7EE);
@@ -21,15 +26,41 @@ const Color _inkDark = Color(0xFFF3EEE2);
 /// shows a spinner and «جاري تحميل الصفحة», and — when the fetch is slow or
 /// has failed — a small weak-signal icon, so the page reads as "downloading",
 /// not "broken".
+///
+/// The page owns its own gestures, because it owns the only thing that can
+/// interpret them (the words drawn on it):
+///
+/// * **single tap** — clears an open selection, otherwise [onSingleTap] (the
+///   reader's chrome toggle). A single tap never selects.
+/// * **double tap** — while zoomed it is the reader's own fit toggle; at fit
+///   scale it selects the ayah under the finger.
+/// * **a drag that starts on a handle** moves that handle; every other drag is
+///   left to the zoomable viewer and the pager above.
 class QcfPageView extends ConsumerStatefulWidget {
   /// Creates a page view for [page] (1..604).
-  const QcfPageView({required this.page, required this.wirdPages, super.key});
+  const QcfPageView({
+    required this.page,
+    required this.wirdPages,
+    required this.transform,
+    required this.onSingleTap,
+    required this.onToggleZoom,
+    super.key,
+  });
 
   /// The 1-based page.
   final int page;
 
   /// The wird's pages, fetched before the sweep reaches them.
   final List<int> wirdPages;
+
+  /// The viewer's own matrix, so a double tap can tell fit from zoomed.
+  final TransformationController transform;
+
+  /// A tap that no selection consumed.
+  final VoidCallback onSingleTap;
+
+  /// The reader's fit ↔ zoomed toggle (a double tap while zoomed).
+  final VoidCallback onToggleZoom;
 
   @override
   ConsumerState<QcfPageView> createState() => _QcfPageViewState();
@@ -103,7 +134,12 @@ class _QcfPageViewState extends ConsumerState<QcfPageView> {
         if (ready == null || !ready.fontLoaded) {
           return _QcfPageLoading(slow: _slow);
         }
-        return _QcfPageBody(page: ready.page);
+        return _QcfPageBody(
+          page: ready.page,
+          transform: widget.transform,
+          onSingleTap: widget.onSingleTap,
+          onToggleZoom: widget.onToggleZoom,
+        );
       },
     );
   }
@@ -157,17 +193,269 @@ class _QcfPageLoading extends StatelessWidget {
   }
 }
 
-/// The page itself: 15 fixed lines (8 on the two openings), justified.
-class _QcfPageBody extends StatelessWidget {
-  const _QcfPageBody({required this.page});
+/// The page itself: 15 fixed lines (8 on the two openings), justified, and the
+/// ayah selection drawn over them.
+class _QcfPageBody extends StatefulWidget {
+  const _QcfPageBody({
+    required this.page,
+    required this.transform,
+    required this.onSingleTap,
+    required this.onToggleZoom,
+  });
 
   final QcfPage page;
+  final TransformationController transform;
+  final VoidCallback onSingleTap;
+  final VoidCallback onToggleZoom;
+
+  @override
+  State<_QcfPageBody> createState() => _QcfPageBodyState();
+}
+
+class _QcfPageBodyState extends State<_QcfPageBody> {
+  /// A rough height of the floating bar, used to choose above or below before
+  /// the bar has been laid out (it is a constant in practice).
+  static const double _barGuess = 54;
+
+  /// How close to a word a finger may be and still pick it.
+  static const double _tapSlop = 30;
+
+  final GlobalKey _stackKey = GlobalKey();
+
+  /// One key per drawn word, in reading order.
+  List<GlobalKey> _keys = <GlobalKey>[];
+
+  /// The ayah each drawn word belongs to, parallel to [_keys].
+  List<String> _ayahOf = <String>[];
+
+  /// The drawn line each word sits on, parallel to [_keys].
+  List<int> _lineOf = <int>[];
+
+  /// The index of the first word of each printed line.
+  List<int> _lineFirst = <int>[];
+
+  /// The distinct ayahs drawn on the page, in reading order.
+  List<String> _ayahs = <String>[];
+
+  /// Each word's rectangle, in this page's own coordinates, after layout.
+  List<Rect> _rects = <Rect>[];
+
+  AyahSelection? _selection;
+  bool _dragging = false;
+  bool? _draggingStart;
+  Offset? _pendingTap;
+
+  @override
+  void initState() {
+    super.initState();
+    _index();
+  }
+
+  @override
+  void didUpdateWidget(covariant _QcfPageBody old) {
+    super.didUpdateWidget(old);
+    if (!identical(old.page, widget.page)) {
+      _selection = null;
+      _rects = <Rect>[];
+      _dragging = false;
+      _draggingStart = null;
+      _index();
+    }
+  }
+
+  /// Flattens the page's words into the parallel lists a selection needs.
+  void _index() {
+    final keys = <GlobalKey>[];
+    final ayahOf = <String>[];
+    final lineOf = <int>[];
+    final lineFirst = <int>[];
+    final ayahs = <String>[];
+    var line = 0;
+    for (final printed in widget.page.lines) {
+      lineFirst.add(keys.length);
+      if (printed.isText) {
+        for (final word in printed.words) {
+          keys.add(GlobalKey());
+          ayahOf.add(word.location);
+          lineOf.add(line);
+          if (!ayahs.contains(word.location)) ayahs.add(word.location);
+        }
+        line++;
+      }
+    }
+    _keys = keys;
+    _ayahOf = ayahOf;
+    _lineOf = lineOf;
+    _lineFirst = lineFirst;
+    _ayahs = ayahs;
+  }
+
+  /// Measures every drawn word into this page's own coordinates.
+  ///
+  /// Both corners are converted as **points**, never as a size: the words sit
+  /// inside a `FittedBox`, which scales its child at paint time, so a
+  /// pre-transform size would be wrong.
+  void _measure() {
+    if (!mounted) return;
+    final stack = _stackKey.currentContext?.findRenderObject() as RenderBox?;
+    if (stack == null) return;
+    final rects = <Rect>[];
+    for (final key in _keys) {
+      final box = key.currentContext?.findRenderObject() as RenderBox?;
+      if (box == null) {
+        rects.add(Rect.zero);
+        continue;
+      }
+      final topLeft = box.localToGlobal(Offset.zero, ancestor: stack);
+      final bottomRight = box.localToGlobal(
+        box.size.bottomRight(Offset.zero),
+        ancestor: stack,
+      );
+      rects.add(Rect.fromPoints(topLeft, bottomRight));
+    }
+    if (_sameRects(rects, _rects)) return;
+    setState(() => _rects = rects);
+  }
+
+  static bool _sameRects(List<Rect> a, List<Rect> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if ((a[i].top - b[i].top).abs() > 0.5 ||
+          (a[i].left - b[i].left).abs() > 0.5 ||
+          (a[i].width - b[i].width).abs() > 0.5 ||
+          (a[i].height - b[i].height).abs() > 0.5) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /// The drawn word nearest to [point], or null when it is too far away.
+  ///
+  /// A handle drag passes infinity, so a finger that slides off the page keeps
+  /// extending the selection ayah by ayah instead of letting go.
+  int? _wordAt(Offset point, {double tolerance = _tapSlop}) {
+    if (_rects.isEmpty) return null;
+    var best = -1;
+    var bestDistance = double.infinity;
+    for (var i = 0; i < _rects.length; i++) {
+      final rect = _rects[i];
+      if (rect.isEmpty) continue;
+      final distance = _distanceTo(rect, point);
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        best = i;
+      }
+    }
+    if (best < 0 || bestDistance > tolerance) return null;
+    return best;
+  }
+
+  static double _distanceTo(Rect rect, Offset point) {
+    final dx = point.dx < rect.left
+        ? rect.left - point.dx
+        : (point.dx > rect.right ? point.dx - rect.right : 0);
+    final dy = point.dy < rect.top
+        ? rect.top - point.dy
+        : (point.dy > rect.bottom ? point.dy - rect.bottom : 0);
+    return math.sqrt(dx * dx + dy * dy);
+  }
+
+  void _selectAyah(Offset point) {
+    final index = _wordAt(point);
+    if (index == null) return;
+    setState(() => _selection = AyahSelection.single(_ayahOf[index]));
+  }
+
+  /// Moves one end of the selection to the ayah under the finger.
+  void _dragHandle({required bool start, required Offset global}) {
+    final stack = _stackKey.currentContext?.findRenderObject() as RenderBox?;
+    final selection = _selection;
+    if (stack == null || selection == null) return;
+    final index = _wordAt(
+      stack.globalToLocal(global),
+      tolerance: double.infinity,
+    );
+    if (index == null) return;
+    final target = _ayahs.indexOf(_ayahOf[index]);
+    final firstIndex = _ayahs.indexOf(selection.first);
+    final lastIndex = _ayahs.indexOf(selection.last);
+    if (target < 0 || firstIndex < 0 || lastIndex < 0) return;
+    final a = start ? target : firstIndex;
+    final b = start ? lastIndex : target;
+    final lo = a < b ? a : b;
+    final hi = a < b ? b : a;
+    setState(() {
+      _selection = AyahSelection(<String>[
+        for (var i = lo; i <= hi; i++) _ayahs[i],
+      ]);
+    });
+  }
+
+  void _clearSelection() {
+    if (_selection == null) return;
+    setState(() => _selection = null);
+  }
+
+  void _handleDoubleTap(Offset local) {
+    if (widget.transform.value.getMaxScaleOnAxis() > 1.01) {
+      widget.onToggleZoom();
+      return;
+    }
+    _selectAyah(local);
+  }
+
+  void _handleTap() {
+    if (_selection != null) {
+      _clearSelection();
+      return;
+    }
+    widget.onSingleTap();
+  }
+
+  /// The plain Unicode text of the selection, with its reference — never the
+  /// glyph codes.
+  String _copiedText(AppLocalizations l10n) {
+    final selection = _selection;
+    if (selection == null) return '';
+    final names = mushafSurahNames(l10n);
+    final text = <String>[
+      for (final location in selection.locations)
+        widget.page.ayahText(location) ?? '',
+    ].where((part) => part.isNotEmpty).join(' ');
+    final reference = selection.reference(
+      (surah) => surah >= 1 && surah <= names.length ? names[surah - 1] : '',
+    );
+    return '$text\n\n$reference';
+  }
+
+  Future<void> _copy() async {
+    final l10n = AppLocalizations.of(context);
+    await Clipboard.setData(ClipboardData(text: _copiedText(l10n)));
+    if (!mounted) return;
+    KhatwaToast.show(context, title: l10n.ayahCopied);
+  }
+
+  Future<void> _share() async {
+    final l10n = AppLocalizations.of(context);
+    try {
+      await SharePlus.instance.share(ShareParams(text: _copiedText(l10n)));
+    } on Object {
+      if (!mounted) return;
+      KhatwaToast.show(
+        context,
+        title: l10n.readerShareFailed,
+        type: ToastType.error,
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final family = 'QCF_P${page.page.toString().padLeft(3, '0')}';
-    final lines = page.lines;
+    final family = 'QCF_P${widget.page.page.toString().padLeft(3, '0')}';
+    final lines = widget.page.lines;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
     return ColoredBox(
       color: dark ? _paperDark : _paper,
       child: Padding(
@@ -180,14 +468,38 @@ class _QcfPageBody extends StatelessWidget {
             final size = byHeight < byWidth ? byHeight : byWidth;
             return Directionality(
               textDirection: TextDirection.rtl,
-              child: Column(
-                children: <Widget>[
-                  for (final line in lines)
-                    SizedBox(
-                      height: lineHeight,
-                      child: _line(context, line, family, size, dark),
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: _handleTap,
+                onDoubleTapDown: (details) =>
+                    _pendingTap = details.localPosition,
+                onDoubleTap: () {
+                  final at = _pendingTap;
+                  _pendingTap = null;
+                  if (at != null) _handleDoubleTap(at);
+                },
+                child: Stack(
+                  fit: StackFit.expand,
+                  clipBehavior: Clip.none,
+                  children: <Widget>[
+                    Column(
+                      children: <Widget>[
+                        for (var i = 0; i < lines.length; i++)
+                          SizedBox(
+                            height: lineHeight,
+                            child: _line(
+                              lines[i],
+                              family,
+                              size,
+                              dark,
+                              _lineFirst[i],
+                            ),
+                          ),
+                      ],
                     ),
-                ],
+                    ..._selectionOverlay(SelectionPalette(dark: dark)),
+                  ],
+                ),
               ),
             );
           },
@@ -197,11 +509,11 @@ class _QcfPageBody extends StatelessWidget {
   }
 
   Widget _line(
-    BuildContext context,
     QcfLine line,
     String family,
     double size,
     bool dark,
+    int firstWord,
   ) {
     final ink = dark ? _inkDark : _ink;
     switch (line.type) {
@@ -225,11 +537,12 @@ class _QcfPageBody extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              for (final word in line.words)
+              for (var i = 0; i < line.words.length; i++)
                 Padding(
                   padding: EdgeInsets.symmetric(horizontal: size * 0.06),
                   child: Text(
-                    word.glyphs,
+                    line.words[i].glyphs,
+                    key: _keyFor(firstWord + i),
                     maxLines: 1,
                     softWrap: false,
                     textScaler: TextScaler.noScaling,
@@ -245,6 +558,133 @@ class _QcfPageBody extends StatelessWidget {
           ),
         );
     }
+  }
+
+  Key? _keyFor(int index) =>
+      index >= 0 && index < _keys.length ? _keys[index] : null;
+
+  /// The wash under the selected words, the two handles and the bar.
+  List<Widget> _selectionOverlay(SelectionPalette palette) {
+    final selection = _selection;
+    if (selection == null || _rects.isEmpty) return const <Widget>[];
+    final byLine = <int, Rect>{};
+    var first = -1;
+    var last = -1;
+    for (var i = 0; i < _keys.length; i++) {
+      if (!selection.contains(_ayahOf[i])) continue;
+      final rect = _rects[i];
+      if (rect.isEmpty) continue;
+      if (first < 0) first = i;
+      last = i;
+      final line = _lineOf[i];
+      final existing = byLine[line];
+      byLine[line] = existing == null ? rect : existing.expandToInclude(rect);
+    }
+    if (first < 0 || last < 0 || byLine.isEmpty) return const <Widget>[];
+
+    final union = byLine.values.fold<Rect>(
+      byLine.values.first,
+      (acc, rect) => acc.expandToInclude(rect),
+    );
+    final firstRect = _rects[first];
+    final lastRect = _rects[last];
+
+    final l10n = AppLocalizations.of(context);
+    final names = mushafSurahNames(l10n);
+    final label = switch (selection.count) {
+      1 => l10n.ayahCountOne,
+      2 => l10n.ayahCountTwo,
+      final count => l10n.ayahsCount(count),
+    };
+    final reference = selection.reference(
+      (surah) => surah >= 1 && surah <= names.length ? names[surah - 1] : '',
+    );
+
+    final above = union.top > _barGuess + 16;
+    final barTop = above
+        ? (union.top - _barGuess - 10).clamp(4.0, double.infinity)
+        : union.bottom + 10;
+
+    return <Widget>[
+      for (final rect in byLine.values)
+        Positioned(
+          left: rect.left - 3,
+          top: rect.top - 2,
+          width: rect.width + 6,
+          height: rect.height + 4,
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: palette.wash,
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+          ),
+        ),
+      Positioned(
+        left: firstRect.right - AyahSelectionHandle.hitSize / 2,
+        top: firstRect.top - AyahSelectionHandle.hitSize / 2,
+        child: AyahSelectionHandle(
+          palette: palette,
+          dragging: _dragging && _draggingStart == true,
+          onDragStart: () => setState(() {
+            _dragging = true;
+            _draggingStart = true;
+          }),
+          onDragUpdate: (global) => _dragHandle(start: true, global: global),
+          onDragEnd: () => setState(() {
+            _dragging = false;
+            _draggingStart = null;
+          }),
+        ),
+      ),
+      Positioned(
+        left: lastRect.left - AyahSelectionHandle.hitSize / 2,
+        top: lastRect.bottom - AyahSelectionHandle.hitSize / 2,
+        child: AyahSelectionHandle(
+          palette: palette,
+          dragging: _dragging && _draggingStart == false,
+          onDragStart: () => setState(() {
+            _dragging = true;
+            _draggingStart = false;
+          }),
+          onDragUpdate: (global) => _dragHandle(start: false, global: global),
+          onDragEnd: () => setState(() {
+            _dragging = false;
+            _draggingStart = null;
+          }),
+        ),
+      ),
+      Positioned(
+        left: 0,
+        right: 0,
+        top: barTop,
+        child: Center(
+          child: AyahSelectionBar(
+            palette: palette,
+            label: label,
+            reference: reference,
+            actions: <AyahSelectionAction>[
+              AyahSelectionAction(
+                icon: Lu.copy,
+                label: l10n.copy,
+                onTap: () => unawaited(_copy()),
+              ),
+              AyahSelectionAction(
+                icon: Lu.share2,
+                label: l10n.share,
+                onTap: () => unawaited(_share()),
+              ),
+              AyahSelectionAction(
+                icon: Lu.x,
+                label: l10n.close,
+                onTap: _clearSelection,
+              ),
+            ],
+          ),
+        ),
+      ),
+    ];
   }
 }
 

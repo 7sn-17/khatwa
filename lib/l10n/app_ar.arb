@@ -250,6 +250,9 @@
   "ajza": "الأجزاء",
   "all": "الكل",
   "ayahsCount": "{count} آيات",
+  "ayahCountOne": "آية واحدة",
+  "ayahCountTwo": "آيتان",
+  "ayahCopied": "نُسخت الآيات",
   "@ayahsCount": {
     "placeholders": {
       "count": {
