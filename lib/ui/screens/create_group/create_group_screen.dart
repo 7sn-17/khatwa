@@ -842,7 +842,7 @@ class _IdentityCard extends StatelessWidget {
                                   color: KhatwaColors.emerald.withValues(
                                     alpha: 0.3,
                                   ),
-                                  offset: Offset(0, 8),
+                                  offset: const Offset(0, 8),
                                   blurRadius: 18,
                                 ),
                               ]
