@@ -46,7 +46,7 @@ class QcfFontLoader {
     if (bytes == null) return false;
     try {
       final loader = FontLoader(familyOf(page))
-        ..addFont(Future<ByteData>.value(ByteData.sublistView(bytes)));
+        ..addFont(Future<ByteData>.syncValue(ByteData.sublistView(bytes)));
       await loader.load();
       _loaded.add(page);
       return true;
