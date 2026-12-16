@@ -146,18 +146,13 @@ void main() {
     );
     final endBefore = tester.getCenter(find.byType(AyahSelectionHandle).last);
 
-    // Pull the far handle down to the next ayah on the page (an ayah can run
-    // over several printed lines, so the first line that carries another one
-    // is what this drag aims at).
-    final firstAyah = page.lines.first.words.first.location;
-    var target = 1;
-    while (target < page.lines.length &&
-        page.lines[target].words.every((word) => word.location == firstAyah)) {
-      target++;
-    }
+    // Pull the far handle down the page. The finger is aimed at the middle of
+    // the page — well past the ayah the mark started on, and the page carries
+    // many ayahs — so the end has to snap on to another one.
+    final body = tester.getRect(find.byType(QcfPageBody));
     final gesture = await tester.startGesture(endBefore);
     await tester.pump();
-    await gesture.moveTo(tester.getCenter(wordOn(page, target)));
+    await gesture.moveTo(body.center);
     await tester.pump();
     await gesture.up();
     await tester.pumpAndSettle();
