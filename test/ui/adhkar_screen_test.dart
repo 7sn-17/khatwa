@@ -17,6 +17,20 @@ import 'package:material_ui/material_ui.dart';
 /// the page's own title, the hero does **not** repeat it, the grid is two RTL
 /// columns with الصباح first at the **right**, no count is invented, and a card
 /// is a button only when it leads somewhere.
+/// Every card footer strip filled with [color].
+///
+/// A strip is a `DecoratedBox` whose fill is the theme's strip colour, so this
+/// is what proves the grid followed the mode.
+Finder _stripsFilledWith(Color color) => find.descendant(
+  of: find.byType(AdhkarCategoryCard),
+  matching: find.byWidgetPredicate(
+    (widget) =>
+        widget is DecoratedBox &&
+        widget.decoration is BoxDecoration &&
+        (widget.decoration as BoxDecoration).color == color,
+  ),
+);
+
 void main() {
   /// Wraps a screen the way the app does (screen util, the Arabic
   /// localisations, the real theme, an RTL direction). [dark] pumps the Evening
@@ -263,46 +277,38 @@ void main() {
     expect(cropOf(cards.at(4)), Alignment.centerLeft);
   });
 
-  testWidgets('every strip wears its theme identity, and no brown is left', (
+  testWidgets('the Morning strips are the sage, and no brown is left', (
     tester,
   ) async {
-    final cards = find.byType(AdhkarCategoryCard);
-
-    Finder stripsFilledWith(Color color) => find.descendant(
-      of: cards,
-      matching: find.byWidgetPredicate(
-        (widget) =>
-            widget is DecoratedBox &&
-            widget.decoration is BoxDecoration &&
-            (widget.decoration as BoxDecoration).color == color,
-      ),
-    );
-
-    // Morning (light): all six strips take the natural sage — one rule for the
-    // whole grid, no per-card exception and nothing warm behind the words.
     await pumpScreen(
       tester,
       AdhkarScreen(scrollController: ScrollController()),
     );
-    expect(stripsFilledWith(KhatwaColors.stripLight), findsNWidgets(6));
+    // One rule for the whole grid — no per-card exception, and nothing warm
+    // behind the words (owner, 2026-12-17).
+    expect(_stripsFilledWith(KhatwaColors.stripLight), findsNWidgets(6));
+    expect(find.byIcon(AdhkarIcons.chevron), findsNWidgets(6));
+  });
 
-    // Evening (dark): the same six strips take the deep green, so the strip
-    // follows the app and the two modes never share a green (owner,
-    // 2026-12-17). All six keep their gold chevron in both.
+  testWidgets('the same strips turn deep green in the Evening theme', (
+    tester,
+  ) async {
+    // A fresh pump: the helper's own `ScreenUtilInit` keeps its first build, so
+    // a mode change needs a new tree rather than a re-pump of the same one.
     await pumpScreen(
       tester,
       AdhkarScreen(scrollController: ScrollController()),
       dark: true,
     );
     // First prove the pump really is the Evening theme — otherwise the two
-    // assertions below would be measuring the same palette twice.
+    // assertions would be measuring one palette twice.
     expect(
       Theme.of(tester.element(find.byType(AdhkarCategoryCard).first))
           .brightness,
       Brightness.dark,
     );
-    expect(stripsFilledWith(KhatwaColors.stripDark), findsNWidgets(6));
-    expect(stripsFilledWith(KhatwaColors.stripLight), findsNothing);
+    expect(_stripsFilledWith(KhatwaColors.stripDark), findsNWidgets(6));
+    expect(_stripsFilledWith(KhatwaColors.stripLight), findsNothing);
     expect(find.byIcon(AdhkarIcons.chevron), findsNWidgets(6));
   });
 
