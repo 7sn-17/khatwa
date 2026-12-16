@@ -146,10 +146,18 @@ void main() {
     );
     final endBefore = tester.getCenter(find.byType(AyahSelectionHandle).last);
 
-    // Pull the far handle two lines down the page.
+    // Pull the far handle down to the next ayah on the page (an ayah can run
+    // over several printed lines, so the first line that carries another one
+    // is what this drag aims at).
+    final firstAyah = page.lines.first.words.first.location;
+    var target = 1;
+    while (target < page.lines.length &&
+        page.lines[target].words.every((word) => word.location == firstAyah)) {
+      target++;
+    }
     final gesture = await tester.startGesture(endBefore);
     await tester.pump();
-    await gesture.moveTo(tester.getCenter(wordOn(page, 2)));
+    await gesture.moveTo(tester.getCenter(wordOn(page, target)));
     await tester.pump();
     await gesture.up();
     await tester.pumpAndSettle();

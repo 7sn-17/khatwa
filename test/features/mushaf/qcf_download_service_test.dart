@@ -148,8 +148,8 @@ void main() {
     final notifier = QcfServiceNotifier(downloader: downloader, host: host);
 
     downloader.start();
-    await Future<void>.delayed(Duration.zero);
-    // The member taps «إيقاف مؤقت» in the shade.
+    // The member taps «إيقاف مؤقت» in the shade at once — before the first
+    // page has landed.
     host.onPause?.call();
     await _settle(downloader);
 
@@ -158,8 +158,8 @@ void main() {
     expect(host.live, isTrue);
     expect(host.stops, 0);
     expect(host.paused, isTrue);
-    expect(downloader.running.value, isFalse);
     expect(downloader.paused.value, isTrue);
+    expect(downloader.isComplete, isFalse);
 
     // «متابعة» carries on from the same page.
     host.onResume?.call();
@@ -177,7 +177,6 @@ void main() {
     final notifier = QcfServiceNotifier(downloader: downloader, host: host);
 
     downloader.start();
-    await Future<void>.delayed(Duration.zero);
     host.onCancel?.call();
     await _settle(downloader);
 

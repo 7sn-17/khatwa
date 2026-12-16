@@ -29,12 +29,15 @@ class _FakeClient extends http.BaseClient {
       );
     }
     audioRequests++;
-    // Three chunks, so the writer really streams rather than slurps.
-    final chunk = List<int>.filled(_FakeClient.audioBytes ~/ 3, 7);
+    // Three chunks, so the writer really streams rather than slurps — and the
+    // three add up to exactly the size the source reported.
+    const perChunk = _FakeClient.audioBytes ~/ 3;
+    final chunk = List<int>.filled(perChunk, 7);
+    final last = List<int>.filled(_FakeClient.audioBytes - perChunk * 2, 7);
     return http.StreamedResponse(
-      Stream<List<int>>.fromIterable(<List<int>>[chunk, chunk, chunk]),
+      Stream<List<int>>.fromIterable(<List<int>>[chunk, chunk, last]),
       200,
-      contentLength: audioBytes,
+      contentLength: _FakeClient.audioBytes,
     );
   }
 }

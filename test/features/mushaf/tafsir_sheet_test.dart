@@ -131,14 +131,11 @@ void main() {
     expect(find.text('البقرة 2'), findsOneWidget);
     expect(find.text('تفسير الميسر للآية الأولى'), findsOneWidget);
     expect(find.text('تفسير الميسر للآية الثانية'), findsOneWidget);
-    // The book's publisher and edition, and where the text was published.
-    expect(
-      find.text(
-        'مجمع الملك فهد لطباعة المصحف الشريف · إصدار ١.٠.٠ · QuranEnc.com',
-      ),
-      findsOneWidget,
-    );
-    expect(find.text('النصّ كما نشره المصدر، بلا تعديل.'), findsOneWidget);
+    // The publisher, the edition and the corpus's terms live in About →
+    // «المصادر والتراخيص», and never between the member and the ayah
+    // (owner, 2026-12-16c).
+    expect(find.textContaining('QuranEnc'), findsNothing);
+    expect(find.text('النصّ كما نشره المصدر، بلا تعديل.'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -171,12 +168,7 @@ void main() {
     expect(find.text('تفسير المختصر للآية الأولى'), findsOneWidget);
     expect(find.text('البقرة 1'), findsOneWidget);
     expect(find.text('البقرة 2'), findsOneWidget);
-    expect(
-      find.text(
-        'مركز تفسير للدراسات القرآنية · نسخة 2026-12-16 · QuranEnc.com',
-      ),
-      findsOneWidget,
-    );
+    expect(find.textContaining('QuranEnc'), findsNothing);
   });
 
   testWidgets('a large system font wraps, it never truncates', (tester) async {

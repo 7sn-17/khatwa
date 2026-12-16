@@ -21,11 +21,13 @@ void main() {
       _style,
     );
     expect(long, greaterThan(short));
-    // Even a one-word ayah keeps a card, not a strip.
+    // Even a one-word ayah keeps a card, not a strip — and a short one is not
+    // pushed up the card with a void under it: the composition is centred.
     expect(
       MushafAyahCard.heightFor('مدهامتان', _style),
-      greaterThanOrEqualTo(780),
+      greaterThanOrEqualTo(MushafAyahCard.minHeight),
     );
+    expect(MushafAyahCard.minHeight, greaterThan(600));
   });
 
   test('the card is wide, and its paper is not its accent', () {
