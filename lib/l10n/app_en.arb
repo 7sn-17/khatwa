@@ -373,6 +373,9 @@
   "ajza": "الأجزاء",
   "all": "الكل",
   "ayahsCount": "{count} آيات",
+  "ayahCountOne": "آية واحدة",
+  "ayahCountTwo": "آيتان",
+  "ayahCopied": "نُسخت الآيات",
   "@ayahsCount": {
     "placeholders": {
       "count": {
@@ -448,7 +451,113 @@
   "freezeBuyDone": "صار عندك تجميد — استخدمه في يوم تحتاجه.",
   "block": "حظر",
   "bookmarks": "المحفوظات",
-  "bookmarkAdd": "Save this page",
+  "bookmarkAdd": "احفظ الصفحة",
+  "ayahBookmark": "علامة",
+  "ayahBookmarked": "حُفظت الآية",
+  "ayahBookmarkRemoved": "أُزيلت علامة الآية",
+  "ayahBookmarksSection": "الآيات المحفوظة",
+  "tafsirAction": "Tafsir",
+  "tafsirTitle": "Tafsir",
+  "tafsirMissing": "This book has no tafsir for this ayah.",
+  "tafsirCopied": "Tafsir copied",
+  "tafsirLoadFailed": "The tafsir could not be opened.",
+  "tafsirEdition": "{publisher} · {edition} · QuranEnc.com",
+  "@tafsirEdition": {
+    "placeholders": {
+      "publisher": {
+        "type": "String"
+      },
+      "edition": {
+        "type": "String"
+      }
+    }
+  },
+  "tafsirAttribution": "Reproduced unmodified from the source.",
+  "listen": "Listen",
+  "listenClose": "Close recitation",
+  "listenPlay": "Play",
+  "listenPause": "Pause",
+  "listenPrevious": "Previous ayah",
+  "listenNext": "Next ayah",
+  "listenPreparing": "Preparing the recitation…",
+  "listenFailed": "The recitation could not be played right now.",
+  "reciters": "Reciters",
+  "reciterHint": "Choose a reciter; the recitation starts at the selected ayah and carries on.",
+  "reciterWordByWord": "Word by word",
+  "reciterAyahByAyah": "Ayah by ayah",
+  "reciterSearchHint": "Search for a reciter",
+  "reciterSearchEmpty": "No reciter by that name.",
+  "reciterGroupWord": "Word by word",
+  "reciterGroupAyah": "Ayah by ayah",
+  "recitationDownloadsTitle": "Download reciters",
+  "recitationDownloadsHint": "Download a reciter's recitation to listen with no connection.",
+  "recitationDownloadAction": "Download",
+  "recitationDownloading": "Downloading",
+  "recitationDownloaded": "Downloaded",
+  "recitationDownloadPausedLabel": "Paused",
+  "recitationDownloadPause": "Pause",
+  "recitationDownloadResume": "Resume",
+  "recitationDownloadCancel": "Cancel",
+  "recitationDownloadDelete": "Delete audio",
+  "recitationDownloadDeleteTitle": "Delete {name}'s audio?",
+  "@recitationDownloadDeleteTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "recitationDownloadDeleteBody": "It is removed from this device; the recitation stays available when you are online.",
+  "recitationDownloadDeleted": "Removed {name} from this device.",
+  "@recitationDownloadDeleted": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "recitationDownloadDone": "{name}'s recitation is downloaded.",
+  "@recitationDownloadDone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "recitationDownloadSizeUnknown": "Reading the size…",
+  "recitationDownloadFailed": "The download could not finish now; it resumes when the connection is back.",
+  "recitationDownloadNeedConnection": "A connection is needed to start.",
+  "recitationDownloadChapters": "{done} of 114 surahs",
+  "@recitationDownloadChapters": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      }
+    }
+  },
+  "recitationDownloadOnDevice": "On this device: {size}",
+  "@recitationDownloadOnDevice": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "recitationDownloadTotal": "Full size: {size}",
+  "@recitationDownloadTotal": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "recitationOfflineReady": "Plays with no connection",
+  "unitMegabyte": "MB",
+  "unitGigabyte": "GB",
+  "mushafDownloadStarted": "The mushaf pages are downloading. It carries on in the background and you can close the app.",
+  "mushafDownloadAlreadyComplete": "Every mushaf page is already on this device.",
+  "mushafDownloadPausedToast": "The mushaf page download is paused.",
+  "readingDownloadsSubtitle": "Download reciters' audio to listen with no connection.",
   "bookmarkRemove": "Remove bookmark",
   "bookmarkSaved": "Page saved",
   "bookmarkRemoved": "Bookmark removed",
@@ -458,17 +567,6 @@
   "remindersEmptyTitle": "No groups yet",
   "bookmarksEmpty": "Tap the bookmark in the reader bar to keep a page and come back to it.",
   "mushafBookmarksTab": "Bookmarks",
-  "mushafDownloaded": "Downloaded mushaf page images {pages} of {total}",
-  "@mushafDownloaded": {
-    "placeholders": {
-      "pages": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
   "cancel": "إلغاء",
   "checkForUpdates": "التحقق من وجود تحديث",
   "chooseColor": "اختر لوناً",
@@ -669,6 +767,8 @@
   "save": "حفظ",
   "search": "بحث",
   "searchSurahOrPage": "ابحث عن سورة أو رقم صفحة",
+  "searchAyahResults": "نتائج الآيات",
+  "searchAyahEmpty": "لا توجد آيات بهذه الكلمات.",
   "settings": "الإعدادات",
   "settingsSaved": "تم حفظ الإعدادات",
   "share": "مشاركة",
@@ -905,6 +1005,9 @@
   "mazayadaEnding": "جارٍ الإنهاء…",
   "mazayadaStarted": "بدأت مزايدتك — اقرأ ما شئت ثم أنهِها.",
   "mushafJumpNotReading": "يبدو أنك انتقلت لصفحة بعيدة؛ أكمل وردك بقراءة الصفحات المطلوبة.",
+  "mushafPageLoading": "جاري تحميل الصفحة",
+  "mushafDownloadTitle": "تحميل القرآن",
+  "mushafDownloadComplete": "مكتمل",
   "mazayadaSaved": "حُفظت مزايدتك · {count, plural, one{صفحة واحدة} two{صفحتان} few{{count} صفحات} many{{count} صفحة} other{{count} صفحة}}",
   "@mazayadaSaved": {
     "placeholders": {
@@ -1042,6 +1145,8 @@
   "updateAvailableTitle": "وصل تحديث جديد لخطوة",
   "updateAvailableSub": "حدّث الآن لتحصل على آخر التحسينات والإصلاحات.",
   "later": "لاحقاً",
+  "updateTelegram": "Download from Telegram",
+  "updateTelegramHint": "If the update button does not work for you, the app is also on our Telegram channel.",
   "checkingUpdate": "جارٍ التحقق…",
   "signOutMessage": "يمكنك تسجيل الدخول مجدداً في أي وقت بحساب Google.",
   "yesSignOut": "نعم، خروج",
@@ -1215,6 +1320,13 @@
   "aboutFeaturesTitle": "ماذا يقدّم لك؟",
   "aboutContactTitle": "تواصل مع المطوّر",
   "aboutContactNote": "عندك ملاحظة أو اقتراح، أو واجهتك مشكلة في التطبيق؟ راسلني مباشرة، يسعدني سماعك.",
+  "aboutSourcesTitle": "المصادر والتراخيص",
+  "aboutSourceScriptTitle": "رسم المصحف",
+  "aboutSourceScriptDetail": "خطوط مجمع الملك فهد لطباعة المصحف الشريف (KFGQPC) — رواية حفص عن عاصم، إصدار 1421هـ.",
+  "aboutSourceLayoutTitle": "تخطيط الصفحات",
+  "aboutSourceLayoutDetail": "604 صفحات، 15 سطراً لكل صفحة، و8 لصفحتي الافتتاح.",
+  "aboutSourceRecitationTitle": "Recitation",
+  "aboutSourceRecitationDetail": "Audio recordings from Quran.com (Quran Foundation), streamed from the source and never rehosted.",
   "aboutDesc": "وردك القرآني اليومي، تقرأه مع رفقتك\nوتحافظ به على ثباتك يوماً بعد يوم.",
   "aboutFeatureDailyTitle": "ورد يومي",
   "aboutFeatureDailyDetail": "صفحاتك كل يوم بحسب ما اخترته مجموعتك.",

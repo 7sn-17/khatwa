@@ -15,7 +15,7 @@
 > **Already done (do not redo):**
 > - Core back end (database, auth, profiles, groups, daily wird, streaks, account deletion), bidding / points / freeze / encouragement, public groups / reports / bans / join approval, khatmah archive / certificate payload, daily backlog — all complete server-side, migrations applied to live Supabase, SQL tests passing.
 > - Notifications / Realtime / offline / backup infrastructure, ImageKit avatars, signed APK updater + OTA patches.
-> - The mushaf reader — **replaced in Stage E** by one PNG reader over the printed page images (the QCF fonts and the vendored Quran text are gone).
+> - The mushaf reader — **replaced in Stage E** by one PNG reader over the printed page images (the QCF fonts and the vendored Quran text are gone). **Then replaced again on 2026-12-16:** the PNG reader was retired and the reader draws the QCF v2 printed mushaf from **text** — our own bundled layout pack plus one downloaded page font per page, with two bundled tafsir books (الميسر، المختصر). The `qcf_quran` package and the vendored `third_party/quran_data` stay gone. See `docs/mushaf-reader.md` and `docs/superpowers/specs/2026-12-16-qcf-text-mushaf-design.md`; the PNG-era entries below are history, not current behaviour.
 > - Final design built natively in Flutter and merged into `main` (PR #8, merge commit `34493dd`, version 1.2.0+27). Local checks green: format, analyze, 104 tests.
 > - UI polish pass (v1.2.1+28, 2026-12-10): 60fps bottom nav with an in-place
 >   icon swap and a compositor-driven spring; the bar colour now fills the

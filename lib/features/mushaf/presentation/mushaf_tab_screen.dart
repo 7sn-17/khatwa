@@ -4,11 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khatwa/core/constants/app_constants.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
-import 'package:khatwa/features/mushaf/application/mushaf_providers.dart';
-import 'package:khatwa/features/mushaf/data/mushaf_downloader.dart';
+import 'package:khatwa/features/mushaf/application/qcf_providers.dart';
 import 'package:khatwa/features/mushaf/data/mushaf_metadata.dart';
+import 'package:khatwa/features/mushaf/data/qcf_text_index.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_names.dart';
-import 'package:khatwa/features/mushaf/presentation/mushaf_night.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_sheets.dart';
 import 'package:khatwa/features/mushaf/presentation/open_mushaf_reader.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
@@ -78,6 +77,9 @@ class _MushafScreenState extends ConsumerState<MushafScreen>
       vsync: this,
       duration: const Duration(milliseconds: 550),
     )..forward();
+    // The first search must not be the one that pays for the index: the pass
+    // over the 604 bundled pages starts now, quietly, behind the grid.
+    ref.read(qcfSearchWarmupProvider);
   }
 
   @override
@@ -139,35 +141,44 @@ class _MushafScreenState extends ConsumerState<MushafScreen>
     unawaited(_openPage(kMushafAjza[juz - 1].startPage));
   }
 
-  String _normalize(String value) => value
-      .trim()
-      .replaceAll(RegExp('[أإآٱ]'), 'ا')
-      .replaceAll('ة', 'ه')
-      .replaceAll('ى', 'ي');
-
-  List<int> get _filteredSurahs {
-    final query = _normalize(_query);
-    final all = List<int>.generate(114, (i) => i + 1);
-    return all.where((surah) {
-      if (_filter == _SurahFilter.makki && _madaniSurahs.contains(surah)) {
-        return false;
-      }
-      if (_filter == _SurahFilter.madani && !_madaniSurahs.contains(surah)) {
-        return false;
-      }
-      if (query.isEmpty) return true;
-      final name = _normalize(mushafSurahNames(l10n)[surah - 1]);
-      if (name.contains(query)) return true;
-      final number = int.tryParse(query);
-      if (number == null) return false;
-      if (number == surah) return true;
-      final start = kMushafSurahs[surah - 1].startPage;
-      final end = surah < 114
-          ? kMushafSurahs[surah].startPage - 1
-          : AppConstants.totalMushafPages;
-      return number >= start && number <= end;
-    }).toList();
+  /// Opens the page a search hit lives on, with that ayah already selected.
+  void _openAyah(QcfAyah ayah) {
+    unawaited(
+      openMushafReader(
+        context,
+        initialPage: ayah.page,
+        resumeFromSaved: false,
+        highlightLocation: ayah.location,
+      ),
+    );
   }
+
+  /// The tab's own folding for names and page numbers, on the same rules the
+  /// ayah search uses (so `الله` finds `ٱللَّهِ` in both).
+  String _normalize(String value) => normalizeArabicForSearch(value);
+
+  /// Whether the query is long enough to mean an ayah: a lone letter matches
+  /// thousands of them, so it is never searched.
+  bool get _searchesAyahs => _normalize(_query).length >= 2;
+
+  /// The surahs the tab is showing: the مكية/مدنية filter, then the search —
+  /// by name (folded, so diacritics and hamza forms do not matter), by surah
+  /// number, or by a page printed inside the surah. The rule itself lives in
+  /// [mushafSurahMatches], where it can be tested without a screen.
+  List<int> get _filteredSurahs {
+    final names = mushafSurahNames(l10n);
+    return <int>[
+      for (var surah = 1; surah <= 114; surah++)
+        if (_passesFilter(surah) && mushafSurahMatches(surah, _query, names))
+          surah,
+    ];
+  }
+
+  bool _passesFilter(int surah) => switch (_filter) {
+    _SurahFilter.all => true,
+    _SurahFilter.makki => !_madaniSurahs.contains(surah),
+    _SurahFilter.madani => _madaniSurahs.contains(surah),
+  };
 
   String _countText(AppLocalizations l10n, int count) {
     if (count == 0) return '';
@@ -336,7 +347,9 @@ class _MushafScreenState extends ConsumerState<MushafScreen>
                             ),
                           ),
                           const SizedBox(height: 14),
-                          if (surahs.isEmpty)
+                          if (_searchesAyahs)
+                            _AyahResults(query: _query, onOpen: _openAyah),
+                          if (surahs.isEmpty && !_searchesAyahs)
                             Padding(
                               padding: const EdgeInsets.only(top: 24),
                               child: KhatwaEmptyState(
@@ -1488,7 +1501,7 @@ class _PagesGridState extends State<_PagesGrid> {
               childAspectRatio: 0.76,
             ),
             itemCount: kMushafPageCount,
-            itemBuilder: (context, index) => _PageThumb(
+            itemBuilder: (context, index) => _PageTile(
               page: index + 1,
               onTap: () => widget.onTap(index + 1),
             ),
@@ -1499,53 +1512,166 @@ class _PagesGridState extends State<_PagesGrid> {
   }
 }
 
-/// The pages saved on this device, newest first.
+/// The ayah hits under the surah list: the Quran's own plain text, folded and
+/// matched against what the member typed.
+class _AyahResults extends ConsumerWidget {
+  const _AyahResults({required this.query, required this.onOpen});
+
+  final String query;
+  final ValueChanged<QcfAyah> onOpen;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final tokens = KhatwaTokens.of(context);
+    final names = mushafSurahNames(l10n);
+    final hits = ref.watch(qcfAyahSearchProvider(query));
+    return hits.when(
+      loading: () => Row(
+        children: <Widget>[
+          KhatwaSpinner(color: tokens.muted, size: 16),
+          const SizedBox(width: 8),
+          Text(l10n.searchAyahResults, style: KhatwaText.meta(tokens.muted)),
+        ],
+      ),
+      // A section that cannot read the pack stays silent: the surah list below
+      // still works, and the screen's own retry is the pull-to-refresh.
+      error: (error, stack) => const SizedBox.shrink(),
+      data: (ayahs) {
+        if (ayahs.isEmpty) {
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Text(
+              l10n.searchAyahEmpty,
+              style: KhatwaText.meta(tokens.muted),
+            ),
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(
+              l10n.searchAyahResults,
+              style: KhatwaText.sectionLabel(tokens.muted),
+            ),
+            const SizedBox(height: 8),
+            for (final ayah in ayahs)
+              _AyahHitRow(
+                ayah: ayah,
+                surahName: ayah.surah >= 1 && ayah.surah <= names.length
+                    ? names[ayah.surah - 1]
+                    : '',
+                onTap: () => onOpen(ayah),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// One ayah hit: its reference and the first two lines of its text.
+class _AyahHitRow extends StatelessWidget {
+  const _AyahHitRow({
+    required this.ayah,
+    required this.surahName,
+    required this.onTap,
+  });
+
+  final QcfAyah ayah;
+  final String surahName;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = KhatwaTokens.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: _Pressable(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            color: tokens.card,
+            border: Border.all(color: tokens.line),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                '$surahName ${ayah.ayah}',
+                style: KhatwaText.rowTitle(tokens.ink),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                ayah.text,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                textDirection: TextDirection.rtl,
+                style: KhatwaText.rowSub(tokens.muted),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One page tile in the grid: the page's number and the surah (or surahs)
+/// printed on it.
 ///
-/// The same list the reader's bookmark button writes to (device-local, shared
-/// One page thumbnail in the grid.
-class _PageThumb extends ConsumerWidget {
-  const _PageThumb({required this.page, required this.onTap});
+/// Pure text drawn in Khatwa's own type — **no thumbnail**, no image, no font
+/// load. A page's script is only meaningful inside its own 2 MB page font, so a
+/// live preview would cost a download and a font load per cell to say what one
+/// line of text says exactly. The names come from the page→surah table, so the
+/// grid costs nothing in RAM, download or APK size.
+class _PageTile extends StatelessWidget {
+  const _PageTile({required this.page, required this.onTap});
 
   final int page;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    // A cell that is built is a cell that is on screen, so asking for the page
-    // here is exactly what "browsing warms the cache" means: lowest priority,
-    // and it never pre-empts the page the user actually opens.
-    ref.read(mushafDownloaderProvider).hint(<int>[
-      page,
-    ], priority: MushafDownloader.priorityVisible);
-    final file = ref.watch(mushafPageFileProvider(page));
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final tokens = KhatwaTokens.of(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    Widget thumb = const SizedBox.expand();
-    if (file != null) {
-      thumb = Image.file(
-        file,
-        fit: BoxFit.contain,
-        cacheWidth: 220,
-        errorBuilder: (context, error, stackTrace) => const SizedBox.expand(),
-      );
-      if (isDark) {
-        thumb = ColorFiltered(colorFilter: kMushafNightFilter, child: thumb);
-      }
-    }
+    final names = mushafSurahNames(l10n);
+    final label = mushafSurahsOnPage(page)
+        .map(
+          (surah) =>
+              surah >= 1 && surah <= names.length ? names[surah - 1] : '',
+        )
+        .where((name) => name.isNotEmpty)
+        .join(' · ');
     return _Pressable(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
-      child: Column(
-        children: <Widget>[
-          Expanded(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(10),
-              child: ColoredBox(color: tokens.soft, child: thumb),
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+        decoration: BoxDecoration(
+          color: tokens.card,
+          border: Border.all(color: tokens.line),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: <Widget>[
+            Text('$page', style: KhatwaText.rowTitle(tokens.ink)),
+            const SizedBox(height: 5),
+            Flexible(
+              child: Text(
+                label,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: KhatwaText.meta(tokens.muted),
+              ),
             ),
-          ),
-          const SizedBox(height: 4),
-          Text('$page', style: KhatwaText.meta(tokens.muted)),
-        ],
+          ],
+        ),
       ),
     );
   }

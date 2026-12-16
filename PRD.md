@@ -9,7 +9,7 @@
 - **First platform:** Android only.
 - **First language:** Arabic only, with infrastructure for English in the future (i18n from the start, without actual translation now).
 - **Price:** Free, free, free, completely free, for the sake of God, as charity and reward. No ads, no subscription, no in-app purchases, no payment methods.
-- **Mushaf reference:** the Maknoon Hafs printed page images, pages 1 to 604 (one PNG per page, ~70 MB in total), as decided in Stage E. The app downloads a page the first time it is needed and keeps it on the phone for the life of the install: nothing of the mushaf is bundled in the APK, and **nothing of it ever comes from our server**.
+- **Mushaf reference:** the Madinah mushaf as **text**, in the QCF v2 (1421H) print — `code_v2`/`line_v2`, 604 pages, 15 lines each (8 on the two openings) — as decided 2026-12-16 (replacing the Stage E printed page images). The **layout pack and the two tafsir books are bundled** in the APK; the app downloads only the **page fonts**, one small font per page, the first time a page is needed, and keeps them on the phone for the life of the install. **Nothing of the Quran ever comes from our server.**
 - **Date:** 2026-12-07
 - **Product owner and app admin:** Hassan Al-Muhammad
 
@@ -34,7 +34,7 @@ A group wird app: a group of friends chooses a daily number of pages, and the ap
 - iOS and Apple Login (the app will not be published on Apple).
 - A website or Domain (no Domain will be bought, Cloudflare will not be used, and no infrastructure will be prepared for it).
 - Making money in any form.
-- Audio, tafsir, and translation inside the reader in the first version (advanced phases, if any, in a later document).
+- Audio and translation inside the reader (advanced phases, if any, in a later document). **Tafsir is no longer out of scope:** since 2026-12-16 the reader carries two bundled tafsir books (الميسر and المختصر), read offline from the selection — see `docs/mushaf-reader.md`.
 - Details of the khatmah certificate (left for the end).
 
 ---
@@ -768,19 +768,24 @@ These four ideas are recorded only as future options. They do not change the Bac
 
 1. ~~Details of the khatmah certificate~~ — **decided 2026-12-09**: the full certificate (title, group, khatmah number, Hijri and Gregorian date range, a du'a, and every reader with their pages), drawn and shared as an image by the app; the server only stores the data.
 2. The future benefit of points beyond ranking and freeze — decided after trying the app.
-3. Any audio, tafsir, or translation feature — if any, in a later document.
+3. ~~Any tafsir feature~~ — **decided 2026-12-16**: two books ship **bundled** and offline, التفسير الميسر (default) and المختصر في تفسير القرآن الكريم, both from QuranEnc, unmodified, with the publisher and the edition shown; the rest (ابن كثير، الطبري، السعدي) arrive later as on-demand downloads. Audio and translation remain deferred, for a later document.
 4. Screen and interface design — a separate document and phase after finishing the Back End.
 
 ---
 
-## Appendix A: Technical Foundation — Mushaf Rendering (QCF) — superseded
+## Appendix A: Technical Foundation — Mushaf Rendering (QCF) — partially current again
 
-> **Superseded by Stage E.** The app no longer renders Quran text: the QCF
-> fonts, the per-page glyph stream and the vendored `third_party/quran_data`
-> package were removed, and the reader now shows the printed page images. The
-> appendix below is kept as the analysis that led to the first implementation —
-> and as the record of why a per-page font approach was rejected — but it no
-> longer describes current behaviour. See `docs/mushaf-reader.md`.
+> **Stage E superseded this appendix; 2026-12-16 brought the text approach
+> back, built our own way.** The reader draws the printed mushaf from **text**
+> again — one bundled layout pack (a glyph stream per word, generated and
+> validated by `tool/build_qcf_pack.mjs` from the public Quran.com v4 API) plus
+> one downloaded font per page — but **not** through the `qcf_quran` package or
+> the vendored `third_party/quran_data`, which are gone for good. So the analysis
+> below is current in its *approach* (per-page fonts over a per-word glyph
+> stream) and historical in its *implementation*: read it for the reasoning, and
+> `docs/mushaf-reader.md` plus
+> `docs/superpowers/specs/2026-12-16-qcf-text-mushaf-design.md` for what is
+> actually built.
 
 This appendix is the practical technical foundation of the app. It is written so that any developer reading this PRD understands exactly how the mushaf is rendered, what to reuse, what to fix, and what to improve — without needing any other source. It is based on a full analysis of the three reference repositories and the 31:47 tutorial by their author, Mahmoud Atef.
 

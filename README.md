@@ -34,8 +34,9 @@ morning, and the app keeps everyone going with personal and group streaks, point
 and a friendly leaderboard.
 
 It is **Arabic-first**, **Android-only** and built to run on a free tier: the
-phone owns the reading (a 604-page mushaf it downloads once), while Supabase is
-the single source of truth for groups, assignments and rankings.
+phone owns the reading (the mushaf's page fonts it downloads once and keeps),
+while Supabase is the single source of truth for groups, assignments and
+rankings.
 
 > **Why it exists** — reading alone is easy to drop. Reading together, with a
 > streak on the line and a place on the board, is not.
@@ -77,7 +78,7 @@ the single source of truth for groups, assignments and rankings.
 
 | | Feature | What it does |
 | --- | --- | --- |
-| 📖 | **Quran reader (page images)** | The full 604-page mushaf as printed page images. Downloaded once and kept forever, so it reads fully offline. Browse by surah, juz or thumbnail, pick your own reading direction, and use night mode that inverts the page without touching the cache. |
+| 📖 | **Quran reader (text mushaf)** | The full 604-page Madinah mushaf, drawn from its own printed text in the QCF v2 page fonts (downloaded once, kept forever, so it reads fully offline). Select an ayah to copy, share, bookmark or read its tafsir — the Muyassar and the Mukhtasar, both bundled — and search the Quran's text. Browse by surah, juz or page, pick your own reading direction, and read night mode in the app's own colours. |
 | 👥 | **Group wirds** | Create a group or join one with a four-character code. Khatwa splits the daily pages for the group and tells each member exactly what to read today. |
 | ✅ | **Finish, undo, offline** | “I finished my wird” is idempotent and can be undone before midnight. If the network is down, the finish is queued and synced later with its real time. |
 | 🔥 | **Streaks** | A personal streak that breaks on any missed day, and a group streak that *freezes* (not breaks) on a single miss. |
@@ -210,7 +211,7 @@ node --test supabase/functions/send-notifications/render_test.mjs   # Edge Funct
 | [`docs/SETUP.md`](docs/SETUP.md) | Cloud projects, Google sign-in, Firebase/FCM, signing |
 | [`docs/RELEASING.md`](docs/RELEASING.md) | The automated signed-APK release pipeline |
 | [`docs/OTA.md`](docs/OTA.md) | Over-the-air patches: baselines, runbook, signing |
-| [`docs/mushaf-reader.md`](docs/mushaf-reader.md) | The page-image mushaf reader |
+| [`docs/mushaf-reader.md`](docs/mushaf-reader.md) | The text mushaf: the pack, the fonts, selection, tafsir, search |
 | [`supabase/README.md`](supabase/README.md) | Database schema, RPCs and scheduled jobs |
 
 ---

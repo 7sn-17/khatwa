@@ -1,5 +1,6 @@
 import 'package:http/http.dart' as http;
 import 'package:khatwa/core/config/app_config.dart';
+import 'package:khatwa/core/constants/app_constants.dart';
 import 'package:khatwa/core/storage/shared_preferences_provider.dart';
 import 'package:khatwa/features/updates/application/installed_app.dart';
 import 'package:khatwa/features/updates/application/update_state.dart';
@@ -109,6 +110,16 @@ class UpdateController extends _$UpdateController {
     }
     return launchUrl(uri, mode: LaunchMode.externalApplication);
   }
+
+  /// Opens the release channel, where the same APK is posted.
+  ///
+  /// The door that is always open: `github.com` is blocked on some networks, so
+  /// the member gets a way to the app that does not depend on the install
+  /// dialog's own link working (owner, 2026-12-16d).
+  Future<bool> openTelegramChannel() => launchUrl(
+    Uri.parse(AppConstants.telegramChannelUrl),
+    mode: LaunchMode.externalApplication,
+  );
 
   Future<void> _runCheck({required bool force}) async {
     final previous = state;

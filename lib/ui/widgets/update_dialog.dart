@@ -27,6 +27,7 @@ class UpdateDialog {
     required String newVersion,
     required String whatsNew,
     required Future<bool> Function() onUpdate,
+    required Future<bool> Function() onTelegram,
   }) {
     final l10n = AppLocalizations.of(context);
     return _showBlurredDialog(
@@ -49,36 +50,64 @@ class UpdateDialog {
             _WhatsNewBox(whatsNew: whatsNew),
           ],
         ),
-        actions: <Widget>[
-          Expanded(
-            flex: 10,
-            child: _UpdateGhostButton(
-              label: l10n.later,
-              onPressed: () => Navigator.of(context).pop(),
+        actions: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                Expanded(
+                  flex: 10,
+                  child: _UpdateGhostButton(
+                    label: l10n.later,
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ),
+                const SizedBox(width: 9),
+                Expanded(
+                  flex: 14,
+                  child: _UpdatePrimaryButton(
+                    label: l10n.updateNow,
+                    icon: LucideIcons.download,
+                    onPressed: () async {
+                      // One tap opens the APK download directly — the real
+                      // manifest's URL, via the update controller. No
+                      // intermediate Release page.
+                      final opened = await onUpdate();
+                      if (!context.mounted) return;
+                      // A download link that will not open keeps the dialog
+                      // where it is: the channel button below is the way out,
+                      // and closing on failure is what would take it away.
+                      if (opened) {
+                        Navigator.of(context).pop();
+                        return;
+                      }
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(l10n.updateLaunchFailed)),
+                      );
+                    },
+                  ),
+                ),
+              ],
             ),
-          ),
-          const SizedBox(width: 9),
-          Expanded(
-            flex: 14,
-            child: _UpdatePrimaryButton(
-              label: l10n.updateNow,
-              icon: LucideIcons.download,
+            const SizedBox(height: 10),
+            // Always here, never only after a failure (owner, 2026-12-16d):
+            // whether `github.com` is reachable on the member's own connection
+            // is not something this app can know.
+            _UpdateGhostButton(
+              label: l10n.updateTelegram,
+              hint: l10n.updateTelegramHint,
+              icon: LucideIcons.send,
               onPressed: () async {
-                // One tap opens the APK download directly — the real
-                // manifest's URL, via the update controller. No
-                // intermediate Release page.
-                final opened = await onUpdate();
-                if (!context.mounted) return;
-                Navigator.of(context).pop();
-                if (!opened) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text(l10n.updateLaunchFailed)),
-                  );
-                }
+                final opened = await onTelegram();
+                if (!context.mounted || opened) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(l10n.updateLaunchFailed)),
+                );
               },
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -95,14 +124,16 @@ class UpdateDialog {
         icon: LucideIcons.badgeCheck,
         title: l10n.updateLatestTitle,
         sub: l10n.updateLatestSub(currentVersion),
-        actions: <Widget>[
-          Expanded(
-            child: _UpdatePrimaryButton(
-              label: l10n.done,
-              onPressed: () => Navigator.of(context).pop(),
+        actions: Row(
+          children: <Widget>[
+            Expanded(
+              child: _UpdatePrimaryButton(
+                label: l10n.done,
+                onPressed: () => Navigator.of(context).pop(),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -164,6 +195,10 @@ class UpdateDialog {
 
 /// The dialog shell — HTML `.sheet.update-modal`: centred, radius
 /// 28, padding 22/20/18, one clear title, buttons stay put.
+///
+/// The card is capped at 85% of the screen and its *body* scrolls, so a third
+/// button (the release channel) and a long "ما الجديد" can never overflow it —
+/// on a short phone, or at a large system font, the middle moves instead.
 class _UpdateShell extends StatelessWidget {
   const _UpdateShell({
     required this.icon,
@@ -177,7 +212,7 @@ class _UpdateShell extends StatelessWidget {
   final String title;
   final String sub;
   final Widget? body;
-  final List<Widget> actions;
+  final Widget actions;
 
   @override
   Widget build(BuildContext context) {
@@ -187,61 +222,71 @@ class _UpdateShell extends StatelessWidget {
     final pri = isDark ? KhatwaColors.emeraldDark : KhatwaColors.emerald;
     final ink = isDark ? KhatwaColors.darkInk : KhatwaColors.lightInk;
     final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
+    final body = this.body;
     return Dialog(
       backgroundColor: card,
       insetPadding: const EdgeInsets.symmetric(horizontal: 22),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 22, 20, 18),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            // HTML `.update-ic`: 58px, radius 19, soft bg, emerald icon.
-            Align(
-              child: Container(
-                width: 58,
-                height: 58,
-                decoration: BoxDecoration(
-                  color: soft,
-                  borderRadius: BorderRadius.circular(19),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.85,
+        ),
+        // The whole card scrolls inside its cap: at a large system font on a
+        // short phone, the dialog moves instead of painting overflow stripes.
+        child: SingleChildScrollView(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 22, 20, 18),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                // HTML `.update-ic`: 58px, radius 19, soft bg, emerald icon.
+                Align(
+                  child: Container(
+                    width: 58,
+                    height: 58,
+                    decoration: BoxDecoration(
+                      color: soft,
+                      borderRadius: BorderRadius.circular(19),
+                    ),
+                    alignment: Alignment.center,
+                    child: Icon(icon, size: 27, color: pri),
+                  ),
                 ),
-                alignment: Alignment.center,
-                child: Icon(icon, size: 27, color: pri),
-              ),
-            ),
-            const SizedBox(height: 11),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w800,
-                height: 1.5,
-                color: ink,
-                fontFamily: AppTheme.fontFamily,
-              ),
-            ),
-            const SizedBox(height: 5),
-            Align(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 300),
-                child: Text(
-                  sub,
+                const SizedBox(height: 11),
+                Text(
+                  title,
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontSize: 13,
-                    height: 1.7,
-                    color: muted,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    height: 1.5,
+                    color: ink,
                     fontFamily: AppTheme.fontFamily,
                   ),
                 ),
-              ),
+                const SizedBox(height: 5),
+                Align(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 300),
+                    child: Text(
+                      sub,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 13,
+                        height: 1.7,
+                        color: muted,
+                        fontFamily: AppTheme.fontFamily,
+                      ),
+                    ),
+                  ),
+                ),
+                if (body != null) ...<Widget>[const SizedBox(height: 4), body],
+                const SizedBox(height: 14),
+                actions,
+              ],
             ),
-            if (body != null) ...<Widget>[const SizedBox(height: 4), body!],
-            const SizedBox(height: 14),
-            Row(children: actions),
-          ],
+          ),
         ),
       ),
     );
@@ -342,16 +387,22 @@ class _VersionBox extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 2),
-        Text(
-          version,
-          textDirection: TextDirection.ltr,
-          style: TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.w800,
-            height: 1.25,
-            color: versionColor,
-            fontFamily: AppTheme.fontFamily,
-            fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+        // A version is one unbreakable string: at a large system font it scales
+        // down instead of pushing its box out of the route.
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            version,
+            textDirection: TextDirection.ltr,
+            maxLines: 1,
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+              height: 1.25,
+              color: versionColor,
+              fontFamily: AppTheme.fontFamily,
+              fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+            ),
           ),
         ),
       ],
@@ -400,6 +451,11 @@ class _WhatsNewBox extends StatelessWidget {
     final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
     final pri = isDark ? KhatwaColors.emeraldDark : KhatwaColors.emerald;
     final sections = _parse();
+    // "مرّر لقراءة الكل" is a nicety, not information: at a large system
+    // font it would crowd the heading out of its own row (and a
+    // self-wrapping Arabic word reads badly), so it simply gives way.
+    // Nothing overflows — the rule the whole app follows.
+    final showScrollHint = MediaQuery.textScalerOf(context).scale(1) <= 1.3;
     return Container(
       padding: const EdgeInsets.fromLTRB(15, 13, 15, 6),
       decoration: BoxDecoration(
@@ -430,14 +486,19 @@ class _WhatsNewBox extends StatelessWidget {
                   ),
                 ),
               ),
-              Text(
-                l10n.whatsNewScrollHint,
-                style: TextStyle(
-                  fontSize: 11,
-                  color: muted,
-                  fontFamily: AppTheme.fontFamily,
+              if (showScrollHint)
+                Flexible(
+                  child: Text(
+                    l10n.whatsNewScrollHint,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: muted,
+                      fontFamily: AppTheme.fontFamily,
+                    ),
+                  ),
                 ),
-              ),
             ],
           ),
           const SizedBox(height: 9),
@@ -520,31 +581,38 @@ class _UpdatePrimaryButton extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final pri = isDark ? KhatwaColors.emeraldDark : KhatwaColors.emerald;
     final fg = isDark ? const Color(0xFF07332B) : Colors.white;
-    return SizedBox(
-      height: 54,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 54, maxHeight: 96),
       child: Material(
         color: pri,
         borderRadius: BorderRadius.circular(16),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onPressed,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: <Widget>[
-              if (icon != null) ...<Widget>[
-                Icon(icon, size: 18, color: fg),
-                const SizedBox(width: 7),
-              ],
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w700,
-                  color: fg,
-                  fontFamily: AppTheme.fontFamily,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: <Widget>[
+                if (icon != null) ...<Widget>[
+                  Icon(icon, size: 18, color: fg),
+                  const SizedBox(width: 7),
+                ],
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 2,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                      color: fg,
+                      fontFamily: AppTheme.fontFamily,
+                    ),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -554,11 +622,22 @@ class _UpdatePrimaryButton extends StatelessWidget {
 
 /// Ghost button (HTML `.btn.ghost`): card bg, 1px line border,
 /// ink text, radius 16, min-height 54.
+///
+/// An [icon] puts a glyph before the label (the release channel's paper plane);
+/// a [hint] is one small muted line *under* the button, saying what the door is
+/// for without turning it into an error message.
 class _UpdateGhostButton extends StatelessWidget {
-  const _UpdateGhostButton({required this.label, required this.onPressed});
+  const _UpdateGhostButton({
+    required this.label,
+    required this.onPressed,
+    this.icon,
+    this.hint,
+  });
 
   final String label;
   final VoidCallback onPressed;
+  final IconData? icon;
+  final String? hint;
 
   @override
   Widget build(BuildContext context) {
@@ -566,30 +645,70 @@ class _UpdateGhostButton extends StatelessWidget {
     final card = isDark ? KhatwaColors.darkCard : KhatwaColors.lightCard;
     final line = isDark ? KhatwaColors.darkLine : KhatwaColors.lightLine;
     final ink = isDark ? KhatwaColors.darkInk : KhatwaColors.lightInk;
-    return SizedBox(
-      height: 54,
-      child: Material(
-        color: card,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: line),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onPressed,
-          child: Center(
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 14.5,
-                fontWeight: FontWeight.w700,
-                color: ink,
-                fontFamily: AppTheme.fontFamily,
+    final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
+    final hint = this.hint;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        SizedBox(
+          // A minimum, never a fixed height: a busy or wrapping label grows the
+          // control instead of spilling out of it.
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 54, maxHeight: 96),
+            child: Material(
+              color: card,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: BorderSide(color: line),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: onPressed,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: <Widget>[
+                      if (icon != null) ...<Widget>[
+                        Icon(icon, size: 18, color: ink),
+                        const SizedBox(width: 7),
+                      ],
+                      Flexible(
+                        child: Text(
+                          label,
+                          maxLines: 2,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w700,
+                            color: ink,
+                            fontFamily: AppTheme.fontFamily,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
         ),
-      ),
+        if (hint != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 7, 4, 0),
+            child: Text(
+              hint,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 11.5,
+                height: 1.6,
+                color: muted,
+                fontFamily: AppTheme.fontFamily,
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

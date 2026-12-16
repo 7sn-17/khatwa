@@ -26,6 +26,15 @@ on:
           publishing anything. Nothing is ever released by a drill.
         type: boolean
         default: false
+      test_build:
+        description: >-
+          Builds and signs both APKs and uploads them as run artifacts, but
+          publishes **nothing**: no GitHub Release, no `patches` baseline
+          archive, no mirror rows. Use it to prove a native change (Kotlin,
+          manifest, Gradle) compiles and produces a patchable host before a
+          real release — `verify` cannot see Android code at all.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -236,7 +245,14 @@ jobs:
     needs: [verify, detect]
     if: needs.detect.outputs.should_release == 'true' && inputs.drill_ota_gate != true
     runs-on: ubuntu-24.04
-    timeout-minutes: 50
+    # The job builds **three** full release builds (the arm64 warm-up, the
+    # flutter_patcher host, and the 32-bit APK) plus the OTA checks, so the
+    # budget has to cover a slow mirror day. 50 minutes was measured at 19 on a
+    # good day and was still the wrong number: on 2026-12-16 the 32-bit step was
+    # killed at 90 seconds (exit 143) and the whole release failed with it. The
+    # step itself is now unkillable-by-failure (see below); this is the headroom
+    # it should have had anyway.
+    timeout-minutes: 75
     permissions:
       contents: write
     steps:
@@ -531,7 +547,7 @@ jobs:
             build/release-input/
 
       - name: Save OTA baselines
-        if: env.OTA_HOST == 'true'
+        if: env.OTA_HOST == 'true' && inputs.test_build != true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -612,10 +628,34 @@ jobs:
       # host above must NOT use the bucket: its `libflutter.so` is not
       # byte-identical to Central's, and `flutter_patcher` verifies that binary
       # against the engine manifest before injecting (ENGINE_INJECTION_FAILED).
+      # The 32-bit build is the **third** full Gradle build on this runner, and
+      # the arm64 pair before it leaves a great deal behind: the warm-up APK, the
+      # patcher's own scratch project (a full second copy of the app), and the
+      # health check's output. Freeing what is no longer needed is part of the
+      # 2026-12-16 fix: that run's 32-bit step was killed at 90 s (exit 143)
+      # after the arm64 work had taken the job's disk and time budget.
+      # The staged APKs live in build/release-input — never remove those.
+      - name: Free disk for the 32-bit build
+        run: |
+          set -euo pipefail
+          rm -rf "$RUNNER_TEMP/fp-host" "$RUNNER_TEMP/fp-health" \
+                 "$HOME"/.flutter_patcher/builds 2>/dev/null || true
+          df -h / | tail -n 1
+
       - name: Let the 32-bit build use Flutter's engine bucket
         run: python3 tool/patch_android_release.py --engine-bucket
 
       - name: Build the 32-bit APK (armeabi-v7a)
+        # **A 32-bit build can never sink the release** (AGENTS.md), and a
+        # *killed* step is as much "no 32-bit APK this release" as a failed
+        # Gradle fetch. The 2026-12-16 run proved the difference matters: a
+        # SIGTERM (exit 143) never reached this step's own graceful fallback, so
+        # it failed the job and skipped signing and publishing altogether —
+        # taking the arm64 release down with a build nobody needed.
+        # With this, every outcome below is the same one: the arm64 APK and the
+        # catalog ship, and `update.json` simply carries no `armeabi-v7a` URL,
+        # so a 32-bit device reads *up to date* instead of a 404.
+        continue-on-error: true
         env:
           GRADLE_OPTS: >-
             -Dorg.gradle.internal.repository.max.retries=8
@@ -672,6 +712,32 @@ jobs:
           mkdir -p build/release-input
           cp "$apk" build/release-input/
           echo "Built the 32-bit APK ($(stat -c%s "$apk") bytes)."
+
+      # Whatever happened above — built, refused by a mirror, or killed by the
+      # runner — the release states plainly which APKs it is shipping, in the
+      # summary the owner reads. A step that cannot fail the job must never be
+      # able to lose a build quietly.
+      - name: Report the 32-bit build
+        run: |
+          set -uo pipefail
+          apk=build/release-input/app-armeabi-v7a-release.apk
+          if [ -f "$apk" ]; then
+            echo "32-bit APK: in this release ($(stat -c%s "$apk") bytes)"
+            {
+              echo ""
+              echo "## 32-bit APK: shipped ($(stat -c%s "$apk") bytes)"
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning title=No 32-bit APK this release::The armeabi-v7a build produced no APK (the step's log says why). Publishing arm64 only; update.json advertises no 32-bit build, so a 32-bit device is told it is up to date."
+            {
+              echo ""
+              echo "## 32-bit APK: NOT BUILT"
+              echo ""
+              echo "The \`armeabi-v7a\` build produced no APK. This release ships"
+              echo "**arm64 only**; \`update.json\` carries no \`armeabi-v7a\` URL,"
+              echo "so a 32-bit device is answered *up to date* — never a 404."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       # The rolling baseline archive and the patch catalog live on a
       # non-`v*`, prerelease `patches` release, so the in-app APK updater (which
@@ -829,6 +895,39 @@ jobs:
             > build/app/outputs/flutter-apk/update.json
           cat build/app/outputs/flutter-apk/update.json
 
+      # The owner's only manual step is uploading the APK to the channel and
+      # pasting this post (owner, 2026-12-16d). It is written from the same
+      # reviewed body the update dialog shows, so the two can never disagree,
+      # and it is printed in the run summary where it can be copied as it is.
+      - name: Fill the ready-to-paste Telegram post
+        env:
+          LC_ALL: C.UTF-8
+          LANG: C.UTF-8
+        run: |
+          set -euo pipefail
+          size_mb() { awk -v b="$(stat -c%s "$1")" \
+            'BEGIN { printf "%.1f MB", b / 1048576 }'; }
+          args=(--version "$RELEASE_TAG" --out release_notes/telegram_ar.txt)
+          if [ -f release-assets/Khatwa.apk ]; then
+            args+=(--arm64 --size64 "$(size_mb release-assets/Khatwa.apk)")
+          fi
+          if [ -f release-assets/Khatwa-armeabi-v7a.apk ]; then
+            args+=(--arm32 --size32 "$(size_mb release-assets/Khatwa-armeabi-v7a.apk)")
+          fi
+          tool/telegram_post.sh "${args[@]}"
+          echo "--- the post ---"
+          cat release_notes/telegram_ar.txt
+          {
+            echo ""
+            echo "## Telegram post — ready to paste in the channel"
+            echo ""
+            echo "Upload the APK(s) to the channel, then paste this:"
+            echo ""
+            echo '```'
+            cat release_notes/telegram_ar.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
       # **Strict Golden Rule** (AGENTS.md): a release must always be a patchable
       # OTA host. The check lives in `tool/check_ota_gate.sh` so the release job
       # and its self-test (`ota_gate_self_test`, `-f drill_ota_gate=true`) run
@@ -846,6 +945,7 @@ jobs:
             release-assets/*.apk
             build/app/outputs/flutter-apk/update.json
             build/apk-signature-*.txt
+            release_notes/telegram_ar.txt
           if-no-files-found: error
           # Re-publishing the same tag must replace the previous artifact
           # instead of failing on the name collision.
@@ -853,6 +953,7 @@ jobs:
           retention-days: 30
 
       - name: Publish to GitHub Releases
+        if: ${{ inputs.test_build != true }}
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ env.RELEASE_TAG }}
@@ -873,6 +974,7 @@ jobs:
       # Only the tiny catalog is mirrored. The 26 MB APK is never copied
       # anywhere else: Supabase's free-tier egress would not survive it.
       - name: Mirror the release catalog (CDN copies + Supabase)
+        if: ${{ inputs.test_build != true }}
         continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

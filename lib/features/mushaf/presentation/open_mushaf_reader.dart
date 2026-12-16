@@ -37,6 +37,7 @@ Future<void> openMushafReader(
   String? assignmentId,
   String? groupId,
   bool resumeFromSaved = true,
+  String? highlightLocation,
 }) {
   return Navigator.of(context).push(
     KhatwaSubRoute<void>(
@@ -48,6 +49,7 @@ Future<void> openMushafReader(
         assignmentId: assignmentId,
         groupId: groupId,
         resumeFromSaved: resumeFromSaved,
+        highlightLocation: highlightLocation,
       ),
     ),
   );

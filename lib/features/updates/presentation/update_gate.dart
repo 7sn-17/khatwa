@@ -187,6 +187,8 @@ class _UpdateGateState extends ConsumerState<UpdateGate>
         whatsNew: (release.notes ?? '').trim(),
         onUpdate: () =>
             ref.read(updateControllerProvider.notifier).openDownload(release),
+        onTelegram: () =>
+            ref.read(updateControllerProvider.notifier).openTelegramChannel(),
       );
     } finally {
       _dialogOpen = false;
