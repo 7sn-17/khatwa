@@ -52,7 +52,7 @@ class MethodChannelQcfServiceHost implements QcfServiceHost {
   Future<bool> update({required int progress, String? text}) async {
     final live = await _invoke('update', <String, Object?>{
       'progress': progress,
-      if (text != null) 'text': text,
+      'text': ?text,
     });
     return live == true;
   }

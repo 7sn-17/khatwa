@@ -119,8 +119,7 @@ void main() {
   test('a disposed notifier stops talking to the service', () async {
     final downloader = QcfDownloader(_FakeStore());
     final host = _RecordingHost();
-    final notifier = QcfServiceNotifier(downloader: downloader, host: host)
-      ..dispose();
+    QcfServiceNotifier(downloader: downloader, host: host).dispose();
 
     downloader.start();
     await _settle(downloader);
