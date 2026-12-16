@@ -9,7 +9,6 @@ import 'package:khatwa/features/adhkar_preview/lab/lab_hero.dart';
 import 'package:khatwa/features/adhkar_preview/lab/lab_screen.dart';
 import 'package:khatwa/features/adhkar_preview/lab/lab_style.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
-import 'package:khatwa/ui/screens/adhkar/adhkar_image_slots.dart';
 import 'package:khatwa/ui/widgets/design/adhkar_icons.dart';
 import 'package:khatwa/ui/widgets/design/lu_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -52,7 +51,6 @@ void main() {
                     ),
                   );
             },
-            imageSlot: AdhkarImageSlot.image01,
           ),
         ),
       ),
