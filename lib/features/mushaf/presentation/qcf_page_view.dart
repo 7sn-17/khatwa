@@ -713,8 +713,8 @@ class _QcfPageBodyState extends State<QcfPageBody> {
       // a toggle, and losing the mark to a second tap would be a bug.
       if (current == null || current.count != 1 || current.first != location) {
         _selectionNotifier.value = AyahSelection.single(location);
+        widget.onSelect();
       }
-      widget.onSelect();
       return;
     }
 

@@ -468,7 +468,7 @@ MushafQuery parseMushafQuery(String raw, {required List<String> names}) {
   // «36» — is exactly what the surah list filters by, so the list is the
   // answer. Read on the *whole* query, so a multi-word name is not mistaken for
   // two words of text; the reference forms above have already been taken.
-  final surah = _surahNumber(folded, names);
+  final surah = _surahNumber(words.join(' '), names);
   if (surah != null) return MushafSurahQuery(surah);
 
   return MushafTextQuery(folded);
@@ -478,15 +478,22 @@ MushafQuery parseMushafQuery(String raw, {required List<String> names}) {
 /// number. Null when it names none.
 int? _surahNumber(String word, List<String> names) {
   if (word.isEmpty) return null;
-  // A prefix is enough («البقر» → «البقرة») but never one letter: a single
-  // character would claim the first surah for anything.
+  final limit = names.length < kMushafSurahs.length
+      ? names.length
+      : kMushafSurahs.length;
+  // The **exact** name first: «الحج» must be al-Ḥajj (22) and never al-Ḥijr
+  // (15), whose name begins with the same letters — and a name of one letter
+  // («ص», «ق») is exact too, which is why only the prefix pass needs a floor.
+  for (var surah = 1; surah <= limit; surah++) {
+    if (normalizeArabicForSearch(names[surah - 1]) == word) return surah;
+  }
   if (word.length >= 2) {
-    final limit = names.length < kMushafSurahs.length
-        ? names.length
-        : kMushafSurahs.length;
+    // Then a prefix («البقر» → «البقرة»), which is how a member types when the
+    // name is long.
     for (var surah = 1; surah <= limit; surah++) {
-      final name = normalizeArabicForSearch(names[surah - 1]);
-      if (name == word || name.startsWith(word)) return surah;
+      if (normalizeArabicForSearch(names[surah - 1]).startsWith(word)) {
+        return surah;
+      }
     }
   }
   final number = int.tryParse(word);

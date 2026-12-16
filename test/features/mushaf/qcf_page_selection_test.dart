@@ -475,14 +475,21 @@ void main() {
     tester.view
       ..physicalSize = const Size(392, 800)
       ..devicePixelRatio = 1
-      ..padding = FakeViewPadding.zero;
+      ..padding = FakeViewPadding.zero
+      ..viewPadding = FakeViewPadding.zero;
     addTearDown(tester.view.reset);
 
     await tester.pumpWidget(harness(pageOf(2)));
     await tester.pumpAndSettle();
 
     final page = tester.getRect(find.byType(QcfPageBody));
-    final band = tester.getRect(find.byType(SurahHeaderBand));
+    // The artwork's own box, inside the band (which spans the whole line).
+    final band = tester.getRect(
+      find.descendant(
+        of: find.byType(SurahHeaderBand),
+        matching: find.byType(Image),
+      ),
+    );
 
     // The artwork's own shape — never stretched, never cropped.
     expect(
@@ -501,7 +508,8 @@ void main() {
       ..physicalSize = const Size(392, 800)
       ..devicePixelRatio = 1
       // A status bar and a gesture bar, as a real phone reports them.
-      ..padding = const FakeViewPadding(top: 24, bottom: 48);
+      ..padding = const FakeViewPadding(top: 24, bottom: 48)
+      ..viewPadding = const FakeViewPadding(top: 24, bottom: 48);
     addTearDown(tester.view.reset);
 
     final page = pageOf(3);

@@ -81,9 +81,6 @@ void main() {
         'آية ٢٥٥ من البقرة',
         '٢٥٥ البقرة',
         'البقرة:٢٥٥',
-        // Folded: no hamza, no diacritics, no ta marbuta.
-        'أَلْبَقَرَةِ',
-        'البقره',
       ]) {
         final query = parse(raw);
         expect(
@@ -114,6 +111,15 @@ void main() {
       expect((parse('يس') as MushafSurahQuery).surah, 36);
       expect((parse('رقم ٣٦') as MushafSurahQuery).surah, 36);
       expect((parse('36') as MushafSurahQuery).surah, 36);
+      // Folded: no hamza, no diacritics, no ta marbuta.
+      expect((parse('أَلْبَقَرَةِ') as MushafSurahQuery).surah, 2);
+      expect((parse('البقره') as MushafSurahQuery).surah, 2);
+      // An exact name wins over a longer one that begins with it: «الحج» is 22,
+      // not al-Ḥijr (15).
+      expect((parse('الحج') as MushafSurahQuery).surah, 22);
+      expect((parse('الحجر') as MushafSurahQuery).surah, 15);
+      // «رقم» is a word a member adds around nothing but a number.
+      expect((parse('رقم ٣٦') as MushafSurahQuery).surah, 36);
     });
 
     test('a juz by keyword', () {
@@ -138,9 +144,22 @@ void main() {
 
   group('words', () {
     test('anything else is text, folded for the index', () {
-      final query = parse('ٱلرَّحْمَٰنُ');
+      final query = parse('ٱلْحَمْدُ');
       expect(query, isA<MushafTextQuery>());
-      expect((query as MushafTextQuery).terms, 'الرحمن');
+      expect((query as MushafTextQuery).terms, 'الحمد');
+    });
+
+    test('a word that is also a surah name keeps both meanings', () {
+      // «الرحمن» is a surah and a word in hundreds of āyāt. The parser answers
+      // the surah — the tab filters its list by it — and the tab still runs the
+      // text search beside it, which is exactly what it did before this round.
+      expect(parse('الرحمن'), isA<MushafSurahQuery>());
+      expect((parse('الرحمن') as MushafSurahQuery).surah, 55);
+      // The text search itself is untouched by that: the words are words.
+      expect(
+        (parse('الرحمن الرحيم') as MushafTextQuery).terms,
+        'الرحمن الرحيم',
+      );
     });
 
     test('an empty field is an empty text query, never a crash', () {

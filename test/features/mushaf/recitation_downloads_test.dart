@@ -299,12 +299,31 @@ void main() {
       expect(ReciterDownload(reciter: reciter, chapters: 114).complete, isTrue);
     });
 
-    test('says how far along it is only when the total is known', () {
+    test('counts surahs, with the one in flight adding its own share', () {
       final reciter = kReciters.first;
+      // Nothing to show until the catalogue says how many surahs there are.
       expect(ReciterDownload(reciter: reciter).progress, isNull);
+      expect(ReciterDownload(reciter: reciter, chaptersTotal: 4).progress, 0);
+      // Two surahs done, and the third half fetched.
       expect(
-        ReciterDownload(reciter: reciter, bytes: 50, totalBytes: 100).progress,
-        0.5,
+        ReciterDownload(
+          reciter: reciter,
+          chapters: 2,
+          chaptersTotal: 4,
+          chapterFraction: 0.5,
+        ).progress,
+        0.625,
+      );
+      // A finished download reads exactly 1 — which a byte total taken from the
+      // source's own catalogue could not promise: its figures do not match the
+      // bytes it serves, so the bar used to stop short of the end.
+      expect(
+        ReciterDownload(
+          reciter: reciter,
+          chapters: 114,
+          chaptersTotal: 114,
+        ).progress,
+        1,
       );
     });
   });
