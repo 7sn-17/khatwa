@@ -401,6 +401,24 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: python3 tool/patch_android_release.py
 
+      # The same cache the release job fills and reads. Without it this job
+      # resolved the whole Kotlin/Gradle plugin graph from `plugins.gradle.org`
+      # and Maven Central on every release — six attempts, seventeen minutes, and
+      # every one of them answered HTTP 429 (Maven rate-limits a shared runner's
+      # IP), so the 32-bit APK was built nowhere while the job still reported
+      # success. The artifacts are already in the cache the warm-up build
+      # created; this only has to restore them.
+      - name: Cache Gradle artifacts
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-v4-${{ hashFiles('pubspec.lock') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-v4-
+            gradle-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-
+
       - name: Let the 32-bit build use Flutter's engine bucket
         run: python3 tool/patch_android_release.py --engine-bucket
 
