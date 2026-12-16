@@ -61,7 +61,6 @@ class SurahHeaderBand extends StatelessWidget {
                 children: <Widget>[
                   Image.asset(assetFor(dark: dark), fit: BoxFit.cover),
                   Align(
-                    alignment: Alignment.center,
                     child: FractionallySizedBox(
                       widthFactor: cartoucheRight - cartoucheLeft,
                       heightFactor: 0.62,

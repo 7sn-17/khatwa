@@ -182,6 +182,9 @@ class RecitationController extends _$RecitationController {
   /// notification reads «سورة البقرة» and not a number.
   set surahNames(String Function(int surah) names) => _nameOf = names;
 
+  /// The names the player was handed, if any.
+  String Function(int surah)? get surahNames => _nameOf;
+
   /// Opens [location] and starts reciting it.
   Future<void> start({required String location, Reciter? reciter}) async {
     final chosen = reciter ?? _reciter;
