@@ -72,6 +72,19 @@ class QcfPackStats {
   }
 }
 
+/// What the download sweep needs from the store, so the sweep can be tested
+/// without touching the disk or the network.
+abstract interface class QcfChunkSource {
+  /// Whether [page]'s font is on the phone.
+  bool hasPage(int page);
+
+  /// Installs [page]'s font, or says why it could not.
+  Future<QcfChunkResult> install(int page);
+
+  /// How much of the mushaf is stored.
+  QcfPackStats stats();
+}
+
 /// The permanent local store of the 604 page fonts.
 ///
 /// One **Brotli-compressed** file per page (`1.br` … `604.br`) in a versioned
@@ -86,7 +99,7 @@ class QcfPackStats {
 /// download. Resume lives one level up, in the queue, which is derived from the
 /// disk. The bytes are verified against the manifest's SHA-256 **after
 /// inflation**, then compressed and renamed into place atomically.
-class QcfPackStore {
+class QcfPackStore implements QcfChunkSource {
   /// Creates a store over [directory].
   QcfPackStore(this.directory, {required this.expected, http.Client? client})
     : _client = client ?? http.Client();
