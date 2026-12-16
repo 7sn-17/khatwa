@@ -184,7 +184,7 @@ void main() {
     expect(find.text('٣'), findsOneWidget);
   });
 
-  testWidgets('the basmala is the print\'s own mark, tinted to the page', (
+  testWidgets("the basmala is the print's own mark, tinted to the page", (
     tester,
   ) async {
     await tester.pumpWidget(harness(pageOf(2)));
