@@ -86,15 +86,6 @@ void main() {
   Finder wordOn(QcfPage page, int line) =>
       find.text(page.lines[line].words.first.glyphs).first;
 
-  /// A single tap on [finder], with the double-tap window left to close, so
-  /// the tap is a single one and no timer is still pending when the test ends.
-  Future<void> tapWord(WidgetTester tester, Finder finder) async {
-    await tester.tap(finder);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.pumpAndSettle();
-  }
-
   /// Two taps on [finder] inside the double-tap window.
   ///
   /// Selecting an ayah takes two taps (owner, 2026-12-17: a single tap selects
@@ -484,7 +475,7 @@ void main() {
     tester.view
       ..physicalSize = const Size(392, 800)
       ..devicePixelRatio = 1
-      ..padding = const FakeViewPadding();
+      ..padding = FakeViewPadding.zero;
     addTearDown(tester.view.reset);
 
     await tester.pumpWidget(harness(pageOf(2)));

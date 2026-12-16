@@ -197,7 +197,7 @@ class _MushafScreenState extends ConsumerState<MushafScreen>
     ),
     MushafPageQuery(:final page) => _ReferenceCard(
       icon: LucideIcons.book,
-      label: l10n.mushafPage(arabicDigits(page)),
+      label: l10n.mushafPage(page),
       onTap: () => unawaited(_openPage(page)),
     ),
     MushafTextQuery() || MushafSurahQuery() => null,
@@ -1704,6 +1704,7 @@ class _AyahHitRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final tokens = KhatwaTokens.of(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),

@@ -448,6 +448,9 @@ class _QcfPageBodyState extends State<QcfPageBody> {
   /// timeout, and a tap that selects must answer at once. A timer closes the
   /// window, so the page keeps no notion of "now" of its own.
   Offset? _lastTapAt;
+
+  /// Where a tap is waiting out the double-tap window before it answers.
+  Offset? _pendingTapAt;
   Timer? _doubleTapTimer;
 
   /// How close in space two taps are one double tap, and how long they have.

@@ -11,7 +11,7 @@ import 'package:khatwa/l10n/app_localizations.dart';
 void main() {
   // The app's own names, in the app's own language: the parser matches against
   // exactly the list the tab's UI hands it.
-  final l10n = AppLocalizations(const Locale('ar'));
+  final l10n = AppLocalizationsAr();
   final names = mushafSurahNames(l10n);
 
   MushafQuery parse(String raw) => parseMushafQuery(raw, names: names);
