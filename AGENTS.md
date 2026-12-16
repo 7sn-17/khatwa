@@ -401,7 +401,15 @@ Strict downward dependency: **ui → logic → data**. Do not skip layers.
   downloaded font per page. `assets/qcf/` holds the pack (604 page files, ~4 MB:
   every word's page-local glyph code and its plain text, generated and validated
   by `tool/build_qcf_pack.mjs`), and the 604 QCF v2 page fonts (~0.33 MB each) are
-  the **only** thing downloaded — never bundled, never a page image.
+  the **only** thing downloaded — never bundled, never a page image. Beside the
+  layout sit the **two bundled tafsir books** (`assets/tafsir/`: التفسير الميسر
+  default and المختصر — both from QuranEnc, both **unmodified**, each naming its
+  publisher and edition, generated and validated by `tool/build_tafsir_pack.mjs`),
+  so the bar's «تفسير» answers with no connection; `data/tafsir_source.dart` is a
+  **registry**, so a further book is data, and the rest (ابن كثير، الطبري، السعدي)
+  arrive as downloads, never bundled. Bundling the corpus is deliberate: an
+  explanation the member can read offline is worth its ~4 MB of APK, and the
+  source's terms allow republication unmodified with attribution.
   `lib/features/mushaf/` holds the whole feature (see `docs/mushaf-reader.md`),
   and every entry point — اقرأ الآن, the Mushaf tab, a bid, a deep link — goes
   through `openMushafReader`, the single way in. Never add a second reader, a

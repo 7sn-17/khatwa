@@ -16,6 +16,26 @@ class QcfFontEntry {
   final String sha256;
 }
 
+/// One word of an ayah as it is printed: the glyphs, the plain text beside
+/// them, and the page whose font makes those glyphs real.
+class QcfAyahWord {
+  /// Creates a word.
+  const QcfAyahWord({
+    required this.page,
+    required this.glyphs,
+    required this.text,
+  });
+
+  /// The page the word is printed on — and therefore the font it needs.
+  final int page;
+
+  /// The glyph stream, valid only in [page]'s font.
+  final String glyphs;
+
+  /// The word's plain Uthmani text.
+  final String text;
+}
+
 /// Reads the bundled QCF pack: one page file at a time, plus the font manifest.
 ///
 /// A page is read from the bundle on demand and kept in a small LRU, so moving
@@ -55,6 +75,35 @@ class QcfData {
   /// The page at [page] when it is already in memory, else null — for a build
   /// method that must not wait.
   QcfPage? pageIfLoaded(int page) => _cache[page];
+
+  /// The words of one ayah, in reading order, gathered across the printed pages
+  /// it actually sits on.
+  ///
+  /// [nearPage] is a page the caller knows prints the ayah (the page the member
+  /// selected it on). An ayah is at most one printed page long, so the three
+  /// pages around [nearPage] are the whole of it — and reading them is enough
+  /// for an ayah the mushaf splits across two pages, which is why the tafsir
+  /// sheet never shows half an ayah.
+  Future<List<QcfAyahWord>> ayahWords(
+    String location, {
+    required int nearPage,
+  }) async {
+    final words = <QcfAyahWord>[];
+    final first = (nearPage - 1).clamp(1, kQcfPageCount);
+    final last = (nearPage + 1).clamp(1, kQcfPageCount);
+    for (var number = first; number <= last; number++) {
+      final parsed = await page(number);
+      for (final line in parsed.lines) {
+        for (final word in line.words) {
+          if (word.isVerseEnd || word.location != location) continue;
+          words.add(
+            QcfAyahWord(page: number, glyphs: word.glyphs, text: word.text),
+          );
+        }
+      }
+    }
+    return words;
+  }
 
   /// The expected SHA-256 and size of every page font.
   Future<Map<int, QcfFontEntry>> fontManifest() async {

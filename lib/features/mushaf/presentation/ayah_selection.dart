@@ -144,9 +144,16 @@ class AyahSelectionBar extends StatelessWidget {
       shadowColor: const Color(0x40000000),
       borderRadius: BorderRadius.circular(16),
       child: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(12, 4, 4, 4),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
+        padding: const EdgeInsetsDirectional.fromSTEB(12, 4, 8, 4),
+        // A `Wrap`, not a `Row`: the count and the five actions sit on one line
+        // whenever they fit and flow onto the next when they do not (a narrow
+        // phone, a large system font). The bar grows, so a control is never
+        // clipped and the page never paints the overflow stripes.
+        child: Wrap(
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 6,
+          runSpacing: 0,
           children: <Widget>[
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 132),
@@ -181,7 +188,6 @@ class AyahSelectionBar extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(width: 4),
             for (final action in actions)
               _BarAction(action: action, palette: palette),
           ],

@@ -333,6 +333,23 @@
   "ayahBookmarked": "حُفظت الآية",
   "ayahBookmarkRemoved": "أُزيلت علامة الآية",
   "ayahBookmarksSection": "الآيات المحفوظة",
+  "tafsirAction": "تفسير",
+  "tafsirTitle": "التفسير",
+  "tafsirMissing": "لا يتوفر تفسير لهذه الآية في هذا الكتاب.",
+  "tafsirCopied": "نُسخ التفسير",
+  "tafsirLoadFailed": "تعذّر فتح التفسير.",
+  "tafsirEdition": "{publisher} · {edition} · QuranEnc.com",
+  "@tafsirEdition": {
+    "placeholders": {
+      "publisher": {
+        "type": "String"
+      },
+      "edition": {
+        "type": "String"
+      }
+    }
+  },
+  "tafsirAttribution": "النصّ كما نشره المصدر، بلا تعديل.",
   "bookmarkRemove": "إزالة العلامة",
   "bookmarkSaved": "حُفظت الصفحة",
   "bookmarkRemoved": "أُزيلت العلامة",

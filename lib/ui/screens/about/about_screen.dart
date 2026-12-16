@@ -1,6 +1,9 @@
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khatwa/core/constants/app_constants.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
+import 'package:khatwa/features/mushaf/application/tafsir_providers.dart';
+import 'package:khatwa/features/mushaf/data/tafsir_source.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/ui/widgets/design/lu_icons.dart';
 import 'package:khatwa/ui/widgets/hero_arc.dart';
@@ -70,7 +73,7 @@ List<_AboutFeature> _features(AppLocalizations l10n) => <_AboutFeature>[
 /// Deliberately absent, per the approved design: no share button
 /// (it lives in Settings), no "معلومات التطبيق" section, no
 /// developer name row, no bottom blessing phrase.
-class AboutScreen extends StatelessWidget {
+class AboutScreen extends ConsumerWidget {
   const AboutScreen({super.key});
 
   Future<void> _openLink(String url) async {
@@ -78,9 +81,15 @@ class AboutScreen extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final arabic = Localizations.localeOf(context).languageCode == 'ar';
+    // The bundled tafsir books, read from their own registry so their
+    // publishers and editions are stated once, where they are built.
+    final tafsirSources =
+        ref.watch(tafsirManifestProvider).valueOrNull?.sources ??
+        const <TafsirSource>[];
     final card = isDark ? KhatwaColors.darkCard : KhatwaColors.lightCard;
     final line = isDark ? KhatwaColors.darkLine : KhatwaColors.lightLine;
     final ink = isDark ? KhatwaColors.darkInk : KhatwaColors.lightInk;
@@ -323,6 +332,18 @@ class AboutScreen extends StatelessWidget {
                       detail: l10n.aboutSourceLayoutDetail,
                       isDark: isDark,
                     ),
+                    for (final source in tafsirSources) ...<Widget>[
+                      Divider(height: 1, color: line),
+                      _SourceRow(
+                        icon: Lu.feather,
+                        title: source.nameFor(arabic: arabic),
+                        detail: l10n.tafsirEdition(
+                          publisher: source.publisherFor(arabic: arabic),
+                          edition: source.editionFor(arabic: arabic),
+                        ),
+                        isDark: isDark,
+                      ),
+                    ],
                   ],
                 ),
               ),

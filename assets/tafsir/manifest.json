@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "language": "ar",
+  "attribution": "QuranEnc.com",
+  "sources": [
+    {
+      "id": "moyassar",
+      "book": "arabic_moyassar",
+      "name": "التفسير الميسر",
+      "nameEn": "Al-Muyassar — The Easy Tafsir",
+      "publisher": "مجمع الملك فهد لطباعة المصحف الشريف",
+      "publisherEn": "King Fahd Complex for the Printing of the Holy Quran",
+      "version": "1.0.0",
+      "snapshot": "2026-12-16",
+      "edition": "إصدار ١.٠.٠",
+      "editionEn": "Version 1.0.0",
+      "ayahCount": 6236,
+      "default": true
+    },
+    {
+      "id": "mukhtasar",
+      "book": "arabic_mokhtasar",
+      "name": "المختصر في تفسير القرآن الكريم",
+      "nameEn": "Al-Mukhtasar — The Concise Tafsir",
+      "publisher": "مركز تفسير للدراسات القرآنية",
+      "publisherEn": "Tafsir Center for Quranic Studies",
+      "version": null,
+      "snapshot": "2026-12-16",
+      "edition": "نسخة 2026-12-16",
+      "editionEn": "Snapshot 2026-12-16",
+      "ayahCount": 6236,
+      "default": false
+    }
+  ]
+}

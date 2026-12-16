@@ -10,6 +10,7 @@ import 'package:khatwa/features/mushaf/data/qcf_pack.dart';
 import 'package:khatwa/features/mushaf/presentation/ayah_selection.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_names.dart';
 import 'package:khatwa/features/mushaf/presentation/share_ayah_card.dart';
+import 'package:khatwa/features/mushaf/presentation/tafsir_sheet.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/mushaf_reader_provider.dart';
 import 'package:khatwa/ui/widgets/design/lu_icons.dart';
@@ -850,11 +851,15 @@ class _QcfPageBodyState extends State<_QcfPageBody> {
             reference: reference,
             actions: <AyahSelectionAction>[
               AyahSelectionAction(
-                icon: selection.locations.every(widget.bookmarkedAyahs.contains)
-                    ? Lu.bookMarked
-                    : Lu.bookmark,
-                label: l10n.ayahBookmark,
-                onTap: () => widget.onToggleBookmark(selection.locations),
+                icon: Lu.bookOpen,
+                label: l10n.tafsirAction,
+                onTap: () => unawaited(
+                  showTafsirSheet(
+                    context,
+                    locations: selection.locations,
+                    page: widget.page.page,
+                  ),
+                ),
               ),
               AyahSelectionAction(
                 icon: Lu.copy,
@@ -865,6 +870,13 @@ class _QcfPageBodyState extends State<_QcfPageBody> {
                 icon: Lu.share2,
                 label: l10n.share,
                 onTap: () => unawaited(_share()),
+              ),
+              AyahSelectionAction(
+                icon: selection.locations.every(widget.bookmarkedAyahs.contains)
+                    ? Lu.bookMarked
+                    : Lu.bookmark,
+                label: l10n.ayahBookmark,
+                onTap: () => widget.onToggleBookmark(selection.locations),
               ),
               AyahSelectionAction(
                 icon: Lu.x,

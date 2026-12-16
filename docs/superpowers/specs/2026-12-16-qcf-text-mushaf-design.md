@@ -1,7 +1,7 @@
 # Khatwa — QCF text mushaf (replacing the PNG pages)
 
 Date: 2026-12-16 · rev 3 (**approved** — decisions locked, three additions)
-Status: **approved — implemented, one item deferred (see the closing note)**
+Status: **approved — implemented**
 Owner decisions are **[owner]**; engineering calls **[call]**. Nothing is open.
 
 Rev 3 locked: the الصفحات grid is **page tiles**; font RAM is bounded by a
@@ -239,15 +239,27 @@ glyph codes), with the reference and diacritics intact.
 
 ### 6.6 Tafsir
 
-QuranEnc, **bundled offline**, **both sources [owner]**: التفسير الميسر (default) and
-المختصر في التفسير (second), each with its publisher, QuranEnc and version shown in
-the sources area and in the sheet's quiet footer. A `TafsirSource` registry makes
-the third source a data + entry change. QuranEnc's terms require updating to the
-latest issued version; a bundled snapshot refreshes with an APK or a patch, which is
-accepted. The picker appears because more than one source now exists — a two-item
-choice on the sheet, defaulting to الميسر. Sheet: the ayah in the mushaf font, its
-reference, a plain divider, then the tafsir in IBM Plex Sans Arabic; previous/next
-ayah; copy/share; grouped-ayah ranges handled.
+QuranEnc, **bundled offline**, **both sources [owner]**: التفسير الميسر (default,
+publisher مجمع الملك فهد لطباعة المصحف الشريف, إصدار ١.٠.٠) and المختصر في تفسير
+القرآن الكريم (second, publisher مركز تفسير للدراسات القرآنية — QuranEnc publishes
+no version number for it, so its edition is the **date of the snapshot**, never an
+invented number). Each states its publisher, QuranEnc and its edition in the
+sheet's quiet footer and in About's sources area.
+
+A `TafsirSource` registry (`data/tafsir_source.dart` +
+`assets/tafsir/manifest.json`) drives the picker, the footer and About, so a third
+book is a data + entry change. **Ibn Kathir, al-Tabari, al-Sa'di and the rest are
+deliberately not bundled**: they come later as **on-demand downloads** behind the
+same registry, which is why the registry is data from the start.
+
+QuranEnc's terms require updating to the latest issued version; a bundled snapshot
+refreshes with an APK or a patch, which is accepted. The picker appears because
+more than one source now exists — a two-item choice on the sheet, defaulting to
+الميسر. Sheet: each selected ayah gets its reference, the ayah, a plain divider,
+then its tafsir in IBM Plex Sans Arabic; a range is one block per ayah, in order;
+copy/share take the whole sheet. An ayah the mushaf splits across two printed
+pages is keyed by its **location**, so its tafsir is complete — and the ayah the
+sheet draws is gathered across both pages too.
 
 ### 6.7 Sharing
 
@@ -475,12 +487,23 @@ Everything in §13 landed except **tafsir**, and one engineering call changed:
   hidden. `QcfFontLoader` is the one place that loads, and nothing but
   `QcfPageView` calls it.
 
-**Deferred — tafsir (§6.6).** Not built. The sura endpoint
-(`quranenc.com/api/v1/translation/sura/{book}/{sura}`) serves the text, but the
-book's own **publisher and version** — which §6.6 requires the sheet to show, and
-QuranEnc's terms require on republication — are not exposed by any documented
-endpoint (`/translations/list` lists translations only; `/tafsirs/list` lists
-tafsir *translations*; the browse page carries no version). The text was not
-bundled rather than attribute it with an invented version. Nothing else in §6.6
-is affected: the bar has room for the action, and adding it is a data + entry
-change plus the picker.
+- **Tafsir** — `tool/build_tafsir_pack.mjs` fetches both books from QuranEnc
+  (`arabic_moyassar`, `arabic_mokhtasar`), refuses an empty entry, markup, an
+  ayah the printed pack does not carry, or a corpus that is not the whole 6,236
+  ayahs, and writes `assets/tafsir/<id>/<sura>.json` + the registry. The corpus
+  is **4.31 MiB on disk**, bundled (§7's ≈3–5 MB with tafsir). About reads the
+  same registry, so the publisher and edition are stated once. `tafsir_pack_test`
+  re-proves the committed corpus in CI.
+- **What §6.6 asked for and what was built differ in three small ways**, all
+  recorded rather than hidden: (1) the sheet has **no previous/next ayah** — the
+  selection belongs to the page behind the sheet, and stepping through ayahs in
+  the sheet would either move that selection or lie about which ayah is shown;
+  (2) the ayah in the sheet is drawn in its **page font only when that font is
+  already loaded**, else in IBM Plex Sans Arabic from the pack's plain text,
+  because a glyph painted in a font that is not its own is meaningless and
+  waiting on a download to show a tafsir is worse; (3) the bar's actions were
+  re-ordered to §6.5's own order — «تفسير» · «نسخ» · «مشاركة» · «علامة» ·
+  «إغلاق» — and the bar became a `Wrap`, so five actions never overflow.
+- **Deferred on purpose:** Ibn Kathir, al-Tabari, al-Sa'di and the rest are
+  **not** bundled (owner, 2026-12-16). The registry is data precisely so they can
+  arrive as on-demand downloads without reworking the sheet, About or the store.
