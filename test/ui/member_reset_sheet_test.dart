@@ -50,7 +50,7 @@ void main() {
           hasGroup: false,
           onSubmit: (scope, reason) async {
             sent = scope;
-            return false;
+            return null;
           },
         ),
       ),
@@ -86,7 +86,7 @@ void main() {
           allowGlobal: true,
           onSubmit: (scope, reason) async {
             sent = scope;
-            return false;
+            return null;
           },
         ),
       ),
@@ -127,7 +127,7 @@ void main() {
           hint: 'سيُطبَّق فوراً.',
           // What a group admin's surface passes: the group scope only.
           allowGlobal: false,
-          onSubmit: (scope, reason) async => false,
+          onSubmit: (scope, reason) async => null,
         ),
       ),
     );

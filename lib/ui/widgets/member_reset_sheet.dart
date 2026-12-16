@@ -8,6 +8,7 @@ import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
 import 'package:khatwa/ui/widgets/design/lu_icons.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 /// The scope a reset applies to: the one group the caller is looking at, or
 /// every group the member reads in.
@@ -40,7 +41,7 @@ Future<bool?> showMemberResetSheet(
   required String title,
   required String hint,
   required bool allowGlobal,
-  required Future<bool> Function(MemberResetScope scope, String reason)
+  required Future<String?> Function(MemberResetScope scope, String reason)
   onSubmit,
   bool hasGroup = true,
 }) => showKhatwaModalBottomSheet<bool>(
@@ -99,9 +100,22 @@ Future<void> resetMember(
           scope: scope.wire,
           reason: reason,
         );
-        return true;
+        return null;
+      } on PostgrestException catch (error) {
+        // The server's own refusal, in one sentence the admin can act on —
+        // never a generic «تعذّر» for a reason the server named (owner's
+        // report, 2026-12-16).
+        return switch (error.message) {
+          final String message when message.contains('reason_required') =>
+            l10n.resetReasonTooShort,
+          final String message when message.contains('forbidden') =>
+            l10n.resetNotAllowed,
+          final String message when message.contains('group_required') =>
+            l10n.resetGroupMissing,
+          _ => l10n.actionFailed,
+        };
       } on Object {
-        return false;
+        return l10n.actionFailed;
       }
     },
   );
@@ -138,8 +152,10 @@ class MemberResetSheet extends StatefulWidget {
   /// exactly the error the owner reported (2026-12-16).
   final bool hasGroup;
 
-  /// Performs the write. Its answer is whether the server accepted.
-  final Future<bool> Function(MemberResetScope scope, String reason) onSubmit;
+  /// Performs the write. Its answer is **null when the server accepted**, or
+  /// one sentence to show in place when it refused.
+  final Future<String?> Function(MemberResetScope scope, String reason)
+  onSubmit;
 
   @override
   State<MemberResetSheet> createState() => _MemberResetSheetState();
@@ -165,22 +181,37 @@ class _MemberResetSheetState extends State<MemberResetSheet> {
     super.dispose();
   }
 
-  bool get _canSend => !_busy && _reason.text.trim().isNotEmpty;
+  /// The server's own floor for a written reason is five characters
+  /// (`reason_required`), so the form holds the same line *before* the write —
+  /// a shorter one was refused with a generic «تعذّر», which read as a broken
+  /// feature (owner's report, 2026-12-16).
+  static const int minReasonChars = 5;
+
+  /// Whether the written reason is long enough for the server.
+  bool get _reasonOk =>
+      _reason.text.trim().length >= MemberResetSheet.minReasonChars;
 
   Future<void> _send() async {
-    if (!_canSend) return;
+    if (_busy) return;
     final l10n = AppLocalizations.of(context);
+    // The button answers every tap: a reason the server would refuse is refused
+    // here, in the app's own words, instead of a dead control.
+    if (!_reasonOk) {
+      setState(() => _error = l10n.resetReasonTooShort);
+      return;
+    }
     setState(() {
       _busy = true;
       _error = null;
     });
-    final accepted = await widget.onSubmit(_scope, _reason.text.trim());
+    final refusal = await widget.onSubmit(_scope, _reason.text.trim());
     if (!mounted) return;
-    if (!accepted) {
-      // The reason stays: a refusal never costs the admin what they wrote.
+    if (refusal != null) {
+      // What the server said, in one sentence; the reason stays, so a refusal
+      // never costs the admin what they wrote.
       setState(() {
         _busy = false;
-        _error = l10n.actionFailed;
+        _error = refusal;
       });
       return;
     }
@@ -279,7 +310,7 @@ class _MemberResetSheetState extends State<MemberResetSheet> {
               expand: true,
               busy: _busy,
               busyLabel: l10n.saving,
-              onPressed: _canSend ? () => unawaited(_send()) : null,
+              onPressed: _busy ? null : () => unawaited(_send()),
             ),
           ],
         ),

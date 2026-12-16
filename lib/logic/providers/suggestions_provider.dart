@@ -147,13 +147,26 @@ class SuggestionsBoard extends _$SuggestionsBoard {
     // The admin list is the one shape that carries the author, so an app admin
     // reads it whether or not admin mode is on; the cards decide whether to
     // draw the author (that is what the mode is for).
-    final asAdmin = ref.watch(myAppAdminProvider).value ?? false;
-    _adminReads = asAdmin;
+    var asAdmin = ref.watch(myAppAdminProvider).value ?? false;
     // Two small reads, one after the other: the active page, then the small
     // implemented list. Both are needed before the screen can be honest about
     // its two sections.
-    final active = await repo.fetchActive(asAdmin: asAdmin);
-    final done = await repo.fetchDone(asAdmin: asAdmin);
+    List<Suggestion> active;
+    List<Suggestion> done;
+    try {
+      active = await repo.fetchActive(asAdmin: asAdmin);
+      done = await repo.fetchDone(asAdmin: asAdmin);
+    } on Object {
+      // An admin-only read that fails must never take the board down: this is a
+      // member screen, and the author is a convenience on it. It degrades to
+      // the public shape, anonymously, and the author comes back when the read
+      // can be served (owner's report, 2026-12-16).
+      if (!asAdmin) rethrow;
+      asAdmin = false;
+      active = await repo.fetchActive();
+      done = await repo.fetchDone();
+    }
+    _adminReads = asAdmin;
     return SuggestionsState(
       active: active,
       done: done,
