@@ -85,8 +85,8 @@ void main() {
   Finder wordOn(QcfPage page, int line) =>
       find.text(page.lines[line].words.first.glyphs).first;
 
-  /// A single tap on [finder], with the double-tap window left to close — so the
-  /// tap is a single one, and no timer is still pending when the test ends.
+  /// A single tap on [finder], with the double-tap window left to close, so
+  /// the tap is a single one and no timer is still pending when the test ends.
   Future<void> tapWord(WidgetTester tester, Finder finder) async {
     await tester.tap(finder);
     await tester.pump();
