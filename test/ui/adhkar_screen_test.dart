@@ -10,7 +10,6 @@ import 'package:khatwa/ui/models/adhkar_category_view.dart';
 import 'package:khatwa/ui/screens/adhkar/adhkar_category_card.dart';
 import 'package:khatwa/ui/screens/adhkar/adhkar_hero_card.dart';
 import 'package:khatwa/ui/screens/adhkar/adhkar_screen.dart';
-import 'package:khatwa/ui/screens/adhkar/adhkar_style.dart';
 import 'package:khatwa/ui/widgets/design/adhkar_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -20,33 +19,35 @@ import 'package:material_ui/material_ui.dart';
 /// is a button only when it leads somewhere.
 void main() {
   /// Wraps a screen the way the app does (screen util, the Arabic
-  /// localisations, the real theme, an RTL direction).
-  Widget app(Widget child, {TextScaler? textScaler}) => ScreenUtilInit(
-    designSize: const Size(392.73, 800.73),
-    splitScreenMode: true,
-    builder: (context, _) => MaterialApp(
-      theme: AppTheme.light,
-      locale: const Locale('ar'),
-      supportedLocales: AppLocalizations.supportedLocales,
-      localizationsDelegates: const [
-        AppLocalizations.delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
-      home: Builder(
-        builder: (context) {
-          final data = MediaQuery.of(context);
-          return MediaQuery(
-            data: textScaler == null
-                ? data
-                : data.copyWith(textScaler: textScaler),
-            child: Scaffold(body: child),
-          );
-        },
-      ),
-    ),
-  );
+  /// localisations, the real theme, an RTL direction). [dark] pumps the Evening
+  /// identity, so a test can prove the two modes differ.
+  Widget app(Widget child, {TextScaler? textScaler, bool dark = false}) =>
+      ScreenUtilInit(
+        designSize: const Size(392.73, 800.73),
+        splitScreenMode: true,
+        builder: (context, _) => MaterialApp(
+          theme: dark ? AppTheme.dark : AppTheme.light,
+          locale: const Locale('ar'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          home: Builder(
+            builder: (context) {
+              final data = MediaQuery.of(context);
+              return MediaQuery(
+                data: textScaler == null
+                    ? data
+                    : data.copyWith(textScaler: textScaler),
+                child: Scaffold(body: child),
+              );
+            },
+          ),
+        ),
+      );
 
   /// A viewport wide enough for the design's two columns and tall enough for
   /// all six cards, so nothing is lazily unbuilt when a test looks for it.
@@ -54,12 +55,13 @@ void main() {
     WidgetTester tester,
     Widget screen, {
     TextScaler? textScaler,
+    bool dark = false,
   }) async {
     tester.view.physicalSize = const Size(1178, 4800);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(app(screen, textScaler: textScaler));
+    await tester.pumpWidget(app(screen, textScaler: textScaler, dark: dark));
     await tester.pump();
   }
 
@@ -253,13 +255,9 @@ void main() {
     expect(cropOf(cards.at(4)), Alignment.centerLeft);
   });
 
-  testWidgets('the Morning strip is green, and every gold disc is untouched', (
+  testWidgets('every strip wears its theme identity, and no brown is left', (
     tester,
   ) async {
-    await pumpScreen(
-      tester,
-      AdhkarScreen(scrollController: ScrollController()),
-    );
     final cards = find.byType(AdhkarCategoryCard);
 
     Finder stripsFilledWith(Color color) => find.descendant(
@@ -272,20 +270,24 @@ void main() {
       ),
     );
 
-    // The owner's fresh green fills exactly one footer strip: the Morning
-    // card's, first in RTL order. It replaces the dark scrim that turned brown
-    // over that card's warm sunrise (owner, 2026-12-16).
-    expect(stripsFilledWith(AdhkarStyle.morningStrip), findsOneWidget);
-    expect(
-      find.descendant(
-        of: cards.at(0),
-        matching: stripsFilledWith(AdhkarStyle.morningStrip),
-      ),
-      findsOneWidget,
+    // Morning (light): all six strips take the natural sage — one rule for the
+    // whole grid, no per-card exception and nothing warm behind the words.
+    await pumpScreen(
+      tester,
+      AdhkarScreen(scrollController: ScrollController()),
     );
+    expect(stripsFilledWith(KhatwaColors.stripLight), findsNWidgets(6));
 
-    // The other five keep the dark scrim, and all six keep their gold chevron.
-    expect(stripsFilledWith(AdhkarStyle.footerScrim), findsNWidgets(5));
+    // Evening (dark): the same six strips take the deep green, so the strip
+    // follows the app and the two modes never share a green (owner,
+    // 2026-12-17). All six keep their gold chevron in both.
+    await pumpScreen(
+      tester,
+      AdhkarScreen(scrollController: ScrollController()),
+      dark: true,
+    );
+    expect(stripsFilledWith(KhatwaColors.stripDark), findsNWidgets(6));
+    expect(stripsFilledWith(KhatwaColors.stripLight), findsNothing);
     expect(find.byIcon(AdhkarIcons.chevron), findsNWidgets(6));
   });
 

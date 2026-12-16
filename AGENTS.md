@@ -530,6 +530,16 @@ design sign-off.
   semantic colours a screen needs by name (`KhatwaColors.heart`, `.gold`,
   `.freezeBlue`, …) live in `app_theme.dart` in light/dark pairs — add a pair
   rather than writing a literal in a widget.
+  **Two identities, one system (owner, 2026-12-17):** light is the **Morning**
+  family — a natural sage built on `#63845F`, with a soft green-tinted ground,
+  near-white cards and sage chips and hairlines; dark is the **Evening**
+  family — a deep green built on `#123D32` for the raised surfaces, with a
+  deeper ground, lighter chips/hairlines and a bright mint action accent. The
+  two never share a primary green, **gold stays gold in both and is never
+  replaced by green**, and `KhatwaColors` (plus the `stripLight`/`stripDark`
+  pair) mirror the same values for the widgets that name a colour directly.
+  `KhatwaColors.hero` is frozen: the **native** launch ground is generated from
+  it and `test/brand_ground_test.dart` holds the two together.
 - **Fonts:** IBM Plex Sans Arabic (400/500/600/700) is **bundled** in
   `assets/fonts/ibm_plex_sans_arabic/` — never fetched at runtime (the app is
   offline-first). Amiri is for surah names / headings only: a mushaf page is a
@@ -742,9 +752,10 @@ design sign-off.
   own title «الأذكار» is drawn **inside** the hero banner, above its supporting
   phrase (owner, 2026-12-16; it stood above the banner before, and the hero was
   forbidden from repeating it). A card's darkening lives in **one band along its
-  bottom** — the photograph above it keeps 100 % of its detail — and the Morning
-  card's footer strip takes the owner's botanical green instead of the dark
-  scrim that read as brown over its sunrise. The six
+  bottom** — the photograph above it keeps 100 % of its detail — and every
+  card's footer strip wears the app's own identity (`KhatwaColors.stripLight` /
+  `.stripDark`: the Morning sage in light, the Evening deep green in dark), never
+  a warm scrim that reads as brown. The six
   tiles are static presentation metadata: **no counts** (the reference's
   15/15/14/12/20/18 were never data) and «عرض الكل» stays hidden until it has a
   destination. A tile is a button **only** when `onOpenCategory` is wired — with

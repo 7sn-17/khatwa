@@ -50,10 +50,11 @@ ornament and the verse; a card's title, subtitle, badge, footer and chevron —
 reads `AdhkarStyle.overlay`, which is `KhatwaTokens.dark` as **tokens**. That is
 the one deliberate exception, and it is what keeps the text light and the scrims
 dark in light theme too: the artwork is dark in both, so a theme-following
-overlay would make the light theme unreadable. `AdhkarStyle` also holds the
-shared geometry (`heroHeight` 190, `cardHeight` 156, `footerHeight` 44,
-`gridGap` 12, `badgeSize` 34, `chevronSize` 28, `photoBorderAlpha` 0.28,
-`footerScrimAlpha` 0.78, `cardScrimFactor` 0.6) so the hero, the card and the
+overlay would make the light theme unreadable. (They are now deep green — the
+Evening identity — so a scrim can never read as brown over a warm photograph.)
+`AdhkarStyle` also holds the shared geometry (`heroHeight` 190, `cardHeight`
+156, `footerHeight` 44, `gridGap` 12, `badgeSize` 34, `chevronSize` 28,
+`photoBorderAlpha` 0.28, `cardScrimFactor` 0.6) so the hero, the card and the
 strip cannot drift apart.
 
 ### A card's scrims — one band, two gradients
@@ -76,17 +77,19 @@ Inside that band there are two gradients, and both earn their place:
    start-aligned: on a bright photograph (a sunrise sky, a sunlit valley) the
    first gradient is still at an alpha of nearly nothing where the words begin.
 
-### The Morning card's strip
+### The card's footer strip
 
-A card's footer strip is the dark photo scrim (`AdhkarStyle.footerScrim`,
-alpha 0.78) — on every card except the **Morning** one, which takes
-`AdhkarStyle.morningStrip` (`#63845F`), the mid shade of the owner's «morning
-botanical» palette (owner, 2026-12-16). That dark scrim over the Morning
-artwork's warm sunrise read as brown; the green replaces it. It is **opaque** on
-purpose: a translucent green over that photograph bleeds straight back to the
-brown it is meant to remove. The choice stays on that one card so each artwork
-keeps its own atmosphere, and the gold disc, the strip's height, position and
-corners are untouched.
+The footer is a **container**, not text lying on the artwork, so it follows the
+app's identity rather than the photo (`AdhkarStyle.footerFill` →
+`KhatwaColors.stripLight` / `.stripDark`): the Morning sage `#63845F` in light,
+the Evening deep green `#123D32` in dark (owner, 2026-12-17). One rule for all
+six cards — no per-card exception — and neither colour is the warm scrim that
+read as brown over a sunrise. White type keeps 4.2:1 on the sage and 12:1 on the
+deep green, the gold disc is unchanged on both, and the strip's height, position
+and corners are untouched.
+
+The scrims above it are the same in both themes (the deep-green overlay set
+above), so only the strip and the app's own surfaces change with the mode.
 
 The hero is a **minimum** of 190 and the tiles' rows grow with the text scale:
 nothing clips, nothing truncates a name to one line to fit, and no control ever
@@ -267,6 +270,6 @@ Flutter SDK). Nothing here bumps `version:`; that is the owner's call.
   tiles in order with الصباح first at the **right**, no invented count,
   inert-vs-live cards, the hidden «عرض الكل», the empty state, a card's scrims
   confined to its bottom band, the Duas pan and the five crops it must not
-  touch, the Morning strip's green against the five dark ones, and no overflow
-  at text scale 2.
+  touch, every strip wearing its own theme identity in both modes, and no
+  overflow at text scale 2.
 * `docs/adhkar-motion-audit.md` — the motion table and its sources.

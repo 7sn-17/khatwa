@@ -113,7 +113,7 @@ class _AdhkarCategoryCardState extends State<AdhkarCategoryCard> {
             height: AdhkarStyle.footerHeight,
             child: _Footer(
               countLabel: countLabel,
-              fill: _footerFillFor(category.id),
+              fill: AdhkarStyle.footerFill(context),
             ),
           ),
           // A 1 dp gold hairline, painted over the artwork and inside the clip.
@@ -194,16 +194,6 @@ Alignment _cropFor(AdhkarCategoryId id) => switch (id) {
   // never far enough to cut a palm or a finger.
   AdhkarCategoryId.duas => const Alignment(-0.25, 0),
 };
-
-/// The fill behind a card's footer strip.
-///
-/// Every card but one takes the dark photo scrim. The **Morning** card takes
-/// the owner's fresh green, because that dark scrim over its warm sunrise read
-/// as brown (owner, 2026-12-16) — and the choice stays on that card alone, so
-/// each artwork keeps its own atmosphere.
-Color _footerFillFor(AdhkarCategoryId id) => id == AdhkarCategoryId.morning
-    ? AdhkarStyle.morningStrip
-    : AdhkarStyle.footerScrim;
 
 /// The circular category badge, top-end of the card.
 class _Badge extends StatelessWidget {
@@ -295,7 +285,8 @@ class _CardScrims extends StatelessWidget {
 }
 
 /// The card's footer strip: the count at the start, the gold chevron at the
-/// end, on [fill] — the dark photo scrim, or the Morning card's own green.
+/// end, on [fill] — the app's own identity strip (see
+/// [AdhkarStyle.footerFill]).
 ///
 /// When there is no honest count the strip shows the chevron alone — never a
 /// number nobody can vouch for.

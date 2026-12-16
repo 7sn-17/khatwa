@@ -838,8 +838,10 @@ class _IdentityCard extends StatelessWidget {
                                 // prototype. Do not retune it for the
                                 // golden — that would deviate from the
                                 // HTML in production.
-                                const BoxShadow(
-                                  color: Color(0x4D0E5A4F),
+                                BoxShadow(
+                                  color: KhatwaColors.emerald.withValues(
+                                    alpha: 0.3,
+                                  ),
                                   offset: Offset(0, 8),
                                   blurRadius: 18,
                                 ),

@@ -5,12 +5,23 @@ import 'package:material_ui/material_ui.dart';
 /// Khatwa design tokens, taken from the approved prototype
 /// (uploaded reference: IBM Plex Sans Arabic, emerald + gold).
 ///
-/// Light and dark use one unified green family. Do not add new
-/// brand colours; every surface in the app comes from here.
+/// Two coordinated green identities, one system (owner, 2026-12-17):
+///
+/// * **Morning** (light) — a natural sage family built on `#63845F`: a soft
+///   green-tinted ground, near-white cards, sage chips and hairlines.
+/// * **Evening** (dark) — a deep green family built on `#123D32`: the raised
+///   surface, a deeper ground, lighter chips and hairlines, and a bright mint
+///   for actions so everything on it stays readable.
+///
+/// Gold is the one warm family in both, and it is never replaced by green; the
+/// two modes never share a primary green. Do not add new brand colours: every
+/// surface comes from here or from `KhatwaTokens` (which these mirror — see
+/// `design_tokens.dart`).
 class KhatwaColors {
   KhatwaColors._();
 
-  static const Color emerald = Color(0xFF0E5A4F);
+  /// The Morning identity's primary green.
+  static const Color emerald = Color(0xFF63845F);
   static const Color hero = Color(0xFF0E4F45);
   static const Color heroDeep = Color(0xFF0A3A33);
   static const Color gold = Color(0xFFC08A2E);
@@ -18,19 +29,28 @@ class KhatwaColors {
   static const Color goldText = Color(0xFF7A5412);
   static const Color goldTextDark = Color(0xFFF0CF86);
   static const Color goldSoftDark = Color(0xFF3A2E12);
-  static const Color lightBackground = Color(0xFFF1F5F3);
+  static const Color lightBackground = Color(0xFFF1F6EC);
   static const Color lightCard = Colors.white;
-  static const Color darkBackground = Color(0xFF0B1513);
-  static const Color darkCard = Color(0xFF142520);
-  static const Color darkSurface = Color(0xFF1B2E29);
+  static const Color darkBackground = Color(0xFF0B2A22);
+  static const Color darkCard = Color(0xFF123D32);
+  static const Color darkSurface = Color(0xFF184A3C);
   static const Color lightMuted = Color(0xFF66766F);
   static const Color darkMuted = Color(0xFF93A8A0);
   static const Color lightInk = Color(0xFF12211F);
   static const Color darkInk = Color(0xFFE7F0EC);
-  static const Color lightLine = Color(0xFFE0E8E4);
-  static const Color darkLine = Color(0xFF22372F);
-  static const Color lightSoft = Color(0xFFE2EFEA);
-  static const Color darkSoft = Color(0xFF1B332B);
+  static const Color lightLine = Color(0xFFD9E6CE);
+  static const Color darkLine = Color(0xFF20513F);
+  static const Color lightSoft = Color(0xFFE5EFDC);
+  static const Color darkSoft = Color(0xFF184A3C);
+
+  /// A surface strip — a bar or a footer behind white type — in each identity.
+  ///
+  /// The Adhkar cards' footer uses this: the morning sage in light, the evening
+  /// deep green in dark. Both carry white type (4.2:1 and 12:1) and the gold
+  /// disc unchanged, and neither is the warm scrim that read as brown over a
+  /// photograph.
+  static const Color stripLight = emerald;
+  static const Color stripDark = darkCard;
 
   /// Emerald in dark mode (HTML dark --pri).
   static const Color emeraldDark = Color(0xFF4CC5A5);
@@ -52,7 +72,7 @@ class KhatwaColors {
   /// Bright success green for dark mode (HTML dark accent
   /// `#4ade9e`): success *text and icons* on a dark surface must
   /// use this, never `#1E8E5A`, which is nearly invisible on
-  /// `#142520` / `#1B332B`. Filled success dots keep `success`.
+  /// `#123D32` / `#184A3C`. Filled success dots keep `success`.
   static const Color successBright = Color(0xFF4ADE9E);
 }
 
@@ -130,11 +150,17 @@ class AppTheme {
     required Color onCard,
     required Color muted,
   }) {
+    // Every Material-level colour comes from the same tokens the screens read,
+    // for THIS brightness — so the two identities reach the framework widgets
+    // (switch, ripple, seed scheme) instead of only the app's own surfaces.
+    final tokens = brightness == Brightness.dark
+        ? KhatwaTokens.dark
+        : KhatwaTokens.light;
     final colorScheme = ColorScheme.fromSeed(
-      seedColor: KhatwaColors.emerald,
+      seedColor: tokens.pri,
       brightness: brightness,
-      primary: KhatwaColors.emerald,
-      secondary: KhatwaColors.gold,
+      primary: tokens.pri,
+      secondary: tokens.gold,
       surface: card,
     );
     return ThemeData(
@@ -151,8 +177,8 @@ class AppTheme {
       // shader leaves the press path entirely: it is the only device-dependent
       // drawing that happens *because* something was pressed.
       splashFactory: InkRipple.splashFactory,
-      splashColor: KhatwaColors.emerald.withValues(alpha: 0.10),
-      highlightColor: KhatwaColors.emerald.withValues(alpha: 0.06),
+      splashColor: tokens.pri.withValues(alpha: 0.10),
+      highlightColor: tokens.pri.withValues(alpha: 0.06),
       scaffoldBackgroundColor: background,
       fontFamily: fontFamily,
       // The design tokens as a ThemeExtension. This is what makes
@@ -249,8 +275,8 @@ class AppTheme {
         ),
         trackColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
-              ? KhatwaColors.emerald
-              : const Color(0xFFC9D4CF),
+              ? tokens.pri
+              : tokens.muted.withValues(alpha: 0.45),
         ),
       ),
     );

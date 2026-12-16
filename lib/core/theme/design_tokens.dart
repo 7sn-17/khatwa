@@ -128,25 +128,33 @@ class KhatwaTokens extends ThemeExtension<KhatwaTokens> {
   /// Whether this set is the dark one.
   final bool isDark;
 
-  /// The light token set.
+  /// The light token set — the **Morning** identity (owner, 2026-12-17).
+  ///
+  /// One natural green family: a soft green-tinted ground, near-white cards,
+  /// sage-tinted chips and hairlines, and the owner's primary green
+  /// `#63845F` for actions and accents. Nothing warm is a surface here — the
+  /// gold family is the only warm colour, and it is untouched. [hero] stays the
+  /// brand emerald because the **native** splash ground is generated from it
+  /// (`test/brand_ground_test.dart` holds the two together); it is a deep green
+  /// and sits beside the sage, not against it.
   static const KhatwaTokens light = KhatwaTokens(
-    bg: Color(0xFFF1F5F3),
+    bg: Color(0xFFF1F6EC),
     card: Color(0xFFFFFFFF),
-    card2: Color(0xFFE2EFEA),
+    card2: Color(0xFFE5EFDC),
     ink: Color(0xFF12211F),
     muted: Color(0xFF66766F),
-    pri: Color(0xFF0E5A4F),
+    pri: Color(0xFF63845F),
     hero: Color(0xFF0E4F45),
     gold: Color(0xFFC08A2E),
     gold2: Color(0xFFE7C26E),
     goldSoft: Color(0xFFF6E9CC),
     goldText: Color(0xFF7A5412),
-    line: Color(0xFFE0E8E4),
-    soft: Color(0xFFE2EFEA),
+    line: Color(0xFFD9E6CE),
+    soft: Color(0xFFE5EFDC),
     ok: Color(0xFF1E8E5A),
     warn: Color(0xFFD9822B),
     danger: Color(0xFFC4443B),
-    accent: Color(0xFF0E5A4F),
+    accent: Color(0xFF63845F),
     sicBlueBg: Color(0xFFE3EEF7),
     sicBlueFg: Color(0xFF2F6FA3),
     sicRoseBg: Color(0xFFFBE9E7),
@@ -160,11 +168,18 @@ class KhatwaTokens extends ThemeExtension<KhatwaTokens> {
     isDark: false,
   );
 
-  /// The dark token set (one emerald family, never a second palette).
+  /// The dark token set — the **Evening** identity (owner, 2026-12-17).
+  ///
+  /// A coordinated deep-green family anchored on the owner's `#123D32`, which
+  /// is the raised surface (cards and sheets); the ground sits a step deeper,
+  /// chips and hairlines a step lighter, and the action accent stays the bright
+  /// mint so it reads on all of them. It is deliberately **not** the Morning
+  /// green: the two modes never share a primary. Gold is untouched, and [hero]
+  /// stays the brand emerald for the native splash.
   static const KhatwaTokens dark = KhatwaTokens(
-    bg: Color(0xFF0B1513),
-    card: Color(0xFF142520),
-    card2: Color(0xFF1B332B),
+    bg: Color(0xFF0B2A22),
+    card: Color(0xFF123D32),
+    card2: Color(0xFF184A3C),
     ink: Color(0xFFE7F0EC),
     muted: Color(0xFF93A8A0),
     pri: Color(0xFF4CC5A5),
@@ -173,8 +188,8 @@ class KhatwaTokens extends ThemeExtension<KhatwaTokens> {
     gold2: Color(0xFFE7C26E),
     goldSoft: Color(0xFF3A2E12),
     goldText: Color(0xFFF0CF86),
-    line: Color(0xFF22372F),
-    soft: Color(0xFF1B332B),
+    line: Color(0xFF20513F),
+    soft: Color(0xFF184A3C),
     ok: Color(0xFF1E8E5A),
     warn: Color(0xFFD9822B),
     danger: Color(0xFFC4443B),
