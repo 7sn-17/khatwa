@@ -1,6 +1,8 @@
+import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:khatwa/features/mushaf/data/mushaf_metadata.dart';
 import 'package:khatwa/features/mushaf/data/qcf_text_index.dart';
+import 'package:khatwa/features/mushaf/presentation/mushaf_names.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 
 /// The Mushaf tab's one search field, and the several kinds of question it
@@ -9,10 +11,14 @@ import 'package:khatwa/l10n/app_localizations.dart';
 /// The rule is a pure function — `parseMushafQuery` — so it is held down here,
 /// without a screen, and the tab and the reader cannot drift apart.
 void main() {
-  // The app's own names, in the app's own language: the parser matches against
-  // exactly the list the tab's UI hands it.
-  final l10n = AppLocalizationsAr();
-  final names = mushafSurahNames(l10n);
+  // The app's own names, in the app's own language, through the app's own
+  // delegate: the parser matches against exactly the list the tab hands it, so
+  // this file cannot pass against a fixture the app does not ship.
+  late List<String> names;
+  setUpAll(() async {
+    final l10n = await AppLocalizations.delegate.load(const Locale('ar'));
+    names = mushafSurahNames(l10n);
+  });
 
   MushafQuery parse(String raw) => parseMushafQuery(raw, names: names);
 
