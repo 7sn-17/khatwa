@@ -121,6 +121,27 @@ because an installed `1.1.0+14` must be offered the corrected build).
       proves that **every one of the 114 names the app shows parses to its own
       surah**.
 
+## As delivered (2026-12-17)
+
+- The database fix was applied to production as this round began
+  (`20261217090000_suggestions_admin_like_state`, applied as
+  `suggestions_admin_like_state`): `admin_list_suggestions` now carries
+  `liked_by_me` and `p_sort`, exactly one overload remains, and
+  `set_suggestion_like(uuid, boolean)` exists beside the toggle. **Every
+  installed build is fixed by that**, 32-bit and 64-bit alike — the app-side
+  changes below are what make a *stale* card impossible to invert, not what
+  repairs the board.
+- **No OTA patch.** `v1.1.0` was deleted (release and tag) and re-released
+  **complete**: `Khatwa.apk` (34,610,717 B, the arm64 OTA host, checked
+  patchable by the run's own gate), `Khatwa-armeabi-v7a.apk` (32,607,699 B) and
+  `update.json` — versionCode **15**, version name **1.1.0** as the owner asked,
+  both `apkUrls`, `ota: true`. CI green end to end: format, analyze, 491 tests
+  and the isolated SQL suites (245 checks).
+- The catalog is current on the tier that leads (jsDelivr: **15**, purged by the
+  release step), on `raw` (15) and in `app_catalogs` (15, both architectures).
+  Statically has no purge API and is the one tier that can lag.
+- The ready-to-paste channel post was filled by the run.
+
 ## Not in this round (said plainly)
 
 - Partial-reciter download (choose surahs/juz instead of the whole recitation).
