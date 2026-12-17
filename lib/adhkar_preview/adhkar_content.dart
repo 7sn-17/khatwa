@@ -28,18 +28,6 @@ const Map<AdhkarCategoryId, String> kCategoryKey = <AdhkarCategoryId, String>{
 class AdhkarContent {
   AdhkarContent._(this._items);
 
-  final Map<String, List<AdhkarItem>> _items;
-
-  /// The bundled asset files that hold Adhkar content.
-  static const List<String> assetFiles = <String>[
-    'morning_evening.json',
-    'waking.json',
-    'sleep.json',
-    'prayer.json',
-    'duas.json',
-    'daily.json',
-  ];
-
   /// Parses the JSON documents in [raw] (keyed by file name).
   ///
   /// Pure, so a test can feed it small fixtures without the asset bundle.
@@ -64,6 +52,18 @@ class AdhkarContent {
       'daily': read('daily.json'),
     });
   }
+
+  final Map<String, List<AdhkarItem>> _items;
+
+  /// The bundled asset files that hold Adhkar content.
+  static const List<String> assetFiles = <String>[
+    'morning_evening.json',
+    'waking.json',
+    'sleep.json',
+    'prayer.json',
+    'duas.json',
+    'daily.json',
+  ];
 
   /// Loads every bundled file and parses it.
   static Future<AdhkarContent> load() async {
