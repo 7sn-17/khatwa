@@ -23,8 +23,8 @@ void main() {
   testWidgets('a category card opens the existing reading screen', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(1200, 2400);
-    tester.view.devicePixelRatio = 3;
+    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final content = AdhkarContent.fromJson(const <String, String>{
       'morning_evening.json': _me,
