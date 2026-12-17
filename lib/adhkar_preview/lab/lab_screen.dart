@@ -4,10 +4,10 @@
 library;
 
 import 'package:khatwa/core/theme/design_tokens.dart';
-import 'package:khatwa/features/adhkar_preview/lab/lab_category_card.dart';
-import 'package:khatwa/features/adhkar_preview/lab/lab_content.dart';
-import 'package:khatwa/features/adhkar_preview/lab/lab_hero.dart';
-import 'package:khatwa/features/adhkar_preview/lab/lab_style.dart';
+import 'package:khatwa/adhkar_preview/lab/lab_category_card.dart';
+import 'package:khatwa/adhkar_preview/lab/lab_content.dart';
+import 'package:khatwa/adhkar_preview/lab/lab_hero.dart';
+import 'package:khatwa/adhkar_preview/lab/lab_style.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/ui/models/adhkar_category_view.dart';
 import 'package:khatwa/ui/screens/adhkar/adhkar_image_slots.dart';

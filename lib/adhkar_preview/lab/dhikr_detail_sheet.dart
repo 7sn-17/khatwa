@@ -8,8 +8,8 @@
 library;
 
 import 'package:khatwa/core/theme/design_tokens.dart';
-import 'package:khatwa/features/adhkar_preview/lab/lab_content.dart';
-import 'package:khatwa/features/adhkar_preview/lab/lab_style.dart';
+import 'package:khatwa/adhkar_preview/lab/lab_content.dart';
+import 'package:khatwa/adhkar_preview/lab/lab_style.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Opens [dhikr]'s detail sheet.
