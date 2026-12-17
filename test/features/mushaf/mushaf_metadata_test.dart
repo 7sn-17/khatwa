@@ -22,6 +22,37 @@ void main() {
     );
   });
 
+  group("the tab's search rule", () {
+    const names = <String>['الفاتحة', 'البقرة', 'آل عمران', 'النساء'];
+
+    test('finds a surah by name, folded', () {
+      expect(mushafSurahMatches(2, 'البقرة', names), isTrue);
+      // Diacritics and hamza forms are the member typing fast, not a different
+      // surah.
+      expect(mushafSurahMatches(3, 'ال عمران', names), isTrue);
+      expect(mushafSurahMatches(3, 'آل عمران', names), isTrue);
+      expect(mushafSurahMatches(2, 'الناس', names), isFalse);
+    });
+
+    test('finds a surah by its own number, or by a page inside it', () {
+      expect(mushafSurahMatches(6, '6', names), isTrue);
+      final start = kMushafSurahs[5].startPage;
+      final after = kMushafSurahs[6].startPage;
+      expect(mushafSurahMatches(6, '$start', names), isTrue);
+      // The next surah's first page belongs to the next surah.
+      expect(mushafSurahMatches(6, '$after', names), isFalse);
+      expect(mushafSurahMatches(7, '$after', names), isTrue);
+      // A page of the last surah is not a page of the first.
+      expect(mushafSurahMatches(1, '604', names), isFalse);
+      expect(mushafSurahMatches(114, '604', names), isTrue);
+    });
+
+    test('an empty query keeps every surah', () {
+      expect(mushafSurahMatches(1, '', names), isTrue);
+      expect(mushafSurahMatches(2, '   ', names), isTrue);
+    });
+  });
+
   test('the juz table is complete and ordered', () {
     expect(kMushafAjza, hasLength(30));
     expect(kMushafAjza.first.startPage, 1);
@@ -61,5 +92,24 @@ void main() {
     expect(clampMushafPage(0), 1);
     expect(clampMushafPage(605), kMushafPageCount);
     expect(kMushafPageCount, 604);
+  });
+
+  test('a page names every surah printed on it', () {
+    // Inside one surah: one name.
+    expect(mushafSurahsOnPage(1), <int>[1]);
+    expect(mushafSurahsOnPage(2), <int>[2]);
+    expect(mushafSurahsOnPage(293), <int>[18]);
+    // The last page carries the three short surahs that share it.
+    expect(mushafSurahsOnPage(604), <int>[112, 113, 114]);
+    // A whole page never ends up nameless, and no surah is invented.
+    final named = <int>{};
+    for (var page = 1; page <= kMushafPageCount; page++) {
+      final surahs = mushafSurahsOnPage(page);
+      expect(surahs, isNotEmpty, reason: 'page $page has no surah');
+      named.addAll(surahs);
+    }
+    expect(named, hasLength(kMushafSurahs.length));
+    expect(mushafSurahsOnPage(0), <int>[1]);
+    expect(mushafSurahsOnPage(999), <int>[112, 113, 114]);
   });
 }

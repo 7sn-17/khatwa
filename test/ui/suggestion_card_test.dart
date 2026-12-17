@@ -131,12 +131,85 @@ void main() {
           adminControls: AdminSuggestionControls(
             suggestion: _suggestion(),
             onStatus: (_) {},
+            onReply: () {},
             onDelete: () {},
           ),
         ),
       ),
     );
     expect(find.text('إجراء المشرف'), findsOneWidget);
+    // The reply is the board's own voice and belongs with the tools.
+    expect(find.text('ردّ'), findsOneWidget);
+  });
+
+  testWidgets('an admin reply reaches every card, an author only the admin', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app(SuggestionCard(suggestion: _suggestion(), onLike: () {})),
+    );
+    // A member's card has neither: the public read carries no author, and this
+    // suggestion has no reply yet.
+    expect(find.text('صاحب الاقتراح'), findsNothing);
+    expect(find.text('سننظر في اقتراحك قريباً'), findsNothing);
+
+    await tester.pumpWidget(
+      app(
+        SuggestionCard(
+          showAuthor: true,
+          suggestion: const Suggestion(
+            id: 's1',
+            title: 'تذكير قبل انتهاء اليوم',
+            body: '',
+            category: SuggestionCategory.newFeature,
+            status: SuggestionStatus.open,
+            likesCount: 0,
+            likedByMe: false,
+            adminReply: 'سننظر في اقتراحك قريباً',
+            // The author object only exists in the admin's read.
+            author: SuggestionAuthor(
+              id: 'u1',
+              displayName: 'بشار',
+              email: 'b@khatwa.test',
+            ),
+          ),
+          onLike: () {},
+        ),
+      ),
+    );
+    expect(find.text('سننظر في اقتراحك قريباً'), findsOneWidget);
+    expect(find.text('صاحب الاقتراح'), findsOneWidget);
+    expect(find.text('بشار'), findsOneWidget);
+    // The answer is named: a reply from nobody reads as another member's
+    // comment (owner, 2026-12-16).
+    expect(find.text('المطوّر — خطوة'), findsOneWidget);
+  });
+
+  testWidgets('the author is drawn only when the mode asks for it', (
+    tester,
+  ) async {
+    // The board's read carries the author for an app admin either way; the
+    // card shows it only in admin mode, so a suggestion stays anonymous
+    // wherever the mode is off.
+    await tester.pumpWidget(
+      app(
+        SuggestionCard(
+          suggestion: const Suggestion(
+            id: 's1',
+            title: 'تذكير قبل انتهاء اليوم',
+            body: '',
+            category: SuggestionCategory.newFeature,
+            status: SuggestionStatus.open,
+            likesCount: 0,
+            likedByMe: false,
+            author: SuggestionAuthor(id: 'u1', displayName: 'بشار'),
+          ),
+          onLike: () {},
+        ),
+      ),
+    );
+    expect(find.text('بشار'), findsNothing);
+    expect(find.text('صاحب الاقتراح'), findsNothing);
   });
 
   testWidgets('«قيد التنفيذ» shows its own badge', (tester) async {

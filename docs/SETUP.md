@@ -39,13 +39,14 @@ Flutter package needed). Re-run that script after replacing the artwork.
 Generated `*.g.dart` / `*.freezed.dart` / l10n Dart are gitignored and produced
 by `build_runner` / `flutter pub get`.
 
-The mushaf needs nothing at build time. Its 604 printed page images are
-downloaded by the app itself, from their own published URLs, the first time each
-page is needed, and kept in a versioned folder under the app's support
-directory: there is no fetch step, no gitignored asset folder, and no
-`FULL_MUSHAF_BUILD`. The APK carries no mushaf payload at all, and a page that
-has been read once is on the phone for the life of the install. See
-`docs/mushaf-reader.md`.
+The mushaf needs nothing fetched at build time beyond what is committed: the
+layout pack (`assets/qcf/`) and the two tafsir books (`assets/tafsir/`) are in
+the repository, and the 604 **page fonts** are downloaded by the app itself, from
+their own published URLs, the first time each page is needed, and kept in a
+versioned folder under the app's support directory: there is no fetch step, no
+gitignored asset folder, and no `FULL_MUSHAF_BUILD`. A font that has landed is on
+the phone for the life of the install, and the text itself never waits on a
+download. See `docs/mushaf-reader.md`.
 
 The **UI fonts are committed**, not fetched: IBM Plex Sans Arabic
 (400/500/600/700) in `assets/fonts/ibm_plex_sans_arabic/` and the single Lucide
@@ -136,27 +137,21 @@ show the per-app «allow unrestricted background work» dialog that the reminder
 screen asks for in one tap (without it the screen falls back to the battery
 settings list).
 
-### The display fix («إصلاح التشوهات البصرية»)
+### The display fix was removed (2026-12-15)
 
-Some GPUs draw the app's press ripples and toasts as black rectangles under
-Impeller. The Appearance screen therefore carries one switch that starts the app
-**without Impeller**, and it takes effect on the next launch: the renderer is
-chosen once, when the engine is created.
+Some GPUs painted the app's press ripples and toasts as black rectangles under
+Impeller, so Appearance used to carry one switch that started the app **without
+Impeller** on the next launch (the renderer is chosen once, when the engine is
+created). Nobody used it, and the owner removed it: the switch, the `DisplayFix`
+provider, the marker writer (`lib/core/storage/display_fix_marker.dart`) and its
+test are gone.
 
-It cannot be a manifest entry — `<meta-data>` is baked into the APK, while the
-choice is made on the phone — and the launcher cannot read Flutter's
-preferences. So the setting is a **marker file**
-(`<support>/display_fix.marker`, which on Android is `filesDir`) written by
-`DisplayFix` (`lib/logic/providers/display_fix_controller.dart`), and
-`tool/patch_android_release.py` rewrites `MainActivity.kt` to check that file in
-`onCreate` and, when it exists, add the engine's own `enable-impeller=false`
-extra before `super.onCreate` — the moment the engine's flags are built.
-
-Both sides name the file: `displayFixMarkerName` in
-`lib/core/storage/display_fix_marker.dart` and `DISPLAY_FIX_MARKER` in the
-script. Changing one without the other stops the switch silently, so change them
-together. Turning it **on** asks first (it costs the faster renderer); turning it
-off never asks.
+**`tool/patch_android_release.py` still rewrites `MainActivity.kt` to check
+`<support>/display_fix.marker` and add the engine's `enable-impeller=false`
+extra**, and that is deliberate: the generated `android/` tree is part of the
+installed host's identity, and changing it makes every installed build
+un-patchable (`PATCH_NATIVE_CHANGE`, see `docs/OTA.md`). Nothing writes the file
+any more, so the reader is inert and the engine's own default starts.
 
 > **`compileSdk` 37 is raised for you** (a real failure on 1.2.3, 2026-12-11).
 > `flutter_local_notifications` 23, through `androidx.core` 1.19, requires
@@ -255,7 +250,7 @@ when `github.com` is blocked: they commit `updates/update.json` /
 `updates/patch.json` (served by jsDelivr and `raw.githubusercontent.com`) and
 upsert an `app_catalogs` row in Supabase. The Supabase write needs
 `SUPABASE_SERVICE_ROLE_KEY`; without it the step warns and skips. **No binary is
-ever copied into Supabase** — catalogs are a few KB, while the APK is ~26 MB and
+ever copied into Supabase** — catalogs are a few KB, while the APK is ~30 MB and
 the free tier allows 5 GB/month egress.
 
 Secrets: `ENV_FILE` (the whole `.env`), `GOOGLE_SERVICES_JSON` (the full

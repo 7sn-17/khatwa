@@ -3,6 +3,7 @@ import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/data/models/suggestion.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/ui/screens/suggestions/suggestion_copy.dart';
+import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -17,6 +18,7 @@ class AdminSuggestionControls extends StatelessWidget {
   const AdminSuggestionControls({
     required this.suggestion,
     required this.onStatus,
+    required this.onReply,
     required this.onDelete,
     this.busy = false,
     super.key,
@@ -27,6 +29,9 @@ class AdminSuggestionControls extends StatelessWidget {
 
   /// Asks for a new state. The current one is never sent.
   final ValueChanged<SuggestionStatus> onStatus;
+
+  /// Asks for a reply — the words the whole board will read.
+  final VoidCallback onReply;
 
   /// Asks for a delete (the screen confirms first).
   final VoidCallback onDelete;
@@ -124,6 +129,18 @@ class AdminSuggestionControls extends StatelessWidget {
                   ),
                 ),
               ],
+            ),
+            const SizedBox(height: 8),
+            // The reply is the board's own voice: it lands on every member's
+            // card, so it sits beside the state control rather than under the
+            // delete button.
+            KhatwaButton(
+              label: l10n.suggestionsReplyAction,
+              icon: LucideIcons.messageCircle,
+              kind: KhatwaButtonKind.soft,
+              expand: true,
+              height: 44,
+              onPressed: busy ? null : onReply,
             ),
             const SizedBox(height: 8),
             KhatwaDeleteButton(

@@ -8,9 +8,10 @@ import 'package:khatwa/features/updates/domain/update_failure.dart';
 /// the `patches` GitHub release.
 ///
 /// The catalog is read through the same ordered mirror list as the full-APK
-/// manifest (GitHub Releases → jsDelivr → raw GitHub → Supabase), so a blocked
-/// or rate-limited GitHub still delivers hotfixes. The patch **file** itself
-/// stays on GitHub Releases — it is far too heavy for a free-tier mirror.
+/// manifest (jsDelivr → Statically → raw GitHub → GitHub Releases → Supabase),
+/// so a blocked or rate-limited GitHub still delivers hotfixes. The patch
+/// **file** itself stays on GitHub Releases — it is far too heavy for a
+/// free-tier mirror.
 class PatchRepository {
   /// Creates a repository around a client it never closes.
   PatchRepository(

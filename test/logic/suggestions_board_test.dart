@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:khatwa/core/errors/suggestion_exception.dart';
 import 'package:khatwa/data/models/suggestion.dart';
 import 'package:khatwa/data/repositories/suggestions_repository.dart';
+import 'package:khatwa/logic/providers/app_admin_provider.dart';
 import 'package:khatwa/logic/providers/suggestions_provider.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -45,21 +46,33 @@ void main() {
         sort: any(named: 'sort'),
         limit: any(named: 'limit'),
         offset: any(named: 'offset'),
+        asAdmin: any(named: 'asAdmin'),
       ),
     ).thenAnswer((_) async => const <Suggestion>[]);
     when(
       () => repository.fetchDone(
         limit: any(named: 'limit'),
         offset: any(named: 'offset'),
+        asAdmin: any(named: 'asAdmin'),
       ),
     ).thenAnswer((_) async => const <Suggestion>[]);
   });
 
   ProviderContainer makeContainer() {
     final container = ProviderContainer(
-      overrides: [suggestionsRepositoryProvider.overrideWithValue(repository)],
+      overrides: [
+        suggestionsRepositoryProvider.overrideWithValue(repository),
+        // The board asks the app-admin flag before it asks for the admin read;
+        // this keeps the test off the network and on the public shape.
+        myAppAdminProvider.overrideWith((ref) async => false),
+      ],
     );
     addTearDown(container.dispose);
+    // The board is auto-disposed, so a bare `read` of its future loses its
+    // listener and Riverpod disposes it mid-load. Keeping one listener is what
+    // the widget tree does in the app.
+    final sub = container.listen(suggestionsBoardProvider, (_, _) {});
+    addTearDown(sub.close);
     return container;
   }
 
@@ -69,6 +82,7 @@ void main() {
         sort: any(named: 'sort'),
         limit: any(named: 'limit'),
         offset: any(named: 'offset'),
+        asAdmin: any(named: 'asAdmin'),
       ),
     ).thenAnswer((_) async => rows);
   }
@@ -82,6 +96,7 @@ void main() {
       () => repository.fetchDone(
         limit: any(named: 'limit'),
         offset: any(named: 'offset'),
+        asAdmin: any(named: 'asAdmin'),
       ),
     ).thenAnswer((_) async => <Suggestion>[_suggestion('done')]);
 
@@ -97,7 +112,7 @@ void main() {
 
   test('a like is optimistic, then settles on the server number', () async {
     stubActive(<Suggestion>[_suggestion('a', likes: 2)]);
-    when(() => repository.toggleLike('a'))
+    when(() => repository.setLike('a', liked: true))
         .thenAnswer((_) async => _suggestion('a', likes: 3, liked: true));
 
     final container = makeContainer();
@@ -117,6 +132,31 @@ void main() {
     expect(settled.single.likedByMe, isTrue);
   });
 
+  // The reported bug (owner, 2026-12-17): the admin read had lost
+  // `liked_by_me`, so a card the member had already liked came back looking
+  // unliked and the next tap *removed* the like — the heart went out and the
+  // number fell. The write now says what the member means, so a stale card can
+  // only ever be corrected, never inverted.
+  test('a stale card cannot invert the member’s intent', () async {
+    stubActive(<Suggestion>[_suggestion('a', likes: 3)]);
+    when(() => repository.setLike('a', liked: true))
+        .thenAnswer((_) async => _suggestion('a', likes: 3, liked: true));
+
+    final container = makeContainer();
+    final notifier = container.read(suggestionsBoardProvider.notifier);
+    await notifier.future;
+    final card = container.read(suggestionsBoardProvider).value!.active.single;
+
+    await notifier.like(card);
+
+    // The server was told «I like this», and its own row is what lands: the
+    // like is there and the count is the server's — never 4, never 2.
+    verify(() => repository.setLike('a', liked: true)).called(1);
+    final settled = container.read(suggestionsBoardProvider).value!.active;
+    expect(settled.single.likedByMe, isTrue);
+    expect(settled.single.likesCount, 3);
+  });
+
   // The reported bug (owner, 2026-12-13): the like handler searched only the
   // active list and returned early otherwise, so a tap on an implemented card
   // did nothing at all — no heart, no count, and no request.
@@ -125,13 +165,14 @@ void main() {
       () => repository.fetchDone(
         limit: any(named: 'limit'),
         offset: any(named: 'offset'),
+        asAdmin: any(named: 'asAdmin'),
       ),
     ).thenAnswer(
       (_) async => <Suggestion>[
         _suggestion('done', likes: 5, status: SuggestionStatus.done),
       ],
     );
-    when(() => repository.toggleLike('done')).thenAnswer(
+    when(() => repository.setLike('done', liked: true)).thenAnswer(
       (_) async => _suggestion(
         'done',
         likes: 6,
@@ -155,14 +196,14 @@ void main() {
     final settled = container.read(suggestionsBoardProvider).value!.done;
     expect(settled.single.likesCount, 6);
     expect(settled.single.likedByMe, isTrue);
-    verify(() => repository.toggleLike('done')).called(1);
+    verify(() => repository.setLike('done', liked: true)).called(1);
     // «تم تنفيذها» keeps its own order, and the active list is untouched.
     expect(container.read(suggestionsBoardProvider).value!.active, isEmpty);
   });
 
   test('a refused like puts the card back exactly and rethrows', () async {
     stubActive(<Suggestion>[_suggestion('a', likes: 2)]);
-    when(() => repository.toggleLike('a'))
+    when(() => repository.setLike('a', liked: true))
         .thenThrow(const SuggestionException(SuggestionError.notFound));
 
     final container = makeContainer();
@@ -181,7 +222,7 @@ void main() {
       _suggestion('a', likes: 2),
       _suggestion('b', likes: 2),
     ]);
-    when(() => repository.toggleLike('b'))
+    when(() => repository.setLike('b', liked: true))
         .thenAnswer((_) async => _suggestion('b', likes: 5, liked: true));
 
     final container = makeContainer();
@@ -235,6 +276,7 @@ void main() {
         sort: any(named: 'sort'),
         limit: any(named: 'limit'),
         offset: any(named: 'offset'),
+        asAdmin: any(named: 'asAdmin'),
       ),
     ).thenAnswer((_) async => List<Suggestion>.of(rows));
     when(() => repository.delete('a')).thenAnswer((_) async {

@@ -250,6 +250,9 @@
   "ajza": "الأجزاء",
   "all": "الكل",
   "ayahsCount": "{count} آيات",
+  "ayahCountOne": "آية واحدة",
+  "ayahCountTwo": "آيتان",
+  "ayahCopied": "نُسخت الآيات",
   "@ayahsCount": {
     "placeholders": {
       "count": {
@@ -326,6 +329,112 @@
   "block": "حظر",
   "bookmarks": "المحفوظات",
   "bookmarkAdd": "احفظ الصفحة",
+  "ayahBookmark": "علامة",
+  "ayahBookmarked": "حُفظت الآية",
+  "ayahBookmarkRemoved": "أُزيلت علامة الآية",
+  "ayahBookmarksSection": "الآيات المحفوظة",
+  "tafsirAction": "تفسير",
+  "tafsirTitle": "التفسير",
+  "tafsirMissing": "لا يتوفر تفسير لهذه الآية في هذا الكتاب.",
+  "tafsirCopied": "نُسخ التفسير",
+  "tafsirLoadFailed": "تعذّر فتح التفسير.",
+  "tafsirEdition": "{publisher} · {edition} · QuranEnc.com",
+  "@tafsirEdition": {
+    "placeholders": {
+      "publisher": {
+        "type": "String"
+      },
+      "edition": {
+        "type": "String"
+      }
+    }
+  },
+  "tafsirAttribution": "النصّ كما نشره المصدر، بلا تعديل.",
+  "listen": "استماع",
+  "listenClose": "إغلاق التلاوة",
+  "listenPlay": "تشغيل",
+  "listenPause": "إيقاف مؤقت",
+  "listenPrevious": "الآية السابقة",
+  "listenNext": "الآية التالية",
+  "listenPreparing": "جارٍ تحضير التلاوة…",
+  "listenFailed": "تعذّر تشغيل التلاوة الآن.",
+  "reciters": "القرّاء",
+  "reciterHint": "اختر قارئاً؛ تبدأ التلاوة من الآية المحددة ثم تتابع بعدها.",
+  "reciterWordByWord": "بالكلمة",
+  "reciterAyahByAyah": "بالآية",
+  "reciterSearchHint": "ابحث باسم القارئ",
+  "reciterSearchEmpty": "لا يوجد قارئ بهذا الاسم.",
+  "reciterGroupWord": "بكلمة بكلمة",
+  "reciterGroupAyah": "آية بآية",
+  "recitationDownloadsTitle": "تحميل القراء",
+  "recitationDownloadsHint": "نزّل صوت قارئ كاملاً ليعمل بلا إنترنت. تُنزَّل السور واحدةً واحدة، ويمكنك إيقافه في أي وقت والاحتفاظ بما نزل.",
+  "recitationDownloadAction": "تنزيل",
+  "recitationDownloading": "جارٍ التنزيل",
+  "recitationDownloaded": "محمَّل",
+  "recitationDownloadPausedLabel": "متوقف مؤقتاً",
+  "recitationDownloadPause": "إيقاف مؤقت",
+  "recitationDownloadResume": "متابعة",
+  "recitationDownloadCancel": "إلغاء",
+  "recitationDownloadDelete": "حذف الصوت",
+  "recitationDownloadDeleteTitle": "حذف صوت {name}؟",
+  "@recitationDownloadDeleteTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "recitationDownloadDeleteBody": "يُحذف من جهازك، ويبقى في المكتبة للاستماع عند الاتصال.",
+  "recitationDownloadDeleted": "حُذف صوت ⁨{name}⁩ من جهازك.",
+  "@recitationDownloadDeleted": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "recitationDownloadDone": "اكتمل تنزيل صوت ⁨{name}⁩.",
+  "@recitationDownloadDone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "recitationDownloadSizeUnknown": "يُقرأ الحجم…",
+  "recitationDownloadFailed": "تعذّر إكمال التنزيل الآن؛ يُكمَل عند عودة الاتصال.",
+  "recitationDownloadNeedConnection": "يلزم اتصال بالإنترنت للبدء.",
+  "recitationDownloadChapters": "{done} من ١١٤ سورة",
+  "@recitationDownloadChapters": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      }
+    }
+  },
+  "recitationDownloadOnDevice": "على جهازك: {size}",
+  "@recitationDownloadOnDevice": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "recitationDownloadTotal": "صوت المصحف كاملاً ≈ {size}",
+  "@recitationDownloadTotal": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "recitationOfflineReady": "يُسمع بلا إنترنت",
+  "unitMegabyte": "م.ب",
+  "unitGigabyte": "ج.ب",
+  "mushafDownloadStarted": "بدأ تنزيل صفحات المصحف. يُكمِل في الخلفية ويمكنك إغلاق التطبيق.",
+  "mushafDownloadAlreadyComplete": "صفحات المصحف كاملة على جهازك.",
+  "mushafDownloadPausedToast": "أُوقف تنزيل صفحات المصحف مؤقتاً.",
+  "readingDownloadsSubtitle": "تنزيل صوت القرّاء للاستماع بلا إنترنت.",
   "bookmarkRemove": "إزالة العلامة",
   "bookmarkSaved": "حُفظت الصفحة",
   "bookmarkRemoved": "أُزيلت العلامة",
@@ -335,17 +444,6 @@
   "remindersEmptyTitle": "لا مجموعات بعد",
   "bookmarksEmpty": "اضغط على العلامة في شريط القارئ لتحفظ صفحتك وتعود إليها متى شئت.",
   "mushafBookmarksTab": "العلامات",
-  "mushafDownloaded": "تم تحميل صور المصحف {pages} من {total}",
-  "@mushafDownloaded": {
-    "placeholders": {
-      "pages": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
   "cancel": "إلغاء",
   "checkForUpdates": "التحقق من وجود تحديث",
   "chooseColor": "اختر لوناً",
@@ -545,7 +643,10 @@
   "report": "إبلاغ",
   "save": "حفظ",
   "search": "بحث",
-  "searchSurahOrPage": "ابحث عن سورة أو رقم صفحة",
+  "searchMushafHint": "ابحث عن آية أو سورة أو جزء أو صفحة",
+  "searchAyahHit": "آية {ayah} · {surah}",
+  "searchAyahResults": "نتائج الآيات",
+  "searchAyahEmpty": "لا توجد آيات بهذه الكلمات.",
   "settings": "الإعدادات",
   "settingsSaved": "تم حفظ الإعدادات",
   "share": "مشاركة",
@@ -782,6 +883,9 @@
   "mazayadaEnding": "جارٍ الإنهاء…",
   "mazayadaStarted": "بدأت مزايدتك — اقرأ ما شئت ثم أنهِها.",
   "mushafJumpNotReading": "يبدو أنك انتقلت لصفحة بعيدة؛ أكمل وردك بقراءة الصفحات المطلوبة.",
+  "mushafPageLoading": "جاري تحميل الصفحة",
+  "mushafDownloadTitle": "تحميل القرآن",
+  "mushafDownloadComplete": "مكتمل",
   "mazayadaSaved": "حُفظت مزايدتك · {count, plural, one{صفحة واحدة} two{صفحتان} few{{count} صفحات} many{{count} صفحة} other{{count} صفحة}}",
   "@mazayadaSaved": {
     "placeholders": {
@@ -889,15 +993,6 @@
   "nightMode": "الوضع الليلي",
   "reduceEffects": "تقليل التأثيرات",
   "reduceEffectsSub": "إيقاف الضبابية خلف النوافذ للمعالجات الضعيفة",
-  "displayFix": "إصلاح التشوهات البصرية",
-  "displayFixSub": "يعالج المربعات السوداء أو التشوهات البصرية عند الضغط على الأزرار على بعض الأجهزة، ويحتاج إلى إعادة تشغيل التطبيق.",
-  "displayFixDialogTitle": "تنبيه هام",
-  "displayFixDialogBody": "هذا الخيار مخصص فقط لمن يواجه مشكلة المربعات السوداء أو التشوهات البصرية عند الضغط على الأزرار. إذا كان التطبيق يعمل لديك بشكل طبيعي، يرجى عدم تفعيله للحفاظ على أفضل أداء.",
-  "displayFixEnable": "تفعيل",
-  "displayFixCancel": "إلغاء",
-  "displayFixRestartNeeded": "فُعِّل الإصلاح. أعد تشغيل التطبيق ليأخذ مفعوله.",
-  "displayFixOffNextLaunch": "أُوقف الإصلاح. يعود التطبيق إلى وضعه الطبيعي عند إعادة تشغيله.",
-  "displayFixSaveFailed": "تعذّر حفظ الإعداد. حاول مرة أخرى.",
   "myStatisticsSub": "صفحاتك وثباتك وختماتك",
   "alertsSection": "التنبيهات",
   "wirdNotifications": "إشعارات الورد",
@@ -928,6 +1023,8 @@
   "updateAvailableTitle": "وصل تحديث جديد لخطوة",
   "updateAvailableSub": "حدّث الآن لتحصل على آخر التحسينات والإصلاحات.",
   "later": "لاحقاً",
+  "updateTelegram": "تحميل من تيليجرام",
+  "updateTelegramHint": "إن لم يعمل زر التحديث عندك، التطبيق متوفّر أيضاً في قناة تيليجرام.",
   "checkingUpdate": "جارٍ التحقق…",
   "signOutMessage": "يمكنك تسجيل الدخول مجدداً في أي وقت بحساب Google.",
   "yesSignOut": "نعم، خروج",
@@ -1101,6 +1198,13 @@
   "aboutFeaturesTitle": "ماذا يقدّم لك؟",
   "aboutContactTitle": "تواصل مع المطوّر",
   "aboutContactNote": "عندك ملاحظة أو اقتراح، أو واجهتك مشكلة في التطبيق؟ راسلني مباشرة، يسعدني سماعك.",
+  "aboutSourcesTitle": "المصادر والتراخيص",
+  "aboutSourceScriptTitle": "رسم المصحف",
+  "aboutSourceScriptDetail": "خطوط مجمع الملك فهد لطباعة المصحف الشريف (KFGQPC) — رواية حفص عن عاصم، إصدار 1421هـ.",
+  "aboutSourceLayoutTitle": "تخطيط الصفحات",
+  "aboutSourceLayoutDetail": "604 صفحات، 15 سطراً لكل صفحة، و8 لصفحتي الافتتاح.",
+  "aboutSourceRecitationTitle": "التلاوة",
+  "aboutSourceRecitationDetail": "تسجيلات صوتية من Quran.com (مؤسسة القرآن الكريم)، تُبثّ من مصدرها ولا تُستضاف عندنا.",
   "aboutDesc": "وردك القرآني اليومي، تقرأه مع رفقتك\nوتحافظ به على ثباتك يوماً بعد يوم.",
   "aboutFeatureDailyTitle": "ورد يومي",
   "aboutFeatureDailyDetail": "صفحاتك كل يوم بحسب ما اخترته مجموعتك.",
@@ -3002,6 +3106,13 @@
   "suggestionsAdminEmptyWorkingBody": "اختر اقتراحاً جديداً وابدأ بتنفيذه.",
   "suggestionsAdminAction": "إجراء المشرف",
   "suggestionsAdminDelete": "حذف الاقتراح",
+  "suggestionsReplyAction": "ردّ",
+  "suggestionsReplyTitle": "ردّ على الاقتراح",
+  "suggestionsReplyHint": "اكتب ردّك ليقرأه الجميع",
+  "suggestionsReplyBody": "سيظهر ردّك داخل بطاقة الاقتراح لكل من يفتح اللوحة.",
+  "suggestionsReplySaved": "نُشر ردّك.",
+  "suggestionsAuthorLabel": "صاحب الاقتراح",
+  "appDeveloperLabel": "المطوّر — خطوة",
   "suggestionsDeleteTitle": "حذف هذا الاقتراح؟",
   "suggestionsDeleteConfirm": "نعم، حذف الاقتراح",
   "suggestionsDeletedToast": "تم حذف الاقتراح",
@@ -3079,6 +3190,15 @@
   "profileSharedGroupsLabel": "مجموعات مشتركة",
   "profileWeekLabel": "آخر سبعة أيام",
   "profileSelfTitle": "ملفك الشخصي",
+  "memberAdminActions": "إجراءات إدارية",
+  "memberResetPointsAndPages": "تصفير النقاط والصفحات",
+  "boardPointsLabel": "نقاط اللوحة",
+  "sharedGroupsHint": "اضغط مجموعة لعرض ملفه فيها",
+  "resetReasonHint": "سبب التصفير (مطلوب)",
+  "resetReasonTooShort": "السبب قصير: خمسة أحرف على الأقل.",
+  "resetNotAllowed": "لا يمكنك تصفير هذا العضو.",
+  "resetGroupMissing": "لم تُحدَّد مجموعة لهذا التصفير.",
+  "resetMemberTitle": "تصفير نقاط {name} وصفحاته",
   "profileLoadingFailed": "تعذّر تحميل الملف. حاول مرة أخرى.",
   "reportsPenaltiesTitle": "التقارير والعقوبات",
   "reportsStatusAll": "الكل",

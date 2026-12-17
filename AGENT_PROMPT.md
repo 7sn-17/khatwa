@@ -203,7 +203,7 @@ Two channels, and the difference matters:
 | How to cut a release, what CI does step by step | `docs/RELEASING.md` |
 | The OTA patch channel, its limits, keeping it healthy | `docs/OTA.md` |
 | The server: every migration, RPC, job and test script | `supabase/README.md` |
-| The mushaf reader (page images, position, sharing) | `docs/mushaf-reader.md` |
+| The mushaf reader (the text mushaf, its pack, tafsir, position, sharing) | `docs/mushaf-reader.md` |
 | Loading, skeletons, the load gate, caching rules | `docs/loading-and-caching.md` |
 | The ranking boards, periods, tiers, push rules | `docs/ranking-and-tiers.md` |
 | Points: what a day pays, the freeze, the order bonus | `docs/points-economy.md` |

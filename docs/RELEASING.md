@@ -93,6 +93,66 @@ writes a catalog whose `apkUrls` carries only `armeabi-v7a` — so a 64-bit phon
 on the patched build is answered *up to date* instead of downloading an APK over
 itself. `docs/OTA.md` → *Dual-track releases* explains the whole rule.
 
+### The 32-bit build can never sink the release — including when it is killed
+
+The 32-bit step carries `continue-on-error`, and a step *after* it states in the
+run summary whether the 32-bit APK is in the release. That is not belt-and-
+braces, it is the fix for 2026-12-16: that run's 32-bit step was **SIGTERM'd by
+the runner** (exit 143) ninety seconds in, which never reached the step's own
+graceful fallback — it failed the job and skipped signing and publishing
+altogether, taking the arm64 release down with a build nobody needed. A killed
+step and a failed fetch now end the same way: `update.json` carries no
+`armeabi-v7a` URL, a 32-bit device is answered *up to date* (never a 404), and
+the arm64 APK ships. The job's budget is 75 minutes, and the disk the arm64 pair
+left behind is freed before the third build starts.
+
+### A failed run can spend a versionCode — and that is not a bug
+
+If a release run dies **after** `Save OTA baselines` but before it publishes, the
+`patches` release already holds a baseline for that `versionCode`. The next run
+for the same `versionCode` may then be refused:
+
+```
+BASELINE_RELEASE_CONFLICT ... already archived with different content:
+files.libapp.so; bump versionCode
+```
+
+That is the patcher protecting the patch channel: a baseline must describe the
+exact binary that shipped. The `versionCode` was never published, so the fix is
+the message's own advice — bump it (`1.1.0+12` → `1.1.0+13`). The stale baseline
+is harmless: nothing ever shipped at that code, and the next run uploads an
+archive that still contains it.
+
+### Deleting a version and re-releasing it (owner, 2026-12-17)
+
+A version can be **replaced** — the same version name, a corrected, complete
+build — when the round's own work turned up problems worth fixing rather than
+patching, and nobody has the build in hand yet:
+
+```bash
+gh release delete v1.1.0 --yes --cleanup-tag   # the release **and** its tag
+# bump `version: 1.1.0+15` — the code must move: a rebuilt arm64 host cannot
+# reuse a `flutter_patcher` baseline that is already archived, and an installed
+# 1.1.0+14 must be offered the corrected build — then commit and merge to main
+```
+
+The `main` push publishes `v1.1.0` again, **complete**: both APKs, an OTA host,
+a fresh catalog, a fresh Telegram post and new baselines. Two rules make this
+safe rather than clever: never reuse a `versionCode` for a different build, and
+never re-release a version members are already running — bump the version name
+for that. The cost, stated plainly, is the window between the delete and the
+publish (CI's own build time), in which `releases/latest/download/…` answers
+404; the Telegram channel carries the same APK and is unaffected.
+
+### The Telegram post is filled for you
+Every release also posts the APK to the channel `https://t.me/khatwa_a`, because
+`github.com` is blocked on some networks (Syria among them). The release run
+writes the ready-to-paste post with `tool/telegram_post.sh` — the same reviewed
+body as `release_notes/ar.txt`, plus the version line and the APK names — prints
+it in the run summary under **Telegram post — ready to paste in the channel**,
+and keeps it in the run's artifacts. **Your only manual step is uploading the
+APK(s) to the channel and pasting that post.**
+
 ## 4. What CI does
 
 Everything lives in the single workflow `.github/workflows/ci.yml`:
@@ -118,8 +178,9 @@ Everything lives in the single workflow `.github/workflows/ci.yml`:
 3. generates `android/` with `flutter create`, then runs
    `node tool/generate_brand_assets.mjs` to write the launcher icon, adaptive
    foreground, notification icon and launch background from
-   `assets/icon/app_icon.png` (the mushaf needs no build-time assets: the app
-   downloads its own pages),
+   `assets/icon/app_icon.png` (the mushaf needs no build-time fetch: its layout
+   and its tafsir books are committed, and the app downloads only its page
+   fonts),
 4. writes `android/app/google-services.json` from the `GOOGLE_SERVICES_JSON`
    secret, validates it, and cross-checks it against `.env` (project id, Android
    app id, API key) so Firebase cannot be silently misconfigured,
@@ -148,7 +209,8 @@ Everything lives in the single workflow `.github/workflows/ci.yml`:
    the `ota` flag — uploads the build artifact, and publishes the GitHub Release
    with `Khatwa.apk`, `Khatwa-armeabi-v7a.apk` and `update.json`,
 9. mirrors the catalog, so the in-app fallback stays truthful: it commits
-   `updates/update.json` (served by jsDelivr and `raw.githubusercontent.com`,
+   `updates/update.json` (served by jsDelivr, Statically and
+   `raw.githubusercontent.com`,
    pushed with `[skip ci]`) and upserts one `app_catalogs` row in Supabase when
    the optional `SUPABASE_SERVICE_ROLE_KEY` secret exists. **Only the tiny JSON
    catalogs are mirrored — never the APK or a `.fptc` patch** (Supabase's
@@ -162,10 +224,11 @@ Required repository secrets: `ENV_FILE`, `GOOGLE_SERVICES_JSON` (the full
 Optional: `SUPABASE_SERVICE_ROLE_KEY` — the Supabase last-resort catalog mirror
 is skipped (with a warning) without it.
 
-Mushaf: nothing to configure. The APK carries no mushaf payload — the app
-downloads its own 604 page images into the device's support directory on first
-use, and the repository variable `FULL_MUSHAF_BUILD` (and the fetch step it
-controlled) is gone. See `docs/mushaf-reader.md`.
+Mushaf: nothing to configure. The APK carries the layout pack and the two tafsir
+books; the app downloads only the **page fonts** into the device's support
+directory the first time each page is needed, and the repository variable
+`FULL_MUSHAF_BUILD` (and the fetch step it controlled) is gone. See
+`docs/mushaf-reader.md`.
 
 ## 5. How the in-app updater works
 

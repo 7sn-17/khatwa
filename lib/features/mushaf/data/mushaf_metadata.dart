@@ -1,4 +1,5 @@
 import 'package:khatwa/core/constants/app_constants.dart';
+import 'package:khatwa/features/mushaf/data/qcf_text_index.dart';
 
 /// One surah's navigation metadata.
 ///
@@ -209,6 +210,41 @@ int mushafSurahOfPage(int page) => _lastStartingAt(
   (index) => kMushafSurahs[index].startPage,
 );
 
+/// Every surah printed on [page], in mushaf order.
+///
+/// A page inside one surah answers with one name; a page where a surah ends and
+/// another begins answers with both, and the mushaf's last page carries the
+/// three short surahs that share it. The page-tile grid names them from here,
+/// so it never reads a page file and never loads a font.
+List<int> mushafSurahsOnPage(int page) {
+  final target = clampMushafPage(page);
+  final result = <int>[];
+  for (var i = 0; i < kMushafSurahs.length; i++) {
+    final start = kMushafSurahs[i].startPage;
+    if (target < start) continue;
+    // A surah whose first page this is belongs here — several short surahs can
+    // start on one page (the last page carries three).
+    if (target == start) {
+      result.add(kMushafSurahs[i].number);
+      continue;
+    }
+    // Otherwise it belongs here only while no later surah has begun, and the
+    // boundary is the next page a surah *starts* on — not the next row in the
+    // table, which may be another surah sharing this one's start page.
+    if (target < _nextStartAfter(i)) result.add(kMushafSurahs[i].number);
+  }
+  return result;
+}
+
+/// The first page after [index] that a surah starts on, or one past the mushaf.
+int _nextStartAfter(int index) {
+  final start = kMushafSurahs[index].startPage;
+  for (var i = index + 1; i < kMushafSurahs.length; i++) {
+    if (kMushafSurahs[i].startPage > start) return kMushafSurahs[i].startPage;
+  }
+  return kMushafPageCount + 1;
+}
+
 /// The juz [page] falls in (1..30).
 int mushafJuzOfPage(int page) => _lastStartingAt(
   page,
@@ -222,6 +258,29 @@ MushafSurah mushafSurahOf(int surah) =>
 
 /// [surah] clamped to a real surah number.
 int clampSurahNumber(int surah) => surah.clamp(1, kMushafSurahs.length);
+
+/// Whether [query] names [surah] in the Mushaf tab's search: its **name**
+/// contains it (folded, so diacritics and hamza forms do not matter), or the
+/// query is the surah's own number, or a page printed inside it.
+///
+/// [names] is the 114 names in mushaf order, from the app's own localisation —
+/// the table itself stays language-neutral. Pure, so the rule the tab searches
+/// by can be tested without a screen around it.
+bool mushafSurahMatches(int surah, String query, List<String> names) {
+  final folded = normalizeArabicForSearch(query);
+  if (folded.isEmpty) return true;
+  if (surah < 1 || surah > kMushafSurahs.length) return false;
+  if (surah <= names.length &&
+      normalizeArabicForSearch(names[surah - 1]).contains(folded)) {
+    return true;
+  }
+  final number = int.tryParse(folded);
+  if (number == null) return false;
+  if (number == surah) return true;
+  final start = kMushafSurahs[surah - 1].startPage;
+  final end = _nextStartAfter(surah - 1) - 1;
+  return number >= start && number <= end;
+}
 
 /// The 1-based number of the entry [count] whose `startPage` is the last one
 /// at or before [page]. Binary search: the tables are strictly ordered.
@@ -241,3 +300,213 @@ int _lastStartingAt(int page, int count, int Function(int index) startPage) {
   }
   return result;
 }
+
+// ---------------------------------------------------------------------------
+// One field, several kinds of question
+// ---------------------------------------------------------------------------
+
+/// What the Mushaf tab's one search field was asked for.
+///
+/// The field takes **several kinds** of answer (owner, 2026-12-17: «أريد البحث
+/// عن آية يدعم عدّة أنواع»): a phrase of the text, a surah, one āyah by
+/// reference, a juz, or a page. Deciding which is a pure function of what was
+/// typed — [parseMushafQuery] — so it is tested without a screen, and the tab
+/// and the reader can never disagree about what a query means.
+sealed class MushafQuery {
+  /// A sub-type of the tab's one query.
+  const MushafQuery();
+}
+
+/// The āyah text to search for, already folded for the index.
+final class MushafTextQuery extends MushafQuery {
+  /// Creates a text query.
+  const MushafTextQuery(this.terms);
+
+  /// The folded terms.
+  final String terms;
+}
+
+/// A surah to open (1..114).
+final class MushafSurahQuery extends MushafQuery {
+  /// Creates a surah query.
+  const MushafSurahQuery(this.surah);
+
+  /// The surah, 1..114.
+  final int surah;
+}
+
+/// One āyah to open and highlight.
+final class MushafAyahQuery extends MushafQuery {
+  /// Creates an āyah query.
+  const MushafAyahQuery(this.surah, this.ayah);
+
+  /// The surah, 1..114.
+  final int surah;
+
+  /// The āyah inside its surah, 1..its count.
+  final int ayah;
+
+  /// `surah:ayah` — the form the pack and the index both use.
+  String get location => '$surah:$ayah';
+}
+
+/// A juz to open (1..30).
+final class MushafJuzQuery extends MushafQuery {
+  /// Creates a juz query.
+  const MushafJuzQuery(this.juz);
+
+  /// The juz, 1..30.
+  final int juz;
+
+  /// The page that juz begins on.
+  int get startPage => kMushafAjza[juz - 1].startPage;
+}
+
+/// A page to open (1..604).
+final class MushafPageQuery extends MushafQuery {
+  /// Creates a page query.
+  const MushafPageQuery(this.page);
+
+  /// The page, 1..604.
+  final int page;
+}
+
+/// The words that name a kind of reference — in the folded form the query is
+/// compared in, so «آية» folds to `ايه` and «الجزء» to `الجز`.
+///
+/// They are read before the connectors are dropped, so «الجزء ٣» is a juz and
+/// never the word «جزء» followed by a stray number.
+const Set<String> _juzWords = <String>{'جز', 'الجز'};
+
+/// «صفحة ٣٠٠» and «ص ٣٠٠».
+const Set<String> _pageWords = <String>{'صفحه', 'ص'};
+
+/// Words a member may add around a reference and mean nothing by: «البقرة
+/// آية ٢٥٥», «سورة البقرة», «آية ٢٥٥ من البقرة».
+const Set<String> _referenceFillers = <String>{'ايه', 'سوره', 'من', 'رقم'};
+
+/// Reads the tab's one field.
+///
+/// The most explicit form wins, so «البقرة:٢٥٥» is an āyah even though
+/// «البقرة ٢» alone could look like a page; a keyword names a juz or a page;
+/// a name (or a number) beside an āyah number is an āyah; a bare surah name or
+/// number is the surah; a bare number above 114 can only be a page; and
+/// anything else is text for the index.
+///
+/// Everything is compared **folded** ([normalizeArabicForSearch]): diacritics,
+/// hamza forms, ta' marbuta and alef maqsura do not matter, Arabic-Indic and
+/// Persian digits read as Latin ones, and Latin is one case. `٢:٢٥٥`, `2:255`
+/// and `البقرة ٢٥٥` are therefore the same āyah.
+MushafQuery parseMushafQuery(String raw, {required List<String> names}) {
+  final folded = normalizeArabicForSearch(raw);
+  if (folded.isEmpty) return const MushafTextQuery('');
+
+  var words = folded.split(' ').where((word) => word.isNotEmpty).toList();
+  if (words.isEmpty) return const MushafTextQuery('');
+
+  // «البقرة:٢٥٥» / «2:255» — one reference, written once.
+  final colon = folded.indexOf(':');
+  if (colon >= 0) {
+    final surah = _surahNumber(folded.substring(0, colon).trim(), names);
+    final ayah = int.tryParse(folded.substring(colon + 1).trim());
+    if (surah != null && ayah != null && _hasAyah(surah, ayah)) {
+      return MushafAyahQuery(surah, ayah);
+    }
+  }
+
+  // A keyword and a number: a juz, or a page.
+  if (words.length == 2) {
+    final number = int.tryParse(words.last);
+    if (number != null) {
+      if (_juzWords.contains(words.first) &&
+          number >= 1 &&
+          number <= kMushafAjza.length) {
+        return MushafJuzQuery(number);
+      }
+      if (_pageWords.contains(words.first) &&
+          number >= 1 &&
+          number <= kMushafPageCount) {
+        return MushafPageQuery(number);
+      }
+    }
+  }
+
+  // «البقرة آية ٢٥٥», «سورة البقرة»: the filler words mean nothing here, so
+  // they are dropped and what is left is read again.
+  words = <String>[
+    for (final word in words)
+      if (!_referenceFillers.contains(word)) word,
+  ];
+  if (words.isEmpty) return MushafTextQuery(folded);
+
+  // A name (or a number) beside an āyah number — in either order, so both
+  // «البقرة ٢٥٥» and «٢٥٥ البقرة» land on the same āyah.
+  if (words.length == 2) {
+    final leftNumber = int.tryParse(words[0]);
+    final rightNumber = int.tryParse(words[1]);
+    final left = _surahNumber(words[0], names);
+    final right = _surahNumber(words[1], names);
+    if (left != null && rightNumber != null && _hasAyah(left, rightNumber)) {
+      return MushafAyahQuery(left, rightNumber);
+    }
+    if (right != null && leftNumber != null && _hasAyah(right, leftNumber)) {
+      return MushafAyahQuery(right, leftNumber);
+    }
+  }
+
+  if (words.length == 1) {
+    // Above the surahs there is only one count left that a bare number names.
+    final number = int.tryParse(words.single);
+    if (number != null &&
+        number > kMushafSurahs.length &&
+        number <= kMushafPageCount) {
+      return MushafPageQuery(number);
+    }
+  }
+
+  // A surah named on its own — «البقرة», «آل عمران» (a name of two words),
+  // «36» — is exactly what the surah list filters by, so the list is the
+  // answer. Read on the *whole* query, so a multi-word name is not mistaken for
+  // two words of text; the reference forms above have already been taken.
+  final surah = _surahNumber(words.join(' '), names);
+  if (surah != null) return MushafSurahQuery(surah);
+
+  return MushafTextQuery(folded);
+}
+
+/// The surah [word] names: its folded name (or the beginning of it), or its
+/// number. Null when it names none.
+int? _surahNumber(String word, List<String> names) {
+  if (word.isEmpty) return null;
+  final limit = names.length < kMushafSurahs.length
+      ? names.length
+      : kMushafSurahs.length;
+  // The **exact** name first: «الحج» must be al-Ḥajj (22) and never al-Ḥijr
+  // (15), whose name begins with the same letters — and a name of one letter
+  // («ص», «ق») is exact too, which is why only the prefix pass needs a floor.
+  for (var surah = 1; surah <= limit; surah++) {
+    if (normalizeArabicForSearch(names[surah - 1]) == word) return surah;
+  }
+  if (word.length >= 2) {
+    // Then a prefix («البقر» → «البقرة»), which is how a member types when the
+    // name is long.
+    for (var surah = 1; surah <= limit; surah++) {
+      if (normalizeArabicForSearch(names[surah - 1]).startsWith(word)) {
+        return surah;
+      }
+    }
+  }
+  final number = int.tryParse(word);
+  if (number != null && number >= 1 && number <= kMushafSurahs.length) {
+    return number;
+  }
+  return null;
+}
+
+/// Whether [ayah] exists inside [surah] — the table's own count decides, so a
+/// reference like «البقرة ٣٠٠» is text rather than a jump into nothing.
+bool _hasAyah(int surah, int ayah) =>
+    surah >= 1 &&
+    surah <= kMushafSurahs.length &&
+    ayah >= 1 &&
+    ayah <= kMushafSurahs[surah - 1].ayahCount;

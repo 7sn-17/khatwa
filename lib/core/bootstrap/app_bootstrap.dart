@@ -1,14 +1,12 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:khatwa/app.dart';
+import 'package:khatwa/core/bootstrap/retired_page_images.dart';
 import 'package:khatwa/core/bootstrap/startup_error_screen.dart';
 import 'package:khatwa/core/bootstrap/startup_failure.dart';
 import 'package:khatwa/core/config/app_config.dart';
-import 'package:khatwa/core/storage/display_fix_marker.dart';
 import 'package:khatwa/data/supabase/supabase_service.dart';
-import 'package:khatwa/features/mushaf/application/mushaf_storage.dart';
 import 'package:khatwa/logic/services/firebase_bootstrap.dart';
 import 'package:khatwa/ui/screens/splash/launch_screen.dart';
 import 'package:material_ui/material_ui.dart';
@@ -17,21 +15,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// Cross-cutting startup state that the root `ProviderScope` reads.
 ///
 /// The `sharedPreferencesProvider` override is installed before startup runs,
-/// so it reads [preferences] lazily once this holder has been filled in. Same
-/// for the mushaf's page folder ([mushafPages]): resolving it during startup is
-/// what lets the reader ask for a page file synchronously and put a cached page
-/// on screen in the first frame.
+/// so it reads [preferences] lazily once this holder has been filled in.
 class BootstrapHolder {
   /// The loaded preferences, or null until startup finishes.
   SharedPreferences? preferences;
-
-  /// The folder the mushaf page images live in, or null until startup finishes.
-  Directory? mushafPages;
-
-  /// The marker file behind «إصلاح التشوهات البصرية», or null until startup
-  /// finishes. Read synchronously afterwards, so the switch draws its real
-  /// state on the first frame.
-  File? displayFix;
 }
 
 /// Runs the app's startup sequence and never leaves the user on the native
@@ -127,16 +114,13 @@ class _AppBootstrapState extends State<AppBootstrap> {
         );
       }
 
-      // 3. Mushaf storage (never critical, never throws): the folder the 604
-      // page images live in. Resolved at startup so the reader can consult it
-      // synchronously and show a cached page on the very first frame.
-      widget.holder.mushafPages = await resolveMushafPagesDirectory();
-
-      // 3b. The display-fix marker (never critical): the file whose existence
-      // turns the app off Impeller, read by Android's MainActivity before the
-      // engine starts. Resolved here for the same reason as the pages — the
-      // switch is drawn from its own state in the first frame.
-      widget.holder.displayFix = await resolveDisplayFixMarker();
+      // 3. The retired page images (never critical, never throws): the reader
+      // draws the mushaf from the bundled QCF pack now, so the ~120 MB of
+      // downloaded PNGs an older build left behind are reclaimed once, here.
+      final preferences = widget.holder.preferences;
+      if (preferences != null) {
+        await discardRetiredPageImages(preferences);
+      }
 
       // 4. Supabase (critical): the only source of truth.
       try {

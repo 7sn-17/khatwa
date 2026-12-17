@@ -1,68 +1,36 @@
-import 'dart:async';
-import 'dart:io';
-
 import 'package:cupertino_ui/cupertino_ui.dart'
     show GlobalCupertinoLocalizations;
 import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:khatwa/core/storage/shared_preferences_provider.dart';
 import 'package:khatwa/features/mushaf/application/mushaf_providers.dart';
-import 'package:khatwa/features/mushaf/application/mushaf_storage.dart';
-import 'package:khatwa/features/mushaf/data/mushaf_downloader.dart';
-import 'package:khatwa/features/mushaf/data/mushaf_page_store.dart';
 import 'package:khatwa/features/mushaf/data/reading_direction.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_reader_screen.dart';
+import 'package:khatwa/features/mushaf/presentation/qcf_page_view.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// A downloader that never fetches anything.
-///
-/// These tests are about the reader tree and its gestures. A real sweep would
-/// leave timers behind - the store's 30s request timeout and the sweep's
-/// back-off - and `flutter_test` rightly refuses to pass a test with a timer
-/// still pending, since neither of them dies with the widget tree.
-class _QuietDownloader extends MushafDownloader {
-  _QuietDownloader(super.store);
-
-  @override
-  void start() {}
-
-  @override
-  void hint(Iterable<int> pages, {required int priority}) {}
-
-  @override
-  void request(int page) {}
-}
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late Directory directory;
   late SharedPreferences preferences;
 
   setUp(() async {
-    directory = Directory.systemTemp.createTempSync('mushaf-reader-test');
     SharedPreferences.setMockInitialValues(<String, Object>{});
     preferences = await SharedPreferences.getInstance();
   });
 
-  tearDown(() {
-    if (directory.existsSync()) directory.deleteSync(recursive: true);
-  });
-
-  /// A client that never answers: the reader is on screen, nothing is cached,
-  /// and no download ever finishes — so the gestures are the only thing moving.
-  http.Client silentClient() =>
-      MockClient((_) => Completer<http.Response>().future);
-
-  /// The three device-local dependencies the reader reads, overridden the way
-  /// the other tests do it: one container, disposed with the test.
+  /// The device-local dependencies the reader reads, overridden the way the
+  /// other tests do it: one container, disposed with the test.
+  ///
+  /// The QCF runtime is deliberately **not** overridden: in a widget test its
+  /// storage lookup cannot resolve, so every page stays in the loading state —
+  /// which is exactly the state these gesture tests need, with no font loaded
+  /// and no sweep left running behind them.
   ProviderContainer container() {
     final container = ProviderContainer(
       overrides: [
@@ -70,20 +38,17 @@ void main() {
         // These tests are about the tree and its gestures: no account, so the
         // reading position stays in memory and nothing reaches the network.
         currentUserProvider.overrideWithValue(null),
-        mushafPagesDirectoryProvider.overrideWithValue(directory),
-        mushafHttpClientProvider.overrideWithValue(silentClient()),
-        mushafDownloaderProvider.overrideWith(
-          (_) => _QuietDownloader(
-            MushafPageStore(directory, client: silentClient()),
-          ),
-        ),
       ],
     );
     addTearDown(container.dispose);
     return container;
   }
 
-  Widget reader({ThemeData? theme}) => UncontrolledProviderScope(
+  Widget reader({
+    ThemeData? theme,
+    int initialPage = 1,
+    List<int> wirdPages = const <int>[],
+  }) => UncontrolledProviderScope(
     container: container(),
     child: MaterialApp(
       theme: theme,
@@ -99,7 +64,11 @@ void main() {
         GlobalCupertinoLocalizations.delegate,
       ],
       supportedLocales: AppLocalizations.supportedLocales,
-      home: const MushafReaderScreen(initialPage: 1),
+      home: MushafReaderScreen(
+        initialPage: initialPage,
+        wirdPages: wirdPages,
+        wirdStart: wirdPages.isEmpty ? null : wirdPages.first,
+      ),
     ),
   );
 
@@ -173,6 +142,34 @@ void main() {
     await settleOverlay(tester);
   });
 
+  testWidgets('a wird opens on its own first page, not on a page outside it', (
+    tester,
+  ) async {
+    // The wird is pages 20–24 and the caller hands page 300 (what the account
+    // might say). A saved position is account-wide and freely movable, so it
+    // can neither seed nor skip today's wird: the reader opens on the wird's
+    // own first page.
+    await tester.pumpWidget(
+      reader(initialPage: 300, wirdPages: <int>[20, 21, 22, 23, 24]),
+    );
+    await tester.pump();
+
+    expect(currentPage(tester), 20);
+    await settleOverlay(tester);
+  });
+
+  testWidgets('a wird keeps the member inside it when the page is its own', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      reader(initialPage: 22, wirdPages: <int>[20, 21, 22, 23, 24]),
+    );
+    await tester.pump();
+
+    expect(currentPage(tester), 22);
+    await settleOverlay(tester);
+  });
+
   testWidgets('the overlay stays while the scrubber is being held', (
     tester,
   ) async {
@@ -202,18 +199,21 @@ void main() {
     expect(find.byType(Slider), findsNothing);
   });
 
-  testWidgets('the reader adds nothing on the page and follows the app mode', (
-    tester,
-  ) async {
-    await tester.pumpWidget(reader(theme: ThemeData.dark()));
-    await tester.pump();
+  testWidgets(
+    'the reader shows the QCF page and takes its colours from the theme',
+    (tester) async {
+      await tester.pumpWidget(reader(theme: ThemeData.dark()));
+      await tester.pump();
 
-    // The overlay names the page; the page itself carries no app text.
-    expect(find.textContaining('604'), findsWidgets);
-    expect(find.byType(PageView), findsOneWidget);
-    // Night mode is a render filter, not a second image.
-    expect(find.byType(ColorFiltered), findsWidgets);
+      // The overlay names the page.
+      expect(find.textContaining('604'), findsWidgets);
+      expect(find.byType(PageView), findsOneWidget);
+      // The page comes from the pack, not a PNG image; night is
+      // the theme's own colours — never a colour filter over an image.
+      expect(find.byType(QcfPageView), findsWidgets);
+      expect(find.byType(ColorFiltered), findsNothing);
 
-    await settleOverlay(tester);
-  });
+      await settleOverlay(tester);
+    },
+  );
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
@@ -27,6 +29,7 @@ import 'package:material_ui/material_ui.dart';
 Future<void> showMushafBookmarksSheet(
   BuildContext context, {
   required ValueChanged<int> onOpenPage,
+  ValueChanged<String>? onOpenAyah,
 }) => showKhatwaModalBottomSheet<void>(
   context: context,
   isScrollControlled: true,
@@ -34,13 +37,17 @@ Future<void> showMushafBookmarksSheet(
   shape: const RoundedRectangleBorder(
     borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
   ),
-  builder: (context) => _BookmarksSheet(onOpenPage: onOpenPage),
+  builder: (context) =>
+      _BookmarksSheet(onOpenPage: onOpenPage, onOpenAyah: onOpenAyah),
 );
 
 class _BookmarksSheet extends ConsumerWidget {
-  const _BookmarksSheet({required this.onOpenPage});
+  const _BookmarksSheet({required this.onOpenPage, this.onOpenAyah});
 
   final ValueChanged<int> onOpenPage;
+
+  /// Jumps to a saved ayah. Null where the caller cannot select one.
+  final ValueChanged<String>? onOpenAyah;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -48,6 +55,8 @@ class _BookmarksSheet extends ConsumerWidget {
     final tokens = KhatwaTokens.of(context);
     // Newest first: the page just saved is the one being looked for.
     final pages = ref.watch(mushafBookmarksProvider).reversed.toList();
+    final ayahs = ref.watch(mushafAyahBookmarksProvider).reversed.toList();
+    final names = mushafSurahNames(l10n);
     return SafeArea(
       child: ConstrainedBox(
         // Never the whole screen: a bookmark list is a glance, not a browser.
@@ -73,7 +82,7 @@ class _BookmarksSheet extends ConsumerWidget {
                 ],
               ),
               const SizedBox(height: 12),
-              if (pages.isEmpty)
+              if (pages.isEmpty && ayahs.isEmpty)
                 KhatwaEmptyState(
                   compact: true,
                   illustration: 'assets/illustrations/bookmarks.svg',
@@ -82,26 +91,108 @@ class _BookmarksSheet extends ConsumerWidget {
                 )
               else
                 Flexible(
-                  child: ListView.separated(
+                  child: ListView(
                     shrinkWrap: true,
-                    itemCount: pages.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 8),
-                    itemBuilder: (context, index) {
-                      final page = pages[index];
-                      final name = mushafSurahNames(
-                        l10n,
-                      )[mushafSurahOfPage(page) - 1];
-                      return _BookmarkRow(
-                        page: page,
-                        surahName: l10n.mushafSurahName(name),
-                        onTap: () {
-                          Navigator.of(context).pop();
-                          onOpenPage(page);
-                        },
-                      );
-                    },
+                    children: <Widget>[
+                      for (final page in pages) ...<Widget>[
+                        _BookmarkRow(
+                          page: page,
+                          surahName: l10n.mushafSurahName(
+                            names[mushafSurahOfPage(page) - 1],
+                          ),
+                          onTap: () {
+                            Navigator.of(context).pop();
+                            onOpenPage(page);
+                          },
+                        ),
+                        const SizedBox(height: 8),
+                      ],
+                      if (ayahs.isNotEmpty) ...<Widget>[
+                        const SizedBox(height: 6),
+                        Text(
+                          l10n.ayahBookmarksSection,
+                          style: KhatwaText.sectionLabel(tokens.muted),
+                        ),
+                        const SizedBox(height: 8),
+                        for (final ayah in ayahs)
+                          _AyahBookmarkRow(
+                            location: ayah,
+                            surahName: names[_surahOfLocation(ayah) - 1],
+                            onTap: onOpenAyah == null
+                                ? null
+                                : () {
+                                    Navigator.of(context).pop();
+                                    onOpenAyah!(ayah);
+                                  },
+                            onDelete: () => unawaited(
+                              ref
+                                  .read(mushafAyahBookmarksProvider.notifier)
+                                  .remove(ayah),
+                            ),
+                          ),
+                      ],
+                    ],
                   ),
                 ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The surah number of a `surah:ayah` location, clamped to the mushaf.
+int _surahOfLocation(String location) =>
+    clampSurahNumber(int.tryParse(location.split(':').first) ?? 1);
+
+/// One saved ayah: its reference, a way back to it, and a way to forget it.
+class _AyahBookmarkRow extends StatelessWidget {
+  const _AyahBookmarkRow({
+    required this.location,
+    required this.surahName,
+    required this.onTap,
+    required this.onDelete,
+  });
+
+  final String location;
+  final String surahName;
+  final VoidCallback? onTap;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final tokens = KhatwaTokens.of(context);
+    final ayah = int.tryParse(location.split(':').last) ?? 0;
+    return Material(
+      color: tokens.card,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 6, 10),
+          child: Row(
+            children: <Widget>[
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      '$surahName $ayah',
+                      style: KhatwaText.rowTitle(tokens.ink),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(location, style: KhatwaText.meta(tokens.muted)),
+                  ],
+                ),
+              ),
+              IconButton(
+                onPressed: onDelete,
+                tooltip: l10n.bookmarkRemove,
+                icon: Icon(Lu.x, size: 18, color: tokens.muted),
+              ),
             ],
           ),
         ),

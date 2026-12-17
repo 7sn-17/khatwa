@@ -123,6 +123,12 @@ for test in $(ls "$ROOT"/supabase/tests/*.sql | sort); do
   elif [ "$f" -gt 0 ]; then
     fail_files=$((fail_files + 1))
     printf '  FAILS  %-46s %s failed check(s)\n' "$name" "$f"
+    # Name them. A red run that only says "1 failed" costs a local repro of the
+    # whole harness to learn which check broke — and a flaky one costs it twice.
+    printf '%s\n' "$out" \
+      | grep -E '\| (FAIL|f) ' \
+      | sed -E 's/^psql:[^:]*:[0-9]*: //; s/^ */           /' \
+      | head -20
   fi
 done
 

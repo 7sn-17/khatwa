@@ -65,6 +65,9 @@ class MushafPrefsStore {
 
   static const String _bookmarksKey = 'mushaf_bookmarks_v1';
 
+  /// The saved **ayahs** (`surah:ayah`), a newer list beside the pages.
+  static const String _ayahBookmarksKey = 'mushaf_ayah_bookmarks_v1';
+
   /// The device-only page kept before positions became per account (and before
   /// they were synced at all).
   static const String _legacyPageKey = 'mushaf_last_page_v1';
@@ -94,6 +97,46 @@ class MushafPrefsStore {
   /// Removes [page] from the bookmarks.
   Future<void> removeBookmark(int page) =>
       _writeBookmarks(loadBookmarks()..remove(page));
+
+  /// The bookmarked **ayahs** (`surah:ayah`), in the order they were saved.
+  ///
+  /// A page bookmark says "come back to this page"; an ayah bookmark says
+  /// "come back to this verse", which is what a member reading a tafsir or a
+  /// long surah actually wants. Both are the device's own, and both live here.
+  List<String> loadAyahBookmarks() {
+    final raw = _preferences.getStringList(_ayahBookmarksKey);
+    if (raw == null) return <String>[];
+    return <String>[
+      for (final item in raw)
+        if (_isLocation(item)) item,
+    ];
+  }
+
+  /// Saves the ayah [location] as a bookmark.
+  Future<void> addAyahBookmark(String location) async {
+    final saved = loadAyahBookmarks();
+    if (saved.contains(location)) return;
+    await _writeAyahBookmarks(<String>[...saved, location]);
+  }
+
+  /// Removes the ayah [location] from the bookmarks.
+  Future<void> removeAyahBookmark(String location) async {
+    final saved = loadAyahBookmarks();
+    if (!saved.contains(location)) return;
+    await _writeAyahBookmarks(<String>[...saved]..remove(location));
+  }
+
+  /// Whether [value] looks like `surah:ayah` with real numbers.
+  static bool _isLocation(String value) {
+    final parts = value.split(':');
+    if (parts.length != 2) return false;
+    final surah = int.tryParse(parts[0]);
+    final ayah = int.tryParse(parts[1]);
+    return surah != null && ayah != null && surah >= 1 && ayah >= 1;
+  }
+
+  Future<void> _writeAyahBookmarks(Iterable<String> locations) =>
+      _preferences.setStringList(_ayahBookmarksKey, locations.toSet().toList());
 
   /// The position this device holds for [userId], or null when it holds none.
   ///

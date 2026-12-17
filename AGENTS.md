@@ -122,10 +122,10 @@ are **not** present here). So:
   drawn inside that native frame (the splash sequence starts from nothing, so an
   icon there would flash away), and `test/brand_ground_test.dart` fails CI if the
   two colours ever drift. Nothing else is fetched before `pub get` any more:
-  the mushaf is page images downloaded by the app itself (see the Mushaf bullet
-  below), so `FULL_MUSHAF_BUILD`, the QCF fonts and `third_party/quran_data`
-  are gone. Only the console steps stay manual (OAuth clients,
-  `google-services.json`, the FCM API) — see `docs/SETUP.md`.
+  the mushaf is a bundled layout pack plus page **fonts** the app downloads
+  itself (see the Mushaf bullet below), so `FULL_MUSHAF_BUILD` and
+  `third_party/quran_data` are gone. Only the console steps stay manual (OAuth
+  clients, `google-services.json`, the FCM API) — see `docs/SETUP.md`.
 
 ## Repository & branches
 - The repo is **public** (owner's decision) and is used to distribute the app.
@@ -224,7 +224,7 @@ the exact blocker. That exception is never a reason to request routine approval.
 
 ## Commands (run where Flutter exists; same as CI)
 ```
-./tool/bootstrap.sh                 # android/, brand assets, mushaf fonts, .env, pub get
+./tool/bootstrap.sh                 # android/, brand assets, .env, pub get
 dart run build_runner build --delete-conflicting-outputs   # codegen
 dart format lib test                # format
 flutter analyze                     # very_good_analysis + riverpod_lint
@@ -311,7 +311,17 @@ after changing models or `@riverpod` providers. CI =
   else. Never add a per-ABI patch catalog — there is only ever one patchable ABI.
   **A failed 32-bit build never sinks the release**: it retries the engine fetch
   and then publishes arm64 only, with `apkUrls` carrying no `armeabi-v7a` entry
-  (so a 32-bit device reads "up to date", never a 404).
+  (so a 32-bit device reads "up to date", never a 404). **And neither does a
+  killed one** (owner, 2026-12-16d): the build has a **job of its own**
+  (`arm32`), on a clean runner with no leftover Gradle daemons, its own cache
+  and its own budget; it is `continue-on-error`, its APK travels to the publish
+  job as an artifact, and the publish job depends on it with `always()` — so a
+  SIGTERM from the runner, which never reaches a step's own fallback and on that
+  day failed the whole release (arm64 included), now ends the same way a failed
+  fetch does. Standing in one job, the 32-bit build was also the third full
+  Gradle build there and resolved Maven from a cold cache: 429s, six attempts,
+  no APK — the cache step is what fixes that, and the log is `tee`d so a kill is
+  diagnosable instead of lost with the runner.
 - In-app APK updater lives in `lib/features/updates/` (domain → data →
   application → presentation). Waterfall: GitHub Releases API → Atom feed;
   60-minute cooldown + ETag; compares semantic version then Android `versionCode`;
@@ -397,14 +407,66 @@ Strict downward dependency: **ui → logic → data**. Do not skip layers.
 - `lib/data/` — `models/`, `repositories/`, and the only `SupabaseClient`
   (`supabase/supabase_service.dart`). Only this layer touches Supabase/Firebase.
 - `lib/core/` — config, constants, theme, router.
-- **Mushaf:** the printed page images, and **one** reader for all of them.
-  Nothing of the Quran is bundled and no text layer exists: the app downloads
-  the 604 pages from their own published URLs into a versioned folder under the
-  app's support directory and keeps them forever. `lib/features/mushaf/` holds
-  the whole feature (see `docs/mushaf-reader.md`), and every entry point —
-  اقرأ الآن, the Mushaf tab, a bid, a deep link — goes through
-  `openMushafReader`, the single way in. Never add a second reader, a WebView,
-  or an image viewer for mushaf pages, and never draw app text on a page.
+- **Mushaf:** one **text** reader, drawn from a bundled layout pack plus one
+  downloaded font per page. `assets/qcf/` holds the pack (604 page files, ~4 MB:
+  every word's page-local glyph code and its plain text, generated and validated
+  by `tool/build_qcf_pack.mjs`), and the 604 QCF v2 page fonts (~0.33 MB each) are
+  the **only** thing downloaded — never bundled, never a page image. Beside the
+  layout sit the **two bundled tafsir books** (`assets/tafsir/`: التفسير الميسر
+  default and المختصر — both from QuranEnc, both **unmodified**, each naming its
+  publisher and edition, generated and validated by `tool/build_tafsir_pack.mjs`),
+  so the bar's «تفسير» answers with no connection; `data/tafsir_source.dart` is a
+  **registry**, so a further book is data, and the rest (ابن كثير، الطبري، السعدي)
+  arrive as downloads, never bundled. Bundling the corpus is deliberate: an
+  explanation the member can read offline is worth its ~4 MB of APK, and the
+  source's terms allow republication unmodified with attribution.
+  `lib/features/mushaf/` holds the whole feature (see `docs/mushaf-reader.md`),
+  and every entry point — اقرأ الآن, the Mushaf tab, a bid, a deep link — goes
+  through `openMushafReader`, the single way in. Never add a second reader, a
+  WebView, or an image viewer, and **never draw app text on a page** (the surah
+  band is the owner's approved artwork, and the basmala is the page's own). A
+  glyph is meaningful only in the font of its own page (`QCF_P002`), so a page is
+  never drawn in another page's font, and `QcfFontLoader` loads a family only for
+  a page that is actually rendered — the page on screen and its neighbours, never
+  a list, a grid or a thumbnail.
+  **The surah band is the approved image, not a drawing.**
+  `assets/images/surah_header_light.png` and `surah_header_dark.png` (819 × 92,
+  the owner's own artwork) are used **verbatim**, light in light mode and the
+  deep-green one at night, with the surah's name placed inside their empty
+  cartouche (`presentation/surah_header_band.dart`; the cartouche sits at
+  0.170–0.830 of the width). Never redraw it, never restyle it, never substitute
+  a second band, never stretch it off its aspect, and never let it touch the
+  screen's edges: it is measured against the page's own side inset
+  (`_PageFrame.bandSide`) so the whole artwork shows (owner, 2026-12-17: at a
+  full page's line height it was wider than the phone and `cover` cropped it
+  flush against both sides).
+  **A page wears only two strips** (`_PageFrame` in `qcf_page_view.dart`): the
+  script **fills the screen** — no margin, no rule, no frame (owner,
+  2026-12-16c: «remove the page frame borders and margins entirely») — with a
+  thin strip at the top carrying «سورة …» on the right and «الجزء …» on the left
+  and one at the bottom carrying the page's own number in the Arabic-Indic digits
+  of print. **The strips clear the system bars** (`_PageFrame` takes the view
+  padding): the paper still reaches the screen's edge, but the print sits below
+  the status icons and above the gesture bar, because under them it is unreadable
+  (owner, 2026-12-17: «سورة …» and «الجزء …» were «غير واضح» and the page number
+  sat inside the navigation bar). The surah's name is **print**, set in the
+  Quranic naskh the app bundles (Amiri, OFL, `assets/fonts/amiri/`), and the
+  strips never scale with the system font, so a large text scale cannot spill
+  them over the script. One
+  script size for the whole mushaf — computed against a **full page's** fifteen
+  lines — so the two eight-line openings keep it and sit as a **centred block**,
+  never eight lines stretched over the height with voids between them. The
+  **basmala** is `assets/images/basmala.png` — the print's own mark from the
+  fonts' repository, grey-and-alpha, tinted by the page's ink — never re-typed
+  app text.
+  **A page turns under the finger.** The drag moves the pager itself, 1:1, in all
+  three reading directions, instead of being measured and released as a jump; on
+  release the turn completes or returns, decided by the distance travelled *and*
+  the throw, with a settle that is quick and proportional to what is left (owner,
+  2026-12-17: «متناسق مع حركة اليد… وسرعته»). The account's position and the
+  wird's progress are committed when the pages **settle** (`_commitPage`), never
+  by `onPageChanged` — which fires at the halfway point of a drag, and a page the
+  member pulled back is a page nobody read.
   **The position is one, and it belongs to the account**: the page the member was
   *last shown* — wird, mazayada, a surah jump, plain navigation, backward turns
   included — is saved the moment it changes (never on an open, never on a daily
@@ -415,10 +477,108 @@ Strict downward dependency: **ui → logic → data**. Do not skip layers.
   behind the first frame; a stale value never overwrites a newer one. Never add a
   second position, per-activity positions, or a device-wide one. The
   tab's **الأجزاء** section is the only road to the ajza' (never a second entry
-  card), its three quick tools are three separate cards, and a page leaves the
-  phone only flattened onto its paper (`presentation/mushaf_share_image.dart`):
-  the source PNG paints its ground with a transparent palette entry, so a raw
-  copy has no background and vanishes on a dark theme.
+  card), its three quick tools are three separate cards, and its **الصفحات** grid
+  is 604 **page tiles** — the page number and the surahs on it, in Khatwa's own
+  type, with no thumbnail and no font load. A page leaves the phone only through
+  `presentation/mushaf_share_image.dart`, which captures the page's own
+  `RepaintBoundary` (paper, subtitle band, basmala and lines; never the chrome and
+  never the selection bar), and an ayah leaves it only through
+  `presentation/share_ayah_card.dart`, which **paints** the card with a
+  `PictureRecorder` rather than capturing a widget.
+- **The mushaf's text is selectable, because it is text.** A page is glyph codes,
+  so selection is **whole ayahs** and the readable text is always the pack's plain
+  `text` field — never the glyph string. **Two taps on an ayah select it** (owner,
+  2026-12-17 — one tap selected too eagerly while reading: a page is turned, and
+  the chrome raised, far more often than an ayah is marked); **one tap** dismisses
+  an open selection, else toggles the chrome, and waits out the double-tap window
+  because on a word it may still become a selection; **two taps on the page's own
+  paper** are the fit ↔ zoomed toggle; the handles snap to ayah boundaries and
+  take a **finger-sized** touch area, not a pixel one. The tap is detected in the
+  page, not through Flutter's `onDoubleTap`, which would take every tap — and a
+  zoomed page's drag — out of the page's own gesture handling.
+  The words are measured against the page's own `Stack`, which **must carry
+  `_stackKey`** — without it every rectangle is empty and nothing can be selected
+  at all (the bug the owner found on device; `qcf_page_selection_test.dart` holds
+  it down). **A handle drag is anchored** (owner, 2026-12-16c): the end that is
+  not being dragged is taken **once**, when the gesture begins, and both ends are
+  never re-derived from the selection being changed — and the selection lives in
+  its own listenable (`_selectionNotifier`), so a drag redraws a wash and two
+  handles instead of the eighty text runs a page is made of. The picker decides
+  by the **line** before the word, so a finger dragged down the page moves the
+  end to the ayah under it. The bar is cream with an emerald accent in light mode
+  and deep green
+  in dark — **never an emerald ground in light** (owner, 2026-12-16) — and holds
+  no diamond/square/line motif. An ayah bookmark draws a slim emerald ribbon in
+  the page's margin, never over a word. Copy, the ayah card and the search hit
+  all read the same plain text.
+- **Recitation follows the voice, not an estimate.** The bar's «استماع» plays the
+  selected ayah from the **surah's one continuous file** and reads the highlight
+  from the same document's **word timings**; a reciter whose source carries only
+  verse timings marks the **whole ayah** — a word is never invented. The reciters
+  are a **bundled list** (`data/recitation_reciters.dart`), verified per reciter
+  against the source itself and split by what the highlight will do —
+  `kWordReciters` (a window for every word) and `kAyahReciters` (the ayah's
+  window) — thirty-seven of them, with a search field in the picker. The audio is
+  streamed from the source and **never rehosted**, and only the small timings
+  document is cached (`data/recitation_store.dart`), so a surah listened to once
+  plays offline. **The hosts were audited for a blocked network** (owner,
+  2026-12-16d): the timings and catalog API is `api.qurancdn.com`, and the audio
+  itself is served by `download.quranicaudio.com` (**BunnyCDN**, no
+  `github.com` anywhere in the path, and it answers HTTP `206` — measured), so
+  nothing in recitation depends on a host Syria blocks. **A member may also
+  download a reciter whole**
+  (`data/recitation_audio_store.dart` + «تحميل القراء» in Settings → القراءة):
+  one reciter at a time, surah by surah, sizes from the source's own catalog,
+  written `.part` first and renamed when whole, and the player prefers the stored
+  file over the network. **A killed download resumes**: a `.part` is continued
+  with an HTTP `Range` from the byte it stopped at (a `200` to a ranged request
+  means the whole file, and a `416` starts that surah over), and **the transfer
+  is the only authority on completeness** — every byte the response promised, or
+  the part stays for the next attempt. Never compare the length with the size the
+  source's catalogue reports: those figures are stale in *both* directions
+  (Al-Fātiḥa 839,808 catalogued against 793,327 served; Āl ʿImrān served larger
+  than its entry), and trusting them refused every surah after fetching it, which
+  is why «تحميل القراء» downloaded nothing at all until 2026-12-17. The figures
+  are a **label** («صوت المصحف كاملاً ≈ …»: 114 files, ~15 hours, 1.6–3.3 GB per
+  reciter), and the progress bar counts **surahs**, with the surah in flight
+  adding its own share, so a finished download reads 100%. The player is a
+  **floating card**
+  (`presentation/recitation_card.dart`): the member drags it anywhere and its
+  place is kept on the device, and the reciter is changed by a **named button of
+  its own** — never by tapping the sheikh's name. The page's wash listens to
+  `RecitationController.cursor` **alone** (a `ValueNotifier`, five word changes a
+  second) while the reader watches only the *ayah*, so a moving highlight never
+  rebuilds a page. An ayah split across two printed pages counts from the
+  **ayah's** first word, not the page's. Background playback is `just_audio` +
+  `just_audio_background` — the generated manifest carries the media service, the
+  media-button receiver and `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `MainActivity`
+  extends `AudioServiceActivity`, and `main.dart` arms it **best-effort** so a
+  device where the service cannot start still plays. Never add a second player,
+  never fetch the audio through our server, and never cache the audio itself
+  except through the member's own download.
+- **The tab's one search field answers several kinds of question.**
+  `parseMushafQuery` (a pure function in `data/mushaf_metadata.dart`) reads the
+  field: words → the āyah text search; «البقرة» or «36» → the surah (the list
+  filters, so a name stays a name); «البقرة ٢٥٥», «2:255», «٢:٢٥٥», «سورة البقرة
+  آية ٢٥٥» → that āyah, opened on its page **with the āyah marked**; «الجزء ٣» →
+  the juz; «صفحة ٣٠٠» or «300» (above 114) → the page. Áyah, juz and page get one
+  card that goes straight there, because they have no list of their own. Every
+  comparison is **folded** (`normalizeArabicForSearch`: no diacritics, no hamza
+  forms, no ta' marbuta or alef maqsura, Arabic-Indic **and** Persian digits read
+  as Latin ones, Latin in one case), so `٢:٢٥٥`, `2:255` and «البقرة ٢٥٥» are
+  one āyah — an āyah reference is resolved through the printed index
+  (`qcfAyahAt`), which is the only thing that knows a page number, and a result
+  is named «آية …».
+- **The mushaf's own download answers the member.** The row in Settings →
+  القراءة starts the sweep and says so at once (a toast, a spinner, a bar), and
+  the shade's notification carries **working** «إيقاف مؤقت»/«متابعة» and «إلغاء»
+  — the actions travel back through the same `khatwa/download_service` channel to
+  the queue (`QcfDownloader.pause`/`start`/`cancel`), so the notification never
+  pretends to have stopped something it cannot see. A paused sweep keeps its
+  notification (a held state, not an end); a cancelled one takes it down and
+  leaves what landed. A page the reader is looking at is fetched by `fetchNow`,
+  outside the sweep, so holding or cancelling never leaves a member on a page
+  that will not load.
 - **Reading is sequential, and a jump is not reading.** A page counts only when
   it is the one after the page already read; the wird is complete when that run
   covers every page, and the card is due only when the member then turns past
@@ -482,14 +642,32 @@ Strict downward dependency: **ui → logic → data**. Do not skip layers.
   sits above the router in `lib/app.dart`; `main.dart` arms crash protection via
   `PatchBootstrap` before `runApp`. Keep OTA fail-soft: it must never block a
   screen or crash the app. See `docs/OTA.md`.
-- **Update catalogs go through mirror tiers:** `update.json` and `patch.json`
-  are read in order — GitHub Releases → jsDelivr → `raw.githubusercontent.com`
-  → Supabase (`app_catalogs`) — by one shared fetcher
-  (`data/mirrored_json.dart`), silently and with per-tier timeouts + backoff.
+- **Update catalogs go through mirror tiers, free mirrors first:** `update.json`
+  and `patch.json` are read in order — **jsDelivr → Statically →
+  `raw.githubusercontent.com` → GitHub Releases → Supabase** (`app_catalogs`) —
+  by one shared fetcher (`data/mirrored_json.dart`), silently and with per-tier
+  timeouts + backoff. The order is a product rule, not a preference:
+  `github.com` is **blocked on some networks (Syria among them)**, so the
+  authority being first left a blocked member with nothing while a good copy sat
+  on a CDN they can reach (owner, 2026-12-16d). jsDelivr and Statically are not
+  GitHub; `raw.githubusercontent.com` and `github.com` are. The cost is
+  freshness: a CDN may serve the previous catalog for hours, so CI **purges the
+  jsDelivr copy** as it commits the new one (`purge.jsdelivr.net`), and the
+  remaining lag can only *delay* a notification, never name a wrong version.
   Only those few-KB JSON documents are mirrored: **the APK and the `.fptc`
   patch are never copied into Supabase** (free-tier egress), and jsDelivr cannot
   serve release assets anyway. CI keeps the committed `updates/*.json` copies
   and the `app_catalogs` rows in sync with each release/patch.
+- **The binary has a second door, and it is always open.** `github.com` blocked
+  means the APK URL the catalog names cannot be fetched, so the release is also
+  posted by the owner to the Telegram channel **`https://t.me/khatwa_a`**
+  (`AppConstants.telegramChannelUrl`, the same address on the website):
+  the update dialog keeps «تحديث» and «لاحقاً» and **always** shows
+  «تحميل من تيليجرام» beside them — never only after a failure, because whether
+  GitHub answers on the member's own connection is not knowable from here —
+  and the release run **fills the ready-to-paste channel post**
+  (`tool/telegram_post.sh`, printed in the run summary), leaving the owner one
+  manual step: upload the APK and paste it.
 - **One long-lived HTTP client:** the update feature shares a single keep-alive
   `http.Client` and **never** closes it from a provider's `onDispose`. Closing
   the client while a request is in flight is what produced `Bad state: Client
@@ -542,8 +720,11 @@ design sign-off.
   it and `test/brand_ground_test.dart` holds the two together.
 - **Fonts:** IBM Plex Sans Arabic (400/500/600/700) is **bundled** in
   `assets/fonts/ibm_plex_sans_arabic/` — never fetched at runtime (the app is
-  offline-first). Amiri is for surah names / headings only: a mushaf page is a
-  printed image, drawn with no font at all.
+  offline-first). **Amiri** (400/700, OFL, `assets/fonts/amiri/`) is the Quranic
+  naskh the app sets **print** in: a surah's name on the page and inside the
+  approved band's cartouche, and the ayah quoted in the tafsir sheet — a mushaf
+  page itself is drawn entirely in its own page font, and everything the member
+  taps stays in the app's own face.
 - **The bottom bar's third destination is «مجموعات», not «مجموعاتي».** The two
   used to share one string, so the tab and Today's own groups section read as the
   same thing. The tab now takes `l10n.groupsTitle` and the section keeps
@@ -709,7 +890,9 @@ design sign-off.
 - **A shared image proves itself before it leaves the phone.** Every export
   waits for a painted frame, checks the result (the exact size, and a complete
   PNG with its `IEND` chunk) and retries smaller if the GPU clamped it; the
-  mushaf page is re-fetched instead of sharing a page that would not decode.
+  mushaf page's own boundary is captured (never the screen), and an export that
+  does not come back whole fails with one clean sentence instead of sharing a
+  half picture.
   See `docs/phase-6-khatmah-archive.md` and `docs/mushaf-reader.md`.
 - **The loading engine is two shared widgets, and every wait goes through it.**
   `khatwa_load_gate.dart` (`KhatwaLoadGate` over an `AsyncValue`, and
@@ -857,20 +1040,23 @@ design sign-off.
   300/650 ms in light and dark. Use `KhatwaCelebration.show` for a confirmation
   (`confetti: false`) and a celebration (`confetti: true`); never add a local
   copy, and never put an `Opacity` back into an overlay.
-- **«إصلاح التشوهات البصرية» is the one setting that must reach the engine, and
-  it cannot live in the manifest.** It is a toggle in Appearance that starts the
-  app **without Impeller** on the devices where Impeller paints black squares or
-  smeared controls, and it takes effect on the next launch because Impeller is
-  chosen once, when the engine is created. A `<meta-data>` entry is baked into
-  the APK at build time, so it cannot follow the member's choice; instead the
-  setting is a **marker file** (`<support>/display_fix.marker`, which on Android
-  is `filesDir`) written by `DisplayFix` and read by the `MainActivity` that
-  `tool/patch_android_release.py` generates, which sets the engine's own
-  `enable-impeller=false` extra before `super.onCreate`. Turning it **on asks
-  first** («تنبيه هام»; «إلغاء» leaves it off) — it costs the faster renderer, so
-  nobody should enable it by accident — and turning it off never asks. Never make
-  it a visual-only control, never move it into the manifest, and never change one
-  side of the marker contract without the other.
+- **The Impeller escape hatch is gone, and the native reader stays.**
+  «إصلاح التشوهات البصرية» was a toggle in Appearance that started the app
+  **without Impeller** on the devices where Impeller painted black squares; the
+  owner removed it (2026-12-15) because nobody used it: no switch, no marker
+  writer, no `DisplayFix` provider, no storage helper. **The `MainActivity` that
+  `tool/patch_android_release.py` generates still checks for
+  `<support>/display_fix.marker` and is left exactly as it is** — that generated
+  `android/` tree is part of the installed host's identity, and changing it
+  would make every installed build un-patchable (`PATCH_NATIVE_CHANGE`). Nothing
+  writes the file any more, so the reader is inert: the engine's own default
+  (Impeller on) is what starts. Never re-add a writer without deciding the whole
+  contract again, and never "tidy" the reader away in a patch cycle.
+- **«تقليل التأثيرات» stays**, and it is the switch Appearance keeps: it removes
+  the toast's blurred drop shadow and its spring on weak devices. The two were
+  neighbours in the same card and are not the same thing — do not remove this
+  one with the other.
+
 - **Nothing may overflow, ever.** An overflowing `Column`/`Row`/`Text` paints
   Flutter's yellow-and-black **overflow stripes** — which is exactly the «two
   yellow lines under the text» the owner reported in the leave window (owner,
@@ -1051,12 +1237,15 @@ ship, and CI is expected to refuse it.
   go through it, and the square PNG it returns is what `KhatwaAvatar` masks, so
   the circle the member framed is the circle every screen shows. Never upload
   the picked file raw and let `BoxFit.cover` decide the framing.
-- **The mushaf is the app's own download** (604 page images, one file per
-  page); the server never sends mushaf data and there is no Quran text in the
-  app. A page on the phone is served from the phone forever — never re-fetched
-  by an open, a restart or an APK update — and a page that is not there yet
-  downloads silently, with the page on screen always first in line. No Wi-Fi
-  rule, no prompt, no banner, no percentage, and one honest connection sentence
+- **The mushaf is the app's own download** — the page **fonts** (one small chunk
+  per page, 604 of them) beside a bundled layout pack; the server never sends
+  mushaf data. A font on the phone is served from the phone forever — never
+  re-fetched by an open, a restart or an APK update — and a font that is not
+  there yet downloads silently, with the page on screen always first in line.
+  The sweep runs in a foreground service with a progress notification, and its
+  queue is derived from the disk, so it resumes after a kill. No Wi-Fi
+  rule, no prompt, no banner, no percentage outside the one Settings row and the
+  notification, and one honest connection sentence
   only when an uncached page is opened with nothing reachable.
 - **The push tiers are a function of the group's size, and they live in one
   place** (`push_tier` on the server, `kRealtimeMaxMembers` in the app — both 30
@@ -1105,8 +1294,16 @@ ship, and CI is expected to refuse it.
   — so there is no «اقتراحك» badge and no member-side delete. The author is
   stored (`suggestions.author_id`, filled server-side from `auth.uid()`) but is
   returned **only** by `admin_list_suggestions`, which opens with the `forbidden`
-  guard; the table has no client grants at all, so nothing leaks. Likes do know
-  their member (one per member), because a vote is not an authorship. An admin's
+  guard; the table has no client grants at all, so nothing leaks. **The admin's
+  row is the public shape plus the author** — so it carries `liked_by_me` and
+  honours `p_sort` exactly as `list_suggestions` does. It did not (until
+  2026-12-17), and the cost was the owner's own board: every heart came back
+  unliked after a refresh and the next tap *removed* the like. A like is written
+  as the **state the member means** (`set_suggestion_like(p_suggestion, p_liked)`,
+  idempotent in both directions), never as a flip, so a card whose view is stale
+  can correct itself but can never invert the member's intent;
+  `toggle_suggestion_like` stays for the builds already in the wild. Likes do
+  know their member (one per member), because a vote is not an authorship. An admin's
   reply (`admin_reply_suggestion`) is public, appears in both card lists, and is
   the only way the board talks back. `created_at`/`completed_at` are for ordering
   only and are never displayed. Both tables are revoked from `anon`/`authenticated`, so the

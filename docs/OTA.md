@@ -76,10 +76,18 @@ patches) — are read by the **same** silent waterfall
 
 | # | Tier | What it is |
 |---|------|------------|
-| 1 | GitHub Releases | the asset CI publishes with the release / on `patches` |
-| 2 | jsDelivr | a global CDN serving the committed `updates/*.json` copy |
+| 1 | jsDelivr | a global CDN serving the committed `updates/*.json` copy |
+| 2 | Statically | the same committed copy through a second CDN |
 | 3 | raw.githubusercontent.com | the same committed copy, straight from GitHub |
-| 4 | Supabase `app_catalogs` | one tiny row, read only when GitHub is unreachable |
+| 4 | GitHub Releases | the asset CI publishes with the release / on `patches` |
+| 5 | Supabase `app_catalogs` | one tiny row, the last resort when GitHub is unreachable |
+
+**Why the free mirrors lead** (owner, 2026-12-16d): `github.com` is *blocked* on
+some networks — Syria among them — so the authority being first meant a blocked
+member could be told nothing at all while a perfectly good copy sat on a CDN
+they can reach. jsDelivr and Statically are not GitHub and are not blocked;
+`raw.githubusercontent.com` and `github.com` are the ones that are. The
+consequence is stated in the "Fresh enough" rule below.
 
 Rules:
 
@@ -93,10 +101,14 @@ Rules:
 - **Deterministic.** `404` means "not published here" and moves on at once; a
   `4xx`/`5xx` is never retried.
 - **Fresh enough.** GitHub Releases and `raw.githubusercontent.com` serve a new
-  catalog within seconds; jsDelivr caches the branch copy for up to 12 h, so a
-  fallback tier can briefly describe the previous release. That is safe by
-  construction: an older catalog is never "newer" than the installed build, so
-  the worst case is a delayed notification, never a wrong one.
+  catalog within seconds, and CI **purges the leading CDN copy** the moment it
+  commits the new one (jsDelivr caches a `@branch` URL for hours and would
+  otherwise keep describing the previous release). Statically has no purge API,
+  so it is the one tier that can lag by a few hours — and a lagging tier can
+  only *delay* a notification, never name a wrong version: an older catalog is
+  never "newer" than the installed build, so the worst case is a late prompt,
+  never a wrong one. A delayed nudge a blocked member can act on beats an
+  accurate one they can never reach.
 - **Honest at the edge.** Only when everything fails does the UI show one
   sentence: `offline` → "لا يوجد اتصال بالإنترنت.", `timeout` → "انتهت مهلة
   الاتصال بالخادم.", `server` → "الخادم غير متاح حاليًا.". A mirror that
@@ -109,7 +121,7 @@ Rules:
 Only the **catalogs** (a few KB) are copied. The heavy binaries stay on GitHub
 Releases and nowhere else:
 
-- the APK is ~26 MB and Supabase's free tier allows 5 GB/month egress — a
+- the APK is ~30 MB and Supabase's free tier allows 5 GB/month egress — a
   handful of installs would exhaust it;
 - jsDelivr cannot serve release assets at all.
 
@@ -119,6 +131,30 @@ upserts the `update` row; the `OTA patch` workflow does the same for
 `SUPABASE_SERVICE_ROLE_KEY` secret and skips itself (with a warning) when it is
 absent; a stale row is harmless, because an older catalog simply never looks
 newer than the installed build.
+
+### When GitHub itself is blocked (Syria)
+
+A catalog tier is only half the journey: the catalog says *where* the APK is, and
+that URL is `github.com`. On a connection where `github.com` is blocked — the
+owner tested this himself on a Syrian line — the update dialog's own button
+cannot succeed, whatever the catalog says.
+
+So the **binary gets a second door, carried by a human**:
+
+- every release is posted by the owner to the Telegram channel
+  `https://t.me/khatwa_a` (the same APK CI built);
+- the **update dialog always shows «تحميل من تيليجرام»** beside «حدّث الآن» — not
+  only when the download fails, because whether `github.com` answers on the
+  member's connection is not something the app can know (owner, 2026-12-16d);
+- the **website's** download block carries the same door, third, beside both
+  architecture buttons;
+- the release run **fills the post** (`tool/telegram_post.sh` → the run summary),
+  so the owner's only manual step is uploading the APK and pasting it.
+
+The mushaf's page fonts never had this problem: they come from jsDelivr /
+Statically / raw with two further CDNs behind them (`qcf_pack.dart`), all in
+small chunks, and never from `github.com` —
+see `docs/mushaf-reader.md` → *Downloads*.
 
 ### Client lifetime
 
@@ -230,12 +266,17 @@ answers `304` with no body, so a check that finds nothing new costs almost no
 bytes and no decode. A miss (a cold process, a rotated `ETag`) simply falls back
 to a normal full fetch.
 
-**The tier order is deliberate and load-sensitive.** GitHub is the first tier
-because it is the freshness authority — jsDelivr caches `@branch` URLs for
-hours, so putting it first would delay a new release by up to that long. The
-mirrors behind it (jsDelivr, `raw.githubusercontent.com`, Supabase) exist to keep
-updates working when GitHub is blocked or throttled on a network, not to carry
-the normal traffic.
+**The tier order is deliberate, and it is about a blocked network.**
+`github.com` is blocked in Syria (owner-tested), so GitHub being *first* meant a
+blocked member could be told nothing at all while a good copy sat on a CDN they
+can reach. The CDNs lead (`jsDelivr`, `Statically`), the committed copies on
+GitHub's own hosts follow, the release asset is the authority behind them, and
+Supabase is the last resort. The price is freshness — a CDN may serve the
+previous catalog for a few hours — which is a *delayed* notification and never a
+wrong one; a notification a blocked member can act on is worth more than an
+accurate one they cannot fetch. The heaviest traffic (the several-MB page fonts)
+goes through the same CDNs in **small chunks**, so a CDN read is the normal path
+there too.
 
 ## Device requirements
 

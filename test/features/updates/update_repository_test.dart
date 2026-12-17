@@ -111,8 +111,15 @@ void main() {
   test('the repository targets the committed mirror directory', () {
     const mirrors = UpdateMirrors();
     expect(UpdateMirrors.directory, 'updates');
+    // Every free mirror reads the copy committed at `updates/`; the release
+    // asset is the authority behind them.
+    final committed = mirrors
+        .forUpdateDocument()
+        .where((tier) => tier.name != 'github')
+        .map((tier) => tier.uri.path);
+    expect(committed, everyElement(endsWith('/updates/update.json')));
     expect(
-      mirrors.forUpdateDocument().last.uri.path,
+      mirrors.forUpdateDocument()[2].uri.path,
       '/7sn-17/khatwa/main/updates/update.json',
     );
   });

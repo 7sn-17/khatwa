@@ -41,6 +41,7 @@ declare
   extra uuid[] := '{}';
   i int;
   out jsonb;
+  cap_order jsonb;
   got text;
   n int;
   b boolean;
@@ -162,6 +163,27 @@ begin
    where group_id = g1 and user_id = ub;
 
   -- --- Shared groups: both, never one, never more than five ----------------
+  -- The pair's first shared group (g1) is asserted **before** the cap is put
+  -- under strain: with six shared groups and a cap of five, which five come
+  -- back is the ordering's business, so asking for g1 there tested the order
+  -- rather than the rule — and it flaked on CI for exactly that reason.
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', ua, 'role', 'authenticated')::text, true);
+  out := public.member_profile_summary(null, ub);
+  select count(*) into n
+  from jsonb_array_elements(out -> 'shared_groups') e
+   where e ->> 'id' = g1::text;
+  insert into public.zz_prof_check (name, ok, detail)
+  values ('a group both are in is shared', n = 1, n::text);
+
+  insert into public.zz_prof_check (name, ok, detail)
+  values ('a shared group carries what a tile draws',
+    (out -> 'shared_groups' -> 0) ? 'cover'
+    and (out -> 'shared_groups' -> 0) ? 'icon_name'
+    and (out -> 'shared_groups' -> 0) ? 'picture_url'
+    and (out -> 'shared_groups' -> 0) ? 'member_count',
+    'checked');
+
   -- Six shared groups are needed to see the cap, and a user may administer at
   -- most three, so two factory owners build them; membership is inserted
   -- directly, which is what the shared-groups read looks at.
@@ -198,26 +220,27 @@ begin
   insert into public.zz_prof_check (name, ok, detail)
   values ('shared groups are capped at five', n = 5, n::text);
 
-  select count(*) into n
-  from jsonb_array_elements(out -> 'shared_groups') e
-   where e ->> 'id' = g1::text;
-  insert into public.zz_prof_check (name, ok, detail)
-  values ('a group both are in is shared', n = 1, n::text);
-
+  -- The cap's own selection is stable: the same data answers the same list
+  -- twice. (Groups made in one transaction tie on `created_at`, so the
+  -- assertion is that two calls agree — not which name comes first.)
+  select coalesce(
+    (select jsonb_agg(e ->> 'id')
+     from jsonb_array_elements(out -> 'shared_groups') e),
+    '[]'::jsonb) into cap_order;
   out := public.member_profile_summary(null, ub);
+  insert into public.zz_prof_check (name, ok, detail)
+  values ('the capped list is the same list twice',
+    coalesce(
+      (select jsonb_agg(e ->> 'id')
+       from jsonb_array_elements(out -> 'shared_groups') e),
+      '[]'::jsonb) = cap_order,
+    'first=' || cap_order::text);
+
   select count(*) into n
   from jsonb_array_elements(out -> 'shared_groups') e
    where e ->> 'id' = g_lone::text;
   insert into public.zz_prof_check (name, ok, detail)
   values ('a group only one of them is in is not shared', n = 0, n::text);
-
-  insert into public.zz_prof_check (name, ok, detail)
-  values ('a shared group carries what a tile draws',
-    (out -> 'shared_groups' -> 0) ? 'cover'
-    and (out -> 'shared_groups' -> 0) ? 'icon_name'
-    and (out -> 'shared_groups' -> 0) ? 'picture_url'
-    and (out -> 'shared_groups' -> 0) ? 'member_count',
-    'checked');
 
   -- --- Clean up ------------------------------------------------------------
   delete from public.global_totals where user_id in (ua, ub, uc, ud, ue);

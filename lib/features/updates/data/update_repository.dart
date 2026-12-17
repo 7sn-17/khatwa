@@ -8,10 +8,11 @@ import 'package:khatwa/features/updates/domain/update_manifest.dart';
 /// Update discovery for the full APK.
 ///
 /// It reads one small `update.json` — the manifest CI writes with every release
-/// — through an ordered list of mirrors (GitHub Releases → jsDelivr → raw
-/// GitHub → Supabase). The first mirror that answers wins, failures are
-/// silent, and only a complete exhaustion of every mirror surfaces, as a single
-/// [UpdateFailure].
+/// — through an ordered list of mirrors (jsDelivr → Statically → raw GitHub →
+/// GitHub Releases → Supabase: the free mirrors first, because `github.com` is
+/// blocked on some networks — see [UpdateMirrors]). The first mirror that
+/// answers wins, failures are silent, and only a complete exhaustion of every
+/// mirror surfaces, as a single [UpdateFailure].
 ///
 /// A release now publishes one APK per architecture, so the manifest is read
 /// **for this device's [abi]**: [UpdateManifest.apkUrl] comes out already

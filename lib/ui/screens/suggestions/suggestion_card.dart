@@ -6,6 +6,7 @@ import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/data/models/suggestion.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/ui/screens/suggestions/suggestion_copy.dart';
+import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -24,6 +25,7 @@ class SuggestionCard extends StatelessWidget {
     required this.onLike,
     this.rank,
     this.adminControls,
+    this.showAuthor = false,
     super.key,
   });
 
@@ -40,6 +42,11 @@ class SuggestionCard extends StatelessWidget {
   /// The admin's tools, built only for the app admin and only while admin mode
   /// is on. A regular member never receives this widget at all.
   final Widget? adminControls;
+
+  /// Draw the author's row. True only for the app admin with admin mode on —
+  /// the board's read carries the author for an admin either way, but a
+  /// suggestion stays anonymous everywhere the mode is off.
+  final bool showAuthor;
 
   @override
   Widget build(BuildContext context) {
@@ -146,6 +153,23 @@ class SuggestionCard extends StatelessWidget {
                         color: t.muted,
                         fontFamily: AppTheme.fontFamily,
                       ),
+                    ),
+                  ],
+                  if (showAuthor && suggestion.author != null) ...<Widget>[
+                    const SizedBox(height: 10),
+                    // Who wrote it: the app admin alone reads this shape, and
+                    // only while admin mode is on. Everyone else's card has no
+                    // sender at all, by design.
+                    _AuthorRow(author: suggestion.author!, l10n: l10n, t: t),
+                  ],
+                  // The admin's reply belongs to the card for **everyone**: it
+                  // is the only way the board talks back.
+                  if (suggestion.adminReply != null) ...<Widget>[
+                    const SizedBox(height: 12),
+                    _AdminReply(
+                      reply: suggestion.adminReply!,
+                      l10n: l10n,
+                      t: t,
                     ),
                   ],
                   const SizedBox(height: 13),
@@ -566,4 +590,163 @@ class _MotionBarState extends State<_MotionBar>
       ),
     );
   }
+}
+
+/// Who wrote this suggestion — for the app admin's eyes, and only while admin
+/// mode is on.
+///
+/// The public board has no sender by design, so this row exists solely because
+/// `admin_list_suggestions` returned one. It shows the member's own photo and
+/// name (with their account address, which the admin may need to answer a
+/// support question), and it is the door into their profile.
+class _AuthorRow extends StatelessWidget {
+  const _AuthorRow({required this.author, required this.l10n, required this.t});
+
+  final SuggestionAuthor author;
+  final AppLocalizations l10n;
+  final KhatwaTokens t;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+    decoration: BoxDecoration(
+      color: t.soft,
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Row(
+      children: <Widget>[
+        _AuthorAvatar(author: author, t: t),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                l10n.suggestionsAuthorLabel,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11,
+                  color: t.muted,
+                  fontFamily: AppTheme.fontFamily,
+                ),
+              ),
+              Text(
+                author.displayName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: t.ink,
+                  fontFamily: AppTheme.fontFamily,
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (author.email != null && author.email!.isNotEmpty)
+          Flexible(
+            child: Text(
+              author.email!,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.end,
+              style: TextStyle(
+                fontSize: 11,
+                color: t.muted,
+                fontFamily: AppTheme.fontFamily,
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
+/// The author's photo, through the app's one avatar widget (a circle, cached).
+class _AuthorAvatar extends StatelessWidget {
+  const _AuthorAvatar({required this.author, required this.t});
+
+  final SuggestionAuthor author;
+  final KhatwaTokens t;
+
+  @override
+  Widget build(BuildContext context) => KhatwaAvatar(
+    name: author.displayName,
+    backgroundColor: t.soft,
+    foregroundColor: t.pri,
+    imageUrl: author.avatarUrl,
+    size: 34,
+  );
+}
+
+/// The administrator's reply, drawn on **every** member's card.
+///
+/// It is the board's own voice, so it does not look like the suggestion: an
+/// emerald-tinted ground, the reply mark, and the words in a slightly larger
+/// line so it reads as an answer rather than as more of the request.
+class _AdminReply extends StatelessWidget {
+  const _AdminReply({required this.reply, required this.l10n, required this.t});
+
+  /// The administrator's words, exactly as the server stores them.
+  final String reply;
+  final AppLocalizations l10n;
+  final KhatwaTokens t;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+    decoration: BoxDecoration(
+      color: t.soft,
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: t.pri.withValues(alpha: 0.35)),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        // Who is speaking. A reply from nobody reads as another member's
+        // comment (owner, 2026-12-16), so the board's own voice is named and
+        // ticked.
+        Row(
+          children: <Widget>[
+            Icon(LucideIcons.badgeCheck, size: 15, color: t.pri),
+            const SizedBox(width: 5),
+            Flexible(
+              child: Text(
+                l10n.appDeveloperLabel,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w800,
+                  color: t.pri,
+                  fontFamily: AppTheme.fontFamily,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 5),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Icon(LucideIcons.messageCircle, size: 16, color: t.pri),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                reply,
+                style: TextStyle(
+                  fontSize: 13,
+                  height: 1.85,
+                  color: t.ink,
+                  fontFamily: AppTheme.fontFamily,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
 }

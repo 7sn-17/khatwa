@@ -17,6 +17,16 @@ class AppConstants {
   static const String directDownloadUrl =
       'https://github.com/7sn-17/khatwa/releases/latest/download/Khatwa.apk';
 
+  /// The Telegram channel every release is posted to.
+  ///
+  /// A **door that is always open**, never an error path (owner, 2026-12-16d):
+  /// `github.com` is blocked on some networks — Syria among them — and whether
+  /// it works on the member's own connection is not knowable from here. So the
+  /// update dialog names it beside «حدّث الآن», and the website's download
+  /// block names it beside both architecture buttons. One constant, so the
+  /// app, the site and the release automation say the same address.
+  static const String telegramChannelUrl = 'https://t.me/khatwa_a';
+
   /// The invitation a member shares from the group sheet.
   ///
   /// One fixed message, off the l10n pipeline for the same reason as
@@ -68,6 +78,22 @@ class AppConstants {
   static const int maxGroupsAsAdmin = 3;
   static const int maxGroupsAsMember = 5;
   static const int totalMushafPages = 604;
+
+  /// The mushaf sweep's foreground-service notification.
+  ///
+  /// Off the l10n pipeline on purpose, exactly like [referralShareAr]: it is
+  /// posted from the sweep, which has no `BuildContext`, and it says only what
+  /// is happening — never a word about the connection.
+  static const String mushafDownloadNotificationTitleAr = 'تحميل القرآن';
+
+  /// The notification's body: how many page fonts of the mushaf are stored.
+  static String mushafDownloadNotificationBodyAr(int installed, int total) =>
+      '$installed من $total';
+
+  /// The notification's body while the member has held the sweep: the shade
+  /// then offers «متابعة» instead of «إيقاف مؤقت».
+  static const String mushafDownloadPausedNotificationBodyAr =
+      'التنزيل متوقف مؤقتاً';
 
   /// A group invite code is exactly four uppercase letters or digits (owner,
   /// 2026-12-13): short enough to read off a screen and type on a phone.

@@ -11,6 +11,7 @@ import 'package:khatwa/logic/providers/suggestions_provider.dart';
 import 'package:khatwa/ui/screens/suggestions/admin_mode_panel.dart';
 import 'package:khatwa/ui/screens/suggestions/admin_suggestion_controls.dart';
 import 'package:khatwa/ui/screens/suggestions/done_suggestions_section.dart';
+import 'package:khatwa/ui/screens/suggestions/reply_sheet.dart';
 import 'package:khatwa/ui/screens/suggestions/send_suggestion_sheet.dart';
 import 'package:khatwa/ui/screens/suggestions/suggestion_card.dart';
 import 'package:khatwa/ui/screens/suggestions/suggestion_copy.dart';
@@ -71,6 +72,25 @@ class _SuggestionsScreenState extends ConsumerState<SuggestionsScreen>
     // highlight a just-posted idea gets, so the member sees which idea the
     // answer belongs to without hunting for it.
     _freshId = widget.focusId;
+    // Opening the board is what answers the megaphone's badge: the list is in
+    // front of the member now, so the count is settled and re-read (in a
+    // post-frame callback, because initState is not the place to write state
+    // another provider is watching).
+    WidgetsBinding.instance.addPostFrameCallback((_) => _markSeen());
+  }
+
+  /// Tells the server the member has looked, then re-reads the badge.
+  ///
+  /// Fail-soft on purpose: a board that opened is a board that opened, and the
+  /// badge is a hint — a failed mark must not say anything to the member, who
+  /// is looking straight at the suggestions.
+  Future<void> _markSeen() async {
+    try {
+      await ref.read(suggestionsRepositoryProvider).markSeen();
+    } on Object {
+      return;
+    }
+    ref.invalidate(suggestionsUnseenProvider);
   }
 
   @override
@@ -189,6 +209,37 @@ class _SuggestionsScreenState extends ConsumerState<SuggestionsScreen>
     } on Object catch (error) {
       if (!mounted) return;
       final l10n = AppLocalizations.of(context);
+      KhatwaToast.show(
+        context,
+        title: suggestionErrorText(l10n, error),
+        type: ToastType.error,
+        icon: LucideIcons.shield,
+      );
+    }
+  }
+
+  /// Answers a suggestion, in the app admin's own words.
+  ///
+  /// The reply is public: it lands on every member's card, so it is written
+  /// through one sheet that keeps the text when the server refuses.
+  Future<void> _reply(Suggestion suggestion) async {
+    final l10n = AppLocalizations.of(context);
+    final text = await showSuggestionReplySheet(
+      context,
+      title: suggestion.title,
+      previous: suggestion.adminReply,
+    );
+    if (text == null || !mounted) return;
+    try {
+      await ref.read(suggestionsBoardProvider.notifier).reply(suggestion, text);
+      if (!mounted) return;
+      KhatwaToast.show(
+        context,
+        title: l10n.suggestionsReplySaved,
+        type: ToastType.success,
+      );
+    } on Object catch (error) {
+      if (!mounted) return;
       KhatwaToast.show(
         context,
         title: suggestionErrorText(l10n, error),
@@ -355,12 +406,19 @@ class _SuggestionsScreenState extends ConsumerState<SuggestionsScreen>
                       const SizedBox(height: 10),
                       AdminModePanel(
                         enabled: _adminMode,
-                        onEnabledChanged: (value) => setState(() {
-                          _adminMode = value;
-                          // Leaving admin mode must never leave a hidden
-                          // filter behind.
-                          if (!value) _filter = SuggestionsAdminFilter.all;
-                        }),
+                        onEnabledChanged: (value) {
+                          // The mode decides which **read** the board makes:
+                          // the admin list is the one that carries the author.
+                          ref
+                              .read(suggestionsAdminModeProvider.notifier)
+                              .set(value);
+                          setState(() {
+                            _adminMode = value;
+                            // Leaving admin mode must never leave a hidden
+                            // filter behind.
+                            if (!value) _filter = SuggestionsAdminFilter.all;
+                          });
+                        },
                         filter: _filter,
                         onFilterChanged: (value) =>
                             setState(() => _filter = value),
@@ -528,6 +586,9 @@ class _SuggestionsScreenState extends ConsumerState<SuggestionsScreen>
       suggestion: suggestion,
       rank: rank,
       onLike: () => unawaited(_like(suggestion)),
+      // The author is drawn only for the app admin **with admin mode on**: the
+      // read carries it, the mode decides whether it is shown.
+      showAuthor: isAdmin && _adminMode,
       // Built only for an app admin with admin mode on: nothing is drawn for
       // anyone else, not even disabled.
       adminControls: isAdmin && _adminMode
@@ -536,6 +597,7 @@ class _SuggestionsScreenState extends ConsumerState<SuggestionsScreen>
               busy: saving,
               onStatus: (status) =>
                   unawaited(_applyStatus(suggestion.id, status)),
+              onReply: () => unawaited(_reply(suggestion)),
               onDelete: () => unawaited(_delete(suggestion)),
             )
           : null,

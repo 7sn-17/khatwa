@@ -13,17 +13,34 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 /// counter, and who may change a state or delete. This class never decides
 /// permission; it only carries the server's answer, or its named refusal.
 ///
-/// No read returns a sender: the shape has none. That is why there is no author
-/// lookup, no avatar fetch and no join anywhere here — the feature costs fewer
-/// queries *because* it has no identity.
+/// The «رأيك مسموع» board's one door to Supabase.
+///
+/// No public read returns a sender: the shape has none. That is why there is no
+/// author lookup, no avatar fetch and no join anywhere here — the feature costs
+/// fewer queries *because* it has no identity.
+///
+/// The **app admin** is the one exception, and it is the server's own: admin
+/// mode reads `admin_list_suggestions`, which carries the author, guarded
+/// by the `forbidden` check. Nothing here decides that; [fetchActive] and
+/// [fetchDone] take the flag and the server answers.
 class SuggestionsRepository {
   /// One page of the active list, in the requested order.
+  ///
+  /// [asAdmin] reads the admin shape — the same rows plus the author. It is
+  /// only ever true for the app admin with admin mode on, and the server
+  /// refuses it to anyone else.
   Future<List<Suggestion>> fetchActive({
     SuggestionSort sort = SuggestionSort.likes,
     int limit = 30,
     int offset = 0,
+    bool asAdmin = false,
   }) async => _rows(
-    await _rpc('list_suggestions', <String, Object?>{
+    await _rpc(asAdmin ? 'admin_list_suggestions' : 'list_suggestions', {
+      // Both reads order the active list the same way, so the sort chips mean
+      // the same thing whichever shape the caller gets. Until 2026-12-17 the
+      // admin read was sent no sort at all *and* had none — so on an app
+      // admin's board the chips did nothing, and the «الأكثر طلباً» first-place
+      // ribbon sat on whatever card was newest.
       'p_sort': sort.wire,
       'p_scope': 'active',
       'p_limit': limit,
@@ -32,15 +49,33 @@ class SuggestionsRepository {
   );
 
   /// One page of «تم تنفيذها», newest completion first.
-  Future<List<Suggestion>> fetchDone({int limit = 30, int offset = 0}) async =>
-      _rows(
-        await _rpc('list_suggestions', <String, Object?>{
-          'p_sort': 'likes',
-          'p_scope': 'done',
-          'p_limit': limit,
-          'p_offset': offset,
-        }),
-      );
+  ///
+  /// The order is completion, not likes, so the sort is not a choice here — but
+  /// it is still sent, so both reads are called the same way and neither relies
+  /// on a server-side default.
+  Future<List<Suggestion>> fetchDone({
+    int limit = 30,
+    int offset = 0,
+    bool asAdmin = false,
+  }) async => _rows(
+    await _rpc(asAdmin ? 'admin_list_suggestions' : 'list_suggestions', {
+      'p_sort': SuggestionSort.likes.wire,
+      'p_scope': 'done',
+      'p_limit': limit,
+      'p_offset': offset,
+    }),
+  );
+
+  /// Answers a suggestion, in public, in the app admin's own words.
+  ///
+  /// The reply is part of the card for **everyone** — it is the only way the
+  /// board talks back — and an empty or over-long reply is refused by name.
+  Future<Suggestion> reply(String id, String text) async => _one(
+    await _rpc('admin_reply_suggestion', <String, Object?>{
+      'p_suggestion': id,
+      'p_reply': text,
+    }),
+  );
 
   /// The three headline numbers.
   Future<SuggestionStats> fetchStats() async {
@@ -63,10 +98,48 @@ class SuggestionsRepository {
     }),
   );
 
-  /// Adds or removes the caller's like and returns the settled row, so the
-  /// screen replaces its optimistic copy with the server's own count.
-  Future<Suggestion> toggleLike(String id) async => _one(
-    await _rpc('toggle_suggestion_like', <String, Object?>{'p_suggestion': id}),
+  /// How many things this member has not seen on the board yet.
+  ///
+  /// One integer: a suggestion someone else posted, a state move, or an answer
+  /// from the app admin, since they last opened the board. The server owns the
+  /// rule (a member's own post is not news to them, a deleted one is gone);
+  /// this only carries the number to the badge.
+  Future<int> unseenCount() async {
+    final data = await _rpc(
+      'suggestions_unseen_count',
+      const <String, Object?>{},
+    );
+    return switch (data) {
+      final int count => count,
+      final num count => count.toInt(),
+      _ => 0,
+    };
+  }
+
+  /// Records that the member has just looked at the board.
+  ///
+  /// Opening the board is the act that answers the badge — the list is in front
+  /// of them — so the screen calls this once and re-reads the count.
+  Future<void> markSeen() async {
+    await _rpc('mark_suggestions_seen', const <String, Object?>{});
+  }
+
+  /// Writes the caller's like as the **state they mean**, and returns the
+  /// settled row, so the screen replaces its optimistic copy with the server's
+  /// own count.
+  ///
+  /// Deliberately not a flip. A flip is destructive whenever the card's view of
+  /// the world is stale, and that is not hypothetical: on 2026-12-17 a read
+  /// that had lost one field made every card look unliked, so a tap removed a
+  /// the member had already liked **removed** it — the heart went out and the
+  /// number fell. Saying «I like this» twice changes nothing and pays nothing
+  /// twice, so a stale tap can no longer invert itself, and the settled row
+  /// corrects whatever the card was showing.
+  Future<Suggestion> setLike(String id, {required bool liked}) async => _one(
+    await _rpc('set_suggestion_like', <String, Object?>{
+      'p_suggestion': id,
+      'p_liked': liked,
+    }),
   );
 
   /// Moves a suggestion to a new state (the app admin only).

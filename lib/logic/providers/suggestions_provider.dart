@@ -1,6 +1,7 @@
 import 'package:khatwa/data/models/suggestion.dart';
 import 'package:khatwa/data/models/suggestion_stats.dart';
 import 'package:khatwa/data/repositories/suggestions_repository.dart';
+import 'package:khatwa/logic/providers/app_admin_provider.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'suggestions_provider.g.dart';
@@ -16,6 +17,37 @@ SuggestionsRepository suggestionsRepository(Ref ref) => SuggestionsRepository();
 @riverpod
 Future<SuggestionStats> suggestionStats(Ref ref) =>
     ref.watch(suggestionsRepositoryProvider).fetchStats();
+
+/// Whether the app admin has turned admin mode on in the board.
+///
+/// It is part of the **read**, not only of the drawing: admin mode reads the
+/// admin list, which is the one shape that carries the author. A member never
+/// reaches this provider's value (the screen only flips it for an app admin),
+/// and the server refuses the read to anyone else regardless.
+@riverpod
+class SuggestionsAdminMode extends _$SuggestionsAdminMode {
+  @override
+  bool build() => false;
+
+  /// Turns admin mode on or off.
+  ///
+  /// The mode is a **drawing** switch now: the board's reads carry the author
+  /// for an app admin either way (see `SuggestionsBoard._adminReads`), and this
+  /// decides whether the cards show it.
+  // ignore: use_setters_to_change_properties
+  void set(bool value) => state = value;
+}
+
+/// The megaphone's badge: how many things on the board this member has not
+/// seen yet.
+///
+/// One small integer read, never a poll and never a subscription: it is fetched
+/// with the rest of today's screen, re-read after a write that could change it,
+/// and answered when the board itself is opened (`SuggestionsScreen` calls
+/// `markSeen()` and invalidates this).
+@riverpod
+Future<int> suggestionsUnseen(Ref ref) =>
+    ref.watch(suggestionsRepositoryProvider).unseenCount();
 
 /// Everything the board draws, in one place.
 ///
@@ -96,14 +128,45 @@ class SuggestionsBoard extends _$SuggestionsBoard {
   /// time keeps the free plan's reads small.
   static const int pageSize = 30;
 
+  /// Which read this board makes: the public shape, or the admin one that
+  /// carries the author. Every page, sort and refresh honours it.
+  /// Whether this board's reads carry the author.
+  ///
+  /// Set by [build] from the app-admin flag alone — **not** from the screen's
+  /// admin-mode toggle. The toggle is a drawing choice; the *read* must not
+  /// depend on the order two providers resolve in, which is how the author row
+  /// came back empty on the owner's phone (2026-12-16). A member never gets
+  /// here true, and the server refuses the admin list to anyone else.
+  bool _adminReads = false;
+
+  bool get _asAdmin => _adminReads;
+
   @override
   Future<SuggestionsState> build() async {
     final repo = ref.watch(suggestionsRepositoryProvider);
+    // The admin list is the one shape that carries the author, so an app admin
+    // reads it whether or not admin mode is on; the cards decide whether to
+    // draw the author (that is what the mode is for).
+    var asAdmin = ref.watch(myAppAdminProvider).value ?? false;
     // Two small reads, one after the other: the active page, then the small
     // implemented list. Both are needed before the screen can be honest about
     // its two sections.
-    final active = await repo.fetchActive();
-    final done = await repo.fetchDone();
+    List<Suggestion> active;
+    List<Suggestion> done;
+    try {
+      active = await repo.fetchActive(asAdmin: asAdmin);
+      done = await repo.fetchDone(asAdmin: asAdmin);
+    } on Object {
+      // An admin-only read that fails must never take the board down: this is a
+      // member screen, and the author is a convenience on it. It degrades to
+      // the public shape, anonymously, and the author comes back when the read
+      // can be served (owner's report, 2026-12-16).
+      if (!asAdmin) rethrow;
+      asAdmin = false;
+      active = await repo.fetchActive();
+      done = await repo.fetchDone();
+    }
+    _adminReads = asAdmin;
     return SuggestionsState(
       active: active,
       done: done,
@@ -119,8 +182,8 @@ class SuggestionsBoard extends _$SuggestionsBoard {
     final repo = ref.read(suggestionsRepositoryProvider);
     final current = state.value;
     final sort = current?.sort ?? SuggestionSort.likes;
-    final active = await repo.fetchActive(sort: sort);
-    final done = await repo.fetchDone();
+    final active = await repo.fetchActive(sort: sort, asAdmin: _asAdmin);
+    final done = await repo.fetchDone(asAdmin: _asAdmin);
     state = AsyncValue<SuggestionsState>.data(
       SuggestionsState(
         active: active,
@@ -140,7 +203,7 @@ class SuggestionsBoard extends _$SuggestionsBoard {
     state = AsyncValue<SuggestionsState>.data(current.copyWith(sort: sort));
     final active = await ref
         .read(suggestionsRepositoryProvider)
-        .fetchActive(sort: sort);
+        .fetchActive(sort: sort, asAdmin: _asAdmin);
     final now = state.value ?? current;
     state = AsyncValue<SuggestionsState>.data(
       now.copyWith(active: active, hasMoreActive: active.length == pageSize),
@@ -161,7 +224,11 @@ class SuggestionsBoard extends _$SuggestionsBoard {
     try {
       final next = await ref
           .read(suggestionsRepositoryProvider)
-          .fetchActive(sort: current.sort, offset: current.active.length);
+          .fetchActive(
+            sort: current.sort,
+            offset: current.active.length,
+            asAdmin: _asAdmin,
+          );
       final now = state.value ?? current;
       state = AsyncValue<SuggestionsState>.data(
         now.copyWith(
@@ -191,7 +258,7 @@ class SuggestionsBoard extends _$SuggestionsBoard {
     try {
       final next = await ref
           .read(suggestionsRepositoryProvider)
-          .fetchDone(offset: current.done.length);
+          .fetchDone(offset: current.done.length, asAdmin: _asAdmin);
       final now = state.value ?? current;
       state = AsyncValue<SuggestionsState>.data(
         now.copyWith(
@@ -213,8 +280,13 @@ class SuggestionsBoard extends _$SuggestionsBoard {
   ///
   /// Optimistic on purpose: the heart and the number move at once, the server's
   /// own row replaces them a moment later, and a refusal puts the card back
-  /// exactly as it was. The re-sort is **not** done here — the screen waits
-  /// ~520 ms first, so the card does not jump out from under the finger.
+  /// exactly as it was. The write names the **state the member means**
+  /// (`!likedByMe`) rather than a flip, so a card whose view of the world is
+  /// stale can no longer turn a tap into its opposite — which is exactly what
+  /// happened on 2026-12-17, when the admin read forgot `liked_by_me` and every
+  /// tap removed a like the member still had. The re-sort is not done here —
+  /// the screen waits ~520 ms first, so the card does not jump out from under
+  /// the finger.
   ///
   /// A like belongs to **any** suggestion the member can see, «تم تنفيذها»
   /// included: the server allows it (its only condition is "not deleted"), the
@@ -234,20 +306,18 @@ class SuggestionsBoard extends _$SuggestionsBoard {
     if (at < 0) return;
     final before = list[at];
 
-    final next = before.likedByMe
-        ? (before.likesCount > 0 ? before.likesCount - 1 : 0)
-        : before.likesCount + 1;
-    final flipped = before.copyWith(
-      likedByMe: !before.likedByMe,
-      likesCount: next,
-    );
+    final wanted = !before.likedByMe;
+    final next = wanted
+        ? before.likesCount + 1
+        : (before.likesCount > 0 ? before.likesCount - 1 : 0);
+    final flipped = before.copyWith(likedByMe: wanted, likesCount: next);
     state = AsyncValue<SuggestionsState>.data(
       _place(current, before.id, flipped, inDone: inDone),
     );
     try {
       final settled = await ref
           .read(suggestionsRepositoryProvider)
-          .toggleLike(before.id);
+          .setLike(before.id, liked: wanted);
       final now = state.value ?? current;
       state = AsyncValue<SuggestionsState>.data(
         _place(now, settled.id, settled, inDone: inDone),
@@ -335,8 +405,32 @@ class SuggestionsBoard extends _$SuggestionsBoard {
     }
   }
 
+  /// Answers a suggestion in public (the app admin only).
+  ///
+  /// The reply is the board's own voice: every member's card shows it after
+  /// this, which is why the server owns its shape (one paragraph, ≤ 500
+  /// characters) and why it is not the same thing as the state control.
+  Future<Suggestion> reply(Suggestion target, String text) async {
+    _setSaving(target.id, true);
+    try {
+      final updated = await ref
+          .read(suggestionsRepositoryProvider)
+          .reply(target.id, text);
+      _applyUpdate(updated);
+      return updated;
+    } finally {
+      _setSaving(target.id, false);
+    }
+  }
+
   /// Soft-deletes a suggestion (the app admin only) and returns where it was,
   /// so the undo can put it back in the same place.
+  ///
+  /// **The delete is the write; the refresh is not.** If the row is gone and
+  /// the re-read then fails — a dropped connection, a slow mirror — the member
+  /// must be told the truth (it was deleted), not shown an error for the wrong
+  /// thing (owner's report, 2026-12-16). The card leaves the list at once, and
+  /// the board is re-read when it next can be.
   Future<SuggestionLocation> delete(Suggestion target) async {
     await ref.read(suggestionsRepositoryProvider).delete(target.id);
     final current = state.value;
@@ -347,8 +441,25 @@ class SuggestionsBoard extends _$SuggestionsBoard {
       location = activeAt >= 0
           ? SuggestionLocation(done: false, index: activeAt)
           : SuggestionLocation(done: true, index: doneAt < 0 ? 0 : doneAt);
+      // Take the card out at once: the server already accepted the delete.
+      state = AsyncValue<SuggestionsState>.data(
+        current.copyWith(
+          active: <Suggestion>[
+            for (final item in current.active)
+              if (item.id != target.id) item,
+          ],
+          done: <Suggestion>[
+            for (final item in current.done)
+              if (item.id != target.id) item,
+          ],
+        ),
+      );
     }
-    await refresh();
+    try {
+      await refresh();
+    } on Object {
+      // The delete stands; the list will be re-read when it next can be.
+    }
     ref.invalidate(suggestionStatsProvider);
     return location;
   }
