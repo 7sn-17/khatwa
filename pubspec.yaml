@@ -129,6 +129,9 @@ flutter:
     # temporary collection header. Lab-only; never re-encoded or resized.
     - assets/adhkar_lab/cards/
     - assets/adhkar_lab/temporary/
+    # The verified-source Adhkar content the reading screen shows. Bundled here
+    # for the preview; the production downloader is a later, separate change.
+    - assets/adhkar_content/
   # The one UI family of the approved design. Bundled (not fetched at runtime)
   # because the app is offline-first and must never wait on a font download.
   fonts:
