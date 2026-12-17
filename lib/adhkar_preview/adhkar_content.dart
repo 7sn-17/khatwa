@@ -40,15 +40,6 @@ class AdhkarContent {
     'daily.json',
   ];
 
-  /// Loads every bundled file and parses it.
-  static Future<AdhkarContent> load() async {
-    final raw = <String, String>{};
-    for (final file in assetFiles) {
-      raw[file] = await rootBundle.loadString('assets/adhkar_content/$file');
-    }
-    return AdhkarContent.fromJson(raw);
-  }
-
   /// Parses the JSON documents in [raw] (keyed by file name).
   ///
   /// Pure, so a test can feed it small fixtures without the asset bundle.
@@ -72,6 +63,15 @@ class AdhkarContent {
       'duas': read('duas.json'),
       'daily': read('daily.json'),
     });
+  }
+
+  /// Loads every bundled file and parses it.
+  static Future<AdhkarContent> load() async {
+    final raw = <String, String>{};
+    for (final file in assetFiles) {
+      raw[file] = await rootBundle.loadString('assets/adhkar_content/$file');
+    }
+    return AdhkarContent.fromJson(raw);
   }
 
   /// The items one category of the Adhkar screen opens.

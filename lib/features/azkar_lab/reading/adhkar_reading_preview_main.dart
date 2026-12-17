@@ -1,12 +1,12 @@
 // Standalone entry for on-device review:
-//   flutter run -t lib/adhkar_reading/adhkar_reading_preview_main.dart
+//   flutter run -t lib/adhkar_preview/main.dart
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_colors.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_reading_screen.dart';
 import 'package:khatwa/ui/widgets/design/lu_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-// ignore: missing_provider_scope
-void main() => runApp(const _PreviewApp());
+void main() => runApp(const ProviderScope(child: _PreviewApp()));
 
 class _PreviewApp extends StatefulWidget {
   const _PreviewApp();

@@ -1,3 +1,4 @@
+// Fixtures are JSON documents concatenated without spaces on purpose.
 // ignore_for_file: missing_whitespace_between_adjacent_strings
 import 'package:cupertino_ui/cupertino_ui.dart'
     show GlobalCupertinoLocalizations;
