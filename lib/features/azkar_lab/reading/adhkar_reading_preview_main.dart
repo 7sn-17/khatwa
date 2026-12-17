@@ -5,6 +5,7 @@ import 'package:khatwa/features/azkar_lab/reading/adhkar_reading_screen.dart';
 import 'package:khatwa/ui/widgets/design/lu_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+// ignore: missing_provider_scope
 void main() => runApp(const _PreviewApp());
 
 class _PreviewApp extends StatefulWidget {

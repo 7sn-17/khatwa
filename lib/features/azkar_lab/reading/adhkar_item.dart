@@ -11,7 +11,7 @@ class AdhkarItem {
     this.reference,
     this.grading,
     this.verified = false,
-  }) : assert(repeat > 0);
+  }) : assert(repeat > 0, 'repeat must be at least one');
 
   final String id;
   final String text;

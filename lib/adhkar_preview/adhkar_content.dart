@@ -52,7 +52,7 @@ class AdhkarContent {
   /// Parses the JSON documents in [raw] (keyed by file name).
   ///
   /// Pure, so a test can feed it small fixtures without the asset bundle.
-  static AdhkarContent fromJson(Map<String, String> raw) {
+  factory AdhkarContent.fromJson(Map<String, String> raw) {
     List<AdhkarItem> read(String file) {
       final text = raw[file];
       if (text == null) throw StateError('missing content: $file');
@@ -90,14 +90,6 @@ class _JsonItem {
     required this.verified,
   });
 
-  final String id;
-  final String text;
-  final String type;
-  final int? repeat;
-  final String? reference;
-  final String? grading;
-  final bool verified;
-
   factory _JsonItem.from(Map<String, dynamic> json) => _JsonItem(
     id: json['id'] as String,
     text: json['text'] as String,
@@ -107,6 +99,14 @@ class _JsonItem {
     grading: json['grading'] as String?,
     verified: (json['verified'] as bool?) ?? false,
   );
+
+  final String id;
+  final String text;
+  final String type;
+  final int? repeat;
+  final String? reference;
+  final String? grading;
+  final bool verified;
 
   AdhkarItem toItem() => AdhkarItem(
     id: id,

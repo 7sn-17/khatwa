@@ -29,7 +29,6 @@ abstract final class AdhkarStyles {
     required double fontSize,
     required bool completed,
   }) => TextStyle(
-    fontFamily: arabicFontFamily,
     fontFamilyFallback: arabicFallback,
     fontSize: fontSize,
     height: 1.95, // room for tashkeel

@@ -107,7 +107,7 @@ class _AdhkarReadingScreenState extends State<AdhkarReadingScreen> {
                       subtitle: widget.subtitle,
                       imageAsset: widget.headerImageAsset,
                       palette: p,
-                      onBack: () => unawaited(Navigator.maybePop(context)),
+                      onBack: () => Navigator.maybePop(context),
                     ),
                   ),
                   SliverPadding(

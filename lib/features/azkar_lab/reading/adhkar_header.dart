@@ -34,7 +34,6 @@ class AdhkarHeader extends StatelessWidget {
           Image.asset(
             imageAsset,
             fit: BoxFit.cover,
-            alignment: Alignment.center,
             errorBuilder: (context, error, stackTrace) =>
                 ColoredBox(color: palette.card),
           ),
