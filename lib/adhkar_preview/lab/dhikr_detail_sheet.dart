@@ -7,9 +7,9 @@
 /// the guard.
 library;
 
-import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/adhkar_preview/lab/lab_content.dart';
 import 'package:khatwa/adhkar_preview/lab/lab_style.dart';
+import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Opens [dhikr]'s detail sheet.
