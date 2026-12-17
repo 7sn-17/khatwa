@@ -46,7 +46,7 @@ class AdhkarContent {
     for (final file in assetFiles) {
       raw[file] = await rootBundle.loadString('assets/adhkar_content/$file');
     }
-    return fromJson(raw);
+    return AdhkarContent.fromJson(raw);
   }
 
   /// Parses the JSON documents in [raw] (keyed by file name).
