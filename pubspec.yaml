@@ -114,6 +114,11 @@ flutter:
     - assets/tafsir/
     - assets/tafsir/moyassar/
     - assets/tafsir/mukhtasar/
+    # The Azkar Lab reading screen's approved artwork, exactly as delivered:
+    # the two card slices (landscape + corner ornament, day and night) and the
+    # temporary collection header. Lab-only; never re-encoded or resized.
+    - assets/adhkar_lab/cards/
+    - assets/adhkar_lab/temporary/
   # The one UI family of the approved design. Bundled (not fetched at runtime)
   # because the app is offline-first and must never wait on a font download.
   fonts:

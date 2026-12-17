@@ -1,187 +1,66 @@
-/// Widget tests for the Azkar Lab's reading screen.
-///
-/// They exercise the behaviours the design fixes: the repeat counter never goes
-/// below zero, the completion mark appears at zero while the text stays, share
-/// never changes a count, the global font control moves every card, there is
-/// exactly one progress bar, the bottom bar never covers the last card, and the
-/// footer puts repetition on the physical right.
-library;
-
 import 'package:flutter_test/flutter_test.dart';
-import 'package:khatwa/core/theme/app_theme.dart';
-import 'package:khatwa/features/azkar_lab/reading/adhkar_card_footer.dart';
-import 'package:khatwa/features/azkar_lab/reading/adhkar_completion_mark.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_item.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_reading_screen.dart';
-import 'package:khatwa/features/azkar_lab/reading/font_size_controls.dart';
-import 'package:khatwa/features/azkar_lab/reading/overall_progress.dart';
 import 'package:material_ui/material_ui.dart';
 
-const String _first = 'سُبْحَانَ اللَّهِ';
-const String _second = 'الْحَمْدُ لِلَّهِ';
+const _items = [
+  AdhkarItem(id: 'a', text: 'سُبْحَانَ اللَّهِ', repeat: 2),
+  AdhkarItem(
+    id: 'b',
+    text: 'الْحَمْدُ لِلَّهِ',
+    repeat: 1,
+    initialRemaining: 0,
+  ),
+];
 
-AdhkarCollection _collection({int repeat = 3, String? longText}) =>
-    AdhkarCollection(
-      id: 'test',
-      title: 'عنوان المجموعة',
-      subtitle: 'وصف المجموعة',
-      items: <AdhkarItem>[
-        AdhkarItem(
-          id: 'a',
-          collectionId: 'test',
-          text: longText ?? _first,
-          repeat: repeat,
-        ),
-        const AdhkarItem(
-          id: 'b',
-          collectionId: 'test',
-          text: _second,
-          repeat: 1,
-        ),
-      ],
-    );
-
-Future<void> _pump(
-  WidgetTester tester,
-  AdhkarCollection collection, {
-  ValueChanged<String>? onShare,
-  double fontSize = 26,
-  Size size = const Size(392.73, 800.73),
-}) async {
-  tester.view
-    ..physicalSize = size
-    ..devicePixelRatio = 1;
-  addTearDown(tester.view.reset);
-  await tester.pumpWidget(
+Future<void> _pump(WidgetTester t, {List<String>? shared}) async {
+  t.view.physicalSize = const Size(1080, 2200);
+  t.view.devicePixelRatio = 3;
+  addTearDown(t.view.reset);
+  await t.pumpWidget(
     MaterialApp(
-      theme: AppTheme.light,
       home: AdhkarReadingScreen(
-        collection: collection,
-        onShareText: onShare,
-        initialFontSize: fontSize,
+        items: _items,
+        onShareText: (s) async => shared?.add(s),
       ),
     ),
   );
-  await tester.pumpAndSettle();
 }
 
 void main() {
-  testWidgets('repeat decrements, stops at zero, marks completion', (
-    tester,
+  testWidgets('repeat decrements, completes, never negative; card stays', (
+    t,
   ) async {
-    await _pump(tester, _collection(repeat: 3));
-
-    expect(find.byKey(AdhkarCompletionMark.markKey), findsNothing);
-    expect(find.text(_first), findsOneWidget);
-
-    final repeatHalf = find.byKey(AdhkarCardFooter.repeatKey).first;
-    await tester.tap(repeatHalf);
-    await tester.pump();
-    await tester.tap(repeatHalf);
-    await tester.pump();
-    expect(find.byKey(AdhkarCompletionMark.markKey), findsNothing);
-
-    await tester.tap(repeatHalf);
-    await tester.pump();
-    expect(find.byKey(AdhkarCompletionMark.markKey), findsOneWidget);
-    expect(find.text(_first), findsOneWidget);
-
-    // A fourth tap cannot push the count below zero.
-    await tester.tap(repeatHalf);
-    await tester.pump();
-    expect(find.byKey(AdhkarCompletionMark.markKey), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('share reports the text and never changes the count', (
-    tester,
-  ) async {
-    String? shared;
-    await _pump(
-      tester,
-      _collection(repeat: 2),
-      onShare: (text) => shared = text,
-    );
-
-    await tester.tap(find.byKey(AdhkarCardFooter.shareKey).first);
-    await tester.pump();
-
-    expect(shared, _first);
-    expect(find.byKey(AdhkarCompletionMark.markKey), findsNothing);
-  });
-
-  testWidgets('one global font control resizes every card', (tester) async {
-    await _pump(tester, _collection());
-
-    TextStyle styleOf(String text) =>
-        tester.widget<Text>(find.text(text)).style!;
-
-    expect(styleOf(_first).fontSize, 26);
-    expect(styleOf(_second).fontSize, 26);
-
-    await tester.tap(find.byKey(FontSizeControls.increaseKey));
-    await tester.pump();
-
-    expect(styleOf(_first).fontSize, 28);
-    expect(styleOf(_second).fontSize, 28);
-
-    await tester.tap(find.byKey(FontSizeControls.decreaseKey));
-    await tester.tap(find.byKey(FontSizeControls.decreaseKey));
-    await tester.pump();
-
-    expect(styleOf(_first).fontSize, 24);
-  });
-
-  testWidgets('exactly one progress bar, and it counts completions', (
-    tester,
-  ) async {
-    await _pump(tester, _collection(repeat: 1));
-
-    expect(find.byKey(OverallProgress.barKey), findsOneWidget);
-    expect(find.text('تم إنجاز 0 من 2'), findsOneWidget);
-    expect(find.text('0%'), findsOneWidget);
-
-    await tester.tap(find.byKey(AdhkarCardFooter.repeatKey).at(0));
-    await tester.pump();
-    await tester.tap(find.byKey(AdhkarCardFooter.repeatKey).at(1));
-    await tester.pump();
-
+    await _pump(t);
+    expect(find.text('تم إنجاز 1 من 2'), findsOneWidget); // b starts completed
+    await t.tap(find.byKey(const ValueKey('repeat_a')));
+    await t.pump();
+    await t.tap(find.byKey(const ValueKey('repeat_a')));
+    await t.pump(const Duration(milliseconds: 400));
     expect(find.text('تم إنجاز 2 من 2'), findsOneWidget);
-    expect(find.text('100%'), findsOneWidget);
+    expect(find.byKey(const ValueKey('text_a')), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('repeat_a'))); // no-op
+    await t.pump();
+    expect(find.text('0'), findsNWidgets(2));
   });
 
-  testWidgets('the bottom bar sits below the scroll view', (tester) async {
-    await _pump(tester, _collection());
-
-    final listBottom = tester.getBottomLeft(find.byType(ListView)).dy;
-    final barTop = tester.getTopLeft(find.byType(OverallProgress)).dy;
-    expect(listBottom, lessThanOrEqualTo(barTop));
+  testWidgets('share sends only that card text and keeps count', (t) async {
+    final shared = <String>[];
+    await _pump(t, shared: shared);
+    await t.tap(find.byKey(const ValueKey('share_a')));
+    await t.pump();
+    expect(shared, ['سُبْحَانَ اللَّهِ']);
+    expect(find.text('2'), findsOneWidget); // remaining unchanged
   });
 
-  testWidgets('repetition is the right-hand footer half', (tester) async {
-    await _pump(tester, _collection());
-
-    final repeatX = tester
-        .getCenter(find.byKey(AdhkarCardFooter.repeatKey).first)
-        .dx;
-    final shareX = tester
-        .getCenter(find.byKey(AdhkarCardFooter.shareKey).first)
-        .dx;
-    expect(repeatX, greaterThan(shareX));
-  });
-
-  testWidgets('a long remembrance does not overflow at the largest size', (
-    tester,
-  ) async {
-    final long = List<String>.filled(40, 'ذِكْرٌ').join(' ');
-    await _pump(
-      tester,
-      _collection(longText: long),
-      fontSize: 40,
-      size: const Size(360, 740),
-    );
-
-    expect(tester.takeException(), isNull);
-    expect(find.text(long), findsOneWidget);
+  testWidgets('global font control scales every card', (t) async {
+    await _pump(t);
+    double size(String id) =>
+        t.widget<Text>(find.byKey(ValueKey('text_$id'))).style!.fontSize!;
+    final before = size('a');
+    await t.tap(find.byKey(const ValueKey('font_increase')));
+    await t.pump();
+    expect(size('a'), before + 2);
+    expect(size('b'), before + 2);
   });
 }

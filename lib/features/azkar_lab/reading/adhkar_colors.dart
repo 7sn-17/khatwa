@@ -1,68 +1,85 @@
-/// The reading screen's one colour vocabulary.
-///
-/// Every value is derived from the active [KhatwaTokens], so the screen follows
-/// the app's light and dark identities and never hard-codes a palette. A widget
-/// asks here by role — never by colour name — and nothing outside this file
-/// names a raw colour.
-library;
-
-import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The reading screen's colours, by role.
-abstract final class AdhkarColors {
-  const AdhkarColors._();
+/// Day = deep forest/emerald, Night = deep teal. Same composition, tonal shift.
+enum AdhkarVariant { day, night }
 
-  /// The page's ground.
-  static Color ground(KhatwaTokens t) => t.bg;
+/// Centralised colour system for the Adhkar reading screen.
+/// Change values here only; no widget hard-codes a colour.
+class AdhkarPalette {
+  const AdhkarPalette({
+    required this.background,
+    required this.card,
+    required this.cardCompleted,
+    required this.footer,
+    required this.gold,
+    required this.softGold,
+    required this.goldHairline,
+    required this.textPrimary,
+    required this.textMuted,
+    required this.divider,
+    required this.progressTrack,
+    required this.progressFill,
+    required this.barSurface,
+    required this.checkFill,
+    required this.checkIcon,
+    required this.headerScrim,
+  });
 
-  /// A card's ground.
-  static Color card(KhatwaTokens t) => t.card;
+  final Color background;
+  final Color card;
+  final Color cardCompleted;
+  final Color footer;
+  final Color gold;
+  final Color softGold;
+  final Color goldHairline; // very thin card border
+  final Color textPrimary;
+  final Color textMuted;
+  final Color divider;
+  final Color progressTrack;
+  final Color progressFill;
+  final Color barSurface;
+  final Color checkFill;
+  final Color checkIcon;
+  final Color headerScrim;
 
-  /// A completed card's ground: the same card, a touch darker.
-  static Color cardDone(KhatwaTokens t) =>
-      Color.alphaBlend(t.ink.withValues(alpha: 0.05), t.card);
+  static const AdhkarPalette day = AdhkarPalette(
+    background: Color(0xFF062820),
+    card: Color(0xFF0C3A2F),
+    cardCompleted: Color(0xFF0A3329),
+    footer: Color(0xFF083128),
+    gold: Color(0xFFC9A44C),
+    softGold: Color(0xFFE2CB8E),
+    goldHairline: Color(0xFFB8964A),
+    textPrimary: Color(0xFFF4ECD6),
+    textMuted: Color(0xFFA7C2B4),
+    divider: Color(0x59C9A44C),
+    progressTrack: Color(0xFF0F4538),
+    progressFill: Color(0xFFD1B160),
+    barSurface: Color(0xFF0A3329),
+    checkFill: Color(0xFFD9BF7A),
+    checkIcon: Color(0xFF062820),
+    headerScrim: Color(0xFF062820),
+  );
 
-  /// A card's thin border.
-  static Color border(KhatwaTokens t) => t.gold.withValues(alpha: 0.45);
+  static const AdhkarPalette night = AdhkarPalette(
+    background: Color(0xFF041A19),
+    card: Color(0xFF08302F),
+    cardCompleted: Color(0xFF072928),
+    footer: Color(0xFF062624),
+    gold: Color(0xFFB8964A),
+    softGold: Color(0xFFD2BC82),
+    goldHairline: Color(0xFFA38442),
+    textPrimary: Color(0xFFE9E3CF),
+    textMuted: Color(0xFF8FB0A7),
+    divider: Color(0x4DB8964A),
+    progressTrack: Color(0xFF0B3836),
+    progressFill: Color(0xFFC2A55D),
+    barSurface: Color(0xFF072927),
+    checkFill: Color(0xFFCBB475),
+    checkIcon: Color(0xFF041A19),
+    headerScrim: Color(0xFF041A19),
+  );
 
-  /// A completed card's solid gold border.
-  static Color borderDone(KhatwaTokens t) => t.gold;
-
-  /// The remembrance text.
-  static Color text(KhatwaTokens t) => t.ink;
-
-  /// The remembrance text once its card is complete.
-  static Color textDone(KhatwaTokens t) => t.ink.withValues(alpha: 0.62);
-
-  /// Secondary copy: labels, the progress line's count.
-  static Color muted(KhatwaTokens t) => t.muted;
-
-  /// Gold, for the completion mark and the ornament.
-  static Color gold(KhatwaTokens t) => t.gold;
-
-  /// Gold that reads as text on the current ground.
-  static Color goldText(KhatwaTokens t) => t.goldText;
-
-  /// The footer's hairline and the footer halves' divider.
-  static Color divider(KhatwaTokens t) => t.line;
-
-  /// The footer's own wash: the app's strip identity in each mode.
-  static Color footer(KhatwaTokens t) =>
-      t.isDark ? t.card2 : t.card2.withValues(alpha: 0.65);
-
-  /// The progress bar's filled track.
-  static Color progressFill(KhatwaTokens t) => t.pri;
-
-  /// The progress bar's empty track.
-  static Color progressTrack(KhatwaTokens t) => t.card2;
-
-  /// The header's scrim, over the artwork.
-  static Color headerScrim(KhatwaTokens t) => t.hero;
-
-  /// The header's type, over the artwork: always the dark set.
-  static Color headerInk(KhatwaTokens t) => KhatwaTokens.dark.ink;
-
-  /// The header's supporting type, over the artwork: always the dark set.
-  static Color headerMuted(KhatwaTokens t) => KhatwaTokens.dark.muted;
+  static AdhkarPalette of(AdhkarVariant v) =>
+      v == AdhkarVariant.day ? day : night;
 }

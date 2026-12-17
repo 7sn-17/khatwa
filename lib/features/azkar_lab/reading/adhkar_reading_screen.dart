@@ -1,201 +1,189 @@
-/// The Azkar Reading screen: one long page of remembrance cards, one global
-/// font control, one progress bar, and no per-card numbering, paging or audio.
-///
-/// The screen owns only its own state — how many repetitions are left and the
-/// chosen dhikr size. It reads no provider, touches no backend and is mounted
-/// only from the lab.
-library;
+import 'dart:async';
 
-import 'package:flutter/services.dart' show Clipboard, ClipboardData;
-import 'package:khatwa/core/theme/design_tokens.dart';
+import 'package:flutter/services.dart';
+import 'package:khatwa/features/azkar_lab/reading/adhkar_assets.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_card.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_colors.dart';
-import 'package:khatwa/features/azkar_lab/reading/adhkar_geometry.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_header.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_item.dart';
+import 'package:khatwa/features/azkar_lab/reading/adhkar_styles.dart';
 import 'package:khatwa/features/azkar_lab/reading/font_size_controls.dart';
 import 'package:khatwa/features/azkar_lab/reading/overall_progress.dart';
+import 'package:khatwa/features/azkar_lab/reading/preview_adhkar_data.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The reading screen.
+typedef AdhkarShareHandler = Future<void> Function(String text);
+
+/// One long vertical reading page. Isolated preview state only.
 class AdhkarReadingScreen extends StatefulWidget {
-  /// Creates the reading screen.
   const AdhkarReadingScreen({
-    required this.collection,
-    this.headerImageAsset,
-    this.onShareText,
-    this.onBack,
-    this.initialFontSize = AdhkarGeometry.fontDefault,
     super.key,
+    this.title = previewCollectionTitle,
+    this.subtitle = previewCollectionSubtitle,
+    this.items = previewAdhkar,
+    this.variant = AdhkarVariant.day,
+    this.headerImageAsset = AdhkarAssets.collectionPlaceholder,
+    this.onShareText,
   });
 
-  /// The collection to read.
-  final AdhkarCollection collection;
+  final String title;
+  final String? subtitle;
+  final List<AdhkarItem> items;
+  final AdhkarVariant variant;
+  final String headerImageAsset;
 
-  /// The collection's existing artwork, when there is one.
-  final String? headerImageAsset;
-
-  /// Shares one card's text. When `null`, the text is copied instead.
-  final ValueChanged<String>? onShareText;
-
-  /// Pops the reader. When `null`, the route's own back is used.
-  final VoidCallback? onBack;
-
-  /// The starting dhikr size.
-  final double initialFontSize;
+  /// Inject the app's real share implementation (e.g. share_plus).
+  /// Default (no extra dependency): copies the card text to the clipboard.
+  final AdhkarShareHandler? onShareText;
 
   @override
   State<AdhkarReadingScreen> createState() => _AdhkarReadingScreenState();
 }
 
 class _AdhkarReadingScreenState extends State<AdhkarReadingScreen> {
-  late final Map<String, int> _remaining;
-  late double _fontSize;
+  late List<int> _remaining;
+  double _fontSize = AdhkarStyles.defaultFontSize;
 
   @override
   void initState() {
     super.initState();
-    _remaining = <String, int>{
-      for (final item in widget.collection.items) item.id: item.repeat,
-    };
-    _fontSize = widget.initialFontSize
-        .clamp(AdhkarGeometry.fontMin, AdhkarGeometry.fontMax)
-        .toDouble();
+    _remaining = widget.items.map((e) => e.startRemaining).toList();
   }
 
-  int get _total => widget.collection.items.length;
+  int get _completed => _remaining.where((r) => r == 0).length;
 
-  int get _done => widget.collection.items
-      .where((item) => (_remaining[item.id] ?? 0) <= 0)
-      .length;
-
-  void _repeat(AdhkarItem item) {
-    final current = _remaining[item.id] ?? 0;
-    if (current <= 0) return;
-    setState(() => _remaining[item.id] = current - 1);
+  void _repeat(int i) {
+    if (_remaining[i] <= 0) return; // never negative
+    unawaited(HapticFeedback.selectionClick());
+    setState(() => _remaining[i] -= 1);
   }
 
-  Future<void> _share(AdhkarItem item) async {
-    final onShare = widget.onShareText;
-    if (onShare != null) {
-      onShare(item.text);
+  Future<void> _share(int i) async {
+    // Share NEVER touches the repetition count.
+    final text = widget.items[i].text;
+    if (widget.onShareText != null) {
+      await widget.onShareText!(text);
       return;
     }
-    await Clipboard.setData(ClipboardData(text: item.text));
+    await Clipboard.setData(ClipboardData(text: text));
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(const SnackBar(content: Text('نُسخ النص.')));
+      ..showSnackBar(
+        const SnackBar(
+          content: Text(
+            'تم نسخ النص (معاينة المشاركة)',
+            textDirection: TextDirection.rtl,
+          ),
+          duration: Duration(seconds: 1),
+        ),
+      );
   }
 
-  void _bump(double delta) {
-    final next = (_fontSize + delta)
-        .clamp(AdhkarGeometry.fontMin, AdhkarGeometry.fontMax)
-        .toDouble();
-    if (next == _fontSize) return;
-    setState(() => _fontSize = next);
-  }
+  void _changeFont(double delta) => setState(
+    () => _fontSize = (_fontSize + delta).clamp(
+      AdhkarStyles.minFontSize,
+      AdhkarStyles.maxFontSize,
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
-    final t = KhatwaTokens.of(context);
-    final isNight = Theme.of(context).brightness == Brightness.dark;
-    final items = widget.collection.items;
+    final p = AdhkarPalette.of(widget.variant);
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: AdhkarColors.ground(t),
+        backgroundColor: p.background,
         body: Column(
-          children: <Widget>[
-            AdhkarHeader(
-              title: widget.collection.title,
-              subtitle: widget.collection.subtitle,
-              imageAsset: widget.headerImageAsset,
-              onBack: widget.onBack ?? () => Navigator.of(context).pop(),
-            ),
+          children: [
             Expanded(
-              child: ListView.separated(
-                padding: const EdgeInsetsDirectional.fromSTEB(
-                  AdhkarGeometry.pageInset,
-                  AdhkarGeometry.pageInset,
-                  AdhkarGeometry.pageInset,
-                  AdhkarGeometry.pageInset,
-                ),
-                itemCount: items.length,
-                separatorBuilder: (context, index) =>
-                    const SizedBox(height: AdhkarGeometry.cardGap),
-                itemBuilder: (context, index) {
-                  final item = items[index];
-                  return AdhkarCard(
-                    item: item,
-                    remaining: _remaining[item.id] ?? 0,
-                    fontSize: _fontSize,
-                    isNight: isNight,
-                    onRepeat: () => _repeat(item),
-                    onShare: () => _share(item),
-                  );
-                },
+              child: CustomScrollView(
+                key: const ValueKey('adhkar_scroll'),
+                physics: const ClampingScrollPhysics(),
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: AdhkarHeader(
+                      title: widget.title,
+                      subtitle: widget.subtitle,
+                      imageAsset: widget.headerImageAsset,
+                      palette: p,
+                      onBack: () => unawaited(Navigator.maybePop(context)),
+                    ),
+                  ),
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AdhkarStyles.screenHPadding,
+                      4,
+                      AdhkarStyles.screenHPadding,
+                      16,
+                    ),
+                    sliver: SliverList(
+                      delegate: SliverChildBuilderDelegate(
+                        (context, i) => Padding(
+                          padding: EdgeInsets.only(
+                            bottom: i == widget.items.length - 1
+                                ? 0
+                                : AdhkarStyles.cardGap,
+                          ),
+                          child: AdhkarCard(
+                            item: widget.items[i],
+                            remaining: _remaining[i],
+                            fontSize: _fontSize,
+                            palette: p,
+                            variant: widget.variant,
+                            onRepeat: () => _repeat(i),
+                            onShare: () => _share(i),
+                          ),
+                        ),
+                        childCount: widget.items.length,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
-            _BottomBar(
-              fontSize: _fontSize,
-              done: _done,
-              total: _total,
-              onDecrease: () => _bump(-AdhkarGeometry.fontStep),
-              onIncrease: () => _bump(AdhkarGeometry.fontStep),
-            ),
+            _bottomBar(p),
           ],
         ),
       ),
     );
   }
-}
 
-/// The fixed bottom bar: the one font control and the one progress bar.
-class _BottomBar extends StatelessWidget {
-  const _BottomBar({
-    required this.fontSize,
-    required this.done,
-    required this.total,
-    required this.onDecrease,
-    required this.onIncrease,
-  });
-
-  final double fontSize;
-  final int done;
-  final int total;
-  final VoidCallback onDecrease;
-  final VoidCallback onIncrease;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = KhatwaTokens.of(context);
-    return DecoratedBox(
+  /// Fixed (outside the scroll view, so it never covers content).
+  Widget _bottomBar(AdhkarPalette p) {
+    return Container(
       decoration: BoxDecoration(
-        color: AdhkarColors.card(t),
-        border: Border(top: BorderSide(color: AdhkarColors.divider(t))),
+        color: p.barSurface,
+        border: Border(top: BorderSide(color: p.divider, width: 0.8)),
       ),
       child: SafeArea(
         top: false,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            minHeight: AdhkarGeometry.barHeight,
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            child: Row(
-              children: <Widget>[
-                FontSizeControls(
-                  size: fontSize,
-                  onDecrease: onDecrease,
-                  onIncrease: onIncrease,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+          child: Row(
+            textDirection: TextDirection.rtl,
+            children: [
+              Expanded(
+                child: OverallProgress(
+                  completed: _completed,
+                  total: widget.items.length,
+                  palette: p,
                 ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: OverallProgress(done: done, total: total),
-                ),
-              ],
-            ),
+              ),
+              Container(
+                width: 1,
+                height: 38,
+                margin: const EdgeInsets.symmetric(horizontal: 14),
+                color: p.divider,
+              ),
+              FontSizeControls(
+                palette: p,
+                onIncrease: () => _changeFont(AdhkarStyles.fontStep),
+                onDecrease: () => _changeFont(-AdhkarStyles.fontStep),
+                canIncrease: _fontSize < AdhkarStyles.maxFontSize,
+                canDecrease: _fontSize > AdhkarStyles.minFontSize,
+              ),
+            ],
           ),
         ),
       ),

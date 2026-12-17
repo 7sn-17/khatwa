@@ -1,88 +1,76 @@
-/// The reading screen's type roles.
-///
-/// The dhikr itself is the only text whose size the member changes: every other
-/// role is fixed. The fallback families are deliberately listed after the app's
-/// own bundled face, so a device with a naskh font gets the familiar shape and
-/// one without it still renders.
-library;
-
-import 'package:khatwa/core/theme/design_tokens.dart';
+import 'package:khatwa/features/azkar_lab/reading/adhkar_colors.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The reading screen's text styles, by role.
 abstract final class AdhkarStyles {
   const AdhkarStyles._();
 
-  /// The families tried after the app's own bundled face.
-  static const List<String> fontFallback = <String>[
+  /// No font is bundled. Fallbacks are Android system Arabic faces.
+  /// To use a bundled face (e.g. Amiri / Noto Naskh Arabic) set it here once.
+  static const String? arabicFontFamily = null;
+  static const List<String> arabicFallback = [
     'Noto Naskh Arabic',
     'Droid Arabic Naskh',
     'Roboto',
   ];
 
-  /// The remembrance text, at the member's chosen [size].
-  static TextStyle dhikr(double size, Color color) => TextStyle(
-    fontSize: size,
-    height: 1.95,
+  static const double minFontSize = 20;
+  static const double maxFontSize = 40;
+  static const double defaultFontSize = 26;
+  static const double fontStep = 2;
+
+  static const double cardRadius = 22;
+  static const double cardBorderWidth = 0.8;
+  static const double footerHeight = 56;
+  static const double screenHPadding = 14;
+  static const double cardGap = 14;
+
+  static TextStyle adhkarText(
+    AdhkarPalette p, {
+    required double fontSize,
+    required bool completed,
+  }) => TextStyle(
+    fontFamily: arabicFontFamily,
+    fontFamilyFallback: arabicFallback,
+    fontSize: fontSize,
+    height: 1.95, // room for tashkeel
     fontWeight: FontWeight.w500,
-    color: color,
-    fontFamilyFallback: fontFallback,
+    color: completed
+        ? p.textPrimary.withValues(alpha: 200 / 255)
+        : p.textPrimary,
   );
 
-  /// The reading screen's own title, under the header artwork.
-  static TextStyle headerTitle(Color color) => TextStyle(
-    fontSize: 22,
-    height: 1.2,
-    fontWeight: FontWeight.w800,
-    color: color,
-    fontFamilyFallback: fontFallback,
-  );
-
-  /// The header's supporting line.
-  static TextStyle headerSubtitle(Color color) => TextStyle(
-    fontSize: 13,
-    height: 1.4,
-    fontWeight: FontWeight.w500,
-    color: color,
-    fontFamilyFallback: fontFallback,
-  );
-
-  /// A card footer half's label.
-  static TextStyle footerLabel(Color color, {required bool enabled}) =>
-      TextStyle(
-        fontSize: 12.5,
-        height: 1.2,
-        fontWeight: FontWeight.w700,
-        color: enabled ? color : color.withValues(alpha: 0.45),
-        fontFamilyFallback: fontFallback,
-      );
-
-  /// The progress line's «تم إنجاز X من Y».
-  static TextStyle progressCount(Color color) => TextStyle(
-    fontSize: 12.5,
-    height: 1.2,
+  static TextStyle title(AdhkarPalette p) => TextStyle(
+    fontFamilyFallback: arabicFallback,
+    fontSize: 34,
+    height: 1.3,
     fontWeight: FontWeight.w700,
-    color: color,
-    fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
-    fontFamilyFallback: fontFallback,
+    color: p.textPrimary,
   );
 
-  /// The progress line's percentage.
-  static TextStyle progressPercent(Color color) => TextStyle(
-    fontSize: 12.5,
-    height: 1.2,
-    fontWeight: FontWeight.w800,
-    color: color,
-    fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
-    fontFamilyFallback: fontFallback,
-  );
-
-  /// The «Aa» glyph in the font-size control.
-  static TextStyle fontGlyph(Color color) => TextStyle(
+  static TextStyle subtitle(AdhkarPalette p) => TextStyle(
+    fontFamilyFallback: arabicFallback,
     fontSize: 15,
-    height: 1.1,
-    fontWeight: FontWeight.w800,
-    color: color,
-    fontFamilyFallback: fontFallback,
+    height: 1.4,
+    color: p.softGold,
+  );
+
+  static TextStyle footerLabel(AdhkarPalette p) => TextStyle(
+    fontFamilyFallback: arabicFallback,
+    fontSize: 15,
+    fontWeight: FontWeight.w600,
+    color: p.textPrimary,
+  );
+
+  static TextStyle footerCount(AdhkarPalette p) => TextStyle(
+    fontFamilyFallback: arabicFallback,
+    fontSize: 16,
+    fontWeight: FontWeight.w700,
+    color: p.softGold,
+  );
+
+  static TextStyle footerTotal(AdhkarPalette p) => TextStyle(
+    fontFamilyFallback: arabicFallback,
+    fontSize: 13,
+    color: p.textMuted,
   );
 }

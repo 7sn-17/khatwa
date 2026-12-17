@@ -1,15 +1,12 @@
-/// The Azkar Lab's home: a collection switcher and **one** entry that opens the
-/// reading screen.
+/// The Azkar Lab's home: the unverified-content notice, a collection switcher
+/// and **one** entry that opens the restored reading screen.
 ///
-/// It is a lab harness, not a product screen: it is reachable only from the
-/// standalone preview entry point, mounts no router and touches no backend.
-/// The content it lists is the unverified preview set in
-/// `data/preview_adhkar_data.dart`, and the notice says so.
+/// It is a lab harness, not a product screen: it mounts no router, touches no
+/// backend, and the content it lists is the unverified preview set.
 library;
 
-import 'dart:async';
-
 import 'package:khatwa/core/theme/design_tokens.dart';
+import 'package:khatwa/features/azkar_lab/reading/adhkar_colors.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_item.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_reading_screen.dart';
 import 'package:khatwa/features/azkar_lab/reading/preview_adhkar_data.dart';
@@ -36,12 +33,16 @@ class _AzkarLabHomeState extends State<AzkarLabHome> {
   AdhkarCollection get _selected => kPreviewCollections[_index];
 
   void _open() {
+    final night = Theme.of(context).brightness == Brightness.dark;
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (context) => AdhkarReadingScreen(
-          collection: _selected,
-          onShareText: (text) {
-            unawaited(SharePlus.instance.share(ShareParams(text: text)));
+          title: _selected.title,
+          subtitle: _selected.subtitle,
+          items: _selected.items,
+          variant: night ? AdhkarVariant.night : AdhkarVariant.day,
+          onShareText: (text) async {
+            await SharePlus.instance.share(ShareParams(text: text));
           },
         ),
       ),

@@ -1,33 +1,39 @@
-/// The gold check that appears at a card's top-right when its count reaches
-/// zero.
-library;
-
-import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_colors.dart';
-import 'package:khatwa/features/azkar_lab/reading/adhkar_geometry.dart';
 import 'package:khatwa/ui/widgets/design/lu_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The completion badge.
+/// Small soft-gold check badge. Shown only when an item is completed.
 class AdhkarCompletionMark extends StatelessWidget {
-  /// Creates the badge.
-  const AdhkarCompletionMark({super.key});
+  const AdhkarCompletionMark({
+    super.key,
+    required this.palette,
+    required this.visible,
+  });
 
-  /// The key a test finds the badge by.
-  static const Key markKey = ValueKey<String>('adhkarCompletionMark');
+  final AdhkarPalette palette;
+  final bool visible;
 
   @override
   Widget build(BuildContext context) {
-    final t = KhatwaTokens.of(context);
-    return Container(
-      key: markKey,
-      width: AdhkarGeometry.markSize,
-      height: AdhkarGeometry.markSize,
-      decoration: BoxDecoration(
-        color: AdhkarColors.gold(t),
-        shape: BoxShape.circle,
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 220),
+      transitionBuilder: (child, anim) => ScaleTransition(
+        scale: CurvedAnimation(parent: anim, curve: Curves.easeOutBack),
+        child: FadeTransition(opacity: anim, child: child),
       ),
-      child: Icon(Lu.check, size: 17, color: AdhkarColors.headerScrim(t)),
+      child: visible
+          ? Container(
+              key: const ValueKey('done'),
+              width: 28,
+              height: 28,
+              decoration: BoxDecoration(
+                color: palette.checkFill,
+                shape: BoxShape.circle,
+                border: Border.all(color: palette.gold, width: 0.8),
+              ),
+              child: Icon(Lu.check, size: 18, color: palette.checkIcon),
+            )
+          : const SizedBox(key: ValueKey('pending'), width: 28, height: 28),
     );
   }
 }

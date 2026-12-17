@@ -1,148 +1,139 @@
-/// One remembrance card: a ground, an optional landscape and ornament, the real
-/// remembrance as a [Text], a completion mark, and the footer.
-///
-/// The card is entirely Flutter-drawn except for the two approved PNG layers,
-/// which are absent in this checkout (see [AdhkarAssets]). Nothing opaque is
-/// painted behind them, and the thin gold border is the card's own.
-library;
-
-import 'dart:math' as math;
-
-import 'package:khatwa/core/theme/design_tokens.dart';
-import 'package:khatwa/features/azkar_lab/reading/adhkar_artwork.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_assets.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_card_footer.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_colors.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_completion_mark.dart';
-import 'package:khatwa/features/azkar_lab/reading/adhkar_geometry.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_item.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_styles.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// One remembrance card.
 class AdhkarCard extends StatelessWidget {
-  /// Creates a card.
   const AdhkarCard({
+    super.key,
     required this.item,
     required this.remaining,
     required this.fontSize,
-    required this.isNight,
+    required this.palette,
+    required this.variant,
     required this.onRepeat,
     required this.onShare,
-    super.key,
   });
 
-  /// The remembrance this card shows.
   final AdhkarItem item;
-
-  /// How many repetitions are left; zero means complete.
   final int remaining;
-
-  /// The member's chosen dhikr size.
   final double fontSize;
-
-  /// Whether the night artwork is used.
-  final bool isNight;
-
-  /// Called when the repetition half is tapped.
+  final AdhkarPalette palette;
+  final AdhkarVariant variant;
   final VoidCallback onRepeat;
-
-  /// Called when the share half is tapped.
   final VoidCallback onShare;
 
-  /// Whether every repetition has been said.
-  bool get completed => remaining <= 0;
+  bool get completed => remaining == 0;
 
   @override
   Widget build(BuildContext context) {
-    final t = KhatwaTokens.of(context);
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final width = constraints.maxWidth;
-        final landscape = AdhkarAssets.available
-            ? AdhkarAssets.landscapeHeight(width)
-            : 0.0;
-        final textBottom = math.max(
-          landscape * AdhkarGeometry.landscapeTextClearance + 18,
-          AdhkarGeometry.footerHeight + 12,
-        );
-        return Container(
-          decoration: BoxDecoration(
-            color: completed ? AdhkarColors.cardDone(t) : AdhkarColors.card(t),
-            borderRadius: BorderRadius.circular(AdhkarGeometry.cardRadius),
-            border: Border.all(
-              color: completed
-                  ? AdhkarColors.borderDone(t)
-                  : AdhkarColors.border(t),
-              width: completed
-                  ? AdhkarGeometry.borderWidthDone
-                  : AdhkarGeometry.borderWidth,
+    final radius = BorderRadius.circular(AdhkarStyles.cardRadius);
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 250),
+      decoration: BoxDecoration(
+        color: completed ? palette.cardCompleted : palette.card,
+        borderRadius: radius,
+        border: Border.all(
+          color: completed
+              ? palette.gold
+              : palette.goldHairline.withValues(alpha: 190 / 255),
+          width: AdhkarStyles.cardBorderWidth,
+        ),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AdhkarStyles.cardRadius - 1),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _body(),
+            AdhkarCardFooter(
+              itemId: item.id,
+              remaining: remaining,
+              total: item.repeat,
+              palette: palette,
+              onRepeat: onRepeat,
+              onShare: onShare,
             ),
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(AdhkarGeometry.innerRadius),
-            child: Stack(
-              children: <Widget>[
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: AdhkarLandscape(
-                    width: width,
-                    isNight: isNight,
-                    completed: completed,
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _body() {
+    return LayoutBuilder(
+      builder: (context, c) {
+        final w = c.maxWidth;
+        final landH = w * AdhkarAssets.landscapeHeightRatio;
+        final ornW = w * AdhkarAssets.ornamentWidthFactor;
+        return Stack(
+          children: [
+            // Decorative layers: real PNG alpha, behind the text, unstretched.
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: IgnorePointer(
+                child: Opacity(
+                  opacity: completed ? 0.45 : 0.6,
+                  child: Image.asset(
+                    AdhkarAssets.landscape(variant),
+                    fit: BoxFit.fitWidth,
+                    alignment: Alignment.bottomCenter,
+                    errorBuilder: (context, error, stackTrace) =>
+                        const SizedBox.shrink(),
                   ),
                 ),
-                if (AdhkarAssets.available)
-                  Positioned(
-                    top: 0,
-                    left: 0,
-                    child: AdhkarOrnament(cardWidth: width, isNight: isNight),
+              ),
+            ),
+            Positioned(
+              top: 0,
+              left: 0,
+              width: ornW,
+              child: IgnorePointer(
+                child: Opacity(
+                  opacity: 0.85,
+                  child: Image.asset(
+                    AdhkarAssets.cornerOrnament(variant),
+                    fit: BoxFit.fitWidth,
+                    alignment: Alignment.topLeft,
+                    errorBuilder: (context, error, stackTrace) =>
+                        const SizedBox.shrink(),
                   ),
-                Padding(
-                  padding: EdgeInsetsDirectional.only(
-                    start: AdhkarGeometry.textSide,
-                    end: AdhkarGeometry.textSide,
-                    top: AdhkarGeometry.textTop,
-                    bottom: textBottom,
-                  ),
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(minHeight: landscape + 24),
-                    child: Align(
-                      alignment: Alignment.center,
-                      child: Text(
-                        item.text,
-                        textAlign: TextAlign.center,
-                        textDirection: TextDirection.rtl,
-                        style: AdhkarStyles.dhikr(
-                          fontSize,
-                          completed
-                              ? AdhkarColors.textDone(t)
-                              : AdhkarColors.text(t),
-                        ),
-                      ),
+                ),
+              ),
+            ),
+            // Real Flutter text. Bottom padding keeps it clear of the hills.
+            Padding(
+              padding: EdgeInsets.fromLTRB(44, 30, 44, landH * 0.45 + 18),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: landH + 24),
+                child: Center(
+                  child: Text(
+                    item.text,
+                    key: ValueKey('text_${item.id}'),
+                    textAlign: TextAlign.center,
+                    textDirection: TextDirection.rtl,
+                    softWrap: true,
+                    style: AdhkarStyles.adhkarText(
+                      palette,
+                      fontSize: fontSize,
+                      completed: completed,
                     ),
                   ),
                 ),
-                if (completed)
-                  const Positioned(
-                    top: 8,
-                    right: 8,
-                    child: AdhkarCompletionMark(),
-                  ),
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: AdhkarCardFooter(
-                    remaining: remaining,
-                    onRepeat: onRepeat,
-                    onShare: onShare,
-                  ),
-                ),
-              ],
+              ),
             ),
-          ),
+            PositionedDirectional(
+              top: 10,
+              end: 10,
+              child: AdhkarCompletionMark(palette: palette, visible: completed),
+            ),
+          ],
         );
       },
     );

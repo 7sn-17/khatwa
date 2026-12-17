@@ -1,106 +1,130 @@
-/// Preview content for the reading screen.
-///
-/// **Not verified.** These entries exist so the screen can be laid out, tapped
-/// and tested; they are **not** a content library and must never be presented
-/// as authentic adhkar. Every entry is `verified: false`, and the lab shows
-/// [kAdhkarPreviewNotice] above the reader.
-///
-/// The Arabic strings are the ones this repository already carries (the hero
-/// verse from `app_ar.arb` and the short, universally memorised remembrances
-/// the Adhkar preview lab already ships). Nothing is written from memory, and
-/// no citation, grading or explanation is invented.
-library;
-
 import 'package:khatwa/features/azkar_lab/reading/adhkar_item.dart';
+
+/// Preview-only content (isolated from production data).
+/// Texts are well-known morning adhkar; the owner should re-verify wording
+/// and repetition counts against the app's approved source before release.
+const String previewCollectionTitle = 'أذكار الصباح';
+const String previewCollectionSubtitle = 'أذكار الصباح من السنة النبوية';
+
+const List<AdhkarItem> previewAdhkar = [
+  // short, initially completed (remaining 0)
+  AdhkarItem(
+    id: 'radeetu',
+    collectionId: 'morning',
+    text:
+        'رَضِيتُ بِاللَّهِ رَبًّا، وَبِالْإِسْلَامِ دِينًا، '
+        'وَبِمُحَمَّدٍ صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ نَبِيًّا',
+    repeat: 3,
+    initialRemaining: 0,
+  ),
+  // long
+  AdhkarItem(
+    id: 'kursi',
+    collectionId: 'morning',
+    text:
+        'اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ ۚ لَا '
+        'تَأْخُذُهُ سِنَةٌ وَلَا نَوْمٌ ۚ لَهُ مَا فِي السَّمَاوَاتِ '
+        'وَمَا فِي الْأَرْضِ ۗ مَنْ ذَا الَّذِي يَشْفَعُ عِنْدَهُ '
+        'إِلَّا بِإِذْنِهِ ۚ يَعْلَمُ مَا بَيْنَ أَيْدِيهِمْ وَمَا '
+        'خَلْفَهُمْ ۖ وَلَا يُحِيطُونَ بِشَيْءٍ مِنْ عِلْمِهِ إِلَّا '
+        'بِمَا شَاءَ ۚ وَسِعَ كُرْسِيُّهُ السَّمَاوَاتِ وَالْأَرْضَ '
+        'ۖ وَلَا يَئُودُهُ حِفْظُهُمَا ۚ وَهُوَ الْعَلِيُّ '
+        'الْعَظِيمُ',
+    repeat: 1,
+  ),
+  // medium
+  AdhkarItem(
+    id: 'ikhlas',
+    collectionId: 'morning',
+    text:
+        'قُلْ هُوَ اللَّهُ أَحَدٌ، اللَّهُ الصَّمَدُ، لَمْ يَلِدْ '
+        'وَلَمْ يُولَدْ، وَلَمْ يَكُن لَّهُ كُفُوًا أَحَدٌ',
+    repeat: 3,
+  ),
+  AdhkarItem(
+    id: 'falaq',
+    collectionId: 'morning',
+    text:
+        'قُلْ أَعُوذُ بِرَبِّ الْفَلَقِ، مِن شَرِّ مَا خَلَقَ، وَمِن '
+        'شَرِّ غَاسِقٍ إِذَا وَقَبَ، وَمِن شَرِّ النَّفَّاثَاتِ فِي '
+        'الْعُقَدِ، وَمِن شَرِّ حَاسِدٍ إِذَا حَسَدَ',
+    repeat: 3,
+  ),
+  AdhkarItem(
+    id: 'nas',
+    collectionId: 'morning',
+    text:
+        'قُلْ أَعُوذُ بِرَبِّ النَّاسِ، مَلِكِ النَّاسِ، إِلَٰهِ '
+        'النَّاسِ، مِن شَرِّ الْوَسْوَاسِ الْخَنَّاسِ، الَّذِي '
+        'يُوَسْوِسُ فِي صُدُورِ النَّاسِ، مِنَ الْجِنَّةِ وَالنَّاسِ',
+    repeat: 3,
+  ),
+  AdhkarItem(
+    id: 'bika_asbahna',
+    collectionId: 'morning',
+    text:
+        'اللَّهُمَّ بِكَ أَصْبَحْنَا، وَبِكَ أَمْسَيْنَا، وَبِكَ '
+        'نَحْيَا، وَبِكَ نَمُوتُ، وَإِلَيْكَ النُّشُورُ',
+    repeat: 1,
+  ),
+  // long
+  AdhkarItem(
+    id: 'sayyid_istighfar',
+    collectionId: 'morning',
+    text:
+        'اللَّهُمَّ أَنْتَ رَبِّي لَا إِلَهَ إِلَّا أَنْتَ، '
+        'خَلَقْتَنِي وَأَنَا عَبْدُكَ، وَأَنَا عَلَى عَهْدِكَ '
+        'وَوَعْدِكَ مَا اسْتَطَعْتُ، أَعُوذُ بِكَ مِنْ شَرِّ مَا '
+        'صَنَعْتُ، أَبُوءُ لَكَ بِنِعْمَتِكَ عَلَيَّ، وَأَبُوءُ '
+        'بِذَنْبِي فَاغْفِرْ لِي، فَإِنَّهُ لَا يَغْفِرُ الذُّنُوبَ '
+        'إِلَّا أَنْتَ',
+    repeat: 1,
+  ),
+  AdhkarItem(
+    id: 'bismillah_la_yadurr',
+    collectionId: 'morning',
+    text:
+        'بِسْمِ اللَّهِ الَّذِي لَا يَضُرُّ مَعَ اسْمِهِ شَيْءٌ فِي '
+        'الْأَرْضِ وَلَا فِي السَّمَاءِ وَهُوَ السَّمِيعُ الْعَلِيمُ',
+    repeat: 3,
+  ),
+  AdhkarItem(
+    id: 'la_ilaha_wahdahu',
+    collectionId: 'morning',
+    text:
+        'لَا إِلَٰهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ '
+        'الْمُلْكُ وَلَهُ الْحَمْدُ، وَهُوَ عَلَى كُلِّ شَيْءٍ '
+        'قَدِيرٌ',
+    repeat: 10,
+  ),
+  // short
+  AdhkarItem(
+    id: 'subhanallah',
+    collectionId: 'morning',
+    text: 'سُبْحَانَ اللَّهِ وَبِحَمْدِهِ',
+    repeat: 100,
+  ),
+  AdhkarItem(
+    id: 'istighfar',
+    collectionId: 'morning',
+    text: 'أَسْتَغْفِرُ اللَّهَ وَأَتُوبُ إِلَيْهِ',
+    repeat: 3,
+  ),
+];
 
 /// The banner the lab shows wherever preview content is on screen.
 const String kAdhkarPreviewNotice =
     'بيانات تصميم غير مُتحقَّقة — لا تُنشر ولا تُعدّ نصاً معتمداً.';
 
-/// The preview collections, in the lab's switcher order.
+/// The preview collections, for the lab's switcher.
+///
+/// Only the morning set exists: the delivery package ships morning adhkar and
+/// nothing else is invented here.
 const List<AdhkarCollection> kPreviewCollections = <AdhkarCollection>[
   AdhkarCollection(
     id: 'morning',
-    title: 'أذكار الصباح',
-    subtitle: 'بداية مباركة',
-    items: <AdhkarItem>[
-      AdhkarItem(
-        id: 'preview-morning-verse',
-        collectionId: 'morning',
-        text: '﴿ أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ ﴾',
-        repeat: 1,
-        type: AdhkarItemType.quran,
-        reference: '(الرعد: 28)',
-      ),
-      AdhkarItem(
-        id: 'preview-morning-tasbih',
-        collectionId: 'morning',
-        text: 'سُبْحَانَ اللَّهِ وَبِحَمْدِهِ، سُبْحَانَ اللَّهِ الْعَظِيمِ',
-        repeat: 3,
-      ),
-      AdhkarItem(
-        id: 'preview-morning-istighfar',
-        collectionId: 'morning',
-        text: 'أَسْتَغْفِرُ اللَّهَ وَأَتُوبُ إِلَيْهِ',
-        repeat: 3,
-      ),
-      AdhkarItem(
-        id: 'preview-morning-baqiyat',
-        collectionId: 'morning',
-        text:
-            'سُبْحَانَ اللَّهِ، وَالْحَمْدُ لِلَّهِ، '
-            'وَلَا إِلَهَ إِلَّا اللَّهُ، وَاللَّهُ أَكْبَرُ',
-        repeat: 1,
-      ),
-    ],
-  ),
-  AdhkarCollection(
-    id: 'evening',
-    title: 'أذكار المساء',
-    subtitle: 'هدوء وطمأنينة',
-    items: <AdhkarItem>[
-      AdhkarItem(
-        id: 'preview-evening-hawqala',
-        collectionId: 'evening',
-        text: 'لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ',
-        repeat: 1,
-      ),
-      AdhkarItem(
-        id: 'preview-evening-tahlil',
-        collectionId: 'evening',
-        text:
-            'لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، '
-            'لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ، '
-            'وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ',
-        repeat: 1,
-      ),
-      AdhkarItem(
-        id: 'preview-evening-tasbih',
-        collectionId: 'evening',
-        text: 'سُبْحَانَ اللَّهِ وَبِحَمْدِهِ، سُبْحَانَ اللَّهِ الْعَظِيمِ',
-        repeat: 1,
-      ),
-    ],
-  ),
-  AdhkarCollection(
-    id: 'sleep',
-    title: 'أذكار النوم',
-    subtitle: 'راحة وسكينة',
-    items: <AdhkarItem>[
-      AdhkarItem(
-        id: 'preview-sleep-istighfar',
-        collectionId: 'sleep',
-        text: 'أَسْتَغْفِرُ اللَّهَ وَأَتُوبُ إِلَيْهِ',
-        repeat: 3,
-      ),
-      AdhkarItem(
-        id: 'preview-sleep-verse',
-        collectionId: 'sleep',
-        text: '﴿ أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ ﴾',
-        repeat: 1,
-        type: AdhkarItemType.quran,
-        reference: '(الرعد: 28)',
-      ),
-    ],
+    title: previewCollectionTitle,
+    subtitle: previewCollectionSubtitle,
+    items: previewAdhkar,
   ),
 ];
