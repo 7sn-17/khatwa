@@ -142,7 +142,9 @@ class AdhanVoiceStore {
         client.close();
       }
     }
-    throw lastError ?? const _RetryDownload('exhausted');
+    if (lastError is Exception) throw lastError;
+    if (lastError is Error) throw lastError;
+    throw const _RetryDownload('exhausted');
   }
 }
 
@@ -184,14 +186,11 @@ class VoiceDownloadStatus {
 /// prayer-screen open starts the whole library in the background, default
 /// voice first; choosing an undownloaded voice starts that voice at once.
 class AdhanVoiceDownloads extends ChangeNotifier {
-  AdhanVoiceDownloads({
-    AdhanVoiceStore? store,
-    Future<void> Function(String voiceId)? onStored,
-  }) : store = store ?? AdhanVoiceStore(),
-       _onStored = onStored;
+  AdhanVoiceDownloads({AdhanVoiceStore? store, this.onStored})
+    : store = store ?? AdhanVoiceStore();
 
   final AdhanVoiceStore store;
-  final Future<void> Function(String voiceId)? _onStored;
+  final Future<void> Function(String voiceId)? onStored;
   final Map<String, VoiceDownloadStatus> _statuses =
       <String, VoiceDownloadStatus>{
         for (final v in adhanVoices) v.id: const VoiceDownloadStatus(),
@@ -228,7 +227,7 @@ class AdhanVoiceDownloads extends ChangeNotifier {
     final voice = voiceById(voiceId);
     final running = _active[voice.id];
     if (running != null) return running;
-    if (isStored(voice.id)) return Future<bool>.value(true);
+    if (isStored(voice.id)) return Future<bool>.syncValue(true);
     final future = _run(voice);
     _active[voice.id] = future;
     return future;
@@ -270,7 +269,7 @@ class AdhanVoiceDownloads extends ChangeNotifier {
         const VoiceDownloadStatus(phase: VoiceDownloadPhase.stored),
       );
       try {
-        await _onStored?.call(voice.id);
+        await onStored?.call(voice.id);
       } on Object {
         // A failed reschedule is retried on the next open; the voice is stored.
       }
@@ -282,7 +281,7 @@ class AdhanVoiceDownloads extends ChangeNotifier {
       );
       return false;
     } finally {
-      _active.remove(voice.id);
+      _active.removeWhere((key, _) => key == voice.id);
     }
   }
 

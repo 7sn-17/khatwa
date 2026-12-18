@@ -8,14 +8,18 @@ const String adhanHostingRef = 'prayer-adhan-assets';
 /// The app's free-mirror order for every adhan recording: jsDelivr, then
 /// Statically, then GitHub raw. GitHub is last because it is blocked on some
 /// networks (Syria among them); the CDNs serve the same immutable files.
-List<String> adhanMirrorUrls(String fileName) => <String>[
-  'https://cdn.jsdelivr.net/gh/7sn-17/khatwa@'
-      '$adhanHostingRef/hosting/adhan/$fileName',
-  'https://cdn.statically.io/gh/7sn-17/khatwa/'
-      '$adhanHostingRef/hosting/adhan/$fileName',
-  'https://raw.githubusercontent.com/7sn-17/khatwa/'
-      '$adhanHostingRef/hosting/adhan/$fileName',
-];
+List<String> adhanMirrorUrls(String fileName) {
+  const repo = '7sn-17/khatwa';
+  const ref = adhanHostingRef;
+  final jsdelivr = 'https://cdn.jsdelivr.net/gh/$repo@$ref/hosting/adhan/';
+  final statically = 'https://cdn.statically.io/gh/$repo/$ref/hosting/adhan/';
+  final raw = 'https://raw.githubusercontent.com/$repo/$ref/hosting/adhan/';
+  return <String>[
+    '$jsdelivr$fileName',
+    '$statically$fileName',
+    '$raw$fileName',
+  ];
+}
 
 /// The adhan recordings the feature offers.
 ///

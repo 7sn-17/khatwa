@@ -89,10 +89,16 @@ class PrayerDevice {
   /// Emits whenever Android reports a timezone or clock change. The receiver
   /// also enqueues the background refresh, so this stream is only the fast
   /// path while the app is alive.
-  static Stream<void> get timeZoneChanges => _timeZoneChannel
-      .receiveBroadcastStream()
-      .map<void>((_) {})
-      .handleError((Object _) {});
+  static Stream<void> get timeZoneChanges {
+    try {
+      return _timeZoneChannel
+          .receiveBroadcastStream()
+          .map<void>((_) {})
+          .handleError((Object _) {});
+    } on Object {
+      return const Stream<void>.empty();
+    }
+  }
 
   static const EventChannel _timeZoneChannel = EventChannel(
     'khatwa/prayer_timezone',

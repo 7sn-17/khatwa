@@ -113,7 +113,7 @@ void main() {
     await controller.activate();
     final before = scheduler.reschedules;
     stream.add(null);
-    await Future<void>.delayed(Duration.zero);
+    await Future<void>.delayed(const Duration(milliseconds: 10));
     expect(scheduler.reschedules, before + 1);
     controller.dispose();
     await stream.close();

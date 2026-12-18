@@ -262,11 +262,9 @@ class RepoAdhanScheduler implements AdhanScheduler {
         'أذان الصلاة — صوت النظام',
         description: 'يُستخدم صوت المنبه الافتراضي حتى يكتمل تنزيل صوت الأذان.',
         importance: Importance.max,
-        playSound: true,
         sound: UriAndroidNotificationSound(
           'content://settings/system/alarm_alert',
         ),
-        enableVibration: true,
         audioAttributesUsage: AudioAttributesUsage.alarm,
       ),
     );

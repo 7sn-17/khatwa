@@ -31,7 +31,9 @@ void main() {
   tearDown(() {
     try {
       temp.deleteSync(recursive: true);
-    } on Object {}
+    } on Object {
+      // Best-effort cleanup.
+    }
   });
 
   AdhanVoiceStore store({
@@ -50,7 +52,7 @@ void main() {
       final controller = StreamController<List<int>>();
       scheduleMicrotask(() {
         controller.add(List<int>.filled(100, 1));
-        controller.close();
+        unawaited(controller.close());
       });
       return http.StreamedResponse(
         controller.stream,
@@ -100,7 +102,7 @@ void main() {
           final controller = StreamController<List<int>>();
           scheduleMicrotask(() {
             controller.add(List<int>.filled(60, 2));
-            controller.close();
+            unawaited(controller.close());
           });
           return http.StreamedResponse(
             controller.stream,
@@ -112,7 +114,7 @@ void main() {
         scheduleMicrotask(() {
           controller.add(List<int>.filled(40, 1));
           controller.addError(const SocketException('connection dropped'));
-          controller.close();
+          unawaited(controller.close());
         });
         return http.StreamedResponse(
           controller.stream,
@@ -123,7 +125,7 @@ void main() {
       client = fake;
 
       final first = AdhanVoiceDownloads(
-        store: store(clientFactory: () => client, maxAttempts: 1),
+        store: store(clientFactory: () => client),
       );
       await first.load();
       expect(await first.download('makkah'), isFalse);

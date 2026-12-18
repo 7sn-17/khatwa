@@ -71,10 +71,14 @@ class PrayerController extends ChangeNotifier {
     now = prayerWallNow(settings);
     tracking = await store.loadTracking();
     await compass.setLocation(settings.latitude, settings.longitude);
-    _timeZoneSub = _timeZoneChanges.listen(
-      (_) => unawaited(rescheduleNow()),
-      onError: (Object _) {},
-    );
+    try {
+      _timeZoneSub = _timeZoneChanges.listen(
+        (_) => unawaited(rescheduleNow()),
+        onError: (Object _) {},
+      );
+    } on Object {
+      // No platform channel in a test/preview: the background task covers it.
+    }
     notifyListeners();
   }
 
