@@ -675,16 +675,25 @@ class _WaveBarPainter extends CustomPainter {
   }
 }
 
+/// «عُدّة» tab icon — ONE constant حسن can swap. Default: backpack
+/// (حقيبة ظهر, عُدّة الطريق). Verified to exist in hugeicons 4.4.0
+/// (pub.dev API docs): strokeRoundedBackpack01/02/03,
+/// strokeRoundedCompass (بوصلة), strokeRoundedDoor01/02 (باب),
+/// strokeRoundedMoon01 (هلال). NOT verified — check the package
+/// source before using, never guess a name: lamp (مصباح), map
+/// (خريطة), route (مسار), footprints (آثار خطوات), tent (خيمة),
+/// flag (علم), moon+star (هلال ونجمة).
+const List<List<dynamic>> kUddaTabIcon = HugeIcons.strokeRoundedBackpack01;
+
 /// The four nav icons — Hugeicons stroke-rounded, outline only,
 /// the same glyph in both states:
 ///   Today   — `HugeIcons.strokeRoundedHome01` (plain house).
-///   Mushaf  — `HugeIcons.strokeRoundedQuran01` (open Quran on a
-///             rehal X-shaped stand).
+///   عُدّة   — [kUddaTabIcon] (a backpack by default).
 ///   Groups  — `HugeIcons.strokeRoundedUserGroup` (three people).
 ///   Ranking — `HugeIcons.strokeRoundedTrophy` (trophy).
 const List<List<List<dynamic>>> _navIcons = <List<List<dynamic>>>[
   HugeIcons.strokeRoundedHome01,
-  HugeIcons.strokeRoundedQuran01,
+  kUddaTabIcon,
   HugeIcons.strokeRoundedUserGroup,
   HugeIcons.strokeRoundedTrophy,
 ];

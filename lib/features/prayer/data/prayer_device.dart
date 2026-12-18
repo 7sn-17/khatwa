@@ -1,0 +1,112 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+
+/// The thin Dart side of the app's own Android device channel
+/// (`khatwa/prayer_device`).
+///
+/// Every method is fail-soft: on a platform/test where the channel is not
+/// registered the call simply returns its neutral value, so the prayer
+/// feature stays usable.
+class PrayerDevice {
+  PrayerDevice._();
+
+  static const MethodChannel _channel = MethodChannel('khatwa/prayer_device');
+
+  static Future<T?> _call<T>(String method, [Object? arguments]) async {
+    try {
+      return await _channel.invokeMethod<T>(method, arguments);
+    } on MissingPluginException {
+      return null;
+    } on PlatformException {
+      return null;
+    }
+  }
+
+  /// Whether Android currently exempts Khatwa from battery optimisation.
+  static Future<bool> isIgnoringBatteryOptimizations() async =>
+      await _call<bool>('isIgnoringBatteryOptimizations') ?? false;
+
+  /// Opens Android's "allow unrestricted background use" dialog.
+  static Future<void> requestIgnoreBatteryOptimizations() async {
+    await _call<void>('requestIgnoreBatteryOptimizations');
+  }
+
+  /// Gives the native compass the coordinates it needs for true-north
+  /// correction (magnetic declination); nothing is sent off the device.
+  static Future<void> setCompassLocation(
+    double latitude,
+    double longitude,
+  ) async {
+    await _call<void>('setCompassLocation', <String, Object>{
+      'latitude': latitude,
+      'longitude': longitude,
+    });
+  }
+
+  /// Holds a partial wake lock while the adhan plays.
+  static Future<void> acquireWakeLock() async {
+    await _call<void>('acquireWakeLock');
+  }
+
+  static Future<void> releaseWakeLock() async {
+    await _call<void>('releaseWakeLock');
+  }
+
+  /// Starts/stops the repeating adhan vibration pattern (honours the
+  /// «الاهتزاز» switch).
+  static Future<void> startAdhanVibration() async {
+    await _call<void>('startAdhanVibration');
+  }
+
+  static Future<void> stopAdhanVibration() async {
+    await _call<void>('stopAdhanVibration');
+  }
+
+  /// Switches the ringer to silent/vibrate for [minutes] and schedules the
+  /// native restore broadcast, remembering the previous mode. A refusal is
+  /// harmless: the adhan itself is unaffected.
+  static Future<void> silenceFor(int minutes, {required bool vibrate}) async {
+    await _call<void>('silenceFor', <String, Object>{
+      'minutes': minutes,
+      'vibrate': vibrate,
+    });
+  }
+
+  /// Restores the ringer mode saved by [silenceFor] (if still ours).
+  static Future<void> restoreRinger() async {
+    await _call<void>('restoreRinger');
+  }
+
+  /// Plays Android's own default alarm ringtone, looping, as the fallback
+  /// until the chosen adhan voice has been downloaded.
+  static Future<void> playFallbackAlarm() async {
+    await _call<void>('playFallbackAlarm');
+  }
+
+  static Future<void> stopFallbackAlarm() async {
+    await _call<void>('stopFallbackAlarm');
+  }
+
+  /// Emits whenever Android reports a timezone or clock change. The receiver
+  /// also enqueues the background refresh, so this stream is only the fast
+  /// path while the app is alive.
+  static Stream<void> get timeZoneChanges {
+    // A plain unit test has no Flutter binding; an EventChannel would throw
+    // exactly there. The background WorkManager task still covers a real app.
+    if (BindingBase.debugBindingType() == null) {
+      return const Stream<void>.empty();
+    }
+    try {
+      return _timeZoneChannel
+          .receiveBroadcastStream()
+          .map<void>((_) {})
+          .handleError((Object _) {});
+    } on Object {
+      return const Stream<void>.empty();
+    }
+  }
+
+  static const EventChannel _timeZoneChannel = EventChannel(
+    'khatwa/prayer_timezone',
+  );
+}
