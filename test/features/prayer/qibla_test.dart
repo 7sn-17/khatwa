@@ -44,7 +44,9 @@ void main() {
     await tester.pump();
     compass.accuracy.add(5);
     compass.heading.add(bearing);
-    await tester.pump(const Duration(milliseconds: 900));
+    for (var i = 0; i < 50; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
     expect(find.text('أنت باتجاه القبلة'), findsOneWidget);
     expect(find.textContaining('معايرة'), findsNothing);
 

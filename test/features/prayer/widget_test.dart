@@ -129,7 +129,10 @@ void main() {
     await tester.scrollUntilVisible(
       find.text(allCities.last.nameAr),
       500,
-      scrollable: find.byKey(const ValueKey('city_list')),
+      scrollable: find.descendant(
+        of: find.byKey(const ValueKey('city_list')),
+        matching: find.byType(Scrollable),
+      ),
     );
     expect(find.text(allCities.last.nameAr), findsOneWidget);
     c.dispose();

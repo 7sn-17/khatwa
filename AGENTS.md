@@ -735,11 +735,25 @@ design sign-off.
   refusal opens the city picker, never silently wrong times. No Supabase table
   or query. The four hero images are licence-clear Pexels photos bundled in
   the APK (source/licence in `docs/prayer-screen.md` and About → «المصادر
-  والتراخيص»). **No adhan recording is bundled:** all voices download once
+  والتراخيص»). **Every surface uses the production `KhatwaTokens`** — the
+  feature has no cream/paper palette and no hard-coded surface hex — so prayer,
+  adhkar, «عُدّة» and the Mushaf read as one app in light and dark; only type
+  over a photo may sit on a `KhatwaTokens.dark` scrim.
+  The shell has **two tabs only**, المواقيت and صلاتي; the retired تدبّر tab and
+  its copy are gone. صلاتي animates a completed prayer (pop + ring + a moving
+  progress ring), never a static check. The qibla dial is a damped custom
+  painter: gold/emerald, a strong needle, a Kaaba marker, upright cardinal
+  letters, bearing/distance and an aligned haptic; calibration appears only at
+  low sensor accuracy. Adhan settings expand «الأذونات» inline (no second
+  route), and the city list shows all bundled cities, grouped and scrollable.
+  **No adhan recording is bundled:** all voices download once
   from the app's free mirrors (jsDelivr → Statically → GitHub raw) on the first
   prayer-screen open and are stored on the device; until one is stored the
-  alarm uses Android's default alarm sound, never silence. It needs a full APK,
-  never an OTA patch.
+  alarm uses Android's default alarm sound, never silence. Every listed mirror
+  must answer; the MP3s skip Statically because it answers `403` for them.
+  Each row has a working play/pause preview (one at a time, stopped on leave).
+  Audio playback always owns a media notification (play/pause/stop, title,
+  «خطوة» identity). It needs a full APK, never an OTA patch.
 - **The bottom bar's second destination is «عُدّة», a gateway — not the mushaf
   itself.** `lib/features/udda/presentation/udda_screen.dart` shows the approved
   arches design (`docs/udda-gateway.md`): title «عُدّة», a Hijri pill, and
@@ -971,6 +985,13 @@ design sign-off.
   (`lib/features/azkar_lab/reading/`) with that category's real items, header
   image, repetition counter, progress and font-size control. Back from a
   category returns to the landing; back from the landing returns to «عُدّة».
+  The reading screen's footer is a **floating** bar (margins, rounded, app
+  surface), the font starts at the smallest step, and every counter starts at
+  **0**: a tap increments, the required count completes, one more tap resets to
+  0, and overall progress follows the real completed count. Share renders the
+  dhikr card as a high-resolution PNG (same design, app icon + «خطوة» in the
+  bottom-right; text is only the caption). The landing's reminder sits at the
+  bottom of the viewport — no 122px dead strip after the grid.
   Nothing says adhkar is «قريباً». The eight owner-created images in
   `assets/adhkar/` are addressed only through `kAdhkarImageAssets` and the
   reading-card artwork lives in `assets/adhkar_lab/cards/` (owner-supplied,
@@ -1235,8 +1256,12 @@ ship, and CI is expected to refuse it.
   `flutter_local_notifications` + `timezone`); the server sends **no** afternoon or
   evening reminder, and `groups.remind_afternoon` / `remind_evening` are gone. The
   06:00 wird assignment stays, because it is the day being handed out, not a
-  reminder. Reminder text sits off the l10n pipeline on purpose — a notification
-  fires with no `BuildContext` — like `AppConstants.shareTextAr`.
+  reminder. **The 22:00 day-end warning is one notification per device, never
+  one per group** (`kDeviceEveningKey` + `planDeviceEvening`): a member in two
+  unfinished groups must not get two alerts for the same thing. Morning and
+  afternoon remain per group. Reminder text sits off the l10n pipeline on
+  purpose — a notification fires with no `BuildContext` — like
+  `AppConstants.shareTextAr`.
 - **A big group's news is delivered, not shouted.** `friend_finished` is queued
   once per other member, so only the day's **first three finishers** in a group are
   pushed; the rest are written with `push_enabled = false` and

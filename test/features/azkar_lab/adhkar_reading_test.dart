@@ -40,31 +40,63 @@ void main() {
   ) async {
     await _pump(tester);
     expect(find.text('تم إنجاز 0 من 2'), findsOneWidget);
-    expect(find.text('0'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('repeat_a')),
+        matching: find.text('0'),
+      ),
+      findsOneWidget,
+    );
 
     await tester.tap(find.byKey(const ValueKey('repeat_a')));
     await tester.pump();
-    expect(find.text('1'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('repeat_a')),
+        matching: find.text('1'),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('تم إنجاز 0 من 2'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('repeat_a')));
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('2'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('repeat_a')),
+        matching: find.text('2'),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('تم إنجاز 1 من 2'), findsOneWidget);
 
     // One tap past complete resets the cycle to 0.
     await tester.tap(find.byKey(const ValueKey('repeat_a')));
     await tester.pump();
-    expect(find.text('0'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('repeat_a')),
+        matching: find.text('0'),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('تم إنجاز 0 من 2'), findsOneWidget);
     expect(find.byKey(const ValueKey('text_a')), findsOneWidget);
   });
 
   testWidgets('a one-repeat dhikr completes on its first tap', (tester) async {
     await _pump(tester);
+    await tester.ensureVisible(find.byKey(const ValueKey('repeat_b')));
+    await tester.pump();
     await tester.tap(find.byKey(const ValueKey('repeat_b')));
     await tester.pump();
-    expect(find.text('1'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('repeat_b')),
+        matching: find.text('1'),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('تم إنجاز 1 من 2'), findsOneWidget);
   });
 
@@ -76,7 +108,13 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('share_a')));
     await tester.pump();
     expect(shared, ['a']);
-    expect(find.text('0'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('repeat_a')),
+        matching: find.text('0'),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('default font is the smallest step; increase grows every card', (
