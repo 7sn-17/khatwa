@@ -17,7 +17,7 @@ import 'package:share_plus/share_plus.dart';
 /// The image is drawn with a `PictureRecorder` rather than captured from the
 /// reading list: it is always complete, never clipped by the viewport, and it
 /// carries the small app icon + «خطوة» mark in the bottom-right corner. Light
-/// and dark follow the active production tokens passed in [palette].
+/// and dark follow the active production tokens passed in `palette`.
 abstract final class AdhkarCardShare {
   const AdhkarCardShare._();
 
@@ -50,29 +50,25 @@ abstract final class AdhkarCardShare {
     )..layout(maxWidth: width - padding * 2);
 
     final reference = item.reference;
-    final refPainter =
-        reference == null || reference.trim().isEmpty
-              ? null
-              : TextPainter(
-                  text: TextSpan(
-                    text: reference,
-                    style: TextStyle(
-                      fontFamily: 'IBM Plex Sans Arabic',
-                      fontSize: 27,
-                      fontWeight: FontWeight.w600,
-                      color: palette.softGold,
-                    ),
-                  ),
-                  textDirection: TextDirection.rtl,
-                )
-          ..layout(maxWidth: width - padding * 2);
+    final refPainter = reference == null || reference.trim().isEmpty
+        ? null
+        : (TextPainter(
+            text: TextSpan(
+              text: reference,
+              style: TextStyle(
+                fontFamily: 'IBM Plex Sans Arabic',
+                fontSize: 27,
+                fontWeight: FontWeight.w600,
+                color: palette.softGold,
+              ),
+            ),
+            textDirection: TextDirection.rtl,
+          )..layout(maxWidth: width - padding * 2));
 
-    final height = math
-        .max(
-          1180.0,
-          text.height + (refPainter == null ? 0 : refPainter.height + 26) + 480,
-        )
-        .toDouble();
+    final height = math.max<double>(
+      1180,
+      text.height + (refPainter == null ? 0 : refPainter.height + 26) + 480,
+    );
 
     ui.Image? landscape;
     ui.Image? ornament;
@@ -91,7 +87,7 @@ abstract final class AdhkarCardShare {
       final recorder = ui.PictureRecorder();
       final canvas = ui.Canvas(recorder);
       final card = RRect.fromRectAndRadius(
-        const Rect.fromLTWH(0, 0, width, height),
+        Rect.fromLTWH(0, 0, width, height),
         const Radius.circular(34),
       );
       canvas
@@ -101,7 +97,7 @@ abstract final class AdhkarCardShare {
 
       // The approved corner artwork, kept subtle behind the text.
       if (ornament != null) {
-        final ow = 220.0;
+        const ow = 220.0;
         final oh = ow / AdhkarAssets.ornamentAspect;
         canvas
           ..saveLayer(
@@ -244,7 +240,7 @@ abstract final class AdhkarCardShare {
         final base = await (directoryProvider ?? getTemporaryDirectory)();
         final dir = Directory('${base.path}/share');
         if (!dir.existsSync()) dir.createSync(recursive: true);
-        final safeId = item.id.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
+        final safeId = item.id.replaceAll(RegExp('[^A-Za-z0-9_-]'), '_');
         final file = File('${dir.path}/khatwa-dhikr-$safeId.png');
         await file.writeAsBytes(bytes, flush: true);
         return file;

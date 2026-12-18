@@ -173,7 +173,7 @@ class _QiblaScreenState extends State<QiblaScreen>
           const SizedBox(height: 24),
           LayoutBuilder(
             builder: (context, constraints) {
-              final size = math.min(constraints.maxWidth - 8, 320.0);
+              final size = math.min(constraints.maxWidth - 8, 320);
               return Center(
                 child: SizedBox(
                   width: size,
@@ -284,15 +284,16 @@ class _QiblaDialPainter extends CustomPainter {
     canvas.drawCircle(centre, radius, outer);
 
     // The dial's face: the app's raised surface, never a second palette.
-    canvas.drawCircle(centre, radius - 4, Paint()..color = tokens.card);
-    canvas.drawCircle(
-      centre,
-      radius - 4,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1
-        ..color = tokens.line,
-    );
+    canvas
+      ..drawCircle(centre, radius - 4, Paint()..color = tokens.card)
+      ..drawCircle(
+        centre,
+        radius - 4,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1
+          ..color = tokens.line,
+      );
 
     // Ticks: 5° fine, 30° stronger, 90° gold.
     for (var degree = 0; degree < 360; degree += 5) {
@@ -385,11 +386,11 @@ class _QiblaDialPainter extends CustomPainter {
       ..drawCircle(marker, 4, Paint()..color = tokens.card);
 
     // Centre hub and a subtle fixed forward mark at the phone's top.
+    final top = centre + Offset(0, -(radius - 24));
     canvas
       ..drawCircle(centre, 10, Paint()..color = tokens.pri)
-      ..drawCircle(centre, 4, Paint()..color = tokens.card);
-    final top = centre + Offset(0, -(radius - 24));
-    canvas.drawCircle(top, 2.2, Paint()..color = tokens.muted);
+      ..drawCircle(centre, 4, Paint()..color = tokens.card)
+      ..drawCircle(top, 2.2, Paint()..color = tokens.muted);
 
     if (aligned) {
       canvas.drawCircle(

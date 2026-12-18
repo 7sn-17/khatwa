@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/ui/models/ui_mappers.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   test('week labels follow the real dates, oldest first, today last', () async {

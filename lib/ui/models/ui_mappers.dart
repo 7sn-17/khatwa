@@ -47,7 +47,7 @@ List<String> weekStripLabels(AppLocalizations l10n, List<DateTime> dates) {
   };
   return <String>[
     for (var i = 0; i < dates.length; i++)
-      i == dates.length - 1 ? l10n.today : day(dates[i].weekday),
+      if (i == dates.length - 1) l10n.today else day(dates[i].weekday),
   ];
 }
 

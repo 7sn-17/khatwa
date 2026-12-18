@@ -1,11 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/features/mushaf/application/recitation_controller.dart';
 import 'package:khatwa/features/prayer/application/prayer_controller.dart';
 import 'package:khatwa/features/prayer/data/calc.dart';
 import 'package:khatwa/features/prayer/data/prayer_device.dart';
-import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/features/prayer/presentation/prayer_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';

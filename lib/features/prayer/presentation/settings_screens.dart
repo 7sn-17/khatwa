@@ -679,7 +679,7 @@ class _PermissionsAccordionState extends State<_PermissionsAccordion>
                 padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
                 child: Row(
                   children: [
-                    Icon(LucideIcons.shieldCheck, size: 21),
+                    const Icon(LucideIcons.shieldCheck, size: 21),
                     const SizedBox(width: 16),
                     const Expanded(
                       child: Text(

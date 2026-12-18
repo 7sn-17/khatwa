@@ -437,7 +437,6 @@ class _PrayerRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = KhatwaTokens.of(context);
     final accent = t.pri;
-    final onAccent = t.isDark ? t.bg : t.card;
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 2),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
@@ -547,9 +546,9 @@ class _PrayerCheckState extends State<_PrayerCheck>
   void didUpdateWidget(_PrayerCheck oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.completed && !oldWidget.completed) {
-      unawaited(_controller.forward(from: 0));
+      _controller.forward(from: 0);
     } else if (!widget.completed && oldWidget.completed) {
-      unawaited(_controller.reverse());
+      _controller.reverse();
     }
   }
 

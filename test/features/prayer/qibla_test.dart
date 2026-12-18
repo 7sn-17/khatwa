@@ -2,10 +2,6 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
-import 'package:khatwa/features/prayer/data/calc.dart';
-import 'package:khatwa/features/prayer/data/services.dart';
-import 'package:khatwa/features/prayer/presentation/prayer_entry_theme.dart';
-import 'package:khatwa/features/prayer/presentation/qibla_screen.dart';
 import 'package:khatwa/features/prayer/prayer.dart';
 import 'package:material_ui/material_ui.dart';
 
