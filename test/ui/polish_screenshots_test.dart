@@ -1,3 +1,7 @@
+// The screenshot harness isolates the Mushaf tab from auth and the QCF warm-up;
+// these overrides are intentional and need no dependency list.
+// ignore_for_file: scoped_providers_should_specify_dependencies
+
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -164,9 +168,7 @@ void main() {
           key: _shotKey,
           child: ProviderScope(
             overrides: [
-              // ignore: scoped_providers_should_specify_dependencies
               currentUserProvider.overrideWith((ref) => null),
-              // ignore: scoped_providers_should_specify_dependencies
               qcfSearchWarmupProvider.overrideWith((ref) async {}),
             ],
             child: _app(
