@@ -1230,6 +1230,24 @@ ship, and CI is expected to refuse it.
   SDK's "Miscellaneous". While the app is open the system shows nothing, so the
   same news is shown as the app's own banner (`KhatwaToast` with the inbox's
   icon and «عرض»), never a bare snackbar.
+- **The sender's deployment is part of the pipeline, and it is pinned in the
+  repo.** `send-notifications` must be deployed with **`verify_jwt: false`**:
+  `poke_notifier()` calls it from `pg_net` with **no `Authorization` header**,
+  and the single-drain slot in the database (`claim_notifier_slot`) is the
+  guard. `supabase/config.toml` pins the setting for the CLI; an MCP deploy must
+  pass it explicitly, and after **any** deploy `list_edge_functions` must report
+  `verify_jwt: false`. A redeploy with the default (`true`) is refused by the
+  gateway (`401 UNAUTHORIZED_NO_AUTH_HEADER`) *before the function runs*: every
+  push stops, rows pile up `pending`, and the inbox — which reads `sent` rows —
+  goes empty. That is what silenced notifications from 2026-12-15 00:19 to
+  2026-12-18 (deployed v21). The diagnosis is one query:
+  `select * from net._http_response order by id desc limit 5;` — a `401` there
+  is the setting, not FCM. **And a notification is never written `failed`:** a
+  row that cannot be pushed — no device, a dead FID FCM answers `NOT_FOUND` for,
+  or retries exhausted — is rendered into the **inbox** (`sent`, with the reason
+  kept in `error`), because a `failed` row is invisible to the inbox and a
+  member must never lose a notification to a stale device. Zero `failed` rows is
+  the standing state (2026-12-15's 35 were repaired on 2026-12-18).
 - **Group size is 10 by default and 300 at the ceiling.** A group admin
   self-serves 2–10 members (`update_group`); anything above 10 is an app-admin
   decision through a `member_limit_request` **with a written reason**

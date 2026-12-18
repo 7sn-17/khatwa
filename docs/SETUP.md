@@ -124,6 +124,32 @@ untouched, so nothing is lost. The client still needs `google-services.json`
 locally (and the `GOOGLE_SERVICES_JSON` secret for releases) to register with
 FCM.
 
+**Deploy it with JWT verification off.** The database calls the function from
+`poke_notifier()` through `pg_net` **without an `Authorization` header**; the
+single-drain slot in the database is what guards it. `supabase/config.toml`
+pins the setting, and the MCP tool must be told explicitly:
+
+```bash
+supabase functions deploy send-notifications --no-verify-jwt
+# MCP: deploy_edge_function({ name: "send-notifications", verify_jwt: false, ... })
+```
+
+A deploy with the default (`true`) is refused by the gateway
+(`401 UNAUTHORIZED_NO_AUTH_HEADER`) **before the function's code runs**: every
+push stops, rows pile up `pending`, and the in-app inbox (which reads `sent`
+rows) goes empty. That silenced notifications from **2026-12-15 00:19 to
+2026-12-18**. After any deploy, confirm the dashboard (Edge Functions →
+`send-notifications` → *Verify JWT*) or `list_edge_functions` reports
+**off/false**. If pushes stop, look at the gateway's answers:
+
+```sql
+select id, status_code, left(content::text, 200) as body, created
+from net._http_response order by id desc limit 5;
+```
+
+A `401` there is this setting, not FCM; `200` with `"failed"` counts is the
+function's own report and FCM is the place to look.
+
 `tool/patch_android_release.py` also adds the release manifest and Gradle bits
 the generated `android/` folder needs. Beyond `INTERNET` and
 `POST_NOTIFICATIONS` (the Flutter template declares them only for

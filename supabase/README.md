@@ -32,16 +32,26 @@ Crashlytics only; never Firestore, never Firebase Auth.
 - `tests/` — SQL verification scripts (`phase_1_*`) runnable with the Supabase
   MCP `execute_sql` tool or `psql`.
   > **Edge Functions are deployed through the MCP tool** (`deploy_edge_function`),
-  > which versions them: `send-notifications` is at **v18** (it addresses FCM by
+  > which versions them: `send-notifications` is at **v23** (it addresses FCM by
   > **Firebase Installation ID** — `message.fid`, not the deprecated
-  > `message.token` — and delivers a row whose member has no registered device
-  > into the inbox instead of skipping it; it also renders the weekly summary,
+  > `message.token` — and delivers a row that cannot be pushed into the inbox
+  > instead of losing it: no registered device, a dead FID FCM answers
+  > `NOT_FOUND` for, or retries exhausted; it also renders the weekly summary,
   > the personal milestones and the app-admin warning, corrects the retry guard
   > to read `row.attempts`, and delivers a `push_enabled = false` row without
   > calling FCM). The version
   > and `verify_jwt` setting are shown by `list_edge_functions`; a deployed
   > change must be made **with** the deploy, never by editing the repo file
   > alone, or the repo and the live function disagree.
+  >
+  > **`send-notifications` must be deployed with `verify_jwt: false`**, and
+  > `supabase/config.toml` now pins that setting (the repo previously kept it
+  > nowhere, which is how drift went unnoticed). The database calls it from
+  > `poke_notifier()` with no `Authorization` header; with verification on, the
+  > gateway answers `401 UNAUTHORIZED_NO_AUTH_HEADER` and **nothing** is
+  > delivered. A v21 redeploy on 2026-12-15 00:19 turned it on by accident and
+  > every push stopped until 2026-12-18 (rows `pending`, inbox empty; see the
+  > incident note in the notifications section below).
 
 ## Referrals (2026-12-13)
 

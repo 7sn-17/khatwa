@@ -1,0 +1,35 @@
+# Supabase CLI configuration for the `khatwa` project.
+#
+# Edge Functions are deployed through the MCP tool (`deploy_edge_function`) or
+# the CLI; this file pins the **gateway settings** so they live in the repo and
+# cannot drift by accident (audit F6).
+#
+# `send-notifications` is called by the database — `poke_notifier()` →
+# `pg_net`, with **no Authorization header** — and guards itself with the
+# single-drain slot (`claim_notifier_slot`), so it must be deployed with JWT
+# verification **off**:
+#
+#   supabase functions deploy send-notifications --no-verify-jwt
+#   # MCP: deploy_edge_function({ ..., verify_jwt: false })
+#
+# A redeploy with the default (`true`) is refused by the gateway with
+# `401 UNAUTHORIZED_NO_AUTH_HEADER` before the function's code runs. That is
+# exactly how every push was silenced from 2026-12-15 00:19 to 2026-12-18.
+# After any deploy, `list_edge_functions` must report `verify_jwt: false`.
+
+project_id = "nauuumdjpdqnqgcdtwkb"
+
+[functions.send-notifications]
+enabled = true
+verify_jwt = false
+
+# Mints an ImageKit signature; it checks the caller's JWT itself (and answers
+# 401 without one), so the gateway does not pre-verify it.
+[functions.imagekit-auth]
+enabled = true
+verify_jwt = false
+
+# Deletes the caller's auth user; it must see the caller's own JWT.
+[functions.delete-account]
+enabled = true
+verify_jwt = true
