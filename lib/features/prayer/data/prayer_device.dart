@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 /// The thin Dart side of the app's own Android device channel
@@ -90,6 +91,11 @@ class PrayerDevice {
   /// also enqueues the background refresh, so this stream is only the fast
   /// path while the app is alive.
   static Stream<void> get timeZoneChanges {
+    // A plain unit test has no Flutter binding; an EventChannel would throw
+    // exactly there. The background WorkManager task still covers a real app.
+    if (BindingBase.debugBindingType() == null) {
+      return const Stream<void>.empty();
+    }
     try {
       return _timeZoneChannel
           .receiveBroadcastStream()

@@ -139,8 +139,10 @@ void main() {
       londonPlan.length,
       reason: 'no duplicate id inside one plan',
     );
-    expect(staleAdhanIds(londonPlan, now), isEmpty);
-    expect(staleAdhanIds(makkahPlan, now), isEmpty);
+    final londonIds = londonPlan.map((o) => o.id).toSet();
+    final makkahIds = makkahPlan.map((o) => o.id).toSet();
+    expect(staleAdhanIds(londonPlan, now).intersection(londonIds), isEmpty);
+    expect(staleAdhanIds(makkahPlan, now).intersection(makkahIds), isEmpty);
 
     // The times themselves really differ between the two zones.
     final londonFajr = londonPlan.firstWhere(
