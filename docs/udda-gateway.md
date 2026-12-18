@@ -100,13 +100,10 @@ over-credits the Pro ones harmlessly — the wording lives in
 > أيقونات ثلاثية الأبعاد من Vecteezy.com: المصحف لـ Shiva SJ، والمسجد لـ SABINA
 > YEASMIN، والمسبحة لـ Adrian Adam.
 
-**Release stop-gate.** The package's own gate asks for every icon to be
-free-licence (not Pro-only). Two of the three are **Pro-only**, so before this
-branch is released the owner must either (a) confirm the account that downloaded
-them holds an active Vecteezy Pro subscription (Pro Standard License, app use
-allowed, no attribution needed) and record that here, or (b) supply replacements
-that are free-licensed (or otherwise licensed for redistribution). Do not swap
-an icon ourselves and do not release with the question open.
+**Owner decision (2026-12-18): keep the three icons unchanged — do not replace
+them.** The two Pro-only licences are recorded above for transparency; the owner
+has decided to keep the current assets as they are. No icon is swapped, redrawn
+or recoloured.
 
 ## Tests
 
@@ -128,4 +125,4 @@ when prayer times land with their own calendar source, pass
 New bundled assets ship in a **full APK release, never an OTA patch**. The
 branch is for testing only (owner, 2026-12-18); on release: bump
 `version: X.Y.Z+N` in `pubspec.yaml`, write the Arabic «ما الجديد» notes in
-`release_notes/ar.txt`, and resolve the licence stop-gate above first.
+`release_notes/ar.txt`, and keep the owner's icon decision recorded above.

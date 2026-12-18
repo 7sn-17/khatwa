@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:khatwa/features/prayer/data/calc.dart';
 import 'package:khatwa/features/prayer/data/cities.dart';
+import 'package:khatwa/features/prayer/data/prayer_device.dart';
 import 'package:khatwa/features/prayer/data/services.dart';
 import 'package:khatwa/features/prayer/data/time_zone.dart';
 import 'package:khatwa/features/prayer/data/travel_service.dart';
@@ -23,11 +24,13 @@ class PrayerController extends ChangeNotifier {
     CompassService? compass,
     AdhanPlayer? player,
     this.travel,
+    Stream<void>? timeZoneChanges,
   }) : store = store ?? InMemoryPrayerStore(),
        scheduler = scheduler ?? InMemoryAdhanScheduler(),
        location = location ?? InMemoryLocationService(),
        compass = compass ?? InMemoryCompassService(),
-       player = player ?? InMemoryAdhanPlayer();
+       player = player ?? InMemoryAdhanPlayer(),
+       _timeZoneChanges = timeZoneChanges ?? PrayerDevice.timeZoneChanges;
 
   final PrayerStore store;
   final AdhanScheduler scheduler;
@@ -35,10 +38,12 @@ class PrayerController extends ChangeNotifier {
   final CompassService compass;
   final AdhanPlayer player;
   final PrayerTravelService? travel;
+  final Stream<void> _timeZoneChanges;
 
   PrayerSettings settings = PrayerSettings();
   Map<String, Map<Prayer, DateTime>> tracking = {};
   Timer? _ticker;
+  StreamSubscription<void>? _timeZoneSub;
   DateTime now = DateTime.now();
   double? _lastFreshLatitude;
   double? _lastFreshLongitude;
@@ -66,6 +71,10 @@ class PrayerController extends ChangeNotifier {
     now = prayerWallNow(settings);
     tracking = await store.loadTracking();
     await compass.setLocation(settings.latitude, settings.longitude);
+    _timeZoneSub = _timeZoneChanges.listen(
+      (_) => unawaited(rescheduleNow()),
+      onError: (Object _) {},
+    );
     notifyListeners();
   }
 
@@ -105,6 +114,7 @@ class PrayerController extends ChangeNotifier {
   @override
   void dispose() {
     _ticker?.cancel();
+    unawaited(_timeZoneSub?.cancel());
     unawaited(compass.dispose());
     unawaited(player.dispose());
     super.dispose();
@@ -170,6 +180,16 @@ class PrayerController extends ChangeNotifier {
   /// The once-per-open refresh: rolls the alarm window forward, and in GPS mode
   /// quietly updates the fix (a failed fix keeps the last one). Travel change
   /// while the app is closed is the opt-in background task's job.
+  /// Recomputes the wall clock and reschedules the whole alarm window. Used
+  /// by the native timezone/clock receiver and after a voice finishes
+  /// downloading (so the next alarm switches off the fallback sound).
+  Future<void> rescheduleNow() async {
+    if (!_hadSavedSettings) return;
+    now = prayerWallNow(settings);
+    await scheduler.reschedule(settings);
+    notifyListeners();
+  }
+
   Future<void> onAppOpen() async {
     if (!_hadSavedSettings) return;
     if (settings.useGps && await location.hasPermission()) {

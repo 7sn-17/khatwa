@@ -163,6 +163,18 @@ List<AdhanOccurrence> planAdhanNotifications(
 /// Every id the feature may own around [now] — one day back through two days
 /// past the planning window — so a reschedule can cancel exactly what is no
 /// longer planned and leave every other notification alone.
+/// Ids that were managed before but are not in [plan] any more. A reschedule
+/// cancels exactly these; when only the timezone changed, the same ids are
+/// re-posted (replacing in place), so no duplicate alarm can remain.
+Set<int> staleAdhanIds(
+  List<AdhanOccurrence> plan,
+  DateTime now, {
+  int days = 10,
+}) {
+  final keep = <int>{for (final occurrence in plan) occurrence.id};
+  return allManagedAdhanIds(now, days: days)..removeAll(keep);
+}
+
 Set<int> allManagedAdhanIds(DateTime now, {int days = 10}) {
   final today = DateTime(now.year, now.month, now.day);
   final ids = <int>{};

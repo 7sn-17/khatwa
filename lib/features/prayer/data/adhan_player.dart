@@ -14,9 +14,9 @@ import 'package:khatwa/features/prayer/data/voice_store.dart';
 /// requests a partial wake lock while it runs, and vibrates only when the
 /// member's «الاهتزاز» switch is on.
 ///
-/// A voice that is neither bundled nor downloaded falls back to the bundled
-/// Makkah recording for the alarm path, so a missing download can never make
-/// the adhan silent.
+/// No recording is bundled in the APK. A voice that has not been downloaded yet
+/// never makes the alarm silent: the alarm path plays Android's own default
+/// alarm ringtone until the real adhan voice has landed on the device.
 class RepoAdhanPlayer implements AdhanPlayer {
   RepoAdhanPlayer({AdhanVoiceStore? voices, AudioPlayer? player})
     : _voices = voices ?? AdhanVoiceStore(),
@@ -26,32 +26,16 @@ class RepoAdhanPlayer implements AdhanPlayer {
   final AudioPlayer _player;
 
   bool _playing = false;
+  bool _fallback = false;
 
   @override
   Future<void> playPreview(String voiceId, double volume) async {
     final voice = voiceById(voiceId);
-    String? path;
-    AudioSource? source;
-    if (voice.isBundled) {
-      source = AudioSource.asset(voice.bundledAsset!, tag: _tag(voice));
-    } else {
-      final file = await _voices.downloadedFile(voice.id);
-      if (file != null) {
-        path = file.path;
-        source = AudioSource.file(path, tag: _tag(voice));
-      } else if (voice.downloadUrl != null) {
-        source = AudioSource.uri(
-          Uri.parse(voice.downloadUrl!),
-          tag: _tag(voice),
-        );
-      } else {
-        source = AudioSource.asset(
-          adhanVoices.first.bundledAsset!,
-          tag: _tag(adhanVoices.first),
-        );
-      }
-    }
-    await _playSource(source, volume);
+    final file = await _voices.downloadedFile(voice.id);
+    // Preview never streams an undownloaded voice and never falls back to the
+    // system ringtone: the voice screen starts its download instead.
+    if (file == null) return;
+    await _playSource(AudioSource.file(file.path, tag: _tag(voice)), volume);
   }
 
   @override
@@ -60,29 +44,26 @@ class RepoAdhanPlayer implements AdhanPlayer {
     required double volume,
     bool vibrate = true,
   }) async {
-    var voice = voiceById(voiceId);
-    AudioSource? source;
-    if (voice.isBundled) {
-      source = AudioSource.asset(voice.bundledAsset!, tag: _tag(voice));
-    } else {
-      final file = await _voices.downloadedFile(voice.id);
-      if (file != null) {
-        source = AudioSource.file(file.path, tag: _tag(voice));
-      } else {
-        // The alarm path never streams and never goes silent: use the bundled
-        // recording until the member downloads the chosen voice.
-        voice = adhanVoices.first;
-        source = AudioSource.asset(voice.bundledAsset!, tag: _tag(voice));
-      }
-    }
+    final voice = voiceById(voiceId);
+    final file = await _voices.downloadedFile(voice.id);
     await PrayerDevice.acquireWakeLock();
     if (vibrate) await PrayerDevice.startAdhanVibration();
-    await _playSource(source, volume);
+    if (file == null) {
+      await stopPlayerOnly();
+      _fallback = true;
+      _playing = true;
+      await PrayerDevice.playFallbackAlarm();
+      return;
+    }
+    _fallback = false;
+    await _playSource(AudioSource.file(file.path, tag: _tag(voice)), volume);
   }
 
   Future<void> _playSource(AudioSource source, double volume) async {
     try {
-      await stop();
+      await stopPlayerOnly();
+      await PrayerDevice.stopFallbackAlarm();
+      _fallback = false;
       await _player.setAudioSource(source);
       await _player.setVolume(volume.clamp(0.0, 1.0));
       _playing = true;
@@ -93,14 +74,24 @@ class RepoAdhanPlayer implements AdhanPlayer {
     }
   }
 
-  @override
-  Future<void> stop() async {
+  Future<void> stopPlayerOnly() async {
     _playing = false;
     try {
       await _player.stop();
     } on Object {
       // Fail-soft.
     }
+  }
+
+  @override
+  Future<void> stop() async {
+    await stopPlayerOnly();
+    try {
+      if (_fallback) await PrayerDevice.stopFallbackAlarm();
+    } on Object {
+      // Fail-soft.
+    }
+    _fallback = false;
     await PrayerDevice.stopAdhanVibration();
     await PrayerDevice.releaseWakeLock();
   }

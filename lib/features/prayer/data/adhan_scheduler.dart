@@ -5,6 +5,7 @@ import 'package:khatwa/features/prayer/data/calc.dart';
 import 'package:khatwa/features/prayer/data/prayer_device.dart';
 import 'package:khatwa/features/prayer/data/services.dart';
 import 'package:khatwa/features/prayer/data/time_zone.dart';
+import 'package:khatwa/features/prayer/data/voice_store.dart';
 import 'package:khatwa/logic/services/app_notification_bus.dart';
 import 'package:timezone/timezone.dart' as tz;
 
@@ -25,13 +26,25 @@ import 'package:timezone/timezone.dart' as tz;
 ///     the recording through `just_audio` (whose media service keeps it alive
 ///     with the screen off).
 class RepoAdhanScheduler implements AdhanScheduler {
-  RepoAdhanScheduler({FlutterLocalNotificationsPlugin? plugin})
-    : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
+  RepoAdhanScheduler({
+    FlutterLocalNotificationsPlugin? plugin,
+    AdhanVoiceStore? voices,
+  }) : _plugin = plugin ?? FlutterLocalNotificationsPlugin(),
+       _voices = voices ?? AdhanVoiceStore();
 
   final FlutterLocalNotificationsPlugin _plugin;
+  final AdhanVoiceStore _voices;
 
   static const String adhanChannelId = 'prayer_adhan';
+  static const String adhanFallbackChannelId = 'prayer_adhan_fallback';
   static const String alertChannelId = 'prayer_alerts';
+
+  /// The alarm uses the system alarm sound only until the chosen recording is
+  /// on the device; once stored, the app plays the real adhan.
+  static bool adhanUsesFallbackSound({
+    required bool fullScreen,
+    required bool voiceStored,
+  }) => fullScreen && !voiceStored;
 
   static bool _responseHandlerRegistered = false;
 
@@ -76,20 +89,38 @@ class RepoAdhanScheduler implements AdhanScheduler {
       final scheduleMode = exact
           ? AndroidScheduleMode.exactAllowWhileIdle
           : AndroidScheduleMode.inexactAllowWhileIdle;
+      final storedCache = <String, bool>{};
+      Future<bool> voiceStored(String? voiceId) async {
+        if (voiceId == null) return false;
+        final cached = storedCache[voiceId];
+        if (cached != null) return cached;
+        final file = await _voices.downloadedFile(voiceId);
+        final value = file != null;
+        storedCache[voiceId] = value;
+        return value;
+      }
+
       for (final occurrence in plan) {
+        final fallback = adhanUsesFallbackSound(
+          fullScreen: occurrence.fullScreen,
+          voiceStored: await voiceStored(occurrence.voiceId),
+        );
         await _plugin.zonedSchedule(
           id: occurrence.id,
           title: _title(occurrence),
           body: _body(occurrence),
           scheduledDate: _instantFor(settings, occurrence.at),
-          notificationDetails: _detailsFor(occurrence, settings),
+          notificationDetails: _detailsFor(
+            occurrence,
+            settings,
+            fallbackSound: fallback,
+          ),
           payload: _payload(occurrence),
           androidScheduleMode: scheduleMode,
         );
       }
-      final keep = <int>{for (final occurrence in plan) occurrence.id};
-      for (final id in allManagedAdhanIds(now)) {
-        if (!keep.contains(id)) await _plugin.cancel(id: id);
+      for (final id in staleAdhanIds(plan, now)) {
+        await _plugin.cancel(id: id);
       }
     } on Object {
       // Fail-soft: a scheduling failure never blocks the prayer screen; the
@@ -134,12 +165,20 @@ class RepoAdhanScheduler implements AdhanScheduler {
         fullScreen: true,
         voiceId: voiceId,
       );
+      final fallback = adhanUsesFallbackSound(
+        fullScreen: occurrence.fullScreen,
+        voiceStored: await _voices.downloadedFile(voiceId) != null,
+      );
       await _plugin.zonedSchedule(
         id: adhanSnoozeNotificationId,
         title: _title(occurrence),
         body: _body(occurrence),
         scheduledDate: at,
-        notificationDetails: _detailsFor(occurrence, effective),
+        notificationDetails: _detailsFor(
+          occurrence,
+          effective,
+          fallbackSound: fallback,
+        ),
         payload: _payload(occurrence),
         androidScheduleMode: await exactAlarmPermitted()
             ? AndroidScheduleMode.exactAllowWhileIdle
@@ -219,6 +258,20 @@ class RepoAdhanScheduler implements AdhanScheduler {
     );
     await _android?.createNotificationChannel(
       const AndroidNotificationChannel(
+        adhanFallbackChannelId,
+        'أذان الصلاة — صوت النظام',
+        description: 'يُستخدم صوت المنبه الافتراضي حتى يكتمل تنزيل صوت الأذان.',
+        importance: Importance.max,
+        playSound: true,
+        sound: UriAndroidNotificationSound(
+          'content://settings/system/alarm_alert',
+        ),
+        enableVibration: true,
+        audioAttributesUsage: AudioAttributesUsage.alarm,
+      ),
+    );
+    await _android?.createNotificationChannel(
+      const AndroidNotificationChannel(
         alertChannelId,
         'تنبيهات الصلاة',
         description: 'تنبيهات قبل الأذان، والإقامة، وتذكير الجمعة.',
@@ -229,15 +282,23 @@ class RepoAdhanScheduler implements AdhanScheduler {
 
   NotificationDetails _detailsFor(
     AdhanOccurrence occurrence,
-    PrayerSettings settings,
-  ) {
+    PrayerSettings settings, {
+    required bool fallbackSound,
+  }) {
     final full = occurrence.fullScreen;
+    final fallback = full && fallbackSound;
     return NotificationDetails(
       android: AndroidNotificationDetails(
-        full ? adhanChannelId : alertChannelId,
-        full ? 'أذان الصلاة' : 'تنبيهات الصلاة',
+        full
+            ? (fallback ? adhanFallbackChannelId : adhanChannelId)
+            : alertChannelId,
+        full
+            ? (fallback ? 'أذان الصلاة — صوت النظام' : 'أذان الصلاة')
+            : 'تنبيهات الصلاة',
         channelDescription: full
-            ? 'أذان كامل بشاشة كاملة عند وقت الصلاة.'
+            ? (fallback
+                  ? 'صوت المنبه الافتراضي حتى يكتمل تنزيل صوت الأذان.'
+                  : 'أذان كامل بشاشة كاملة عند وقت الصلاة.')
             : 'تنبيهات قبل الأذان، والإقامة، وتذكير الجمعة.',
         importance: full ? Importance.max : Importance.high,
         priority: full ? Priority.max : Priority.high,
@@ -245,8 +306,13 @@ class RepoAdhanScheduler implements AdhanScheduler {
             ? AndroidNotificationCategory.alarm
             : AndroidNotificationCategory.reminder,
         fullScreenIntent: full,
-        playSound: !full,
-        enableVibration: !full && settings.vibration,
+        playSound: fallback || !full,
+        sound: fallback
+            ? const UriAndroidNotificationSound(
+                'content://settings/system/alarm_alert',
+              )
+            : null,
+        enableVibration: fallback || (!full && settings.vibration),
         audioAttributesUsage: full
             ? AudioAttributesUsage.alarm
             : AudioAttributesUsage.notification,

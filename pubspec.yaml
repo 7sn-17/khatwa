@@ -127,10 +127,13 @@ flutter:
     - assets/images/udda/udda_mushaf.png
     - assets/images/udda/udda_prayer.png
     - assets/images/udda/udda_adhkar.png
-    # Prayer feature: the four hero backgrounds (handed over verbatim; licence
-    # record in docs/prayer-screen.md) and the two bundled adhan recordings
-    # (CC0 — docs/prayer-screen.md).
-    - assets/prayer/
+    # Prayer feature: the four licensed hero backgrounds (Pexels License;
+    # source and licence record in docs/prayer-screen.md and About). No adhan
+    # recording is bundled — voices download once to the device.
+    - assets/prayer/hero_dawn.jpg
+    - assets/prayer/hero_day.jpg
+    - assets/prayer/hero_sunset.jpg
+    - assets/prayer/hero_night.jpg
   # The one UI family of the approved design. Bundled (not fetched at runtime)
   # because the app is offline-first and must never wait on a font download.
   fonts:

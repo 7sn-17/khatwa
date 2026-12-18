@@ -8,28 +8,30 @@ still opens the existing Mushaf screen unchanged.
 
 **This feature is on `feature/prayer-screen-experimental` only.** Nothing is
 merged or released; the owner tests it on his device first. It adds native
-plugins, permissions and assets, so the eventual release is a **full APK**, never
-an OTA patch.
+plugins and permissions, so the eventual release is a **full APK**, never an OTA
+patch.
 
 ## Files
 
 | Area | Path |
 |---|---|
 | Feature entry, exports | `lib/features/prayer/prayer.dart` |
-| Controller (settings, wall clock, reschedule) | `application/prayer_controller.dart` |
-| Providers, ready/activate, notification bootstrap | `application/prayer_providers.dart` |
+| Controller (settings, wall clock, reschedule, timezone event) | `application/prayer_controller.dart` |
+| Providers, ready/activate, notification bootstrap, voice downloads | `application/prayer_providers.dart` |
 | Notification launch gate | `application/prayer_gate.dart`, `application/prayer_launch.dart` |
 | Engine + city database | `data/calc.dart`, `data/cities.dart` |
 | Shared models/interfaces | `data/services.dart` |
 | Persistence | `data/prayer_store.dart` |
 | GPS | `data/location_service.dart` |
 | Native compass | `data/compass_service.dart`, `data/prayer_device.dart` |
-| Notification plan + scheduler | `data/adhan_plan.dart`, `data/adhan_scheduler.dart` |
-| Adhan voices, player, downloads | `data/adhan_voices.dart`, `data/adhan_player.dart`, `data/voice_store.dart` |
+| Notification plan + scheduler + fallback channel | `data/adhan_plan.dart`, `data/adhan_scheduler.dart` |
+| Adhan voices, player, download state machine | `data/adhan_voices.dart`, `data/adhan_player.dart`, `data/voice_store.dart` |
 | IANA/DST + location wall clock | `data/time_zone.dart` |
-| Travel refresh (WorkManager) | `data/travel_service.dart` |
+| Travel + timezone background refresh (WorkManager) | `data/travel_service.dart` |
 | UI, theme, adhan screen | `presentation/` |
-| Android generator | `tool/patch_android_release.py` |
+| Android generator (permissions, receivers, channels, fallback alarm) | `tool/patch_android_release.py` |
+| Hosted voice files + licence record | `hosting/adhan/` (mirror branch `prayer-adhan-assets`) |
+| Bundled hero images | `assets/prayer/hero_{dawn,day,sunset,night}.jpg` |
 
 The package's files were copied with repo conventions only: `package:material_ui`
 imports, absolute `package:khatwa/...` imports, the app's bundled font and theme
@@ -40,7 +42,8 @@ anywhere — see `AGENTS.md`). Behaviour and layout are otherwise unchanged.
 ## Routing and the location question
 
 - `PrayerEntryScreen` loads the controller, saves the defaults the first time
-  (this is when alarms are first armed), then opens `PrayerScreen`.
+  (this is when alarms are first armed), then opens `PrayerScreen`. It also
+  starts the background adhan-voice download queue (never blocking the screen).
 - On entering, a one-time Arabic rationale explains that coordinates are used
   **on the device only**. «استخدام موقعي» requests the OS permission; a refusal
   (or location being unavailable) goes **straight to the city picker**, never to
@@ -58,8 +61,9 @@ anywhere — see `AGENTS.md`). Behaviour and layout are otherwise unchanged.
 |---|---|
 | GPS | `geolocator`: permission only from the prayer section; exact coordinates; display label resolved **offline** from the bundled city list (`nearestCity`), so coordinates never leave the phone. Denied/disabled/timeout → `null` → city picker. |
 | Compass | Native Android EventChannel: rotation-vector sensor, `GeomagneticField` declination (WMM) for true north, accuracy mapped for the calibration hint. Smoothing in Dart. No sensor → `null`; the UI shows the fixed bearing honestly. |
-| Exact alarms | `flutter_local_notifications`, ten days planned ahead, rolled forward on every open. Exact when granted, inexact with a clear status otherwise. Dated one-shots with stable ids; stale ids cancelled exactly. Boot/app-update restore is the plugin's receivers. Per-prayer mode and bell respected; pre-adhan, iqama, Friday and special Fajr alarms real. |
-| Adhan audio | `just_audio` (same media service as the recitation): full-screen intent opens `PrayerAdhanScreen`, which pauses any recitation, plays the chosen voice, holds a partial wake lock, vibrates when enabled, and offers stop / snooze 5 minutes. A voice that is not downloaded falls back to the bundled Makkah recording, so the alarm is never silent. |
+| Exact alarms | `flutter_local_notifications`, ten days planned ahead, rolled forward on every open. Exact when granted, inexact with a clear status otherwise. Dated one-shots with stable ids; stale ids cancelled exactly (`staleAdhanIds`). Boot/app-update restore is the plugin's receivers. Per-prayer mode and bell respected; pre-adhan, iqama, Friday and special Fajr alarms real. |
+| Timezone / clock change | Native `PrayerTimezoneReceiver` for `TIMEZONE_CHANGED`, `TIME_CHANGED` and `DATE_CHANGED`: while the app is alive it signals Dart immediately (`khatwa/prayer_timezone`), and it always enqueues a one-off WorkManager task (`khatwa.prayer.timezone`) that reloads settings and reschedules in the background — never waiting for the hourly travel worker or app open. Re-posts the same stable ids and cancels only stale ones, so no duplicate alarm remains. |
+| Adhan audio | `just_audio` (same media service as the recitation): full-screen intent opens `PrayerAdhanScreen`, which pauses any recitation, plays the chosen voice, holds a partial wake lock, vibrates when enabled, and offers stop / snooze 5 minutes. **No audio is bundled.** All five voices download once to the device on the first prayer-screen open (default voice first, sequential, in the background), resumable with HTTP `Range`, from jsDelivr → Statically → GitHub raw. Stored files are never downloaded again; choosing an undownloaded voice starts its download with progress in its own row. Until a voice is stored, the notification uses the dedicated «صوت النظام» channel (Android's default alarm sound) and the full-screen screen plays Android's default alarm ringtone — the alarm is never silent. |
 | Silent during prayer | Native `AudioManager`: saves the previous ringer mode, switches to silent/vibrate, and a native AlarmManager receiver restores it after the chosen duration — only if the member has not changed the mode meanwhile (an interruption is never overwritten). |
 | Persistence | `RepoPrayerStore` over the app's existing `SharedPreferences`; settings, صلاتي tracking (bounded to 400 days) and the GPS-prompt flag. No Supabase table or query. |
 | Travel refresh | `workmanager` periodic task (hourly at most) behind the explicit opt-in **and** «all the time» location. It compares the latest fix with the stored position and, past 20 km, updates the coordinates, recalculates and reschedules — without opening the app. With the opt-in off, times refresh on app open. |
@@ -80,41 +84,62 @@ anywhere — see `AGENTS.md`). Behaviour and layout are otherwise unchanged.
 receiver re-arm scheduled alarms after a reboot or app update. A **force-stop**
 clears Android alarms; that is an OS limit — the app re-arms on its next open.
 
-## Adhan recordings (verified 2026-12-18)
+## Hero images (bundled, licence-clear)
+
+All four were replaced on the owner's instruction (2026-12-18) with Pexels
+photos under the **Pexels License** (free to use, modify and bundle in apps; no
+attribution required). Each was downloaded from Pexels' CDN at 1400×875,
+`auto=compress`, quality 75 — optimised for the 300dp-tall hero without visible
+quality loss. Total **494,292 B ≈ 0.47 MiB** (previously 429,831 B).
+
+| File | Photo / photographer | Source page | Licence | Size |
+|---|---|---|---|---|
+| `hero_dawn.jpg` | «Sultan Ahmed Mosque at Dawn in Istanbul» — Konevi | `pexels.com/photo/sultan-ahmed-mosque-at-dawn-in-istanbul-38065252/` | Pexels License | 117,447 B |
+| `hero_day.jpg` | «Photo Of Mosque During Daytime» — Pavlo Luchkovski | `pexels.com/photo/photo-of-mosque-during-daytime-337904/` | Pexels License | 136,056 B |
+| `hero_sunset.jpg` | «Blue Mosque at Sunset, Istanbul, Turkey» — Soner Arkan | `pexels.com/photo/blue-mosque-at-sunset-istanbul-turkey-13337127/` | Pexels License | 131,716 B |
+| `hero_night.jpg` | «The Moon Behind a Mosque» — Yasir Gürbüz | `pexels.com/photo/the-moon-behind-a-mosque-13592039/` | Pexels License | 109,073 B |
+
+The previous images (one with a visible partial © mark, the others without
+usable provenance) are no longer in the app. The source and licence are also
+shown in About → «المصادر والتراخيص» → «صور الواجهة».
+
+## Adhan recordings (verified 2026-12-18; all downloaded once)
 
 | Voice | Source / item | Licence | Delivery |
 |---|---|---|---|
-| أذان مكة المكرمة | `archive.org/details/MakkahAzan-ramadan` | CC0 1.0 | bundled (Ogg, 1.17 MB) |
-| أذان الفجر — الصلاة خير من النوم | `archive.org/details/28MayFajrAdhanMakkah` | CC0 1.0 | bundled (Ogg, 3.24 MB) |
-| أذان مصري — عبدالناصر حرك | `archive.org/details/adhan-from-egypt-abdulnasser-harak` | Public Domain Mark 1.0 | download once (MP3, 4.32 MB) |
-| أذان مسجد كلانتان — كوالالمبور | `archive.org/details/AzanZhurMasjidKlcc` | CC0 1.0 | download once (MP3, 1.87 MB) |
-| أذان عبدالمجيد السريحي | `archive.org/details/abdulmajid-al-suraihi-hayya-ala-salah-adhan-clip` | Public Domain Mark 1.0 | download once (MP3, 1.62 MB) |
+| أذان مكة المكرمة | `archive.org/details/MakkahAzan-ramadan` | CC0 1.0 | download once (`makkah.ogg`, 1.17 MB) |
+| أذان الفجر — الصلاة خير من النوم | `archive.org/details/28MayFajrAdhanMakkah` | CC0 1.0 | download once (`fajr.ogg`, 3.24 MB) |
+| أذان مصري — عبدالناصر حرك | `archive.org/details/adhan-from-egypt-abdulnasser-harak` | Public Domain Mark 1.0 | download once (`egypt.mp3`, 4.32 MB) |
+| أذان مسجد كلانتان — كوالالمبور | `archive.org/details/AzanZhurMasjidKlcc` | CC0 1.0 | download once (`klcc.mp3`, 1.87 MB) |
+| أذان عبدالمجيد السريحي | `archive.org/details/abdulmajid-al-suraihi-hayya-ala-salah-adhan-clip` | Public Domain Mark 1.0 | download once (`suraihi.mp3`, 1.62 MB) |
 
-No attribution is legally required for CC0/Public Domain Mark; the credit is
-recorded anyway in About → «المصادر والتراخيص». Downloads are written `.part`
-first and resumed with an HTTP `Range`; a transfer is complete only when every
-byte the response promised arrived. They never block the core feature.
+**Nothing is bundled in the APK** (`assets/prayer/` contains only the four hero
+images; the two old Ogg files were removed). The recordings live under
+`hosting/adhan/` and are served from the `prayer-adhan-assets` branch through
+three free mirrors in order: jsDelivr, Statically, GitHub raw (`adhan_voices.dart`
+→ `adhanMirrorUrls`). The branch holds a copy of `hosting/adhan/` so the
+experimental test APK can download before anything is merged; after a merge the
+ref can move to `main`. See `hosting/adhan/README.md`.
 
-## Hero images — licence STOP-GATE
+The download state machine is `AdhanVoiceDownloads` (`voice_store.dart`):
+`notStarted → downloading → stored` (or `failed`, retried on the next open).
+The first prayer-screen open queues the whole library in the background, current
+voices first; stored files are never re-downloaded. A transfer writes
+`<file>.part`, keeps it on interruption, resumes with an HTTP `Range`, and
+rotates through the mirror tiers; a 200 to a ranged request restarts that file,
+and a 416 deletes the unusable part. Progress is shown only in the voice's own
+settings row. Until a voice is stored, the alarm notification uses the
+`prayer_adhan_fallback` channel (default system alarm sound) and the full-screen
+screen loops Android's default alarm ringtone; once a chosen voice is stored the
+scheduler is rescheduled to the silent adhan channel and the voice plays.
+CC0/Public Domain Mark require no attribution; the credit is shown in About →
+«المصادر والتراخيص».
 
-The four files are the owner's, placed verbatim:
+## «عُدّة» icons — owner decision
 
-| File | Metadata / finding |
-|---|---|
-| `hero_dawn.jpg` | 1080×1350, **visible partial © mark at the right edge**, no usable metadata. Source/licence **unverified**. |
-| `hero_day.jpg` | 1080×720, XMP creator **Sarath Raj** (`pexels.com/@sarathraj`); multiple published uses credit “Sarath Raj / Pexels”. Pexels' Free License permits app use, but the exact photo page was not reachable (Pexels blocks the checkout) so this is **probable, not proven**. |
-| `hero_sunset.jpg` | 1125×750, no metadata. **Unverified.** |
-| `hero_night.jpg` | 1125×750, no metadata. **Unverified.** |
-
-**Do not ship these unverified.** As instructed, none was replaced or redrawn.
-Before any release the owner must either prove the licence for each file or
-approve licence-clear replacements. Candidates that are explicitly free (Pexels
-Licence) and visually close, for the owner's approval — **not** used yet:
-
-- sunset: `pexels.com/photo/mosque-with-minarets-at-dusk-14930017` (Oktay Köseoğlu)
-- dawn/dusk reflection: `pexels.com/photo/sheikh-zayed-grand-mosque-in-the-evening-27644722` (Horacio Lander)
-- day domes: `pexels.com/photo/sheikh-zayed-grand-mosque-in-abu-dhabi-15594914` (Muhammad Asad Ullah Khalid)
-- night: `pexels.com/photo/mosque-reflection-in-water-on-sunset-19085900` (Gizem Çelebi)
+The three 3D gateway icons stay **unchanged** (owner decision, 2026-12-18: keep
+as they are, do not replace). The licence record remains in
+`docs/udda-gateway.md`.
 
 ## Hijri
 
@@ -130,54 +155,41 @@ prayer screen and the «عُدّة» pill so they agree.
   6:48), Hanafi Asr, Ramadan Isha, high latitude, country mapping, qibla, city
   search, tracking/streak, and the light/dark/1.3× widget tests.
 - Added: the ten-day notification plan (no past instants, at least seven days,
-  silent/bell-off suppression, reminders/Friday/Fajr, stable unique ids),
-  store round-trip and tracking bound, London DST (summer/winter), GPS-vs-city
-  offset resolution, and controller permission/reschedule behaviour.
+  silent/bell-off suppression, reminders/Friday/Fajr, stable unique ids, stale
+  ids after rollover), store round-trip and tracking bound, London DST
+  (summer/winter), GPS-vs-city offset resolution, and controller
+  permission/reschedule behaviour.
+- Voice downloads: `notStarted → downloading → stored` with progress states,
+  stored voices never requested again (including a fresh manager on next open),
+  resume after a dropped connection with HTTP `Range` from the `.part`, and
+  fallback-sound selection before/after download.
+- Timezone: the background refresh reschedules stored settings once (and does
+  nothing with no saved settings), the in-app timezone event reschedules
+  immediately, a zone change re-posts the same stable ids without duplicates,
+  and a day rollover cancels yesterday's stale ids.
 - No real notifications are posted by tests.
 
 ## Experimental build and size
 
 - Branch `feature/prayer-screen-experimental`, draft PR #59 against `main`.
-- A test APK was built from the throwaway branch `test/prayer-preview-apk`
-  (the feature branch itself keeps `version: 1.1.0+15`; the preview branch
-  carries only a temporary `+9001` build number so Android accepts it as a
-  newer install and `flutter_patcher` does not collide with the archived
-  `+15` baseline): run **50306703962**, workflow `ci.yml`,
-  `test_build=true`. It built and signed **both** APKs and published nothing.
-  Download the run's artifact `khatwa-v1.1.0` (50.5 MB zipped), then install
-  `release-assets/Khatwa.apk` on a 64-bit phone or
-  `release-assets/Khatwa-armeabi-v7a.apk` on a 32-bit one with
-  `adb install -r`, or copy the APK to the phone and tap it. Because the
-  preview uses build number 9001, it installs over the released 1.1.0 without
-  uninstalling and keeps the app's local data.
-- Actual preview APK sizes: **arm64 `Khatwa.apk` 40,301,762 B (≈38.4 MiB)** and
-  **arm32 `Khatwa-armeabi-v7a.apk` 38,298,744 B (≈36.5 MiB)**. The previous
-  released 1.1.0 arm64 APK is 34,610,717 B, so this feature adds **≈5.4 MiB
-  (+16%)** to the 64-bit APK. Of that, the bundled assets are hero images
-  **429,831 B ≈ 0.41 MiB** and adhan **4,407,697 B ≈ 4.20 MiB** (Ogg Vorbis);
-  the rest is the geolocator/workmanager native code. Downloadable voices are
-  not in the APK.
-- The preview build's OTA host check passed (`PATCH_NO_CHANGES` on its own
-  build); nothing was published, patched or mirrored.
-
-## Decisions still needed
-
-1. **Hero-image licences** (stop-gate above): prove them or approve replacements.
-2. The «عُدّة» Vecteezy icons are still Pro-licensed (see
-   `docs/udda-gateway.md`); they must be resolved before the same release.
-3. Whether to bundle the Fajr voice (3.24 MB) or make it downloadable; current
-   APK includes it so the special Fajr alarm works offline out of the box.
+- Public version unchanged: `1.1.0+15`. The test APK must be built from a
+  throwaway branch with a temporary build number (not from the feature branch
+  directly, because `flutter_patcher` refuses a second baseline for `+15`);
+  see the report for the exact run. The feature branch itself is never bumped.
+- Bundled additions now: four hero images **494,292 B ≈ 0.47 MiB**; adhan audio
+  adds **0 B** to the APK (downloaded once to the device). Native plugin code
+  (geolocator/workmanager) is the remainder of any size difference against
+  released 1.1.0.
 
 ## Remaining work, in priority order
 
-1. Resolve the hero-image licences and the «عُدّة» icon licences.
-2. Owner device test: location flow, adhan closed/screen-off, reboot, compass,
+1. Owner device test: hero images offline, voice downloads/resume/fallback,
+   timezone change, location flow, adhan closed/screen-off, reboot, compass,
    travel, dark/large font, city search.
-3. Add a dedicated native timezone-change receiver that enqueues the background
-   refresh immediately (today the hourly travel task and app resume cover it;
-   without the travel opt-in a timezone change is applied on the next open).
-4. Verify full-screen intent behaviour on the owner's Android version (some OEMs
+2. Verify full-screen intent behaviour on the owner's Android version (some OEMs
    revoke it); if it is withheld, the notification still opens the adhan screen
    when tapped but audio starts only then.
-5. Consider a small Umm al-Qura swap (kept tabular as fallback) if the owner
+3. Consider a small Umm al-Qura swap (kept tabular as fallback) if the owner
    wants the civil calendar exactly.
+4. Wrong-device-clock behaviour remains an honest OS limit (prayer times follow
+   the phone clock).

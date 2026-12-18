@@ -19,14 +19,16 @@ extension PrayerNotifyModeAr on PrayerNotifyMode {
   };
 }
 
-/// One adhan recording: either bundled in the APK or downloaded once.
+/// One adhan recording: downloaded once to the device, never bundled in the
+/// APK. The recording lives on the app's free mirrors (jsDelivr, Statically,
+/// GitHub raw), tried in that order.
 class AdhanVoice {
   const AdhanVoice({
     required this.id,
     required this.arabicName,
+    required this.fileName,
+    required this.mirrors,
     this.isFajrSpecial = false,
-    this.bundledAsset,
-    this.downloadUrl,
     this.bytes,
     this.credit,
     this.license,
@@ -36,21 +38,20 @@ class AdhanVoice {
   final String arabicName;
   final bool isFajrSpecial;
 
-  /// Bundled asset path, when the recording ships inside the APK.
-  final String? bundledAsset;
+  /// File name under the repository's hosting directory, e.g. `makkah.ogg`.
+  final String fileName;
 
-  /// Download URL, when the recording is downloaded once on request.
-  final String? downloadUrl;
+  /// Mirror URLs for [fileName], in preference order.
+  final List<String> mirrors;
 
-  /// Approximate download size in bytes (from the source catalogue).
+  /// Expected download size in bytes (from the source catalogue).
   final int? bytes;
 
   /// Creator/credit and licence wording, shown in About.
   final String? credit;
   final String? license;
 
-  bool get isBundled => bundledAsset != null;
-  bool get isDownloadable => downloadUrl != null;
+  bool get isDownloadable => mirrors.isNotEmpty;
 }
 
 /// All user settings for the prayer feature. Plain data; persistence is
@@ -198,8 +199,9 @@ abstract class AdhanScheduler {
   Future<void> requestBatteryExemption();
 }
 
-/// Adhan audio playback: bundled or downloaded voices through `just_audio`
-/// (whose background service keeps playing with the screen off).
+/// Adhan audio playback: downloaded-once voices through `just_audio` (whose
+/// background service keeps playing with the screen off), with Android's own
+/// alarm sound as the fallback until a voice is stored.
 abstract class AdhanPlayer {
   Future<void> playPreview(String voiceId, double volume);
   Future<void> playAdhan({

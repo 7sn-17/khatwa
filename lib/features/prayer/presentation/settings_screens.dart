@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khatwa/features/prayer/application/prayer_controller.dart';
+import 'package:khatwa/features/prayer/application/prayer_providers.dart';
 import 'package:khatwa/features/prayer/data/adhan_voices.dart';
 import 'package:khatwa/features/prayer/data/calc.dart';
 import 'package:khatwa/features/prayer/data/cities.dart';
@@ -654,102 +656,80 @@ class _PrayerModesScreen extends StatelessWidget {
   }
 }
 
-class _VoiceScreen extends StatefulWidget {
+class _VoiceScreen extends ConsumerStatefulWidget {
   const _VoiceScreen({required this.controller});
   final PrayerController controller;
 
   @override
-  State<_VoiceScreen> createState() => _VoiceScreenState();
+  ConsumerState<_VoiceScreen> createState() => _VoiceScreenState();
 }
 
-class _VoiceScreenState extends State<_VoiceScreen> {
-  final AdhanVoiceStore _store = AdhanVoiceStore();
-  final Map<String, double?> _progress = <String, double?>{};
-  final Set<String> _downloaded = <String>{};
-
+class _VoiceScreenState extends ConsumerState<_VoiceScreen> {
   @override
   void initState() {
     super.initState();
-    unawaited(_loadDownloaded());
+    unawaited(ref.read(adhanVoiceDownloadsProvider).load());
   }
 
-  Future<void> _loadDownloaded() async {
-    for (final voice in adhanVoices) {
-      if (!voice.isDownloadable) continue;
-      final file = await _store.downloadedFile(voice.id);
-      if (file != null && mounted) {
-        setState(() => _downloaded.add(voice.id));
-      }
+  String _subtitle(AdhanVoice voice, VoiceDownloadStatus status) {
+    switch (status.phase) {
+      case VoiceDownloadPhase.stored:
+        return 'محمّل على الجهاز — يعمل بلا إنترنت';
+      case VoiceDownloadPhase.downloading:
+        final f = status.fraction;
+        final pct = f == null ? '' : ' · ${(f * 100).round()}%';
+        return 'جارٍ التنزيل…$pct';
+      case VoiceDownloadPhase.failed:
+        return 'تعذّر التنزيل — أعد المحاولة';
+      case VoiceDownloadPhase.notStarted:
+        final bytes = voice.bytes;
+        if (bytes == null) return 'تنزيل مرة واحدة';
+        final megabytes = (bytes / (1024 * 1024)).toStringAsFixed(1);
+        return 'تنزيل مرة واحدة · $megabytes م.ب';
     }
   }
 
-  String _subtitle(AdhanVoice voice) {
-    if (!voice.isDownloadable) return 'مضمّن — يعمل بلا إنترنت';
-    if (_downloaded.contains(voice.id)) return 'محمّل على الجهاز';
-    final bytes = voice.bytes;
-    if (bytes == null) return 'تنزيل مرة واحدة';
-    final megabytes = (bytes / (1024 * 1024)).toStringAsFixed(1);
-    return 'تنزيل مرة واحدة · $megabytes م.ب';
-  }
-
-  Future<void> _download(AdhanVoice voice) async {
-    if (_progress.containsKey(voice.id)) return;
-    setState(() => _progress[voice.id] = 0);
-    try {
-      await _store.download(
-        voice.id,
-        onProgress: (received, total) {
-          if (!mounted) return;
-          final value = total == null || total <= 0
-              ? null
-              : (received / total).clamp(0.0, 1.0);
-          setState(() => _progress[voice.id] = value);
-        },
-      );
-      if (!mounted) return;
-      setState(() {
-        _progress.remove(voice.id);
-        _downloaded.add(voice.id);
-      });
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('تم تنزيل «${voice.arabicName}»')));
-    } on Object {
-      if (!mounted) return;
-      setState(() => _progress.remove(voice.id));
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('تعذّر تنزيل الصوت — تحقق من الاتصال وأعد المحاولة'),
-        ),
-      );
+  Future<void> _preview(AdhanVoice voice) async {
+    final downloads = ref.read(adhanVoiceDownloadsProvider);
+    if (!downloads.isStored(voice.id)) {
+      final ok = await downloads.download(voice.id);
+      if (!ok || !mounted) return;
     }
+    await widget.controller.player.playPreview(
+      voice.id,
+      widget.controller.settings.adhanVolume,
+    );
   }
 
-  Widget _downloadControl(AdhanVoice voice) {
-    if (!voice.isDownloadable || _downloaded.contains(voice.id)) {
+  Widget _downloadControl(AdhanVoice voice, VoiceDownloadStatus status) {
+    if (status.phase == VoiceDownloadPhase.stored) {
       return const SizedBox.shrink();
     }
-    if (_progress.containsKey(voice.id)) {
+    if (status.phase == VoiceDownloadPhase.downloading) {
       return SizedBox(
         width: 26,
         height: 26,
         child: CircularProgressIndicator(
-          value: _progress[voice.id],
+          value: status.fraction,
           strokeWidth: 2.6,
         ),
       );
     }
     return TextButton(
-      onPressed: () => _download(voice),
-      child: const Text('تنزيل'),
+      onPressed: () =>
+          unawaited(ref.read(adhanVoiceDownloadsProvider).download(voice.id)),
+      child: Text(
+        status.phase == VoiceDownloadPhase.failed ? 'إعادة' : 'تنزيل',
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final c = widget.controller;
+    final downloads = ref.watch(adhanVoiceDownloadsProvider);
     return AnimatedBuilder(
-      animation: c,
+      animation: Listenable.merge(<Listenable>[c, downloads]),
       builder: (context, _) {
         final s = c.settings;
         return _scaffold(
@@ -761,8 +741,8 @@ class _VoiceScreenState extends State<_VoiceScreen> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
                 child: Text(
-                  'الأصوات المضمّنة تعمل بلا إنترنت. الأصوات الأخرى '
-                  'تُنزَّل مرة واحدة وتُحفظ على جهازك.',
+                  'تُنزَّل الأصوات مرة واحدة تلقائياً وتُحفظ على جهازك. '
+                  'حتى يكتمل التنزيل يعمل المنبه بصوت النظام الافتراضي.',
                   style: TextStyle(
                     fontSize: 13,
                     color: Theme.of(context).colorScheme.onSurface
@@ -771,41 +751,50 @@ class _VoiceScreenState extends State<_VoiceScreen> {
                 ),
               ),
               for (final v in adhanVoices)
-                Card(
-                  elevation: 0,
-                  margin: const EdgeInsets.only(bottom: 8),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(18),
-                  ),
-                  child: ListTile(
-                    leading: IconButton(
-                      icon: const Icon(LucideIcons.play),
-                      onPressed: () =>
-                          c.player.playPreview(v.id, s.adhanVolume),
-                    ),
-                    title: Text(v.arabicName),
-                    subtitle: Text(_subtitle(v)),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        _downloadControl(v),
-                        if (v.isFajrSpecial
-                            ? s.fajrVoiceId == v.id
-                            : s.adhanVoiceId == v.id)
-                          const Icon(
-                            LucideIcons.check,
-                            color: PrayerColors.emerald,
-                          ),
-                      ],
-                    ),
-                    onTap: () => c.update((s) {
-                      if (v.isFajrSpecial) {
-                        s.fajrVoiceId = v.id;
-                      } else {
-                        s.adhanVoiceId = v.id;
-                      }
-                    }),
-                  ),
+                Builder(
+                  builder: (context) {
+                    final status = downloads.statusOf(v.id);
+                    return Card(
+                      elevation: 0,
+                      margin: const EdgeInsets.only(bottom: 8),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                      child: ListTile(
+                        leading: IconButton(
+                          icon: const Icon(LucideIcons.play),
+                          onPressed: () => unawaited(_preview(v)),
+                        ),
+                        title: Text(v.arabicName),
+                        subtitle: Text(_subtitle(v, status)),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _downloadControl(v, status),
+                            if (v.isFajrSpecial
+                                ? s.fajrVoiceId == v.id
+                                : s.adhanVoiceId == v.id)
+                              const Icon(
+                                LucideIcons.check,
+                                color: PrayerColors.emerald,
+                              ),
+                          ],
+                        ),
+                        onTap: () {
+                          unawaited(downloads.download(v.id));
+                          unawaited(
+                            c.update((s) {
+                              if (v.isFajrSpecial) {
+                                s.fajrVoiceId = v.id;
+                              } else {
+                                s.adhanVoiceId = v.id;
+                              }
+                            }),
+                          );
+                        },
+                      ),
+                    );
+                  },
                 ),
               Card(
                 elevation: 0,

@@ -24,6 +24,7 @@ class PrayerEntryScreen extends ConsumerStatefulWidget {
 
 class _PrayerEntryScreenState extends ConsumerState<PrayerEntryScreen> {
   bool _prompted = false;
+  bool _autoDownloadStarted = false;
 
   @override
   Widget build(BuildContext context) {
@@ -49,6 +50,19 @@ class _PrayerEntryScreenState extends ConsumerState<PrayerEntryScreen> {
           _prompted = true;
           WidgetsBinding.instance.addPostFrameCallback((_) {
             unawaited(_maybePromptGps(controller));
+          });
+        }
+        if (!_autoDownloadStarted) {
+          _autoDownloadStarted = true;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            final s = controller.settings;
+            unawaited(
+              ref
+                  .read(adhanVoiceDownloadsProvider)
+                  .autoDownload(
+                    priority: <String>[s.adhanVoiceId, s.fajrVoiceId],
+                  ),
+            );
           });
         }
         return PrayerTheme(child: PrayerScreen(controller: controller));

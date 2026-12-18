@@ -727,12 +727,17 @@ design sign-off.
   `flutter_local_notifications` (one shared response bus with the wird
   reminders — never re-initialise the plugin elsewhere), adhan playback through
   `just_audio`, SharedPreferences persistence, IANA/DST resolution, WorkManager
-  travel refresh, and a full-screen adhan screen. The location permission is
-  asked only when the section opens, with an Arabic rationale; a refusal opens
-  the city picker, never silently wrong times. No Supabase table or query. The
-  hero-image licences are a release stop-gate and the adhan recordings' sources
-  are recorded in `docs/prayer-screen.md` (CC0/Public Domain Mark; credit in
-  About). It needs a full APK, never an OTA patch.
+  travel refresh, a native timezone/clock receiver (immediate reschedule,
+  background WorkManager one-off), and a full-screen adhan screen. The location
+  permission is asked only when the section opens, with an Arabic rationale; a
+  refusal opens the city picker, never silently wrong times. No Supabase table
+  or query. The four hero images are licence-clear Pexels photos bundled in
+  the APK (source/licence in `docs/prayer-screen.md` and About → «المصادر
+  والتراخيص»). **No adhan recording is bundled:** all voices download once
+  from the app's free mirrors (jsDelivr → Statically → GitHub raw) on the first
+  prayer-screen open and are stored on the device; until one is stored the
+  alarm uses Android's default alarm sound, never silence. It needs a full APK,
+  never an OTA patch.
 - **The bottom bar's second destination is «عُدّة», a gateway — not the mushaf
   itself.** `lib/features/udda/presentation/udda_screen.dart` shows the approved
   arches design (`docs/udda-gateway.md`): title «عُدّة», a Hijri pill, and

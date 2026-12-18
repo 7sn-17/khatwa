@@ -122,6 +122,7 @@ def patch_gradle() -> None:
         text = text[:insert_at] + lint + text[insert_at:]
 
     text = patch_desugaring(gradle, text)
+    text = patch_workmanager_dependency(gradle, text)
 
     gradle.write_text(text, encoding="utf-8")
     print(
@@ -135,6 +136,40 @@ def patch_gradle() -> None:
 # Gradle changes a hard requirement, so a release without them builds but its
 # scheduled reminders fail at runtime.
 DESUGAR_JDK_LIBS_VERSION = "2.1.5"
+
+# The timezone receiver talks to WorkManager directly from Kotlin; the plugin
+# pulls this same version in as an implementation dependency, which is not on
+# the app module's compile classpath by itself. Pinned to workmanager_android
+# 0.10.9's version (pubspec.lock).
+WORKMANAGER_WORK_VERSION = "2.11.2"
+
+
+def patch_workmanager_dependency(gradle: pathlib.Path, text: str) -> str:
+    """Expose androidx.work to the app module for PrayerTimezoneReceiver."""
+    if "androidx.work:work-runtime" in text:
+        return text
+    if gradle.suffix == ".kts":
+        line = (
+            'implementation("androidx.work:work-runtime:'
+            + WORKMANAGER_WORK_VERSION
+            + '")'
+        )
+    else:
+        line = (
+            "implementation 'androidx.work:work-runtime:"
+            + WORKMANAGER_WORK_VERSION
+            + "'"
+        )
+    if re.search(r"(?m)^dependencies\s*\{", text):
+        return _insert_before_block_close(
+            text, r"(?m)^dependencies\s*\{", f"    {line}\n"
+        )
+    return (
+        text.rstrip("\n")
+        + "\n\ndependencies {\n"
+        + f"    {line}\n"
+        + "}\n"
+    )
 
 
 def patch_desugaring(gradle: pathlib.Path, text: str) -> str:
@@ -294,6 +329,20 @@ MANIFEST_RECEIVERS = (
         "PrayerRingerRestoreReceiver",
         '    <receiver android:exported="false" '
         'android:name=".PrayerRingerRestoreReceiver" />\n',
+    ),
+    (
+        "PrayerTimezoneReceiver",
+        '    <receiver android:exported="false" '
+        'android:name=".PrayerTimezoneReceiver">\n'
+        "        <intent-filter>\n"
+        '            <action android:name='
+        '"android.intent.action.TIMEZONE_CHANGED" />\n'
+        '            <action android:name='
+        '"android.intent.action.TIME_CHANGED" />\n'
+        '            <action android:name='
+        '"android.intent.action.DATE_CHANGED" />\n'
+        "        </intent-filter>\n"
+        "    </receiver>\n",
     ),
     (
         "ScheduledNotificationBootReceiver",
@@ -493,7 +542,10 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.media.AudioAttributes
 import android.media.AudioManager
+import android.media.MediaPlayer
+import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -510,6 +562,7 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : AudioServiceActivity() {
     private var prayerWakeLock: PowerManager.WakeLock? = null
     private var prayerVibrator: Vibrator? = null
+    private var prayerFallbackPlayer: MediaPlayer? = null
 
     private var compassEventSink: EventChannel.EventSink? = null
     private var compassSensorManager: SensorManager? = null
@@ -715,6 +768,13 @@ class MainActivity : AudioServiceActivity() {
                     restoreRingerNow()
                     result.success(true)
                 }
+                "playFallbackAlarm" -> {
+                    result.success(startFallbackRingtone())
+                }
+                "stopFallbackAlarm" -> {
+                    stopFallbackRingtone()
+                    result.success(true)
+                }
                 else -> result.notImplemented()
             }
         }
@@ -737,6 +797,64 @@ class MainActivity : AudioServiceActivity() {
                 compassEventSink = null
             }
         })
+
+        // Timezone/clock changes: the receiver also enqueues the background
+        // refresh; this stream is the immediate path while the app is alive.
+        val timezoneChannel = EventChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "khatwa/prayer_timezone",
+        )
+        timezoneChannel.setStreamHandler(object : EventChannel.StreamHandler {
+            override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+                PrayerTimezoneBridge.sink = events
+            }
+
+            override fun onCancel(arguments: Any?) {
+                if (PrayerTimezoneBridge.sink != null) PrayerTimezoneBridge.sink = null
+            }
+        })
+    }
+
+    override fun onDestroy() {
+        stopFallbackRingtone()
+        super.onDestroy()
+    }
+
+    private fun startFallbackRingtone(): Boolean {
+        stopFallbackRingtone()
+        return try {
+            val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+                ?: return false
+            val player = MediaPlayer()
+            player.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ALARM)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build(),
+            )
+            player.setDataSource(this, uri)
+            player.isLooping = true
+            player.prepare()
+            player.start()
+            prayerFallbackPlayer = player
+            true
+        } catch (_: Exception) {
+            stopFallbackRingtone()
+            false
+        }
+    }
+
+    private fun stopFallbackRingtone() {
+        val player = prayerFallbackPlayer
+        prayerFallbackPlayer = null
+        if (player == null) return
+        try {
+            player.stop()
+        } catch (_: Exception) {}
+        try {
+            player.release()
+        } catch (_: Exception) {}
     }
 
     private fun restoreRingerNow() {
@@ -1072,6 +1190,7 @@ def patch_main_activity() -> None:
         and DOWNLOAD_CHANNEL in original
         and AUDIO_ACTIVITY_BASE in original
         and "khatwa/prayer_device" in original
+        and "khatwa/prayer_timezone" in original
     ):
         print("MainActivity already carries the display-fix flag")
         return
@@ -1102,6 +1221,59 @@ def patch_download_service() -> None:
 
 
 
+PRAYER_TIMEZONE_RECEIVER_TEMPLATE = '''%PACKAGE%
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import androidx.work.Data
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequest
+import androidx.work.WorkManager
+import dev.fluttercommunity.workmanager.BackgroundWorker
+import dev.fluttercommunity.workmanager.UNIQUE_NAME_KEY
+import io.flutter.plugin.common.EventChannel
+
+/// The immediate in-app signal from the timezone receiver to the running Dart
+/// engine; null when the app is not alive (the WorkManager task covers that).
+object PrayerTimezoneBridge {
+    @Volatile
+    var sink: EventChannel.EventSink? = null
+
+    fun publish() {
+        try {
+            sink?.success(true)
+        } catch (_: Exception) {}
+    }
+}
+
+/// Android tells us when the timezone or clock changes (manually, by travel,
+/// or at midnight). We notify the running app immediately and enqueue a
+/// one-off background task that recalculates the times and reschedules every
+/// alarm without waiting for the hourly travel worker or the next app open.
+class PrayerTimezoneReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent?) {
+        try {
+            PrayerTimezoneBridge.publish()
+            val data = Data.Builder()
+                .putString(BackgroundWorker.DART_TASK_KEY, "khatwa.prayer.timezone")
+                .putString(UNIQUE_NAME_KEY, "khatwa-prayer-timezone")
+                .build()
+            val request = OneTimeWorkRequest.Builder(BackgroundWorker::class.java)
+                .setInputData(data)
+                .build()
+            WorkManager.getInstance(context).enqueueUniqueWork(
+                "khatwa-prayer-timezone",
+                ExistingWorkPolicy.REPLACE,
+                request,
+            )
+        } catch (_: Exception) {
+            // The next app open reschedules the alarms.
+        }
+    }
+}
+'''
+
 PRAYER_RINGER_RECEIVER_TEMPLATE = '''%PACKAGE%
 
 import android.content.BroadcastReceiver
@@ -1129,16 +1301,23 @@ class PrayerRingerRestoreReceiver : BroadcastReceiver() {
 '''
 
 def patch_prayer_receiver() -> None:
-    """Write the ringer-restore receiver beside MainActivity."""
+    """Write the ringer-restore and timezone-change receivers beside MainActivity."""
     activity = _main_activity_file()
+    pkg = f"package {_app_package(activity)}"
     target = activity.parent / "PrayerRingerRestoreReceiver.kt"
     target.write_text(
-        PRAYER_RINGER_RECEIVER_TEMPLATE.replace(
-            "%PACKAGE%", f"package {_app_package(activity)}"
-        ),
+        PRAYER_RINGER_RECEIVER_TEMPLATE.replace("%PACKAGE%", pkg),
         encoding="utf-8",
     )
-    print("wrote PrayerRingerRestoreReceiver.kt (ringer restore broadcast)")
+    timezone = activity.parent / "PrayerTimezoneReceiver.kt"
+    timezone.write_text(
+        PRAYER_TIMEZONE_RECEIVER_TEMPLATE.replace("%PACKAGE%", pkg),
+        encoding="utf-8",
+    )
+    print(
+        "wrote PrayerRingerRestoreReceiver.kt and PrayerTimezoneReceiver.kt "
+        "(ringer restore + timezone refresh)"
+    )
 
 
 def _insert_before_block_close(text: str, block: str, line: str) -> str:

@@ -9,6 +9,7 @@ import 'package:khatwa/features/prayer/data/location_service.dart';
 import 'package:khatwa/features/prayer/data/prayer_store.dart';
 import 'package:khatwa/features/prayer/data/services.dart';
 import 'package:khatwa/features/prayer/data/travel_service.dart';
+import 'package:khatwa/features/prayer/data/voice_store.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'prayer_providers.g.dart';
@@ -33,6 +34,20 @@ RepoAdhanPlayer prayerPlayer(Ref ref) => RepoAdhanPlayer();
 /// WorkManager's dispatcher and the periodic travel task.
 @Riverpod(keepAlive: true)
 PrayerTravelService prayerTravel(Ref ref) => PrayerTravelService();
+
+/// The download-once voice library. When a voice that is currently chosen
+/// finishes downloading, the alarm window is rescheduled so the next alarm
+/// uses the real adhan instead of the system fallback.
+@Riverpod(keepAlive: true)
+AdhanVoiceDownloads adhanVoiceDownloads(Ref ref) => AdhanVoiceDownloads(
+  onStored: (voiceId) async {
+    final controller = ref.read(prayerControllerProvider);
+    final s = controller.settings;
+    if (voiceId == s.adhanVoiceId || voiceId == s.fajrVoiceId) {
+      await controller.rescheduleNow();
+    }
+  },
+);
 
 /// The feature's one controller.
 @Riverpod(keepAlive: true)

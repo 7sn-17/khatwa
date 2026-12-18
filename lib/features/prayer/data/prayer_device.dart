@@ -75,4 +75,26 @@ class PrayerDevice {
   static Future<void> restoreRinger() async {
     await _call<void>('restoreRinger');
   }
+
+  /// Plays Android's own default alarm ringtone, looping, as the fallback
+  /// until the chosen adhan voice has been downloaded.
+  static Future<void> playFallbackAlarm() async {
+    await _call<void>('playFallbackAlarm');
+  }
+
+  static Future<void> stopFallbackAlarm() async {
+    await _call<void>('stopFallbackAlarm');
+  }
+
+  /// Emits whenever Android reports a timezone or clock change. The receiver
+  /// also enqueues the background refresh, so this stream is only the fast
+  /// path while the app is alive.
+  static Stream<void> get timeZoneChanges => _timeZoneChannel
+      .receiveBroadcastStream()
+      .map<void>((_) {})
+      .handleError((Object _) {});
+
+  static const EventChannel _timeZoneChannel = EventChannel(
+    'khatwa/prayer_timezone',
+  );
 }

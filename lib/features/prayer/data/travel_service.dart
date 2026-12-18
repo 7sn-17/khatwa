@@ -19,6 +19,12 @@ const String prayerTravelTask = 'khatwa.prayer.travel';
 const String prayerTravelUniqueName = 'khatwa-prayer-travel';
 const double prayerTravelThresholdKm = 20;
 
+/// The one-off background task the native timezone/clock receiver enqueues.
+/// It runs as soon as WorkManager schedules it — never the hourly travel wait,
+/// never an app open. The Dart side is [runPrayerTimezoneRefresh].
+const String prayerTimezoneTask = 'khatwa.prayer.timezone';
+const String prayerTimezoneUniqueName = 'khatwa-prayer-timezone';
+
 /// The background entry point. Registered by [PrayerTravelService.init].
 @pragma('vm:entry-point')
 void prayerTravelCallbackDispatcher() {
@@ -29,6 +35,9 @@ void prayerTravelCallbackDispatcher() {
       tz_data.initializeTimeZones();
       final prefs = await SharedPreferences.getInstance();
       final store = RepoPrayerStore(prefs);
+      if (task == prayerTimezoneTask) {
+        return await runPrayerTimezoneRefresh(store: store);
+      }
       final settings = await store.loadSettings();
       if (settings == null || !settings.travelAutoUpdate) return true;
 
@@ -98,6 +107,27 @@ class PrayerTravelService {
     } on Object {
       // Fail-soft: the on-open refresh still runs.
     }
+  }
+}
+
+/// Recalculates the alarm window from the stored settings after a timezone or
+/// clock change. The scheduler re-posts the same stable ids (replacing them in
+/// place) and cancels only stale ids, so a change never duplicates an alarm.
+/// Returns true when there was nothing to do or the reschedule succeeded.
+Future<bool> runPrayerTimezoneRefresh({
+  PrayerStore? store,
+  AdhanScheduler? scheduler,
+}) async {
+  try {
+    final s = store ?? RepoPrayerStore(await SharedPreferences.getInstance());
+    final settings = await s.loadSettings();
+    if (settings == null) return true;
+    final sch = scheduler ?? RepoAdhanScheduler();
+    await sch.reschedule(settings);
+    return true;
+  } on Object {
+    // The receiver's next broadcast or the next app open retries.
+    return false;
   }
 }
 
