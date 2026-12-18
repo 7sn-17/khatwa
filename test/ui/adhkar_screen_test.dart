@@ -278,7 +278,7 @@ void main() {
     expect(cropOf(cards.at(4)), Alignment.centerLeft);
   });
 
-  testWidgets('the Morning strips are the sage, and no brown is left', (
+  testWidgets('the light strips use the production primary, not a warm scrim', (
     tester,
   ) async {
     await pumpScreen(
@@ -291,9 +291,7 @@ void main() {
     expect(find.byIcon(AdhkarIcons.chevron), findsNWidgets(6));
   });
 
-  testWidgets('the same strips turn deep green in the Evening theme', (
-    tester,
-  ) async {
+  testWidgets('the same strips use the production dark card', (tester) async {
     // A fresh pump: the helper's own `ScreenUtilInit` keeps its first build, so
     // a mode change needs a new tree rather than a re-pump of the same one.
     await pumpScreen(

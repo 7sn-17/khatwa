@@ -83,7 +83,7 @@ the app:
 
 | Token | Restored value |
 |---|---|
-| `KhatwaColors.emerald` / `lightAccent` tokens | `#0E5A4F` |
+| `KhatwaColors.emerald` / `KhatwaTokens.light.pri` | `#0E5A4F` |
 | `KhatwaColors.lightBackground` / `KhatwaTokens.light.bg` | `#F1F5F3` |
 | `KhatwaColors.darkBackground` / `KhatwaTokens.dark.bg` | `#0B1513` |
 | `KhatwaColors.darkCard` / `KhatwaTokens.dark.card` | `#142520` |

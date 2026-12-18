@@ -50,7 +50,7 @@ void main() {
         key: cardKey,
         child: ColoredBox(
           // A ground that is neither the light card (white) nor the dark card
-          // (the Evening deep green), so "the card is painted" is measurable
+          // (the production dark card), so "the card is painted" is measurable
           // in both themes, and so "the scrim is transparent at t=0" cannot be
           // mistaken for "the card is missing".
           color: const Color(0xFF7F7F7F),
@@ -95,7 +95,7 @@ void main() {
   /// The darkest pixel's channel sum, and how many pixels are the card ground.
   ({int darkest, int ground}) probe(Uint8List bytes, {required bool dark}) {
     // The card's own fill, read from the tokens it is painted with — the dark
-    // set's card (the Evening deep green now, whatever it becomes next) or the
+    // set's card (the production dark card now, whatever it becomes next) or the
     // light set's white — so a palette change cannot silently turn this probe
     // into a test of nothing.
     final card = dark ? KhatwaTokens.dark.card : KhatwaTokens.light.card;
@@ -165,7 +165,7 @@ void main() {
         final result = probe(bytes, dark: dark);
 
         // A pure black pixel is the reported square. The card's ground is the
-        // Evening deep green in dark mode, never black.
+        // production dark card in dark mode, never black.
         expect(
           result.darkest,
           greaterThan(0),

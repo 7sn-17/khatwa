@@ -36,7 +36,7 @@ import 'package:material_ui/material_ui.dart';
 /// this tab; the joined group is then opened from Today.
 ///
 /// The screen renders inside AppShell (scaffold background
-/// #F1F6EC / #0B1513 + floating bottom nav with the Groups tab
+/// #F1F5F3 / #0B1513 + floating bottom nav with the Groups tab
 /// active). It must never be screenshotted or shown bare: without
 /// the shell the background is black and the nav is missing.
 ///
