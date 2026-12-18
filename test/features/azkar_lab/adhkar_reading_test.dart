@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_item.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_reading_screen.dart';
 import 'package:material_ui/material_ui.dart';
@@ -19,6 +20,7 @@ Future<void> _pump(WidgetTester t, {List<String>? shared}) async {
   addTearDown(t.view.reset);
   await t.pumpWidget(
     MaterialApp(
+      theme: AppTheme.light,
       home: AdhkarReadingScreen(
         title: 'أذكار الصباح',
         items: _items,

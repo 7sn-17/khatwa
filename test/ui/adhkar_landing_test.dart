@@ -57,7 +57,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(AdhkarReadingScreen), findsOneWidget);
     expect(find.text('سُبْحَانَ اللَّهِ'), findsOneWidget);
-    await tester.pageBack();
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.byType(AdhkarReadingScreen), findsNothing);
     expect(find.byType(AdhkarLandingScreen), findsOneWidget);
@@ -88,7 +88,7 @@ void main() {
     await tester.tap(find.text(l10n.uddaAdhkar));
     await tester.pumpAndSettle();
     expect(find.byType(AdhkarLandingScreen), findsOneWidget);
-    await tester.pageBack();
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.byType(AdhkarLandingScreen), findsNothing);
     expect(find.byType(UddaScreen), findsOneWidget);
@@ -102,9 +102,12 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       _app(
-        MediaQuery(
-          data: const MediaQueryData(textScaler: TextScaler.linear(2)),
-          child: AdhkarLandingScreen(content: _content()),
+        Builder(
+          builder: (context) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: const TextScaler.linear(2)),
+            child: AdhkarLandingScreen(content: _content()),
+          ),
         ),
       ),
     );
