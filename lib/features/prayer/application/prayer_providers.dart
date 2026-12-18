@@ -54,7 +54,7 @@ PrayerController prayerController(Ref ref) {
 ///
 /// The first open is what arms it (saves the defaults, schedules the alarms);
 /// a member who never opens the section is never sent an adhan.
-@Riverpod(keepAlive: true)
+@riverpod
 Future<PrayerController> prayerReady(Ref ref) async {
   final controller = ref.watch(prayerControllerProvider);
   await controller.ready;

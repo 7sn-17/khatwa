@@ -66,11 +66,6 @@ class PrayerController extends ChangeNotifier {
     now = prayerWallNow(settings);
     tracking = await store.loadTracking();
     await compass.setLocation(settings.latitude, settings.longitude);
-    _ticker?.cancel();
-    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-      now = prayerWallNow(settings);
-      notifyListeners();
-    });
     notifyListeners();
   }
 
@@ -79,6 +74,32 @@ class PrayerController extends ChangeNotifier {
   Future<void> activate() async {
     if (_hadSavedSettings) return;
     await _changed();
+  }
+
+  @override
+  void addListener(VoidCallback listener) {
+    super.addListener(listener);
+    _ensureTicker();
+  }
+
+  @override
+  void removeListener(VoidCallback listener) {
+    super.removeListener(listener);
+    if (!hasListeners) {
+      _ticker?.cancel();
+      _ticker = null;
+    }
+  }
+
+  /// The one-second clock runs only while a screen is listening; a controller
+  /// kept alive for the notifications must not wake the CPU all day.
+  void _ensureTicker() {
+    if (_ticker != null) return;
+    now = prayerWallNow(settings);
+    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+      now = prayerWallNow(settings);
+      notifyListeners();
+    });
   }
 
   @override
