@@ -45,7 +45,7 @@ class CustomAdhanLibrary extends ChangeNotifier {
         ..clear()
         ..addAll(
           decoded
-              .whereType<Map>()
+              .whereType<Map<String, dynamic>>()
               .map((entry) {
                 final map = Map<String, dynamic>.from(entry);
                 final path = (map['path'] ?? '').toString();

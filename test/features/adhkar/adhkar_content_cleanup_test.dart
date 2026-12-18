@@ -21,7 +21,7 @@ void main() {
       final decoded = jsonDecode(
         File('${folder.path}/$file').readAsStringSync(),
       ) as Map<String, Object?>;
-      result[file] = (decoded['items'] as List<dynamic>)
+      result[file] = (decoded['items']! as List<dynamic>)
           .cast<Map<String, Object?>>();
     }
     return result;
@@ -32,14 +32,14 @@ void main() {
     final forbiddenMarkup = RegExp(r'[()\[\]{}]');
     final leadingNumber = RegExp(r'^\s*\(\d+\)');
     final doubledParen = RegExp(r'\(\(|\)\)');
-    final repeatedPunct = RegExp(r'[.،؛:!؟]{2}');
+    final repeatedPunct = RegExp('[.،؛:!؟]{2}');
     final arabic = RegExp(r'[\u0600-\u06FF]');
 
     for (final entry in files.entries) {
       final seen = <String>{};
       for (final item in entry.value) {
-        final id = item['id'] as String;
-        final text = item['text'] as String;
+        final id = item['id']! as String;
+        final text = item['text']! as String;
         final repeat = item['repeat'];
         final reason = '${entry.key}:$id';
 
@@ -54,7 +54,7 @@ void main() {
         expect(repeatedPunct.hasMatch(text), isFalse, reason: reason);
         expect(text.endsWith('.'), isTrue, reason: reason);
         expect(repeat, isA<int>(), reason: reason);
-        expect(repeat as int, greaterThanOrEqualTo(1), reason: reason);
+        expect(repeat! as int, greaterThanOrEqualTo(1), reason: reason);
 
         // Every schema field is present; sourceNote is the only optional extra.
         expect(
@@ -87,8 +87,8 @@ void main() {
 
     for (final entry in files.entries) {
       for (final item in entry.value) {
-        final id = item['id'] as String;
-        final text = item['text'] as String;
+        final id = item['id']! as String;
+        final text = item['text']! as String;
         final folded = _fold(text);
         final reason = '${entry.key}:$id';
         expect(countPhrase.hasMatch(folded), isFalse, reason: reason);
@@ -101,7 +101,7 @@ void main() {
 
     final byId = <String, int>{
       for (final items in files.values)
-        for (final item in items) item['id'] as String: item['repeat'] as int,
+        for (final item in items) item['id']! as String: item['repeat']! as int,
     };
     for (final entry in _knownCounts.entries) {
       expect(byId[entry.key], entry.value, reason: entry.key);
@@ -115,7 +115,7 @@ void main() {
     final files = load();
     final expected = _expectedOriginalIds();
     for (final file in _files) {
-      final ids = files[file]!.map((item) => item['id'] as String).toSet();
+      final ids = files[file]!.map((item) => item['id']! as String).toSet();
       for (final original in expected[file]!) {
         final split = RegExp('^${RegExp.escape(original)}[a-z]\$');
         expect(
@@ -128,7 +128,7 @@ void main() {
 
     final sleep = files['sleep.json']!;
     final elevenFour = sleep
-        .where((item) => (item['id'] as String).startsWith('hisn-114'))
+        .where((item) => (item['id']! as String).startsWith('hisn-114'))
         .toList();
     expect(elevenFour.map((item) => item['id']).toList(), <String>[
       'hisn-114a',
@@ -146,7 +146,7 @@ void main() {
 
     final daily = files['daily.json']!;
     final oneThree = daily
-        .where((item) => (item['id'] as String).startsWith('hisn-133'))
+        .where((item) => (item['id']! as String).startsWith('hisn-133'))
         .toList();
     expect(oneThree.map((item) => item['id']).toList(), <String>[
       'hisn-133a',
@@ -156,7 +156,7 @@ void main() {
     expect(daily.any((item) => item['id'] == 'hisn-133'), isFalse);
 
     final twoFourThree = daily
-        .where((item) => (item['id'] as String).startsWith('hisn-243'))
+        .where((item) => (item['id']! as String).startsWith('hisn-243'))
         .toList();
     expect(twoFourThree.map((item) => item['id']).toList(), <String>[
       'hisn-243a',
@@ -165,7 +165,7 @@ void main() {
     expect(twoFourThree.map((item) => item['repeat']).toList(), <int>[3, 7]);
 
     final broken = sleep.firstWhere((item) => item['id'] == 'hisn-110');
-    expect((broken['text'] as String).contains('الم'), isTrue);
+    expect((broken['text']! as String).contains('الم'), isTrue);
   });
 
   test('category counts match the files and the landing mapping', () {

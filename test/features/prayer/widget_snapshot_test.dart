@@ -14,7 +14,6 @@ void main() {
       config: const PrayerWidgetConfig(
         family: PrayerWidgetFamily.gridImage,
         size: PrayerWidgetSize.large,
-        ringColor: 0xFF0E5A4F,
         backgroundColor: 0xFF142520,
         opacity: 0.8,
       ),

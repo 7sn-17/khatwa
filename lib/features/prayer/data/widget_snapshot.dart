@@ -50,6 +50,24 @@ class PrayerWidgetConfig {
     this.opacity = 0.92,
   });
 
+  factory PrayerWidgetConfig.fromJson(Map<String, dynamic> map) {
+    var family = PrayerWidgetFamily.circular;
+    for (final f in PrayerWidgetFamily.values) {
+      if (f.key == map['family']) family = f;
+    }
+    var size = PrayerWidgetSize.medium;
+    for (final s in PrayerWidgetSize.values) {
+      if (s.key == map['size']) size = s;
+    }
+    return PrayerWidgetConfig(
+      family: family,
+      size: size,
+      ringColor: (map['ringColor'] as num?)?.toInt() ?? 0xFF0E5A4F,
+      backgroundColor: (map['backgroundColor'] as num?)?.toInt() ?? 0xFFFFFFFF,
+      opacity: ((map['opacity'] as num?)?.toDouble() ?? 0.92).clamp(0.35, 1.0),
+    );
+  }
+
   final PrayerWidgetFamily family;
   final PrayerWidgetSize size;
   final int ringColor;
@@ -77,24 +95,6 @@ class PrayerWidgetConfig {
     'backgroundColor': backgroundColor,
     'opacity': opacity,
   };
-
-  factory PrayerWidgetConfig.fromJson(Map<String, dynamic> map) {
-    var family = PrayerWidgetFamily.circular;
-    for (final f in PrayerWidgetFamily.values) {
-      if (f.key == map['family']) family = f;
-    }
-    var size = PrayerWidgetSize.medium;
-    for (final s in PrayerWidgetSize.values) {
-      if (s.key == map['size']) size = s;
-    }
-    return PrayerWidgetConfig(
-      family: family,
-      size: size,
-      ringColor: (map['ringColor'] as num?)?.toInt() ?? 0xFF0E5A4F,
-      backgroundColor: (map['backgroundColor'] as num?)?.toInt() ?? 0xFFFFFFFF,
-      opacity: ((map['opacity'] as num?)?.toDouble() ?? 0.92).clamp(0.35, 1.0),
-    );
-  }
 }
 
 /// Writes a compact, self-contained 31-day prayer schedule to
