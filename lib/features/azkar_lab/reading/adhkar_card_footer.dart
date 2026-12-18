@@ -46,30 +46,39 @@ class AdhkarCardFooter extends StatelessWidget {
                   splashColor: palette.gold.withValues(alpha: 40 / 255),
                   highlightColor: palette.gold.withValues(alpha: 20 / 255),
                   child: Center(
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
+                    // A narrow phone or a large font wraps the count onto a
+                    // second line instead of overflowing the fixed footer.
+                    child: Wrap(
+                      alignment: WrapAlignment.center,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      runSpacing: 2,
                       textDirection: TextDirection.rtl,
                       children: [
                         Icon(Lu.rotateCw, size: 22, color: palette.softGold),
-                        const SizedBox(width: 8),
                         Text(
                           'التكرار',
                           style: AdhkarStyles.footerLabel(palette),
                         ),
-                        const SizedBox(width: 8),
-                        AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 180),
-                          transitionBuilder: (c, a) =>
-                              ScaleTransition(scale: a, child: c),
-                          child: Text(
-                            '$remaining',
-                            key: ValueKey(remaining),
-                            style: AdhkarStyles.footerCount(palette),
-                          ),
-                        ),
-                        Text(
-                          ' / $total',
-                          style: AdhkarStyles.footerTotal(palette),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          textDirection: TextDirection.rtl,
+                          children: [
+                            AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 180),
+                              transitionBuilder: (c, a) =>
+                                  ScaleTransition(scale: a, child: c),
+                              child: Text(
+                                '$remaining',
+                                key: ValueKey(remaining),
+                                style: AdhkarStyles.footerCount(palette),
+                              ),
+                            ),
+                            Text(
+                              ' / $total',
+                              style: AdhkarStyles.footerTotal(palette),
+                            ),
+                          ],
                         ),
                       ],
                     ),
