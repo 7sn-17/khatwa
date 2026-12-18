@@ -754,6 +754,26 @@ design sign-off.
   Each row has a working play/pause preview (one at a time, stopped on leave).
   Audio playback always owns a media notification (play/pause/stop, title,
   «خطوة» identity). It needs a full APK, never an OTA patch.
+  **1.3.0:** the adhan opens a real full-screen activity over the lock screen
+  (USE_FULL_SCREEN_INTENT checked/requested in-app; showWhenLocked,
+  turnScreenOn, wake lock, singleTop); when the permission is withheld the
+  scheduler posts a heads-up fallback with Android's alarm sound and working
+  «إيقاف»/«تأجيل» actions. Every prayer has exactly three modes: أذان (only mode
+  that can open full-screen / use Fajr's own voice), تنبيه (notification only),
+  بدون (nothing). Per-prayer iqama lives in `iqamaMinutes`. The member can add
+  an MP3 or record an adhan in-app (CustomAdhanLibrary + native
+  PrayerNativeExtras), assigned separately to الفجر and باقي الصلوات; files
+  stay in private storage, are never uploaded, deletion falls back to
+  fajr/makkah, and missing/corrupt files use the system alarm with a visible
+  notice. Built-in downloads have pause/resume/cancel. **Prayer widgets:** 12
+  native AppWidgetProviders (circular / gridImage / grid / list ×
+  small/medium/large) in `tool/android_assets/`, driven by Dart's 32-day
+  snapshot (`PrayerWidgetService`), with live Chronometer countdown, iqama,
+  boundary AlarmManager ticks, boot/package/timezone refresh, configurable
+  colours/opacity, and a gallery (`widgets_gallery.dart`) that pins via
+  requestPinAppWidget. The top-bar compass button is now the widgets button;
+  qibla stays in Settings. Native extras are copied by
+  `tool/patch_android_release.py` (never hand-edit generated android/).
 - **The bottom bar's second destination is «عُدّة», a gateway — not the mushaf
   itself.** `lib/features/udda/presentation/udda_screen.dart` shows the approved
   arches design (`docs/udda-gateway.md`): title «عُدّة», a Hijri pill, and

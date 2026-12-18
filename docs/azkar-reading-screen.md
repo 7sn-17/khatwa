@@ -84,7 +84,8 @@ The preview dataset and its notice were removed. Production content is the
 bundled Hisn al-Muslim set under `assets/adhkar_content/` (377 items across the
 six categories after splitting merged cards; see `docs/adhkar-content-audit.md`);
 each item carries its own cleaned text, positive repeat count and reference as
-delivered. Nothing was invented, altered or certified in this integration.
+delivered. Wording was preserved; raw-import artifacts were cleaned and merged
+cards split exactly as documented in `docs/adhkar-content-audit.md`.
 
 ## Run it
 

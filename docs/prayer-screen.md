@@ -237,3 +237,65 @@ prayer screen and the «عُدّة» pill so they agree.
   prayer, adhkar landing and reading screens; the qibla no longer rebuilds the
   screen per sensor event. The suspected exit lag was full-resolution JPEG/PNG
   decode plus the 180 ms `AnimatedRotation` rebuild on qibla; both are removed.
+
+## 1.3.0 — adhan takeover, custom voices, prayer widgets (2026-12-19)
+
+* **Full-screen adhan:** Android's `USE_FULL_SCREEN_INTENT` permission is now
+  checked/requested from Settings → الأذان والتنبيهات → الأذونات → «شاشة الأذان
+  الكاملة» (`Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT` on Android 14+).
+  `MainActivity` is declared `showWhenLocked`, `turnScreenOn` and `singleTop`;
+  `PrayerAdhanScreen` also calls `enterAdhanWindow` (show when locked + turn
+  screen on + keep screen on) and holds a partial wake lock while playing.
+  `PrayerAdhanScreen` was redesigned: full-bleed time-of-day hero photo, prayer
+  name/time prominent, live clock, live iqama countdown when that prayer has an
+  iqama, next-prayer countdown otherwise, stop/snooze actions, and a visible
+  notice if a custom file falls back to the system alarm. If full-screen
+  permission is withheld the scheduler posts a **heads-up fallback** on the
+  `prayer_adhan_fallback` channel with Android's alarm sound plus «إيقاف» and
+  «تأجيل ٥ دقائق» actions (never silent, never a silent notification).
+* **Three modes:** every prayer row shows a compact `أذان / تنبيه / بدون`
+  selector (popup) and persists `notifyModes` + `bellEnabled`. `أذان` is the
+  only mode that can open full-screen and use Fajr's own voice; `تنبيه` is a
+  notification only; `بدون` schedules nothing. Per-prayer iqama minutes live in
+  `iqamaMinutes` (legacy global `iqamaReminderMinutes` is read as a fallback).
+  The Iqama screen edits each prayer separately.
+* **Custom voices:** `CustomAdhanLibrary` stores metadata in
+  `khatwa.prayer.custom_voices.v1`; native `PrayerNativeExtras` copies a picked
+  MP3 (Storage Access Framework) or records AAC `.m4a` with `MediaRecorder`
+  into private `filesDir/adhan_custom/` (microphone rationale first, max 120 s,
+  record/pause/resume/stop/preview/re-record). Files are never uploaded. Every
+  built-in and custom voice has separate «الفجر» and «باقي الصلوات» assignment
+  chips. Deleting a custom voice falls back to `fajr`/`makkah`; a missing or
+  corrupt file emits a visible notice and plays Android's system alarm instead
+  of silence. Built-in downloads now expose pause/resume/cancel controls
+  (`.part` kept for pause, removed for cancel).
+* **Media notification:** `JustAudioBackground.init` uses the fresh channel
+  `khatwa_playback` (so an old disabled/low channel cannot hide it),
+  `androidStopForegroundOnPause: false`, the app notification icon/colour and
+  ongoing=false; playback calls `ensureNotificationPermission` (native
+  `POST_NOTIFICATIONS` request as a second chance) before starting. Recitation
+  and adhan previews both carry `MediaItem` title/artist/album «خطوة» and are
+  controlled by the same media service/notification. (Device verification is
+  in the owner's manual list.)
+* **Home-screen widgets:** native `KhatwaWidgets.kt` adds **12 providers**
+  (4 families × small/medium/large): `circular` (ring + prayer/countdown),
+  `gridImage` (time-of-day hero photo behind the grid), `grid` (clean
+  typographic grid) and `list` (elegant day rows). They are real
+  `AppWidgetProvider`s backed by `RemoteViews`, with bundled Amiri/IBM Plex
+  font resources, configurable ring/background colours + opacity, a live
+  `Chronometer` countdown (no per-second Dart wakeups), iqama countdown when
+  configured (then rolls to next prayer), and tap-to-open-prayer. Dart writes a
+  self-contained 32-day schedule to SharedPreferences (`PrayerWidgetService`);
+  native reads the same snapshot, schedules an `AlarmManager` tick at every
+  prayer/iqama boundary (and a boot/package/timezone/date/locale receiver),
+  and falls back to the last correct snapshot when unavailable. The top bar's
+  compass button is replaced by `أدوات الصلاة` (`widgets_gallery.dart`): live
+  preview, family/size/colour/opacity customisation, and `requestPinAppWidget`
+  with unsupported-launcher guidance. Qibla remains in Settings → «القبلة».
+  The native extras live in `tool/android_assets/` and are copied by
+  `tool/patch_android_release.py`; `RECORD_AUDIO` and widget receivers are
+  added to the generated manifest.
+* **Tests:** `prayer_modes_test.dart` (three modes/Fajr voice/iqama),
+  `widget_snapshot_test.dart` (same engine, offsets, per-prayer iqama, config),
+  `custom_voice_test.dart` (register/persist/fallback), plus the adhkar cleanup
+  suite (`adhkar_content_cleanup_test.dart`).
