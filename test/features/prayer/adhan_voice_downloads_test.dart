@@ -112,8 +112,9 @@ void main() {
         }
         final controller = StreamController<List<int>>();
         scheduleMicrotask(() {
-          controller.add(List<int>.filled(40, 1));
-          controller.addError(const SocketException('connection dropped'));
+          controller
+            ..add(List<int>.filled(40, 1))
+            ..addError(const SocketException('connection dropped'));
           unawaited(controller.close());
         });
         return http.StreamedResponse(

@@ -11,9 +11,9 @@ const String adhanHostingRef = 'prayer-adhan-assets';
 List<String> adhanMirrorUrls(String fileName) {
   const repo = '7sn-17/khatwa';
   const ref = adhanHostingRef;
-  final jsdelivr = 'https://cdn.jsdelivr.net/gh/$repo@$ref/hosting/adhan/';
-  final statically = 'https://cdn.statically.io/gh/$repo/$ref/hosting/adhan/';
-  final raw = 'https://raw.githubusercontent.com/$repo/$ref/hosting/adhan/';
+  const jsdelivr = 'https://cdn.jsdelivr.net/gh/$repo@$ref/hosting/adhan/';
+  const statically = 'https://cdn.statically.io/gh/$repo/$ref/hosting/adhan/';
+  const raw = 'https://raw.githubusercontent.com/$repo/$ref/hosting/adhan/';
   return <String>[
     '$jsdelivr$fileName',
     '$statically$fileName',
