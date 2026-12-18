@@ -1314,6 +1314,35 @@ device is not skipped: the row is rendered and marked `sent` (with
 inbox reads only `sent` rows, and a `skipped` notification used to disappear
 from the app entirely.
 
+### The three-day silence (2026-12-15 → 2026-12-18)
+
+`send-notifications` was redeployed as **v21 on 2026-12-15 00:19 UTC with
+`verify_jwt: true`**. `poke_notifier()` calls it from `pg_net` with **no
+Authorization header**, so the gateway refused every invocation
+(`401 UNAUTHORIZED_NO_AUTH_HEADER`) *before the function ran*: no push left the
+server, 173 rows sat `pending`, and because the inbox reads `sent` rows the
+in-app inbox went empty too. FCM, the devices and the preferences were all fine —
+76 registered devices, every one of them valid where FCM was concerned.
+
+Everything was repaired on **2026-12-18**, in this order: the current code was
+redeployed with **`verify_jwt: false`** (v22/v23), the setting was pinned in
+`supabase/config.toml` (it had lived only in the deployed state — audit F6), the
+queue was drained (125 pushes and 18 inbox rows went out at once, which is the
+burst members were apologised to for), and the repaired drain now writes a push
+that cannot be delivered into the **inbox** instead of `failed` — a member whose
+reinstalled app still had a dead FID in the table (`NOT_FOUND`) reads the
+notification instead of losing it. Same-day `failed` rows were recovered into the
+inbox; older ones became `skipped / stale_day`, exactly what the drain would
+have done. **Zero `failed` rows** is the standing state.
+
+An apology broadcast went to every member the same day through
+`admin_broadcast('push', …)` — the app's own reviewed path, recorded in
+`app_admin_actions` — and was verified row by row: **82/82 delivered** (52
+pushed, 30 into the inbox), 0 failures and 0 left pending.
+
+The diagnosis, next time: `select * from net._http_response order by id desc
+limit 5;` — a `401` there is this gateway setting, never FCM.
+
 ### Verification
 
 - `supabase/tests/phase_1_5_notifications.sql` — the queue, the dispatcher, the

@@ -147,8 +147,11 @@ select id, status_code, left(content::text, 200) as body, created
 from net._http_response order by id desc limit 5;
 ```
 
-A `401` there is this setting, not FCM; `200` with `"failed"` counts is the
-function's own report and FCM is the place to look.
+A `401` there is this setting, not FCM. A `200` is the function's own report —
+`{"sent": …, "inApp": …, "undelivered": …, "skipped": …}` — where `inApp` rows
+are delivered to the inbox, and `undelivered` counts pushes that fell back to
+the inbox (a dead FID, retries exhausted); **no count there means a lost
+notification**.
 
 `tool/patch_android_release.py` also adds the release manifest and Gradle bits
 the generated `android/` folder needs. Beyond `INTERNET` and

@@ -598,7 +598,7 @@ Deno.serve(async (req: Request) => {
       ok: true,
       sent: 0,
       inApp: 0,
-      failed: 0,
+      undelivered: 0,
       skipped: 0,
       reason: "empty",
     });
@@ -612,7 +612,9 @@ Deno.serve(async (req: Request) => {
   const dropped = new Set<string>();
   let sent = 0;
   let inApp = 0;
-  let failed = 0;
+  // Pushes that could not be delivered. The row still went to the inbox, so
+  // this is a diagnostic — never a lost notification.
+  let undelivered = 0;
   let skipped = 0;
 
   const patchRow = (row: PendingRow, fields: Record<string, unknown>) =>
@@ -665,7 +667,7 @@ Deno.serve(async (req: Request) => {
       ok: true,
       sent: 0,
       inApp,
-      failed: 0,
+      undelivered: 0,
       skipped,
       reason: "in_app_only",
     });
@@ -775,7 +777,7 @@ Deno.serve(async (req: Request) => {
       await patch({ status: "pending", error: errors.join(",") });
       return;
     }
-    failed++;
+    undelivered++;
     inApp++;
     await patch({
       status: "sent",
@@ -794,7 +796,7 @@ Deno.serve(async (req: Request) => {
     ok: true,
     sent,
     inApp,
-    failed,
+    undelivered,
     skipped,
     dropped: dropped.size,
   });
