@@ -492,7 +492,7 @@ def patch_manifest() -> None:
         snippet = (ROOT / "tool" / "android_assets" / "manifest_widget_receivers.xml").read_text(
             encoding="utf-8"
         )
-        text = text.replace("    </application>", snippet + "    </application>", 1)
+        text = re.sub(r"(</application>)", lambda m: snippet + m.group(1), text, count=1)
         print("patched AndroidManifest.xml (home-screen widgets)")
 
     # The adhan activity must be allowed to appear over the lock screen and to

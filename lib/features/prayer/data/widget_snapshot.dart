@@ -226,6 +226,7 @@ abstract final class PrayerWidgetService {
             p.name: <String, Object?>{
               'ms': _epochMs(times[p], offsetHours),
               'iqamaMinutes': settings.iqamaMinutesFor(p),
+              'time': _formatTimeAr(times[p]),
             },
         },
       });
@@ -262,6 +263,14 @@ abstract final class PrayerWidgetService {
       'days': days,
       'config': config.toJson(),
     };
+  }
+
+  static String _formatTimeAr(DateTime t) {
+    final h24 = t.hour;
+    final suffix = h24 < 12 ? 'ص' : 'م';
+    var h = h24 % 12;
+    if (h == 0) h = 12;
+    return '$h:${t.minute.toString().padLeft(2, '0')} $suffix';
   }
 
   static int _epochMs(DateTime wall, double offsetHours) {

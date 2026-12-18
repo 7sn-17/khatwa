@@ -108,6 +108,7 @@ object KhatwaWidgetUpdater {
         val ms: Long,
         val iqamaMinutes: Int,
         val dayIndex: Int,
+        val timeLabel: String,
     )
 
     fun familyAndSize(clazz: Class<*>): Pair<String, String>? {
@@ -177,13 +178,26 @@ object KhatwaWidgetUpdater {
                 }
             }
             if (next == Long.MAX_VALUE) next = now + 15 * 60_000L
-            scheduleAt(context, next, ALARM_REQUEST)
+            // A 15-minute watchdog lets a background travel/timezone snapshot
+            // land without waiting hours for the next prayer; when a boundary
+            // is closer than that, the boundary itself is scheduled exactly.
+            val watchdog = now + 15 * 60_000L
+            if (next > watchdog) {
+                scheduleAt(context, watchdog, ALARM_REQUEST, exact = false)
+            } else {
+                scheduleAt(context, next, ALARM_REQUEST, exact = true)
+            }
         } catch (_: Exception) {
             scheduleAt(context, System.currentTimeMillis() + 15 * 60_000L, ALARM_REQUEST)
         }
     }
 
-    private fun scheduleAt(context: Context, at: Long, requestCode: Int) {
+    private fun scheduleAt(
+        context: Context,
+        at: Long,
+        requestCode: Int,
+        exact: Boolean = true,
+    ) {
         try {
             val alarms = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
             val intent = Intent(context, KhatwaWidgetTickReceiver::class.java)
@@ -194,7 +208,10 @@ object KhatwaWidgetUpdater {
                 intent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && alarms.canScheduleExactAlarms()) {
+            if (exact &&
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                alarms.canScheduleExactAlarms()
+            ) {
                 alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
             } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                 alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
@@ -234,6 +251,7 @@ object KhatwaWidgetUpdater {
                         ms = item.optLong("ms", 0L),
                         iqamaMinutes = item.optInt("iqamaMinutes", 0),
                         dayIndex = d,
+                        timeLabel = item.optString("time", ""),
                     ),
                 )
             }
@@ -336,6 +354,11 @@ object KhatwaWidgetUpdater {
         }
         val displayName = if (iqamaPhase) active!!.label else (next?.label ?: "—")
         val displayMs = if (iqamaPhase) active!!.ms else (next?.ms ?: now)
+        val displayTime = if (iqamaPhase) {
+            active!!.timeLabel.ifEmpty { formatTime(displayMs) }
+        } else {
+            next?.timeLabel?.ifEmpty { formatTime(displayMs) } ?: formatTime(displayMs)
+        }
         val countdownLabel = if (iqamaPhase) "الإقامة بعد" else "بعد"
         val progress = if (iqamaPhase) {
             val total = (target - active!!.ms).coerceAtLeast(1L)
@@ -355,7 +378,7 @@ object KhatwaWidgetUpdater {
                 ringBitmap(ringColor, progress),
             )
             views.setTextViewText(R.id.widget_next_name, displayName)
-            views.setTextViewText(R.id.widget_next_time, formatTime(displayMs))
+            views.setTextViewText(R.id.widget_next_time, displayTime)
             views.setTextColor(R.id.widget_next_name, ink)
             views.setTextColor(R.id.widget_next_time, ringColor)
             views.setTextViewText(R.id.widget_countdown_label, countdownLabel)
@@ -419,7 +442,10 @@ object KhatwaWidgetUpdater {
                     )
                 }
                 if (timeId != 0) {
-                    views.setTextViewText(timeId, formatTime(entry.ms))
+                    views.setTextViewText(
+                        timeId,
+                        entry.timeLabel.ifEmpty { formatTime(entry.ms) },
+                    )
                     views.setTextColor(
                         timeId,
                         if (entry.key == (if (iqamaPhase) active?.key else next?.key)) {
