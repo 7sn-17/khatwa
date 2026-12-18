@@ -6,6 +6,8 @@ import 'package:khatwa/core/storage/shared_preferences_provider.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_reader_screen.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_tab_screen.dart';
+import 'package:khatwa/features/udda/presentation/udda_placeholder_screen.dart';
+import 'package:khatwa/features/udda/presentation/udda_screen.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
@@ -270,6 +272,11 @@ class _AppShellState extends ConsumerState<AppShell> {
     ScrollController(),
   ];
 
+  /// Scroll controller for the mushaf screen pushed from «عُدّة»: one
+  /// controller never drives two mounted scrollables, and the gateway keeps
+  /// `_scrollControllers[1]` for its own re-tap-to-top.
+  final ScrollController _uddaMushafScrollController = ScrollController();
+
   @override
   void initState() {
     super.initState();
@@ -352,6 +359,7 @@ class _AppShellState extends ConsumerState<AppShell> {
     for (final c in _scrollControllers) {
       c.dispose();
     }
+    _uddaMushafScrollController.dispose();
     if (_ownsNotifier) {
       _themeNotifier.dispose();
     }
@@ -442,7 +450,35 @@ class _AppShellState extends ConsumerState<AppShell> {
       initialGroups: widget.showEmptyToday ? const [] : null,
       onSwitchToGroups: () => _onTap(2),
     ),
-    MushafScreen(scrollController: _scrollControllers[1]),
+    UddaScreen(
+      scrollController: _scrollControllers[1],
+      // The existing mushaf screen, unchanged, pushed above the gateway;
+      // back returns to «عُدّة» exactly as it was left.
+      onOpenMushaf: () => Navigator.of(context).push(
+        KhatwaSubRoute<void>(
+          builder: (_) =>
+              MushafScreen(scrollController: _uddaMushafScrollController),
+        ),
+      ),
+      // Routes are prepared now; the real prayer/adhkar screens swap in for
+      // these placeholders when those features are built.
+      onOpenPrayer: () => Navigator.of(context).push(
+        KhatwaSubRoute<void>(
+          builder: (_) => UddaPlaceholderScreen(
+            title: AppLocalizations.of(context).uddaPrayerTimes,
+            asset: 'assets/images/udda/udda_prayer.png',
+          ),
+        ),
+      ),
+      onOpenAdhkar: () => Navigator.of(context).push(
+        KhatwaSubRoute<void>(
+          builder: (_) => UddaPlaceholderScreen(
+            title: AppLocalizations.of(context).uddaAdhkar,
+            asset: 'assets/images/udda/udda_adhkar.png',
+          ),
+        ),
+      ),
+    ),
     GroupsScreen(scrollController: _scrollControllers[2]),
     RankingScreen(scrollController: _scrollControllers[3]),
   ];
@@ -531,7 +567,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                   todayDotVisible: todayDotVisible,
                   labels: <String>[
                     l10n.today,
-                    l10n.mushaf,
+                    l10n.udda,
                     l10n.groupsTitle,
                     l10n.ranking,
                   ],

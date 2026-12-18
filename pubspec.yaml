@@ -114,6 +114,12 @@ flutter:
     - assets/tafsir/
     - assets/tafsir/moyassar/
     - assets/tafsir/mukhtasar/
+    # «عُدّة» gateway 3D icons (Vecteezy — attribution in About
+    # «المصادر والتراخيص»; see docs/udda-gateway.md for the licence record).
+    # Used verbatim inside the app, never redrawn or recoloured.
+    - assets/images/udda/udda_mushaf.png
+    - assets/images/udda/udda_prayer.png
+    - assets/images/udda/udda_adhkar.png
   # The one UI family of the approved design. Bundled (not fetched at runtime)
   # because the app is offline-first and must never wait on a font download.
   fonts:

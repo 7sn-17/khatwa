@@ -720,9 +720,31 @@ design sign-off.
   same thing. The tab now takes `l10n.groupsTitle` and the section keeps
   `l10n.myGroups` — a label is not a heading (owner, 2026-12-12). The tab's own
   screen still titles itself «المجموعات».
+- **The bottom bar's second destination is «عُدّة», a gateway — not the mushaf
+  itself.** `lib/features/udda/presentation/udda_screen.dart` shows the approved
+  arches design (`docs/udda-gateway.md`): title «عُدّة», a Hijri pill, and
+  **three cards only** — المصحف wide on top, مواقيت الصلاة والأذكار side by side —
+  each a 3D icon in a mihrab-arch panel with the section name below; **no
+  subtitles, no counters, no progress, no times and no hadith card anywhere**
+  (hadith is an unplanned future idea). The three PNGs in `assets/images/udda/`
+  are used **verbatim** — never redrawn, recoloured, cropped or swapped — and
+  their Vecteezy licence record (and the release stop-gate) is in
+  `docs/udda-gateway.md`. Tapping المصحف pushes the **existing `MushafScreen`
+  completely unchanged** on `KhatwaSubRoute` with its own scroll controller, so
+  back returns to «عُدّة» as it was left; prayer times and adhkar push
+  `UddaPlaceholderScreen` («قريباً بإذن الله») on their final routes and the real
+  screens swap in there later without touching the gateway. Every other path
+  that opens the mushaf (the wird and group `openMushafReader` calls, the pushed
+  tab screen's own entries, notifications) still opens it directly and never
+  lands on the gateway; there is no `_onTap(1)`. The tab icon is the one
+  constant `kUddaTabIcon` (backpack by default) in
+  `navigation_and_feedback.dart`. New bundled assets ⇒ a full APK release, never
+  an OTA patch.
 - **Icons:** Lucide everywhere except the **bottom bar**, which draws Hugeicons
-  stroke-rounded glyphs (`HugeIcons.strokeRoundedHome01/Quran01/UserGroup/
-  Trophy` in `navigation_and_feedback.dart`). The single Lucide font is
+  stroke-rounded glyphs (`HugeIcons.strokeRoundedHome01`, `kUddaTabIcon`
+  (backpack), `HugeIcons.strokeRoundedUserGroup` and
+  `HugeIcons.strokeRoundedTrophy` in `navigation_and_feedback.dart`). The
+  single Lucide font is
   vendored at `assets/fonts/lucide/lucide.ttf` and mapped by codepoint in
   `lib/ui/widgets/design/lu_icons.dart`; extend it with
   `node tool/generate_lucide_icons.mjs <extracted lucide_icons_flutter dir>`.
