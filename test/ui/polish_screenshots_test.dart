@@ -4,6 +4,7 @@ import 'package:cupertino_ui/cupertino_ui.dart'
     show GlobalCupertinoLocalizations;
 import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
+import 'package:flutter/services.dart' show FontLoader, rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,6 +22,28 @@ import 'package:khatwa/ui/screens/adhkar/adhkar_landing_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
 const Key _shotKey = ValueKey<String>('polish_shot');
+
+Future<void> _loadFonts() async {
+  Future<void> load(String family, List<String> files) async {
+    final loader = FontLoader(family);
+    for (final file in files) {
+      loader.addFont(rootBundle.load(file));
+    }
+    await loader.load();
+  }
+
+  await load('IBM Plex Sans Arabic', const <String>[
+    'assets/fonts/ibm_plex_sans_arabic/IBMPlexSansArabic-Regular.ttf',
+    'assets/fonts/ibm_plex_sans_arabic/IBMPlexSansArabic-Medium.ttf',
+    'assets/fonts/ibm_plex_sans_arabic/IBMPlexSansArabic-SemiBold.ttf',
+    'assets/fonts/ibm_plex_sans_arabic/IBMPlexSansArabic-Bold.ttf',
+  ]);
+  await load('Amiri', const <String>[
+    'assets/fonts/amiri/Amiri-Regular.ttf',
+    'assets/fonts/amiri/Amiri-Bold.ttf',
+  ]);
+  await load('Lucide', const <String>['assets/fonts/lucide/lucide.ttf']);
+}
 
 Widget _app(Widget home, {bool dark = false}) {
   return MaterialApp(
