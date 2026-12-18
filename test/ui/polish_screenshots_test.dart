@@ -3,28 +3,23 @@ import 'dart:ui' as ui;
 
 import 'package:cupertino_ui/cupertino_ui.dart'
     show GlobalCupertinoLocalizations;
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
-import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/features/adhkar/data/adhkar_content.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_colors.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_reading_screen.dart';
 import 'package:khatwa/features/mushaf/application/qcf_providers.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_tab_screen.dart';
-import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
-import 'package:khatwa/features/prayer/presentation/prayer_entry_theme.dart';
-import 'package:khatwa/features/prayer/presentation/prayer_screen.dart';
-import 'package:khatwa/features/prayer/presentation/qibla_screen.dart';
-import 'package:khatwa/features/prayer/presentation/settings_screens.dart';
 import 'package:khatwa/features/prayer/prayer.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
-import 'package:khatwa/ui/screens/adhkar/adhkar_landing_screen.dart';
 import 'package:khatwa/ui/models/adhkar_category_view.dart';
+import 'package:khatwa/ui/screens/adhkar/adhkar_landing_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
 const Key _shotKey = ValueKey<String>('polish_shot');
@@ -88,10 +83,6 @@ Future<void> _pumpShot(
 }
 
 void main() {
-  setUpAll(() {
-    TestWidgetsFlutterBinding.ensureInitialized();
-  });
-
   testWidgets('polish screenshots (light + dark)', (tester) async {
     tester.view.physicalSize = const Size(780, 1688);
     tester.view.devicePixelRatio = 2;
@@ -173,7 +164,9 @@ void main() {
           key: _shotKey,
           child: ProviderScope(
             overrides: [
+              // ignore: scoped_providers_should_specify_dependencies
               currentUserProvider.overrideWith((ref) => null),
+              // ignore: scoped_providers_should_specify_dependencies
               qcfSearchWarmupProvider.overrideWith((ref) async {}),
             ],
             child: _app(
