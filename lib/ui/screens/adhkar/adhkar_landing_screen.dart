@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/features/adhkar/data/adhkar_content.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_colors.dart';
@@ -44,8 +46,13 @@ class _AdhkarLandingScreenState extends State<AdhkarLandingScreen> {
   @override
   void initState() {
     super.initState();
-    _content = widget.content != null
-        ? Future<AdhkarContent>.value(widget.content)
+    _content = _load();
+  }
+
+  Future<AdhkarContent> _load() {
+    final injected = widget.content;
+    return injected != null
+        ? Future<AdhkarContent>.value(injected)
         : AdhkarContent.load();
   }
 
@@ -55,13 +62,7 @@ class _AdhkarLandingScreenState extends State<AdhkarLandingScreen> {
     super.dispose();
   }
 
-  void _retry() {
-    setState(() {
-      _content = widget.content != null
-          ? Future<AdhkarContent>.value(widget.content)
-          : AdhkarContent.load();
-    });
-  }
+  void _retry() => setState(() => _content = _load());
 
   bool get _night => Theme.of(context).brightness == Brightness.dark;
 
@@ -123,8 +124,9 @@ class _AdhkarLandingScreenState extends State<AdhkarLandingScreen> {
           scrollController: _scroll,
           categories: _categories(l10n, content),
           dhikr: _daily(content),
-          onOpenDhikr: () => showAdhkarDhikrSheet(context, _daily(content)),
-          onOpenCategory: (id) => _open(content, id),
+          onOpenDhikr: () =>
+              unawaited(showAdhkarDhikrSheet(context, _daily(content))),
+          onOpenCategory: (id) => unawaited(_open(content, id)),
           imageSlot: _night ? AdhkarImageSlot.image08 : AdhkarImageSlot.image01,
         ),
         Positioned(

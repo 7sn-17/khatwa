@@ -56,6 +56,10 @@ class AdhkarLandingView extends StatelessWidget {
     final t = KhatwaTokens.of(context);
     final open = onOpenCategory;
     final viewAll = onViewAll;
+    // A large system font grows the rows instead of truncating a category
+    // name into an ellipsis.
+    final textScale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.4);
+    final rowGrowth = 1 + (textScale - 1) * 0.65;
 
     // The ground is Khatwa's own screen colour — the same token the app paints
     // behind every screen in that mode (the dark token's `bg` in dark),
@@ -100,11 +104,12 @@ class AdhkarLandingView extends StatelessWidget {
               0,
             ),
             sliver: SliverGrid.builder(
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 2,
                 crossAxisSpacing: AdhkarLandingStyle.gridGap,
                 mainAxisSpacing: AdhkarLandingStyle.gridGap,
-                childAspectRatio: 1 / AdhkarLandingStyle.cardRatio,
+                childAspectRatio:
+                    (1 / AdhkarLandingStyle.cardRatio) / rowGrowth,
               ),
               itemCount: categories.length,
               itemBuilder: (context, index) {

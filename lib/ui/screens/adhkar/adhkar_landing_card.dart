@@ -65,7 +65,7 @@ class AdhkarLandingCard extends StatelessWidget {
               children: <Widget>[
                 Text(
                   category.title,
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.start,
                   style: TextStyle(
@@ -78,7 +78,7 @@ class AdhkarLandingCard extends StatelessWidget {
                 const SizedBox(height: 1),
                 Text(
                   category.subtitle,
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.start,
                   style: TextStyle(

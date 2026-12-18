@@ -94,6 +94,25 @@ void main() {
     expect(find.byType(UddaScreen), findsOneWidget);
   });
 
+  testWidgets('a large system font grows the cards instead of overflowing', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      _app(
+        MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+          child: AdhkarLandingScreen(content: _content()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('أذكار الصباح'), findsOneWidget);
+  });
+
   testWidgets('the landing and a category read as the same app in dark mode', (
     tester,
   ) async {
