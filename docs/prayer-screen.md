@@ -168,6 +168,8 @@ prayer screen and the «عُدّة» pill so they agree.
   immediately, a zone change re-posts the same stable ids without duplicates,
   and a day rollover cancels yesterday's stale ids.
 - No real notifications are posted by tests.
+- CI on `feature/prayer-screen-experimental` (2026-12-18): `flutter analyze`
+  clean, **544 tests passed**, isolated SQL suites green.
 
 ## Experimental build and size
 
