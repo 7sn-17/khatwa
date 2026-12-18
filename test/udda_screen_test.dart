@@ -82,6 +82,6 @@ void main() {
 
   test('tabular Hijri label is sane for a known date', () {
     // 1 Ramadan 1446 fell on 1 March 2025.
-    expect(uddaHijriLabel(DateTime(2025, 3, 1)), '١ رمضان ١٤٤٦هـ');
+    expect(uddaHijriLabel(DateTime(2025, 3)), '١ رمضان ١٤٤٦هـ');
   });
 }
