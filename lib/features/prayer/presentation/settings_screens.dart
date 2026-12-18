@@ -26,9 +26,8 @@ Widget _scaffold(BuildContext context, String title, Widget body) {
   );
 }
 
-void _push(BuildContext context, Widget screen) =>
-    Navigator.of(context)
-        .push(MaterialPageRoute(builder: (_) => PrayerTheme(child: screen)));
+void _push(BuildContext context, Widget screen) => Navigator.of(context)
+    .push(MaterialPageRoute<void>(builder: (_) => PrayerTheme(child: screen)));
 
 /// Simplified summary list. Madhab is an inline segmented toggle — no
 /// sub-screen. Every other row shows its value and opens its own screen.
@@ -180,7 +179,7 @@ class PrayerSettingsScreen extends StatelessWidget {
 // ---------------------------------------------------------------------------
 
 class PrayerLocationScreen extends StatefulWidget {
-  const PrayerLocationScreen({required this.controller});
+  const PrayerLocationScreen({required this.controller, super.key});
   final PrayerController controller;
   @override
   State<PrayerLocationScreen> createState() => PrayerLocationScreenState();
@@ -726,6 +725,26 @@ class _VoiceScreenState extends State<_VoiceScreen> {
     }
   }
 
+  Widget _downloadControl(AdhanVoice voice) {
+    if (!voice.isDownloadable || _downloaded.contains(voice.id)) {
+      return const SizedBox.shrink();
+    }
+    if (_progress.containsKey(voice.id)) {
+      return SizedBox(
+        width: 26,
+        height: 26,
+        child: CircularProgressIndicator(
+          value: _progress[voice.id],
+          strokeWidth: 2.6,
+        ),
+      );
+    }
+    return TextButton(
+      onPressed: () => _download(voice),
+      child: const Text('تنزيل'),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = widget.controller;
@@ -769,20 +788,7 @@ class _VoiceScreenState extends State<_VoiceScreen> {
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        if (v.isDownloadable && !_downloaded.contains(v.id))
-                          _progress.containsKey(v.id)
-                              ? SizedBox(
-                                  width: 26,
-                                  height: 26,
-                                  child: CircularProgressIndicator(
-                                    value: _progress[v.id],
-                                    strokeWidth: 2.6,
-                                  ),
-                                )
-                              : TextButton(
-                                  onPressed: () => _download(v),
-                                  child: const Text('تنزيل'),
-                                ),
+                        _downloadControl(v),
                         if (v.isFajrSpecial
                             ? s.fajrVoiceId == v.id
                             : s.adhanVoiceId == v.id)

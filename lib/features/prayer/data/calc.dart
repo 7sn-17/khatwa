@@ -62,7 +62,10 @@ class CalculationMethod {
     this.ishaIntervalRamadanMinutes,
     this.maghribAngle,
     this.offsets = const {},
-  }) : assert(ishaAngle != null || ishaIntervalMinutes != null);
+  }) : assert(
+         ishaAngle != null || ishaIntervalMinutes != null,
+         'Provide an Isha angle or a fixed Isha interval.',
+       );
 
   final String id;
   final String arabicName;
@@ -439,13 +442,14 @@ PrayerTimes calculatePrayerTimes({
   }
 
   // Initial guesses, refined by iteration (PrayTimes approach).
-  var fajr = 5.0,
-      sunrise = 6.0,
-      dhuhr = 12.0,
-      asr = 13.0,
-      maghrib = 18.0,
-      isha = 18.0;
-  double? fajrRaw, ishaRaw;
+  var fajr = 5.0;
+  var sunrise = 6.0;
+  var dhuhr = 12.0;
+  var asr = 13.0;
+  var maghrib = 18.0;
+  var isha = 18.0;
+  double? fajrRaw;
+  double? ishaRaw;
   for (var i = 0; i < 3; i++) {
     fajrRaw = angleTime(method.fajrAngle, fajr, -1);
     if (fajrRaw != null) fajr = fajrRaw;
@@ -510,16 +514,18 @@ PrayerTimes calculatePrayerTimes({
   double latitude,
   double longitude,
 ) {
-  const kaabaLat = 21.4225, kaabaLon = 39.8262;
+  const kaabaLat = 21.4225;
+  const kaabaLon = 39.8262;
   final dLon = _rad(kaabaLon - longitude);
-  final lat1 = _rad(latitude), lat2 = _rad(kaabaLat);
+  final lat1 = _rad(latitude);
+  final lat2 = _rad(kaabaLat);
   final y = math.sin(dLon);
   final x = math.cos(lat1) * math.tan(lat2) - math.sin(lat1) * math.cos(dLon);
   final bearing = _fix360(_deg(math.atan2(y, x)));
   final hav =
       math.pow(math.sin((lat2 - lat1) / 2), 2) +
       math.cos(lat1) * math.cos(lat2) * math.pow(math.sin(dLon / 2), 2);
-  final distance = 6371 * 2 * math.asin(math.min(1, math.sqrt(hav.toDouble())));
+  final distance = 6371 * 2 * math.asin(math.min(1, math.sqrt(hav)));
   return (bearingDegrees: bearing, distanceKm: distance);
 }
 

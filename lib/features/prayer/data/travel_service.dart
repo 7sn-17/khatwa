@@ -32,7 +32,7 @@ void prayerTravelCallbackDispatcher() {
       final settings = await store.loadSettings();
       if (settings == null || !settings.travelAutoUpdate) return true;
 
-      final location = const RepoLocationService();
+      const location = RepoLocationService();
       if (!await location.hasBackgroundPermission()) return true;
       final position = await location.currentPosition();
       if (position == null) return true;

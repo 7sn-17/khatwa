@@ -47,14 +47,9 @@ class _RecordingScheduler implements AdhanScheduler {
 }
 
 class _FakeLocation implements LocationService {
-  _FakeLocation({
-    this.permitted = false,
-    this.background = false,
-    this.position,
-  });
+  _FakeLocation({this.permitted = false, this.position});
 
   bool permitted;
-  bool background;
   ({double latitude, double longitude, String? label})? position;
 
   @override
@@ -64,7 +59,7 @@ class _FakeLocation implements LocationService {
   Future<bool> requestPermission() async => permitted;
 
   @override
-  Future<bool> hasBackgroundPermission() async => background;
+  Future<bool> hasBackgroundPermission() async => false;
 
   @override
   Future<void> openAppSettings() async {}

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
@@ -7,7 +8,7 @@ import 'package:khatwa/features/prayer/presentation/prayer_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Qibla compass UI driven by [CompassService.headingDegrees]: the native
+/// Qibla compass UI driven by the compass heading stream: the native
 /// rotation-vector stream, smoothed and true-north corrected. When the stream
 /// emits null (no sensor) the dial stays fixed and says so plainly — never
 /// fake movement.
@@ -52,7 +53,7 @@ class _QiblaScreenState extends State<QiblaScreen> {
               : 180.0;
           final aligned = hasSensor && diff.abs() <= 3;
           if (aligned && !_wasAligned) {
-            HapticFeedback.selectionClick();
+            unawaited(HapticFeedback.selectionClick());
           }
           _wasAligned = aligned;
 
@@ -231,9 +232,10 @@ class _DialPainter extends CustomPainter {
     final marker =
         centre +
         Offset(math.cos(a) * (radius - 34), math.sin(a) * (radius - 34));
-    canvas.drawCircle(marker, aligned ? 17 : 14, Paint()..color = accent);
     // White core dot inside the marker (no emoji anywhere in the design).
-    canvas.drawCircle(marker, 5, Paint()..color = Colors.white);
+    canvas
+      ..drawCircle(marker, aligned ? 17 : 14, Paint()..color = accent)
+      ..drawCircle(marker, 5, Paint()..color = Colors.white);
   }
 
   @override

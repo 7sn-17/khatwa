@@ -22,8 +22,8 @@ class AdhanVoiceStore {
   Future<Directory> _directory() async {
     final base = await getApplicationSupportDirectory();
     final directory = Directory('${base.path}/adhan_voices');
-    if (!await directory.exists()) {
-      await directory.create(recursive: true);
+    if (!directory.existsSync()) {
+      directory.createSync(recursive: true);
     }
     return directory;
   }
@@ -41,7 +41,7 @@ class AdhanVoiceStore {
     try {
       final directory = await _directory();
       final file = File('${directory.path}/${voice.id}${_extension(voice)}');
-      if (await file.exists() && await file.length() > 0) return file;
+      if (file.existsSync() && file.lengthSync() > 0) return file;
     } on Object {
       // No storage: the bundled voices remain.
     }
@@ -64,13 +64,13 @@ class AdhanVoiceStore {
     }
     final directory = await _directory();
     final file = File('${directory.path}/${voice.id}${_extension(voice)}');
-    if (await file.exists() && await file.length() > 0) return file;
+    if (file.existsSync() && file.lengthSync() > 0) return file;
     final part = File('${file.path}.part');
 
     for (var attempt = 1; attempt <= 3; attempt++) {
       final client = _clientFactory();
       try {
-        var existing = await part.exists() ? await part.length() : 0;
+        var existing = part.existsSync() ? part.lengthSync() : 0;
         final request = http.Request('GET', Uri.parse(url));
         if (existing > 0) {
           request.headers['Range'] = 'bytes=$existing-';
@@ -78,7 +78,7 @@ class AdhanVoiceStore {
         final response = await client.send(request);
         if (response.statusCode == 416) {
           // The part is not a prefix of what the server has: start over.
-          if (await part.exists()) await part.delete();
+          if (part.existsSync()) part.deleteSync();
           existing = 0;
           throw const _RetryDownload('range-not-satisfiable');
         }
@@ -91,7 +91,7 @@ class AdhanVoiceStore {
         final length = lengthHeader == null
             ? voice.bytes
             : int.tryParse(lengthHeader);
-        final total = length == null ? voice.bytes : existing + length;
+        final int? total = length == null ? voice.bytes : existing + length;
         final sink = part.openWrite(
           mode: append ? FileMode.append : FileMode.write,
         );
@@ -111,8 +111,8 @@ class AdhanVoiceStore {
         if (length != null && received < existing + length) {
           throw const _RetryDownload('incomplete');
         }
-        if (await file.exists()) await file.delete();
-        await part.rename(file.path);
+        if (file.existsSync()) file.deleteSync();
+        part.renameSync(file.path);
         return file;
       } on Object {
         if (attempt == 3) rethrow;

@@ -44,12 +44,12 @@ dependencies:
   # See "Keeping OTA healthy" in docs/OTA.md.
   flutter_patcher: 1.1.3
   flutter_riverpod: ^3.5.0
-  # GPS for the prayer times (permission requested only when opening the prayer
-  # section; a refusal falls back to the manual city search).
-  geolocator: ^14.2.0
   flutter_screenutil: ^5.9.3
   flutter_svg: ^2.0.0
   font_awesome_flutter: ^11.0.0
+  # GPS for the prayer times (permission requested only when opening the prayer
+  # section; a refusal falls back to the manual city search).
+  geolocator: ^14.2.0
   freezed_annotation: ^3.1.0
   go_router: ^18.1.5
   google_sign_in: ^7.2.0

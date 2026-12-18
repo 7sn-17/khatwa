@@ -30,7 +30,7 @@ class _PrayerEntryScreenState extends ConsumerState<PrayerEntryScreen> {
     final ready = ref.watch(prayerReadyProvider);
     return ready.when(
       loading: () => const PrayerLoadingScreen(),
-      error: (Object error, StackTrace _) => PrayerTheme(
+      error: (_, _) => PrayerTheme(
         child: Scaffold(
           appBar: AppBar(
             leading: IconButton(
@@ -44,7 +44,7 @@ class _PrayerEntryScreenState extends ConsumerState<PrayerEntryScreen> {
           ),
         ),
       ),
-      data: (PrayerController controller) {
+      data: (controller) {
         if (!_prompted) {
           _prompted = true;
           WidgetsBinding.instance.addPostFrameCallback((_) {

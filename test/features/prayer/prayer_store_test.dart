@@ -36,7 +36,6 @@ void main() {
         Prayer.fajr: false,
       },
       adhanVoiceId: 'klcc',
-      fajrVoiceId: 'fajr',
       adhanVolume: 0.45,
       preAdhanReminderMinutes: 15,
       iqamaReminderMinutes: 10,
@@ -77,7 +76,7 @@ void main() {
   test('tracking round-trips and is bounded to the last 400 days', () async {
     final prefs = await SharedPreferences.getInstance();
     final store = RepoPrayerStore(prefs);
-    final start = DateTime(2025, 1, 1);
+    final start = DateTime(2025, 1);
     final tracking = <String, Map<Prayer, DateTime>>{
       for (var i = 0; i < 410; i++)
         RepoPrayerStore.trackingKeyFor(start.add(Duration(days: i))): {

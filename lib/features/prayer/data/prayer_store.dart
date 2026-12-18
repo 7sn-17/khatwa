@@ -55,7 +55,7 @@ class RepoPrayerStore implements PrayerStore {
       final decoded = jsonDecode(raw) as Map<String, dynamic>;
       final out = <String, Map<Prayer, DateTime>>{};
       decoded.forEach((day, value) {
-        final prayers = (value as Map<String, dynamic>);
+        final prayers = value as Map<String, dynamic>;
         final one = <Prayer, DateTime>{};
         prayers.forEach((name, iso) {
           final prayer = _prayerFromName(name);

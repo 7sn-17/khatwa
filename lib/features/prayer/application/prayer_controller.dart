@@ -22,13 +22,12 @@ class PrayerController extends ChangeNotifier {
     LocationService? location,
     CompassService? compass,
     AdhanPlayer? player,
-    PrayerTravelService? travel,
+    this.travel,
   }) : store = store ?? InMemoryPrayerStore(),
        scheduler = scheduler ?? InMemoryAdhanScheduler(),
        location = location ?? InMemoryLocationService(),
        compass = compass ?? InMemoryCompassService(),
-       player = player ?? InMemoryAdhanPlayer(),
-       travel = travel;
+       player = player ?? InMemoryAdhanPlayer();
 
   final PrayerStore store;
   final AdhanScheduler scheduler;

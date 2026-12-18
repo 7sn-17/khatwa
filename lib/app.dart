@@ -54,10 +54,11 @@ class KhatwaApp extends ConsumerWidget {
     // signed-in account is known (Stage C, 4.6). Watching it here keeps it
     // running for the app's whole life, and it never touches the network: the
     // groups come from the device's own store.
-    ref.watch(reminderBootstrapProvider);
-    // The prayer feature's notification plugin and travel task are prepared
-    // once per launch; this schedules nothing until the member opens it.
-    ref.watch(prayerNotificationsBootstrapProvider);
+    ref
+      ..watch(reminderBootstrapProvider)
+      // The prayer feature's notification plugin and travel task are prepared
+      // once per launch; this schedules nothing until the member opens it.
+      ..watch(prayerNotificationsBootstrapProvider);
     return ScreenUtilInit(
       // The mushaf pages were tuned on a ~392.73 x 800.73 phone; every screen
       // scales from that, so a page looks the same on any Android screen.

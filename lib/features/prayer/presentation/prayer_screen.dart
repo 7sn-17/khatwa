@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:khatwa/features/prayer/application/prayer_controller.dart';
 import 'package:khatwa/features/prayer/data/calc.dart';
 import 'package:khatwa/features/prayer/presentation/prayer_entry_theme.dart';
@@ -62,7 +60,7 @@ class _GlassBar extends StatelessWidget {
   final int index;
   final ValueChanged<int> onChanged;
 
-  static const _items = [
+  static const List<(IconData, String)> _items = [
     (LucideIcons.clock, 'المواقيت'),
     (LucideIcons.check, 'صلاتي'),
     (LucideIcons.bookOpen, 'تدبّر'),
@@ -224,7 +222,7 @@ class _Header extends StatelessWidget {
               icon: Icon(LucideIcons.compass, color: fg),
               tooltip: 'القبلة',
               onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(
+                MaterialPageRoute<void>(
                   builder: (_) =>
                       PrayerTheme(child: QiblaScreen(controller: controller)),
                 ),
@@ -234,7 +232,7 @@ class _Header extends StatelessWidget {
               icon: Icon(LucideIcons.settings, color: fg),
               tooltip: 'الإعدادات',
               onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(
+                MaterialPageRoute<void>(
                   builder: (_) => PrayerTheme(
                     child: PrayerSettingsScreen(controller: controller),
                   ),
@@ -277,7 +275,7 @@ class _TimesTab extends StatelessWidget {
                 c.heroAsset,
                 fit: BoxFit.cover,
                 // Gradient fallback if the asset is missing: never crash.
-                errorBuilder: (_, __, ___) => const DecoratedBox(
+                errorBuilder: (_, _, _) => const DecoratedBox(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,

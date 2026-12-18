@@ -82,7 +82,7 @@ class RepoAdhanScheduler implements AdhanScheduler {
           title: _title(occurrence),
           body: _body(occurrence),
           scheduledDate: _instantFor(settings, occurrence.at),
-          notificationDetails: _detailsFor(occurrence, effective),
+          notificationDetails: _detailsFor(occurrence, settings),
           payload: _payload(occurrence),
           androidScheduleMode: scheduleMode,
         );
@@ -139,7 +139,7 @@ class RepoAdhanScheduler implements AdhanScheduler {
         title: _title(occurrence),
         body: _body(occurrence),
         scheduledDate: at,
-        notificationDetails: _detailsFor(occurrence, effective),
+        notificationDetails: _detailsFor(occurrence, settings),
         payload: _payload(occurrence),
         androidScheduleMode: await exactAlarmPermitted()
             ? AndroidScheduleMode.exactAllowWhileIdle
@@ -223,7 +223,6 @@ class RepoAdhanScheduler implements AdhanScheduler {
         'تنبيهات الصلاة',
         description: 'تنبيهات قبل الأذان، والإقامة، وتذكير الجمعة.',
         importance: Importance.high,
-        audioAttributesUsage: AudioAttributesUsage.notification,
       ),
     );
   }
@@ -252,8 +251,6 @@ class RepoAdhanScheduler implements AdhanScheduler {
             ? AudioAttributesUsage.alarm
             : AudioAttributesUsage.notification,
         visibility: NotificationVisibility.public,
-        autoCancel: true,
-        onlyAlertOnce: false,
       ),
     );
   }

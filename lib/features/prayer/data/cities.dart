@@ -87,7 +87,7 @@ City? cityByKey(String nameAr, String countryIso) {
 /// Nearest city in the bundled database to a GPS fix — used only as the
 /// on-device display label, so coordinates never leave the phone.
 City nearestCity(double latitude, double longitude) {
-  City best = allCities.first;
+  var best = allCities.first;
   var bestDistance = double.infinity;
   for (final c in allCities) {
     final dLat = c.latitude - latitude;
@@ -193,7 +193,7 @@ const List<City> allCities = [
   City('عندان', 'سوريا', 'SY', 36.289, 37.039, 'Asia/Damascus', 3),
   City('حريتان', 'سوريا', 'SY', 36.286, 37.118, 'Asia/Damascus', 3),
   City('نبل', 'سوريا', 'SY', 36.374, 36.978, 'Asia/Damascus', 3),
-  City('الزهراء', 'سوريا', 'SY', 36.352, 37.0, 'Asia/Damascus', 3),
+  City('الزهراء', 'سوريا', 'SY', 36.352, 37, 'Asia/Damascus', 3),
   City('بيروت', 'لبنان', 'LB', 33.894, 35.501, 'Asia/Beirut', 2),
   City('طرابلس', 'لبنان', 'LB', 34.437, 35.849, 'Asia/Beirut', 2),
   City('صيدا', 'لبنان', 'LB', 33.562, 35.37, 'Asia/Beirut', 2),
@@ -232,7 +232,7 @@ const List<City> allCities = [
   City('الإسكندرية', 'مصر', 'EG', 31.2, 29.919, 'Africa/Cairo', 2),
   City('الجيزة', 'مصر', 'EG', 30.013, 31.209, 'Africa/Cairo', 2),
   City('المنصورة', 'مصر', 'EG', 31.037, 31.382, 'Africa/Cairo', 2),
-  City('طنطا', 'مصر', 'EG', 30.786, 31.0, 'Africa/Cairo', 2),
+  City('طنطا', 'مصر', 'EG', 30.786, 31, 'Africa/Cairo', 2),
   City('أسيوط', 'مصر', 'EG', 27.18, 31.183, 'Africa/Cairo', 2),
   City('الأقصر', 'مصر', 'EG', 25.688, 32.64, 'Africa/Cairo', 2),
   City('أسوان', 'مصر', 'EG', 24.089, 32.899, 'Africa/Cairo', 2),
@@ -395,7 +395,7 @@ const List<City> allCities = [
   City('إزمير', 'تركيا', 'TR', 38.419, 27.129, 'Europe/Istanbul', 3),
   City('بورصة', 'تركيا', 'TR', 40.188, 29.061, 'Europe/Istanbul', 3),
   City('أنطاليا', 'تركيا', 'TR', 36.897, 30.713, 'Europe/Istanbul', 3),
-  City('أضنة', 'تركيا', 'TR', 37.0, 35.321, 'Europe/Istanbul', 3),
+  City('أضنة', 'تركيا', 'TR', 37, 35.321, 'Europe/Istanbul', 3),
   City('قونية', 'تركيا', 'TR', 37.874, 32.493, 'Europe/Istanbul', 3),
   City('غازي عنتاب', 'تركيا', 'TR', 37.066, 37.383, 'Europe/Istanbul', 3),
   City('طرابزون', 'تركيا', 'TR', 41.003, 39.717, 'Europe/Istanbul', 3),

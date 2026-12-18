@@ -1,6 +1,6 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:khatwa/features/prayer/prayer.dart';
+import 'package:material_ui/material_ui.dart';
 
 Widget wrap(PrayerController c, {bool dark = false, double textScale = 1}) {
   return MaterialApp(

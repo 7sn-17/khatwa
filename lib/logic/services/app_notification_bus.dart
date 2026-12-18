@@ -46,8 +46,7 @@ class AppNotificationBus {
           }
         },
       );
-      _initialized = ok ?? false;
-      return _initialized;
+      return _initialized = ok ?? false;
     } on Object {
       _initialized = false;
       return false;

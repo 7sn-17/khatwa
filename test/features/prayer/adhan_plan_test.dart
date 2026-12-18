@@ -7,7 +7,7 @@ void main() {
   final now = DateTime(2026, 12, 18, 4);
 
   test('plans at least seven days ahead and never in the past', () {
-    final plan = planAdhanNotifications(PrayerSettings(), now, days: 10);
+    final plan = planAdhanNotifications(PrayerSettings(), now);
     final days = plan.map((o) => adhanDayKey(o.at)).toSet();
     expect(days.length, greaterThanOrEqualTo(7));
     expect(plan.every((o) => !o.at.isBefore(now)), isTrue);
@@ -36,10 +36,8 @@ void main() {
     final settings = PrayerSettings(
       preAdhanReminderMinutes: 15,
       iqamaReminderMinutes: 10,
-      fridayReminder: true,
-      fajrSpecialAlarm: true,
     );
-    final plan = planAdhanNotifications(settings, now, days: 10);
+    final plan = planAdhanNotifications(settings, now);
     expect(plan.where((o) => o.kind == AdhanEventKind.preReminder), isNotEmpty);
     expect(plan.where((o) => o.kind == AdhanEventKind.iqama), isNotEmpty);
     expect(plan.where((o) => o.kind == AdhanEventKind.friday), isNotEmpty);

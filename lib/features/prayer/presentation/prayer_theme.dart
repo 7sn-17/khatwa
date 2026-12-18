@@ -19,15 +19,10 @@ class PrayerColors {
 }
 
 ThemeData prayerLightTheme() {
-  final scheme =
-      ColorScheme.fromSeed(
-        seedColor: PrayerColors.emerald,
-        brightness: Brightness.light,
-      ).copyWith(
-        primary: PrayerColors.emerald,
-        secondary: PrayerColors.goldMuted,
-        surface: Colors.white,
-      );
+  final scheme = ColorScheme.fromSeed(
+    seedColor: PrayerColors.emerald,
+    brightness: Brightness.light,
+  ).copyWith(primary: PrayerColors.emerald, secondary: PrayerColors.goldMuted);
   return ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
@@ -75,10 +70,10 @@ String formatTimeAr(DateTime t) {
 }
 
 String formatCountdown(Duration d) {
-  if (d.isNegative) d = Duration.zero;
-  final h = d.inHours;
-  final m = d.inMinutes % 60;
-  final s = d.inSeconds % 60;
+  final duration = d.isNegative ? Duration.zero : d;
+  final h = duration.inHours;
+  final m = duration.inMinutes % 60;
+  final s = duration.inSeconds % 60;
   String two(int v) => v.toString().padLeft(2, '0');
   return h > 0 ? '$h:${two(m)}:${two(s)}' : '${two(m)}:${two(s)}';
 }
