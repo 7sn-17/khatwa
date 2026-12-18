@@ -21,12 +21,14 @@ void main() {
 
   test('silent mode and a switched-off bell schedule nothing', () {
     final silent = PrayerSettings(
+      fridayReminder: false,
       notifyModes: {
         for (final p in obligatoryPrayers) p: PrayerNotifyMode.silent,
       },
     );
     expect(planAdhanNotifications(silent, now), isEmpty);
     final noBells = PrayerSettings(
+      fridayReminder: false,
       bellEnabled: {for (final p in Prayer.values) p: false},
     );
     expect(planAdhanNotifications(noBells, now), isEmpty);

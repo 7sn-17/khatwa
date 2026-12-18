@@ -2,11 +2,15 @@ import 'package:khatwa/features/prayer/data/services.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
+bool _timeZonesReady = false;
+
 /// Initialises the IANA timezone database used for DST-correct prayer times.
-/// Safe to call more than once; the package keeps a single database.
+/// Safe and cheap to call more than once; the package keeps a single database.
 void initializePrayerTimeZones() {
+  if (_timeZonesReady) return;
   try {
     tz_data.initializeTimeZones();
+    _timeZonesReady = true;
   } on Object {
     // Already initialised (or unavailable): the caller falls back to the
     // city's standard offset, never to a crash.
@@ -23,6 +27,7 @@ double utcOffsetHoursForZone(
   DateTime date, {
   double fallback = 3,
 }) {
+  initializePrayerTimeZones();
   try {
     final location = tz.getLocation(zone);
     final local = tz.TZDateTime(location, date.year, date.month, date.day, 12);
