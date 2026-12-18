@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/features/prayer/application/prayer_controller.dart';
 import 'package:khatwa/features/prayer/application/prayer_providers.dart';
 import 'package:khatwa/features/prayer/data/adhan_voices.dart';
@@ -193,7 +194,22 @@ class PrayerLocationScreenState extends State<PrayerLocationScreen> {
   @override
   Widget build(BuildContext context) {
     final c = widget.controller;
-    final results = searchCities(_query);
+    final tok = KhatwaTokens.of(context);
+    final query = _query.trim();
+    final results = query.isEmpty
+        ? allCities
+        : searchCities(query, limit: allCities.length);
+    // A flat list of country headers and city rows, so all 499 entries scroll
+    // as one sheet and each country stays grouped.
+    final entries = <Object>[];
+    String? lastCountry;
+    for (final city in results) {
+      if (city.countryAr != lastCountry) {
+        entries.add(city.countryAr);
+        lastCountry = city.countryAr;
+      }
+      entries.add(city);
+    }
     return _scaffold(
       context,
       'الموقع',
@@ -254,31 +270,54 @@ class PrayerLocationScreenState extends State<PrayerLocationScreen> {
             ),
           ),
           Expanded(
-            child: ListView.builder(
-              itemCount: results.length,
-              itemBuilder: (context, i) {
-                final city = results[i];
-                final selected =
-                    !c.settings.useGps &&
-                    c.settings.city.nameAr == city.nameAr &&
-                    c.settings.city.countryIso == city.countryIso;
-                return ListTile(
-                  leading: const Icon(LucideIcons.mapPin, size: 19),
-                  title: Text(city.nameAr),
-                  subtitle: Text(city.countryAr),
-                  trailing: selected
-                      ? const Icon(
-                          LucideIcons.check,
-                          color: PrayerColors.emerald,
-                        )
-                      : null,
-                  onTap: () async {
-                    await c.selectCity(city);
-                    if (context.mounted) Navigator.of(context).maybePop();
-                  },
-                );
-              },
-            ),
+            child: entries.isEmpty
+                ? Center(
+                    child: Text(
+                      'لا توجد مدينة بهذا الاسم',
+                      style: TextStyle(color: tok.muted),
+                    ),
+                  )
+                : ListView.builder(
+                    key: const ValueKey('city_list'),
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    padding: const EdgeInsets.only(bottom: 24),
+                    itemCount: entries.length,
+                    itemBuilder: (context, i) {
+                      final entry = entries[i];
+                      if (entry is String) {
+                        return Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
+                          child: Text(
+                            entry,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: tok.goldText,
+                            ),
+                          ),
+                        );
+                      }
+                      final city = entry as City;
+                      final selected =
+                          !c.settings.useGps &&
+                          c.settings.city.nameAr == city.nameAr &&
+                          c.settings.city.countryIso == city.countryIso;
+                      return ListTile(
+                        leading: const Icon(LucideIcons.mapPin, size: 19),
+                        title: Text(city.nameAr),
+                        trailing: selected
+                            ? Icon(LucideIcons.check, color: tok.pri)
+                            : null,
+                        onTap: () async {
+                          await c.selectCity(city);
+                          if (context.mounted) {
+                            Navigator.of(context).maybePop();
+                          }
+                        },
+                      );
+                    },
+                  ),
           ),
         ],
       ),
@@ -323,9 +362,9 @@ class _MethodScreen extends StatelessWidget {
                           : 'فجر ${m.fajrAngle}° · عشاء ${m.ishaAngle}°',
                     ),
                     trailing: s.method.id == m.id
-                        ? const Icon(
+                        ? Icon(
                             LucideIcons.check,
-                            color: PrayerColors.emerald,
+                            color: KhatwaTokens.of(context).pri,
                           )
                         : null,
                     onTap: () => c.setMethod(m),
@@ -350,9 +389,9 @@ class _MethodScreen extends StatelessWidget {
                             ),
                           ),
                           if (s.method.id == 'custom')
-                            const Icon(
+                            Icon(
                               LucideIcons.check,
-                              color: PrayerColors.emerald,
+                              color: KhatwaTokens.of(context).pri,
                             ),
                         ],
                       ),
@@ -554,13 +593,7 @@ class _AdhanScreen extends StatelessWidget {
                 '',
                 () => _push(context, _ExtraAlertsScreen(controller: c)),
               ),
-              _group(
-                context,
-                LucideIcons.shieldCheck,
-                'الأذونات',
-                '',
-                () => _push(context, _PermissionsScreen(controller: c)),
-              ),
+              _PermissionsAccordion(controller: c),
             ],
           ),
         );
@@ -589,6 +622,165 @@ class _AdhanScreen extends StatelessWidget {
         trailing: const Icon(LucideIcons.chevronLeft, size: 19),
         onTap: onTap,
       ),
+    );
+  }
+}
+
+/// The permissions are **part of this screen**, not a second route: tapping
+/// «الأذونات» expands the exact-alarm and battery rows in place, so a member
+/// can grant and re-check without losing the adhan settings behind a push.
+class _PermissionsAccordion extends StatefulWidget {
+  const _PermissionsAccordion({required this.controller});
+  final PrayerController controller;
+
+  @override
+  State<_PermissionsAccordion> createState() => _PermissionsAccordionState();
+}
+
+class _PermissionsAccordionState extends State<_PermissionsAccordion>
+    with WidgetsBindingObserver {
+  bool _open = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = KhatwaTokens.of(context);
+    final sch = widget.controller.scheduler;
+    return Card(
+      elevation: 0,
+      margin: const EdgeInsets.only(bottom: 8),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      child: Column(
+        children: [
+          Semantics(
+            button: true,
+            expanded: _open,
+            child: InkWell(
+              key: const ValueKey('permissions_toggle'),
+              borderRadius: BorderRadius.circular(18),
+              onTap: () => setState(() => _open = !_open),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+                child: Row(
+                  children: [
+                    Icon(LucideIcons.shieldCheck, size: 21),
+                    const SizedBox(width: 16),
+                    const Expanded(
+                      child: Text(
+                        'الأذونات',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    Icon(
+                      _open ? LucideIcons.chevronUp : LucideIcons.chevronDown,
+                      size: 20,
+                      color: t.muted,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: _open
+                ? Padding(
+                    key: const ValueKey('permissions_content'),
+                    padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                    child: Column(
+                      children: [
+                        Divider(height: 1, color: t.line),
+                        _permRow(
+                          context,
+                          LucideIcons.bellRing,
+                          'الإشعارات',
+                          sch.notificationsPermitted,
+                          sch.requestNotificationPermission,
+                        ),
+                        _permRow(
+                          context,
+                          LucideIcons.alarmClock,
+                          'المنبه الدقيق',
+                          sch.exactAlarmPermitted,
+                          sch.requestExactAlarmPermission,
+                        ),
+                        _permRow(
+                          context,
+                          LucideIcons.batteryCharging,
+                          'استثناء البطارية',
+                          sch.batteryExemptionGranted,
+                          sch.requestBatteryExemption,
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+                          child: Text(
+                            'بدون إذن الإشعارات أو المنبه الدقيق تبقى المواقيت '
+                            'تعمل، وتُجدول التنبيهات بأقل دقة متاحة.',
+                            style: TextStyle(fontSize: 13, color: t.muted),
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                : const SizedBox(width: double.infinity),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _permRow(
+    BuildContext context,
+    IconData icon,
+    String title,
+    Future<bool> Function() status,
+    Future<void> Function() request,
+  ) {
+    final t = KhatwaTokens.of(context);
+    return FutureBuilder<bool>(
+      future: status(),
+      builder: (context, snap) {
+        final granted = snap.data ?? false;
+        return ListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+          leading: Icon(icon, size: 21),
+          title: Text(
+            title,
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
+          subtitle: Text(granted ? 'مفعّل' : 'غير مفعّل'),
+          trailing: granted
+              ? Icon(LucideIcons.check, color: t.pri)
+              : FilledButton(
+                  onPressed: () async {
+                    await request();
+                    if (mounted) setState(() {});
+                  },
+                  child: const Text('تفعيل'),
+                ),
+        );
+      },
     );
   }
 }
@@ -665,10 +857,31 @@ class _VoiceScreen extends ConsumerStatefulWidget {
 }
 
 class _VoiceScreenState extends ConsumerState<_VoiceScreen> {
+  StreamSubscription<bool>? _playingSub;
+  String? _previewId;
+  bool _playing = false;
+  int _previewToken = 0;
+
   @override
   void initState() {
     super.initState();
     unawaited(ref.read(adhanVoiceDownloadsProvider).load());
+    _playingSub = widget.controller.player.previewPlaying.listen((playing) {
+      if (!mounted) return;
+      if (_previewId != null && playing != _playing) {
+        setState(() => _playing = playing);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    unawaited(_playingSub?.cancel());
+    _previewToken++;
+    if (_previewId != null) {
+      unawaited(widget.controller.player.stop());
+    }
+    super.dispose();
   }
 
   String _subtitle(AdhanVoice voice, VoiceDownloadStatus status) {
@@ -689,16 +902,39 @@ class _VoiceScreenState extends ConsumerState<_VoiceScreen> {
     }
   }
 
-  Future<void> _preview(AdhanVoice voice) async {
+  Future<void> _togglePreview(AdhanVoice voice) async {
     final downloads = ref.read(adhanVoiceDownloadsProvider);
-    if (!downloads.isStored(voice.id)) {
-      final ok = await downloads.download(voice.id);
-      if (!ok || !mounted) return;
+    final player = widget.controller.player;
+    if (_previewId == voice.id) {
+      _previewToken++;
+      await player.stop();
+      if (!mounted) return;
+      setState(() {
+        _previewId = null;
+        _playing = false;
+      });
+      return;
     }
-    await widget.controller.player.playPreview(
-      voice.id,
-      widget.controller.settings.adhanVolume,
-    );
+    final token = ++_previewToken;
+    if (_previewId != null) await player.stop();
+    if (!mounted) return;
+    setState(() {
+      _previewId = voice.id;
+      _playing = false;
+    });
+    if (!downloads.isStored(voice.id)) {
+      // Selecting a voice prioritises this download; an already running
+      // transfer is shared, never restarted.
+      final ok = await downloads.download(voice.id);
+      if (!ok || !mounted || token != _previewToken) return;
+    }
+    if (!mounted || token != _previewToken) return;
+    await player.playPreview(voice.id, widget.controller.settings.adhanVolume);
+    if (!mounted || token != _previewToken) return;
+    setState(() {
+      _previewId = null;
+      _playing = false;
+    });
   }
 
   Widget _downloadControl(AdhanVoice voice, VoiceDownloadStatus status) {
@@ -762,8 +998,19 @@ class _VoiceScreenState extends ConsumerState<_VoiceScreen> {
                       ),
                       child: ListTile(
                         leading: IconButton(
-                          icon: const Icon(LucideIcons.play),
-                          onPressed: () => unawaited(_preview(v)),
+                          key: ValueKey('preview_${v.id}'),
+                          tooltip: _previewId == v.id && _playing
+                              ? 'إيقاف المعاينة'
+                              : 'معاينة الصوت',
+                          icon: Icon(
+                            _previewId == v.id && _playing
+                                ? LucideIcons.pause
+                                : LucideIcons.play,
+                            color: _previewId == v.id
+                                ? KhatwaTokens.of(context).pri
+                                : null,
+                          ),
+                          onPressed: () => unawaited(_togglePreview(v)),
                         ),
                         title: Text(v.arabicName),
                         subtitle: Text(_subtitle(v, status)),
@@ -774,9 +1021,9 @@ class _VoiceScreenState extends ConsumerState<_VoiceScreen> {
                             if (v.isFajrSpecial
                                 ? s.fajrVoiceId == v.id
                                 : s.adhanVoiceId == v.id)
-                              const Icon(
+                              Icon(
                                 LucideIcons.check,
-                                color: PrayerColors.emerald,
+                                color: KhatwaTokens.of(context).pri,
                               ),
                           ],
                         ),
@@ -960,119 +1207,6 @@ Widget _minutesRow(
   );
 }
 
-/// Permission status rows: the real status and request flows via the
-/// scheduler (exact alarm, notifications, battery exemption). The screen
-/// re-reads them whenever the member returns from a system screen.
-/// Permission status rows: the real status and request flows via the
-/// scheduler (exact alarm, notifications, battery exemption). The screen
-/// re-reads them whenever the member returns from a system screen.
-class _PermissionsScreen extends StatefulWidget {
-  const _PermissionsScreen({required this.controller});
-  final PrayerController controller;
-  @override
-  State<_PermissionsScreen> createState() => _PermissionsScreenState();
-}
-
-class _PermissionsScreenState extends State<_PermissionsScreen>
-    with WidgetsBindingObserver {
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && mounted) setState(() {});
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final sch = widget.controller.scheduler;
-    return _scaffold(
-      context,
-      'الأذونات',
-      ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-        children: [
-          _permRow(
-            LucideIcons.bellRing,
-            'الإشعارات',
-            sch.notificationsPermitted(),
-            sch.requestNotificationPermission,
-          ),
-          _permRow(
-            LucideIcons.alarmClock,
-            'المنبه الدقيق',
-            sch.exactAlarmPermitted(),
-            sch.requestExactAlarmPermission,
-          ),
-          _permRow(
-            LucideIcons.batteryCharging,
-            'استثناء البطارية',
-            sch.batteryExemptionGranted(),
-            sch.requestBatteryExemption,
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
-            child: Text(
-              'بدون إذن الإشعارات أو المنبه الدقيق تبقى المواقيت '
-              'تعمل، وتُجدول التنبيهات بأقل دقة متاحة.',
-              style: TextStyle(
-                fontSize: 13,
-                color: Theme.of(context).colorScheme.onSurface
-                    .withValues(alpha: 0.65),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _permRow(
-    IconData icon,
-    String title,
-    Future<bool> status,
-    Future<void> Function() request,
-  ) {
-    return Card(
-      elevation: 0,
-      margin: const EdgeInsets.only(bottom: 8),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      child: FutureBuilder<bool>(
-        future: status,
-        builder: (context, snap) {
-          final granted = snap.data ?? false;
-          return ListTile(
-            leading: Icon(icon, size: 21),
-            title: Text(
-              title,
-              style: const TextStyle(fontWeight: FontWeight.w600),
-            ),
-            subtitle: Text(granted ? 'مفعّل' : 'غير مفعّل'),
-            trailing: granted
-                ? const Icon(LucideIcons.check, color: PrayerColors.emerald)
-                : FilledButton(
-                    onPressed: () async {
-                      await request();
-                      if (mounted) setState(() {});
-                    },
-                    child: const Text('تفعيل'),
-                  ),
-          );
-        },
-      ),
-    );
-  }
-}
-
 class _IqamaScreen extends StatelessWidget {
   const _IqamaScreen({required this.controller});
   final PrayerController controller;
@@ -1227,7 +1361,10 @@ class _TravelScreenState extends State<_TravelScreen>
                       : 'غير مفعّل — افتح الإعدادات واختر «السماح دائمًا»',
                 ),
                 trailing: _backgroundGranted
-                    ? const Icon(LucideIcons.check, color: PrayerColors.emerald)
+                    ? Icon(
+                        LucideIcons.check,
+                        color: KhatwaTokens.of(context).pri,
+                      )
                     : FilledButton(
                         onPressed: _openBackgroundSettings,
                         child: const Text('فتح الإعدادات'),

@@ -30,6 +30,7 @@ class AdhkarPalette {
     required this.checkFill,
     required this.checkIcon,
     required this.headerScrim,
+    required this.shadow,
   });
 
   factory AdhkarPalette.fromTokens(KhatwaTokens t) => AdhkarPalette(
@@ -49,6 +50,7 @@ class AdhkarPalette {
     checkFill: t.gold,
     checkIcon: t.bg,
     headerScrim: KhatwaTokens.dark.bg,
+    shadow: t.shadow,
   );
 
   /// The overlay palette for text sitting on the owner's photographs. It is
@@ -74,4 +76,5 @@ class AdhkarPalette {
   final Color checkFill;
   final Color checkIcon;
   final Color headerScrim;
+  final Color shadow;
 }

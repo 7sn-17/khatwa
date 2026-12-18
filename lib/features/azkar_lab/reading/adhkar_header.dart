@@ -25,6 +25,10 @@ class AdhkarHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final top = MediaQuery.of(context).padding.top;
+    final cacheWidth =
+        (MediaQuery.sizeOf(context).width *
+                MediaQuery.devicePixelRatioOf(context))
+            .round();
     return SizedBox(
       height: height + top,
       child: Stack(
@@ -33,6 +37,7 @@ class AdhkarHeader extends StatelessWidget {
           Image.asset(
             imageAsset,
             fit: BoxFit.cover,
+            cacheWidth: cacheWidth,
             errorBuilder: (context, error, stackTrace) =>
                 ColoredBox(color: palette.card),
           ),

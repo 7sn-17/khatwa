@@ -11,6 +11,7 @@ import 'package:khatwa/features/azkar_lab/reading/adhkar_reading_screen.dart';
 import 'package:khatwa/features/udda/presentation/udda_screen.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/ui/screens/adhkar/adhkar_landing_screen.dart';
+import 'package:khatwa/ui/screens/adhkar/adhkar_landing_style.dart';
 import 'package:material_ui/material_ui.dart';
 
 const String _me =
@@ -92,6 +93,32 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(AdhkarLandingScreen), findsNothing);
     expect(find.byType(UddaScreen), findsOneWidget);
+  });
+
+  testWidgets('the reminder strip sits at the bottom, with no dead area', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final l10n = await AppLocalizations.delegate.load(const Locale('ar'));
+    await tester.pumpWidget(_app(AdhkarLandingScreen(content: _content())));
+    await tester.pumpAndSettle();
+    final bottom = tester.getBottomRight(find.text(l10n.adhkarReminder)).dy;
+    expect(bottom, greaterThan(1500));
+  });
+
+  testWidgets('the daily dhikr sheet never shows the source disclaimer', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_app(AdhkarLandingScreen(content: _content())));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(AdhkarLandingStyle.dhikrPillKey));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('لا يتوفّر مصدر موثّق'), findsNothing);
   });
 
   testWidgets('a large system font grows the cards instead of overflowing', (

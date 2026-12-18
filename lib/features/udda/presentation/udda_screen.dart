@@ -122,9 +122,7 @@ class UddaScreen extends StatelessWidget {
                     archHeight: 196,
                     iconSize: 156,
                     nameSize: 21,
-                    gradient: tokens.isDark
-                        ? const <Color>[Color(0xFF173B32), Color(0xFF10291F)]
-                        : const <Color>[Color(0xFFDDEEE6), Color(0xFFF3EAD2)],
+                    gradient: <Color>[tokens.soft, tokens.card],
                     onTap: onOpenMushaf,
                   ),
                   const SizedBox(height: 16),
@@ -138,15 +136,7 @@ class UddaScreen extends StatelessWidget {
                           archHeight: 158,
                           iconSize: 112,
                           nameSize: 18,
-                          gradient: tokens.isDark
-                              ? const <Color>[
-                                  Color(0xFF3A2E12),
-                                  Color(0xFF241C0B),
-                                ]
-                              : const <Color>[
-                                  Color(0xFFF6E9CC),
-                                  Color(0xFFFBF3DE),
-                                ],
+                          gradient: <Color>[tokens.card2, tokens.card],
                           onTap: onOpenPrayer,
                         ),
                       ),
@@ -158,15 +148,7 @@ class UddaScreen extends StatelessWidget {
                           archHeight: 158,
                           iconSize: 112,
                           nameSize: 18,
-                          gradient: tokens.isDark
-                              ? const <Color>[
-                                  Color(0xFF1B332B),
-                                  Color(0xFF12241D),
-                                ]
-                              : const <Color>[
-                                  Color(0xFFE2EFEA),
-                                  Color(0xFFF0F7F2),
-                                ],
+                          gradient: <Color>[tokens.soft, tokens.card2],
                           onTap: onOpenAdhkar,
                         ),
                       ),

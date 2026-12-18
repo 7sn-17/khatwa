@@ -29,13 +29,21 @@ class RepoAdhanPlayer implements AdhanPlayer {
   bool _fallback = false;
 
   @override
+  Stream<bool> get previewPlaying =>
+      _player.playerStateStream.map((state) => state.playing).distinct();
+
+  @override
   Future<void> playPreview(String voiceId, double volume) async {
     final voice = voiceById(voiceId);
     final file = await _voices.downloadedFile(voice.id);
     // Preview never streams an undownloaded voice and never falls back to the
     // system ringtone: the voice screen starts its download instead.
     if (file == null) return;
-    await _playSource(AudioSource.file(file.path, tag: _tag(voice)), volume);
+    await _playSource(
+      AudioSource.file(file.path, tag: _tag(voice)),
+      volume,
+      waitForEnd: true,
+    );
   }
 
   @override
@@ -59,7 +67,11 @@ class RepoAdhanPlayer implements AdhanPlayer {
     await _playSource(AudioSource.file(file.path, tag: _tag(voice)), volume);
   }
 
-  Future<void> _playSource(AudioSource source, double volume) async {
+  Future<void> _playSource(
+    AudioSource source,
+    double volume, {
+    bool waitForEnd = false,
+  }) async {
     try {
       await stopPlayerOnly();
       await PrayerDevice.stopFallbackAlarm();
@@ -67,8 +79,15 @@ class RepoAdhanPlayer implements AdhanPlayer {
       await _player.setAudioSource(source);
       await _player.setVolume(volume.clamp(0.0, 1.0));
       _playing = true;
-      // `play()` completes when playback ends; never await it here.
-      unawaited(_player.play());
+      if (waitForEnd) {
+        // The preview row mirrors the real player: this completes when the
+        // clip ends, is paused from the notification, or is stopped.
+        await _player.play();
+        _playing = false;
+      } else {
+        // A scheduled adhan must never block its caller.
+        unawaited(_player.play());
+      }
     } on Object {
       _playing = false;
     }
@@ -112,5 +131,6 @@ class RepoAdhanPlayer implements AdhanPlayer {
     id: 'prayer-adhan-${voice.id}',
     title: voice.arabicName,
     artist: 'خطوة',
+    album: 'خطوة',
   );
 }

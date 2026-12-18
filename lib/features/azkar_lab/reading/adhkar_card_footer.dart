@@ -3,14 +3,15 @@ import 'package:khatwa/features/azkar_lab/reading/adhkar_styles.dart';
 import 'package:khatwa/ui/widgets/design/lu_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Per-card footer: two EQUAL halves with a thin divider.
-/// Physical layout (RTL screen): SHARE on the LEFT, REPETITION on the RIGHT.
-/// In an RTL Row the first child sits on the right, so repetition is first.
+/// Per-card footer: two equal halves. The counter starts at **0** and each tap
+/// adds one; at `count == total` the card is complete, and one more tap returns
+/// it to 0. The control is never disabled, because the reset is part of the
+/// cycle.
 class AdhkarCardFooter extends StatelessWidget {
   const AdhkarCardFooter({
     super.key,
     required this.itemId,
-    required this.remaining,
+    required this.count,
     required this.total,
     required this.palette,
     required this.onRepeat,
@@ -18,7 +19,7 @@ class AdhkarCardFooter extends StatelessWidget {
   });
 
   final String itemId;
-  final int remaining;
+  final int count;
   final int total;
   final AdhkarPalette palette;
   final VoidCallback onRepeat;
@@ -26,7 +27,7 @@ class AdhkarCardFooter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final done = remaining == 0;
+    final complete = count >= total;
     return Material(
       color: palette.footer,
       child: DecoratedBox(
@@ -38,16 +39,13 @@ class AdhkarCardFooter extends StatelessWidget {
           child: Row(
             textDirection: TextDirection.rtl,
             children: [
-              // RIGHT half: repetition
               Expanded(
                 child: InkWell(
                   key: ValueKey('repeat_$itemId'),
-                  onTap: done ? null : onRepeat,
+                  onTap: onRepeat,
                   splashColor: palette.gold.withValues(alpha: 40 / 255),
                   highlightColor: palette.gold.withValues(alpha: 20 / 255),
                   child: Center(
-                    // A narrow phone or a large font wraps the count onto a
-                    // second line instead of overflowing the fixed footer.
                     child: Wrap(
                       alignment: WrapAlignment.center,
                       crossAxisAlignment: WrapCrossAlignment.center,
@@ -64,13 +62,24 @@ class AdhkarCardFooter extends StatelessWidget {
                           mainAxisSize: MainAxisSize.min,
                           textDirection: TextDirection.rtl,
                           children: [
+                            if (complete)
+                              Padding(
+                                padding: const EdgeInsetsDirectional.only(
+                                  end: 3,
+                                ),
+                                child: Icon(
+                                  Lu.check,
+                                  size: 16,
+                                  color: palette.progressFill,
+                                ),
+                              ),
                             AnimatedSwitcher(
-                              duration: const Duration(milliseconds: 180),
+                              duration: const Duration(milliseconds: 160),
                               transitionBuilder: (c, a) =>
                                   ScaleTransition(scale: a, child: c),
                               child: Text(
-                                '$remaining',
-                                key: ValueKey(remaining),
+                                '$count',
+                                key: ValueKey<int>(count),
                                 style: AdhkarStyles.footerCount(palette),
                               ),
                             ),
@@ -86,7 +95,6 @@ class AdhkarCardFooter extends StatelessWidget {
                 ),
               ),
               Container(width: 1, height: 28, color: palette.divider),
-              // LEFT half: share
               Expanded(
                 child: InkWell(
                   key: ValueKey('share_$itemId'),

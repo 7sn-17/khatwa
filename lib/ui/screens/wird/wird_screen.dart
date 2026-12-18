@@ -3517,15 +3517,18 @@ class _WeekCard extends StatelessWidget {
     final line = isDark ? KhatwaColors.darkLine : KhatwaColors.lightLine;
     final ink = isDark ? KhatwaColors.darkInk : KhatwaColors.lightInk;
     final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
-    final labels = <String>[
-      l10n.sunday,
-      l10n.monday,
-      l10n.tuesday,
-      l10n.wednesday,
-      l10n.thursday,
-      l10n.friday,
-      l10n.today,
-    ];
+    // The server's week is oldest-first and ends today. Label each dot from
+    // its own date, never from a fixed Sunday..Friday list (which put the
+    // wrong weekday under the right state whenever today was not Friday).
+    final dates = today.weekDates.length == today.weekStates.length
+        ? today.weekDates
+        : <DateTime>[
+            for (var i = 0; i < today.weekStates.length; i++)
+              DateTime.now().subtract(
+                Duration(days: today.weekStates.length - 1 - i),
+              ),
+          ];
+    final labels = weekStripLabels(l10n, dates);
     return Container(
       // No bottom margin: the 9px gap below comes from the
       // SizedBox between the week card and the groups section.

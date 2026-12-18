@@ -122,17 +122,19 @@ class AdhkarLandingView extends StatelessWidget {
               },
             ),
           ),
-          SliverPadding(
-            padding: const EdgeInsetsDirectional.fromSTEB(
-              AdhkarLandingStyle.pageInset,
-              14,
-              AdhkarLandingStyle.pageInset,
-              122,
-            ),
-            sliver: SliverList.list(
-              children: <Widget>[
-                AdhkarReminderStrip(text: l10n.adhkarReminder),
-              ],
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: Padding(
+              padding: EdgeInsetsDirectional.fromSTEB(
+                AdhkarLandingStyle.pageInset,
+                14,
+                AdhkarLandingStyle.pageInset,
+                18 + MediaQuery.paddingOf(context).bottom,
+              ),
+              child: Align(
+                alignment: Alignment.bottomCenter,
+                child: AdhkarReminderStrip(text: l10n.adhkarReminder),
+              ),
             ),
           ),
         ],

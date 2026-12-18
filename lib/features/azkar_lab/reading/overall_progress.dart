@@ -30,6 +30,8 @@ class OverallProgress extends StatelessWidget {
               child: Text(
                 'تم إنجاز $completed من $total',
                 key: const ValueKey('progress_text'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: AdhkarStyles.footerLabel(palette).copyWith(fontSize: 14),
               ),
             ),

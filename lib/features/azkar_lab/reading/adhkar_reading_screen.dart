@@ -2,18 +2,25 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
+import 'package:khatwa/features/azkar_lab/reading/adhkar_assets.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_card.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_colors.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_header.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_item.dart';
+import 'package:khatwa/features/azkar_lab/reading/adhkar_share_image.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_styles.dart';
 import 'package:khatwa/features/azkar_lab/reading/font_size_controls.dart';
 import 'package:khatwa/features/azkar_lab/reading/overall_progress.dart';
+import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
-typedef AdhkarShareHandler = Future<void> Function(String text);
+typedef AdhkarShareHandler = Future<void> Function(AdhkarItem item);
 
-/// One long vertical reading page. Isolated preview state only.
+/// One category's reading page with a floating bottom bar.
+///
+/// The counter of every dhikr starts at **0**. Each tap adds one; when it
+/// reaches the required count the card is complete; one more tap resets it to
+/// 0 and the overall progress follows the real completed-item count.
 class AdhkarReadingScreen extends StatefulWidget {
   const AdhkarReadingScreen({
     super.key,
@@ -22,7 +29,7 @@ class AdhkarReadingScreen extends StatefulWidget {
     this.subtitle,
     this.variant = AdhkarVariant.day,
     this.headerImageAsset = 'assets/adhkar/adhkar_image_01.jpg',
-    this.onShareText,
+    this.onShareImage,
   });
 
   final String title;
@@ -31,49 +38,94 @@ class AdhkarReadingScreen extends StatefulWidget {
   final AdhkarVariant variant;
   final String headerImageAsset;
 
-  /// Inject the app's real share implementation (e.g. share_plus).
-  /// Default (no extra dependency): copies the card text to the clipboard.
-  final AdhkarShareHandler? onShareText;
+  /// Production uses the card-image renderer; tests can inject a handler.
+  final AdhkarShareHandler? onShareImage;
 
   @override
   State<AdhkarReadingScreen> createState() => _AdhkarReadingScreenState();
 }
 
 class _AdhkarReadingScreenState extends State<AdhkarReadingScreen> {
-  late List<int> _remaining;
+  late List<int> _counts;
   double _fontSize = AdhkarStyles.defaultFontSize;
+  bool _precached = false;
 
   @override
   void initState() {
     super.initState();
-    _remaining = widget.items.map((e) => e.startRemaining).toList();
+    _counts = List<int>.filled(widget.items.length, 0);
   }
 
-  int get _completed => _remaining.where((r) => r == 0).length;
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_precached) return;
+    _precached = true;
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final width = (MediaQuery.sizeOf(context).width * dpr).round();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(
+        precacheImage(
+          ResizeImage(AssetImage(widget.headerImageAsset), width: width),
+          context,
+        ),
+      );
+      for (final path in <String>[
+        AdhkarAssets.landscape(widget.variant),
+        AdhkarAssets.cornerOrnament(widget.variant),
+      ]) {
+        unawaited(
+          precacheImage(ResizeImage(AssetImage(path), width: width), context),
+        );
+      }
+    });
+  }
+
+  int get _completed {
+    var done = 0;
+    for (var i = 0; i < widget.items.length; i++) {
+      if (_counts[i] >= widget.items[i].repeat) done++;
+    }
+    return done;
+  }
 
   void _repeat(int i) {
-    if (_remaining[i] <= 0) return; // never negative
     unawaited(HapticFeedback.selectionClick());
-    setState(() => _remaining[i] -= 1);
+    setState(() {
+      final required = widget.items[i].repeat;
+      _counts[i] = _counts[i] >= required ? 0 : _counts[i] + 1;
+    });
   }
 
   Future<void> _share(int i) async {
-    // Share NEVER touches the repetition count.
-    final text = widget.items[i].text;
-    if (widget.onShareText != null) {
-      await widget.onShareText!(text);
+    final item = widget.items[i];
+    final handler = widget.onShareImage;
+    if (handler != null) {
+      await handler(item);
       return;
     }
-    await Clipboard.setData(ClipboardData(text: text));
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(
-          content: Text('تم نسخ النص', textDirection: TextDirection.rtl),
-          duration: Duration(seconds: 1),
-        ),
-      );
+    final p = AdhkarPalette.fromTokens(KhatwaTokens.of(context));
+    final appName = AppLocalizations.of(context).appTitle;
+    final ok = await AdhkarCardShare.share(
+      item: item,
+      palette: p,
+      variant: widget.variant,
+      appName: appName,
+    );
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text(
+              'تعذّر تجهيز صورة الذكر — حاول مرة أخرى',
+              textDirection: TextDirection.rtl,
+            ),
+            duration: Duration(seconds: 2),
+          ),
+        );
+    }
   }
 
   void _changeFont(double delta) => setState(
@@ -87,13 +139,14 @@ class _AdhkarReadingScreenState extends State<AdhkarReadingScreen> {
   Widget build(BuildContext context) {
     final p = AdhkarPalette.fromTokens(KhatwaTokens.of(context));
     final overlay = AdhkarPalette.overlay;
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
         backgroundColor: p.background,
-        body: Column(
+        body: Stack(
           children: [
-            Expanded(
+            Positioned.fill(
               child: CustomScrollView(
                 key: const ValueKey('adhkar_scroll'),
                 physics: const ClampingScrollPhysics(),
@@ -110,9 +163,9 @@ class _AdhkarReadingScreenState extends State<AdhkarReadingScreen> {
                   SliverPadding(
                     padding: const EdgeInsets.fromLTRB(
                       AdhkarStyles.screenHPadding,
-                      4,
+                      12,
                       AdhkarStyles.screenHPadding,
-                      16,
+                      118,
                     ),
                     sliver: SliverList(
                       delegate: SliverChildBuilderDelegate(
@@ -124,12 +177,12 @@ class _AdhkarReadingScreenState extends State<AdhkarReadingScreen> {
                           ),
                           child: AdhkarCard(
                             item: widget.items[i],
-                            remaining: _remaining[i],
+                            count: _counts[i],
                             fontSize: _fontSize,
                             palette: p,
                             variant: widget.variant,
                             onRepeat: () => _repeat(i),
-                            onShare: () => _share(i),
+                            onShare: () => unawaited(_share(i)),
                           ),
                         ),
                         childCount: widget.items.length,
@@ -139,50 +192,68 @@ class _AdhkarReadingScreenState extends State<AdhkarReadingScreen> {
                 ],
               ),
             ),
-            _bottomBar(p),
+            Positioned(
+              left: 14,
+              right: 14,
+              bottom: bottomInset + 12,
+              child: _floatingBar(p),
+            ),
           ],
         ),
       ),
     );
   }
 
-  /// Fixed (outside the scroll view, so it never covers content).
-  Widget _bottomBar(AdhkarPalette p) {
+  Widget _floatingBar(AdhkarPalette p) {
+    final progress = OverallProgress(
+      completed: _completed,
+      total: widget.items.length,
+      palette: p,
+    );
+    final font = FontSizeControls(
+      palette: p,
+      onIncrease: () => _changeFont(AdhkarStyles.fontStep),
+      onDecrease: () => _changeFont(-AdhkarStyles.fontStep),
+      canIncrease: _fontSize < AdhkarStyles.maxFontSize,
+      canDecrease: _fontSize > AdhkarStyles.minFontSize,
+    );
     return Container(
+      key: const ValueKey('adhkar_floating_bar'),
       decoration: BoxDecoration(
         color: p.barSurface,
-        border: Border(top: BorderSide(color: p.divider, width: 0.8)),
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(color: p.divider),
+        boxShadow: <BoxShadow>[
+          BoxShadow(
+            color: p.shadow,
+            blurRadius: 18,
+            offset: const Offset(0, 6),
+          ),
+        ],
       ),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-          child: Row(
+      padding: const EdgeInsets.fromLTRB(14, 11, 14, 11),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth < 330) {
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [progress, const SizedBox(height: 10), font],
+            );
+          }
+          return Row(
             textDirection: TextDirection.rtl,
             children: [
-              Expanded(
-                child: OverallProgress(
-                  completed: _completed,
-                  total: widget.items.length,
-                  palette: p,
-                ),
-              ),
+              Expanded(child: progress),
               Container(
                 width: 1,
                 height: 38,
-                margin: const EdgeInsets.symmetric(horizontal: 14),
+                margin: const EdgeInsets.symmetric(horizontal: 12),
                 color: p.divider,
               ),
-              FontSizeControls(
-                palette: p,
-                onIncrease: () => _changeFont(AdhkarStyles.fontStep),
-                onDecrease: () => _changeFont(-AdhkarStyles.fontStep),
-                canIncrease: _fontSize < AdhkarStyles.maxFontSize,
-                canDecrease: _fontSize > AdhkarStyles.minFontSize,
-              ),
+              font,
             ],
-          ),
-        ),
+          );
+        },
       ),
     );
   }

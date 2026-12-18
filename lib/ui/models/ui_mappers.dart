@@ -32,6 +32,25 @@ import 'package:material_ui/material_ui.dart';
 /// The number of dots the week strip shows: six past days and today.
 const int _weekLength = 7;
 
+/// The labels for the week strip, in the same oldest-first order as the
+/// states. The last dot is always «اليوم»; the other six are each date's own
+/// weekday, never a fixed Sunday..Friday list.
+List<String> weekStripLabels(AppLocalizations l10n, List<DateTime> dates) {
+  String day(int weekday) => switch (weekday) {
+    DateTime.monday => l10n.monday,
+    DateTime.tuesday => l10n.tuesday,
+    DateTime.wednesday => l10n.wednesday,
+    DateTime.thursday => l10n.thursday,
+    DateTime.friday => l10n.friday,
+    DateTime.saturday => l10n.saturday,
+    _ => l10n.sunday,
+  };
+  return <String>[
+    for (var i = 0; i < dates.length; i++)
+      i == dates.length - 1 ? l10n.today : day(dates[i].weekday),
+  ];
+}
+
 /// The pages in the Madani mushaf, used for the khatmah percentage.
 const int _mushafPages = 604;
 
@@ -252,9 +271,24 @@ TodayWirdView uiTodayWird({
     for (final row in rows) _weekState(row.status),
   ];
   // Pad with "none" so the strip is always seven dots: its height never
-  // changes while the week is loading, and nothing is invented.
+  // changes while the week is loading, and nothing is invented. The dates are
+  // padded with it, so every dot's label is its own real day.
+  final endDay = rows.isEmpty
+      ? DateTime.now()
+      : DateTime(rows.last.day.year, rows.last.day.month, rows.last.day.day);
+  final weekDates = <DateTime>[
+    for (var i = 0; i < rows.length; i++)
+      DateTime(rows[i].day.year, rows[i].day.month, rows[i].day.day),
+  ];
   while (weekStates.length < _weekLength) {
     weekStates.insert(0, WeekDayState.none);
+    weekDates.insert(
+      0,
+      DateTime(endDay.year, endDay.month, endDay.day - (weekStates.length - 1)),
+    );
+  }
+  if (weekDates.length > _weekLength) {
+    weekDates.removeRange(0, weekDates.length - _weekLength);
   }
   if (weekStates.isNotEmpty) {
     weekStates[weekStates.length - 1] = finished
@@ -302,6 +336,7 @@ TodayWirdView uiTodayWird({
         state == WeekDayState.done || state == WeekDayState.today,
     ],
     weekStates: weekStates,
+    weekDates: weekDates,
     notFinished: notFinished,
     bidders: bidders,
     countdown: '',

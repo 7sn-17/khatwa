@@ -15,7 +15,7 @@ abstract final class AdhkarStyles {
 
   static const double minFontSize = 20;
   static const double maxFontSize = 40;
-  static const double defaultFontSize = 26;
+  static const double defaultFontSize = minFontSize;
   static const double fontStep = 2;
 
   static const double cardRadius = 22;

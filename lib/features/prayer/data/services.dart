@@ -204,6 +204,10 @@ abstract class AdhanScheduler {
 /// alarm sound as the fallback until a voice is stored.
 abstract class AdhanPlayer {
   Future<void> playPreview(String voiceId, double volume);
+
+  /// Whether the shared player is currently producing sound (used by the
+  /// voice screen to mirror the media notification's play/pause state).
+  Stream<bool> get previewPlaying;
   Future<void> playAdhan({
     required String voiceId,
     required double volume,
@@ -285,6 +289,8 @@ class InMemoryAdhanScheduler implements AdhanScheduler {
 }
 
 class InMemoryAdhanPlayer implements AdhanPlayer {
+  @override
+  Stream<bool> get previewPlaying => const Stream<bool>.empty();
   @override
   Future<void> playPreview(String voiceId, double volume) async {}
   @override

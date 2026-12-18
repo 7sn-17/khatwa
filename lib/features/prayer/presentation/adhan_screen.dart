@@ -5,6 +5,7 @@ import 'package:khatwa/features/mushaf/application/recitation_controller.dart';
 import 'package:khatwa/features/prayer/application/prayer_controller.dart';
 import 'package:khatwa/features/prayer/data/calc.dart';
 import 'package:khatwa/features/prayer/data/prayer_device.dart';
+import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/features/prayer/presentation/prayer_theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -98,19 +99,20 @@ class _PrayerAdhanScreenState extends ConsumerState<PrayerAdhanScreen> {
   @override
   Widget build(BuildContext context) {
     final controller = widget.controller;
+    final tok = KhatwaTokens.of(context);
     final timeText = formatTimeAr(controller.today[widget.prayer]);
     return PopScope<void>(
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) unawaited(controller.player.stop());
       },
       child: Scaffold(
-        backgroundColor: PrayerColors.bgDark,
+        backgroundColor: tok.bg,
         body: Container(
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [PrayerColors.emeraldDeep, PrayerColors.bgDark],
+              colors: <Color>[tok.card2, tok.bg],
             ),
           ),
           child: SafeArea(
@@ -122,17 +124,13 @@ class _PrayerAdhanScreenState extends ConsumerState<PrayerAdhanScreen> {
                   child: Column(
                     children: [
                       const Spacer(),
-                      Icon(
-                        LucideIcons.bellRing,
-                        size: 54,
-                        color: PrayerColors.gold.withValues(alpha: 0.95),
-                      ),
+                      Icon(LucideIcons.bellRing, size: 54, color: tok.gold),
                       const SizedBox(height: 20),
                       Text(
                         'حان وقت صلاة ${widget.prayer.arabic}',
                         textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          color: PrayerColors.inkDark,
+                        style: TextStyle(
+                          color: tok.ink,
                           fontSize: 26,
                           fontWeight: FontWeight.w800,
                         ),
@@ -141,8 +139,8 @@ class _PrayerAdhanScreenState extends ConsumerState<PrayerAdhanScreen> {
                       Text(
                         timeText,
                         textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          color: PrayerColors.gold,
+                        style: TextStyle(
+                          color: tok.goldText,
                           fontSize: 34,
                           fontWeight: FontWeight.w700,
                         ),
@@ -151,10 +149,7 @@ class _PrayerAdhanScreenState extends ConsumerState<PrayerAdhanScreen> {
                       Text(
                         controller.settings.locationLabel,
                         textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: PrayerColors.inkDark.withValues(alpha: 0.75),
-                          fontSize: 15,
-                        ),
+                        style: TextStyle(color: tok.muted, fontSize: 15),
                       ),
                       const Spacer(),
                       FilledButton.icon(
@@ -163,8 +158,8 @@ class _PrayerAdhanScreenState extends ConsumerState<PrayerAdhanScreen> {
                         label: const Text('إيقاف الأذان'),
                         style: FilledButton.styleFrom(
                           minimumSize: const Size.fromHeight(54),
-                          backgroundColor: PrayerColors.gold,
-                          foregroundColor: PrayerColors.bgDark,
+                          backgroundColor: tok.gold,
+                          foregroundColor: KhatwaTokens.dark.bg,
                           textStyle: const TextStyle(
                             fontSize: 17,
                             fontWeight: FontWeight.w800,
@@ -181,10 +176,8 @@ class _PrayerAdhanScreenState extends ConsumerState<PrayerAdhanScreen> {
                         label: const Text('تأجيل ٥ دقائق'),
                         style: OutlinedButton.styleFrom(
                           minimumSize: const Size.fromHeight(52),
-                          foregroundColor: PrayerColors.inkDark,
-                          side: BorderSide(
-                            color: PrayerColors.inkDark.withValues(alpha: 0.35),
-                          ),
+                          foregroundColor: tok.ink,
+                          side: BorderSide(color: tok.line),
                           textStyle: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,

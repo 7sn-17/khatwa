@@ -9,7 +9,6 @@ library;
 
 import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/ui/screens/adhkar/adhkar_landing_content.dart';
-import 'package:khatwa/ui/screens/adhkar/adhkar_landing_style.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Opens [dhikr]'s detail sheet.
@@ -33,7 +32,6 @@ class _DhikrSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = KhatwaTokens.of(context);
-    const d = AdhkarLandingStyle.overlay;
     final source = dhikr.source;
     final repeat = dhikr.repeat;
     // The sheet lives over the app's ground, so it reads the active theme —
@@ -91,12 +89,9 @@ class _DhikrSheet extends StatelessWidget {
                   width: double.infinity,
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: d.bg.withValues(alpha: 0.94),
+                    color: t.soft,
                     borderRadius: BorderRadius.circular(18),
-                    border: Border.all(
-                      color: d.gold2.withValues(alpha: 0.30),
-                      width: 0.8,
-                    ),
+                    border: Border.all(color: t.line),
                   ),
                   child: Text(
                     dhikr.text,
@@ -105,7 +100,7 @@ class _DhikrSheet extends StatelessWidget {
                       fontSize: 17,
                       fontWeight: FontWeight.w600,
                       height: 1.9,
-                      color: d.ink,
+                      color: t.ink,
                     ),
                   ),
                 ),
@@ -114,14 +109,6 @@ class _DhikrSheet extends StatelessWidget {
                   _DetailRow(label: 'التكرار', value: repeat, t: t),
                 if (source != null)
                   _DetailRow(label: 'المصدر', value: source, t: t),
-                if (repeat == null && source == null)
-                  Text(
-                    // Honest by construction: the lab holds no verified
-                    // reference for this one, so it says so rather than
-                    // guessing at a collection or a number.
-                    'لا يتوفّر مصدر موثّق لهذا الذكر في هذا العرض.',
-                    style: TextStyle(fontSize: 13, color: t.muted),
-                  ),
               ],
             ),
           ),

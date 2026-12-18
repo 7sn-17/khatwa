@@ -1,12 +1,11 @@
-import 'package:khatwa/features/prayer/presentation/prayer_theme.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The prayer feature inside the app's theme.
+/// The prayer feature inside the app's own theme.
 ///
-/// The package's approved palette is applied on top of the **app's** theme (not
-/// a fresh one), so the bundled IBM Plex Sans Arabic and the design-token theme
-/// extension stay available to the shared Khatwa widgets this feature uses
-/// (dialogs, buttons) while the prayer screen keeps its cream/emerald design.
+/// It no longer installs a cream/emerald `ThemeData`: every surface is the
+/// production `KhatwaTokens` theme, so prayer and the rest of Khatwa read as
+/// one app. Only RTL is fixed here, because the feature's screens are Arabic
+/// even when opened from a context that is not.
 class PrayerTheme extends StatelessWidget {
   const PrayerTheme({required this.child, super.key});
 
@@ -14,25 +13,7 @@ class PrayerTheme extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final app = Theme.of(context);
-    final palette = app.brightness == Brightness.dark
-        ? prayerDarkTheme()
-        : prayerLightTheme();
-    final data = app.copyWith(
-      colorScheme: palette.colorScheme,
-      scaffoldBackgroundColor: palette.scaffoldBackgroundColor,
-      cardColor: palette.cardColor,
-      canvasColor: palette.scaffoldBackgroundColor,
-      appBarTheme: app.appBarTheme.copyWith(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        foregroundColor: palette.appBarTheme.foregroundColor,
-      ),
-    );
-    return Directionality(
-      textDirection: TextDirection.rtl,
-      child: Theme(data: data, child: child),
-    );
+    return Directionality(textDirection: TextDirection.rtl, child: child);
   }
 }
 

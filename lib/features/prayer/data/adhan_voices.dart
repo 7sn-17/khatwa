@@ -33,6 +33,11 @@ List<String> adhanMirrorUrls(String fileName) {
 ///   * `egypt` — Adhan from Egypt by Abdulnasser Harak, Public Domain Mark.
 ///   * `klcc` — Azan of Masjid KLCC, CC0 1.0.
 ///   * `suraihi` — Abdulmajid Al-Suraihi adhan clip, Public Domain Mark.
+///   * `doha_fajr` — Adhan recordings from Doha, Qatar (Fajr), PDM.
+///   * `doha_dhuhr` — Adhan recordings from Doha, Qatar (Dhuhr), PDM.
+///   * `fes` — Call to prayer, Fès, Morocco (field recording), PDM.
+///   * `aaqib` — The Adhan by Aaqib Azeez, CC0 1.0.
+///   * `beautiful` — Beautiful adhan by Adam-synagda, CC0 1.0.
 ///
 /// CC0 and the Public Domain Mark require no attribution; the credit is still
 /// recorded and shown in About → «المصادر والتراخيص».
@@ -72,6 +77,52 @@ final List<AdhanVoice> adhanVoices = <AdhanVoice>[
     mirrors: adhanMirrorUrls('klcc.mp3'),
     bytes: 1868662,
     credit: 'AzanZhurMasjidKlcc — archive.org',
+    license: 'CC0 1.0',
+  ),
+  AdhanVoice(
+    id: 'doha_fajr',
+    arabicName: 'أذان الدوحة — الفجر',
+    isFajrSpecial: true,
+    fileName: 'doha_fajr.mp3',
+    mirrors: adhanMirrorUrls('doha_fajr.mp3'),
+    bytes: 2901706,
+    credit: 'Adhan Recordings from Doha, Qatar — archive.org',
+    license: 'Public Domain Mark 1.0',
+  ),
+  AdhanVoice(
+    id: 'doha_dhuhr',
+    arabicName: 'أذان الدوحة — الظهر',
+    fileName: 'doha_dhuhr.mp3',
+    mirrors: adhanMirrorUrls('doha_dhuhr.mp3'),
+    bytes: 2419879,
+    credit: 'Adhan Recordings from Doha, Qatar — archive.org',
+    license: 'Public Domain Mark 1.0',
+  ),
+  AdhanVoice(
+    id: 'fes',
+    arabicName: 'أذان فاس — المغرب',
+    fileName: 'fes.mp3',
+    mirrors: adhanMirrorUrls('fes.mp3'),
+    bytes: 8973312,
+    credit: 'Inane Sghir, Fès, Morocco — radio aporee / archive.org',
+    license: 'Public Domain Mark 1.0',
+  ),
+  AdhanVoice(
+    id: 'aaqib',
+    arabicName: 'أذان عاقب عزيز',
+    fileName: 'aaqib.mp3',
+    mirrors: adhanMirrorUrls('aaqib.mp3'),
+    bytes: 1448294,
+    credit: 'The Adhan — Aaqib Azeez (Atcovi), Wikimedia Commons',
+    license: 'CC0 1.0',
+  ),
+  AdhanVoice(
+    id: 'beautiful',
+    arabicName: 'أذان هادئ',
+    fileName: 'beautiful.ogg',
+    mirrors: adhanMirrorUrls('beautiful.ogg'),
+    bytes: 1229032,
+    credit: 'Beautiful adhan — Adam-synagda, Wikimedia Commons',
     license: 'CC0 1.0',
   ),
   AdhanVoice(

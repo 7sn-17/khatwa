@@ -1,3 +1,8 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart' show HapticFeedback;
+
+import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/features/prayer/application/prayer_controller.dart';
 import 'package:khatwa/features/prayer/data/calc.dart';
 import 'package:khatwa/features/prayer/presentation/prayer_entry_theme.dart';
@@ -7,8 +12,8 @@ import 'package:khatwa/features/prayer/presentation/settings_screens.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Prayer feature shell: المواقيت | صلاتي | تدبّر with floating liquid-glass
-/// bar. Opens from the «عُدّة» gateway; back arrow returns there.
+/// Prayer feature shell: المواقيت | صلاتي with a floating app-surface bar.
+/// Opens from the «عُدّة» gateway; back arrow returns there.
 class PrayerScreen extends StatefulWidget {
   const PrayerScreen({super.key, required this.controller});
   final PrayerController controller;
@@ -19,6 +24,34 @@ class PrayerScreen extends StatefulWidget {
 
 class _PrayerScreenState extends State<PrayerScreen> {
   int _tab = 0;
+  bool _precached = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_precached) return;
+    _precached = true;
+    final width =
+        (MediaQuery.sizeOf(context).width *
+                MediaQuery.devicePixelRatioOf(context))
+            .round();
+    // Decode the four heroes once at display width, on the frame after the
+    // screen is up. Entering, leaving and returning then reuse the same bounded
+    // image-cache entries instead of re-decoding a full-resolution JPEG.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      for (final asset in <String>[
+        'assets/prayer/hero_dawn.jpg',
+        'assets/prayer/hero_day.jpg',
+        'assets/prayer/hero_sunset.jpg',
+        'assets/prayer/hero_night.jpg',
+      ]) {
+        if (!mounted) return;
+        unawaited(
+          precacheImage(ResizeImage(AssetImage(asset), width: width), context),
+        );
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -30,11 +63,9 @@ class _PrayerScreenState extends State<PrayerScreen> {
           body: Stack(
             children: [
               Positioned.fill(
-                child: switch (_tab) {
-                  0 => _TimesTab(controller: c),
-                  1 => _TrackingTab(controller: c),
-                  _ => _TadabburTab(controller: c),
-                },
+                child: _tab == 0
+                    ? _TimesTab(controller: c)
+                    : _TrackingTab(controller: c),
               ),
               Positioned(
                 left: 20,
@@ -63,35 +94,24 @@ class _GlassBar extends StatelessWidget {
   static const List<(IconData, String)> _items = [
     (LucideIcons.clock, 'المواقيت'),
     (LucideIcons.check, 'صلاتي'),
-    (LucideIcons.bookOpen, 'تدبّر'),
   ];
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
+    final t = KhatwaTokens.of(context);
     final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.35);
     final barHeight = 64 * scale;
     return Container(
       height: barHeight,
-      // Translucent + specular edge + shadow gives the liquid-glass look
-      // without a BackdropFilter: the app draws no blur layers anywhere (a
-      // blurred animating scrim is what painted black rectangles on some
-      // GPUs, and it costs a saveLayer every frame).
       decoration: BoxDecoration(
-        color: dark
-            ? PrayerColors.cardDark.withValues(alpha: 0.94)
-            : Colors.white.withValues(alpha: 0.94),
+        color: t.card.withValues(alpha: 0.97),
         borderRadius: BorderRadius.circular(32),
-        border: Border.all(
-          color: dark
-              ? Colors.white.withValues(alpha: 0.14)
-              : PrayerColors.emerald.withValues(alpha: 0.12),
-        ),
-        boxShadow: [
+        border: Border.all(color: t.line),
+        boxShadow: <BoxShadow>[
           BoxShadow(
-            color: Colors.black.withValues(alpha: dark ? 0.35 : 0.10),
-            blurRadius: 18,
-            offset: const Offset(0, 6),
+            color: t.shadow,
+            blurRadius: 16,
+            offset: const Offset(0, 5),
           ),
         ],
       ),
@@ -99,39 +119,27 @@ class _GlassBar extends StatelessWidget {
         borderRadius: BorderRadius.circular(32),
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final w = constraints.maxWidth / 3;
+            final w = constraints.maxWidth / 2;
             return Stack(
               children: [
-                // Specular top edge.
-                Positioned(
-                  top: 0,
-                  left: 24,
-                  right: 24,
-                  height: 1,
-                  child: Container(
-                    color: Colors.white.withValues(alpha: dark ? 0.18 : 0.8),
-                  ),
-                ),
                 AnimatedPositioned(
-                  duration: const Duration(milliseconds: 380),
+                  duration: const Duration(milliseconds: 340),
                   curve: Curves.easeOutCubic,
-                  // RTL: first tab is rightmost.
                   right: index * w + 5,
                   top: 5,
                   width: w - 10,
                   height: barHeight - 10,
-                  child: Container(
+                  child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: dark
-                          ? Colors.white.withValues(alpha: 0.14)
-                          : PrayerColors.emerald.withValues(alpha: 0.12),
+                      color: t.soft,
                       borderRadius: BorderRadius.circular(27),
+                      border: Border.all(color: t.line),
                     ),
                   ),
                 ),
                 Row(
                   children: [
-                    for (var i = 0; i < 3; i++)
+                    for (var i = 0; i < 2; i++)
                       Expanded(
                         child: InkWell(
                           borderRadius: BorderRadius.circular(32),
@@ -142,12 +150,7 @@ class _GlassBar extends StatelessWidget {
                               Icon(
                                 _items[i].$1,
                                 size: 22,
-                                color: i == index
-                                    ? (dark
-                                          ? PrayerColors.gold
-                                          : PrayerColors.emerald)
-                                    : Theme.of(context).colorScheme.onSurface
-                                          .withValues(alpha: 0.55),
+                                color: i == index ? t.pri : t.muted,
                               ),
                               const SizedBox(height: 2),
                               Text(
@@ -157,12 +160,7 @@ class _GlassBar extends StatelessWidget {
                                   fontWeight: i == index
                                       ? FontWeight.w700
                                       : FontWeight.w500,
-                                  color: i == index
-                                      ? (dark
-                                            ? PrayerColors.inkDark
-                                            : PrayerColors.emeraldDeep)
-                                      : Theme.of(context).colorScheme.onSurface
-                                            .withValues(alpha: 0.55),
+                                  color: i == index ? t.ink : t.muted,
                                 ),
                               ),
                             ],
@@ -196,7 +194,7 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = onHero ? Colors.white : Theme.of(context).colorScheme.onSurface;
+    final fg = onHero ? KhatwaTokens.dark.ink : KhatwaTokens.of(context).ink;
     return SafeArea(
       bottom: false,
       child: Padding(
@@ -253,8 +251,9 @@ class _TimesTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = controller;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final bg = Theme.of(context).scaffoldBackgroundColor;
+    final t = KhatwaTokens.of(context);
+    final bg = t.bg;
+    final onPhoto = KhatwaTokens.dark.ink;
     final next = c.next;
     final today = c.today;
     final hijri = hijriFromGregorian(c.now);
@@ -274,16 +273,17 @@ class _TimesTab extends StatelessWidget {
               child: Image.asset(
                 c.heroAsset,
                 fit: BoxFit.cover,
+                cacheWidth:
+                    (MediaQuery.sizeOf(context).width *
+                            MediaQuery.devicePixelRatioOf(context))
+                        .round(),
                 // Gradient fallback if the asset is missing: never crash.
-                errorBuilder: (_, _, _) => const DecoratedBox(
+                errorBuilder: (_, _, _) => DecoratedBox(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
-                      colors: [
-                        PrayerColors.emeraldBright,
-                        PrayerColors.emeraldDeep,
-                      ],
+                      colors: <Color>[t.card2, t.card],
                     ),
                   ),
                 ),
@@ -296,9 +296,9 @@ class _TimesTab extends StatelessWidget {
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                     stops: const [0.0, 0.45, 1.0],
-                    colors: [
-                      Colors.black.withValues(alpha: 0.28),
-                      Colors.transparent,
+                    colors: <Color>[
+                      KhatwaTokens.dark.bg.withValues(alpha: 0.32),
+                      KhatwaTokens.dark.bg.withValues(alpha: 0),
                       bg,
                     ],
                   ),
@@ -312,23 +312,23 @@ class _TimesTab extends StatelessWidget {
                 Text(
                   'الصلاة القادمة',
                   style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.85),
+                    color: onPhoto.withValues(alpha: 0.85),
                     fontSize: 14,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   next.prayer.arabic,
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: onPhoto,
                     fontSize: 40,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
                 Text(
                   formatTimeAr(next.time),
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: onPhoto,
                     fontSize: 22,
                     fontWeight: FontWeight.w600,
                   ),
@@ -337,7 +337,7 @@ class _TimesTab extends StatelessWidget {
                 Text(
                   'بعد ${formatCountdown(next.time.difference(c.now))}',
                   style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.9),
+                    color: onPhoto.withValues(alpha: 0.9),
                     fontSize: 15,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
@@ -350,10 +350,8 @@ class _TimesTab extends StatelessWidget {
                     child: LinearProgressIndicator(
                       value: progress,
                       minHeight: 4,
-                      backgroundColor: Colors.white.withValues(alpha: 0.35),
-                      valueColor: const AlwaysStoppedAnimation(
-                        PrayerColors.gold,
-                      ),
+                      backgroundColor: onPhoto.withValues(alpha: 0.35),
+                      valueColor: AlwaysStoppedAnimation(t.gold),
                     ),
                   ),
                 ),
@@ -371,11 +369,7 @@ class _TimesTab extends StatelessWidget {
               elevation: 0,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(24),
-                side: BorderSide(
-                  color: dark
-                      ? Colors.white.withValues(alpha: 0.08)
-                      : PrayerColors.emerald.withValues(alpha: 0.10),
-                ),
+                side: BorderSide(color: t.line),
               ),
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
@@ -383,11 +377,7 @@ class _TimesTab extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        const Icon(
-                          LucideIcons.mapPin,
-                          size: 16,
-                          color: PrayerColors.emerald,
-                        ),
+                        Icon(LucideIcons.mapPin, size: 16, color: t.pri),
                         const SizedBox(width: 5),
                         Expanded(
                           child: Text(
@@ -445,15 +435,14 @@ class _PrayerRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final accent = dark ? PrayerColors.gold : PrayerColors.emerald;
+    final t = KhatwaTokens.of(context);
+    final accent = t.pri;
+    final onAccent = t.isDark ? t.bg : t.card;
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 2),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
       decoration: BoxDecoration(
-        color: isNext
-            ? accent.withValues(alpha: dark ? 0.16 : 0.10)
-            : Colors.transparent,
+        color: isNext ? t.soft : Colors.transparent,
         borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
@@ -519,6 +508,120 @@ const _weekdayNames = [
   'الأحد',
 ]; // DateTime.weekday 1..7
 
+/// The circular completion control. It is deliberately animated: the ring
+/// expands and the check pops when the member marks a prayer, and the control
+/// settles back when it is unmarked.
+class _PrayerCheck extends StatefulWidget {
+  const _PrayerCheck({
+    super.key,
+    required this.completed,
+    required this.accent,
+    required this.onAccent,
+    required this.onTap,
+  });
+
+  final bool completed;
+  final Color accent;
+  final Color onAccent;
+  final VoidCallback onTap;
+
+  @override
+  State<_PrayerCheck> createState() => _PrayerCheckState();
+}
+
+class _PrayerCheckState extends State<_PrayerCheck>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 430),
+      value: widget.completed ? 1 : 0,
+    );
+  }
+
+  @override
+  void didUpdateWidget(_PrayerCheck oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.completed && !oldWidget.completed) {
+      unawaited(_controller.forward(from: 0));
+    } else if (!widget.completed && oldWidget.completed) {
+      unawaited(_controller.reverse());
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = KhatwaTokens.of(context);
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) {
+        final v = _controller.value;
+        final pop = widget.completed
+            ? 1 + 0.10 * Curves.easeOut.transform(v)
+            : 1.0;
+        return SizedBox(
+          width: 48,
+          height: 48,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              if (widget.completed)
+                Transform.scale(
+                  scale: 0.7 + 0.8 * v,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: widget.accent.withValues(alpha: (1 - v) * 0.45),
+                        width: 1.5,
+                      ),
+                    ),
+                    child: const SizedBox(width: 42, height: 42),
+                  ),
+                ),
+              Transform.scale(
+                scale: pop,
+                child: Material(
+                  color: widget.completed ? widget.accent : t.card,
+                  shape: CircleBorder(
+                    side: BorderSide(
+                      color: widget.completed ? widget.accent : t.line,
+                      width: 1.4,
+                    ),
+                  ),
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: widget.onTap,
+                    child: SizedBox(
+                      width: 38,
+                      height: 38,
+                      child: Icon(
+                        LucideIcons.check,
+                        size: 20,
+                        color: widget.onAccent.withValues(alpha: v),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
 class _TrackingTab extends StatelessWidget {
   const _TrackingTab({required this.controller});
   final PrayerController controller;
@@ -526,8 +629,9 @@ class _TrackingTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = controller;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final accent = dark ? PrayerColors.gold : PrayerColors.emerald;
+    final t = KhatwaTokens.of(context);
+    final accent = t.pri;
+    final onAccent = t.isDark ? t.bg : t.card;
     final today = DateTime(c.now.year, c.now.month, c.now.day);
     // Week starting Saturday (السبت .. الجمعة).
     final daysSinceSaturday = (today.weekday + 1) % 7;
@@ -552,18 +656,40 @@ class _TrackingTab extends StatelessWidget {
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
-                        CircularProgressIndicator(
-                          value: prayed.length / 5,
-                          strokeWidth: 7,
-                          backgroundColor: accent.withValues(alpha: 0.15),
-                          valueColor: AlwaysStoppedAnimation(accent),
+                        TweenAnimationBuilder<double>(
+                          tween: Tween<double>(
+                            begin: 0,
+                            end: prayed.length / 5,
+                          ),
+                          duration: const Duration(milliseconds: 420),
+                          curve: Curves.easeOutCubic,
+                          builder: (context, value, _) {
+                            return CircularProgressIndicator(
+                              value: value,
+                              strokeWidth: 7,
+                              backgroundColor: accent.withValues(alpha: 0.15),
+                              valueColor: AlwaysStoppedAnimation(accent),
+                            );
+                          },
                         ),
                         Center(
-                          child: Text(
-                            '${prayed.length}/5',
-                            style: const TextStyle(
-                              fontSize: 19,
-                              fontWeight: FontWeight.w800,
+                          child: AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 220),
+                            transitionBuilder: (child, animation) =>
+                                ScaleTransition(
+                                  scale: CurvedAnimation(
+                                    parent: animation,
+                                    curve: Curves.easeOutBack,
+                                  ),
+                                  child: child,
+                                ),
+                            child: Text(
+                              '${prayed.length}/5',
+                              key: ValueKey<int>(prayed.length),
+                              style: const TextStyle(
+                                fontSize: 19,
+                                fontWeight: FontWeight.w800,
+                              ),
                             ),
                           ),
                         ),
@@ -614,33 +740,15 @@ class _TrackingTab extends StatelessWidget {
                       style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
                     subtitle: Text(formatTimeAr(times[p])),
-                    trailing: InkWell(
-                      borderRadius: BorderRadius.circular(20),
-                      onTap: () => c.togglePrayed(p),
-                      child: Container(
-                        width: 38,
-                        height: 38,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: prayed.containsKey(p)
-                              ? accent
-                              : Colors.transparent,
-                          border: Border.all(
-                            color: prayed.containsKey(p)
-                                ? accent
-                                : Theme.of(context).colorScheme.onSurface
-                                      .withValues(alpha: 0.3),
-                            width: 1.6,
-                          ),
-                        ),
-                        child: prayed.containsKey(p)
-                            ? const Icon(
-                                LucideIcons.check,
-                                size: 20,
-                                color: Colors.white,
-                              )
-                            : null,
-                      ),
+                    trailing: _PrayerCheck(
+                      key: ValueKey('prayer_check_${p.name}'),
+                      completed: prayed.containsKey(p),
+                      accent: accent,
+                      onAccent: onAccent,
+                      onTap: () {
+                        unawaited(HapticFeedback.selectionClick());
+                        unawaited(c.togglePrayed(p));
+                      },
                     ),
                   ),
                 ),
@@ -689,7 +797,7 @@ class _TrackingTab extends StatelessWidget {
                                   style: TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w700,
-                                    color: count >= 5 ? Colors.white : null,
+                                    color: count >= 5 ? onAccent : null,
                                   ),
                                 ),
                               ),
@@ -704,144 +812,6 @@ class _TrackingTab extends StatelessWidget {
             ],
           ),
         ),
-      ],
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
-// تدبّر
-// ---------------------------------------------------------------------------
-
-class _Ayah {
-  const _Ayah(this.text, this.reference, this.prompt);
-  final String text;
-  final String reference;
-  final String prompt;
-}
-
-/// Curated offline set, kept deliberately small and exact: the reflections
-/// travel with the feature and need no connection.
-const _ayahs = [
-  _Ayah(
-    '﴿إِنَّ الصَّلَاةَ تَنْهَىٰ عَنِ الْفَحْشَاءِ وَالْمُنكَرِ﴾',
-    'العنكبوت ٤٥',
-    'اشو الشي اللي صلاتك عم تنهاك عنه هالأيام؟',
-  ),
-  _Ayah(
-    '﴿وَقُل رَّبِّ زِدْنِي عِلْمًا﴾',
-    'طه ١١٤',
-    'اشو العلم اللي بدك تطلبه من ربك اليوم؟',
-  ),
-  _Ayah(
-    '﴿إِنَّ مَعَ الْعُسْرِ يُسْرًا﴾',
-    'الشرح ٦',
-    'وين اليسر المخبى جوات عسرك الحالي؟',
-  ),
-  _Ayah(
-    '﴿فَاذْكُرُونِي أَذْكُرْكُمْ وَاشْكُرُوا لِي وَلَا تَكْفُرُونِ﴾',
-    'البقرة ١٥٢',
-    'اشو النعمة اللي بدك تشكر ربك عليها هلق؟',
-  ),
-  _Ayah(
-    '﴿وَهُوَ مَعَكُمْ أَيْنَ مَا كُنتُمْ﴾',
-    'الحديد ٤',
-    'كيف بيغير يومك إنك متذكر معية الله بكل لحظة؟',
-  ),
-  _Ayah(
-    '﴿أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ﴾',
-    'الرعد ٢٨',
-    'اشو الذكر اللي بيطمن قلبك أكثر شي؟',
-  ),
-  _Ayah(
-    '﴿وَقُلِ اعْمَلُوا فَسَيَرَى اللَّهُ عَمَلَكُمْ﴾',
-    'التوبة ١٠٥',
-    'اشو العمل الصغير اللي رح تبدأ فيه اليوم؟',
-  ),
-];
-
-class _TadabburTab extends StatefulWidget {
-  const _TadabburTab({required this.controller});
-  final PrayerController controller;
-
-  @override
-  State<_TadabburTab> createState() => _TadabburTabState();
-}
-
-class _TadabburTabState extends State<_TadabburTab> {
-  int _index = 0;
-
-  @override
-  Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final accent = dark ? PrayerColors.gold : PrayerColors.emerald;
-    final ayah = _ayahs[_index % _ayahs.length];
-    return ListView(
-      padding: EdgeInsets.zero,
-      children: [
-        _Header(controller: widget.controller, onHero: false),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
-          child: Card(
-            elevation: 0,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(24),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(22, 30, 22, 24),
-              child: Column(
-                children: [
-                  Icon(LucideIcons.bookOpen, color: accent, size: 26),
-                  const SizedBox(height: 18),
-                  Text(
-                    ayah.text,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 24,
-                      height: 1.9,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    ayah.reference,
-                    style: TextStyle(color: accent, fontSize: 14),
-                  ),
-                  const SizedBox(height: 22),
-                  Text(
-                    ayah.prompt,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 16,
-                      height: 1.6,
-                      color: Theme.of(context).colorScheme.onSurface
-                          .withValues(alpha: 0.8),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 18),
-        Center(
-          child: FilledButton.icon(
-            onPressed: () => setState(() => _index++),
-            icon: const Icon(LucideIcons.sparkles, size: 18),
-            label: const Text('آية أخرى'),
-            style: FilledButton.styleFrom(
-              backgroundColor: dark
-                  ? PrayerColors.cardDarkAlt
-                  : PrayerColors.emerald,
-              foregroundColor: dark ? PrayerColors.gold : Colors.white,
-              padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 13),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(26),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 96),
       ],
     );
   }

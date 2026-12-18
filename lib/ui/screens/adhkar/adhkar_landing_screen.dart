@@ -13,7 +13,6 @@ import 'package:khatwa/ui/screens/adhkar/adhkar_landing_view.dart';
 import 'package:khatwa/ui/widgets/design/lu_icons.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:share_plus/share_plus.dart';
 
 /// الأذكار — the production landing screen, opened from «عُدّة».
 ///
@@ -38,6 +37,7 @@ class AdhkarLandingScreen extends StatefulWidget {
 class _AdhkarLandingScreenState extends State<AdhkarLandingScreen> {
   ScrollController? _ownedScroll;
   late Future<AdhkarContent> _content;
+  bool _precached = false;
 
   ScrollController get _scroll =>
       widget.scrollController ?? (_ownedScroll ??= ScrollController());
@@ -53,6 +53,34 @@ class _AdhkarLandingScreenState extends State<AdhkarLandingScreen> {
     return injected != null
         ? Future<AdhkarContent>.syncValue(injected)
         : AdhkarContent.load();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_precached) return;
+    _precached = true;
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final heroWidth = (MediaQuery.sizeOf(context).width * dpr).round();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      for (final entry in kAdhkarImageAssets.entries) {
+        final path = entry.value;
+        if (path == null) continue;
+        unawaited(
+          precacheImage(ResizeImage(AssetImage(path), height: 480), context),
+        );
+        if (entry.key == AdhkarImageSlot.image01 ||
+            entry.key == AdhkarImageSlot.image08) {
+          unawaited(
+            precacheImage(
+              ResizeImage(AssetImage(path), width: heroWidth),
+              context,
+            ),
+          );
+        }
+      }
+    });
   }
 
   @override
@@ -80,9 +108,6 @@ class _AdhkarLandingScreenState extends State<AdhkarLandingScreen> {
           items: items,
           variant: _night ? AdhkarVariant.night : AdhkarVariant.day,
           headerImageAsset: headerImage,
-          onShareText: (text) async {
-            await SharePlus.instance.share(ShareParams(text: text));
-          },
         ),
       ),
     );

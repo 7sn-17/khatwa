@@ -1,11 +1,10 @@
-/// Immutable description of one dhikr. Live state (remaining count)
-/// is kept by the screen, not by the model.
+/// Immutable description of one dhikr. Live state (the tap count) is kept by
+/// the screen, not by the model.
 class AdhkarItem {
   const AdhkarItem({
     required this.id,
     required this.text,
     required this.repeat,
-    this.initialRemaining,
     this.collectionId,
     this.source,
     this.reference,
@@ -15,10 +14,10 @@ class AdhkarItem {
 
   final String id;
   final String text;
-  final int repeat;
 
-  /// Preview only: start partially/fully done. Null = untouched (== repeat).
-  final int? initialRemaining;
+  /// How many taps complete this dhikr. The reading screen starts at **0**
+  /// for every item; the counter is never seeded from this value.
+  final int repeat;
 
   /// The collection this entry belongs to (Phase A9).
   final String? collectionId;
@@ -34,9 +33,5 @@ class AdhkarItem {
   final String? grading;
 
   /// Whether a named reviewer approved the text and its attribution.
-  ///
-  /// The preview data is `false` everywhere: nothing here is authenticated.
   final bool verified;
-
-  int get startRemaining => (initialRemaining ?? repeat).clamp(0, repeat);
 }

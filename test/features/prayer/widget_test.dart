@@ -1,11 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/features/prayer/prayer.dart';
 import 'package:material_ui/material_ui.dart';
 
 Widget wrap(PrayerController c, {bool dark = false, double textScale = 1}) {
   return MaterialApp(
-    theme: prayerLightTheme(),
-    darkTheme: prayerDarkTheme(),
+    theme: AppTheme.light,
+    darkTheme: AppTheme.dark,
     themeMode: dark ? ThemeMode.dark : ThemeMode.light,
     builder: (context, child) => Directionality(
       textDirection: TextDirection.rtl,
@@ -20,7 +21,9 @@ Widget wrap(PrayerController c, {bool dark = false, double textScale = 1}) {
 }
 
 void main() {
-  testWidgets('main screen: tabs, prayers, no method text', (tester) async {
+  testWidgets('main screen has only the two prayer tabs and no method text', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -32,7 +35,7 @@ void main() {
     expect(find.text('مواقيت الصلاة'), findsOneWidget);
     expect(find.text('المواقيت'), findsOneWidget);
     expect(find.text('صلاتي'), findsOneWidget);
-    expect(find.text('تدبّر'), findsOneWidget);
+    expect(find.text('تدبّر'), findsNothing);
     expect(find.text('الفجر'), findsWidgets);
     // Method/madhab must never appear on the main screen.
     expect(find.textContaining('رابطة العالم'), findsNothing);
@@ -41,13 +44,16 @@ void main() {
     await tester.tap(find.text('صلاتي'));
     await tester.pump(const Duration(milliseconds: 450));
     expect(find.textContaining('من 5'), findsOneWidget);
-    // Correct Arabic weekday names present.
     expect(find.text('السبت'), findsOneWidget);
     expect(find.text('الجمعة'), findsOneWidget);
 
-    await tester.tap(find.text('تدبّر'));
-    await tester.pump(const Duration(milliseconds: 450));
-    expect(find.text('آية أخرى'), findsOneWidget);
+    // Marking a prayer animates its check control and moves the ring/count.
+    final check = find.byKey(const ValueKey('prayer_check_fajr'));
+    await tester.tap(check);
+    await tester.pump(const Duration(milliseconds: 80));
+    expect(tester.binding.transientCallbackCount, greaterThan(0));
+    await tester.pumpAndSettle();
+    expect(find.text('1/5'), findsOneWidget);
     c.dispose();
   });
 
@@ -63,7 +69,9 @@ void main() {
     c.dispose();
   });
 
-  testWidgets('settings: madhab inline toggle, no sub-screen', (tester) async {
+  testWidgets('settings: madhab inline toggle, permissions expand inline', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -71,7 +79,7 @@ void main() {
     await c.init();
     await tester.pumpWidget(
       MaterialApp(
-        theme: prayerLightTheme(),
+        theme: AppTheme.light,
         builder: (context, child) =>
             Directionality(textDirection: TextDirection.rtl, child: child!),
         home: PrayerSettingsScreen(controller: c),
@@ -84,6 +92,46 @@ void main() {
     await tester.tap(find.text('الحنفي'));
     await tester.pump(const Duration(milliseconds: 100));
     expect(c.settings.madhab, AsrMadhab.hanafi);
+
+    // Open adhan settings, then expand permissions in place.
+    await tester.tap(find.text('الأذان والتنبيهات'));
+    await tester.pumpAndSettle();
+    expect(find.text('الأذونات'), findsOneWidget);
+    expect(find.byKey(const ValueKey('permissions_content')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('permissions_toggle')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('permissions_content')), findsOneWidget);
+    expect(find.text('المنبه الدقيق'), findsOneWidget);
+    expect(find.text('استثناء البطارية'), findsOneWidget);
+    // Still on the same adhan settings route (no second screen pushed).
+    expect(find.text('صوت الأذان'), findsOneWidget);
+    c.dispose();
+  });
+
+  testWidgets('the city list shows and scrolls all cities', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final c = PrayerController();
+    await c.init();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        builder: (context, child) =>
+            Directionality(textDirection: TextDirection.rtl, child: child!),
+        home: PrayerLocationScreen(controller: c),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('استخدام موقعي الحالي'), findsOneWidget);
+    expect(find.byKey(const ValueKey('city_list')), findsOneWidget);
+    // A far-away city (last in the database) is reachable by scrolling.
+    await tester.scrollUntilVisible(
+      find.text(allCities.last.nameAr),
+      500,
+      scrollable: find.byKey(const ValueKey('city_list')),
+    );
+    expect(find.text(allCities.last.nameAr), findsOneWidget);
     c.dispose();
   });
 }

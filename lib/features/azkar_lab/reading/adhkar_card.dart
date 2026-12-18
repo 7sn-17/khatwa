@@ -10,7 +10,7 @@ class AdhkarCard extends StatelessWidget {
   const AdhkarCard({
     super.key,
     required this.item,
-    required this.remaining,
+    required this.count,
     required this.fontSize,
     required this.palette,
     required this.variant,
@@ -19,14 +19,14 @@ class AdhkarCard extends StatelessWidget {
   });
 
   final AdhkarItem item;
-  final int remaining;
+  final int count;
   final double fontSize;
   final AdhkarPalette palette;
   final AdhkarVariant variant;
   final VoidCallback onRepeat;
   final VoidCallback onShare;
 
-  bool get completed => remaining == 0;
+  bool get completed => count >= item.repeat;
 
   @override
   Widget build(BuildContext context) {
@@ -52,7 +52,7 @@ class AdhkarCard extends StatelessWidget {
             _body(),
             AdhkarCardFooter(
               itemId: item.id,
-              remaining: remaining,
+              count: count,
               total: item.repeat,
               palette: palette,
               onRepeat: onRepeat,
@@ -68,6 +68,7 @@ class AdhkarCard extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, c) {
         final w = c.maxWidth;
+        final dpr = MediaQuery.devicePixelRatioOf(context);
         final landH = w * AdhkarAssets.landscapeHeightRatio;
         final ornW = w * AdhkarAssets.ornamentWidthFactor;
         return Stack(
@@ -83,6 +84,7 @@ class AdhkarCard extends StatelessWidget {
                   child: Image.asset(
                     AdhkarAssets.landscape(variant),
                     fit: BoxFit.fitWidth,
+                    cacheWidth: (w * dpr).round(),
                     alignment: Alignment.bottomCenter,
                     errorBuilder: (context, error, stackTrace) =>
                         const SizedBox.shrink(),
@@ -100,6 +102,7 @@ class AdhkarCard extends StatelessWidget {
                   child: Image.asset(
                     AdhkarAssets.cornerOrnament(variant),
                     fit: BoxFit.fitWidth,
+                    cacheWidth: (ornW * dpr).round(),
                     alignment: Alignment.topLeft,
                     errorBuilder: (context, error, stackTrace) =>
                         const SizedBox.shrink(),
