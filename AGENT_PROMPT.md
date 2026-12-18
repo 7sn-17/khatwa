@@ -213,6 +213,7 @@ Two channels, and the difference matters:
 | Onboarding, login and the router's redirect rules | `docs/onboarding-and-login.md` |
 | Splash, launch ground, brand assets | `docs/splash-and-launch.md` |
 | The four tabs, the swipeable pager, the bottom bar | `docs/shell-tabs.md` |
+| The «عُدّة» gateway tab (cards, routes, icon, licences) | `docs/udda-gateway.md` |
 | The wird card's states and the Settings screen | `docs/wird-card-and-settings.md` |
 | Khatmah archive and the certificate | `docs/phase-6-khatmah-archive.md` |
 | Daily backlog and the pointer | `docs/phase-6b-daily-backlog.md` |
