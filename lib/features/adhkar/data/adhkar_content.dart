@@ -22,9 +22,10 @@ const Map<AdhkarCategoryId, String> kCategoryKey = <AdhkarCategoryId, String>{
 /// The Adhkar content, parsed from the bundled Hisn al-Muslim JSON.
 ///
 /// The text is the source's own (from the `khatwa-adhkar` content repository);
-/// nothing is invented here. `repeat` is `null` in the source, so the card's
-/// one-tap counter is used; the count, when the source states it, is part of
-/// the text.
+/// nothing is invented here. `repeat` carries the count the source states
+/// (defaulting to 1 when none is stated), and the display text carries only the
+/// dhikr wording. An optional `sourceNote` keeps guidance or an alternative
+/// count/context as metadata and is not rendered.
 class AdhkarContent {
   AdhkarContent._(this._items);
 
@@ -111,8 +112,8 @@ class _JsonItem {
   AdhkarItem toItem() => AdhkarItem(
     id: id,
     text: text,
-    // The source does not carry a separate count; `1` is the card's counter
-    // floor, not a claim about how many times the dhikr is said.
+    // A missing repeat floors at one; stated counts are extracted into the
+    // record by the content cleanup.
     repeat: repeat ?? 1,
     reference: reference,
     grading: grading,

@@ -78,12 +78,12 @@ class PrayerWidgetConfig {
     'opacity': opacity,
   };
 
-  static PrayerWidgetConfig fromJson(Map<String, dynamic> map) {
-    PrayerWidgetFamily family = PrayerWidgetFamily.circular;
+  factory PrayerWidgetConfig.fromJson(Map<String, dynamic> map) {
+    var family = PrayerWidgetFamily.circular;
     for (final f in PrayerWidgetFamily.values) {
       if (f.key == map['family']) family = f;
     }
-    PrayerWidgetSize size = PrayerWidgetSize.medium;
+    var size = PrayerWidgetSize.medium;
     for (final s in PrayerWidgetSize.values) {
       if (s.key == map['size']) size = s;
     }

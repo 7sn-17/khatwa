@@ -162,6 +162,7 @@ object PrayerNativeExtras {
         }
     }
 
+    @Suppress("DEPRECATION")
     fun handlePrayerDevice(
         activity: Activity,
         call: MethodCall,
@@ -215,7 +216,6 @@ object PrayerNativeExtras {
                         activity.setShowWhenLocked(true)
                         activity.setTurnScreenOn(true)
                     } else {
-                        @Suppress("DEPRECATION")
                         activity.window.addFlags(
                             WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
                                 WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON,
@@ -333,11 +333,11 @@ object PrayerNativeExtras {
         }
     }
 
+    @Suppress("DEPRECATION")
     private fun newRecorder(activity: Activity): MediaRecorder =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             MediaRecorder(activity)
         } else {
-            @Suppress("DEPRECATION")
             MediaRecorder()
         }
 

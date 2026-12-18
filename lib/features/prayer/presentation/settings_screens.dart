@@ -7,16 +7,16 @@ import 'package:khatwa/features/prayer/application/prayer_controller.dart';
 import 'package:khatwa/features/prayer/application/prayer_providers.dart';
 import 'package:khatwa/features/prayer/data/adhan_voices.dart';
 import 'package:khatwa/features/prayer/data/calc.dart';
-import 'package:khatwa/features/prayer/data/custom_voice_store.dart';
 import 'package:khatwa/features/prayer/data/cities.dart';
+import 'package:khatwa/features/prayer/data/custom_voice_store.dart';
 import 'package:khatwa/features/prayer/data/services.dart';
 import 'package:khatwa/features/prayer/data/voice_store.dart';
-import 'package:khatwa/features/prayer/presentation/record_voice.dart';
 import 'package:khatwa/features/prayer/presentation/prayer_entry_theme.dart';
 import 'package:khatwa/features/prayer/presentation/prayer_screen.dart'
     show prayerIcon;
 import 'package:khatwa/features/prayer/presentation/prayer_theme.dart';
 import 'package:khatwa/features/prayer/presentation/qibla_screen.dart';
+import 'package:khatwa/features/prayer/presentation/record_voice.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
@@ -159,7 +159,7 @@ class PrayerSettingsScreen extends StatelessWidget {
     final configured = <String>[];
     for (final p in obligatoryPrayers) {
       final minutes = s.iqamaMinutes[p] ?? s.iqamaReminderMinutes;
-      if (minutes > 0) configured.add('${p.arabic} ${minutes}د');
+      if (minutes > 0) configured.add('${p.arabic} $minutesد');
     }
     return configured.isEmpty ? 'بدون إقامة' : configured.join(' · ');
   }
@@ -1160,7 +1160,6 @@ class _VoiceScreenState extends ConsumerState<_VoiceScreen> {
               KhatwaButton(
                 label: 'حذف',
                 icon: LucideIcons.trash2,
-                kind: KhatwaButtonKind.primary,
                 expand: true,
                 onPressed: () => Navigator.of(dialogContext).pop(true),
               ),
@@ -1193,8 +1192,9 @@ class _VoiceScreenState extends ConsumerState<_VoiceScreen> {
         fajrVoiceId: s.fajrVoiceId,
         adhanVoiceId: s.adhanVoiceId,
       );
-      s.fajrVoiceId = fallback.fajrVoiceId;
-      s.adhanVoiceId = fallback.adhanVoiceId;
+      s
+        ..fajrVoiceId = fallback.fajrVoiceId
+        ..adhanVoiceId = fallback.adhanVoiceId;
     });
     await ref.read(customAdhanLibraryProvider).removeVoice(voice.id);
     await widget.controller.rescheduleNow();

@@ -11,14 +11,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// recorded inside the app. Every file lives only in the app's private storage
 /// on this device — nothing is ever uploaded.
 class CustomAdhanLibrary extends ChangeNotifier {
-  CustomAdhanLibrary({SharedPreferences? prefs, MethodChannel? channel})
-    : _prefs = prefs,
-      _channel = channel ?? const MethodChannel('khatwa/adhan_custom');
+  CustomAdhanLibrary({this.prefs, MethodChannel? channel})
+    : _channel = channel ?? const MethodChannel('khatwa/adhan_custom');
 
   static const String storageKey = 'khatwa.prayer.custom_voices.v1';
   static const int maxRecordingSeconds = 120;
 
-  final SharedPreferences? _prefs;
+  final SharedPreferences? prefs;
   final MethodChannel _channel;
   final List<AdhanVoice> _voices = <AdhanVoice>[];
   bool _loaded = false;
@@ -27,7 +26,7 @@ class CustomAdhanLibrary extends ChangeNotifier {
   List<AdhanVoice> get voices => List<AdhanVoice>.unmodifiable(_voices);
 
   Future<SharedPreferences> _preferences() async =>
-      _prefs ?? await SharedPreferences.getInstance();
+      prefs ?? await SharedPreferences.getInstance();
 
   Future<void> load() async {
     if (_loaded) return;

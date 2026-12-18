@@ -4,7 +4,6 @@ import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/features/prayer/application/prayer_controller.dart';
 import 'package:khatwa/features/prayer/data/calc.dart';
 import 'package:khatwa/features/prayer/data/prayer_device.dart';
-import 'package:khatwa/features/prayer/data/services.dart';
 import 'package:khatwa/features/prayer/data/widget_snapshot.dart';
 import 'package:khatwa/features/prayer/presentation/prayer_theme.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
@@ -126,10 +125,9 @@ class _PrayerWidgetGalleryScreenState extends State<PrayerWidgetGalleryScreen> {
         animation: c,
         builder: (context, _) {
           if (!_loaded) {
-            return const Center(child: KhatwaSpinner());
+            return Center(child: KhatwaSpinner(color: tok.pri));
           }
           final ring = Color(_config.ringColor);
-          final bg = Color(_config.backgroundColor);
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 32),
             children: [
@@ -206,11 +204,11 @@ class _PrayerWidgetGalleryScreenState extends State<PrayerWidgetGalleryScreen> {
                   ),
                   _ColorDot(
                     key: const ValueKey('ring_color_rose'),
-                    color: tok.heart,
-                    selected: _config.ringColor == tok.heart.toARGB32(),
+                    color: tok.danger,
+                    selected: _config.ringColor == tok.danger.toARGB32(),
                     onTap: () => unawaited(
                       _change(
-                        _config.copyWith(ringColor: tok.heart.toARGB32()),
+                        _config.copyWith(ringColor: tok.danger.toARGB32()),
                       ),
                     ),
                   ),
@@ -312,7 +310,7 @@ class _PrayerWidgetGalleryScreenState extends State<PrayerWidgetGalleryScreen> {
                   backgroundColor: ring,
                   foregroundColor: _isLight(ring)
                       ? KhatwaTokens.dark.bg
-                      : KhatwaTokens.lightCard,
+                      : KhatwaTokens.light.card,
                   textStyle: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
@@ -385,7 +383,7 @@ class _ColorDot extends StatelessWidget {
                 size: 18,
                 color: color.computeLuminance() > 0.5
                     ? KhatwaTokens.dark.bg
-                    : KhatwaTokens.lightCard,
+                    : KhatwaTokens.light.card,
               )
             : null,
       ),
@@ -419,15 +417,15 @@ class _PreviewCard extends StatelessWidget {
         iqamaAt != null &&
         now.isBefore(iqamaAt) &&
         !now.isBefore(times[active]);
-    final target = iqamaPhase ? iqamaAt! : next.time;
-    final displayPrayer = iqamaPhase ? active! : next.prayer;
-    final displayTime = iqamaPhase ? times[active!] : next.time;
+    final target = iqamaPhase ? iqamaAt : next.time;
+    final displayPrayer = iqamaPhase ? active : next.prayer;
+    final displayTime = iqamaPhase ? times[active] : next.time;
     final countdown = target.difference(now);
     final ring = Color(config.ringColor);
     final bg = Color(config.backgroundColor);
     final darkBg = bg.computeLuminance() < 0.35;
-    final fg = darkBg ? KhatwaTokens.dark.ink : KhatwaTokens.lightInk;
-    final muted = darkBg ? KhatwaTokens.dark.muted : KhatwaTokens.lightMuted;
+    final fg = darkBg ? KhatwaTokens.dark.ink : KhatwaTokens.light.ink;
+    final muted = darkBg ? KhatwaTokens.dark.muted : KhatwaTokens.light.muted;
 
     final size = switch (config.size) {
       PrayerWidgetSize.small => const Size(130, 130),
@@ -448,7 +446,7 @@ class _PreviewCard extends StatelessWidget {
                 painter: _RingPainter(
                   color: ring,
                   progress: iqamaPhase
-                      ? ((now.difference(times[active!]).inMilliseconds /
+                      ? ((now.difference(times[active]).inMilliseconds /
                                 Duration(minutes: iqamaMinutes).inMilliseconds)
                             .clamp(0.0, 1.0))
                       : _periodProgress(now, times, active, next),
@@ -517,7 +515,7 @@ class _PreviewCard extends StatelessWidget {
           ),
       ];
       final grid = config.family != PrayerWidgetFamily.list;
-      Widget body = grid
+      final Widget body = grid
           ? Column(
               children: [
                 for (var i = 0; i < obligatoryPrayers.length; i += 2)

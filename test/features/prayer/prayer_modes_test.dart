@@ -7,8 +7,6 @@ void main() {
   test('three modes are exact per prayer, including Fajr voice', () {
     final settings = PrayerSettings(
       fridayReminder: false,
-      adhanVoiceId: 'makkah',
-      fajrVoiceId: 'fajr',
       notifyModes: {
         Prayer.fajr: PrayerNotifyMode.adhan,
         Prayer.dhuhr: PrayerNotifyMode.notification,
@@ -38,7 +36,6 @@ void main() {
   test('a Fajr notification-only mode never opens the full-screen adhan', () {
     final settings = PrayerSettings(
       fridayReminder: false,
-      fajrSpecialAlarm: true,
       notifyModes: {
         for (final p in obligatoryPrayers) p: PrayerNotifyMode.notification,
       },

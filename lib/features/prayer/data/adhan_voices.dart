@@ -142,7 +142,7 @@ final List<AdhanVoice> adhanVoices = <AdhanVoice>[
 final List<AdhanVoice> _customAdhanVoices = <AdhanVoice>[];
 
 /// Replaces the member's custom voices in the one lookup table every player,
-/// scheduler and screen uses. Called by [CustomAdhanLibrary] after loading or
+/// scheduler and screen uses. Called by `CustomAdhanLibrary` after loading or
 /// adding/removing a voice.
 void setCustomAdhanVoices(List<AdhanVoice> voices) {
   _customAdhanVoices

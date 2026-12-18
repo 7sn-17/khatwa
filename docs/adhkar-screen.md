@@ -28,7 +28,7 @@ lib/features/azkar_lab/reading/adhkar_colors.dart  // AdhkarPalette.fromTokens
 lib/ui/models/adhkar_category_view.dart            // category presentation model
 lib/ui/widgets/design/adhkar_icons.dart            // only Icon Monks importer
 assets/adhkar/adhkar_image_01..08.jpg              // eight owner-created images
-assets/adhkar_content/*.json                       // 372 bundled items (six files)
+assets/adhkar_content/*.json                       // 377 bundled items (six files)
 assets/adhkar_lab/cards/*.png                      // reading-card artwork (owner-supplied)
 ```
 
@@ -120,14 +120,19 @@ was substituted. The earlier temporary placeholder was removed.
 ## Content
 
 `AdhkarContent` reads `assets/adhkar_content/*.json` (bundled, offline):
-`morning_evening.json` 24 (shared by الصباح and المساء), `sleep.json` 17,
-`prayer.json` 8, `waking.json` 4 (متنوعة), `duas.json` 105, `daily.json` 214 —
-372 items in the six files. Card counts are real category lengths; the reading
-screen's counter starts at each item's `repeat` and completes at zero; the
-progress bar and font-size control act on the whole category. `Share` opens the
-system share sheet with the card's plain text and never changes the count.
-Content is presented as delivered from Hisn al-Muslim; this integration does not
-alter or certify it.
+`morning_evening.json` 24 (shared by الصباح and المساء), `sleep.json` 20,
+`prayer.json` 8, `waking.json` 4 (متنوعة), `duas.json` 105, `daily.json` 216 —
+377 items in the six files. The content was cleaned of raw-import artifacts and
+split merged cards documented in `docs/adhkar-content-audit.md` (ids, counts and
+source notes; the text still keeps the source's wording and vocalisation).
+Every item has a positive integer `repeat` (the stated count, or 1 when none is
+stated); the reading screen's counter starts at each item's `repeat` and
+completes at zero. Card counts are real category lengths; the progress bar and
+font-size control act on the whole category. `Share` opens the system share
+sheet with the card's plain text and never changes the count. An optional
+`sourceNote` field keeps guidance or alternative-count context as metadata and
+is not rendered. Content is presented as delivered from Hisn al-Muslim; this
+integration does not alter or certify it.
 
 ## Legacy `AdhkarScreen`
 

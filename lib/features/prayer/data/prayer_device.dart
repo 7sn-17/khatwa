@@ -89,8 +89,11 @@ class PrayerDevice {
   }
 
   /// Whether Android allows the full-screen adhan intent (Android 14+).
+  static Future<bool?> fullScreenIntentPermittedOrNull() =>
+      _call<bool>('fullScreenIntentPermitted');
+
   static Future<bool> fullScreenIntentPermitted() async =>
-      await _call<bool>('fullScreenIntentPermitted') ?? false;
+      await fullScreenIntentPermittedOrNull() ?? false;
 
   /// Opens the system page where the member allows full-screen alerts.
   static Future<void> requestFullScreenIntentPermission() async {

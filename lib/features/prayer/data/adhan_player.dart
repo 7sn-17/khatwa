@@ -88,7 +88,7 @@ class RepoAdhanPlayer implements AdhanPlayer {
       _warn('تعذّر تشغيل التسجيل — الملف غير موجود.');
       return;
     }
-    final tag = MediaItem(
+    const tag = MediaItem(
       id: 'prayer-adhan-preview',
       title: 'معاينة صوت الأذان',
       artist: 'خطوة',

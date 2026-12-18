@@ -35,7 +35,6 @@ void main() {
                 'التحكم في تلاوة القرآن والأذان',
             notificationColor: KhatwaColors.emerald,
             androidNotificationIcon: 'drawable/ic_notification',
-            androidNotificationOngoing: false,
             androidStopForegroundOnPause: false,
           );
         } on Object catch (error) {

@@ -265,8 +265,13 @@ class RepoAdhanScheduler implements AdhanScheduler {
       PrayerDevice.requestIgnoreBatteryOptimizations();
 
   @override
-  Future<bool> fullScreenIntentPermitted() =>
-      PrayerDevice.fullScreenIntentPermitted();
+  Future<bool> fullScreenIntentPermitted() async {
+    // The background WorkManager engine has no MainActivity channel; there,
+    // unknown must not silently downgrade every scheduled adhan to a heads-up
+    // notification. Only the running Activity's explicit "false" (Android 14+
+    // permission withheld) chooses the fallback path.
+    return await PrayerDevice.fullScreenIntentPermittedOrNull() ?? true;
+  }
 
   @override
   Future<void> requestFullScreenIntentPermission() =>
@@ -393,18 +398,8 @@ class RepoAdhanScheduler implements AdhanScheduler {
         visibility: NotificationVisibility.public,
         actions: occurrence.kind == AdhanEventKind.adhan
             ? const <AndroidNotificationAction>[
-                AndroidNotificationAction(
-                  'stop',
-                  'إيقاف',
-                  showsUserInterface: false,
-                  cancelNotification: true,
-                ),
-                AndroidNotificationAction(
-                  'snooze',
-                  'تأجيل ٥ دقائق',
-                  showsUserInterface: false,
-                  cancelNotification: true,
-                ),
+                AndroidNotificationAction('stop', 'إيقاف'),
+                AndroidNotificationAction('snooze', 'تأجيل ٥ دقائق'),
               ]
             : null,
       ),

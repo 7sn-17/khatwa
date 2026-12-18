@@ -4,7 +4,6 @@ import 'package:khatwa/features/prayer/prayer.dart';
 void main() {
   test('widget snapshot uses the app engine, offsets and per-prayer iqama', () {
     final settings = PrayerSettings(
-      city: popularCities.first,
       iqamaMinutes: const {Prayer.fajr: 20, Prayer.maghrib: 5},
     );
     final now = DateTime(2026, 12, 18, 4, 30);

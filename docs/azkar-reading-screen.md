@@ -81,8 +81,9 @@ uses the category's real `assets/adhkar/adhkar_image_*.jpg` artwork through
 ## Content
 
 The preview dataset and its notice were removed. Production content is the
-bundled Hisn al-Muslim set under `assets/adhkar_content/` (372 items across the
-six categories); each item carries its own text, repeat count and reference as
+bundled Hisn al-Muslim set under `assets/adhkar_content/` (377 items across the
+six categories after splitting merged cards; see `docs/adhkar-content-audit.md`);
+each item carries its own cleaned text, positive repeat count and reference as
 delivered. Nothing was invented, altered or certified in this integration.
 
 ## Run it

@@ -13,7 +13,8 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Records the member's own adhan inside the app. The microphone permission is
-/// explained first, the recording is limited to [maxRecordingSeconds], and the
+/// explained first, the recording is limited to
+/// `CustomAdhanLibrary.maxRecordingSeconds`, and the
 /// file never leaves private app storage.
 class CustomAdhanRecordingScreen extends ConsumerStatefulWidget {
   const CustomAdhanRecordingScreen({required this.controller, super.key});

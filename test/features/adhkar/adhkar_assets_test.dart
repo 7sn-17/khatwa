@@ -16,7 +16,7 @@ void main() {
     final content = await AdhkarContent.load();
     expect(content.forCategory(AdhkarCategoryId.morning), hasLength(24));
     expect(content.forCategory(AdhkarCategoryId.evening), hasLength(24));
-    expect(content.forCategory(AdhkarCategoryId.sleep), hasLength(17));
+    expect(content.forCategory(AdhkarCategoryId.sleep), hasLength(20));
     expect(content.forCategory(AdhkarCategoryId.misc), hasLength(4));
     expect(content.forCategory(AdhkarCategoryId.afterPrayer), hasLength(8));
     expect(content.forCategory(AdhkarCategoryId.duas), hasLength(105));
@@ -24,7 +24,7 @@ void main() {
     final daily = jsonDecode(
       await rootBundle.loadString('assets/adhkar_content/daily.json'),
     ) as Map<String, dynamic>;
-    expect((daily['items'] as List<dynamic>).length, 214);
+    expect((daily['items'] as List<dynamic>).length, 216);
   });
 
   test('every item has Arabic text and a usable counter', () async {

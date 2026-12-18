@@ -48,6 +48,12 @@ class _RecordingScheduler implements AdhanScheduler {
 
   @override
   Future<void> requestBatteryExemption() async {}
+
+  @override
+  Future<bool> fullScreenIntentPermitted() async => true;
+
+  @override
+  Future<void> requestFullScreenIntentPermission() async {}
 }
 
 void main() {
