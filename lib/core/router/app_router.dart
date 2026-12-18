@@ -6,6 +6,7 @@ import 'package:khatwa/core/storage/shared_preferences_provider.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_reader_screen.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_tab_screen.dart';
+import 'package:khatwa/features/prayer/presentation/prayer_entry_screen.dart';
 import 'package:khatwa/features/udda/presentation/udda_placeholder_screen.dart';
 import 'package:khatwa/features/udda/presentation/udda_screen.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
@@ -460,16 +461,10 @@ class _AppShellState extends ConsumerState<AppShell> {
               MushafScreen(scrollController: _uddaMushafScrollController),
         ),
       ),
-      // Routes are prepared now; the real prayer/adhkar screens swap in for
-      // these placeholders when those features are built.
-      onOpenPrayer: () => Navigator.of(context).push(
-        KhatwaSubRoute<void>(
-          builder: (_) => UddaPlaceholderScreen(
-            title: AppLocalizations.of(context).uddaPrayerTimes,
-            asset: 'assets/images/udda/udda_prayer.png',
-          ),
-        ),
-      ),
+      // The real prayer section (مواقيت الصلاة); back returns to «عُدّة».
+      onOpenPrayer: () => Navigator.of(
+        context,
+      ).push(KhatwaSubRoute<void>(builder: (_) => const PrayerEntryScreen())),
       onOpenAdhkar: () => Navigator.of(context).push(
         KhatwaSubRoute<void>(
           builder: (_) => UddaPlaceholderScreen(

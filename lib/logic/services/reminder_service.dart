@@ -1,5 +1,6 @@
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:khatwa/core/constants/app_constants.dart';
+import 'package:khatwa/logic/services/app_notification_bus.dart';
 import 'package:khatwa/logic/services/reminder_plan.dart';
 import 'package:khatwa/logic/services/reminder_prefs_store.dart';
 import 'package:timezone/data/latest.dart' as tz;
@@ -53,6 +54,7 @@ class ReminderService {
   );
 
   bool _ready = false;
+  bool _handlerRegistered = false;
   bool _exactAllowed = true;
   bool _lastClamped = false;
 
@@ -83,19 +85,18 @@ class ReminderService {
     if (_ready) return;
     try {
       tz.initializeTimeZones();
-      await _plugin.initialize(
-        settings: const InitializationSettings(
-          android: AndroidInitializationSettings('ic_notification'),
-        ),
-        // A tap travels the same value road a tapped push does. The payload is
-        // the group the reminder named; an empty one is the user-level set, and
-        // means «just open Today». Null is the test, which routes nowhere.
-        onDidReceiveNotificationResponse: (response) {
+      // The prayer feature initialises the same plugin for its own alarms, so
+      // one shared bus owns the single response callback and every feature
+      // filters its own payloads. A prayer payload is never a group id.
+      if (!_handlerRegistered) {
+        AppNotificationBus.addHandler((response) {
           final payload = response.payload;
-          if (payload == null) return;
+          if (payload == null || isPrayerPayload(payload)) return;
           onReminderTapped?.call(payload.isEmpty ? null : payload);
-        },
-      );
+        });
+        _handlerRegistered = true;
+      }
+      await AppNotificationBus.ensureInitialized(_plugin);
       await _createChannel();
       _ready = true;
       // A cold start from a tapped reminder: the tap happened before the shell
@@ -103,7 +104,9 @@ class ReminderService {
       // moment it is up.
       final launch = await _plugin.getNotificationAppLaunchDetails();
       final launched = launch?.notificationResponse?.payload;
-      if ((launch?.didNotificationLaunchApp ?? false) && launched != null) {
+      if ((launch?.didNotificationLaunchApp ?? false) &&
+          launched != null &&
+          !isPrayerPayload(launched)) {
         onReminderTapped?.call(launched.isEmpty ? null : launched);
       }
     } on Object {
