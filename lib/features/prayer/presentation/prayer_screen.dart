@@ -480,6 +480,7 @@ class _PrayerRow extends StatelessWidget {
                   tooltip: 'وضع ${prayer.arabic}',
                   initialValue: mode,
                   onSelected: onMode,
+                  padding: EdgeInsets.zero,
                   itemBuilder: (context) => <PopupMenuEntry<PrayerNotifyMode>>[
                     for (final m in PrayerNotifyMode.values)
                       CheckedPopupMenuItem<PrayerNotifyMode>(
@@ -496,8 +497,8 @@ class _PrayerRow extends StatelessWidget {
                   ],
                   child: Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 6,
+                      horizontal: 6,
+                      vertical: 5,
                     ),
                     decoration: BoxDecoration(
                       color: mode == PrayerNotifyMode.silent
@@ -520,15 +521,19 @@ class _PrayerRow extends StatelessWidget {
                               ? t.muted
                               : accent,
                         ),
-                        const SizedBox(width: 3),
-                        Text(
-                          mode.arabic,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: mode == PrayerNotifyMode.silent
-                                ? t.muted
-                                : accent,
+                        const SizedBox(width: 2),
+                        Flexible(
+                          child: Text(
+                            mode.arabic,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: mode == PrayerNotifyMode.silent
+                                  ? t.muted
+                                  : accent,
+                            ),
                           ),
                         ),
                       ],

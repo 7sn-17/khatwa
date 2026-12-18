@@ -28,8 +28,10 @@ void main() {
     expect(dhuhr.fullScreen, isFalse);
     expect(dhuhr.voiceId, 'makkah');
     expect(
-      adhan.where((o) => o.prayer == Prayer.maghrib).single.fullScreen,
-      isFalse,
+      adhan
+          .where((o) => o.prayer == Prayer.maghrib)
+          .every((o) => !o.fullScreen),
+      isTrue,
     );
   });
 

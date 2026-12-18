@@ -361,23 +361,29 @@ class RepoAdhanScheduler implements AdhanScheduler {
     bool? effectiveFullScreen,
   }) {
     final full = effectiveFullScreen ?? occurrence.fullScreen;
+    // The channel is chosen by what the occurrence *wants* to be, not by
+    // whether full-screen was allowed: when permission is withheld the
+    // fallback channel still carries Android's alarm sound + actions.
+    final wantsFull = occurrence.fullScreen;
     final fallback = fallbackSound;
+    final useAdhanChannel = wantsFull;
+    final useFallbackChannel = wantsFull && fallback;
     return NotificationDetails(
       android: AndroidNotificationDetails(
-        full
-            ? (fallback ? adhanFallbackChannelId : adhanChannelId)
+        useAdhanChannel
+            ? (useFallbackChannel ? adhanFallbackChannelId : adhanChannelId)
             : alertChannelId,
-        full
-            ? (fallback ? 'أذان الصلاة — صوت النظام' : 'أذان الصلاة')
+        useAdhanChannel
+            ? (useFallbackChannel ? 'أذان الصلاة — صوت النظام' : 'أذان الصلاة')
             : 'تنبيهات الصلاة',
-        channelDescription: full
-            ? (fallback
-                  ? 'صوت المنبه الافتراضي حتى يكتمل تنزيل صوت الأذان.'
+        channelDescription: useAdhanChannel
+            ? (useFallbackChannel
+                  ? 'صوت المنبه الافتراضي عند تعذر الأذان الكامل.'
                   : 'أذان كامل بشاشة كاملة عند وقت الصلاة.')
             : 'تنبيهات قبل الأذان، والإقامة، وتذكير الجمعة.',
-        importance: full ? Importance.max : Importance.high,
-        priority: full ? Priority.max : Priority.high,
-        category: full
+        importance: useAdhanChannel ? Importance.max : Importance.high,
+        priority: useAdhanChannel ? Priority.max : Priority.high,
+        category: useAdhanChannel
             ? AndroidNotificationCategory.alarm
             : AndroidNotificationCategory.reminder,
         fullScreenIntent: full,
