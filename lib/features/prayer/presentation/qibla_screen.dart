@@ -173,7 +173,7 @@ class _QiblaScreenState extends State<QiblaScreen>
           const SizedBox(height: 24),
           LayoutBuilder(
             builder: (context, constraints) {
-              final size = math.min(constraints.maxWidth - 8, 320);
+              final size = math.min<double>(constraints.maxWidth - 8, 320);
               return Center(
                 child: SizedBox(
                   width: size,
@@ -281,10 +281,9 @@ class _QiblaDialPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.2
       ..color = tokens.pri.withValues(alpha: 0.55);
-    canvas.drawCircle(centre, radius, outer);
-
     // The dial's face: the app's raised surface, never a second palette.
     canvas
+      ..drawCircle(centre, radius, outer)
       ..drawCircle(centre, radius - 4, Paint()..color = tokens.card)
       ..drawCircle(
         centre,

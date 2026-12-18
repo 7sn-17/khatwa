@@ -98,7 +98,7 @@ abstract final class AdhkarCardShare {
       // The approved corner artwork, kept subtle behind the text.
       if (ornament != null) {
         const ow = 220.0;
-        final oh = ow / AdhkarAssets.ornamentAspect;
+        const oh = ow / AdhkarAssets.ornamentAspect;
         canvas
           ..saveLayer(
             Rect.fromLTWH(0, 0, ow, oh),
@@ -121,7 +121,7 @@ abstract final class AdhkarCardShare {
       // The approved landscape slice sits at the foot of the card, dimmed so
       // the words and the brand mark stay clear.
       if (landscape != null) {
-        final lh = width * AdhkarAssets.landscapeHeightRatio;
+        const lh = width * AdhkarAssets.landscapeHeightRatio;
         final dst = Rect.fromLTWH(0, height - lh, width, lh);
         canvas
           ..saveLayer(
