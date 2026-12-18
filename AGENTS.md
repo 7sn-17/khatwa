@@ -720,6 +720,19 @@ design sign-off.
   same thing. The tab now takes `l10n.groupsTitle` and the section keeps
   `l10n.myGroups` — a label is not a heading (owner, 2026-12-12). The tab's own
   screen still titles itself «المجموعات».
+- **The prayer section is real, local, and opens from «عُدّة».**
+  `lib/features/prayer/` holds the approved UI + pure-Dart engine (from the
+  `khatwa-prayer-flutter` package) and every native service: GPS (`geolocator`),
+  a native rotation-vector compass with WMM declination, exact alarms through
+  `flutter_local_notifications` (one shared response bus with the wird
+  reminders — never re-initialise the plugin elsewhere), adhan playback through
+  `just_audio`, SharedPreferences persistence, IANA/DST resolution, WorkManager
+  travel refresh, and a full-screen adhan screen. The location permission is
+  asked only when the section opens, with an Arabic rationale; a refusal opens
+  the city picker, never silently wrong times. No Supabase table or query. The
+  hero-image licences are a release stop-gate and the adhan recordings' sources
+  are recorded in `docs/prayer-screen.md` (CC0/Public Domain Mark; credit in
+  About). It needs a full APK, never an OTA patch.
 - **The bottom bar's second destination is «عُدّة», a gateway — not the mushaf
   itself.** `lib/features/udda/presentation/udda_screen.dart` shows the approved
   arches design (`docs/udda-gateway.md`): title «عُدّة», a Hijri pill, and
@@ -731,9 +744,9 @@ design sign-off.
   their Vecteezy licence record (and the release stop-gate) is in
   `docs/udda-gateway.md`. Tapping المصحف pushes the **existing `MushafScreen`
   completely unchanged** on `KhatwaSubRoute` with its own scroll controller, so
-  back returns to «عُدّة» as it was left; prayer times and adhkar push
-  `UddaPlaceholderScreen` («قريباً بإذن الله») on their final routes and the real
-  screens swap in there later without touching the gateway. Every other path
+  back returns to «عُدّة» as it was left; the prayer card opens the real prayer
+  section (`PrayerEntryScreen`, `lib/features/prayer/`), and only adhkar still
+  pushes `UddaPlaceholderScreen` («قريباً بإذن الله») until its screen lands. Every other path
   that opens the mushaf (the wird and group `openMushafReader` calls, the pushed
   tab screen's own entries, notifications) still opens it directly and never
   lands on the gateway; there is no `_onTap(1)`. The tab icon is the one
