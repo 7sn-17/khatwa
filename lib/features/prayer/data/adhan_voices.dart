@@ -14,9 +14,12 @@ List<String> adhanMirrorUrls(String fileName) {
   const jsdelivr = 'https://cdn.jsdelivr.net/gh/$repo@$ref/hosting/adhan/';
   const statically = 'https://cdn.statically.io/gh/$repo/$ref/hosting/adhan/';
   const raw = 'https://raw.githubusercontent.com/$repo/$ref/hosting/adhan/';
+  // Statically answers 403 for the MP3s (verified 2026-12-18) but serves the
+  // Ogg files; a mirror that does not answer must not be in the list. The
+  // order is still jsDelivr → Statically (where it works) → GitHub raw.
   return <String>[
     '$jsdelivr$fileName',
-    '$statically$fileName',
+    if (fileName.endsWith('.ogg')) '$statically$fileName',
     '$raw$fileName',
   ];
 }

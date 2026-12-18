@@ -101,7 +101,7 @@ abstract final class AdhkarCardShare {
         const oh = ow / AdhkarAssets.ornamentAspect;
         canvas
           ..saveLayer(
-            Rect.fromLTWH(0, 0, ow, oh),
+            const Rect.fromLTWH(0, 0, ow, oh),
             Paint()..color = Colors.white.withValues(alpha: 0.88),
           )
           ..drawImageRect(
@@ -112,7 +112,7 @@ abstract final class AdhkarCardShare {
               ornament.width.toDouble(),
               ornament.height.toDouble(),
             ),
-            Rect.fromLTWH(0, 0, ow, oh),
+            const Rect.fromLTWH(0, 0, ow, oh),
             Paint(),
           )
           ..restore();
