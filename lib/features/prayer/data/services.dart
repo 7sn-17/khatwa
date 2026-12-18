@@ -13,9 +13,9 @@ enum PrayerNotifyMode { adhan, notification, silent }
 
 extension PrayerNotifyModeAr on PrayerNotifyMode {
   String get arabic => switch (this) {
-    PrayerNotifyMode.adhan => 'أذان كامل',
+    PrayerNotifyMode.adhan => 'أذان',
     PrayerNotifyMode.notification => 'تنبيه',
-    PrayerNotifyMode.silent => 'صامت',
+    PrayerNotifyMode.silent => 'بدون',
   };
 }
 
@@ -32,6 +32,8 @@ class AdhanVoice {
     this.bytes,
     this.credit,
     this.license,
+    this.isCustom = false,
+    this.localPath,
   });
 
   final String id;
@@ -51,7 +53,11 @@ class AdhanVoice {
   final String? credit;
   final String? license;
 
-  bool get isDownloadable => mirrors.isNotEmpty;
+  /// A member's own MP3 or in-app recording, stored only on this device.
+  final bool isCustom;
+  final String? localPath;
+
+  bool get isDownloadable => !isCustom && mirrors.isNotEmpty;
 }
 
 /// All user settings for the prayer feature. Plain data; persistence is
@@ -76,6 +82,7 @@ class PrayerSettings {
     this.adhanVolume = 0.8,
     this.preAdhanReminderMinutes = 0,
     this.iqamaReminderMinutes = 0,
+    Map<Prayer, int>? iqamaMinutes,
     this.fajrSpecialAlarm = true,
     this.fridayReminder = true,
     this.vibration = true,
@@ -88,6 +95,7 @@ class PrayerSettings {
   }) : city = city ?? popularCities.first,
        method = method ?? (city ?? popularCities.first).defaultMethod,
        adjustments = adjustments ?? const {Prayer.dhuhr: 1, Prayer.maghrib: 2},
+       iqamaMinutes = iqamaMinutes ?? const <Prayer, int>{},
        notifyModes =
            notifyModes ??
            {for (final p in obligatoryPrayers) p: PrayerNotifyMode.adhan},
@@ -118,6 +126,12 @@ class PrayerSettings {
   double adhanVolume;
   int preAdhanReminderMinutes;
   int iqamaReminderMinutes;
+
+  /// Per-prayer iqama delay in minutes after the adhan. A prayer without an
+  /// entry has no iqama configured (0), so the widget never invents one.
+  Map<Prayer, int> iqamaMinutes;
+
+  int iqamaMinutesFor(Prayer prayer) => iqamaMinutes[prayer] ?? 0;
   bool fajrSpecialAlarm;
   bool fridayReminder;
   bool vibration;
@@ -197,6 +211,11 @@ abstract class AdhanScheduler {
   Future<void> requestNotificationPermission();
   Future<bool> batteryExemptionGranted();
   Future<void> requestBatteryExemption();
+
+  /// Whether Android allows the full-screen adhan intent (Android 14+ asks
+  /// the member to grant it from a dedicated settings screen).
+  Future<bool> fullScreenIntentPermitted() async => false;
+  Future<void> requestFullScreenIntentPermission() async {}
 }
 
 /// Adhan audio playback: downloaded-once voices through `just_audio` (whose
@@ -205,9 +224,16 @@ abstract class AdhanScheduler {
 abstract class AdhanPlayer {
   Future<void> playPreview(String voiceId, double volume);
 
+  /// Plays a just-recorded file for preview before it is saved.
+  Future<void> playPreviewFile(String path, double volume);
+
   /// Whether the shared player is currently producing sound (used by the
   /// voice screen to mirror the media notification's play/pause state).
   Stream<bool> get previewPlaying;
+
+  /// A clean, user-facing warning when a custom recording is missing or
+  /// corrupt and the system alarm sound took over instead of silence.
+  Stream<String> get warnings;
   Future<void> playAdhan({
     required String voiceId,
     required double volume,
@@ -286,13 +312,21 @@ class InMemoryAdhanScheduler implements AdhanScheduler {
   Future<bool> batteryExemptionGranted() async => false;
   @override
   Future<void> requestBatteryExemption() async {}
+  @override
+  Future<bool> fullScreenIntentPermitted() async => false;
+  @override
+  Future<void> requestFullScreenIntentPermission() async {}
 }
 
 class InMemoryAdhanPlayer implements AdhanPlayer {
   @override
   Stream<bool> get previewPlaying => const Stream<bool>.empty();
   @override
+  Stream<String> get warnings => const Stream<String>.empty();
+  @override
   Future<void> playPreview(String voiceId, double volume) async {}
+  @override
+  Future<void> playPreviewFile(String path, double volume) async {}
   @override
   Future<void> playAdhan({
     required String voiceId,

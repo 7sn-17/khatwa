@@ -29,13 +29,14 @@ void main() {
         // Quran in the app, it simply has no notification to show.
         try {
           await JustAudioBackground.init(
-            androidNotificationChannelId: 'com.hasan.khatwa.recitation',
-            androidNotificationChannelName: 'التلاوة والأذان',
+            androidNotificationChannelId: 'khatwa_playback',
+            androidNotificationChannelName: 'تشغيل الصوت — خطوة',
             androidNotificationChannelDescription:
-                'التحكم في تلاوة القرآن ومعاينة الأذان',
+                'التحكم في تلاوة القرآن والأذان',
             notificationColor: KhatwaColors.emerald,
             androidNotificationIcon: 'drawable/ic_notification',
-            androidNotificationOngoing: true,
+            androidNotificationOngoing: false,
+            androidStopForegroundOnPause: false,
           );
         } on Object catch (error) {
           debugPrint('Recitation background unavailable: $error');

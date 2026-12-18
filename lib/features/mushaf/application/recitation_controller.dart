@@ -7,6 +7,7 @@ import 'package:khatwa/features/mushaf/data/mushaf_metadata.dart';
 import 'package:khatwa/features/mushaf/data/recitation_audio_store.dart';
 import 'package:khatwa/features/mushaf/data/recitation_reciters.dart';
 import 'package:khatwa/features/mushaf/data/recitation_store.dart';
+import 'package:khatwa/core/media/media_notification_permission.dart';
 import 'package:khatwa/features/mushaf/data/recitation_timings.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -195,6 +196,7 @@ class RecitationController extends _$RecitationController {
     String Function(int surah)? nameOf,
     Reciter? reciter,
   }) async {
+    await MediaNotificationPermission.ensure();
     if (nameOf != null) _nameOf = nameOf;
     final chosen = reciter ?? _reciter;
     _reciter = chosen;

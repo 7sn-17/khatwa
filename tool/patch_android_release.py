@@ -41,6 +41,7 @@ import base64
 import os
 import pathlib
 import re
+import shutil
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -273,6 +274,8 @@ MANIFEST_PERMISSIONS = (
     "android.permission.ACCESS_BACKGROUND_LOCATION",
     "android.permission.USE_FULL_SCREEN_INTENT",
     "android.permission.MODIFY_AUDIO_SETTINGS",
+    # Custom adhan recording inside the app (foreground only; never uploaded).
+    "android.permission.RECORD_AUDIO",
 )
 
 # <meta-data> entries merged into the release <application>. Each tuple is
@@ -483,6 +486,38 @@ def patch_manifest() -> None:
         )
         added_services.append(marker)
 
+    # Home-screen widgets: 12 providers (4 families x 3 sizes), the tick
+    # receiver and the boot/package/timezone refresh receiver.
+    if "KhatwaWidgetCircularSmall" not in text:
+        snippet = (ROOT / "tool" / "android_assets" / "manifest_widget_receivers.xml").read_text(
+            encoding="utf-8"
+        )
+        text = text.replace("    </application>", snippet + "    </application>", 1)
+        print("patched AndroidManifest.xml (home-screen widgets)")
+
+    # The adhan activity must be allowed to appear over the lock screen and to
+    # turn the screen on; singleTop keeps a notification tap on the existing
+    # activity/task.
+    def add_activity_attr(match: re.Match) -> str:
+        tag = match.group(0)
+        additions = ""
+        if "android:showWhenLocked" not in tag:
+            additions += '\n        android:showWhenLocked="true"'
+        if "android:turnScreenOn" not in tag:
+            additions += '\n        android:turnScreenOn="true"'
+        if "android:launchMode" not in tag:
+            additions += '\n        android:launchMode="singleTop"'
+        if not additions:
+            return tag
+        return tag[:-1] + additions + ">"
+
+    text = re.sub(
+        r'<activity[^>]*android:name="\.MainActivity"[^>]*>',
+        add_activity_attr,
+        text,
+        count=1,
+    )
+
     manifest.write_text(text, encoding="utf-8")
     if added_permissions:
         print(f"added permissions: {', '.join(added_permissions)}")
@@ -585,10 +620,12 @@ class MainActivity : AudioServiceActivity() {
             // stop the app from opening.
         }
         super.onCreate(savedInstanceState)
+        try { PrayerNativeExtras.onCreate(this, intent) } catch (_: Exception) {}
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        PrayerNativeExtras.attach(this, flutterEngine)
         // The mushaf sweep is Dart's; this channel only starts, updates and
         // stops the foreground service that keeps the process alive and puts
         // the 604 page fonts in the shade. It is deliberately fail-soft.
@@ -775,7 +812,9 @@ class MainActivity : AudioServiceActivity() {
                     stopFallbackRingtone()
                     result.success(true)
                 }
-                else -> result.notImplemented()
+                else -> if (!PrayerNativeExtras.handlePrayerDevice(this, call, result)) {
+                    result.notImplemented()
+                }
             }
         }
 
@@ -815,8 +854,29 @@ class MainActivity : AudioServiceActivity() {
         })
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        try { PrayerNativeExtras.onNewIntent(this, intent) } catch (_: Exception) {}
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (PrayerNativeExtras.onActivityResult(this, requestCode, resultCode, data)) return
+        super.onActivityResult(requestCode, resultCode, data)
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        PrayerNativeExtras.onRequestPermissionsResult(this, requestCode, grantResults)
+    }
+
     override fun onDestroy() {
         stopFallbackRingtone()
+        try { PrayerNativeExtras.onDestroy(this) } catch (_: Exception) {}
         super.onDestroy()
     }
 
@@ -1191,6 +1251,7 @@ def patch_main_activity() -> None:
         and AUDIO_ACTIVITY_BASE in original
         and "khatwa/prayer_device" in original
         and "khatwa/prayer_timezone" in original
+        and "PrayerNativeExtras" in original
     ):
         print("MainActivity already carries the display-fix flag")
         return
@@ -1255,6 +1316,11 @@ class PrayerTimezoneReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         try {
             PrayerTimezoneBridge.publish()
+            try {
+                KhatwaWidgetUpdater.updateAll(context)
+                KhatwaWidgetUpdater.scheduleNext(context)
+                KhatwaWidgetUpdater.scheduleSoon(context)
+            } catch (_: Exception) {}
             val data = Data.Builder()
                 .putString(BackgroundWorker.DART_TASK_KEY, "khatwa.prayer.timezone")
                 .putString(UNIQUE_NAME_KEY, "khatwa-prayer-timezone")
@@ -1318,6 +1384,47 @@ def patch_prayer_receiver() -> None:
         "wrote PrayerRingerRestoreReceiver.kt and PrayerTimezoneReceiver.kt "
         "(ringer restore + timezone refresh)"
     )
+
+
+def patch_prayer_native_assets() -> None:
+    """Copy the extra Kotlin, widget layouts/providers, fonts and hero images."""
+    activity = _main_activity_file()
+    package = f"package {_app_package(activity)}"
+    assets = ROOT / "tool" / "android_assets"
+    for source in sorted((assets / "kotlin").glob("*.kt")):
+        target = activity.parent / source.name
+        target.write_text(
+            source.read_text(encoding="utf-8").replace("%PACKAGE%", package),
+            encoding="utf-8",
+        )
+    res = ANDROID / "app" / "src" / "main" / "res"
+    for area in ("xml", "layout", "drawable", "drawable-nodpi", "font"):
+        for source in sorted((assets / "res" / area).glob("*")):
+            if source.is_file():
+                target_dir = res / area
+                target_dir.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(source, target_dir / source.name)
+    # Bundled fonts for the widget's typography (copied from the app's own
+    # licence-clear assets; never a network font).
+    fonts = res / "font"
+    fonts.mkdir(parents=True, exist_ok=True)
+    font_map = {
+        "plex_regular.ttf": "assets/fonts/ibm_plex_sans_arabic/IBMPlexSansArabic-Regular.ttf",
+        "plex_bold.ttf": "assets/fonts/ibm_plex_sans_arabic/IBMPlexSansArabic-Bold.ttf",
+        "amiri_bold.ttf": "assets/fonts/amiri/Amiri-Bold.ttf",
+    }
+    for name, rel in font_map.items():
+        source = ROOT / rel
+        if source.exists():
+            shutil.copyfile(source, fonts / name)
+    # Time-of-day imagery behind the image grid widget.
+    nodpi = res / "drawable-nodpi"
+    nodpi.mkdir(parents=True, exist_ok=True)
+    for hero in ("dawn", "day", "sunset", "night"):
+        source = ROOT / "assets" / "prayer" / f"hero_{hero}.jpg"
+        if source.exists():
+            shutil.copyfile(source, nodpi / f"hero_{hero}.jpg")
+    print("wrote native prayer extras + 12 widget providers/layouts")
 
 
 def _insert_before_block_close(text: str, block: str, line: str) -> str:
@@ -1497,6 +1604,7 @@ def main() -> None:
     patch_main_activity()
     patch_download_service()
     patch_prayer_receiver()
+    patch_prayer_native_assets()
     patch_google_services(require=not args.skip_keystore)
     print("android configuration ready")
 

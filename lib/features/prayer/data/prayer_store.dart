@@ -120,6 +120,9 @@ class RepoPrayerStore implements PrayerStore {
     'adhanVolume': s.adhanVolume,
     'preAdhanReminderMinutes': s.preAdhanReminderMinutes,
     'iqamaReminderMinutes': s.iqamaReminderMinutes,
+    'iqamaMinutes': {
+      for (final e in s.iqamaMinutes.entries) e.key.name: e.value,
+    },
     'fajrSpecialAlarm': s.fajrSpecialAlarm,
     'fridayReminder': s.fridayReminder,
     'vibration': s.vibration,
@@ -169,6 +172,9 @@ class RepoPrayerStore implements PrayerStore {
       adhanVolume: _double(m['adhanVolume'], 0.8),
       preAdhanReminderMinutes: _int(m['preAdhanReminderMinutes'], 0),
       iqamaReminderMinutes: _int(m['iqamaReminderMinutes'], 0),
+      iqamaMinutes: m['iqamaMinutes'] is Map
+          ? _intMap(m['iqamaMinutes'])
+          : null,
       fajrSpecialAlarm: _bool(m['fajrSpecialAlarm'], true),
       fridayReminder: _bool(m['fridayReminder'], true),
       vibration: _bool(m['vibration'], true),

@@ -8,6 +8,7 @@ import 'package:khatwa/features/prayer/data/prayer_device.dart';
 import 'package:khatwa/features/prayer/data/services.dart';
 import 'package:khatwa/features/prayer/data/time_zone.dart';
 import 'package:khatwa/features/prayer/data/travel_service.dart';
+import 'package:khatwa/features/prayer/data/widget_snapshot.dart';
 
 /// Holds settings + tracking, recomputes times, and asks the scheduler to
 /// reschedule on every change.
@@ -178,6 +179,7 @@ class PrayerController extends ChangeNotifier {
     if (reschedule) await scheduler.reschedule(settings);
     await compass.setLocation(settings.latitude, settings.longitude);
     await travel?.sync(settings);
+    await PrayerWidgetService.sync(settings);
     notifyListeners();
   }
 
@@ -191,6 +193,7 @@ class PrayerController extends ChangeNotifier {
     if (!_hadSavedSettings) return;
     now = prayerWallNow(settings);
     await scheduler.reschedule(settings);
+    await PrayerWidgetService.sync(settings);
     notifyListeners();
   }
 
@@ -220,6 +223,7 @@ class PrayerController extends ChangeNotifier {
     }
     await scheduler.reschedule(settings);
     await travel?.sync(settings);
+    await PrayerWidgetService.sync(settings);
     notifyListeners();
   }
 
@@ -283,7 +287,45 @@ class PrayerController extends ChangeNotifier {
 
   Future<void> setBell(Prayer prayer, bool enabled) async {
     settings.bellEnabled = {...settings.bellEnabled, prayer: enabled};
+    settings.notifyModes = {
+      ...settings.notifyModes,
+      prayer: enabled ? PrayerNotifyMode.adhan : PrayerNotifyMode.silent,
+    };
     await _changed();
+  }
+
+  /// The three-way per-prayer mode: أذان / تنبيه / بدون.
+  Future<void> setNotifyMode(Prayer prayer, PrayerNotifyMode mode) async {
+    settings.notifyModes = {...settings.notifyModes, prayer: mode};
+    settings.bellEnabled = {
+      ...settings.bellEnabled,
+      prayer: mode != PrayerNotifyMode.silent,
+    };
+    await _changed();
+  }
+
+  Future<void> setIqamaMinutes(Prayer prayer, int minutes) async {
+    settings.iqamaMinutes = {
+      ...settings.iqamaMinutes,
+      prayer: minutes.clamp(0, 60),
+    };
+    await _changed();
+  }
+
+  /// The iqama delay for [prayer], honouring the legacy global setting when
+  /// the member has never opened the per-prayer editor.
+  int iqamaMinutesFor(Prayer prayer) {
+    final specific = settings.iqamaMinutes[prayer];
+    if (specific != null) return specific;
+    return settings.iqamaReminderMinutes;
+  }
+
+  /// The instant the iqama starts for the current day's [prayer], when one is
+  /// configured; null means no iqama is shown (never an invented time).
+  DateTime? iqamaTimeFor(Prayer prayer) {
+    final minutes = iqamaMinutesFor(prayer);
+    if (minutes <= 0) return null;
+    return today[prayer].add(Duration(minutes: minutes));
   }
 
   Future<void> update(

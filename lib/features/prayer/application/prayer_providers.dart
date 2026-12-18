@@ -5,11 +5,13 @@ import 'package:khatwa/features/prayer/application/prayer_controller.dart';
 import 'package:khatwa/features/prayer/data/adhan_player.dart';
 import 'package:khatwa/features/prayer/data/adhan_scheduler.dart';
 import 'package:khatwa/features/prayer/data/compass_service.dart';
+import 'package:khatwa/features/prayer/data/custom_voice_store.dart';
 import 'package:khatwa/features/prayer/data/location_service.dart';
 import 'package:khatwa/features/prayer/data/prayer_store.dart';
 import 'package:khatwa/features/prayer/data/services.dart';
 import 'package:khatwa/features/prayer/data/travel_service.dart';
 import 'package:khatwa/features/prayer/data/voice_store.dart';
+import 'package:khatwa/features/prayer/data/widget_snapshot.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'prayer_providers.g.dart';
@@ -30,6 +32,11 @@ NativeCompassService prayerCompass(Ref ref) => NativeCompassService();
 /// The adhan player; the controller owns its lifetime.
 @Riverpod(keepAlive: true)
 RepoAdhanPlayer prayerPlayer(Ref ref) => RepoAdhanPlayer();
+
+/// The member's own MP3/recorded adhan voices, stored only on this phone.
+@Riverpod(keepAlive: true)
+CustomAdhanLibrary customAdhanLibrary(Ref ref) =>
+    CustomAdhanLibrary(prefs: ref.watch(sharedPreferencesProvider));
 
 /// WorkManager's dispatcher and the periodic travel task.
 @Riverpod(keepAlive: true)
@@ -71,6 +78,7 @@ PrayerController prayerController(Ref ref) {
 /// a member who never opens the section is never sent an adhan.
 @riverpod
 Future<PrayerController> prayerReady(Ref ref) async {
+  await ref.watch(customAdhanLibraryProvider).load();
   final controller = ref.watch(prayerControllerProvider);
   await controller.ready;
   if (!controller.hasSavedSettings) {
@@ -86,6 +94,8 @@ Future<PrayerController> prayerReady(Ref ref) async {
 /// travel task stays registered. It schedules nothing.
 @riverpod
 Future<void> prayerNotificationsBootstrap(Ref ref) async {
+  await ref.watch(customAdhanLibraryProvider).load();
+  PrayerWidgetService.ensureThemeListener();
   await ref.watch(prayerSchedulerProvider).init();
   await ref.watch(prayerTravelProvider).init();
 }

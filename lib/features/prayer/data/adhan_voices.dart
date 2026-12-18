@@ -139,5 +139,34 @@ final List<AdhanVoice> adhanVoices = <AdhanVoice>[
   ),
 ];
 
-AdhanVoice voiceById(String id) =>
-    adhanVoices.firstWhere((v) => v.id == id, orElse: () => adhanVoices.first);
+final List<AdhanVoice> _customAdhanVoices = <AdhanVoice>[];
+
+/// Replaces the member's custom voices in the one lookup table every player,
+/// scheduler and screen uses. Called by [CustomAdhanLibrary] after loading or
+/// adding/removing a voice.
+void setCustomAdhanVoices(List<AdhanVoice> voices) {
+  _customAdhanVoices
+    ..clear()
+    ..addAll(voices);
+}
+
+/// Every voice offered in the picker: built-ins first, then the member's own.
+List<AdhanVoice> get allAdhanVoices => <AdhanVoice>[
+  ...adhanVoices,
+  ..._customAdhanVoices,
+];
+
+List<AdhanVoice> get customAdhanVoices =>
+    List<AdhanVoice>.unmodifiable(_customAdhanVoices);
+
+AdhanVoice? voiceByIdOrNull(String id) {
+  for (final voice in adhanVoices) {
+    if (voice.id == id) return voice;
+  }
+  for (final voice in _customAdhanVoices) {
+    if (voice.id == id) return voice;
+  }
+  return null;
+}
+
+AdhanVoice voiceById(String id) => voiceByIdOrNull(id) ?? adhanVoices.first;

@@ -40,7 +40,19 @@ class AdhanVoiceStore {
   }
 
   Future<File?> downloadedFile(String voiceId) async {
-    final voice = voiceById(voiceId);
+    final voice = voiceByIdOrNull(voiceId);
+    if (voice == null) return null;
+    if (voice.isCustom) {
+      final path = voice.localPath;
+      if (path == null) return null;
+      try {
+        final file = File(path);
+        if (file.existsSync() && file.lengthSync() > 0) return file;
+      } on Object {
+        // A missing/corrupt custom file falls back to the system alarm.
+      }
+      return null;
+    }
     if (!voice.isDownloadable) return null;
     try {
       final directory = await _directory();
@@ -61,6 +73,7 @@ class AdhanVoiceStore {
   Future<File> download(
     String voiceId, {
     void Function(int received, int? total)? onProgress,
+    VoiceDownloadControl? control,
   }) async {
     final voice = voiceById(voiceId);
     if (!voice.isDownloadable) {
@@ -114,13 +127,23 @@ class AdhanVoiceStore {
         var received = existing;
         try {
           await for (final chunk in response.stream) {
+            if (control?.cancelled ?? false) {
+              throw const _VoiceCancelled();
+            }
             sink.add(chunk);
             received += chunk.length;
             onProgress?.call(received, total > 0 ? total : null);
           }
           await sink.flush();
-        } finally {
+        } on _VoiceCancelled {
           await sink.close();
+          rethrow;
+        } finally {
+          try {
+            await sink.close();
+          } on Object {
+            // Already closed by the cancellation path.
+          }
         }
         // The transfer is the authority: every byte the response promised, or
         // the part stays for the next attempt. Never trust a catalogue size.
@@ -130,6 +153,8 @@ class AdhanVoiceStore {
         if (file.existsSync()) file.deleteSync();
         part.renameSync(file.path);
         return file;
+      } on _VoiceCancelled {
+        rethrow;
       } on Object catch (error) {
         lastError = error;
         if (attempt == maxAttempts) break;
@@ -146,6 +171,18 @@ class AdhanVoiceStore {
     if (lastError is Error) throw lastError;
     throw const _RetryDownload('exhausted');
   }
+
+  Future<void> deletePartial(String voiceId) async {
+    final voice = voiceByIdOrNull(voiceId);
+    if (voice == null || voice.isCustom) return;
+    try {
+      final directory = await _directory();
+      final part = File('${directory.path}/${voice.fileName}.part');
+      if (part.existsSync()) part.deleteSync();
+    } on Object {
+      // Best effort.
+    }
+  }
 }
 
 class _RetryDownload implements Exception {
@@ -155,8 +192,29 @@ class _RetryDownload implements Exception {
   String toString() => 'Adhan voice download failed: $reason';
 }
 
+/// Lets the member pause or cancel one transfer; the part stays for pause and
+/// is removed for cancel.
+class VoiceDownloadControl {
+  bool _cancelled = false;
+  bool _paused = false;
+  bool get cancelled => _cancelled;
+  bool get paused => _paused;
+  void pause() {
+    _paused = true;
+    _cancelled = true;
+  }
+
+  void cancel() {
+    _cancelled = true;
+  }
+}
+
+class _VoiceCancelled implements Exception {
+  const _VoiceCancelled();
+}
+
 /// The one state a voice row shows: not started, downloading, stored, failed.
-enum VoiceDownloadPhase { notStarted, downloading, stored, failed }
+enum VoiceDownloadPhase { notStarted, downloading, paused, stored, failed }
 
 class VoiceDownloadStatus {
   const VoiceDownloadStatus({
@@ -171,6 +229,7 @@ class VoiceDownloadStatus {
 
   bool get isStored => phase == VoiceDownloadPhase.stored;
   bool get isDownloading => phase == VoiceDownloadPhase.downloading;
+  bool get isPaused => phase == VoiceDownloadPhase.paused;
 
   double? get fraction {
     final t = total;
@@ -196,6 +255,8 @@ class AdhanVoiceDownloads extends ChangeNotifier {
         for (final v in adhanVoices) v.id: const VoiceDownloadStatus(),
       };
   final Map<String, Future<bool>> _active = <String, Future<bool>>{};
+  final Map<String, VoiceDownloadControl> _controls =
+      <String, VoiceDownloadControl>{};
   bool _loaded = false;
 
   bool get loaded => _loaded;
@@ -228,12 +289,28 @@ class AdhanVoiceDownloads extends ChangeNotifier {
     final running = _active[voice.id];
     if (running != null) return running;
     if (isStored(voice.id)) return Future<bool>.syncValue(true);
-    final future = _run(voice);
+    final control = VoiceDownloadControl();
+    _controls[voice.id] = control;
+    final future = _run(voice, control);
     _active[voice.id] = future;
     return future;
   }
 
-  Future<bool> _run(AdhanVoice voice) async {
+  /// Pauses a running transfer, keeping its .part file for a later resume.
+  void pause(String voiceId) {
+    _controls[voiceId]?.pause();
+  }
+
+  /// Cancels a running transfer and removes its partial file.
+  Future<void> cancel(String voiceId) async {
+    _controls[voiceId]?.cancel();
+    await store.deletePartial(voiceId);
+    if (_statuses[voiceId]?.isDownloading ?? false) {
+      _set(voiceId, const VoiceDownloadStatus());
+    }
+  }
+
+  Future<bool> _run(AdhanVoice voice, VoiceDownloadControl control) async {
     try {
       final already = await store.downloadedFile(voice.id);
       if (already != null) {
@@ -252,6 +329,7 @@ class AdhanVoiceDownloads extends ChangeNotifier {
       );
       final file = await store.download(
         voice.id,
+        control: control,
         onProgress: (received, total) {
           _set(
             voice.id,
@@ -274,7 +352,24 @@ class AdhanVoiceDownloads extends ChangeNotifier {
         // A failed reschedule is retried on the next open; the voice is stored.
       }
       return true;
+    } on _VoiceCancelled {
+      if (control.paused) {
+        _set(
+          voice.id,
+          VoiceDownloadStatus(
+            phase: VoiceDownloadPhase.paused,
+            total: voice.bytes,
+          ),
+        );
+      } else {
+        _set(voice.id, const VoiceDownloadStatus());
+      }
+      return false;
     } on Object {
+      if (control.cancelled) {
+        _set(voice.id, const VoiceDownloadStatus());
+        return false;
+      }
       _set(
         voice.id,
         const VoiceDownloadStatus(phase: VoiceDownloadPhase.failed),
@@ -282,6 +377,7 @@ class AdhanVoiceDownloads extends ChangeNotifier {
       return false;
     } finally {
       _active.removeWhere((key, _) => key == voice.id);
+      _controls.removeWhere((key, _) => key == voice.id);
     }
   }
 
@@ -302,6 +398,9 @@ class AdhanVoiceDownloads extends ChangeNotifier {
     for (final voice in order) {
       if (isStored(voice.id)) continue;
       if (_active.containsKey(voice.id)) continue;
+      // A voice the member paused or cancelled is never restarted behind
+      // their back in the same session.
+      if (statusOf(voice.id).isPaused) continue;
       await download(voice.id);
     }
   }

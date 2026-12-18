@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:khatwa/features/prayer/application/prayer_launch.dart';
 import 'package:khatwa/features/prayer/data/adhan_plan.dart';
+import 'package:khatwa/features/prayer/data/adhan_player.dart';
 import 'package:khatwa/features/prayer/data/calc.dart';
 import 'package:khatwa/features/prayer/data/prayer_device.dart';
 import 'package:khatwa/features/prayer/data/services.dart';
@@ -46,6 +49,16 @@ class RepoAdhanScheduler implements AdhanScheduler {
     required bool voiceStored,
   }) => fullScreen && !voiceStored;
 
+  /// True whenever the full-screen path cannot play the chosen recording: the
+  /// member denied full-screen permission, or the file is not stored yet. The
+  /// fallback channel then uses Android's alarm sound so the alarm is never
+  /// silent or a silent notification.
+  static bool needsFallbackSound({
+    required bool wantsFullScreen,
+    required bool fullScreenAllowed,
+    required bool voiceStored,
+  }) => wantsFullScreen && (!fullScreenAllowed || !voiceStored);
+
   static bool _responseHandlerRegistered = false;
 
   bool _ready = false;
@@ -58,9 +71,17 @@ class RepoAdhanScheduler implements AdhanScheduler {
       initializePrayerTimeZones();
       if (!_responseHandlerRegistered) {
         AppNotificationBus.addHandler((response) {
-          if (isPrayerPayload(response.payload)) {
-            _handlePayload(response.payload);
+          if (!isPrayerPayload(response.payload)) return;
+          final action = response.actionId;
+          if (action == 'stop') {
+            unawaited(_cancelNotificationResponse(response));
+            return;
           }
+          if (action == 'snooze') {
+            unawaited(_snoozeFromResponse(response));
+            return;
+          }
+          _handlePayload(response.payload);
         });
         _responseHandlerRegistered = true;
       }
@@ -86,6 +107,7 @@ class RepoAdhanScheduler implements AdhanScheduler {
       final now = prayerWallNow(settings);
       final plan = planAdhanNotifications(settings, now);
       final exact = await exactAlarmPermitted();
+      final fullScreenAllowed = await fullScreenIntentPermitted();
       final scheduleMode = exact
           ? AndroidScheduleMode.exactAllowWhileIdle
           : AndroidScheduleMode.inexactAllowWhileIdle;
@@ -101,19 +123,22 @@ class RepoAdhanScheduler implements AdhanScheduler {
       }
 
       for (final occurrence in plan) {
-        final fallback = adhanUsesFallbackSound(
-          fullScreen: occurrence.fullScreen,
+        final full = occurrence.fullScreen && fullScreenAllowed;
+        final fallback = needsFallbackSound(
+          wantsFullScreen: occurrence.fullScreen,
+          fullScreenAllowed: fullScreenAllowed,
           voiceStored: await voiceStored(occurrence.voiceId),
         );
         await _plugin.zonedSchedule(
           id: occurrence.id,
           title: _title(occurrence),
-          body: _body(occurrence),
+          body: _body(occurrence, fullScreenAllowed: fullScreenAllowed),
           scheduledDate: _instantFor(settings, occurrence.at),
           notificationDetails: _detailsFor(
             occurrence,
             settings,
             fallbackSound: fallback,
+            effectiveFullScreen: full,
           ),
           payload: _payload(occurrence),
           androidScheduleMode: scheduleMode,
@@ -149,8 +174,7 @@ class RepoAdhanScheduler implements AdhanScheduler {
     PrayerSettings? settings,
   }) async {
     await init();
-    final effective = settings ?? _lastSettings;
-    if (effective == null) return;
+    final effective = settings ?? _lastSettings ?? PrayerSettings();
     try {
       final at = tz.TZDateTime.now(tz.UTC).add(Duration(minutes: minutes));
       final voiceId = prayer == Prayer.fajr
@@ -165,8 +189,10 @@ class RepoAdhanScheduler implements AdhanScheduler {
         fullScreen: true,
         voiceId: voiceId,
       );
-      final fallback = adhanUsesFallbackSound(
-        fullScreen: occurrence.fullScreen,
+      final fullScreenAllowed = await fullScreenIntentPermitted();
+      final fallback = needsFallbackSound(
+        wantsFullScreen: occurrence.fullScreen,
+        fullScreenAllowed: fullScreenAllowed,
         voiceStored: await _voices.downloadedFile(voiceId) != null,
       );
       await _plugin.zonedSchedule(
@@ -178,6 +204,7 @@ class RepoAdhanScheduler implements AdhanScheduler {
           occurrence,
           effective,
           fallbackSound: fallback,
+          effectiveFullScreen: occurrence.fullScreen && fullScreenAllowed,
         ),
         payload: _payload(occurrence),
         androidScheduleMode: await exactAlarmPermitted()
@@ -237,6 +264,50 @@ class RepoAdhanScheduler implements AdhanScheduler {
   Future<void> requestBatteryExemption() =>
       PrayerDevice.requestIgnoreBatteryOptimizations();
 
+  @override
+  Future<bool> fullScreenIntentPermitted() =>
+      PrayerDevice.fullScreenIntentPermitted();
+
+  @override
+  Future<void> requestFullScreenIntentPermission() =>
+      PrayerDevice.requestFullScreenIntentPermission();
+
+  Future<void> _cancelNotificationResponse(
+    NotificationResponse response,
+  ) async {
+    try {
+      final id = response.id;
+      if (id != null) await _plugin.cancel(id: id);
+      await _plugin.cancel(id: adhanSnoozeNotificationId);
+      await _stopAdhanAudio();
+    } on Object {
+      // Fail-soft.
+    }
+  }
+
+  Future<void> _stopAdhanAudio() async {
+    try {
+      await stopActiveAdhanPlayback();
+      await PrayerDevice.stopFallbackAlarm();
+      await PrayerDevice.stopAdhanVibration();
+      await PrayerDevice.releaseWakeLock();
+    } on Object {
+      // The screen's own stop is the recovery.
+    }
+  }
+
+  Future<void> _snoozeFromResponse(NotificationResponse response) async {
+    try {
+      final payload = response.payload ?? '';
+      final parts = payload.split(':');
+      final index = parts.length >= 3 ? int.tryParse(parts[2]) ?? 0 : 0;
+      final prayer = Prayer.values[index.clamp(0, Prayer.values.length - 1)];
+      await snooze(prayer, settings: _lastSettings);
+    } on Object {
+      // Fail-soft.
+    }
+  }
+
   AndroidFlutterLocalNotificationsPlugin? get _android => _plugin
       .resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin
@@ -282,9 +353,10 @@ class RepoAdhanScheduler implements AdhanScheduler {
     AdhanOccurrence occurrence,
     PrayerSettings settings, {
     required bool fallbackSound,
+    bool? effectiveFullScreen,
   }) {
-    final full = occurrence.fullScreen;
-    final fallback = full && fallbackSound;
+    final full = effectiveFullScreen ?? occurrence.fullScreen;
+    final fallback = fallbackSound;
     return NotificationDetails(
       android: AndroidNotificationDetails(
         full
@@ -304,17 +376,37 @@ class RepoAdhanScheduler implements AdhanScheduler {
             ? AndroidNotificationCategory.alarm
             : AndroidNotificationCategory.reminder,
         fullScreenIntent: full,
-        playSound: fallback || !full,
-        sound: fallback
+        // A full-screen adhan plays through the app's own screen (real voice
+        // or the fallback ringtone); the notification must stay silent so the
+        // sound never doubles. When full-screen is denied, `full` is false and
+        // the fallback channel plays Android's alarm sound with actions.
+        playSound: !full,
+        sound: fallback && !full
             ? const UriAndroidNotificationSound(
                 'content://settings/system/alarm_alert',
               )
             : null,
-        enableVibration: fallback || (!full && settings.vibration),
-        audioAttributesUsage: full
+        enableVibration: !full && (fallback || settings.vibration),
+        audioAttributesUsage: full || fallback
             ? AudioAttributesUsage.alarm
             : AudioAttributesUsage.notification,
         visibility: NotificationVisibility.public,
+        actions: occurrence.kind == AdhanEventKind.adhan
+            ? const <AndroidNotificationAction>[
+                AndroidNotificationAction(
+                  'stop',
+                  'إيقاف',
+                  showsUserInterface: false,
+                  cancelNotification: true,
+                ),
+                AndroidNotificationAction(
+                  'snooze',
+                  'تأجيل ٥ دقائق',
+                  showsUserInterface: false,
+                  cancelNotification: true,
+                ),
+              ]
+            : null,
       ),
     );
   }
@@ -326,10 +418,15 @@ class RepoAdhanScheduler implements AdhanScheduler {
     AdhanEventKind.friday => 'تذكير الجمعة',
   };
 
-  String _body(AdhanOccurrence occurrence) => switch (occurrence.kind) {
+  String _body(
+    AdhanOccurrence occurrence, {
+    bool fullScreenAllowed = true,
+  }) => switch (occurrence.kind) {
     AdhanEventKind.adhan =>
-      occurrence.fullScreen
+      occurrence.fullScreen && fullScreenAllowed
           ? 'أذان ${occurrence.prayer.arabic} — حيّ على الصلاة'
+          : occurrence.fullScreen
+          ? 'أذان ${occurrence.prayer.arabic} — اضغط لفتح شاشة الأذان'
           : 'حان وقت صلاة ${occurrence.prayer.arabic}',
     AdhanEventKind.preReminder => 'استعد لصلاة ${occurrence.prayer.arabic}.',
     AdhanEventKind.iqama => 'حان وقت إقامة صلاة ${occurrence.prayer.arabic}.',

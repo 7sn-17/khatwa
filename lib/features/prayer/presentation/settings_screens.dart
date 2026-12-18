@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
@@ -6,13 +7,19 @@ import 'package:khatwa/features/prayer/application/prayer_controller.dart';
 import 'package:khatwa/features/prayer/application/prayer_providers.dart';
 import 'package:khatwa/features/prayer/data/adhan_voices.dart';
 import 'package:khatwa/features/prayer/data/calc.dart';
+import 'package:khatwa/features/prayer/data/custom_voice_store.dart';
 import 'package:khatwa/features/prayer/data/cities.dart';
 import 'package:khatwa/features/prayer/data/services.dart';
 import 'package:khatwa/features/prayer/data/voice_store.dart';
+import 'package:khatwa/features/prayer/presentation/record_voice.dart';
 import 'package:khatwa/features/prayer/presentation/prayer_entry_theme.dart';
 import 'package:khatwa/features/prayer/presentation/prayer_screen.dart'
     show prayerIcon;
 import 'package:khatwa/features/prayer/presentation/prayer_theme.dart';
+import 'package:khatwa/features/prayer/presentation/qibla_screen.dart';
+import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
+import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
+import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -57,6 +64,13 @@ class PrayerSettingsScreen extends StatelessWidget {
                 'الموقع',
                 s.locationLabel,
                 () => _push(context, PrayerLocationScreen(controller: c)),
+              ),
+              _row(
+                context,
+                LucideIcons.compass,
+                'القبلة',
+                'بوصلة القبلة واتجاه الكعبة',
+                () => _push(context, QiblaScreen(controller: c)),
               ),
               _row(
                 context,
@@ -124,9 +138,7 @@ class PrayerSettingsScreen extends StatelessWidget {
                 context,
                 LucideIcons.timer,
                 'الإقامة',
-                s.iqamaReminderMinutes == 0
-                    ? 'بدون تنبيه'
-                    : 'بعد ${s.iqamaReminderMinutes} دقيقة',
+                _iqamaSummary(s),
                 () => _push(context, _IqamaScreen(controller: c)),
               ),
               _row(
@@ -141,6 +153,15 @@ class PrayerSettingsScreen extends StatelessWidget {
         );
       },
     );
+  }
+
+  String _iqamaSummary(PrayerSettings s) {
+    final configured = <String>[];
+    for (final p in obligatoryPrayers) {
+      final minutes = s.iqamaMinutes[p] ?? s.iqamaReminderMinutes;
+      if (minutes > 0) configured.add('${p.arabic} ${minutes}د');
+    }
+    return configured.isEmpty ? 'بدون إقامة' : configured.join(' · ');
   }
 
   String _adjustmentsSummary(PrayerSettings s) {
@@ -732,6 +753,13 @@ class _PermissionsAccordionState extends State<_PermissionsAccordion>
                           sch.batteryExemptionGranted,
                           sch.requestBatteryExemption,
                         ),
+                        _permRow(
+                          context,
+                          LucideIcons.maximize,
+                          'شاشة الأذان الكاملة',
+                          sch.fullScreenIntentPermitted,
+                          sch.requestFullScreenIntentPermission,
+                        ),
                         Padding(
                           padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
                           child: Text(
@@ -833,9 +861,8 @@ class _PrayerModesScreen extends StatelessWidget {
                         ],
                         selected: {c.settings.notifyModes[p]!},
                         showSelectedIcon: false,
-                        onSelectionChanged: (v) => c.update(
-                          (s) => s.notifyModes = {...s.notifyModes, p: v.first},
-                        ),
+                        onSelectionChanged: (v) =>
+                            unawaited(c.setNotifyMode(p, v.first)),
                       ),
                     ],
                   ),
@@ -858,6 +885,7 @@ class _VoiceScreen extends ConsumerStatefulWidget {
 
 class _VoiceScreenState extends ConsumerState<_VoiceScreen> {
   StreamSubscription<bool>? _playingSub;
+  StreamSubscription<String>? _warningSub;
   String? _previewId;
   bool _playing = false;
   int _previewToken = 0;
@@ -866,17 +894,24 @@ class _VoiceScreenState extends ConsumerState<_VoiceScreen> {
   void initState() {
     super.initState();
     unawaited(ref.read(adhanVoiceDownloadsProvider).load());
+    unawaited(ref.read(customAdhanLibraryProvider).load());
     _playingSub = widget.controller.player.previewPlaying.listen((playing) {
       if (!mounted) return;
       if (_previewId != null && playing != _playing) {
         setState(() => _playing = playing);
       }
     });
+    _warningSub = widget.controller.player.warnings.listen((message) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+    });
   }
 
   @override
   void dispose() {
     unawaited(_playingSub?.cancel());
+    unawaited(_warningSub?.cancel());
     _previewToken++;
     if (_previewId != null) {
       unawaited(widget.controller.player.stop());
@@ -885,6 +920,12 @@ class _VoiceScreenState extends ConsumerState<_VoiceScreen> {
   }
 
   String _subtitle(AdhanVoice voice, VoiceDownloadStatus status) {
+    if (voice.isCustom) {
+      if (!CustomAdhanLibrary.fileAvailable(voice)) {
+        return 'الملف غير موجود — سيُستخدم صوت النظام';
+      }
+      return 'صوت خاص على الجهاز — لا يُرسل إلى أي جهة';
+    }
     switch (status.phase) {
       case VoiceDownloadPhase.stored:
         return 'محمّل على الجهاز — يعمل بلا إنترنت';
@@ -892,6 +933,8 @@ class _VoiceScreenState extends ConsumerState<_VoiceScreen> {
         final f = status.fraction;
         final pct = f == null ? '' : ' · ${(f * 100).round()}%';
         return 'جارٍ التنزيل…$pct';
+      case VoiceDownloadPhase.paused:
+        return 'التنزيل متوقف مؤقتاً — يمكنك المتابعة';
       case VoiceDownloadPhase.failed:
         return 'تعذّر التنزيل — أعد المحاولة';
       case VoiceDownloadPhase.notStarted:
@@ -905,6 +948,14 @@ class _VoiceScreenState extends ConsumerState<_VoiceScreen> {
   Future<void> _togglePreview(AdhanVoice voice) async {
     final downloads = ref.read(adhanVoiceDownloadsProvider);
     final player = widget.controller.player;
+    if (voice.isCustom && !CustomAdhanLibrary.fileAvailable(voice)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('الملف غير موجود — احذف الصوت أو أعد إضافته.'),
+        ),
+      );
+      return;
+    }
     if (_previewId == voice.id) {
       _previewToken++;
       await player.stop();
@@ -922,7 +973,7 @@ class _VoiceScreenState extends ConsumerState<_VoiceScreen> {
       _previewId = voice.id;
       _playing = false;
     });
-    if (!downloads.isStored(voice.id)) {
+    if (!voice.isCustom && !downloads.isStored(voice.id)) {
       // Selecting a voice prioritises this download; an already running
       // transfer is shared, never restarted.
       final ok = await downloads.download(voice.id);
@@ -938,36 +989,231 @@ class _VoiceScreenState extends ConsumerState<_VoiceScreen> {
   }
 
   Widget _downloadControl(AdhanVoice voice, VoiceDownloadStatus status) {
+    if (voice.isCustom) return const SizedBox.shrink();
+    final downloads = ref.read(adhanVoiceDownloadsProvider);
     if (status.phase == VoiceDownloadPhase.stored) {
       return const SizedBox.shrink();
     }
     if (status.phase == VoiceDownloadPhase.downloading) {
-      return SizedBox(
-        width: 26,
-        height: 26,
-        child: CircularProgressIndicator(
-          value: status.fraction,
-          strokeWidth: 2.6,
-        ),
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            width: 22,
+            height: 22,
+            child: CircularProgressIndicator(
+              value: status.fraction,
+              strokeWidth: 2.6,
+            ),
+          ),
+          IconButton(
+            key: ValueKey('pause_${voice.id}'),
+            visualDensity: VisualDensity.compact,
+            tooltip: 'إيقاف مؤقت',
+            icon: const Icon(LucideIcons.pause, size: 18),
+            onPressed: () => downloads.pause(voice.id),
+          ),
+          IconButton(
+            key: ValueKey('cancel_${voice.id}'),
+            visualDensity: VisualDensity.compact,
+            tooltip: 'إلغاء التنزيل',
+            icon: const Icon(LucideIcons.x, size: 18),
+            onPressed: () => unawaited(downloads.cancel(voice.id)),
+          ),
+        ],
+      );
+    }
+    if (status.phase == VoiceDownloadPhase.paused) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextButton(
+            key: ValueKey('resume_${voice.id}'),
+            onPressed: () => unawaited(downloads.download(voice.id)),
+            child: const Text('متابعة'),
+          ),
+          IconButton(
+            key: ValueKey('cancel_${voice.id}'),
+            visualDensity: VisualDensity.compact,
+            tooltip: 'إلغاء التنزيل',
+            icon: const Icon(LucideIcons.x, size: 18),
+            onPressed: () => unawaited(downloads.cancel(voice.id)),
+          ),
+        ],
       );
     }
     return TextButton(
-      onPressed: () =>
-          unawaited(ref.read(adhanVoiceDownloadsProvider).download(voice.id)),
+      onPressed: () => unawaited(downloads.download(voice.id)),
       child: Text(
         status.phase == VoiceDownloadPhase.failed ? 'إعادة' : 'تنزيل',
       ),
     );
   }
 
+  Future<String?> _askName({
+    required String title,
+    required String initial,
+  }) async {
+    final name = TextEditingController(text: initial);
+    final result = await showKhatwaDialog<String>(
+      context,
+      builder: (dialogContext) => KhatwaDialogCard(
+        icon: LucideIcons.tag,
+        title: title,
+        subtitle: 'الاسم يظهر في قائمة الأصوات وفي إشعار التشغيل.',
+        child: KhatwaDialogBody(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: name,
+                autofocus: true,
+                textInputAction: TextInputAction.done,
+                decoration: InputDecoration(
+                  hintText: 'مثال: أذان المسجد',
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              KhatwaButton(
+                label: 'حفظ',
+                icon: LucideIcons.check,
+                expand: true,
+                onPressed: () =>
+                    Navigator.of(dialogContext).pop(name.text.trim()),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    name.dispose();
+    return result;
+  }
+
+  Future<void> _addMp3() async {
+    final library = ref.read(customAdhanLibraryProvider);
+    final picked = await library.pickMp3();
+    if (!mounted || picked == null) return;
+    final name = await _askName(title: 'اسم صوت الأذان', initial: picked.name);
+    if (!mounted) return;
+    if (name == null || name.isEmpty) {
+      try {
+        final file = File(picked.path);
+        if (file.existsSync()) file.deleteSync();
+      } on Object {
+        // The unused copy is harmless.
+      }
+      return;
+    }
+    final voice = await library.addVoice(
+      path: picked.path,
+      name: name,
+      recording: false,
+    );
+    if (!mounted || voice == null) return;
+    await widget.controller.rescheduleNow();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text('أُضيف «$name» إلى أصواتك.')));
+  }
+
+  Future<void> _openRecorder() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PrayerTheme(
+          child: CustomAdhanRecordingScreen(controller: widget.controller),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _assign(AdhanVoice voice, {required bool fajr}) async {
+    final downloads = ref.read(adhanVoiceDownloadsProvider);
+    if (!voice.isCustom && !downloads.isStored(voice.id)) {
+      unawaited(downloads.download(voice.id));
+    }
+    await widget.controller.update((s) {
+      if (fajr) {
+        s.fajrVoiceId = voice.id;
+      } else {
+        s.adhanVoiceId = voice.id;
+      }
+    });
+  }
+
+  Future<void> _delete(AdhanVoice voice) async {
+    final confirmed = await showKhatwaDialog<bool>(
+      context,
+      builder: (dialogContext) => KhatwaDialogCard(
+        icon: LucideIcons.trash2,
+        title: 'حذف «${voice.arabicName}»؟',
+        subtitle:
+            'سيُحذف الملف من جهازك. إن كان مستخدماً في الأذان سيعود الصوت '
+            'الافتراضي تلقائياً.',
+        child: KhatwaDialogBody(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              KhatwaButton(
+                label: 'حذف',
+                icon: LucideIcons.trash2,
+                kind: KhatwaButtonKind.primary,
+                expand: true,
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+              ),
+              const SizedBox(height: 10),
+              KhatwaButton(
+                label: 'إلغاء',
+                kind: KhatwaButtonKind.ghost,
+                expand: true,
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    if (_previewId == voice.id) {
+      _previewToken++;
+      await widget.controller.player.stop();
+      if (mounted) {
+        setState(() {
+          _previewId = null;
+          _playing = false;
+        });
+      }
+    }
+    await widget.controller.update((s) {
+      final fallback = CustomAdhanLibrary.fallbackAfterRemoving(
+        removedId: voice.id,
+        fajrVoiceId: s.fajrVoiceId,
+        adhanVoiceId: s.adhanVoiceId,
+      );
+      s.fajrVoiceId = fallback.fajrVoiceId;
+      s.adhanVoiceId = fallback.adhanVoiceId;
+    });
+    await ref.read(customAdhanLibraryProvider).removeVoice(voice.id);
+    await widget.controller.rescheduleNow();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('حُذف الصوت.')));
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = widget.controller;
     final downloads = ref.watch(adhanVoiceDownloadsProvider);
+    final custom = ref.watch(customAdhanLibraryProvider);
+    final tok = KhatwaTokens.of(context);
     return AnimatedBuilder(
-      animation: Listenable.merge(<Listenable>[c, downloads]),
+      animation: Listenable.merge(<Listenable>[c, downloads, custom]),
       builder: (context, _) {
         final s = c.settings;
+        final voices = allAdhanVoices;
         return _scaffold(
           context,
           'صوت الأذان',
@@ -977,19 +1223,46 @@ class _VoiceScreenState extends ConsumerState<_VoiceScreen> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
                 child: Text(
-                  'تُنزَّل الأصوات مرة واحدة تلقائياً وتُحفظ على جهازك. '
-                  'حتى يكتمل التنزيل يعمل المنبه بصوت النظام الافتراضي.',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: Theme.of(context).colorScheme.onSurface
-                        .withValues(alpha: 0.65),
-                  ),
+                  'تُنزَّل الأصوات مرة واحدة وتُحفظ على جهازك، ويمكنك إيقاف '
+                  'التنزيل أو إلغاؤه من صف الصوت. حتى يكتمل التنزيل يعمل '
+                  'المنبه بصوت النظام الافتراضي.',
+                  style: TextStyle(fontSize: 13, color: tok.muted),
                 ),
               ),
-              for (final v in adhanVoices)
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      key: const ValueKey('add_custom_mp3'),
+                      onPressed: _addMp3,
+                      icon: const Icon(LucideIcons.fileAudio, size: 18),
+                      label: const Text('إضافة MP3'),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(48),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      key: const ValueKey('record_custom_voice'),
+                      onPressed: _openRecorder,
+                      icon: const Icon(LucideIcons.mic, size: 18),
+                      label: const Text('تسجيل صوتي'),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(48),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              for (final v in voices)
                 Builder(
                   builder: (context) {
                     final status = downloads.statusOf(v.id);
+                    final isFajr = s.fajrVoiceId == v.id;
+                    final isGeneral = s.adhanVoiceId == v.id;
                     return Card(
                       elevation: 0,
                       margin: const EdgeInsets.only(bottom: 8),
@@ -997,6 +1270,7 @@ class _VoiceScreenState extends ConsumerState<_VoiceScreen> {
                         borderRadius: BorderRadius.circular(18),
                       ),
                       child: ListTile(
+                        contentPadding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
                         leading: IconButton(
                           key: ValueKey('preview_${v.id}'),
                           tooltip: _previewId == v.id && _playing
@@ -1006,39 +1280,75 @@ class _VoiceScreenState extends ConsumerState<_VoiceScreen> {
                             _previewId == v.id && _playing
                                 ? LucideIcons.pause
                                 : LucideIcons.play,
-                            color: _previewId == v.id
-                                ? KhatwaTokens.of(context).pri
-                                : null,
+                            color: _previewId == v.id ? tok.pri : null,
                           ),
                           onPressed: () => unawaited(_togglePreview(v)),
                         ),
-                        title: Text(v.arabicName),
-                        subtitle: Text(_subtitle(v, status)),
+                        title: Text(
+                          v.arabicName,
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        subtitle: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _subtitle(v, status),
+                              style: TextStyle(
+                                fontSize: 12,
+                                color:
+                                    v.isCustom &&
+                                        !CustomAdhanLibrary.fileAvailable(v)
+                                    ? tok.danger
+                                    : tok.muted,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 4,
+                              children: [
+                                FilterChip(
+                                  key: ValueKey('assign_fajr_${v.id}'),
+                                  label: const Text('الفجر'),
+                                  selected: isFajr,
+                                  visualDensity: VisualDensity.compact,
+                                  materialTapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
+                                  onSelected: (_) =>
+                                      unawaited(_assign(v, fajr: true)),
+                                ),
+                                FilterChip(
+                                  key: ValueKey('assign_general_${v.id}'),
+                                  label: const Text('باقي الصلوات'),
+                                  selected: isGeneral,
+                                  visualDensity: VisualDensity.compact,
+                                  materialTapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
+                                  onSelected: (_) =>
+                                      unawaited(_assign(v, fajr: false)),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             _downloadControl(v, status),
-                            if (v.isFajrSpecial
-                                ? s.fajrVoiceId == v.id
-                                : s.adhanVoiceId == v.id)
-                              Icon(
-                                LucideIcons.check,
-                                color: KhatwaTokens.of(context).pri,
+                            if (v.isCustom)
+                              IconButton(
+                                key: ValueKey('delete_${v.id}'),
+                                visualDensity: VisualDensity.compact,
+                                tooltip: 'حذف الصوت',
+                                icon: Icon(
+                                  LucideIcons.trash2,
+                                  size: 18,
+                                  color: tok.danger,
+                                ),
+                                onPressed: () => unawaited(_delete(v)),
                               ),
                           ],
                         ),
-                        onTap: () {
-                          unawaited(downloads.download(v.id));
-                          unawaited(
-                            c.update((s) {
-                              if (v.isFajrSpecial) {
-                                s.fajrVoiceId = v.id;
-                              } else {
-                                s.adhanVoiceId = v.id;
-                              }
-                            }),
-                          );
-                        },
                       ),
                     );
                   },
@@ -1214,6 +1524,7 @@ class _IqamaScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = controller;
+    final tok = KhatwaTokens.of(context);
     return AnimatedBuilder(
       animation: c,
       builder: (context, _) => _scaffold(
@@ -1222,12 +1533,22 @@ class _IqamaScreen extends StatelessWidget {
         ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
           children: [
-            _minutesRow(
-              context,
-              'تنبيه الإقامة بعد الأذان',
-              c.settings.iqamaReminderMinutes,
-              (v) => c.update((s) => s.iqamaReminderMinutes = v),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(6, 0, 6, 10),
+              child: Text(
+                'حدّد لكل صلاة كم دقيقة تفصل بين الأذان والإقامة. '
+                'تظهر الإقامة في شاشة الأذان وفي أدوات الصلاة، '
+                'وإن لم تُحدَّد لصلاة فلا تظهر لها إقامة.',
+                style: TextStyle(fontSize: 13, color: tok.muted),
+              ),
             ),
+            for (final p in obligatoryPrayers)
+              _minutesRow(
+                context,
+                'إقامة ${p.arabic}',
+                c.iqamaMinutesFor(p),
+                (v) => unawaited(c.setIqamaMinutes(p, v)),
+              ),
           ],
         ),
       ),

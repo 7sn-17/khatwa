@@ -91,9 +91,14 @@ List<AdhanOccurrence> planAdhanNotifications(
       final voiceId = prayer == Prayer.fajr
           ? settings.fajrVoiceId
           : settings.adhanVoiceId;
+      // The three modes are exact: «أذان» alone can open the full-screen adhan
+      // (and Fajr's own voice), «تنبيه» is a notification only, and «بدون»
+      // schedules nothing. The Fajr special alarm never turns a notification-
+      // only prayer into a full adhan.
       final fullScreen =
-          (mode == PrayerNotifyMode.adhan && settings.fullScreenAdhan) ||
-          (prayer == Prayer.fajr && settings.fajrSpecialAlarm);
+          mode == PrayerNotifyMode.adhan &&
+          (settings.fullScreenAdhan ||
+              settings.fajrSpecialAlarm && prayer == Prayer.fajr);
       if (!at.isBefore(now)) {
         plan.add(
           AdhanOccurrence(
@@ -124,8 +129,11 @@ List<AdhanOccurrence> planAdhanNotifications(
           );
         }
       }
-      if (settings.iqamaReminderMinutes > 0) {
-        final iqama = at.add(Duration(minutes: settings.iqamaReminderMinutes));
+      final iqamaMinutes = settings.iqamaMinutesFor(prayer) > 0
+          ? settings.iqamaMinutesFor(prayer)
+          : settings.iqamaReminderMinutes;
+      if (iqamaMinutes > 0) {
+        final iqama = at.add(Duration(minutes: iqamaMinutes));
         if (!iqama.isBefore(now)) {
           plan.add(
             AdhanOccurrence(

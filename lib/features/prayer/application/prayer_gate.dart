@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khatwa/features/prayer/application/prayer_launch.dart';
 import 'package:khatwa/features/prayer/application/prayer_providers.dart';
+import 'package:khatwa/features/prayer/data/prayer_device.dart';
 import 'package:khatwa/features/prayer/presentation/adhan_screen.dart';
 import 'package:khatwa/features/prayer/presentation/prayer_entry_screen.dart';
 import 'package:khatwa/features/prayer/presentation/prayer_entry_theme.dart';
@@ -26,20 +27,38 @@ class PrayerAdhanGate extends ConsumerStatefulWidget {
   ConsumerState<PrayerAdhanGate> createState() => _PrayerAdhanGateState();
 }
 
-class _PrayerAdhanGateState extends ConsumerState<PrayerAdhanGate> {
+class _PrayerAdhanGateState extends ConsumerState<PrayerAdhanGate>
+    with WidgetsBindingObserver {
   bool _opening = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     prayerLaunch.addListener(_handleLaunch);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _handleLaunch());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _handleLaunch();
+      unawaited(_consumeWidgetOpen());
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(_consumeWidgetOpen());
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     prayerLaunch.removeListener(_handleLaunch);
     super.dispose();
+  }
+
+  Future<void> _consumeWidgetOpen() async {
+    if (_opening) return;
+    final requested = await PrayerDevice.consumeOpenPrayerRequest();
+    if (!requested || !mounted) return;
+    await _open(const PrayerLaunch(kind: PrayerLaunchKind.open));
   }
 
   void _handleLaunch() {

@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:khatwa/core/media/media_notification_permission.dart';
 
 /// The thin Dart side of the app's own Android device channel
 /// (`khatwa/prayer_device`).
@@ -85,6 +86,53 @@ class PrayerDevice {
 
   static Future<void> stopFallbackAlarm() async {
     await _call<void>('stopFallbackAlarm');
+  }
+
+  /// Whether Android allows the full-screen adhan intent (Android 14+).
+  static Future<bool> fullScreenIntentPermitted() async =>
+      await _call<bool>('fullScreenIntentPermitted') ?? false;
+
+  /// Opens the system page where the member allows full-screen alerts.
+  static Future<void> requestFullScreenIntentPermission() async {
+    await _call<void>('requestFullScreenIntentPermission');
+  }
+
+  /// Prepares the activity to appear over the lock screen and turn the screen
+  /// on while an adhan is showing.
+  static Future<void> enterAdhanWindow() async {
+    await _call<void>('enterAdhanWindow');
+  }
+
+  static Future<void> leaveAdhanWindow() async {
+    await _call<void>('leaveAdhanWindow');
+  }
+
+  /// Whether a home-screen widget tap asked to open the prayer section.
+  static Future<bool> consumeOpenPrayerRequest() async =>
+      await _call<bool>('consumeOpenPrayerRequest') ?? false;
+
+  /// Asks the launcher to pin one of Khatwa's widgets (family/size are the
+  /// gallery's own keys, e.g. circular/medium).
+  static Future<bool> requestPinWidget(String family, String size) async =>
+      await _call<bool>('requestPinWidget', <String, Object>{
+        'family': family,
+        'size': size,
+      }) ??
+      false;
+
+  static Future<bool> isPinWidgetSupported() async =>
+      await _call<bool>('isPinWidgetSupported') ?? false;
+
+  /// Redraws every placed Khatwa widget from the snapshot Dart just wrote to
+  /// SharedPreferences.
+  static Future<void> updateWidgets() async {
+    await _call<void>('updateWidgets');
+  }
+
+  /// Makes sure the media playback notification can be posted on Android 13+
+  /// (the first-run prompt usually did; this is the fail-soft second chance).
+  static Future<void> ensureNotificationPermission() async {
+    await MediaNotificationPermission.ensure();
   }
 
   /// Emits whenever Android reports a timezone or clock change. The receiver

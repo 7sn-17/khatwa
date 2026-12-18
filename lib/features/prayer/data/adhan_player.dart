@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
@@ -17,33 +18,88 @@ import 'package:khatwa/features/prayer/data/voice_store.dart';
 /// No recording is bundled in the APK. A voice that has not been downloaded yet
 /// never makes the alarm silent: the alarm path plays Android's own default
 /// alarm ringtone until the real adhan voice has landed on the device.
+/// The one live player, so a notification action can stop the audio even when
+/// no screen is mounted.
+RepoAdhanPlayer? activeAdhanPlayer;
+
+Future<void> stopActiveAdhanPlayback() async {
+  try {
+    await activeAdhanPlayer?.stop();
+  } on Object {
+    // Fail-soft.
+  }
+}
+
 class RepoAdhanPlayer implements AdhanPlayer {
   RepoAdhanPlayer({AdhanVoiceStore? voices, AudioPlayer? player})
     : _voices = voices ?? AdhanVoiceStore(),
-      _player = player ?? AudioPlayer();
+      _player = player ?? AudioPlayer() {
+    activeAdhanPlayer = this;
+  }
 
   final AdhanVoiceStore _voices;
   final AudioPlayer _player;
 
   bool _playing = false;
   bool _fallback = false;
+  final StreamController<String> _warnings =
+      StreamController<String>.broadcast();
 
   @override
   Stream<bool> get previewPlaying =>
       _player.playerStateStream.map((state) => state.playing).distinct();
 
   @override
+  Stream<String> get warnings => _warnings.stream;
+
+  @override
   Future<void> playPreview(String voiceId, double volume) async {
-    final voice = voiceById(voiceId);
+    await PrayerDevice.ensureNotificationPermission();
+    final voice = voiceByIdOrNull(voiceId);
+    if (voice == null) return;
     final file = await _voices.downloadedFile(voice.id);
     // Preview never streams an undownloaded voice and never falls back to the
     // system ringtone: the voice screen starts its download instead.
-    if (file == null) return;
-    await _playSource(
+    if (file == null) {
+      if (voice.isCustom) {
+        _warn('تعذّر تشغيل الصوت المخصص — الملف غير موجود.');
+      }
+      return;
+    }
+    final ok = await _playSource(
       AudioSource.file(file.path, tag: _tag(voice)),
       volume,
       waitForEnd: true,
     );
+    if (!ok) {
+      _warn(
+        voice.isCustom
+            ? 'تعذّر تشغيل الصوت المخصص — الملف تالف أو غير مدعوم.'
+            : 'تعذّر تشغيل صوت الأذان — تحقق من الملف.',
+      );
+    }
+  }
+
+  @override
+  Future<void> playPreviewFile(String path, double volume) async {
+    await PrayerDevice.ensureNotificationPermission();
+    final file = File(path);
+    if (!file.existsSync() || file.lengthSync() <= 0) {
+      _warn('تعذّر تشغيل التسجيل — الملف غير موجود.');
+      return;
+    }
+    final tag = MediaItem(
+      id: 'prayer-adhan-preview',
+      title: 'معاينة صوت الأذان',
+      artist: 'خطوة',
+      album: 'خطوة',
+    );
+    final ok = await _playSource(
+      AudioSource.file(path, tag: tag),
+      volume,
+      waitForEnd: true,
+    );
+    if (!ok) _warn('تعذّر تشغيل التسجيل — الملف تالف أو غير مدعوم.');
   }
 
   @override
@@ -52,22 +108,40 @@ class RepoAdhanPlayer implements AdhanPlayer {
     required double volume,
     bool vibrate = true,
   }) async {
-    final voice = voiceById(voiceId);
-    final file = await _voices.downloadedFile(voice.id);
+    await PrayerDevice.ensureNotificationPermission();
+    final voice = voiceByIdOrNull(voiceId);
+    final file = voice == null ? null : await _voices.downloadedFile(voice.id);
     await PrayerDevice.acquireWakeLock();
     if (vibrate) await PrayerDevice.startAdhanVibration();
-    if (file == null) {
+    if (voice == null || file == null) {
       await stopPlayerOnly();
       _fallback = true;
       _playing = true;
       await PrayerDevice.playFallbackAlarm();
+      if (voice?.isCustom ?? true) {
+        _warn('ملف الصوت المخصص غير موجود — استُخدم صوت النظام.');
+      }
       return;
     }
     _fallback = false;
-    await _playSource(AudioSource.file(file.path, tag: _tag(voice)), volume);
+    final ok = await _playSource(
+      AudioSource.file(file.path, tag: _tag(voice)),
+      volume,
+    );
+    if (!ok) {
+      await stopPlayerOnly();
+      _fallback = true;
+      _playing = true;
+      await PrayerDevice.playFallbackAlarm();
+      _warn(
+        voice.isCustom
+            ? 'تعذّر تشغيل الصوت المخصص — استُخدم صوت النظام.'
+            : 'تعذّر تشغيل صوت الأذان — استُخدم صوت النظام.',
+      );
+    }
   }
 
-  Future<void> _playSource(
+  Future<bool> _playSource(
     AudioSource source,
     double volume, {
     bool waitForEnd = false,
@@ -88,9 +162,15 @@ class RepoAdhanPlayer implements AdhanPlayer {
         // A scheduled adhan must never block its caller.
         unawaited(_player.play());
       }
+      return true;
     } on Object {
       _playing = false;
+      return false;
     }
+  }
+
+  void _warn(String message) {
+    if (!_warnings.isClosed) _warnings.add(message);
   }
 
   Future<void> stopPlayerOnly() async {
@@ -123,6 +203,8 @@ class RepoAdhanPlayer implements AdhanPlayer {
     } on Object {
       // Fail-soft.
     }
+    if (identical(activeAdhanPlayer, this)) activeAdhanPlayer = null;
+    await _warnings.close();
   }
 
   bool get isPlaying => _playing;

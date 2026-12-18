@@ -2,9 +2,11 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:khatwa/features/prayer/data/adhan_scheduler.dart';
+import 'package:khatwa/features/prayer/data/custom_voice_store.dart';
 import 'package:khatwa/features/prayer/data/location_service.dart';
 import 'package:khatwa/features/prayer/data/prayer_store.dart';
 import 'package:khatwa/features/prayer/data/services.dart';
+import 'package:khatwa/features/prayer/data/widget_snapshot.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
@@ -34,6 +36,7 @@ void prayerTravelCallbackDispatcher() {
       DartPluginRegistrant.ensureInitialized();
       tz_data.initializeTimeZones();
       final prefs = await SharedPreferences.getInstance();
+      await CustomAdhanLibrary.loadForBackground(prefs);
       final store = RepoPrayerStore(prefs);
       if (task == prayerTimezoneTask) {
         return await runPrayerTimezoneRefresh(store: store);
@@ -62,6 +65,7 @@ void prayerTravelCallbackDispatcher() {
       await store.saveSettings(settings);
       final scheduler = RepoAdhanScheduler();
       await scheduler.reschedule(settings);
+      await PrayerWidgetService.sync(settings);
       return true;
     } on Object {
       // A failed background pass costs nothing; the next one retries.
@@ -119,11 +123,14 @@ Future<bool> runPrayerTimezoneRefresh({
   AdhanScheduler? scheduler,
 }) async {
   try {
-    final s = store ?? RepoPrayerStore(await SharedPreferences.getInstance());
+    final prefs = await SharedPreferences.getInstance();
+    await CustomAdhanLibrary.loadForBackground(prefs);
+    final s = store ?? RepoPrayerStore(prefs);
     final settings = await s.loadSettings();
     if (settings == null) return true;
     final sch = scheduler ?? RepoAdhanScheduler();
     await sch.reschedule(settings);
+    await PrayerWidgetService.sync(settings);
     return true;
   } on Object {
     // The receiver's next broadcast or the next app open retries.

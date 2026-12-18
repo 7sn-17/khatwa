@@ -5,10 +5,11 @@ import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/features/prayer/application/prayer_controller.dart';
 import 'package:khatwa/features/prayer/data/calc.dart';
+import 'package:khatwa/features/prayer/data/services.dart';
 import 'package:khatwa/features/prayer/presentation/prayer_entry_theme.dart';
 import 'package:khatwa/features/prayer/presentation/prayer_theme.dart';
-import 'package:khatwa/features/prayer/presentation/qibla_screen.dart';
 import 'package:khatwa/features/prayer/presentation/settings_screens.dart';
+import 'package:khatwa/features/prayer/presentation/widgets_gallery.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -217,12 +218,14 @@ class _Header extends StatelessWidget {
               ),
             ),
             IconButton(
-              icon: Icon(LucideIcons.compass, color: fg),
-              tooltip: 'القبلة',
+              key: const ValueKey('prayer_widgets_button'),
+              icon: Icon(LucideIcons.layoutGrid, color: fg),
+              tooltip: 'أدوات الصلاة',
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
-                  builder: (_) =>
-                      PrayerTheme(child: QiblaScreen(controller: controller)),
+                  builder: (_) => PrayerTheme(
+                    child: PrayerWidgetGalleryScreen(controller: controller),
+                  ),
                 ),
               ),
             ),
@@ -404,8 +407,10 @@ class _TimesTab extends StatelessWidget {
                         time: today[p],
                         isNext:
                             p == next.prayer && next.time.day == today.date.day,
-                        bellOn: c.settings.bellEnabled[p] ?? false,
-                        onBell: (v) => c.setBell(p, v),
+                        mode:
+                            c.settings.notifyModes[p] ??
+                            PrayerNotifyMode.notification,
+                        onMode: (m) => unawaited(c.setNotifyMode(p, m)),
                       ),
                   ],
                 ),
@@ -424,14 +429,14 @@ class _PrayerRow extends StatelessWidget {
     required this.prayer,
     required this.time,
     required this.isNext,
-    required this.bellOn,
-    required this.onBell,
+    required this.mode,
+    required this.onMode,
   });
   final Prayer prayer;
   final DateTime time;
   final bool isNext;
-  final bool bellOn;
-  final ValueChanged<bool> onBell;
+  final PrayerNotifyMode mode;
+  final ValueChanged<PrayerNotifyMode> onMode;
 
   @override
   Widget build(BuildContext context) {
@@ -475,23 +480,68 @@ class _PrayerRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 6),
-          IconButton(
-            visualDensity: VisualDensity.compact,
-            icon: Icon(
-              bellOn ? LucideIcons.bell : LucideIcons.bellOff,
-              size: 19,
-              color: bellOn
-                  ? accent
-                  : Theme.of(context).colorScheme.onSurface
-                        .withValues(alpha: 0.35),
+          PopupMenuButton<PrayerNotifyMode>(
+            key: ValueKey('prayer_mode_${prayer.name}'),
+            tooltip: 'وضع ${prayer.arabic}',
+            initialValue: mode,
+            onSelected: onMode,
+            itemBuilder: (context) => <PopupMenuEntry<PrayerNotifyMode>>[
+              for (final m in PrayerNotifyMode.values)
+                CheckedPopupMenuItem<PrayerNotifyMode>(
+                  value: m,
+                  checked: m == mode,
+                  child: Row(
+                    children: [
+                      Icon(_modeIcon(m), size: 18, color: accent),
+                      const SizedBox(width: 8),
+                      Text(m.arabic),
+                    ],
+                  ),
+                ),
+            ],
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+              decoration: BoxDecoration(
+                color: mode == PrayerNotifyMode.silent
+                    ? Colors.transparent
+                    : accent.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: mode == PrayerNotifyMode.silent ? t.line : accent,
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    _modeIcon(mode),
+                    size: 17,
+                    color: mode == PrayerNotifyMode.silent ? t.muted : accent,
+                  ),
+                  const SizedBox(width: 3),
+                  Text(
+                    mode.arabic,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: mode == PrayerNotifyMode.silent ? t.muted : accent,
+                    ),
+                  ),
+                ],
+              ),
             ),
-            onPressed: () => onBell(!bellOn),
           ),
         ],
       ),
     );
   }
 }
+
+IconData _modeIcon(PrayerNotifyMode mode) => switch (mode) {
+  PrayerNotifyMode.adhan => LucideIcons.bellRing,
+  PrayerNotifyMode.notification => LucideIcons.bell,
+  PrayerNotifyMode.silent => LucideIcons.bellOff,
+};
 
 // ---------------------------------------------------------------------------
 // صلاتي — tracking
