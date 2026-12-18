@@ -1,9 +1,7 @@
-import 'dart:io';
-import 'dart:ui' as ui;
+import 'dart:io' show Platform;
 
 import 'package:cupertino_ui/cupertino_ui.dart'
     show GlobalCupertinoLocalizations;
-import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -23,7 +21,6 @@ import 'package:khatwa/ui/screens/adhkar/adhkar_landing_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
 const Key _shotKey = ValueKey<String>('polish_shot');
-final Directory _out = Directory('build/screenshots');
 
 Widget _app(Widget home, {bool dark = false}) {
   return MaterialApp(
@@ -51,16 +48,10 @@ Widget _app(Widget home, {bool dark = false}) {
 }
 
 Future<void> _capture(WidgetTester tester, String name) async {
-  _out.createSync(recursive: true);
-  final boundary = tester.renderObject<RenderRepaintBoundary>(
+  await expectLater(
     find.byKey(_shotKey),
+    matchesGoldenFile('screenshots/$name.png'),
   );
-  final image = await boundary.toImage(pixelRatio: 2);
-  final data = await image.toByteData(format: ui.ImageByteFormat.png);
-  image.dispose();
-  if (data == null) throw StateError('no png for $name');
-  final bytes = data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
-  File('${_out.path}/$name.png').writeAsBytesSync(bytes);
 }
 
 Future<void> _pumpShot(
@@ -81,6 +72,9 @@ Future<void> _pumpShot(
 
 void main() {
   testWidgets('polish screenshots (light + dark)', (tester) async {
+    // Capture only on the dedicated CI step with --update-goldens; the normal
+    // test run skips this visual harness.
+    if (Platform.environment['KHATWA_SHOTS'] != '1') return;
     tester.view.physicalSize = const Size(780, 1688);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);

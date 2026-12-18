@@ -104,14 +104,16 @@ jobs:
         run: node --test supabase/functions/send-notifications/render_test.mjs
 
       # Visual evidence for the polish pass (light/dark of prayer, adhan, location,
-      # qibla, adhkar and Mushaf). The test writes PNGs; this makes them readable
-      # from the run instead of disappearing with the runner.
+      # qibla, adhkar and Mushaf). The test writes PNGs only when asked; this
+      # turns them into a readable artifact on the run.
+      - name: Capture visual screenshots
+        run: KHATWA_SHOTS=1 flutter test --update-goldens test/ui/polish_screenshots_test.dart
       - name: Upload visual screenshots
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: polish-screenshots
-          path: build/screenshots
+          path: test/ui/screenshots
           if-no-files-found: ignore
           overwrite: true
           retention-days: 7
