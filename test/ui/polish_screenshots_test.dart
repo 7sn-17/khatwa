@@ -55,11 +55,8 @@ Future<void> _capture(WidgetTester tester, String name) async {
   final boundary = tester.renderObject<RenderRepaintBoundary>(
     find.byKey(_shotKey),
   );
-  final image = await tester.runAsync(() => boundary.toImage(pixelRatio: 2));
-  if (image == null) throw StateError('no image for $name');
-  final data = await tester.runAsync(
-    () => image.toByteData(format: ui.ImageByteFormat.png),
-  );
+  final image = await boundary.toImage(pixelRatio: 2);
+  final data = await image.toByteData(format: ui.ImageByteFormat.png);
   image.dispose();
   if (data == null) throw StateError('no png for $name');
   final bytes = data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
