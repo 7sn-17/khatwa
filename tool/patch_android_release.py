@@ -643,7 +643,6 @@ class MainActivity : AudioServiceActivity() {
                         val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                             (getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager)?.defaultVibrator
                         } else {
-                            @Suppress("DEPRECATION")
                             getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
                         }
                         if (vibrator != null && vibrator.hasVibrator()) {
@@ -651,7 +650,6 @@ class MainActivity : AudioServiceActivity() {
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                                 vibrator.vibrate(VibrationEffect.createWaveform(pattern, 0))
                             } else {
-                                @Suppress("DEPRECATION")
                                 vibrator.vibrate(pattern, 0)
                             }
                             prayerVibrator = vibrator
@@ -703,7 +701,6 @@ class MainActivity : AudioServiceActivity() {
                             } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                                 alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
                             } else {
-                                @Suppress("DEPRECATION")
                                 alarms.setExact(AlarmManager.RTC_WAKEUP, at, pending)
                             }
                         } catch (_: Exception) {
