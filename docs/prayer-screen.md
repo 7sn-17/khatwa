@@ -3,13 +3,14 @@
 The second card of the «عُدّة» gateway opens the real prayer section: the
 approved `khatwa-prayer-flutter` UI and pure-Dart calculation engine integrated
 into `lib/features/prayer/`, with every native service behind it now real.
-Back returns to «عُدّة». The adhkar card keeps its placeholder; the Mushaf card
-still opens the existing Mushaf screen unchanged.
+Back returns to «عُدّة». The adhkar card now opens the real adhkar landing
+(`docs/adhkar-screen.md`); the Mushaf card still opens the existing Mushaf
+screen unchanged.
 
-**This feature is on `feature/prayer-screen-experimental` only.** Nothing is
-merged or released; the owner tests it on his device first. It adds native
-plugins and permissions, so the eventual release is a **full APK**, never an OTA
-patch.
+**This feature ships in Khatwa 1.2.0 on `release/v1.2.0` (draft PR #61).**
+Nothing is merged or released until the owner tests the preview APK and
+approves. It adds native plugins and permissions, so the release is a **full
+APK**, never an OTA patch.
 
 ## Files
 
@@ -168,20 +169,21 @@ prayer screen and the «عُدّة» pill so they agree.
   immediately, a zone change re-posts the same stable ids without duplicates,
   and a day rollover cancels yesterday's stale ids.
 - No real notifications are posted by tests.
-- CI on `feature/prayer-screen-experimental` (2026-12-18): `flutter analyze`
-  clean, **544 tests passed**, isolated SQL suites green.
+- CI on `release/v1.2.0` (2026-12-18): `flutter analyze` clean, **581 tests
+  passed**, isolated SQL suites green (245 checks).
 
-## Experimental build and size
+## Release candidate and size
 
-- Branch `feature/prayer-screen-experimental`, draft PR #59 against `main`.
-- Public version unchanged: `1.1.0+15`. The test APK must be built from a
-  throwaway branch with a temporary build number (not from the feature branch
-  directly, because `flutter_patcher` refuses a second baseline for `+15`);
-  see the report for the exact run. The feature branch itself is never bumped.
-- Bundled additions now: four hero images **494,292 B ≈ 0.47 MiB**; adhan audio
-  adds **0 B** to the APK (downloaded once to the device). Native plugin code
-  (geolocator/workmanager) is the remainder of any size difference against
-  released 1.1.0.
+- Branch `release/v1.2.0`, draft PR #61 against `main`; version
+  `1.2.0+16` (full APK, never an OTA patch).
+- Preview APKs are built from this branch with `test_build=true` (both
+  architectures, signed, uploaded as run artifacts, nothing published). The
+  owner installs them over 1.1.0; the release only happens after approval.
+- Bundled prayer additions: four hero images **494,292 B ≈ 0.47 MiB**; adhan
+  audio adds **0 B** to the APK (downloaded once to the device). The adhkar
+  section adds its own artwork/content (2.83 MB, owner-approved) and is not
+  compressed or resized. Native plugin code (geolocator/workmanager) is the
+  remainder of the size difference against released 1.1.0.
 
 ## Remaining work, in priority order
 

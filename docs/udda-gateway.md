@@ -41,7 +41,7 @@ mushaf, because one `ScrollController` must never drive two mounted scrollables;
 the gateway keeps `_scrollControllers[1]` for the bar's re-tap-to-top.
 
 The gateway is a normal tab, so system back on it follows the shell's own rule
-(a double press to exit). When a placeholder or the mushaf is open, back closes
+(a double press to exit). When a sub-screen (mushaf, prayer, adhkar) is open, back closes
 that route first — no exit surprises.
 
 All three cards open real screens: the existing mushaf, the prayer section

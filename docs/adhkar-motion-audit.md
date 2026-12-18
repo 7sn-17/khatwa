@@ -1,5 +1,10 @@
 # Adhkar screen — motion and animation audit
 
+> **Historical note (1.2.0):** this audit covered the earlier tab-body
+> `AdhkarScreen` (still present, unrouted, with its tests). Production 1.2.0
+> uses `AdhkarLandingScreen` (the refined landing composition) and the reading
+> screen; the motion rules below still apply to both.
+
 Written **before** the Adhkar screen was integrated (Phase B of the master
 directive). Its purpose is to make the new screen feel native: every motion the
 screen uses is either an existing Khatwa token/helper or a documented local

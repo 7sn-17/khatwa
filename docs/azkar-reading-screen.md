@@ -21,11 +21,9 @@ verbatim into the isolated lab, with imports and icons adapted to this repo:
 | `widgets/overall_progress.dart` | `…/reading/overall_progress.dart` |
 | `widgets/font_size_controls.dart` | `…/reading/font_size_controls.dart` |
 | `models/adhkar_item.dart` | `…/reading/adhkar_item.dart` |
-| `data/preview_adhkar_data.dart` | `…/reading/preview_adhkar_data.dart` |
 | `theme/adhkar_colors.dart` | `…/reading/adhkar_colors.dart` |
 | `theme/adhkar_styles.dart` | `…/reading/adhkar_styles.dart` |
-| `theme/adhkar_assets.dart` | `…/reading/adhkar_assets.dart` |
-| `adhkar_reading_preview_main.dart` | `…/reading/adhkar_reading_preview_main.dart` |
+| `theme/adhkar_assets.dart` | `…/reading/adhkar_assets.dart` (placeholder removed) |
 
 The production entry is `AdhkarLandingScreen`
 (`lib/ui/screens/adhkar/adhkar_landing_screen.dart`): each category card opens
@@ -63,8 +61,8 @@ photographs.
 7. **`AdhkarItem`** kept every original field (`id`, `text`, `repeat`,
    `initialRemaining`, `startRemaining`) and gained the Phase A9 fields
    (`collectionId`, `source`, `reference`, `grading`, `verified`) as optional
-   fields, so the original constructor still works. `AdhkarCollection` was added
-   for the switcher.
+   fields, so the original constructor still works. The preview `AdhkarCollection`
+   switcher was removed with the lab.
 
 ## Assets
 
