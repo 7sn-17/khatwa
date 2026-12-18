@@ -103,3 +103,9 @@ flutter test test/features/azkar_lab
 ```
 
 From this checkout (no Flutter SDK) only `./tool/preflight.sh` runs locally.
+## 1.2.1 update
+
+The reading footer is now a floating bar; counters start at 0 and cycle
+0 → required count → 0; the default font is the smallest step; share sends a
+rendered card PNG with the app mark (not plain text). See
+`docs/adhkar-screen.md` → *1.2.1 reading polish*.

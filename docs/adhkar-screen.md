@@ -135,3 +135,23 @@ alter or certify it.
 tab-body design. They are not mounted or routed in 1.2.0; their tests stay
 green (`test/ui/adhkar_screen_test.dart`), adapted only for the restored theme
 tokens and the removed ornament.
+
+## 1.2.1 reading polish (2026-12-18)
+
+* **Floating footer:** `AdhkarReadingScreen` overlays a rounded card-surface
+  bar with 14 px side margins, a soft `KhatwaTokens.shadow`, progress/count and
+  the font control; it stacks vertically on very narrow widths.
+* **Counter:** every dhikr starts at `0`. A tap increments; at `repeat` it is
+  complete; one more tap resets to `0`. Overall progress counts items whose
+  count reached `repeat`.
+* **Font:** default is the smallest step (`minFontSize = 20`). The control is a
+  single pill with a clear `Aa` centre and disabled ends at min/max.
+* **Share as image:** `AdhkarCardShare` paints a 1080 px-wide PNG of the card
+  (active light/dark tokens, artwork, dhikr text, reference, and a small app
+  icon + «خطوة» plate in the bottom-right), verifies the PNG and shares it;
+  the dhikr text is the caption only.
+* **Landing void:** the 122 px bottom padding after the grid is gone; the
+  reminder strip sits in a `SliverFillRemaining` aligned to the bottom with
+  safe-area padding, so tall screens have no dead area under it.
+* **Daily sheet:** the «لا يتوفّر مصدر موثّق…» line is deleted; the sheet uses
+  active tokens for its inner box, not the photo overlay.

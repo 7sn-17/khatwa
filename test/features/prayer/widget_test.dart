@@ -125,16 +125,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('استخدام موقعي الحالي'), findsOneWidget);
     expect(find.byKey(const ValueKey('city_list')), findsOneWidget);
-    // A far-away city (last in the database) is reachable by scrolling.
-    await tester.scrollUntilVisible(
-      find.text(allCities.last.nameAr),
-      500,
-      scrollable: find.descendant(
-        of: find.byKey(const ValueKey('city_list')),
-        matching: find.byType(Scrollable),
-      ),
-    );
-    expect(find.text(allCities.last.nameAr), findsOneWidget);
+    // A far-away city (beyond the old 12-city popular list) is reachable by
+    // scrolling the full grouped list.
+    final farCity = allCities[allCities.length - 1];
+    final list = find.byKey(const ValueKey('city_list'));
+    for (
+      var i = 0;
+      i < 80 && find.text(farCity.nameAr).evaluate().isEmpty;
+      i++
+    ) {
+      await tester.drag(list, const Offset(0, -700));
+      await tester.pump();
+    }
+    expect(find.text(farCity.nameAr), findsOneWidget);
     c.dispose();
   });
 }

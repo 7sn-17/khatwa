@@ -103,6 +103,19 @@ jobs:
       - name: Test Edge Function rendering
         run: node --test supabase/functions/send-notifications/render_test.mjs
 
+      # Visual evidence for the polish pass (light/dark of prayer, adhan, location,
+      # qibla, adhkar and Mushaf). The test writes PNGs; this makes them readable
+      # from the run instead of disappearing with the runner.
+      - name: Upload visual screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: polish-screenshots
+          path: build/screenshots
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 7
+
   # Decides whether this run publishes a release. A `main` push whose
   # `versionCode` is already released is a hotfix: it ships as an OTA patch
   # (the `OTA patch` workflow), never as a rebuild — rebuilding would collide

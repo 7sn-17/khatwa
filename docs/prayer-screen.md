@@ -197,3 +197,43 @@ prayer screen and the «عُدّة» pill so they agree.
    wants the civil calendar exactly.
 4. Wrong-device-clock behaviour remains an honest OS limit (prayer times follow
    the phone clock).
+
+## 1.2.1 polish (2026-12-18)
+
+* **Theme:** `PrayerTheme` now only fixes RTL; it installs no palette.
+  `PrayerColors` and the cream/paper theme functions are gone. Every surface,
+  card, text, accent and control reads `KhatwaTokens.of(context)`; hero photos
+  keep only a `KhatwaTokens.dark` scrim. `prayerLightTheme()` / `prayerDarkTheme()`
+  are aliases to `AppTheme.light` / `AppTheme.dark` for tests.
+* **Qibla:** custom `CustomPainter` dial in emerald/gold: ticks, upright
+  cardinal letters that move with the heading but never rotate, a strong
+  two-tone needle, a Kaaba marker at the qibla bearing, bearing and distance,
+  aligned ring/text + medium haptic. Heading is damped on a `Ticker`
+  (τ≈90 ms, frame-rate independent) and repainted through a `ValueNotifier`, so
+  the screen is not rebuilt per sensor event. Calibration hint appears only at
+  accuracy > 15 (low).
+* **Two tabs:** the shell is المواقيت | صلاتي only; تدبّر, its copy and its
+  carousel are deleted. صلاتي animates a completed prayer (pop/ring/check) and
+  animates the top ring and count.
+* **Permissions:** «الأذونات» in adhan settings is an inline `AnimatedSize`
+  accordion on the same route (notification, exact alarm, battery), re-reading
+  status on resume; no `_PermissionsScreen` route exists.
+* **Cities:** the location screen lists **all 499** bundled cities, grouped by
+  country and scrollable, with search filtering the full list; the GPS button
+  and search field stay pinned above the list.
+* **Voices:** ten recordings (added Doha Fajr, Doha Dhuhr, Fes, Aaqib Azeez,
+  Beautiful adhan). Every row has play/pause preview; only one preview plays,
+  tapping again stops it, and leaving the screen stops it. Selecting a
+  downloading voice starts it immediately without restarting an active
+  transfer. Files live in `hosting/adhan/` (also on `prayer-adhan-assets`);
+  every listed URL answered `200`; MP3s skip Statically because it answers
+  `403` for them.
+* **Playback notification:** `JustAudioBackground.init` now names the channel
+  «التلاوة والأذان», sets the notification colour, uses `drawable/ic_notification`
+  and keeps media-session controls (play/pause/stop) for previews and recitation;
+  media items carry title/artist/album «خطوة».
+* **Performance:** hero/card images decode at bounded widths/heights
+  (`cacheWidth`/`cacheHeight`) and are precached after the first frame on the
+  prayer, adhkar landing and reading screens; the qibla no longer rebuilds the
+  screen per sensor event. The suspected exit lag was full-resolution JPEG/PNG
+  decode plus the 180 ms `AnimatedRotation` rebuild on qibla; both are removed.

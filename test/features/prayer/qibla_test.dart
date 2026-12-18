@@ -52,6 +52,7 @@ void main() {
 
     compass.accuracy.add(25);
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
     expect(find.textContaining('معايرة'), findsOneWidget);
     c.dispose();
   });
