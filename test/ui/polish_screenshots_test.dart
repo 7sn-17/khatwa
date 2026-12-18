@@ -79,7 +79,7 @@ void main() {
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
 
-    final content = await AdhkarContent.load();
+    final content = (await tester.runAsync(AdhkarContent.load))!;
     final items = content.forCategory(AdhkarCategoryId.morning);
 
     for (final dark in <bool>[false, true]) {
