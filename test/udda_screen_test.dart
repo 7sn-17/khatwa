@@ -60,8 +60,14 @@ void main() {
     await tester.pumpWidget(_app(onTap: taps.add));
     await tester.pumpAndSettle();
 
+    // The gateway scrolls: on the 800×600 test surface the lower row sits
+    // below the fold, so each card is brought into view before its tap.
     await tester.tap(find.text('المصحف'));
+    await tester.ensureVisible(find.text('مواقيت الصلاة'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('مواقيت الصلاة'));
+    await tester.ensureVisible(find.text('الأذكار'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('الأذكار'));
     await tester.pump();
 
