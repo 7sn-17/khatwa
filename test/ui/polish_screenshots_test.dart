@@ -86,7 +86,7 @@ void main() {
       final suffix = dark ? 'dark' : 'light';
 
       // Prayer times
-      final c = PrayerController();
+      final c = PrayerController(timeZoneChanges: const Stream<void>.empty());
       await c.init();
       await _pumpShot(
         tester,
@@ -105,8 +105,13 @@ void main() {
 
       // Adhan settings, with the inline permissions accordion open.
       await tester.tap(find.text('الأذان والتنبيهات'));
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('permissions_toggle')),
+      );
       await tester.tap(find.byKey(const ValueKey('permissions_toggle')));
+      await tester.pump();
       await tester.pump(const Duration(milliseconds: 350));
       await _capture(tester, 'adhan_settings_$suffix');
 
