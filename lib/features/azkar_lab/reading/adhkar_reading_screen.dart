@@ -1,10 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/services.dart';
+import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_card.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_colors.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_header.dart';
-import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_item.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_styles.dart';
 import 'package:khatwa/features/azkar_lab/reading/font_size_controls.dart';

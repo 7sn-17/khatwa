@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/features/adhkar/data/adhkar_content.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_colors.dart';
-import 'package:khatwa/features/azkar_lab/reading/adhkar_item.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_reading_screen.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/ui/models/adhkar_category_view.dart';
@@ -52,7 +51,7 @@ class _AdhkarLandingScreenState extends State<AdhkarLandingScreen> {
   Future<AdhkarContent> _load() {
     final injected = widget.content;
     return injected != null
-        ? Future<AdhkarContent>.value(injected)
+        ? Future<AdhkarContent>.syncValue(injected)
         : AdhkarContent.load();
   }
 
@@ -69,7 +68,7 @@ class _AdhkarLandingScreenState extends State<AdhkarLandingScreen> {
   Future<void> _open(AdhkarContent content, AdhkarCategoryId id) async {
     final l10n = AppLocalizations.of(context);
     final category = adhkarCategories(l10n).firstWhere((c) => c.id == id);
-    final List<AdhkarItem> items = content.forCategory(id);
+    final items = content.forCategory(id);
     final headerImage =
         kAdhkarImageAssets[category.slot] ??
         kAdhkarImageAssets[AdhkarImageSlot.image01]!;

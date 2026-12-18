@@ -3,14 +3,14 @@
 /// **in the lab** so the production screen is untouched (owner, 2026-12-17).
 library;
 
-import 'package:khatwa/ui/screens/adhkar/adhkar_landing_card.dart';
-import 'package:khatwa/ui/screens/adhkar/adhkar_landing_content.dart';
-import 'package:khatwa/ui/screens/adhkar/adhkar_landing_hero.dart';
-import 'package:khatwa/ui/screens/adhkar/adhkar_landing_style.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/ui/models/adhkar_category_view.dart';
 import 'package:khatwa/ui/screens/adhkar/adhkar_image_slots.dart';
+import 'package:khatwa/ui/screens/adhkar/adhkar_landing_card.dart';
+import 'package:khatwa/ui/screens/adhkar/adhkar_landing_content.dart';
+import 'package:khatwa/ui/screens/adhkar/adhkar_landing_hero.dart';
+import 'package:khatwa/ui/screens/adhkar/adhkar_landing_style.dart';
 import 'package:khatwa/ui/screens/adhkar/adhkar_reminder_strip.dart';
 import 'package:khatwa/ui/widgets/design/adhkar_icons.dart';
 import 'package:material_ui/material_ui.dart';

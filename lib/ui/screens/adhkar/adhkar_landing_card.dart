@@ -4,9 +4,9 @@
 /// gold right-pointing button (owner, 2026-12-17).
 library;
 
-import 'package:khatwa/ui/screens/adhkar/adhkar_landing_style.dart';
 import 'package:khatwa/ui/models/adhkar_category_view.dart';
 import 'package:khatwa/ui/screens/adhkar/adhkar_image_slots.dart';
+import 'package:khatwa/ui/screens/adhkar/adhkar_landing_style.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// A lab category tile.

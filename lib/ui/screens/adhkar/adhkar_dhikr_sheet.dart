@@ -7,13 +7,13 @@
 /// the guard.
 library;
 
+import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/ui/screens/adhkar/adhkar_landing_content.dart';
 import 'package:khatwa/ui/screens/adhkar/adhkar_landing_style.dart';
-import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Opens [dhikr]'s detail sheet.
-Future<void> showAdhkarDailyDhikrSheet(
+Future<void> showAdhkarDhikrSheet(
   BuildContext context,
   AdhkarDailyDhikr dhikr,
 ) {
