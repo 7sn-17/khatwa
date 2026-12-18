@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/ui/screens/adhkar/adhkar_image_slots.dart';
-import 'package:khatwa/ui/screens/adhkar/adhkar_ornament.dart';
 import 'package:khatwa/ui/screens/adhkar/adhkar_period.dart';
 import 'package:khatwa/ui/screens/adhkar/adhkar_style.dart';
 import 'package:material_ui/material_ui.dart';
@@ -174,14 +173,6 @@ class _AdhkarHeroCardState extends State<AdhkarHeroCard>
                                 color: d.ink.withValues(alpha: 0.94),
                               ),
                             ),
-                            if (!tiny) ...<Widget>[
-                              const SizedBox(height: 10),
-                              AdhkarOrnamentDivider(
-                                color: d.gold,
-                                lineAlpha: 0.6,
-                                diamondSize: 6,
-                              ),
-                            ],
                             const SizedBox(height: 14),
                             _VerseChip(
                               verse: l10n.adhkarHeroVerse,

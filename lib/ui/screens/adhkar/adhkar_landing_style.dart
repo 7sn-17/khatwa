@@ -14,8 +14,8 @@ import 'package:khatwa/ui/widgets/design/lu_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Geometry and scrims shared by the lab's hero and its cards.
-abstract final class LabStyle {
-  const LabStyle._();
+abstract final class AdhkarLandingStyle {
+  const AdhkarLandingStyle._();
 
   /// The photo-overlay palette: the app's own deep greens (as tokens).
   static const KhatwaTokens overlay = AdhkarStyle.overlay;
@@ -63,10 +63,6 @@ abstract final class LabStyle {
   /// The daily capsule's key, so a test can find it whatever the day picks.
   static const Key dhikrPillKey = ValueKey<String>('labDailyDhikr');
 
-  /// The hero ornament divider's key, so a test can measure it against the
-  /// supporting phrase it sits under.
-  static const Key heroDividerKey = ValueKey<String>('labHeroDivider');
-
   /// The action bar's arrow: a **right-pointing** chevron, never mirrored, as
   /// the owner required.
   static const IconData forwardArrow = Lu.chevronRight;
@@ -80,9 +76,9 @@ abstract final class LabStyle {
 /// * [top] — a darkening from the upper edge for the icon and the title;
 /// * [bottom] — a gentle darkening that supports the floating action bar
 ///   without becoming a footer.
-class LabScrims extends StatelessWidget {
+class AdhkarLandingScrims extends StatelessWidget {
   /// Creates the scrims.
-  const LabScrims({
+  const AdhkarLandingScrims({
     this.side = true,
     this.top = true,
     this.bottom = false,
@@ -100,7 +96,7 @@ class LabScrims extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const d = LabStyle.overlay;
+    const d = AdhkarLandingStyle.overlay;
     return IgnorePointer(
       child: Stack(
         fit: StackFit.expand,

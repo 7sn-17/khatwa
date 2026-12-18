@@ -1,4 +1,3 @@
-import 'package:khatwa/features/azkar_lab/reading/adhkar_assets.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_colors.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_styles.dart';
 import 'package:khatwa/ui/widgets/design/lu_icons.dart';
@@ -11,7 +10,7 @@ class AdhkarHeader extends StatelessWidget {
     required this.title,
     required this.palette,
     this.subtitle,
-    this.imageAsset = AdhkarAssets.collectionPlaceholder,
+    this.imageAsset = 'assets/adhkar/adhkar_image_01.jpg',
     this.onBack,
   });
 
@@ -96,12 +95,6 @@ class AdhkarHeader extends StatelessWidget {
                     style: AdhkarStyles.subtitle(palette),
                   ),
                 ],
-                const SizedBox(height: 10),
-                Container(
-                  width: 120,
-                  height: 1,
-                  color: palette.gold.withValues(alpha: 170 / 255),
-                ),
               ],
             ),
           ),

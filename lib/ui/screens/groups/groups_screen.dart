@@ -36,12 +36,12 @@ import 'package:material_ui/material_ui.dart';
 /// this tab; the joined group is then opened from Today.
 ///
 /// The screen renders inside AppShell (scaffold background
-/// #F1F6EC / #0B2A22 + floating bottom nav with the Groups tab
+/// #F1F6EC / #0B1513 + floating bottom nav with the Groups tab
 /// active). It must never be screenshotted or shown bare: without
 /// the shell the background is black and the nav is missing.
 ///
 /// COLOUR RULE: every colour on this screen comes from the HTML
-/// theme tokens only — `--pri` (#63845F light, #4CC5A5 dark, with
+/// theme tokens only — `--pri` (#0E5A4F light, #4CC5A5 dark, with
 /// #07332B text on it in dark), `--gold`, `--bg`, `--card`,
 /// `--line`, `--muted`, `--soft`. The public-group tiles keep the
 /// design's gradient families, picked from the group id so a group
@@ -78,7 +78,7 @@ class GroupsScreen extends ConsumerStatefulWidget {
   ConsumerState<GroupsScreen> createState() => _GroupsScreenState();
 }
 
-/// HTML `--pri`: light #63845F, dark #4CC5A5 (HTML dark `--pri`).
+/// HTML `--pri`: light #0E5A4F, dark #4CC5A5 (HTML dark `--pri`).
 Color _pri(bool isDark) =>
     isDark ? KhatwaColors.emeraldDark : KhatwaColors.emerald;
 
@@ -230,7 +230,7 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
 
   void _openJoinSheet() {
     // HTML .sheet background is var(--bg) and the .overlay scrim
-    // is rgba(5,20,15,.55): in dark mode the sheet sits on #0B2A22
+    // is rgba(5,20,15,.55): in dark mode the sheet sits on #0B1513
     // with the green-tinted scrim, not on the card colour with the
     // default black54 scrim. Light mode keeps the current white
     // sheet and default scrim, unchanged.
@@ -448,7 +448,7 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
                   style: Theme.of(context).textTheme.titleLarge?.copyWith(
                     fontSize: 24,
                     // Pinned to the ink token: in dark mode the title
-                    // must stay #E7F0EC on #0B2A22 — never a dimmed or
+                    // must stay #E7F0EC on #0B1513 — never a dimmed or
                     // seed-derived colour.
                     color: isDark
                         ? KhatwaColors.darkInk
@@ -1255,7 +1255,7 @@ class _JoinByCodeSheetState extends ConsumerState<_JoinByCodeSheet> {
                 CodeTextInputFormatter(length: AppConstants.inviteCodeLength),
               ],
               // HTML caret-color is var(--emerald-2): the seed
-              // primary (#63845F) caret is nearly invisible in
+              // primary (#0E5A4F) caret is nearly invisible in
               // dark mode, so use --pri.
               cursorColor: _pri(isDark),
               maxLength: AppConstants.inviteCodeLength,
@@ -1267,8 +1267,8 @@ class _JoinByCodeSheetState extends ConsumerState<_JoinByCodeSheet> {
                 counterText: '',
                 filled: true,
                 // HTML .code-input background is var(--card):
-                // #123D32 in dark, so the field reads as a card
-                // on the #0B2A22 sheet instead of a dark hole.
+                // #142520 in dark, so the field reads as a card
+                // on the #0B1513 sheet instead of a dark hole.
                 // Light keeps the current fill, unchanged.
                 fillColor: isDark
                     ? Theme.of(context).cardColor

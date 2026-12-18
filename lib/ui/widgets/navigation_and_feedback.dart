@@ -5,7 +5,6 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
-import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/effects_controller.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_celebration.dart';
@@ -127,9 +126,9 @@ void Function() showKhatwaBusy(BuildContext context, String message) {
 ///   `0 7px 16px` shadow, but the user ordered it deleted.
 ///   No pulse ring — the user had it removed.
 /// * Colours are the wave space's app palette: bar `#ffffff`
-///   light / `#0E362C` dark, top border `t.line`,
-///   inactive muted `t.muted`, active label pri
-///   `#63845F` / `#4CC5A5`.
+///   light / `#14211D` dark, top border `#E0E8E4` / `#22352E`,
+///   inactive muted `#66766F` / `#93A79D`, active label pri
+///   `#0E5A4F` / `#45B08F`.
 /// * Animation — the wave space's critically damped spring,
 ///   integrated with the real frame time in ≤4ms substeps:
 ///   stiffness 175, damping `2·√175·0.96` (just shy of critical,
@@ -185,9 +184,7 @@ class KhatwaBottomNav extends StatefulWidget {
   /// colour anywhere else.
   static const Color lightSurface = Colors.white;
 
-  /// The Evening identity's bar surface: the deep green a step above the
-  /// ground, so the bar reads as a raised surface rather than a hole.
-  static const Color darkSurface = Color(0xFF0E362C);
+  static const Color darkSurface = Color(0xFF14211D);
 
   @override
   State<KhatwaBottomNav> createState() => _KhatwaBottomNavState();
@@ -373,15 +370,18 @@ class _KhatwaBottomNavState extends State<KhatwaBottomNav>
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    // The bar reads the same tokens as everything else, so the Morning and
-    // Evening identities reach it without a second palette (owner, 2026-12-17).
-    final t = KhatwaTokens.of(context);
     final barColor = isDark
         ? KhatwaBottomNav.darkSurface
         : KhatwaBottomNav.lightSurface;
-    final lineColor = t.line;
-    final inactiveColor = t.muted;
-    final activeLabelColor = isDark ? KhatwaColors.emeraldDark : t.pri;
+    final lineColor = isDark
+        ? const Color(0xFF22352E)
+        : const Color(0xFFE0E8E4);
+    final inactiveColor = isDark
+        ? const Color(0xFF93A79D)
+        : const Color(0xFF66766F);
+    final activeLabelColor = isDark
+        ? const Color(0xFF45B08F)
+        : KhatwaColors.emerald;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -2512,7 +2512,7 @@ Future<bool?> showKhatwaConfirm(
   final isDark = scheme.brightness == Brightness.dark;
   // Dark mode: the medallion icon and the primary button use
   // bright --pri (#4CC5A5) with #07332B text — the HTML dark
-  // `.btn.primary` rule — never the dark sage (#63845F) on a dark
+  // `.btn.primary` rule — never the dark emerald (#0E5A4F) on a dark
   // surface, where it is nearly invisible.
   final accent = danger
       ? KhatwaColors.danger

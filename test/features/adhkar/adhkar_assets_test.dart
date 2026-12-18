@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:khatwa/adhkar_preview/adhkar_content.dart';
+import 'package:khatwa/features/adhkar/data/adhkar_content.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_item.dart';
 import 'package:khatwa/ui/models/adhkar_category_view.dart';
 

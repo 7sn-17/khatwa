@@ -3,10 +3,10 @@
 /// **in the lab** so the production screen is untouched (owner, 2026-12-17).
 library;
 
-import 'package:khatwa/adhkar_preview/lab/lab_category_card.dart';
-import 'package:khatwa/adhkar_preview/lab/lab_content.dart';
-import 'package:khatwa/adhkar_preview/lab/lab_hero.dart';
-import 'package:khatwa/adhkar_preview/lab/lab_style.dart';
+import 'package:khatwa/ui/screens/adhkar/adhkar_landing_card.dart';
+import 'package:khatwa/ui/screens/adhkar/adhkar_landing_content.dart';
+import 'package:khatwa/ui/screens/adhkar/adhkar_landing_hero.dart';
+import 'package:khatwa/ui/screens/adhkar/adhkar_landing_style.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/ui/models/adhkar_category_view.dart';
@@ -16,9 +16,9 @@ import 'package:khatwa/ui/widgets/design/adhkar_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The lab screen.
-class LabScreen extends StatelessWidget {
+class AdhkarLandingView extends StatelessWidget {
   /// Creates the lab screen.
-  const LabScreen({
+  const AdhkarLandingView({
     required this.scrollController,
     required this.categories,
     required this.dhikr,
@@ -36,7 +36,7 @@ class LabScreen extends StatelessWidget {
   final List<AdhkarCategoryView> categories;
 
   /// Today's remembrance, for the hero circle.
-  final LabDhikr dhikr;
+  final AdhkarDailyDhikr dhikr;
 
   /// Opens the remembrance's detail sheet.
   final VoidCallback onOpenDhikr;
@@ -68,7 +68,7 @@ class LabScreen extends StatelessWidget {
         slivers: <Widget>[
           // Full bleed: the banner touches both edges, as asked.
           SliverToBoxAdapter(
-            child: LabHero(
+            child: AdhkarLandingHero(
               dhikr: dhikr,
               onOpenDhikr: onOpenDhikr,
               imageSlot: imageSlot,
@@ -76,9 +76,9 @@ class LabScreen extends StatelessWidget {
           ),
           SliverPadding(
             padding: const EdgeInsetsDirectional.fromSTEB(
-              LabStyle.pageInset + 4,
+              AdhkarLandingStyle.pageInset + 4,
               14,
-              LabStyle.pageInset + 4,
+              AdhkarLandingStyle.pageInset + 4,
               0,
             ),
             sliver: SliverList.list(
@@ -94,22 +94,22 @@ class LabScreen extends StatelessWidget {
           ),
           SliverPadding(
             padding: const EdgeInsetsDirectional.fromSTEB(
-              LabStyle.pageInset,
+              AdhkarLandingStyle.pageInset,
               0,
-              LabStyle.pageInset,
+              AdhkarLandingStyle.pageInset,
               0,
             ),
             sliver: SliverGrid.builder(
               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 2,
-                crossAxisSpacing: LabStyle.gridGap,
-                mainAxisSpacing: LabStyle.gridGap,
-                childAspectRatio: 1 / LabStyle.cardRatio,
+                crossAxisSpacing: AdhkarLandingStyle.gridGap,
+                mainAxisSpacing: AdhkarLandingStyle.gridGap,
+                childAspectRatio: 1 / AdhkarLandingStyle.cardRatio,
               ),
               itemCount: categories.length,
               itemBuilder: (context, index) {
                 final category = categories[index];
-                return LabCategoryCard(
+                return AdhkarLandingCard(
                   category: category,
                   countLabel: adhkarCountLabel(l10n, category),
                   onTap: open == null ? null : () => open(category.id),
@@ -119,9 +119,9 @@ class LabScreen extends StatelessWidget {
           ),
           SliverPadding(
             padding: const EdgeInsetsDirectional.fromSTEB(
-              LabStyle.pageInset,
+              AdhkarLandingStyle.pageInset,
               14,
-              LabStyle.pageInset,
+              AdhkarLandingStyle.pageInset,
               122,
             ),
             sliver: SliverList.list(

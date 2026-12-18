@@ -40,18 +40,3 @@ class AdhkarItem {
 
   int get startRemaining => (initialRemaining ?? repeat).clamp(0, repeat);
 }
-
-/// A named group of remembrances (the lab's collection switcher).
-class AdhkarCollection {
-  const AdhkarCollection({
-    required this.id,
-    required this.title,
-    required this.subtitle,
-    required this.items,
-  });
-
-  final String id;
-  final String title;
-  final String subtitle;
-  final List<AdhkarItem> items;
-}

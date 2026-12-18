@@ -4,15 +4,15 @@
 /// gold right-pointing button (owner, 2026-12-17).
 library;
 
-import 'package:khatwa/adhkar_preview/lab/lab_style.dart';
+import 'package:khatwa/ui/screens/adhkar/adhkar_landing_style.dart';
 import 'package:khatwa/ui/models/adhkar_category_view.dart';
 import 'package:khatwa/ui/screens/adhkar/adhkar_image_slots.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// A lab category tile.
-class LabCategoryCard extends StatelessWidget {
+class AdhkarLandingCard extends StatelessWidget {
   /// Creates the tile.
-  const LabCategoryCard({
+  const AdhkarLandingCard({
     required this.category,
     this.onTap,
     this.countLabel,
@@ -31,7 +31,7 @@ class LabCategoryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const d = LabStyle.overlay;
+    const d = AdhkarLandingStyle.overlay;
     final label = countLabel;
     final live = onTap != null;
 
@@ -45,7 +45,7 @@ class LabCategoryCard extends StatelessWidget {
             alignment: _cropFor(category.id),
             cacheHeight: 480,
           ),
-          const LabScrims(bottom: true),
+          const AdhkarLandingScrims(bottom: true),
           // The category icon: upper **right** (`start` in RTL), gold, in a
           // soft disc.
           PositionedDirectional(
@@ -57,7 +57,8 @@ class LabCategoryCard extends StatelessWidget {
           PositionedDirectional(
             start: 10,
             end: 10,
-            bottom: LabStyle.barHeight + LabStyle.barInset + 6,
+            bottom:
+                AdhkarLandingStyle.barHeight + AdhkarLandingStyle.barInset + 6,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -89,9 +90,9 @@ class LabCategoryCard extends StatelessWidget {
             ),
           ),
           PositionedDirectional(
-            start: LabStyle.barInset,
-            end: LabStyle.barInset,
-            bottom: LabStyle.barInset,
+            start: AdhkarLandingStyle.barInset,
+            end: AdhkarLandingStyle.barInset,
+            bottom: AdhkarLandingStyle.barInset,
             child: _ActionBar(countLabel: label),
           ),
           if (live)
@@ -146,10 +147,10 @@ class _IconDisc extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const d = LabStyle.overlay;
+    const d = AdhkarLandingStyle.overlay;
     return Container(
-      width: LabStyle.discSize,
-      height: LabStyle.discSize,
+      width: AdhkarLandingStyle.discSize,
+      height: AdhkarLandingStyle.discSize,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
@@ -172,13 +173,13 @@ class _ActionBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const d = LabStyle.overlay;
+    const d = AdhkarLandingStyle.overlay;
     final label = countLabel;
     return Container(
-      height: LabStyle.barHeight,
+      height: AdhkarLandingStyle.barHeight,
       decoration: BoxDecoration(
         color: d.bg.withValues(alpha: 0.55),
-        borderRadius: BorderRadius.circular(LabStyle.barRadius),
+        borderRadius: BorderRadius.circular(AdhkarLandingStyle.barRadius),
         border: Border.all(color: d.gold2.withValues(alpha: 0.18), width: 0.8),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -214,8 +215,8 @@ class _ActionBar extends StatelessWidget {
           ),
           const SizedBox(width: 6),
           Icon(
-            LabStyle.listIcon,
-            size: LabStyle.barIcon,
+            AdhkarLandingStyle.listIcon,
+            size: AdhkarLandingStyle.barIcon,
             color: d.ink.withValues(alpha: 0.9),
           ),
         ],
@@ -230,13 +231,13 @@ class _GoldButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const d = LabStyle.overlay;
+    const d = AdhkarLandingStyle.overlay;
     return Container(
-      width: LabStyle.barButton,
-      height: LabStyle.barButton,
+      width: AdhkarLandingStyle.barButton,
+      height: AdhkarLandingStyle.barButton,
       alignment: Alignment.center,
       decoration: BoxDecoration(shape: BoxShape.circle, color: d.gold),
-      child: Icon(LabStyle.forwardArrow, size: 17, color: d.bg),
+      child: Icon(AdhkarLandingStyle.forwardArrow, size: 17, color: d.bg),
     );
   }
 }

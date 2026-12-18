@@ -707,17 +707,9 @@ design sign-off.
   from the same tokens, so light and dark can never drift apart. The flat
   semantic colours a screen needs by name (`KhatwaColors.heart`, `.gold`,
   `.freezeBlue`, …) live in `app_theme.dart` in light/dark pairs — add a pair
-  rather than writing a literal in a widget.
-  **Two identities, one system (owner, 2026-12-17):** light is the **Morning**
-  family — a natural sage built on `#63845F`, with a soft green-tinted ground,
-  near-white cards and sage chips and hairlines; dark is the **Evening**
-  family — a deep green built on `#123D32` for the raised surfaces, with a
-  deeper ground, lighter chips/hairlines and a bright mint action accent. The
-  two never share a primary green, **gold stays gold in both and is never
-  replaced by green**, and `KhatwaColors` (plus the `stripLight`/`stripDark`
-  pair) mirror the same values for the widgets that name a colour directly.
-  `KhatwaColors.hero` is frozen: the **native** launch ground is generated from
-  it and `test/brand_ground_test.dart` holds the two together.
+  rather than writing a literal in a widget. `KhatwaColors.hero` is frozen:
+  the **native** launch ground is generated from it and
+  `test/brand_ground_test.dart` holds the two together.
 - **Fonts:** IBM Plex Sans Arabic (400/500/600/700) is **bundled** in
   `assets/fonts/ibm_plex_sans_arabic/` — never fetched at runtime (the app is
   offline-first). **Amiri** (400/700, OFL, `assets/fonts/amiri/`) is the Quranic
@@ -760,8 +752,9 @@ design sign-off.
   `docs/udda-gateway.md`. Tapping المصحف pushes the **existing `MushafScreen`
   completely unchanged** on `KhatwaSubRoute` with its own scroll controller, so
   back returns to «عُدّة» as it was left; the prayer card opens the real prayer
-  section (`PrayerEntryScreen`, `lib/features/prayer/`), and only adhkar still
-  pushes `UddaPlaceholderScreen` («قريباً بإذن الله») until its screen lands.
+  section (`PrayerEntryScreen`, `lib/features/prayer/`), and the adhkar card
+  opens the real landing (`AdhkarLandingScreen`) with all six categories wired
+  to the reading screen.
   Every other path that opens the mushaf (the wird and group `openMushafReader` calls, the pushed
   tab screen's own entries, notifications) still opens it directly and never
   lands on the gateway; there is no `_onTap(1)`. The tab icon is the one
@@ -970,29 +963,23 @@ design sign-off.
   never from a decorative bool. The group's "start page" stepper and its
   "join by code" switch were exactly this bug: one wrote nothing anywhere and
   the other only moved a local flag.
-- **The Adhkar screen is one landing page, and its own rules are fixed.**
-  `lib/ui/screens/adhkar/` (full write-up: `docs/adhkar-screen.md`). The page's
-  own title «الأذكار» is drawn **inside** the hero banner, above its supporting
-  phrase (owner, 2026-12-16; it stood above the banner before, and the hero was
-  forbidden from repeating it). A card's darkening lives in **one band along its
-  bottom** — the photograph above it keeps 100 % of its detail — and every
-  card's footer strip wears the app's own identity (`KhatwaColors.stripLight` /
-  `.stripDark`: the Morning sage in light, the Evening deep green in dark), never
-  a warm scrim that reads as brown. The six
-  tiles are static presentation metadata: **no counts** (the reference's
-  15/15/14/12/20/18 were never data) and «عرض الكل» stays hidden until it has a
-  destination. A tile is a button **only** when `onOpenCategory` is wired — with
-  no destination it renders identically but is inert, because a tap that goes
-  nowhere is the dead control above. The hero's day/night artwork is a pure
-  18:00–05:00 **Damascus** clock rule (`adhkar_period.dart`), never a network
-  call and never a prayer-times dependency. Every overlay **on** the owner's
-  photos reads `KhatwaTokens.dark` as tokens (`AdhkarStyle.overlay`), so that
-  text stays light in both themes while everything off the photos follows the
-  active one. The eight artworks live in `assets/adhkar/` and are addressed only
-  through `kAdhkarImageAssets`; `AdhkarImageSlotView` bounds the decode, crops
-  physically (the art does not mirror in RTL) and falls back to a token-drawn
-  surface rather than ever showing fake art. It is a **tab body**, not mounted in
-  the shell, and it takes the shell's `ScrollController` like every other tab.
+- **The Adhkar section is real, offline, and opens from «عُدّة».**
+  `lib/ui/screens/adhkar/adhkar_landing_screen.dart` loads the bundled content
+  (`lib/features/adhkar/data/adhkar_content.dart`, from
+  `assets/adhkar_content/`) and shows the six categories with their real item
+  counts; each opens `AdhkarReadingScreen`
+  (`lib/features/azkar_lab/reading/`) with that category's real items, header
+  image, repetition counter, progress and font-size control. Back from a
+  category returns to the landing; back from the landing returns to «عُدّة».
+  Nothing says adhkar is «قريباً». The eight owner-created images in
+  `assets/adhkar/` are addressed only through `kAdhkarImageAssets` and the
+  reading-card artwork lives in `assets/adhkar_lab/cards/` (owner-supplied,
+  recorded in `docs/adhkar-screen.md`). **One theme only:** every colour comes
+  from the production `KhatwaTokens` (light/dark) via
+  `AdhkarPalette.fromTokens`; text over the photos may use a `KhatwaTokens.dark`
+  scrim for legibility, never a second palette. No diamond/square/line
+  decorative motifs. See `docs/adhkar-screen.md` and
+  `docs/azkar-reading-screen.md`.
 - **Caching is hybrid, and the split is a rule.** Dynamic reads — today's wird
   and the group day view, the leaderboards, the member's groups — are
   **network-first and are never painted stale**; Realtime and `KhatwaInvalidation`

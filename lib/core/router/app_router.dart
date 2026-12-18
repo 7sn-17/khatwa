@@ -7,7 +7,6 @@ import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_reader_screen.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_tab_screen.dart';
 import 'package:khatwa/features/prayer/presentation/prayer_entry_screen.dart';
-import 'package:khatwa/features/udda/presentation/udda_placeholder_screen.dart';
 import 'package:khatwa/features/udda/presentation/udda_screen.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
@@ -16,6 +15,7 @@ import 'package:khatwa/logic/providers/notifications_provider.dart';
 import 'package:khatwa/logic/providers/open_suggestion_provider.dart';
 import 'package:khatwa/logic/providers/open_today_provider.dart';
 import 'package:khatwa/logic/providers/selected_group_provider.dart';
+import 'package:khatwa/ui/screens/adhkar/adhkar_landing_screen.dart';
 import 'package:khatwa/ui/screens/groups/groups_screen.dart';
 import 'package:khatwa/ui/screens/login/login_screen.dart';
 import 'package:khatwa/ui/screens/notifications/notifications_screen.dart';
@@ -465,14 +465,9 @@ class _AppShellState extends ConsumerState<AppShell> {
       onOpenPrayer: () => Navigator.of(
         context,
       ).push(KhatwaSubRoute<void>(builder: (_) => const PrayerEntryScreen())),
-      onOpenAdhkar: () => Navigator.of(context).push(
-        KhatwaSubRoute<void>(
-          builder: (_) => UddaPlaceholderScreen(
-            title: AppLocalizations.of(context).uddaAdhkar,
-            asset: 'assets/images/udda/udda_adhkar.png',
-          ),
-        ),
-      ),
+      onOpenAdhkar: () => Navigator.of(
+        context,
+      ).push(KhatwaSubRoute<void>(builder: (_) => const AdhkarLandingScreen())),
     ),
     GroupsScreen(scrollController: _scrollControllers[2]),
     RankingScreen(scrollController: _scrollControllers[3]),

@@ -7,13 +7,16 @@
 /// the guard.
 library;
 
-import 'package:khatwa/adhkar_preview/lab/lab_content.dart';
-import 'package:khatwa/adhkar_preview/lab/lab_style.dart';
+import 'package:khatwa/ui/screens/adhkar/adhkar_landing_content.dart';
+import 'package:khatwa/ui/screens/adhkar/adhkar_landing_style.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Opens [dhikr]'s detail sheet.
-Future<void> showLabDhikrSheet(BuildContext context, LabDhikr dhikr) {
+Future<void> showAdhkarDailyDhikrSheet(
+  BuildContext context,
+  AdhkarDailyDhikr dhikr,
+) {
   return showModalBottomSheet<void>(
     context: context,
     backgroundColor: Colors.transparent,
@@ -25,12 +28,12 @@ Future<void> showLabDhikrSheet(BuildContext context, LabDhikr dhikr) {
 class _DhikrSheet extends StatelessWidget {
   const _DhikrSheet({required this.dhikr});
 
-  final LabDhikr dhikr;
+  final AdhkarDailyDhikr dhikr;
 
   @override
   Widget build(BuildContext context) {
     final t = KhatwaTokens.of(context);
-    const d = LabStyle.overlay;
+    const d = AdhkarLandingStyle.overlay;
     final source = dhikr.source;
     final repeat = dhikr.repeat;
     // The sheet lives over the app's ground, so it reads the active theme —

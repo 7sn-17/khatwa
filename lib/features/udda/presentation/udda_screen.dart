@@ -12,9 +12,9 @@ import 'package:material_ui/material_ui.dart';
 /// no progress, no hadith card (a future idea, not shown to users).
 ///
 /// Navigation is injected: the shell wires [onOpenMushaf] to the
-/// existing mushaf screen unchanged, and [onOpenPrayer] /
-/// [onOpenAdhkar] to their placeholder screens until those features
-/// are built, so this screen never changes when they land.
+/// existing mushaf screen unchanged, [onOpenPrayer] to the real prayer
+/// section, and [onOpenAdhkar] to the real adhkar landing, so this screen
+/// never changes as those features evolve.
 ///
 /// The 3D icons are bundled assets used **verbatim** — never redrawn,
 /// never replaced. Licence: Vecteezy free licence, attribution in

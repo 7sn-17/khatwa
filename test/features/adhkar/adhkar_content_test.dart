@@ -1,7 +1,7 @@
 // Fixtures are JSON documents concatenated without spaces on purpose.
 // ignore_for_file: missing_whitespace_between_adjacent_strings
 import 'package:flutter_test/flutter_test.dart';
-import 'package:khatwa/adhkar_preview/adhkar_content.dart';
+import 'package:khatwa/features/adhkar/data/adhkar_content.dart';
 import 'package:khatwa/ui/models/adhkar_category_view.dart';
 
 const String _me =

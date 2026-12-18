@@ -13,7 +13,7 @@ enum FxTone { success, gold, ice, danger }
 
 extension FxToneColor on FxTone {
   /// The tone's colour, brightness-aware: the success green is `--ok`
-  /// (#1E8E5A) in light mode, but on the dark card (#123D32) that green is
+  /// (#1E8E5A) in light mode, but on the dark card (#142520) that green is
   /// nearly invisible — HTML dark `--pri` (#4CC5A5) is the readable equivalent
   /// there. Gold, ice and danger are bright enough in both themes.
   Color colorFor(bool isDark) => switch (this) {
@@ -165,12 +165,7 @@ class _KhatwaCelebrationState extends State<KhatwaCelebration>
     with SingleTickerProviderStateMixin {
   static const Color _scrim = Color(0xFF05140F);
 
-  /// The prototype's confetti palette, with the app's own greens.
-  ///
-  /// The gold pair is untouched; the emerald pair follows the current identity
-  /// (`KhatwaColors.emerald`, the Morning sage) rather than the retired
-  /// prototype hex, so the celebration never drops a foreign green into the
-  /// theme (owner, 2026-12-17).
+  /// The prototype's confetti palette, unchanged.
   static const List<Color> _confettiColors = <Color>[
     Color(0xFFC08A2E),
     Color(0xFFE7C26E),

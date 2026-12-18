@@ -34,7 +34,7 @@ knows a route:
 |---|---|---|
 | المصحف | `MushafScreen` pushed on `KhatwaSubRoute` (the existing screen, untouched) | «عُدّة», exactly as it was left |
 | مواقيت الصلاة | `PrayerEntryScreen` — the real prayer section (`docs/prayer-screen.md`) | «عُدّة» |
-| الأذكار | `UddaPlaceholderScreen` («قريباً بإذن الله») on its final route | «عُدّة» |
+| الأذكار | `AdhkarLandingScreen` — the real adhkar landing, with all six categories wired to the reading screen (`docs/adhkar-screen.md`) | «عُدّة» |
 
 The shell owns a **dedicated** `_uddaMushafScrollController` for the pushed
 mushaf, because one `ScrollController` must never drive two mounted scrollables;
@@ -44,10 +44,10 @@ The gateway is a normal tab, so system back on it follows the shell's own rule
 (a double press to exit). When a placeholder or the mushaf is open, back closes
 that route first — no exit surprises.
 
-The prayer card opens the real section now (`PrayerEntryScreen`, see
-`docs/prayer-screen.md`); only the adhkar card remains a placeholder. When the
-real adhkar screen lands, the shell swaps it in on the same route; the gateway
-does not change.
+All three cards open real screens: the existing mushaf, the prayer section
+(`PrayerEntryScreen`, `docs/prayer-screen.md`), and the adhkar landing
+(`AdhkarLandingScreen`, `docs/adhkar-screen.md`). Back from each returns to
+«عُدّة» as it was left.
 
 ## Entry points — the mushaf is still opened directly
 

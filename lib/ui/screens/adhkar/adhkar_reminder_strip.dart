@@ -1,5 +1,4 @@
 import 'package:khatwa/core/theme/design_tokens.dart';
-import 'package:khatwa/ui/screens/adhkar/adhkar_ornament.dart';
 import 'package:khatwa/ui/widgets/design/adhkar_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -45,13 +44,6 @@ class AdhkarReminderStrip extends StatelessWidget {
                     height: 1.4,
                     color: t.ink,
                   ),
-                ),
-                const SizedBox(height: 6),
-                AdhkarOrnamentDivider(
-                  color: t.gold2,
-                  lineAlpha: 0.5,
-                  diamondSize: 5,
-                  width: 60,
                 ),
               ],
             ),

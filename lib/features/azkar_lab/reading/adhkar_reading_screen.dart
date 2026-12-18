@@ -1,15 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter/services.dart';
-import 'package:khatwa/features/azkar_lab/reading/adhkar_assets.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_card.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_colors.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_header.dart';
+import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_item.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_styles.dart';
 import 'package:khatwa/features/azkar_lab/reading/font_size_controls.dart';
 import 'package:khatwa/features/azkar_lab/reading/overall_progress.dart';
-import 'package:khatwa/features/azkar_lab/reading/preview_adhkar_data.dart';
 import 'package:material_ui/material_ui.dart';
 
 typedef AdhkarShareHandler = Future<void> Function(String text);
@@ -18,11 +17,11 @@ typedef AdhkarShareHandler = Future<void> Function(String text);
 class AdhkarReadingScreen extends StatefulWidget {
   const AdhkarReadingScreen({
     super.key,
-    this.title = previewCollectionTitle,
-    this.subtitle = previewCollectionSubtitle,
-    this.items = previewAdhkar,
+    required this.title,
+    required this.items,
+    this.subtitle,
     this.variant = AdhkarVariant.day,
-    this.headerImageAsset = AdhkarAssets.collectionPlaceholder,
+    this.headerImageAsset = 'assets/adhkar/adhkar_image_01.jpg',
     this.onShareText,
   });
 
@@ -71,10 +70,7 @@ class _AdhkarReadingScreenState extends State<AdhkarReadingScreen> {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         const SnackBar(
-          content: Text(
-            'تم نسخ النص (معاينة المشاركة)',
-            textDirection: TextDirection.rtl,
-          ),
+          content: Text('تم نسخ النص', textDirection: TextDirection.rtl),
           duration: Duration(seconds: 1),
         ),
       );
@@ -89,7 +85,8 @@ class _AdhkarReadingScreenState extends State<AdhkarReadingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final p = AdhkarPalette.of(widget.variant);
+    final p = AdhkarPalette.fromTokens(KhatwaTokens.of(context));
+    final overlay = AdhkarPalette.overlay;
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
@@ -106,7 +103,7 @@ class _AdhkarReadingScreenState extends State<AdhkarReadingScreen> {
                       title: widget.title,
                       subtitle: widget.subtitle,
                       imageAsset: widget.headerImageAsset,
-                      palette: p,
+                      palette: overlay,
                       onBack: () => Navigator.maybePop(context),
                     ),
                   ),

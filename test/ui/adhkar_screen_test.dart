@@ -5,6 +5,7 @@ import 'package:flutter_localizations/flutter_localizations.dart'
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
+import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/ui/models/adhkar_category_view.dart';
 import 'package:khatwa/ui/screens/adhkar/adhkar_category_card.dart';
@@ -286,7 +287,7 @@ void main() {
     );
     // One rule for the whole grid — no per-card exception, and nothing warm
     // behind the words (owner, 2026-12-17).
-    expect(_stripsFilledWith(KhatwaColors.stripLight), findsNWidgets(6));
+    expect(_stripsFilledWith(KhatwaTokens.light.pri), findsNWidgets(6));
     expect(find.byIcon(AdhkarIcons.chevron), findsNWidgets(6));
   });
 
@@ -307,8 +308,8 @@ void main() {
           .brightness,
       Brightness.dark,
     );
-    expect(_stripsFilledWith(KhatwaColors.stripDark), findsNWidgets(6));
-    expect(_stripsFilledWith(KhatwaColors.stripLight), findsNothing);
+    expect(_stripsFilledWith(KhatwaTokens.dark.card), findsNWidgets(6));
+    expect(_stripsFilledWith(KhatwaTokens.light.pri), findsNothing);
     expect(find.byIcon(AdhkarIcons.chevron), findsNWidgets(6));
   });
 

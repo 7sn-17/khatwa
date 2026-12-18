@@ -1,0 +1,185 @@
+import 'package:khatwa/core/theme/design_tokens.dart';
+import 'package:khatwa/features/adhkar/data/adhkar_content.dart';
+import 'package:khatwa/features/azkar_lab/reading/adhkar_colors.dart';
+import 'package:khatwa/features/azkar_lab/reading/adhkar_item.dart';
+import 'package:khatwa/features/azkar_lab/reading/adhkar_reading_screen.dart';
+import 'package:khatwa/l10n/app_localizations.dart';
+import 'package:khatwa/ui/models/adhkar_category_view.dart';
+import 'package:khatwa/ui/screens/adhkar/adhkar_dhikr_sheet.dart';
+import 'package:khatwa/ui/screens/adhkar/adhkar_image_slots.dart';
+import 'package:khatwa/ui/screens/adhkar/adhkar_landing_content.dart';
+import 'package:khatwa/ui/screens/adhkar/adhkar_landing_view.dart';
+import 'package:khatwa/ui/widgets/design/lu_icons.dart';
+import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:share_plus/share_plus.dart';
+
+/// الأذكار — the production landing screen, opened from «عُدّة».
+///
+/// Loads the bundled adhkar content, shows the six categories with their real
+/// counts, and opens each category's reading screen. Back returns to «عُدّة»;
+/// back from a category returns here as it was left.
+class AdhkarLandingScreen extends StatefulWidget {
+  /// Creates the landing screen. [content] is injectable for tests; the real
+  /// screen loads the bundled assets.
+  const AdhkarLandingScreen({super.key, this.content, this.scrollController});
+
+  /// Pre-loaded content for tests; null loads the bundled files.
+  final AdhkarContent? content;
+
+  /// Optional scroll controller; a pushed screen owns one when omitted.
+  final ScrollController? scrollController;
+
+  @override
+  State<AdhkarLandingScreen> createState() => _AdhkarLandingScreenState();
+}
+
+class _AdhkarLandingScreenState extends State<AdhkarLandingScreen> {
+  ScrollController? _ownedScroll;
+  late Future<AdhkarContent> _content;
+
+  ScrollController get _scroll =>
+      widget.scrollController ?? (_ownedScroll ??= ScrollController());
+
+  @override
+  void initState() {
+    super.initState();
+    _content = widget.content != null
+        ? Future<AdhkarContent>.value(widget.content)
+        : AdhkarContent.load();
+  }
+
+  @override
+  void dispose() {
+    _ownedScroll?.dispose();
+    super.dispose();
+  }
+
+  void _retry() {
+    setState(() {
+      _content = widget.content != null
+          ? Future<AdhkarContent>.value(widget.content)
+          : AdhkarContent.load();
+    });
+  }
+
+  bool get _night => Theme.of(context).brightness == Brightness.dark;
+
+  Future<void> _open(AdhkarContent content, AdhkarCategoryId id) async {
+    final l10n = AppLocalizations.of(context);
+    final category = adhkarCategories(l10n).firstWhere((c) => c.id == id);
+    final List<AdhkarItem> items = content.forCategory(id);
+    final headerImage =
+        kAdhkarImageAssets[category.slot] ??
+        kAdhkarImageAssets[AdhkarImageSlot.image01]!;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => AdhkarReadingScreen(
+          title: category.title,
+          subtitle: category.subtitle,
+          items: items,
+          variant: _night ? AdhkarVariant.night : AdhkarVariant.day,
+          headerImageAsset: headerImage,
+          onShareText: (text) async {
+            await SharePlus.instance.share(ShareParams(text: text));
+          },
+        ),
+      ),
+    );
+  }
+
+  List<AdhkarCategoryView> _categories(
+    AppLocalizations l10n,
+    AdhkarContent content,
+  ) => <AdhkarCategoryView>[
+    for (final c in adhkarCategories(l10n))
+      AdhkarCategoryView(
+        id: c.id,
+        title: c.title,
+        subtitle: c.subtitle,
+        slot: c.slot,
+        badge: c.badge,
+        count: content.forCategory(c.id).length,
+      ),
+  ];
+
+  AdhkarDailyDhikr _daily(AdhkarContent content) {
+    final items = content.forCategory(AdhkarCategoryId.morning);
+    final item = items.isEmpty ? null : items.first;
+    return AdhkarDailyDhikr(
+      id: item?.id ?? 'daily',
+      text: item?.text ?? '',
+      source: item?.reference,
+      repeat: item != null && item.repeat > 1 ? '${item.repeat}' : null,
+    );
+  }
+
+  Widget _body(BuildContext context, AdhkarContent content) {
+    final l10n = AppLocalizations.of(context);
+    final t = KhatwaTokens.of(context);
+    return Stack(
+      children: <Widget>[
+        AdhkarLandingView(
+          scrollController: _scroll,
+          categories: _categories(l10n, content),
+          dhikr: _daily(content),
+          onOpenDhikr: () => showAdhkarDhikrSheet(context, _daily(content)),
+          onOpenCategory: (id) => _open(content, id),
+          imageSlot: _night ? AdhkarImageSlot.image08 : AdhkarImageSlot.image01,
+        ),
+        Positioned(
+          top: 0,
+          left: 0,
+          child: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(10),
+              child: Material(
+                color: t.card.withValues(alpha: 0.88),
+                shape: CircleBorder(
+                  side: BorderSide(color: t.line, width: 0.8),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  key: const ValueKey('adhkar_landing_back'),
+                  customBorder: const CircleBorder(),
+                  onTap: () => Navigator.of(context).maybePop(),
+                  child: SizedBox(
+                    width: 42,
+                    height: 42,
+                    child: Icon(Lu.arrowLeft, color: t.ink, size: 22),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final t = KhatwaTokens.of(context);
+    return Scaffold(
+      backgroundColor: t.bg,
+      body: FutureBuilder<AdhkarContent>(
+        future: _content,
+        builder: (context, snapshot) {
+          final content = snapshot.data;
+          if (content != null) return _body(context, content);
+          if (snapshot.hasError) {
+            return KhatwaEmptyState(
+              icon: Lu.bookOpen,
+              title: l10n.adhkar,
+              detail: l10n.errorGeneric,
+              actionLabel: l10n.startupRetry,
+              onAction: _retry,
+            );
+          }
+          return Center(child: CircularProgressIndicator(color: t.pri));
+        },
+      ),
+    );
+  }
+}

@@ -20,6 +20,7 @@ Future<void> _pump(WidgetTester t, {List<String>? shared}) async {
   await t.pumpWidget(
     MaterialApp(
       home: AdhkarReadingScreen(
+        title: 'أذكار الصباح',
         items: _items,
         onShareText: (s) async => shared?.add(s),
       ),

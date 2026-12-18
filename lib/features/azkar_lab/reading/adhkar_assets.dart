@@ -15,10 +15,6 @@ abstract final class AdhkarAssets {
       ? '$_cards/adhkar_landscape_day.png'
       : '$_cards/adhkar_landscape_night.png';
 
-  /// TEMPORARY. Replace with the production collection artwork.
-  static const String collectionPlaceholder =
-      'assets/adhkar_lab/temporary/collection_placeholder.png';
-
   /// landscape slice is 1888x400 -> height = width * ratio
   static const double landscapeHeightRatio = 400 / 1888;
 

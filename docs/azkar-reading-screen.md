@@ -1,11 +1,10 @@
-# Azkar Reading Screen — the restored delivery (lab)
+# Azkar Reading Screen — production
 
-> **Status: lab only, not part of the app.** Nothing here is wired into Khatwa,
-> mounted on a route, or reachable from a production screen. It is the restored
-> delivery of an Azkar **reading** screen — one long page of remembrance cards —
-> reviewed on the device before any integration. The owner approved the original
-> deep-emerald/gold day and night mockups (2026-12-17); the cream-with-leaves
-> reference is **not** this implementation.
+> **Status: production (Khatwa 1.2.0).** The reading screen is opened by every
+> category card on «عُدّة» → الأذكار, with the bundled content. The layout, card
+> artwork, counter, progress and font control are the approved delivery; its
+> colours now come from the app's one production theme (see below), not from a
+> second deep-emerald palette.
 
 ## What it is
 
@@ -28,19 +27,22 @@ verbatim into the isolated lab, with imports and icons adapted to this repo:
 | `theme/adhkar_assets.dart` | `…/reading/adhkar_assets.dart` |
 | `adhkar_reading_preview_main.dart` | `…/reading/adhkar_reading_preview_main.dart` |
 
-The lab home (`lib/features/azkar_lab/azkar_lab.dart`) is the single entry:
-the unverified-content notice, the collection switcher, and **one** button that
-opens `AdhkarReadingScreen`, mapping the lab's brightness to
-`AdhkarVariant.day`/`.night`.
+The production entry is `AdhkarLandingScreen`
+(`lib/ui/screens/adhkar/adhkar_landing_screen.dart`): each category card opens
+`AdhkarReadingScreen` with the real items, the category's artwork as the header,
+and the app's brightness mapped to `AdhkarVariant.day`/`.night`.
 
-The original layout is preserved: `AdhkarPalette` (a self-contained deep-emerald
-day palette and deep-teal night palette, **not** the app's theme tokens),
-`AdhkarVariant`, the scrolling `CustomScrollView` header, the card stack
-(landscape PNG at the bottom, corner ornament at the physical top-left, real
-`Text`, completion badge), the per-card footer with `remaining / total`, the
-fixed bottom bar (progress on the right, `Aa −/+` on the left), and the
-original animations (`AnimatedContainer`, `AnimatedSwitcher`,
-`TweenAnimationBuilder`) and `HapticFeedback.selectionClick`.
+The approved layout is preserved: the scrolling `CustomScrollView` header, the
+card stack (landscape PNG at the bottom, corner ornament at the physical
+top-left, real `Text`, completion badge), the per-card footer with
+`remaining / total`, the fixed bottom bar (progress on the right, `Aa −/+` on
+the left), and the original animations and `HapticFeedback.selectionClick`.
+`AdhkarVariant` still selects the day/night **card artwork**, but
+`AdhkarPalette` is now `AdhkarPalette.fromTokens(KhatwaTokens.of(context))`:
+background, cards, footer, text, gold, progress and bar follow the same
+light/dark theme as the rest of Khatwa. Only the photo header keeps a
+`KhatwaTokens.dark` scrim so light type stays readable over the owner's
+photographs.
 
 ## Adaptations made (and why)
 
@@ -74,38 +76,29 @@ Copied byte-identically from the delivery into `assets/adhkar_lab/`:
 | `cards/adhkar_landscape_night.png` | 1888 × 400 | PNG RGBA |
 | `cards/adhkar_corner_ornament_day.png` | 284 × 257 | PNG RGBA |
 | `cards/adhkar_corner_ornament_night.png` | 284 × 257 | PNG RGBA |
-| `temporary/collection_placeholder.png` | 1080 × 560 | PNG RGB |
-
-`adhkar_frame_full_reference.png` is **not** shipped (reference only). The two
-`pubspec.yaml` asset lines are the only `pubspec` change. The header uses the
-temporary placeholder; it is replaceable through `headerImageAsset:`.
+The temporary `collection_placeholder.png` was removed: the reading header now
+uses the category's real `assets/adhkar/adhkar_image_*.jpg` artwork through
+`headerImageAsset`. `adhkar_frame_full_reference.png` was never shipped.
 
 ## Content
 
-`preview_adhkar_data.dart` is the delivery's original preview set (including
-آية الكرسي and سيد الاستغفار), with `collectionId: 'morning'`. It is **not
-authenticated content**: every entry is `verified: false`, a source/reference/
-grading is present only when the delivery carried it, and the lab shows
-`kAdhkarPreviewNotice` above the entry. Nothing was invented, altered or
-certified.
+The preview dataset and its notice were removed. Production content is the
+bundled Hisn al-Muslim set under `assets/adhkar_content/` (372 items across the
+six categories); each item carries its own text, repeat count and reference as
+delivered. Nothing was invented, altered or certified in this integration.
 
 ## Run it
 
-```bash
-flutter pub get
-dart run build_runner build --delete-conflicting-outputs
-flutter run -t lib/features/azkar_lab/reading/adhkar_reading_preview_main.dart
-```
-
-The AppBar's moon flips the lab theme; the preview entry's own toggle flips the
-day/night variant.
+The screen is reached from «عُدّة» → الأذكار → any category. The preview entry
+point and workflow were deleted in 1.2.0; production uses the normal app.
 
 ## Tests
 
 `test/features/azkar_lab/adhkar_reading_test.dart` is the delivery's own widget
-test, adapted to the restored paths: repeat stops at zero and marks completion,
-the text stays, share reports the text without changing a count, and the one
-global font control resizes every card.
+test: repeat stops at zero and marks completion, the text stays, share reports
+the text without changing a count, and the one global font control resizes
+every card. `test/ui/adhkar_landing_test.dart` proves the «عُدّة» card opens the
+landing, a real category opens its real items, and back returns as expected.
 
 ```bash
 flutter test test/features/azkar_lab
