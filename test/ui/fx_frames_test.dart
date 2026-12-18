@@ -95,9 +95,9 @@ void main() {
   /// The darkest pixel's channel sum, and how many pixels are the card ground.
   ({int darkest, int ground}) probe(Uint8List bytes, {required bool dark}) {
     // The card's own fill, read from the tokens it is painted with — the dark
-    // set's card (the production dark card now, whatever it becomes next) or
-    // the light set's white — so a palette change cannot silently turn this
-    // probe into a test of nothing.
+    // set's card (the production dark card now, whatever it becomes
+    // next) or the light set's white — so a palette change cannot silently
+    // turn this probe into a test of nothing.
     final card = dark ? KhatwaTokens.dark.card : KhatwaTokens.light.card;
     final argb = card.toARGB32();
     final cardR = (argb >> 16) & 0xFF;
