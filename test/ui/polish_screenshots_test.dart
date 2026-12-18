@@ -43,10 +43,41 @@ Future<void> _loadFonts() async {
     'assets/fonts/amiri/Amiri-Bold.ttf',
   ]);
   await load('Lucide', const <String>['assets/fonts/lucide/lucide.ttf']);
+
+  // Package icon fonts are optional in the visual harness; try the shipped
+  // asset names and keep going if a package layout differs.
+  Future<void> attempt(String family, List<String> files) async {
+    try {
+      final loader = FontLoader(family);
+      var added = false;
+      for (final file in files) {
+        try {
+          loader.addFont(rootBundle.load(file));
+          added = true;
+        } on Object {
+          // Try the next candidate path.
+        }
+      }
+      if (added) await loader.load();
+    } on Object {
+      // Icons fall back to their test glyph; layout still renders.
+    }
+  }
+
+  await attempt('LucideIcons', const <String>[
+    'packages/lucide_icons_flutter/assets/fonts/lucide.ttf',
+    'packages/lucide_icons_flutter/fonts/lucide.ttf',
+  ]);
+  await attempt('IconMonks', const <String>[
+    'packages/icon_monks/assets/fonts/IconMonks.ttf',
+    'packages/icon_monks/fonts/IconMonks.ttf',
+    'packages/icon_monks/assets/fonts/icon_monks.ttf',
+  ]);
 }
 
 Widget _app(Widget home, {bool dark = false}) {
   return MaterialApp(
+    key: UniqueKey(),
     debugShowCheckedModeBanner: false,
     theme: AppTheme.light,
     darkTheme: AppTheme.dark,
