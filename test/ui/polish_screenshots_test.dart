@@ -1,7 +1,3 @@
-// The screenshot harness isolates the Mushaf tab from auth and the QCF warm-up;
-// these overrides are intentional and need no dependency list.
-// ignore_for_file: scoped_providers_should_specify_dependencies
-
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -162,15 +158,19 @@ void main() {
       );
       await _capture(tester, 'adhkar_reading_$suffix');
 
-      // Mushaf tab
+      // Mushaf tab — isolated from auth and the QCF warm-up.
+      final container = ProviderContainer(
+        overrides: [
+          currentUserProvider.overrideWith((ref) => null),
+          qcfSearchWarmupProvider.overrideWith((ref) async {}),
+        ],
+      );
+      addTearDown(container.dispose);
       await tester.pumpWidget(
         RepaintBoundary(
           key: _shotKey,
-          child: ProviderScope(
-            overrides: [
-              currentUserProvider.overrideWith((ref) => null),
-              qcfSearchWarmupProvider.overrideWith((ref) async {}),
-            ],
+          child: UncontrolledProviderScope(
+            container: container,
             child: _app(
               MushafScreen(scrollController: ScrollController()),
               dark: dark,
