@@ -45,7 +45,11 @@ const MAX_ATTEMPTS = 3;
 // double-sending), but a poke that lands during a drain now waits for its turn
 // instead of being dropped, so a burst of completions never leaves a
 // "a friend finished" row sitting until the 15-minute catch-up dispatcher.
-const THROTTLE_SECONDS = 3;
+// The slot is held for the drain's whole lifetime and released when it ends:
+// a 3-second window was shorter than a real drain (200 rows over FCM), so a
+// poke could claim mid-flight and a second drain would send the same rows
+// again. A crash frees it after this many seconds.
+const CLAIM_SECONDS = 60;
 const CLAIM_ATTEMPTS = 6;
 const CLAIM_DELAY_MS = 1000;
 
@@ -577,227 +581,238 @@ Deno.serve(async (req: Request) => {
   let claimed = false;
   for (let attempt = 0; attempt < CLAIM_ATTEMPTS && !claimed; attempt++) {
     const { data } = await admin.rpc("claim_notifier_slot", {
-      p_seconds: THROTTLE_SECONDS,
+      p_seconds: CLAIM_SECONDS,
     });
     claimed = data === true;
     if (!claimed && attempt < CLAIM_ATTEMPTS - 1) {
       await sleep(CLAIM_DELAY_MS);
     }
   }
-  if (!claimed) return json({ ok: false, reason: "throttled" }, 429);
-
-  const { data: rows, error: readError } = await admin
-    .from("notifications_log")
-    .select("id, user_id, group_id, type, day, data, attempts, push_enabled")
-    .eq("status", "pending")
-    .order("id")
-    .limit(SEND_LIMIT);
-  if (readError) return json({ error: readError.message }, 500);
-  if (!rows || rows.length === 0) {
-    return json({
-      ok: true,
-      sent: 0,
-      inApp: 0,
-      undelivered: 0,
-      skipped: 0,
-      reason: "empty",
-    });
+  if (!claimed) {
+    return json({ ok: true, reason: "already_draining" }, 200);
   }
 
-  const pending = rows as PendingRow[];
-  const today = new Date(Date.now() + 3 * 60 * 60 * 1000)
-    .toISOString()
-    .slice(0, 10);
-
-  const dropped = new Set<string>();
-  let sent = 0;
-  let inApp = 0;
-  // Pushes that could not be delivered. The row still went to the inbox, so
-  // this is a diagnostic — never a lost notification.
-  let undelivered = 0;
-  let skipped = 0;
-
-  const patchRow = (row: PendingRow, fields: Record<string, unknown>) =>
-    admin.from("notifications_log").update({
-      attempts: row.attempts + 1,
-      ...fields,
-    }).eq("id", row.id);
-
-  // ------------------------------------------------------------------------
-  // 1. In-app only. These rows never touch FCM, so they are delivered even
-  // when the Firebase secret is missing or the member has no registered
-  // device: the row is rendered and marked sent, and the inbox shows it. This
-  // is what lets a big group's friend-finished tail arrive without a push, and
-  // it is why it runs before the secret is even read.
-  // ------------------------------------------------------------------------
-  const inAppOnly = pending.filter((row) => row.push_enabled === false);
-
-  await inBatches(inAppOnly, CONCURRENCY, async (row) => {
-    // Nothing goes out after midnight, in-app or otherwise.
-    if (row.day < today) {
-      skipped++;
-      await patchRow(row, { status: "skipped", error: "stale_day" });
-      return;
-    }
-    const text = render(row);
-    inApp++;
-    await patchRow(row, {
-      status: "sent",
-      title: text.title,
-      body: text.body,
-      error: null,
-      sent_at: new Date().toISOString(),
-    });
-  });
-
-  // ------------------------------------------------------------------------
-  // 2. Everything else goes over FCM.
-  // ------------------------------------------------------------------------
-  const toPush = pending.filter((row) => row.push_enabled !== false);
-
-  const raw = Deno.env.get("FIREBASE_SERVICE_ACCOUNT");
-  if (!raw) {
-    // Fail soft: leave every pushable pending row alone so the next run (after
-    // the secret is added) still sends it. The in-app rows above are already
-    // delivered, and are not held up by it.
-    return json({ ok: true, inApp, reason: "not_configured" }, 200);
-  }
-  if (toPush.length === 0) {
-    return json({
-      ok: true,
-      sent: 0,
-      inApp,
-      undelivered: 0,
-      skipped,
-      reason: "in_app_only",
-    });
-  }
-  let sa: ServiceAccount;
   try {
-    sa = JSON.parse(raw) as ServiceAccount;
-  } catch {
-    return json({ ok: false, reason: "bad_service_account" }, 500);
-  }
-
-  const userIds = [...new Set(toPush.map((row) => row.user_id))];
-  // `token` is the column's historical name; what it holds is a FID (see the
-  // migration that documents the table).
-  const { data: tokenRows } = await admin
-    .from("device_tokens")
-    .select("token, user_id")
-    .in("user_id", userIds);
-
-  const fidsByUser = new Map<string, string[]>();
-  for (const row of tokenRows ?? []) {
-    const list = fidsByUser.get(row.user_id) ?? [];
-    list.push(row.token);
-    fidsByUser.set(row.user_id, list);
-  }
-
-  let bearer: string;
-  try {
-    bearer = await accessToken(sa);
-  } catch (error) {
-    return json({ ok: false, reason: "auth_failed", error: `${error}` }, 500);
-  }
-
-  await inBatches(toPush, CONCURRENCY, async (row) => {
-    const patch = (fields: Record<string, unknown>) => patchRow(row, fields);
-
-    // Nothing goes out after midnight: a row from an earlier day is dropped.
-    if (row.day < today) {
-      skipped++;
-      await patch({ status: "skipped", error: "stale_day" });
-      return;
+    const { data: rows, error: readError } = await admin
+      .from("notifications_log")
+      .select("id, user_id, group_id, type, day, data, attempts, push_enabled")
+      .eq("status", "pending")
+      .order("id")
+      .limit(SEND_LIMIT);
+    if (readError) return json({ error: readError.message }, 500);
+    if (!rows || rows.length === 0) {
+      return json({
+        ok: true,
+        sent: 0,
+        inApp: 0,
+        undelivered: 0,
+        skipped: 0,
+        reason: "empty",
+      });
     }
 
-    const tokens = fidsByUser.get(row.user_id) ?? [];
-    if (tokens.length === 0) {
-      // No registered device must not mean no notification. The row is
-      // rendered into the inbox and marked sent, with the reason kept for
-      // diagnosis — `skipped / no_device` used to delete the notification from
-      // the member's world entirely (the inbox only reads `sent`).
+    const pending = rows as PendingRow[];
+    const today = new Date(Date.now() + 3 * 60 * 60 * 1000)
+      .toISOString()
+      .slice(0, 10);
+
+    const dropped = new Set<string>();
+    let sent = 0;
+    let inApp = 0;
+    // Pushes that could not be delivered. The row still went to the inbox, so
+    // this is a diagnostic — never a lost notification.
+    let undelivered = 0;
+    let skipped = 0;
+
+    const patchRow = (row: PendingRow, fields: Record<string, unknown>) =>
+      admin.from("notifications_log").update({
+        attempts: row.attempts + 1,
+        ...fields,
+      }).eq("id", row.id);
+
+    // ------------------------------------------------------------------------
+    // 1. In-app only. These rows never touch FCM, so they are delivered even
+    // when the Firebase secret is missing or the member has no registered
+    // device: the row is rendered and marked sent, and the inbox shows it. This
+    // is what lets a big group's friend-finished tail arrive without a push, and
+    // it is why it runs before the secret is even read.
+    // ------------------------------------------------------------------------
+    const inAppOnly = pending.filter((row) => row.push_enabled === false);
+
+    await inBatches(inAppOnly, CONCURRENCY, async (row) => {
+      // Nothing goes out after midnight, in-app or otherwise.
+      if (row.day < today) {
+        skipped++;
+        await patchRow(row, { status: "skipped", error: "stale_day" });
+        return;
+      }
       const text = render(row);
+      inApp++;
+      await patchRow(row, {
+        status: "sent",
+        title: text.title,
+        body: text.body,
+        error: null,
+        sent_at: new Date().toISOString(),
+      });
+    });
+
+    // ------------------------------------------------------------------------
+    // 2. Everything else goes over FCM.
+    // ------------------------------------------------------------------------
+    const toPush = pending.filter((row) => row.push_enabled !== false);
+
+    const raw = Deno.env.get("FIREBASE_SERVICE_ACCOUNT");
+    if (!raw) {
+      // Fail soft: leave every pushable pending row alone so the next run (after
+      // the secret is added) still sends it. The in-app rows above are already
+      // delivered, and are not held up by it.
+      return json({ ok: true, inApp, reason: "not_configured" }, 200);
+    }
+    if (toPush.length === 0) {
+      return json({
+        ok: true,
+        sent: 0,
+        inApp,
+        undelivered: 0,
+        skipped,
+        reason: "in_app_only",
+      });
+    }
+    let sa: ServiceAccount;
+    try {
+      sa = JSON.parse(raw) as ServiceAccount;
+    } catch {
+      return json({ ok: false, reason: "bad_service_account" }, 500);
+    }
+
+    const userIds = [...new Set(toPush.map((row) => row.user_id))];
+    // `token` is the column's historical name; what it holds is a FID (see the
+    // migration that documents the table).
+    const { data: tokenRows } = await admin
+      .from("device_tokens")
+      .select("token, user_id")
+      .in("user_id", userIds);
+
+    const fidsByUser = new Map<string, string[]>();
+    for (const row of tokenRows ?? []) {
+      const list = fidsByUser.get(row.user_id) ?? [];
+      list.push(row.token);
+      fidsByUser.set(row.user_id, list);
+    }
+
+    let bearer: string;
+    try {
+      bearer = await accessToken(sa);
+    } catch (error) {
+      return json({ ok: false, reason: "auth_failed", error: `${error}` }, 500);
+    }
+
+    await inBatches(toPush, CONCURRENCY, async (row) => {
+      const patch = (fields: Record<string, unknown>) => patchRow(row, fields);
+
+      // Nothing goes out after midnight: a row from an earlier day is dropped.
+      if (row.day < today) {
+        skipped++;
+        await patch({ status: "skipped", error: "stale_day" });
+        return;
+      }
+
+      const tokens = fidsByUser.get(row.user_id) ?? [];
+      if (tokens.length === 0) {
+        // No registered device must not mean no notification. The row is
+        // rendered into the inbox and marked sent, with the reason kept for
+        // diagnosis — `skipped / no_device` used to delete the notification from
+        // the member's world entirely (the inbox only reads `sent`).
+        const text = render(row);
+        inApp++;
+        await patch({
+          status: "sent",
+          title: text.title,
+          body: text.body,
+          error: "no_device",
+          sent_at: new Date().toISOString(),
+        });
+        return;
+      }
+
+      const text = render(row);
+      const data: Record<string, string> = { type: row.type };
+      if (row.group_id) data.group_id = row.group_id;
+      // Suggestion notices carry their target, so a tap opens that one idea
+      // (and, for a reply, the block that holds the answer).
+      if (typeof row.data?.suggestion_id === "string") {
+        data.suggestion_id = row.data.suggestion_id;
+      }
+      // The row's own id, so the app can mark exactly this card read when the
+      // member opens the notification from the system.
+      data.notification_id = String(row.id);
+
+      const outcomes = await Promise.all(
+        tokens.map((token) => sendOne(sa, token, bearer, text.title, text.body, data)),
+      );
+      for (const [index, outcome] of outcomes.entries()) {
+        if (outcome.kind === "permanent" && outcome.dropToken) {
+          dropped.add(tokens[index]);
+        }
+      }
+
+      const errors = outcomes
+        .filter((outcome) => outcome.kind !== "sent")
+        .map((outcome) => `${outcome.kind}:${"error" in outcome ? outcome.error : ""}`);
+
+      if (outcomes.some((outcome) => outcome.kind === "sent")) {
+        sent++;
+        await patch({
+          status: "sent",
+          title: text.title,
+          body: text.body,
+          error: errors.length ? errors.join(",") : null,
+          sent_at: new Date().toISOString(),
+        });
+        return;
+      }
+
+      // Everything failed. Retry a transient failure a couple of times, then give
+      // up so a stuck row cannot block the queue forever — but **never drop the
+      // notification**: it is rendered into the inbox exactly like a row with no
+      // device, with the reason kept in `error`. A dead token is the member's
+      // device being reinstalled, not the member being unreachable, and `failed`
+      // rows are invisible to the inbox.
+      const transient = outcomes.every((outcome) => outcome.kind === "transient");
+      if (transient && row.attempts < MAX_ATTEMPTS) {
+        await patch({ status: "pending", error: errors.join(",") });
+        return;
+      }
+      undelivered++;
       inApp++;
       await patch({
         status: "sent",
         title: text.title,
         body: text.body,
-        error: "no_device",
+        error: errors.join(","),
         sent_at: new Date().toISOString(),
       });
-      return;
-    }
-
-    const text = render(row);
-    const data: Record<string, string> = { type: row.type };
-    if (row.group_id) data.group_id = row.group_id;
-    // Suggestion notices carry their target, so a tap opens that one idea
-    // (and, for a reply, the block that holds the answer).
-    if (typeof row.data?.suggestion_id === "string") {
-      data.suggestion_id = row.data.suggestion_id;
-    }
-    // The row's own id, so the app can mark exactly this card read when the
-    // member opens the notification from the system.
-    data.notification_id = String(row.id);
-
-    const outcomes = await Promise.all(
-      tokens.map((token) => sendOne(sa, token, bearer, text.title, text.body, data)),
-    );
-    for (const [index, outcome] of outcomes.entries()) {
-      if (outcome.kind === "permanent" && outcome.dropToken) {
-        dropped.add(tokens[index]);
-      }
-    }
-
-    const errors = outcomes
-      .filter((outcome) => outcome.kind !== "sent")
-      .map((outcome) => `${outcome.kind}:${"error" in outcome ? outcome.error : ""}`);
-
-    if (outcomes.some((outcome) => outcome.kind === "sent")) {
-      sent++;
-      await patch({
-        status: "sent",
-        title: text.title,
-        body: text.body,
-        error: errors.length ? errors.join(",") : null,
-        sent_at: new Date().toISOString(),
-      });
-      return;
-    }
-
-    // Everything failed. Retry a transient failure a couple of times, then give
-    // up so a stuck row cannot block the queue forever — but **never drop the
-    // notification**: it is rendered into the inbox exactly like a row with no
-    // device, with the reason kept in `error`. A dead token is the member's
-    // device being reinstalled, not the member being unreachable, and `failed`
-    // rows are invisible to the inbox.
-    const transient = outcomes.every((outcome) => outcome.kind === "transient");
-    if (transient && row.attempts < MAX_ATTEMPTS) {
-      await patch({ status: "pending", error: errors.join(",") });
-      return;
-    }
-    undelivered++;
-    inApp++;
-    await patch({
-      status: "sent",
-      title: text.title,
-      body: text.body,
-      error: errors.join(","),
-      sent_at: new Date().toISOString(),
     });
-  });
 
-  if (dropped.size > 0) {
-    await admin.from("device_tokens").delete().in("token", [...dropped]);
+    if (dropped.size > 0) {
+      await admin.from("device_tokens").delete().in("token", [...dropped]);
+    }
+
+    return json({
+      ok: true,
+      sent,
+      inApp,
+      undelivered,
+      skipped,
+      dropped: dropped.size,
+    });
+  } finally {
+    // Free the slot for the next poke: the drain is over, and the guard exists
+    // to stop *concurrent* drains, not to make everybody wait.
+    await admin
+      .from("notify_state")
+      .update({ last_poke_at: new Date(Date.now() - 3600_000).toISOString() })
+      .eq("id", true);
   }
-
-  return json({
-    ok: true,
-    sent,
-    inApp,
-    undelivered,
-    skipped,
-    dropped: dropped.size,
-  });
 });

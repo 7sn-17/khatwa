@@ -1274,10 +1274,14 @@ monitor, Realtime, and the hardening of the function surface:
   (an encouragement, a bid, a join decision, a warning, an announcement, a kick
   — `enqueue_notification` pokes, so they are not held for the dispatcher) and by
   the dispatcher below:
-  `claim_notifier_slot` keeps exactly one drain running at a time, and a poke
-  that lands while another drain holds the slot **waits** for it (a few seconds)
-  instead of being dropped, so a burst of completions is coalesced without
-  leaving a "a friend finished" row for the 15-minute dispatcher.
+  `claim_notifier_slot` keeps exactly one drain running at a time: the slot is
+  **held for the drain's lifetime** and released when it ends (a 3-second window
+  was shorter than a real drain, so a second drain could join mid-flight and send
+  the same rows twice), and a poke that lands while another drain holds the slot
+  waits a few seconds, then answers `already_draining` — a success, because the
+  drain it deferred to is sending that queue. A burst of completions is therefore
+  coalesced without leaving a "a friend finished" row for the 15-minute
+  dispatcher.
 - `dispatch_notifications()` — the recurring job `khatwa_notify_dispatch`
   (`5,20,35,50 * * * *`) queues the 06:00 wird, the 16:00 afternoon reminder and
   the 22:00 last warning, and catches up a missed run later the same day
