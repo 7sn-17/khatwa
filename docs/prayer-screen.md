@@ -138,17 +138,27 @@ prayer screen and the «عُدّة» pill so they agree.
 ## Experimental build and size
 
 - Branch `feature/prayer-screen-experimental`, draft PR #59 against `main`.
-- A test APK is built with the existing manual workflow:
-  `gh workflow run ci.yml --ref feature/prayer-screen-experimental -f test_build=true`.
-  It builds and signs both APKs but publishes **nothing**; download the run's
-  artifact `khatwa-v1.1.0`, then install `release-assets/Khatwa.apk` with
-  `adb install -r` (arm64 phone) or the `Khatwa-armeabi-v7a.apk` on 32-bit.
-  The version is unchanged (`1.1.0+15`) by request; if the installer refuses an
-  equal version code, uninstall the current app first (this erases local app
-  data).
-- Added size (uncompressed): hero images **429,831 B ≈ 0.41 MiB**; bundled adhan
-  **4,407,697 B ≈ 4.20 MiB** (Ogg Vorbis); total **≈ 4.61 MiB** before APK
-  compression. Downloadable voices are not in the APK.
+- A test APK was built from the throwaway branch `test/prayer-preview-apk`
+  (the feature branch itself keeps `version: 1.1.0+15`; the preview branch
+  carries only a temporary `+9001` build number so Android accepts it as a
+  newer install and `flutter_patcher` does not collide with the archived
+  `+15` baseline): run **50306703962**, workflow `ci.yml`,
+  `test_build=true`. It built and signed **both** APKs and published nothing.
+  Download the run's artifact `khatwa-v1.1.0` (50.5 MB zipped), then install
+  `release-assets/Khatwa.apk` on a 64-bit phone or
+  `release-assets/Khatwa-armeabi-v7a.apk` on a 32-bit one with
+  `adb install -r`, or copy the APK to the phone and tap it. Because the
+  preview uses build number 9001, it installs over the released 1.1.0 without
+  uninstalling and keeps the app's local data.
+- Actual preview APK sizes: **arm64 `Khatwa.apk` 40,301,762 B (≈38.4 MiB)** and
+  **arm32 `Khatwa-armeabi-v7a.apk` 38,298,744 B (≈36.5 MiB)**. The previous
+  released 1.1.0 arm64 APK is 34,610,717 B, so this feature adds **≈5.4 MiB
+  (+16%)** to the 64-bit APK. Of that, the bundled assets are hero images
+  **429,831 B ≈ 0.41 MiB** and adhan **4,407,697 B ≈ 4.20 MiB** (Ogg Vorbis);
+  the rest is the geolocator/workmanager native code. Downloadable voices are
+  not in the APK.
+- The preview build's OTA host check passed (`PATCH_NO_CHANGES` on its own
+  build); nothing was published, patched or mirrored.
 
 ## Decisions still needed
 
