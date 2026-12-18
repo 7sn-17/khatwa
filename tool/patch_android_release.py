@@ -122,6 +122,7 @@ def patch_gradle() -> None:
         text = text[:insert_at] + lint + text[insert_at:]
 
     text = patch_desugaring(gradle, text)
+    text = patch_workmanager_dependency(gradle, text)
 
     gradle.write_text(text, encoding="utf-8")
     print(
@@ -135,6 +136,40 @@ def patch_gradle() -> None:
 # Gradle changes a hard requirement, so a release without them builds but its
 # scheduled reminders fail at runtime.
 DESUGAR_JDK_LIBS_VERSION = "2.1.5"
+
+# The timezone receiver talks to WorkManager directly from Kotlin; the plugin
+# pulls this same version in as an implementation dependency, which is not on
+# the app module's compile classpath by itself. Pinned to workmanager_android
+# 0.10.9's version (pubspec.lock).
+WORKMANAGER_WORK_VERSION = "2.11.2"
+
+
+def patch_workmanager_dependency(gradle: pathlib.Path, text: str) -> str:
+    """Expose androidx.work to the app module for PrayerTimezoneReceiver."""
+    if "androidx.work:work-runtime" in text:
+        return text
+    if gradle.suffix == ".kts":
+        line = (
+            'implementation("androidx.work:work-runtime:'
+            + WORKMANAGER_WORK_VERSION
+            + '")'
+        )
+    else:
+        line = (
+            "implementation 'androidx.work:work-runtime:"
+            + WORKMANAGER_WORK_VERSION
+            + "'"
+        )
+    if re.search(r"(?m)^dependencies\s*\{", text):
+        return _insert_before_block_close(
+            text, r"(?m)^dependencies\s*\{", f"    {line}\n"
+        )
+    return (
+        text.rstrip("\n")
+        + "\n\ndependencies {\n"
+        + f"    {line}\n"
+        + "}\n"
+    )
 
 
 def patch_desugaring(gradle: pathlib.Path, text: str) -> str:
@@ -227,6 +262,17 @@ MANIFEST_PERMISSIONS = (
     # a media notification in the shade. Same rule — the typed grant is required
     # by Android 14+ beside the base one.
     "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+    # Prayer feature: exact coordinates for the calculation, permission asked
+    # only when opening the prayer section (a refusal goes to the city picker).
+    # Background location is requested ONLY when the member turns on the
+    # explicit travel opt-in. Full-screen intent opens the adhan screen;
+    # MODIFY_AUDIO_SETTINGS lets the silent-during-prayer mode switch the ringer
+    # (with the previous mode saved and restored).
+    "android.permission.ACCESS_FINE_LOCATION",
+    "android.permission.ACCESS_COARSE_LOCATION",
+    "android.permission.ACCESS_BACKGROUND_LOCATION",
+    "android.permission.USE_FULL_SCREEN_INTENT",
+    "android.permission.MODIFY_AUDIO_SETTINGS",
 )
 
 # <meta-data> entries merged into the release <application>. Each tuple is
@@ -278,6 +324,25 @@ MANIFEST_RECEIVERS = (
         '    <receiver android:exported="false" '
         f'android:name="{NOTIFICATIONS_RECEIVER_PACKAGE}'
         '.ScheduledNotificationReceiver" />\n',
+    ),
+    (
+        "PrayerRingerRestoreReceiver",
+        '    <receiver android:exported="false" '
+        'android:name=".PrayerRingerRestoreReceiver" />\n',
+    ),
+    (
+        "PrayerTimezoneReceiver",
+        '    <receiver android:exported="false" '
+        'android:name=".PrayerTimezoneReceiver">\n'
+        "        <intent-filter>\n"
+        '            <action android:name='
+        '"android.intent.action.TIMEZONE_CHANGED" />\n'
+        '            <action android:name='
+        '"android.intent.action.TIME_CHANGED" />\n'
+        '            <action android:name='
+        '"android.intent.action.DATE_CHANGED" />\n'
+        "        </intent-filter>\n"
+        "    </receiver>\n",
     ),
     (
         "ScheduledNotificationBootReceiver",
@@ -468,12 +533,46 @@ DOWNLOAD_CHANNEL = "khatwa/download_service"
 
 MAIN_ACTIVITY_TEMPLATE = '''%PACKAGE%
 
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.hardware.GeomagneticField
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.media.AudioAttributes
+import android.media.AudioManager
+import android.media.MediaPlayer
+import android.media.RingtoneManager
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
+import android.provider.Settings
 import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : AudioServiceActivity() {
+    private var prayerWakeLock: PowerManager.WakeLock? = null
+    private var prayerVibrator: Vibrator? = null
+    private var prayerFallbackPlayer: MediaPlayer? = null
+
+    private var compassEventSink: EventChannel.EventSink? = null
+    private var compassSensorManager: SensorManager? = null
+    private var compassListener: SensorEventListener? = null
+    private var compassRotationSensor: Sensor? = null
+    private var compassLat: Double? = null
+    private var compassLon: Double? = null
+    private var compassDeclination: Float = 0f
+    private var compassDeclinationAt: Long = 0L
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // «إصلاح التشوهات البصرية»: when the member turned the fix on, the
         // marker exists and the engine must start without Impeller. This runs
@@ -497,8 +596,6 @@ class MainActivity : AudioServiceActivity() {
             flutterEngine.dartExecutor.binaryMessenger,
             "%CHANNEL%",
         )
-        // The service answers the member's own taps in the shade (pause,
-        // resume, cancel) through this same channel, so give it one.
         QcfDownloadService.channel = channel
         channel.setMethodCallHandler { call, result ->
             when (call.method) {
@@ -528,6 +625,331 @@ class MainActivity : AudioServiceActivity() {
                 else -> result.notImplemented()
             }
         }
+
+        // Prayer feature: battery exemption, wake lock, vibration, ringer
+        // silence/restore, and the compass coordinates. All fail-soft.
+        val prayerChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "khatwa/prayer_device",
+        )
+        prayerChannel.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "isIgnoringBatteryOptimizations" -> {
+                    try {
+                        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+                        result.success(pm.isIgnoringBatteryOptimizations(packageName))
+                    } catch (_: Exception) {
+                        result.success(false)
+                    }
+                }
+                "requestIgnoreBatteryOptimizations" -> {
+                    try {
+                        val intent = Intent(
+                            Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                            Uri.parse("package:$packageName"),
+                        )
+                        startActivity(intent)
+                        result.success(true)
+                    } catch (_: Exception) {
+                        try {
+                            startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                        } catch (_: Exception) {}
+                        result.success(false)
+                    }
+                }
+                "setCompassLocation" -> {
+                    try {
+                        compassLat = call.argument<Double>("latitude")
+                        compassLon = call.argument<Double>("longitude")
+                        compassDeclinationAt = 0L
+                        result.success(true)
+                    } catch (_: Exception) {
+                        result.success(false)
+                    }
+                }
+                "acquireWakeLock" -> {
+                    try {
+                        if (prayerWakeLock == null) {
+                            val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+                            prayerWakeLock = pm.newWakeLock(
+                                PowerManager.PARTIAL_WAKE_LOCK,
+                                "khatwa:prayer_adhan",
+                            )
+                            prayerWakeLock?.setReferenceCounted(false)
+                        }
+                        prayerWakeLock?.acquire(15 * 60 * 1000L)
+                        result.success(true)
+                    } catch (_: Exception) {
+                        result.success(false)
+                    }
+                }
+                "releaseWakeLock" -> {
+                    try {
+                        if (prayerWakeLock?.isHeld == true) prayerWakeLock?.release()
+                        result.success(true)
+                    } catch (_: Exception) {
+                        result.success(false)
+                    }
+                }
+                "startAdhanVibration" -> {
+                    try {
+                        val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            (getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager)?.defaultVibrator
+                        } else {
+                            getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+                        }
+                        if (vibrator != null && vibrator.hasVibrator()) {
+                            val pattern = longArrayOf(0, 700, 500)
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                vibrator.vibrate(VibrationEffect.createWaveform(pattern, 0))
+                            } else {
+                                vibrator.vibrate(pattern, 0)
+                            }
+                            prayerVibrator = vibrator
+                        }
+                        result.success(true)
+                    } catch (_: Exception) {
+                        result.success(false)
+                    }
+                }
+                "stopAdhanVibration" -> {
+                    try {
+                        prayerVibrator?.cancel()
+                        prayerVibrator = null
+                    } catch (_: Exception) {}
+                    result.success(true)
+                }
+                "silenceFor" -> {
+                    try {
+                        val minutes = call.argument<Int>("minutes") ?: 30
+                        val vibrate = call.argument<Boolean>("vibrate") ?: false
+                        val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                        val prefs = getSharedPreferences("khatwa_prayer_device", Context.MODE_PRIVATE)
+                        if (!prefs.contains("saved_ringer")) {
+                            prefs.edit().putInt("saved_ringer", am.ringerMode).apply()
+                        }
+                        val target = if (vibrate) {
+                            AudioManager.RINGER_MODE_VIBRATE
+                        } else {
+                            AudioManager.RINGER_MODE_SILENT
+                        }
+                        try {
+                            am.ringerMode = target
+                            prefs.edit().putInt("set_ringer", target).apply()
+                        } catch (_: Exception) {
+                            prefs.edit().remove("saved_ringer").remove("set_ringer").apply()
+                        }
+                        val restore = Intent(this, PrayerRingerRestoreReceiver::class.java)
+                        val pending = PendingIntent.getBroadcast(
+                            this,
+                            4201,
+                            restore,
+                            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                        )
+                        val alarms = getSystemService(Context.ALARM_SERVICE) as AlarmManager
+                        val at = System.currentTimeMillis() + minutes * 60_000L
+                        try {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && alarms.canScheduleExactAlarms()) {
+                                alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
+                            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                                alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
+                            } else {
+                                alarms.setExact(AlarmManager.RTC_WAKEUP, at, pending)
+                            }
+                        } catch (_: Exception) {
+                            alarms.set(AlarmManager.RTC_WAKEUP, at, pending)
+                        }
+                        result.success(true)
+                    } catch (_: Exception) {
+                        result.success(false)
+                    }
+                }
+                "restoreRinger" -> {
+                    restoreRingerNow()
+                    result.success(true)
+                }
+                "playFallbackAlarm" -> {
+                    result.success(startFallbackRingtone())
+                }
+                "stopFallbackAlarm" -> {
+                    stopFallbackRingtone()
+                    result.success(true)
+                }
+                else -> result.notImplemented()
+            }
+        }
+
+        // Compass: rotation-vector stream, true-north corrected with the WMM
+        // declination for the current coordinates. Emits null when there is no
+        // sensor so the UI shows the fixed bearing honestly.
+        val compassChannel = EventChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "khatwa/compass",
+        )
+        compassChannel.setStreamHandler(object : EventChannel.StreamHandler {
+            override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+                compassEventSink = events
+                startCompass()
+            }
+
+            override fun onCancel(arguments: Any?) {
+                stopCompass()
+                compassEventSink = null
+            }
+        })
+
+        // Timezone/clock changes: the receiver also enqueues the background
+        // refresh; this stream is the immediate path while the app is alive.
+        val timezoneChannel = EventChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "khatwa/prayer_timezone",
+        )
+        timezoneChannel.setStreamHandler(object : EventChannel.StreamHandler {
+            override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+                PrayerTimezoneBridge.sink = events
+            }
+
+            override fun onCancel(arguments: Any?) {
+                if (PrayerTimezoneBridge.sink != null) PrayerTimezoneBridge.sink = null
+            }
+        })
+    }
+
+    override fun onDestroy() {
+        stopFallbackRingtone()
+        super.onDestroy()
+    }
+
+    private fun startFallbackRingtone(): Boolean {
+        stopFallbackRingtone()
+        return try {
+            val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+                ?: return false
+            val player = MediaPlayer()
+            player.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ALARM)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build(),
+            )
+            player.setDataSource(this, uri)
+            player.isLooping = true
+            player.prepare()
+            player.start()
+            prayerFallbackPlayer = player
+            true
+        } catch (_: Exception) {
+            stopFallbackRingtone()
+            false
+        }
+    }
+
+    private fun stopFallbackRingtone() {
+        val player = prayerFallbackPlayer
+        prayerFallbackPlayer = null
+        if (player == null) return
+        try {
+            player.stop()
+        } catch (_: Exception) {}
+        try {
+            player.release()
+        } catch (_: Exception) {}
+    }
+
+    private fun restoreRingerNow() {
+        try {
+            val prefs = getSharedPreferences("khatwa_prayer_device", Context.MODE_PRIVATE)
+            if (!prefs.contains("saved_ringer")) return
+            val saved = prefs.getInt("saved_ringer", AudioManager.RINGER_MODE_NORMAL)
+            val set = prefs.getInt("set_ringer", -1)
+            val am = getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+            // Restore only if the ringer is still the mode we set: a change the
+            // member made during the period (an interruption) is never
+            // overwritten.
+            if (am != null && set != -1 && am.ringerMode == set) {
+                am.ringerMode = saved
+            }
+            prefs.edit().remove("saved_ringer").remove("set_ringer").apply()
+        } catch (_: Exception) {}
+    }
+
+    private fun startCompass() {
+        val sink = compassEventSink ?: return
+        try {
+            if (compassSensorManager == null) {
+                compassSensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
+            }
+            val sm = compassSensorManager ?: return
+            val sensor = sm.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
+                ?: sm.getDefaultSensor(Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR)
+            if (sensor == null) {
+                stopCompass()
+                sink.success(null)
+                return
+            }
+            if (compassListener != null && compassRotationSensor == sensor) return
+            stopCompass()
+            val listener = object : SensorEventListener {
+                private val rotationMatrix = FloatArray(9)
+                private val orientation = FloatArray(3)
+                private var lastSent = 0L
+
+                override fun onSensorChanged(event: SensorEvent) {
+                    try {
+                        if (event.values.size < 3) return
+                        val now = System.currentTimeMillis()
+                        if (now - lastSent < 40) return
+                        lastSent = now
+                        SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values)
+                        SensorManager.getOrientation(rotationMatrix, orientation)
+                        var azimuth = Math.toDegrees(orientation[0].toDouble()).toFloat()
+                        if (azimuth < 0f) azimuth += 360f
+                        val lat = compassLat
+                        val lon = compassLon
+                        val heading = if (lat != null && lon != null) {
+                            if (compassDeclinationAt == 0L || now - compassDeclinationAt > 600000L) {
+                                val field = GeomagneticField(lat.toFloat(), lon.toFloat(), 0f, now)
+                                compassDeclination = field.declination
+                                compassDeclinationAt = now
+                            }
+                            ((azimuth + compassDeclination) % 360f + 360f) % 360f
+                        } else {
+                            azimuth
+                        }
+                        val accuracy = when (event.accuracy) {
+                            SensorManager.SENSOR_STATUS_ACCURACY_HIGH -> 5.0
+                            SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM -> 15.0
+                            SensorManager.SENSOR_STATUS_ACCURACY_LOW -> 25.0
+                            else -> 35.0
+                        }
+                        compassEventSink?.success(
+                            mapOf("heading" to heading.toDouble(), "accuracy" to accuracy),
+                        )
+                    } catch (_: Exception) {}
+                }
+
+                override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+            }
+            compassListener = listener
+            compassRotationSensor = sensor
+            val registered = sm.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
+            if (!registered) {
+                stopCompass()
+                sink.success(null)
+            }
+        } catch (_: Exception) {
+            stopCompass()
+            sink.success(null)
+        }
+    }
+
+    private fun stopCompass() {
+        try {
+            compassSensorManager?.unregisterListener(compassListener)
+        } catch (_: Exception) {}
+        compassListener = null
+        compassRotationSensor = null
     }
 }
 '''
@@ -767,6 +1189,8 @@ def patch_main_activity() -> None:
         DISPLAY_FIX_MARKER in original
         and DOWNLOAD_CHANNEL in original
         and AUDIO_ACTIVITY_BASE in original
+        and "khatwa/prayer_device" in original
+        and "khatwa/prayer_timezone" in original
     ):
         print("MainActivity already carries the display-fix flag")
         return
@@ -795,6 +1219,105 @@ def patch_download_service() -> None:
     )
     print("wrote QcfDownloadService.kt (foreground sweep service)")
 
+
+
+PRAYER_TIMEZONE_RECEIVER_TEMPLATE = '''%PACKAGE%
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import androidx.work.Data
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequest
+import androidx.work.WorkManager
+import dev.fluttercommunity.workmanager.BackgroundWorker
+import dev.fluttercommunity.workmanager.UNIQUE_NAME_KEY
+import io.flutter.plugin.common.EventChannel
+
+/// The immediate in-app signal from the timezone receiver to the running Dart
+/// engine; null when the app is not alive (the WorkManager task covers that).
+object PrayerTimezoneBridge {
+    @Volatile
+    var sink: EventChannel.EventSink? = null
+
+    fun publish() {
+        try {
+            sink?.success(true)
+        } catch (_: Exception) {}
+    }
+}
+
+/// Android tells us when the timezone or clock changes (manually, by travel,
+/// or at midnight). We notify the running app immediately and enqueue a
+/// one-off background task that recalculates the times and reschedules every
+/// alarm without waiting for the hourly travel worker or the next app open.
+class PrayerTimezoneReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent?) {
+        try {
+            PrayerTimezoneBridge.publish()
+            val data = Data.Builder()
+                .putString(BackgroundWorker.DART_TASK_KEY, "khatwa.prayer.timezone")
+                .putString(UNIQUE_NAME_KEY, "khatwa-prayer-timezone")
+                .build()
+            val request = OneTimeWorkRequest.Builder(BackgroundWorker::class.java)
+                .setInputData(data)
+                .build()
+            WorkManager.getInstance(context).enqueueUniqueWork(
+                "khatwa-prayer-timezone",
+                ExistingWorkPolicy.REPLACE,
+                request,
+            )
+        } catch (_: Exception) {
+            // The next app open reschedules the alarms.
+        }
+    }
+}
+'''
+
+PRAYER_RINGER_RECEIVER_TEMPLATE = '''%PACKAGE%
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.media.AudioManager
+
+/// Restores the ringer mode saved by \'silenceFor\' after the silent window.
+/// Declared unexported beside MainActivity; written by patch_android_release.py.
+class PrayerRingerRestoreReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent?) {
+        try {
+            val prefs = context.getSharedPreferences("khatwa_prayer_device", Context.MODE_PRIVATE)
+            if (!prefs.contains("saved_ringer")) return
+            val saved = prefs.getInt("saved_ringer", AudioManager.RINGER_MODE_NORMAL)
+            val set = prefs.getInt("set_ringer", -1)
+            val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+            if (am != null && set != -1 && am.ringerMode == set) {
+                am.ringerMode = saved
+            }
+            prefs.edit().remove("saved_ringer").remove("set_ringer").apply()
+        } catch (_: Exception) {}
+    }
+}
+'''
+
+def patch_prayer_receiver() -> None:
+    """Write the ringer-restore and timezone-change receivers beside MainActivity."""
+    activity = _main_activity_file()
+    pkg = f"package {_app_package(activity)}"
+    target = activity.parent / "PrayerRingerRestoreReceiver.kt"
+    target.write_text(
+        PRAYER_RINGER_RECEIVER_TEMPLATE.replace("%PACKAGE%", pkg),
+        encoding="utf-8",
+    )
+    timezone = activity.parent / "PrayerTimezoneReceiver.kt"
+    timezone.write_text(
+        PRAYER_TIMEZONE_RECEIVER_TEMPLATE.replace("%PACKAGE%", pkg),
+        encoding="utf-8",
+    )
+    print(
+        "wrote PrayerRingerRestoreReceiver.kt and PrayerTimezoneReceiver.kt "
+        "(ringer restore + timezone refresh)"
+    )
 
 
 def _insert_before_block_close(text: str, block: str, line: str) -> str:
@@ -973,6 +1496,7 @@ def main() -> None:
     patch_manifest()
     patch_main_activity()
     patch_download_service()
+    patch_prayer_receiver()
     patch_google_services(require=not args.skip_keystore)
     print("android configuration ready")
 
