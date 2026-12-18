@@ -461,74 +461,90 @@ class _PrayerRow extends StatelessWidget {
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(
-              prayer.arabic,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: isNext ? FontWeight.w800 : FontWeight.w500,
-                color: isNext ? accent : null,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  prayer.arabic,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: isNext ? FontWeight.w800 : FontWeight.w500,
+                    color: isNext ? accent : null,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                PopupMenuButton<PrayerNotifyMode>(
+                  key: ValueKey('prayer_mode_${prayer.name}'),
+                  tooltip: 'وضع ${prayer.arabic}',
+                  initialValue: mode,
+                  onSelected: onMode,
+                  itemBuilder: (context) => <PopupMenuEntry<PrayerNotifyMode>>[
+                    for (final m in PrayerNotifyMode.values)
+                      CheckedPopupMenuItem<PrayerNotifyMode>(
+                        value: m,
+                        checked: m == mode,
+                        child: Row(
+                          children: [
+                            Icon(_modeIcon(m), size: 18, color: accent),
+                            const SizedBox(width: 8),
+                            Text(m.arabic),
+                          ],
+                        ),
+                      ),
+                  ],
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: mode == PrayerNotifyMode.silent
+                          ? Colors.transparent
+                          : accent.withValues(alpha: 0.10),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: mode == PrayerNotifyMode.silent
+                            ? t.line
+                            : accent,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          _modeIcon(mode),
+                          size: 17,
+                          color: mode == PrayerNotifyMode.silent
+                              ? t.muted
+                              : accent,
+                        ),
+                        const SizedBox(width: 3),
+                        Text(
+                          mode.arabic,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: mode == PrayerNotifyMode.silent
+                                ? t.muted
+                                : accent,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
+          const SizedBox(width: 6),
           Text(
             formatTimeAr(time),
             style: TextStyle(
               fontSize: 16,
               fontWeight: isNext ? FontWeight.w800 : FontWeight.w600,
               fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-          ),
-          const SizedBox(width: 6),
-          PopupMenuButton<PrayerNotifyMode>(
-            key: ValueKey('prayer_mode_${prayer.name}'),
-            tooltip: 'وضع ${prayer.arabic}',
-            initialValue: mode,
-            onSelected: onMode,
-            itemBuilder: (context) => <PopupMenuEntry<PrayerNotifyMode>>[
-              for (final m in PrayerNotifyMode.values)
-                CheckedPopupMenuItem<PrayerNotifyMode>(
-                  value: m,
-                  checked: m == mode,
-                  child: Row(
-                    children: [
-                      Icon(_modeIcon(m), size: 18, color: accent),
-                      const SizedBox(width: 8),
-                      Text(m.arabic),
-                    ],
-                  ),
-                ),
-            ],
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-              decoration: BoxDecoration(
-                color: mode == PrayerNotifyMode.silent
-                    ? Colors.transparent
-                    : accent.withValues(alpha: 0.10),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: mode == PrayerNotifyMode.silent ? t.line : accent,
-                ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    _modeIcon(mode),
-                    size: 17,
-                    color: mode == PrayerNotifyMode.silent ? t.muted : accent,
-                  ),
-                  const SizedBox(width: 3),
-                  Text(
-                    mode.arabic,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: mode == PrayerNotifyMode.silent ? t.muted : accent,
-                    ),
-                  ),
-                ],
-              ),
             ),
           ),
         ],

@@ -443,7 +443,7 @@ class _PreviewCard extends StatelessWidget {
             children: [
               CustomPaint(
                 size: Size.square(size.width * 0.72),
-                painter: _RingPainter(
+                painter: _WidgetDialPainter(
                   color: ring,
                   progress: iqamaPhase
                       ? ((now.difference(times[active]).inMilliseconds /
@@ -620,8 +620,8 @@ class _PreviewCard extends StatelessWidget {
   }
 }
 
-class _RingPainter extends CustomPainter {
-  const _RingPainter({required this.color, required this.progress});
+class _WidgetDialPainter extends CustomPainter {
+  const _WidgetDialPainter({required this.color, required this.progress});
   final Color color;
   final double progress;
 
@@ -651,6 +651,6 @@ class _RingPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _RingPainter old) =>
+  bool shouldRepaint(covariant _WidgetDialPainter old) =>
       old.color != color || old.progress != progress;
 }

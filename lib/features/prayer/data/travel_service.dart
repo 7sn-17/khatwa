@@ -123,9 +123,9 @@ Future<bool> runPrayerTimezoneRefresh({
   AdhanScheduler? scheduler,
 }) async {
   try {
-    final prefs = await SharedPreferences.getInstance();
-    await CustomAdhanLibrary.loadForBackground(prefs);
-    final s = store ?? RepoPrayerStore(prefs);
+    final prefs = store == null ? await SharedPreferences.getInstance() : null;
+    if (prefs != null) await CustomAdhanLibrary.loadForBackground(prefs);
+    final s = store ?? RepoPrayerStore(prefs!);
     final settings = await s.loadSettings();
     if (settings == null) return true;
     final sch = scheduler ?? RepoAdhanScheduler();
