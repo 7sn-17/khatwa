@@ -5,6 +5,7 @@ import 'package:just_audio_background/just_audio_background.dart';
 import 'package:khatwa/core/bootstrap/app_bootstrap.dart';
 import 'package:khatwa/core/bootstrap/startup_crash_screen.dart';
 import 'package:khatwa/core/storage/shared_preferences_provider.dart';
+import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/features/updates/application/patch_bootstrap.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -29,7 +30,11 @@ void main() {
         try {
           await JustAudioBackground.init(
             androidNotificationChannelId: 'com.hasan.khatwa.recitation',
-            androidNotificationChannelName: 'التلاوة',
+            androidNotificationChannelName: 'التلاوة والأذان',
+            androidNotificationChannelDescription:
+                'التحكم في تلاوة القرآن ومعاينة الأذان',
+            notificationColor: KhatwaColors.emerald,
+            androidNotificationIcon: 'drawable/ic_notification',
             androidNotificationOngoing: true,
           );
         } on Object catch (error) {

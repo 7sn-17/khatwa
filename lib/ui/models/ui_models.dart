@@ -284,6 +284,7 @@ class TodayWirdView {
     required this.weekStates,
     required this.notFinished,
     required this.bidders,
+    this.weekDates = const <DateTime>[],
     this.countdown = '08:24:10',
     this.freezeCount = 0,
     this.freezePoints = 55,
@@ -304,8 +305,13 @@ class TodayWirdView {
   final bool finished;
   final List<bool> weekDays;
 
-  /// 7 states (الأحد..الجمعة + اليوم) for the week strip.
+  /// 7 states, oldest first, ending with today.
   final List<WeekDayState> weekStates;
+
+  /// The Damascus dates those states describe, in the same oldest-first order
+  /// (today last). The strip labels the days from this list, never from a
+  /// fixed Sunday..Friday sequence.
+  final List<DateTime> weekDates;
   final List<UiMember> notFinished;
   final List<UiBidder> bidders;
   final String countdown;

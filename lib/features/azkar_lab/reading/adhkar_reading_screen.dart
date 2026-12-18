@@ -1,0 +1,260 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+import 'package:khatwa/core/theme/design_tokens.dart';
+import 'package:khatwa/features/azkar_lab/reading/adhkar_assets.dart';
+import 'package:khatwa/features/azkar_lab/reading/adhkar_card.dart';
+import 'package:khatwa/features/azkar_lab/reading/adhkar_colors.dart';
+import 'package:khatwa/features/azkar_lab/reading/adhkar_header.dart';
+import 'package:khatwa/features/azkar_lab/reading/adhkar_item.dart';
+import 'package:khatwa/features/azkar_lab/reading/adhkar_share_image.dart';
+import 'package:khatwa/features/azkar_lab/reading/adhkar_styles.dart';
+import 'package:khatwa/features/azkar_lab/reading/font_size_controls.dart';
+import 'package:khatwa/features/azkar_lab/reading/overall_progress.dart';
+import 'package:khatwa/l10n/app_localizations.dart';
+import 'package:material_ui/material_ui.dart';
+
+typedef AdhkarShareHandler = Future<void> Function(AdhkarItem item);
+
+/// One category's reading page with a floating bottom bar.
+///
+/// The counter of every dhikr starts at **0**. Each tap adds one; when it
+/// reaches the required count the card is complete; one more tap resets it to
+/// 0 and the overall progress follows the real completed-item count.
+class AdhkarReadingScreen extends StatefulWidget {
+  const AdhkarReadingScreen({
+    super.key,
+    required this.title,
+    required this.items,
+    this.subtitle,
+    this.variant = AdhkarVariant.day,
+    this.headerImageAsset = 'assets/adhkar/adhkar_image_01.jpg',
+    this.onShareImage,
+  });
+
+  final String title;
+  final String? subtitle;
+  final List<AdhkarItem> items;
+  final AdhkarVariant variant;
+  final String headerImageAsset;
+
+  /// Production uses the card-image renderer; tests can inject a handler.
+  final AdhkarShareHandler? onShareImage;
+
+  @override
+  State<AdhkarReadingScreen> createState() => _AdhkarReadingScreenState();
+}
+
+class _AdhkarReadingScreenState extends State<AdhkarReadingScreen> {
+  late List<int> _counts;
+  double _fontSize = AdhkarStyles.defaultFontSize;
+  bool _precached = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _counts = List<int>.filled(widget.items.length, 0);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_precached) return;
+    _precached = true;
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final width = (MediaQuery.sizeOf(context).width * dpr).round();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(
+        precacheImage(
+          ResizeImage(AssetImage(widget.headerImageAsset), width: width),
+          context,
+        ),
+      );
+      for (final path in <String>[
+        AdhkarAssets.landscape(widget.variant),
+        AdhkarAssets.cornerOrnament(widget.variant),
+      ]) {
+        unawaited(
+          precacheImage(ResizeImage(AssetImage(path), width: width), context),
+        );
+      }
+    });
+  }
+
+  int get _completed {
+    var done = 0;
+    for (var i = 0; i < widget.items.length; i++) {
+      if (_counts[i] >= widget.items[i].repeat) done++;
+    }
+    return done;
+  }
+
+  void _repeat(int i) {
+    unawaited(HapticFeedback.selectionClick());
+    setState(() {
+      final required = widget.items[i].repeat;
+      _counts[i] = _counts[i] >= required ? 0 : _counts[i] + 1;
+    });
+  }
+
+  Future<void> _share(int i) async {
+    final item = widget.items[i];
+    final handler = widget.onShareImage;
+    if (handler != null) {
+      await handler(item);
+      return;
+    }
+    final p = AdhkarPalette.fromTokens(KhatwaTokens.of(context));
+    final appName = AppLocalizations.of(context).appTitle;
+    final ok = await AdhkarCardShare.share(
+      item: item,
+      palette: p,
+      variant: widget.variant,
+      appName: appName,
+    );
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text(
+              'تعذّر تجهيز صورة الذكر — حاول مرة أخرى',
+              textDirection: TextDirection.rtl,
+            ),
+            duration: Duration(seconds: 2),
+          ),
+        );
+    }
+  }
+
+  void _changeFont(double delta) => setState(
+    () => _fontSize = (_fontSize + delta).clamp(
+      AdhkarStyles.minFontSize,
+      AdhkarStyles.maxFontSize,
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AdhkarPalette.fromTokens(KhatwaTokens.of(context));
+    final overlay = AdhkarPalette.overlay;
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        backgroundColor: p.background,
+        body: Stack(
+          children: [
+            Positioned.fill(
+              child: CustomScrollView(
+                key: const ValueKey('adhkar_scroll'),
+                physics: const ClampingScrollPhysics(),
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: AdhkarHeader(
+                      title: widget.title,
+                      subtitle: widget.subtitle,
+                      imageAsset: widget.headerImageAsset,
+                      palette: overlay,
+                      onBack: () => Navigator.maybePop(context),
+                    ),
+                  ),
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AdhkarStyles.screenHPadding,
+                      12,
+                      AdhkarStyles.screenHPadding,
+                      118,
+                    ),
+                    sliver: SliverList(
+                      delegate: SliverChildBuilderDelegate(
+                        (context, i) => Padding(
+                          padding: EdgeInsets.only(
+                            bottom: i == widget.items.length - 1
+                                ? 0
+                                : AdhkarStyles.cardGap,
+                          ),
+                          child: AdhkarCard(
+                            item: widget.items[i],
+                            count: _counts[i],
+                            fontSize: _fontSize,
+                            palette: p,
+                            variant: widget.variant,
+                            onRepeat: () => _repeat(i),
+                            onShare: () => unawaited(_share(i)),
+                          ),
+                        ),
+                        childCount: widget.items.length,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Positioned(
+              left: 14,
+              right: 14,
+              bottom: bottomInset + 12,
+              child: _floatingBar(p),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _floatingBar(AdhkarPalette p) {
+    final progress = OverallProgress(
+      completed: _completed,
+      total: widget.items.length,
+      palette: p,
+    );
+    final font = FontSizeControls(
+      palette: p,
+      onIncrease: () => _changeFont(AdhkarStyles.fontStep),
+      onDecrease: () => _changeFont(-AdhkarStyles.fontStep),
+      canIncrease: _fontSize < AdhkarStyles.maxFontSize,
+      canDecrease: _fontSize > AdhkarStyles.minFontSize,
+    );
+    return Container(
+      key: const ValueKey('adhkar_floating_bar'),
+      decoration: BoxDecoration(
+        color: p.barSurface,
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(color: p.divider),
+        boxShadow: <BoxShadow>[
+          BoxShadow(
+            color: p.shadow,
+            blurRadius: 18,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      padding: const EdgeInsets.fromLTRB(14, 11, 14, 11),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth < 330) {
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [progress, const SizedBox(height: 10), font],
+            );
+          }
+          return Row(
+            textDirection: TextDirection.rtl,
+            children: [
+              Expanded(child: progress),
+              Container(
+                width: 1,
+                height: 38,
+                margin: const EdgeInsets.symmetric(horizontal: 12),
+                color: p.divider,
+              ),
+              font,
+            ],
+          );
+        },
+      ),
+    );
+  }
+}

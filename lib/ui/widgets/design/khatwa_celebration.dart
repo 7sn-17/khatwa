@@ -169,7 +169,7 @@ class _KhatwaCelebrationState extends State<KhatwaCelebration>
   static const List<Color> _confettiColors = <Color>[
     Color(0xFFC08A2E),
     Color(0xFFE7C26E),
-    Color(0xFF0E5A4F),
+    KhatwaColors.emerald,
     Color(0xFF4CC5A5),
     Colors.white,
   ];

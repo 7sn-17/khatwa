@@ -1,0 +1,238 @@
+import 'dart:io' show Platform;
+
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show GlobalCupertinoLocalizations;
+import 'package:flutter/services.dart' show FontLoader, rootBundle;
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:khatwa/core/theme/app_theme.dart';
+import 'package:khatwa/features/adhkar/data/adhkar_content.dart';
+import 'package:khatwa/features/azkar_lab/reading/adhkar_colors.dart';
+import 'package:khatwa/features/azkar_lab/reading/adhkar_reading_screen.dart';
+import 'package:khatwa/features/mushaf/application/qcf_providers.dart';
+import 'package:khatwa/features/mushaf/presentation/mushaf_tab_screen.dart';
+import 'package:khatwa/features/prayer/prayer.dart';
+import 'package:khatwa/l10n/app_localizations.dart';
+import 'package:khatwa/logic/providers/auth_provider.dart';
+import 'package:khatwa/ui/models/adhkar_category_view.dart';
+import 'package:khatwa/ui/screens/adhkar/adhkar_landing_screen.dart';
+import 'package:material_ui/material_ui.dart';
+
+const Key _shotKey = ValueKey<String>('polish_shot');
+
+Future<void> _loadFonts() async {
+  Future<void> load(String family, List<String> files) async {
+    final loader = FontLoader(family);
+    for (final file in files) {
+      loader.addFont(rootBundle.load(file));
+    }
+    await loader.load();
+  }
+
+  await load('IBM Plex Sans Arabic', const <String>[
+    'assets/fonts/ibm_plex_sans_arabic/IBMPlexSansArabic-Regular.ttf',
+    'assets/fonts/ibm_plex_sans_arabic/IBMPlexSansArabic-Medium.ttf',
+    'assets/fonts/ibm_plex_sans_arabic/IBMPlexSansArabic-SemiBold.ttf',
+    'assets/fonts/ibm_plex_sans_arabic/IBMPlexSansArabic-Bold.ttf',
+  ]);
+  await load('Amiri', const <String>[
+    'assets/fonts/amiri/Amiri-Regular.ttf',
+    'assets/fonts/amiri/Amiri-Bold.ttf',
+  ]);
+  await load('Lucide', const <String>['assets/fonts/lucide/lucide.ttf']);
+
+  // Package icon fonts are optional in the visual harness; try the shipped
+  // asset names and keep going if a package layout differs.
+  Future<void> attempt(String family, List<String> files) async {
+    try {
+      final loader = FontLoader(family);
+      var added = false;
+      for (final file in files) {
+        try {
+          loader.addFont(rootBundle.load(file));
+          added = true;
+        } on Object {
+          // Try the next candidate path.
+        }
+      }
+      if (added) await loader.load();
+    } on Object {
+      // Icons fall back to their test glyph; layout still renders.
+    }
+  }
+
+  await attempt('LucideIcons', const <String>[
+    'packages/lucide_icons_flutter/assets/fonts/lucide.ttf',
+    'packages/lucide_icons_flutter/fonts/lucide.ttf',
+  ]);
+  await attempt('IconMonks', const <String>[
+    'packages/icon_monks/assets/fonts/IconMonks.ttf',
+    'packages/icon_monks/fonts/IconMonks.ttf',
+    'packages/icon_monks/assets/fonts/icon_monks.ttf',
+  ]);
+}
+
+Widget _app(Widget home, {bool dark = false}) {
+  return MaterialApp(
+    key: UniqueKey(),
+    debugShowCheckedModeBanner: false,
+    theme: AppTheme.light,
+    darkTheme: AppTheme.dark,
+    themeMode: dark ? ThemeMode.dark : ThemeMode.light,
+    locale: const Locale('ar'),
+    supportedLocales: AppLocalizations.supportedLocales,
+    localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+      AppLocalizations.delegate,
+      GlobalMaterialLocalizations.delegate,
+      GlobalWidgetsLocalizations.delegate,
+      GlobalCupertinoLocalizations.delegate,
+    ],
+    builder: (context, child) => Directionality(
+      textDirection: TextDirection.rtl,
+      child: child ?? const SizedBox.shrink(),
+    ),
+    home: ScreenUtilInit(
+      designSize: const Size(392.73, 800.73),
+      builder: (_, _) => home,
+    ),
+  );
+}
+
+Future<void> _capture(WidgetTester tester, String name) async {
+  await expectLater(
+    find.byKey(_shotKey),
+    matchesGoldenFile('screenshots/$name.png'),
+  );
+}
+
+Future<void> _pumpShot(
+  WidgetTester tester,
+  Widget home, {
+  required bool dark,
+  Duration settle = const Duration(milliseconds: 250),
+}) async {
+  await tester.pumpWidget(
+    RepaintBoundary(
+      key: _shotKey,
+      child: _app(home, dark: dark),
+    ),
+  );
+  await tester.pump();
+  await tester.pump(settle);
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(_loadFonts);
+  testWidgets('polish screenshots (light + dark)', (tester) async {
+    // Capture only on the dedicated CI step with --update-goldens; the normal
+    // test run skips this visual harness.
+    if (Platform.environment['KHATWA_SHOTS'] != '1') return;
+    tester.view.physicalSize = const Size(780, 1688);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+
+    final content = (await tester.runAsync(AdhkarContent.load))!;
+    final items = content.forCategory(AdhkarCategoryId.morning);
+
+    for (final dark in <bool>[false, true]) {
+      final suffix = dark ? 'dark' : 'light';
+
+      // Prayer times
+      final c = PrayerController(timeZoneChanges: const Stream<void>.empty());
+      await c.init();
+      await _pumpShot(
+        tester,
+        PrayerTheme(child: PrayerScreen(controller: c)),
+        dark: dark,
+      );
+      await _capture(tester, 'prayer_times_$suffix');
+
+      // Prayer settings
+      await _pumpShot(
+        tester,
+        PrayerTheme(child: PrayerSettingsScreen(controller: c)),
+        dark: dark,
+      );
+      await _capture(tester, 'prayer_settings_$suffix');
+
+      // Adhan settings, with the inline permissions accordion open.
+      await tester.tap(find.text('الأذان والتنبيهات'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('permissions_toggle')),
+      );
+      await tester.tap(find.byKey(const ValueKey('permissions_toggle')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      await _capture(tester, 'adhan_settings_$suffix');
+
+      // Location with the full grouped city list.
+      await _pumpShot(
+        tester,
+        PrayerTheme(child: PrayerLocationScreen(controller: c)),
+        dark: dark,
+      );
+      await _capture(tester, 'location_$suffix');
+
+      // Qibla
+      await _pumpShot(
+        tester,
+        PrayerTheme(child: QiblaScreen(controller: c)),
+        dark: dark,
+      );
+      await _capture(tester, 'qibla_$suffix');
+      c.dispose();
+
+      // Adhkar landing
+      await _pumpShot(
+        tester,
+        AdhkarLandingScreen(content: content),
+        dark: dark,
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+      await _capture(tester, 'adhkar_landing_$suffix');
+
+      // Adhkar reading
+      await _pumpShot(
+        tester,
+        AdhkarReadingScreen(
+          title: 'أذكار الصباح',
+          subtitle: 'حصن المسلم',
+          items: items.take(2).toList(),
+          variant: dark ? AdhkarVariant.night : AdhkarVariant.day,
+        ),
+        dark: dark,
+      );
+      await _capture(tester, 'adhkar_reading_$suffix');
+
+      // Mushaf tab — isolated from auth and the QCF warm-up.
+      final container = ProviderContainer(
+        overrides: [
+          currentUserProvider.overrideWith((ref) => null),
+          qcfSearchWarmupProvider.overrideWith((ref) async {}),
+        ],
+      );
+      addTearDown(container.dispose);
+      await tester.pumpWidget(
+        RepaintBoundary(
+          key: _shotKey,
+          child: UncontrolledProviderScope(
+            container: container,
+            child: _app(
+              MushafScreen(scrollController: ScrollController()),
+              dark: dark,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await _capture(tester, 'mushaf_$suffix');
+    }
+  });
+}

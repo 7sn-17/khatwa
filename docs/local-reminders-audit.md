@@ -121,3 +121,13 @@ on-device checklist.
 Still open: the non-repeating 2–3-day planner, user-level (not
 known-groups) scheduling, the permission/exact-alarm status rows, the settings
 screen, and the tests.
+
+## Built in 1.2.1 — one 10 PM warning
+
+The day-end warning is now **one notification per device**, not one per group:
+`planDeviceEvening` (with `kDeviceEveningKey`) merges every unfinished, enabled
+group's evening slot at the earliest configured time, and `ReminderService`
+cancels the per-group evening ids. Morning and afternoon reminders stay per
+group. This fixes the owner's 2026-12-18 report of two 10 PM notifications
+from the same local reminder system. The legacy server `warning`/`afternoon`
+types are also inbox-only in `send-notifications`, as a second guard.

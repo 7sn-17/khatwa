@@ -103,6 +103,21 @@ jobs:
       - name: Test Edge Function rendering
         run: node --test supabase/functions/send-notifications/render_test.mjs
 
+      # Visual evidence for the polish pass (light/dark of prayer, adhan, location,
+      # qibla, adhkar and Mushaf). The test writes PNGs only when asked; this
+      # turns them into a readable artifact on the run.
+      - name: Capture visual screenshots
+        run: KHATWA_SHOTS=1 flutter test --update-goldens test/ui/polish_screenshots_test.dart
+      - name: Upload visual screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: polish-screenshots
+          path: test/ui/screenshots
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 7
+
   # Decides whether this run publishes a release. A `main` push whose
   # `versionCode` is already released is a hotfix: it ships as an OTA patch
   # (the `OTA patch` workflow), never as a rebuild — rebuilding would collide

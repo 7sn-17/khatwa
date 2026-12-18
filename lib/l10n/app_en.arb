@@ -733,6 +733,9 @@
   "membersCount": "{count} أعضاء",
   "membersManagement": "إدارة الأعضاء",
   "monthly": "شهري",
+  "udda": "عُدّة",
+  "uddaPrayerTimes": "مواقيت الصلاة",
+  "uddaAdhkar": "الأذكار",
   "mushaf": "المصحف",
   "mushafEmpty": "المصحف يُبنى في جلسة خاصة، وهذه الصفحة فارغة الآن",
   "myGroups": "مجموعاتي",
@@ -1045,6 +1048,7 @@
   "tuesday": "الثلاثاء",
   "wednesday": "الأربعاء",
   "thursday": "الخميس",
+  "saturday": "السبت",
   "friday": "الجمعة",
   "bidWord": "مزايدة",
   "bidNotFinishedYet": "لم تُنهَ بعد",
@@ -1326,8 +1330,14 @@
   "aboutSourceScriptDetail": "خطوط مجمع الملك فهد لطباعة المصحف الشريف (KFGQPC) — رواية حفص عن عاصم، إصدار 1421هـ.",
   "aboutSourceLayoutTitle": "تخطيط الصفحات",
   "aboutSourceLayoutDetail": "604 صفحات، 15 سطراً لكل صفحة، و8 لصفحتي الافتتاح.",
-  "aboutSourceRecitationTitle": "Recitation",
-  "aboutSourceRecitationDetail": "Audio recordings from Quran.com (Quran Foundation), streamed from the source and never rehosted.",
+  "aboutSourceRecitationTitle": "التلاوة",
+  "aboutSourceRecitationDetail": "تسجيلات صوتية من Quran.com (مؤسسة القرآن الكريم)، تُبثّ من مصدرها ولا تُستضاف عندنا.",
+  "aboutSourceUddaIconsTitle": "أيقونات عُدّة",
+  "aboutSourceUddaIconsDetail": "أيقونات ثلاثية الأبعاد من Vecteezy.com: المصحف لـ Shiva SJ، والمسجد لـ SABINA YEASMIN، والمسبحة لـ Adrian Adam.",
+  "aboutSourceAdhanTitle": "تسجيلات الأذان",
+  "aboutSourceAdhanDetail": "أصوات أذان تُنزَّل مرة واحدة على الجهاز: مكة والفجر وكلانتان (CC0)، ومصر وعبدالمجيد السريحي (ملكية عامة)، والدوحة وفاس (ملكية عامة)، وعاقب عزيز وأذان هادئ (CC0).",
+  "aboutSourceHeroTitle": "صور الواجهة",
+  "aboutSourceHeroDetail": "أربع صور من Pexels بترخيص Pexels المجاني: «Sultan Ahmed Mosque at Dawn» لـ Konevi (‏pexels.com/photo/38065252)، و«Photo Of Mosque During Daytime» لـ Pavlo Luchkovski (‏337904)، و«Blue Mosque at Sunset» لـ Soner Arkan (‏13337127)، و«The Moon Behind a Mosque» لـ Yasir Gürbüz (‏13592039).",
   "aboutDesc": "وردك القرآني اليومي، تقرأه مع رفقتك\nوتحافظ به على ثباتك يوماً بعد يوم.",
   "aboutFeatureDailyTitle": "ورد يومي",
   "aboutFeatureDailyDetail": "صفحاتك كل يوم بحسب ما اخترته مجموعتك.",
@@ -3410,5 +3420,41 @@
   "categoryHarassment": "إساءة",
   "categorySpam": "إزعاج متكرّر",
   "categoryCheating": "تلاعب",
-  "categoryOther": "أخرى"
+  "categoryOther": "أخرى",
+  "adhkar": "الأذكار",
+  "adhkarHeroTagline": "نور في القلب .. وطمأنينة في الحياة",
+  "adhkarHeroVerse": "﴿ أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ ﴾",
+  "adhkarHeroVerseSource": "(الرعد: 28)",
+  "adhkarCategoriesTitle": "مجموعات الأذكار",
+  "adhkarViewAll": "عرض الكل",
+  "adhkarMorning": "أذكار الصباح",
+  "adhkarMorningSub": "بداية مباركة",
+  "adhkarEvening": "أذكار المساء",
+  "adhkarEveningSub": "هدوء وطمأنينة",
+  "adhkarSleep": "أذكار النوم",
+  "adhkarSleepSub": "راحة وسكينة",
+  "adhkarAfterPrayer": "أذكار الصلاة",
+  "adhkarAfterPrayerSub": "قبول ورضا",
+  "adhkarMisc": "أذكار الاستيقاظ",
+  "adhkarMiscSub": "حين تستيقظ",
+  "adhkarDuas": "الأدعية",
+  "adhkarDuasSub": "دعاء لكل حال",
+  "adhkarReminder": "تذكّر دائمًا .. ذكر الله هو سر السعادة والطمأنينة",
+  "adhkarCount": "{count, plural, one{ذكر} two{ذكران} few{{count} أذكار} many{{count} ذكرًا} other{{count} ذكر}}",
+  "@adhkarCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "adhkarDuaCount": "{count, plural, one{دعاء} two{دعاءان} few{{count} أدعية} many{{count} دعاءً} other{{count} دعاء}}",
+  "@adhkarDuaCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "adhkarEmpty": "لا توجد أذكار متاحة الآن"
 }
