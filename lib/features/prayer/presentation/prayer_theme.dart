@@ -21,7 +21,6 @@ class PrayerColors {
 ThemeData prayerLightTheme() {
   final scheme = ColorScheme.fromSeed(
     seedColor: PrayerColors.emerald,
-    brightness: Brightness.light,
   ).copyWith(primary: PrayerColors.emerald, secondary: PrayerColors.goldMuted);
   return ThemeData(
     useMaterial3: true,

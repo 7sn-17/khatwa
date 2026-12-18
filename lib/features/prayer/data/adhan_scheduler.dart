@@ -139,7 +139,7 @@ class RepoAdhanScheduler implements AdhanScheduler {
         title: _title(occurrence),
         body: _body(occurrence),
         scheduledDate: at,
-        notificationDetails: _detailsFor(occurrence, settings),
+        notificationDetails: _detailsFor(occurrence, effective),
         payload: _payload(occurrence),
         androidScheduleMode: await exactAlarmPermitted()
             ? AndroidScheduleMode.exactAllowWhileIdle

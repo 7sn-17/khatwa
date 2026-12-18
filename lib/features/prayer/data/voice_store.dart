@@ -91,7 +91,7 @@ class AdhanVoiceStore {
         final length = lengthHeader == null
             ? voice.bytes
             : int.tryParse(lengthHeader);
-        final int? total = length == null ? voice.bytes : existing + length;
+        final total = length == null ? voice.bytes : existing + length;
         final sink = part.openWrite(
           mode: append ? FileMode.append : FileMode.write,
         );

@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:just_audio_background/just_audio_background.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:just_audio_background/just_audio_background.dart';
 import 'package:khatwa/features/prayer/data/adhan_voices.dart';
 import 'package:khatwa/features/prayer/data/prayer_device.dart';
 import 'package:khatwa/features/prayer/data/services.dart';
