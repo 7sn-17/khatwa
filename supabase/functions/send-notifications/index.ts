@@ -11,12 +11,25 @@
 // that FID, uploaded by the app on every `onRegistered` callback.
 //
 // Two kinds of delivery live here. A pushed row goes over FCM HTTP v1. A row
-// with no registered device is **rendered and marked sent without FCM** so it
-// still reaches the member's inbox: a push that cannot go out must never make
-// the whole notification vanish, which is exactly what a `skipped` row did
-// (the inbox only reads `sent`). The same path carries `push_enabled = false`
-// rows (the friend-finished tail), so a big group's news arrives without an
-// interruption.
+// that **cannot be pushed at all** is **rendered and marked sent without FCM**
+// so it still reaches the member's inbox: a push that cannot go out must never
+// make the whole notification vanish, which is exactly what a `skipped` row did
+// (the inbox only reads `sent`). "Cannot be pushed" covers a row with no
+// registered device, a member whose only FID FCM answers `NOT_FOUND` for (their
+// app was reinstalled and the dead row had not been dropped yet — until
+// 2026-12-18 those rows were written `failed` and the apology broadcast would
+// have vanished for them too), and a transient failure that outlived its
+// retries. The same path carries `push_enabled = false` rows (the
+// friend-finished tail), so a big group's news arrives without an interruption.
+//
+// Deployment: this function **must be deployed with `verify_jwt: false`**. The
+// database calls it through `poke_notifier()` → `pg_net`, with no Authorization
+// header, and `public.claim_notifier_slot` is what keeps one drain running at a
+// time. A redeploy with the default (`true`) is refused with
+// `401 UNAUTHORIZED_NO_AUTH_HEADER` before this code runs at all — that is how
+// every push was silenced from 2026-12-15 00:19 to 2026-12-18 (deployed v21).
+// `supabase/config.toml` pins the setting for the CLI; the MCP deploy must pass
+// `verify_jwt: false` explicitly.
 //
 // Secrets: FIREBASE_SERVICE_ACCOUNT — the Firebase service-account JSON for
 // project `khatwa-quran`. Without it the queue is left untouched and the
@@ -585,7 +598,7 @@ Deno.serve(async (req: Request) => {
       ok: true,
       sent: 0,
       inApp: 0,
-      failed: 0,
+      undelivered: 0,
       skipped: 0,
       reason: "empty",
     });
@@ -599,7 +612,9 @@ Deno.serve(async (req: Request) => {
   const dropped = new Set<string>();
   let sent = 0;
   let inApp = 0;
-  let failed = 0;
+  // Pushes that could not be delivered. The row still went to the inbox, so
+  // this is a diagnostic — never a lost notification.
+  let undelivered = 0;
   let skipped = 0;
 
   const patchRow = (row: PendingRow, fields: Record<string, unknown>) =>
@@ -652,7 +667,7 @@ Deno.serve(async (req: Request) => {
       ok: true,
       sent: 0,
       inApp,
-      failed: 0,
+      undelivered: 0,
       skipped,
       reason: "in_app_only",
     });
@@ -752,14 +767,25 @@ Deno.serve(async (req: Request) => {
     }
 
     // Everything failed. Retry a transient failure a couple of times, then give
-    // up so a stuck row cannot block the queue forever.
+    // up so a stuck row cannot block the queue forever — but **never drop the
+    // notification**: it is rendered into the inbox exactly like a row with no
+    // device, with the reason kept in `error`. A dead token is the member's
+    // device being reinstalled, not the member being unreachable, and `failed`
+    // rows are invisible to the inbox.
     const transient = outcomes.every((outcome) => outcome.kind === "transient");
     if (transient && row.attempts < MAX_ATTEMPTS) {
       await patch({ status: "pending", error: errors.join(",") });
       return;
     }
-    failed++;
-    await patch({ status: "failed", error: errors.join(",") });
+    undelivered++;
+    inApp++;
+    await patch({
+      status: "sent",
+      title: text.title,
+      body: text.body,
+      error: errors.join(","),
+      sent_at: new Date().toISOString(),
+    });
   });
 
   if (dropped.size > 0) {
@@ -770,7 +796,7 @@ Deno.serve(async (req: Request) => {
     ok: true,
     sent,
     inApp,
-    failed,
+    undelivered,
     skipped,
     dropped: dropped.size,
   });

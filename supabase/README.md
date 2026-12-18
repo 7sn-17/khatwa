@@ -32,16 +32,26 @@ Crashlytics only; never Firestore, never Firebase Auth.
 - `tests/` — SQL verification scripts (`phase_1_*`) runnable with the Supabase
   MCP `execute_sql` tool or `psql`.
   > **Edge Functions are deployed through the MCP tool** (`deploy_edge_function`),
-  > which versions them: `send-notifications` is at **v18** (it addresses FCM by
+  > which versions them: `send-notifications` is at **v23** (it addresses FCM by
   > **Firebase Installation ID** — `message.fid`, not the deprecated
-  > `message.token` — and delivers a row whose member has no registered device
-  > into the inbox instead of skipping it; it also renders the weekly summary,
+  > `message.token` — and delivers a row that cannot be pushed into the inbox
+  > instead of losing it: no registered device, a dead FID FCM answers
+  > `NOT_FOUND` for, or retries exhausted; it also renders the weekly summary,
   > the personal milestones and the app-admin warning, corrects the retry guard
   > to read `row.attempts`, and delivers a `push_enabled = false` row without
   > calling FCM). The version
   > and `verify_jwt` setting are shown by `list_edge_functions`; a deployed
   > change must be made **with** the deploy, never by editing the repo file
   > alone, or the repo and the live function disagree.
+  >
+  > **`send-notifications` must be deployed with `verify_jwt: false`**, and
+  > `supabase/config.toml` now pins that setting (the repo previously kept it
+  > nowhere, which is how drift went unnoticed). The database calls it from
+  > `poke_notifier()` with no `Authorization` header; with verification on, the
+  > gateway answers `401 UNAUTHORIZED_NO_AUTH_HEADER` and **nothing** is
+  > delivered. A v21 redeploy on 2026-12-15 00:19 turned it on by accident and
+  > every push stopped until 2026-12-18 (rows `pending`, inbox empty; see the
+  > incident note in the notifications section below).
 
 ## Referrals (2026-12-13)
 
@@ -1303,6 +1313,35 @@ device is not skipped: the row is rendered and marked `sent` (with
 `error = 'no_device'` kept for diagnosis) so it still reaches the inbox — the
 inbox reads only `sent` rows, and a `skipped` notification used to disappear
 from the app entirely.
+
+### The three-day silence (2026-12-15 → 2026-12-18)
+
+`send-notifications` was redeployed as **v21 on 2026-12-15 00:19 UTC with
+`verify_jwt: true`**. `poke_notifier()` calls it from `pg_net` with **no
+Authorization header**, so the gateway refused every invocation
+(`401 UNAUTHORIZED_NO_AUTH_HEADER`) *before the function ran*: no push left the
+server, 173 rows sat `pending`, and because the inbox reads `sent` rows the
+in-app inbox went empty too. FCM, the devices and the preferences were all fine —
+76 registered devices, every one of them valid where FCM was concerned.
+
+Everything was repaired on **2026-12-18**, in this order: the current code was
+redeployed with **`verify_jwt: false`** (v22/v23), the setting was pinned in
+`supabase/config.toml` (it had lived only in the deployed state — audit F6), the
+queue was drained (125 pushes and 18 inbox rows went out at once, which is the
+burst members were apologised to for), and the repaired drain now writes a push
+that cannot be delivered into the **inbox** instead of `failed` — a member whose
+reinstalled app still had a dead FID in the table (`NOT_FOUND`) reads the
+notification instead of losing it. Same-day `failed` rows were recovered into the
+inbox; older ones became `skipped / stale_day`, exactly what the drain would
+have done. **Zero `failed` rows** is the standing state.
+
+An apology broadcast went to every member the same day through
+`admin_broadcast('push', …)` — the app's own reviewed path, recorded in
+`app_admin_actions` — and was verified row by row: **82/82 delivered** (52
+pushed, 30 into the inbox), 0 failures and 0 left pending.
+
+The diagnosis, next time: `select * from net._http_response order by id desc
+limit 5;` — a `401` there is this gateway setting, never FCM.
 
 ### Verification
 
