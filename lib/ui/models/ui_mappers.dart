@@ -529,6 +529,12 @@ typedef _NotifTile = ({Color bg, Color fg, Color bgDark, Color fgDark});
 
 /// The design's per-kind tiles: the prototype's light tints, each with a dark
 /// tint that stays readable on a dark card.
+///
+/// There is deliberately **one** warm family — [KhatwaColors.goldSoft] and its
+/// dark twin. The prototype also carried a separate brown-amber tile; a frozen
+/// streak and an upcoming khatmah are the gold register anyway, so they share
+/// the gold one and no stray brown is left in the light theme (owner,
+/// 2026-12-17).
 const _NotifTile _emeraldTile = (
   bg: Color(0xFFDCF2E7),
   fg: Color(0xFF0D6B4A),
@@ -540,12 +546,6 @@ const _NotifTile _goldTile = (
   fg: KhatwaColors.goldText,
   bgDark: KhatwaColors.goldSoftDark,
   fgDark: KhatwaColors.goldTextDark,
-);
-const _NotifTile _warmTile = (
-  bg: Color(0xFFFDEEE2),
-  fg: Color(0xFFB45309),
-  bgDark: Color(0xFF3A2415),
-  fgDark: Color(0xFFE8A25A),
 );
 const _NotifTile _blueTile = (
   bg: Color(0xFFE0F2FE),
@@ -591,7 +591,7 @@ _NotifStyle _notifStyle(String type, AppLocalizations l10n) => switch (type) {
   ),
   'group_streak_frozen' => (
     icon: LucideIcons.flame,
-    tile: _warmTile,
+    tile: _goldTile,
     kind: l10n.notifKindSlsla,
   ),
   'freeze_available' => (
@@ -631,7 +631,7 @@ _NotifStyle _notifStyle(String type, AppLocalizations l10n) => switch (type) {
   ),
   'khatmah_soon' || 'khatmah_complete' => (
     icon: LucideIcons.bookOpen,
-    tile: _warmTile,
+    tile: _goldTile,
     kind: l10n.notifKindKhatma,
   ),
   'usage_alert' => (

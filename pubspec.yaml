@@ -55,6 +55,12 @@ dependencies:
   google_sign_in: ^7.2.0
   http: ^1.6.0
   hugeicons: ^4.4.0
+  # The Adhkar screen's icon family (owner-mandated). Regular weight only, via
+  # the `IconMonks.<name>` shorthand, so `--tree-shake-icons` can drop every
+  # unused glyph. The whole package is imported by ONE file,
+  # `lib/ui/widgets/design/adhkar_icons.dart`. Reason: owner-mandated icon set
+  # for the Adhkar screen (see docs/adhkar-screen.md → Icons).
+  icon_monks: ^0.4.3
   image_picker: ^1.1.2
   intl: ^0.20.3
   json_annotation: ^4.12.0
@@ -110,6 +116,10 @@ flutter:
     # The empty-state art: monoline SVG, tinted to the theme's own emerald by
     # KhatwaEmptyState, so one file reads in light and dark alike.
     - assets/illustrations/
+# The Adhkar screen's artwork — eight owner-created JPEGs, addressed only
+    # through `lib/ui/screens/adhkar/adhkar_image_slots.dart`. One directory,
+    # never the whole `assets/` tree.
+    - assets/adhkar/
     # The QCF layout pack: one JSON per printed page plus the font manifest.
     # Small enough to bundle, so the page text never waits on a download.
     - assets/qcf/
@@ -134,6 +144,12 @@ flutter:
     - assets/prayer/hero_day.jpg
     - assets/prayer/hero_sunset.jpg
     - assets/prayer/hero_night.jpg
+    # The Adhkar reading screen's approved artwork, exactly as delivered: the
+    # card slices and corner ornaments (day and night), never re-encoded.
+    - assets/adhkar_lab/cards/
+    # The verified-source Adhkar content the reading screen shows, bundled so
+    # the section works offline.
+    - assets/adhkar_content/
   # The one UI family of the approved design. Bundled (not fetched at runtime)
   # because the app is offline-first and must never wait on a font download.
   fonts:

@@ -215,6 +215,8 @@ Two channels, and the difference matters:
 | The four tabs, the swipeable pager, the bottom bar | `docs/shell-tabs.md` |
 | The «عُدّة» gateway tab (cards, routes, icon, licences) | `docs/udda-gateway.md` |
 | The prayer section (routing, native services, hero licences, adhan mirrors/downloads) | `docs/prayer-screen.md` |
+| The Adhkar screen: structure, tokens, Icon Monks, image slots | `docs/adhkar-screen.md` |
+| Why the Adhkar screen moves the way it does (audited first) | `docs/adhkar-motion-audit.md` |
 | The wird card's states and the Settings screen | `docs/wird-card-and-settings.md` |
 | Khatmah archive and the certificate | `docs/phase-6-khatmah-archive.md` |
 | Daily backlog and the pointer | `docs/phase-6b-daily-backlog.md` |

@@ -413,7 +413,7 @@ class _WirdSlide extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final card = dark ? const Color(0xFF1B332B) : Colors.white;
+    final card = dark ? KhatwaColors.darkCard : KhatwaColors.lightCard;
     final ink = dark ? KhatwaColors.darkInk : KhatwaColors.lightInk;
     final muted = dark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
     final soft = dark ? KhatwaColors.darkLine : KhatwaColors.lightSoft;
