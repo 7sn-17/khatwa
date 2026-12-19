@@ -278,7 +278,6 @@ void main() {
         'minimal': const PrayerWidgetConfig(family: PrayerWidgetFamily.minimal),
         'grid_image': const PrayerWidgetConfig(
           family: PrayerWidgetFamily.gridImage,
-          opacity: 0.55,
         ),
         'grid': const PrayerWidgetConfig(family: PrayerWidgetFamily.grid),
         'list': const PrayerWidgetConfig(family: PrayerWidgetFamily.list),

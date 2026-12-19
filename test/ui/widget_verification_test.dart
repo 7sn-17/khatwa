@@ -84,9 +84,7 @@ Widget _board({
                 PrayerWidgetPreview(
                   config: black
                       ? PrayerWidgetConfig.defaultsFor(family)
-                            .applyingBackgroundMode(
-                              PrayerWidgetBackgroundMode.light,
-                            )
+                            .withBaseColor(0xFF000000)
                       : PrayerWidgetConfig.defaultsFor(family),
                   data: _data(iqama: iqama),
                 ),

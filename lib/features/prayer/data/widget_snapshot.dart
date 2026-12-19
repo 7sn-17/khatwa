@@ -71,97 +71,9 @@ extension PrayerWidgetFamilyKey on PrayerWidgetFamily {
           'والهجري تحته.',
   };
 
-  /// Home-screen footprint label shown under the design in the gallery.
-  String get sizeLabel => switch (this) {
-    PrayerWidgetFamily.circular => '2×2 · 3×3',
-    PrayerWidgetFamily.glassBar => '4×1',
-    PrayerWidgetFamily.gridImage => '4×2 · 4×3',
-    PrayerWidgetFamily.grid => '4×2',
-    PrayerWidgetFamily.arc => '4×2 · 4×3',
-    PrayerWidgetFamily.list => '2×3 · 4×3',
-    PrayerWidgetFamily.minimal => '2×1 · 2×2',
-    PrayerWidgetFamily.date => '4×2',
-  };
-
-  /// Sizes this design can be placed at; a single entry means the gallery
-  /// shows no size choice for it.
-  List<PrayerWidgetSize> get supportedSizes => switch (this) {
-    PrayerWidgetFamily.circular => const [
-      PrayerWidgetSize.small,
-      PrayerWidgetSize.large,
-    ],
-    PrayerWidgetFamily.glassBar => const [PrayerWidgetSize.medium],
-    PrayerWidgetFamily.gridImage => const [
-      PrayerWidgetSize.medium,
-      PrayerWidgetSize.large,
-    ],
-    PrayerWidgetFamily.grid => const [PrayerWidgetSize.medium],
-    PrayerWidgetFamily.arc => const [
-      PrayerWidgetSize.medium,
-      PrayerWidgetSize.large,
-    ],
-    PrayerWidgetFamily.list => const [
-      PrayerWidgetSize.small,
-      PrayerWidgetSize.large,
-    ],
-    PrayerWidgetFamily.minimal => const [
-      PrayerWidgetSize.small,
-      PrayerWidgetSize.medium,
-    ],
-    PrayerWidgetFamily.date => const [PrayerWidgetSize.medium],
-  };
-
-  PrayerWidgetSize get defaultSize => switch (this) {
-    PrayerWidgetFamily.circular => PrayerWidgetSize.large,
-    PrayerWidgetFamily.list => PrayerWidgetSize.large,
-    _ => PrayerWidgetSize.medium,
-  };
-
-  /// Background a fresh instance of this design starts with: the transparent
-  /// designs stay transparent, the bar is glass, the cards are dark.
-  PrayerWidgetBackgroundMode get defaultBackgroundMode => switch (this) {
-    PrayerWidgetFamily.circular ||
-    PrayerWidgetFamily.minimal => PrayerWidgetBackgroundMode.transparent,
-    PrayerWidgetFamily.glassBar => PrayerWidgetBackgroundMode.glass,
-    PrayerWidgetFamily.gridImage ||
-    PrayerWidgetFamily.grid ||
-    PrayerWidgetFamily.arc ||
-    PrayerWidgetFamily.list ||
-    PrayerWidgetFamily.date => PrayerWidgetBackgroundMode.dark,
-  };
-}
-
-enum PrayerWidgetSize { small, medium, large }
-
-extension PrayerWidgetSizeKey on PrayerWidgetSize {
-  String get key => name;
-  String get arabic => switch (this) {
-    PrayerWidgetSize.small => 'صغير',
-    PrayerWidgetSize.medium => 'متوسط',
-    PrayerWidgetSize.large => 'كبير',
-  };
-}
-
-/// How a widget paints behind its elements. Serialised by [key]; a config
-/// saved before this existed has no key and falls back to the family's
-/// default mode.
-enum PrayerWidgetBackgroundMode { transparent, glass, dark, light }
-
-extension PrayerWidgetBackgroundModeKey on PrayerWidgetBackgroundMode {
-  String get key => name;
-  String get arabic => switch (this) {
-    PrayerWidgetBackgroundMode.transparent => 'شفافة',
-    PrayerWidgetBackgroundMode.glass => 'زجاجية',
-    PrayerWidgetBackgroundMode.dark => 'داكنة',
-    PrayerWidgetBackgroundMode.light => 'فاتحة',
-  };
-
-  static PrayerWidgetBackgroundMode? fromKey(Object? key) {
-    for (final mode in PrayerWidgetBackgroundMode.values) {
-      if (mode.key == key) return mode;
-    }
-    return null;
-  }
+  /// Home-screen hint shown under the design in the gallery. The member
+  /// resizes a placed widget directly on the home screen.
+  String get sizeLabel => 'قابلة للتحجيم على الشاشة';
 }
 
 /// One curated colour in the gallery's palette. White and black are first so
@@ -202,49 +114,36 @@ String prayerWidgetSwatchName(int argb) {
 
 /// Member-tunable appearance for the widgets. Every element has its own
 /// colour — ring/highlight, countdown, prayer name, prayer time and title —
-/// plus a background mode, and the config is saved per placed widget
-/// instance. A fresh config is white on the family's default background.
+/// and the config is saved per placed widget instance. Each design owns its
+/// own fixed surface (transparent, glass or dark card), so the home-screen
+/// widget matches its gallery preview exactly; there is no background picker
+/// and no size picker.
 class PrayerWidgetConfig {
   const PrayerWidgetConfig({
     this.family = PrayerWidgetFamily.circular,
-    this.size = PrayerWidgetSize.medium,
     this.ringColor = 0xFFFFFFFF,
     this.countdownColor = 0xFFFFFFFF,
     this.nameColor = 0xFFFFFFFF,
     this.timeColor = 0xFFFFFFFF,
     this.titleColor = 0xFFFFFFFF,
-    this.backgroundColor = 0xFF13211D,
-    this.opacity = 0.9,
-    this.backgroundMode,
     this.showIqama = true,
   });
 
   /// The harmonious starting point for a fresh instance of [family]: white
-  /// elements, the family's default size and background mode.
+  /// elements on the family's fixed surface.
   factory PrayerWidgetConfig.defaultsFor(PrayerWidgetFamily family) =>
-      PrayerWidgetConfig(
-        family: family,
-        size: family.defaultSize,
-        // The image card is a photo first: its dark overlay starts light
-        // enough that the time-of-day image stays visible.
-        opacity: family == PrayerWidgetFamily.gridImage ? 0.35 : 0.9,
-      );
+      PrayerWidgetConfig(family: family);
 
   factory PrayerWidgetConfig.fromJson(Map<String, dynamic> map) {
     var family = PrayerWidgetFamily.circular;
     for (final f in PrayerWidgetFamily.values) {
       if (f.key == map['family']) family = f;
     }
-    var size = PrayerWidgetSize.medium;
-    for (final s in PrayerWidgetSize.values) {
-      if (s.key == map['size']) size = s;
-    }
     int read(String key, int fallback) =>
         (map[key] as num?)?.toInt() ?? fallback;
     final ring = read('ringColor', 0xFFFFFFFF);
     return PrayerWidgetConfig(
       family: family,
-      size: size,
       ringColor: ring,
       // Older configs only carried ringColor; falling back to it keeps their
       // look intact while new configs always serialise every element.
@@ -252,37 +151,21 @@ class PrayerWidgetConfig {
       nameColor: read('nameColor', ring),
       timeColor: read('timeColor', ring),
       titleColor: read('titleColor', 0xFFFFFFFF),
-      backgroundColor: read('backgroundColor', 0xFF13211D),
-      opacity: ((map['opacity'] as num?)?.toDouble() ?? 0.9).clamp(0.0, 1.0),
-      // Absent in configs saved before background modes existed; null means
-      // "the family's default", resolved by [effectiveBackgroundMode].
-      backgroundMode: PrayerWidgetBackgroundModeKey.fromKey(
-        map['backgroundMode'],
-      ),
       showIqama: map['showIqama'] is! bool || map['showIqama'] as bool,
     );
   }
 
   final PrayerWidgetFamily family;
-  final PrayerWidgetSize size;
   final int ringColor;
   final int countdownColor;
   final int nameColor;
   final int timeColor;
   final int titleColor;
-  final int backgroundColor;
-  final double opacity;
-
-  /// Null until the member picks a background; see [effectiveBackgroundMode].
-  final PrayerWidgetBackgroundMode? backgroundMode;
 
   /// Whether the widget switches to the iqama countdown after the adhan.
   /// The iqama duration itself is app-determined (prayer settings), never
   /// chosen per widget.
   final bool showIqama;
-
-  PrayerWidgetBackgroundMode get effectiveBackgroundMode =>
-      backgroundMode ?? family.defaultBackgroundMode;
 
   /// Every element colour, for checks like "are they all still white?".
   List<int> get elementColors => [
@@ -302,72 +185,31 @@ class PrayerWidgetConfig {
     titleColor: argb,
   );
 
-  /// Switches the background, keeping the elements readable: choosing the
-  /// light background turns white elements black, and leaving it turns black
-  /// elements back to white. Colours the member chose deliberately (anything
-  /// but plain white/black) are never touched.
-  PrayerWidgetConfig applyingBackgroundMode(PrayerWidgetBackgroundMode mode) {
-    const white = 0xFFFFFFFF;
-    const black = 0xFF000000;
-    int flip(int color) {
-      if (mode == PrayerWidgetBackgroundMode.light && color == white) {
-        return black;
-      }
-      if (mode != PrayerWidgetBackgroundMode.light &&
-          effectiveBackgroundMode == PrayerWidgetBackgroundMode.light &&
-          color == black) {
-        return white;
-      }
-      return color;
-    }
-
-    return copyWith(
-      backgroundMode: mode,
-      ringColor: flip(ringColor),
-      countdownColor: flip(countdownColor),
-      nameColor: flip(nameColor),
-      timeColor: flip(timeColor),
-      titleColor: flip(titleColor),
-    );
-  }
-
   PrayerWidgetConfig copyWith({
     PrayerWidgetFamily? family,
-    PrayerWidgetSize? size,
     int? ringColor,
     int? countdownColor,
     int? nameColor,
     int? timeColor,
     int? titleColor,
-    int? backgroundColor,
-    double? opacity,
-    PrayerWidgetBackgroundMode? backgroundMode,
     bool? showIqama,
   }) => PrayerWidgetConfig(
     family: family ?? this.family,
-    size: size ?? this.size,
     ringColor: ringColor ?? this.ringColor,
     countdownColor: countdownColor ?? this.countdownColor,
     nameColor: nameColor ?? this.nameColor,
     timeColor: timeColor ?? this.timeColor,
     titleColor: titleColor ?? this.titleColor,
-    backgroundColor: backgroundColor ?? this.backgroundColor,
-    opacity: opacity ?? this.opacity,
-    backgroundMode: backgroundMode ?? this.backgroundMode,
     showIqama: showIqama ?? this.showIqama,
   );
 
   Map<String, Object?> toJson() => <String, Object?>{
     'family': family.key,
-    'size': size.key,
     'ringColor': ringColor,
     'countdownColor': countdownColor,
     'nameColor': nameColor,
     'timeColor': timeColor,
     'titleColor': titleColor,
-    'backgroundColor': backgroundColor,
-    'opacity': opacity,
-    'backgroundMode': effectiveBackgroundMode.key,
     'showIqama': showIqama,
   };
 }

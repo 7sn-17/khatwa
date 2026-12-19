@@ -50,27 +50,23 @@ PrayerWidgetPreviewData _data({bool iqama = false}) {
 }
 
 void main() {
-  testWidgets('every widget family and size renders without overflow', (
-    tester,
-  ) async {
+  testWidgets('every widget family renders without overflow', (tester) async {
     tester.view.physicalSize = const Size(900, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final c = PrayerController();
     await c.init();
     for (final family in PrayerWidgetFamily.values) {
-      for (final size in PrayerWidgetSize.values) {
-        final config = PrayerWidgetConfig(family: family, size: size);
-        await tester.pumpWidget(
-          _host(PrayerWidgetPreview(controller: c, config: config)),
-        );
-        await tester.pump();
-        expect(
-          tester.takeException(),
-          isNull,
-          reason: '${family.key}/${size.key} overflowed',
-        );
-      }
+      final config = PrayerWidgetConfig(family: family);
+      await tester.pumpWidget(
+        _host(PrayerWidgetPreview(controller: c, config: config)),
+      );
+      await tester.pump();
+      expect(
+        tester.takeException(),
+        isNull,
+        reason: '${family.key} overflowed',
+      );
     }
     c.dispose();
   });
@@ -152,35 +148,30 @@ void main() {
     expect(find.textContaining('هـ'), findsOneWidget);
   });
 
-  testWidgets('every background mode renders at small and large boxes', (
-    tester,
-  ) async {
+  testWidgets('every design renders at small and large boxes', (tester) async {
     tester.view.physicalSize = const Size(900, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     for (final family in PrayerWidgetFamily.values) {
-      for (final mode in PrayerWidgetBackgroundMode.values) {
-        for (final box in const [Size(150, 90), Size(420, 260)]) {
-          await tester.pumpWidget(
-            _host(
-              SizedBox.fromSize(
-                size: box,
-                child: PrayerWidgetPreview(
-                  config: PrayerWidgetConfig.defaultsFor(family)
-                      .applyingBackgroundMode(mode),
-                  data: _data(),
-                ),
+      for (final box in const [Size(150, 90), Size(420, 260)]) {
+        await tester.pumpWidget(
+          _host(
+            SizedBox.fromSize(
+              size: box,
+              child: PrayerWidgetPreview(
+                config: PrayerWidgetConfig.defaultsFor(family),
+                data: _data(),
               ),
-              textScale: 1.6,
             ),
-          );
-          await tester.pump();
-          expect(
-            tester.takeException(),
-            isNull,
-            reason: '${family.key}/${mode.key}/$box overflowed',
-          );
-        }
+            textScale: 1.6,
+          ),
+        );
+        await tester.pump();
+        expect(
+          tester.takeException(),
+          isNull,
+          reason: '${family.key}/$box overflowed',
+        );
       }
     }
   });

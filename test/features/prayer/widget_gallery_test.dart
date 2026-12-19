@@ -105,10 +105,8 @@ void main() {
         <String, Object?>{
           'id': 42,
           'family': 'minimal',
-          'size': 'medium',
           'config': jsonEncode(<String, Object?>{
             'family': 'minimal',
-            'size': 'medium',
             'ringColor': 0xFFFFFFFF,
             'nameColor': 0xFFFFFFFF,
           }),
@@ -160,15 +158,11 @@ void main() {
       ),
     );
     expect(savedConfig.nameColor, 0xFF000000);
-    expect(
-      savedConfig.effectiveBackgroundMode,
-      PrayerWidgetBackgroundMode.transparent,
-    );
     expect(savedConfig.showIqama, isTrue);
     c.dispose();
   });
 
-  testWidgets('new design: base colour, light background flip, iqama, pin', (
+  testWidgets('new design: base colour, iqama, no size/background pickers', (
     tester,
   ) async {
     final c = PrayerController();
@@ -180,30 +174,11 @@ void main() {
     await tester.tap(gridCard);
     await tester.pumpAndSettle();
     expect(find.text('شبكة اليوم'), findsWidgets);
-    // Grid has one size only: no size choice.
+    // The size and background pickers are gone; the design owns both.
     expect(find.byKey(const ValueKey('widget_size_small')), findsNothing);
     expect(find.byKey(const ValueKey('widget_size_large')), findsNothing);
-
-    // Choosing the light background flips white elements to black.
-    await scrollTo(tester, find.byKey(const ValueKey('background_mode_light')));
-    await tester.tap(find.byKey(const ValueKey('background_mode_light')));
-    await tester.pumpAndSettle();
-    for (
-      var i = 0;
-      i < 12 && find.byType(PrayerWidgetPreview).evaluate().isEmpty;
-      i++
-    ) {
-      await tester.drag(find.byType(ListView), const Offset(0, 350));
-      await tester.pumpAndSettle();
-    }
-    expect(
-      livePreview(tester).config.elementColors.every((c) => c == 0xFF000000),
-      isTrue,
-    );
-    expect(
-      livePreview(tester).config.effectiveBackgroundMode,
-      PrayerWidgetBackgroundMode.light,
-    );
+    expect(find.byKey(const ValueKey('background_mode_glass')), findsNothing);
+    expect(find.byKey(const ValueKey('background_mode_light')), findsNothing);
 
     // Base colour emerald (index 2) sets every element at once.
     await scrollTo(tester, find.byKey(const ValueKey('base_color_2')));
@@ -232,17 +207,13 @@ void main() {
     await tester.pumpAndSettle();
     final pin = calls.where((call) => call.method == 'requestPinWidget');
     expect(pin.length, 1);
-    expect((pin.first.arguments as Map)['family'], 'grid');
+    final pinArgs = pin.first.arguments as Map;
+    expect(pinArgs['family'], 'grid');
+    expect(pinArgs.containsKey('size'), isFalse);
     final pinnedConfig = PrayerWidgetConfig.fromJson(
-      Map<String, dynamic>.from(
-        jsonDecode((pin.first.arguments as Map)['config'] as String) as Map,
-      ),
+      Map<String, dynamic>.from(jsonDecode(pinArgs['config'] as String) as Map),
     );
     expect(pinnedConfig.showIqama, isFalse);
-    expect(
-      pinnedConfig.effectiveBackgroundMode,
-      PrayerWidgetBackgroundMode.light,
-    );
     expect(pinnedConfig.ringColor, 0xFF0E5A4F);
     c.dispose();
   });
@@ -259,9 +230,8 @@ void main() {
     await tester.tap(card);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    // Circle supports two sizes.
-    await scrollTo(tester, find.byKey(const ValueKey('widget_size_small')));
-    expect(find.byKey(const ValueKey('widget_size_large')), findsOneWidget);
+    await scrollTo(tester, find.byKey(const ValueKey('pin_widget_button')));
+    expect(find.byKey(const ValueKey('widget_size_small')), findsNothing);
     expect(tester.takeException(), isNull);
     c.dispose();
   });

@@ -118,9 +118,8 @@ object PrayerNativeExtras {
             }
             "requestPinWidget" -> {
                 val family = call.argument<String>("family") ?: ""
-                val size = call.argument<String>("size") ?: ""
                 val config = call.argument<String>("config") ?: ""
-                result.success(KhatwaWidgetUpdater.requestPin(activity, family, size, config))
+                result.success(KhatwaWidgetUpdater.requestPin(activity, family, config))
                 return true
             }
             "widgetInstances" -> {

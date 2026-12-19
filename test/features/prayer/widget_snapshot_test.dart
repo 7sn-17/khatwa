@@ -10,26 +10,20 @@ void main() {
     () {
       const config = PrayerWidgetConfig(
         family: PrayerWidgetFamily.minimal,
-        size: PrayerWidgetSize.large,
         ringColor: 0xFFC08A2E,
         nameColor: 0xFF000000,
         timeColor: 0xFF2B7A78,
         titleColor: 0xFFD8C3A5,
-        backgroundColor: 0xFF142520,
-        opacity: 0.7,
       );
       final round = PrayerWidgetConfig.fromJson(
         Map<String, dynamic>.from(config.toJson()),
       );
       expect(round.family, PrayerWidgetFamily.minimal);
-      expect(round.size, PrayerWidgetSize.large);
       expect(round.ringColor, 0xFFC08A2E);
       expect(round.countdownColor, 0xFFFFFFFF);
       expect(round.nameColor, 0xFF000000);
       expect(round.timeColor, 0xFF2B7A78);
       expect(round.titleColor, 0xFFD8C3A5);
-      expect(round.backgroundColor, 0xFF142520);
-      expect(round.opacity, 0.7);
       expect(PrayerWidgetFamily.minimal.arabic, 'المصغّر الشفاف');
       expect(kPrayerWidgetPalette.first.argb, 0xFFFFFFFF);
       expect(kPrayerWidgetPalette[1].argb, 0xFF000000);
@@ -44,16 +38,17 @@ void main() {
     () {
       final legacy = PrayerWidgetConfig.fromJson(<String, dynamic>{
         'family': 'circular',
-        'size': 'small',
         'ringColor': 0xFF2F6B5E,
+        // Removed background/size fields in older configs are ignored.
+        'backgroundMode': 'light',
         'backgroundColor': 0xFFFFFFFF,
         'opacity': 1.0,
+        'size': 'small',
       });
       expect(legacy.ringColor, 0xFF2F6B5E);
       expect(legacy.nameColor, 0xFF2F6B5E);
       expect(legacy.timeColor, 0xFF2F6B5E);
       expect(legacy.countdownColor, 0xFF2F6B5E);
-      expect(legacy.opacity, 1.0);
       final fresh = PrayerWidgetConfig.fromJson(const <String, dynamic>{});
       expect(fresh.family, PrayerWidgetFamily.circular);
       expect(fresh.ringColor, 0xFFFFFFFF);
@@ -76,15 +71,9 @@ void main() {
                 <String, Object?>{
                   'id': 42,
                   'family': 'minimal',
-                  'size': 'medium',
                   'config': '{"ringColor":123}',
                 },
-                <String, Object?>{
-                  'id': 77,
-                  'family': 'circular',
-                  'size': 'small',
-                  'config': '',
-                },
+                <String, Object?>{'id': 77, 'family': 'circular', 'config': ''},
               ];
             }
             return true;
@@ -98,7 +87,7 @@ void main() {
       expect(instances.map((e) => e['id']), <int>[42, 77]);
       expect(instances.first['family'], 'minimal');
 
-      const json = '{"family":"circular","size":"small","ringColor":99}';
+      const json = '{"family":"circular","ringColor":99}';
       expect(await PrayerDevice.setWidgetConfig(42, json), isTrue);
       expect(
         calls.any(
@@ -111,11 +100,7 @@ void main() {
       );
 
       expect(
-        await PrayerDevice.requestPinWidget(
-          'minimal',
-          'large',
-          configJson: json,
-        ),
+        await PrayerDevice.requestPinWidget('minimal', configJson: json),
         isTrue,
       );
       expect(
@@ -123,7 +108,6 @@ void main() {
           (c) =>
               c.method == 'requestPinWidget' &&
               (c.arguments as Map)['family'] == 'minimal' &&
-              (c.arguments as Map)['size'] == 'large' &&
               (c.arguments as Map)['config'] == json,
         ),
         isTrue,
@@ -142,9 +126,7 @@ void main() {
       dark: true,
       config: const PrayerWidgetConfig(
         family: PrayerWidgetFamily.gridImage,
-        size: PrayerWidgetSize.large,
-        backgroundColor: 0xFF142520,
-        opacity: 0.8,
+        ringColor: 0xFF142520,
       ),
     );
     expect(snapshot['dark'], isTrue);
@@ -205,7 +187,7 @@ void main() {
     );
     final config = snapshot['config']! as Map<String, Object?>;
     expect(config['family'], 'gridImage');
-    expect(config['opacity'], 0.8);
+    expect(config.containsKey('opacity'), isFalse);
   });
 
   test('snapshot carries the app-determined iqama for every prayer', () {
@@ -251,85 +233,48 @@ void main() {
         reason: '${entry.key.key} must default to white elements',
       );
       expect(fresh.showIqama, isTrue);
-      expect(entry.key.supportedSizes, contains(fresh.size));
-    }
-    expect(
-      PrayerWidgetConfig.defaultsFor(PrayerWidgetFamily.circular)
-          .effectiveBackgroundMode,
-      PrayerWidgetBackgroundMode.transparent,
-    );
-    expect(
-      PrayerWidgetConfig.defaultsFor(PrayerWidgetFamily.minimal)
-          .effectiveBackgroundMode,
-      PrayerWidgetBackgroundMode.transparent,
-    );
-    expect(
-      PrayerWidgetConfig.defaultsFor(PrayerWidgetFamily.glassBar)
-          .effectiveBackgroundMode,
-      PrayerWidgetBackgroundMode.glass,
-    );
-    for (final family in [
-      PrayerWidgetFamily.gridImage,
-      PrayerWidgetFamily.grid,
-      PrayerWidgetFamily.arc,
-      PrayerWidgetFamily.list,
-      PrayerWidgetFamily.date,
-    ]) {
-      expect(
-        PrayerWidgetConfig.defaultsFor(family).effectiveBackgroundMode,
-        PrayerWidgetBackgroundMode.dark,
-        reason: family.key,
-      );
+      // Background and size are fixed per design, not in config JSON.
+      final json = fresh.toJson();
+      expect(json.containsKey('backgroundMode'), isFalse);
+      expect(json.containsKey('backgroundColor'), isFalse);
+      expect(json.containsKey('opacity'), isFalse);
+      expect(json.containsKey('size'), isFalse);
     }
   });
 
-  test('background mode and showIqama round-trip; legacy JSON defaults', () {
+  test('showIqama round-trips; legacy background/size JSON is ignored', () {
     const config = PrayerWidgetConfig(
       family: PrayerWidgetFamily.arc,
-      backgroundMode: PrayerWidgetBackgroundMode.light,
       showIqama: false,
     );
     final json = config.toJson();
-    expect(json['backgroundMode'], 'light');
     expect(json['showIqama'], isFalse);
+    expect(json.containsKey('backgroundMode'), isFalse);
     final round = PrayerWidgetConfig.fromJson(Map<String, dynamic>.from(json));
-    expect(round.effectiveBackgroundMode, PrayerWidgetBackgroundMode.light);
     expect(round.showIqama, isFalse);
 
-    // A config saved before these fields existed: family default background,
-    // iqama shown.
     final legacy = PrayerWidgetConfig.fromJson(<String, dynamic>{
       'family': 'glassBar',
       'ringColor': 0xFFFFFFFF,
+      'backgroundMode': 'light',
+      'size': 'large',
     });
     expect(legacy.family, PrayerWidgetFamily.glassBar);
-    expect(legacy.effectiveBackgroundMode, PrayerWidgetBackgroundMode.glass);
     expect(legacy.showIqama, isTrue);
     final bogus = PrayerWidgetConfig.fromJson(<String, dynamic>{
       'family': 'date',
-      'backgroundMode': 'sparkly',
       'showIqama': 'yes',
     });
-    expect(bogus.effectiveBackgroundMode, PrayerWidgetBackgroundMode.dark);
+    expect(bogus.family, PrayerWidgetFamily.date);
+    expect(bogus.showIqama, isTrue);
   });
 
-  test('light background flips white elements to black and back', () {
+  test('base colour sets every element; per-element copyWith works', () {
     final fresh = PrayerWidgetConfig.defaultsFor(PrayerWidgetFamily.grid);
-    final light = fresh.applyingBackgroundMode(
-      PrayerWidgetBackgroundMode.light,
-    );
-    expect(light.elementColors.every((c) => c == 0xFF000000), isTrue);
-    final back = light.applyingBackgroundMode(PrayerWidgetBackgroundMode.dark);
-    expect(back.elementColors.every((c) => c == 0xFFFFFFFF), isTrue);
-
-    // A deliberately chosen colour is never flipped.
-    final gold = fresh
-        .copyWith(nameColor: 0xFFC08A2E)
-        .applyingBackgroundMode(PrayerWidgetBackgroundMode.light);
-    expect(gold.nameColor, 0xFFC08A2E);
-    expect(gold.timeColor, 0xFF000000);
-
     final base = fresh.withBaseColor(0xFF0E5A4F);
     expect(base.elementColors.every((c) => c == 0xFF0E5A4F), isTrue);
+    final gold = fresh.copyWith(nameColor: 0xFFC08A2E);
+    expect(gold.nameColor, 0xFFC08A2E);
+    expect(gold.timeColor, 0xFFFFFFFF);
   });
 }

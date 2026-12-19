@@ -217,33 +217,17 @@ class PrayerWidgetPreview extends StatelessWidget {
   final String? hijriLabel;
 
   /// The design's natural footprint (aspect first) at each gallery size.
-  static Size sizeFor(PrayerWidgetFamily family, PrayerWidgetSize size) {
+  /// The design's natural footprint. It is resizable on the home screen, so
+  /// there is one canonical preview shape per family.
+  static Size sizeFor(PrayerWidgetFamily family) {
     return switch (family) {
-      PrayerWidgetFamily.circular => Size.square(switch (size) {
-        PrayerWidgetSize.small => 120.0,
-        PrayerWidgetSize.medium => 150.0,
-        PrayerWidgetSize.large => 175.0,
-      }),
+      PrayerWidgetFamily.circular => const Size(175, 175),
       PrayerWidgetFamily.glassBar => const Size(340, 76),
-      PrayerWidgetFamily.gridImage => switch (size) {
-        PrayerWidgetSize.large => const Size(340, 240),
-        _ => const Size(340, 170),
-      },
+      PrayerWidgetFamily.gridImage => const Size(340, 170),
       PrayerWidgetFamily.grid => const Size(340, 170),
-      PrayerWidgetFamily.arc => switch (size) {
-        PrayerWidgetSize.large => const Size(340, 240),
-        _ => const Size(340, 185),
-      },
-      PrayerWidgetFamily.list => switch (size) {
-        PrayerWidgetSize.small => const Size(175, 255),
-        PrayerWidgetSize.medium => const Size(255, 255),
-        PrayerWidgetSize.large => const Size(340, 255),
-      },
-      PrayerWidgetFamily.minimal => switch (size) {
-        PrayerWidgetSize.small => const Size(250, 120),
-        PrayerWidgetSize.medium => const Size(190, 175),
-        PrayerWidgetSize.large => const Size(250, 175),
-      },
+      PrayerWidgetFamily.arc => const Size(340, 185),
+      PrayerWidgetFamily.list => const Size(340, 255),
+      PrayerWidgetFamily.minimal => const Size(190, 175),
       PrayerWidgetFamily.date => const Size(340, 170),
     };
   }
@@ -257,7 +241,7 @@ class PrayerWidgetPreview extends StatelessWidget {
                   showIqama: config.showIqama,
                 ))
             .withHijri(hijriLabel);
-    final shape = sizeFor(config.family, config.size);
+    final shape = sizeFor(config.family);
     return Directionality(
       textDirection: TextDirection.rtl,
       // A home-screen widget canvas: the replica keeps its own proportions
@@ -294,6 +278,8 @@ class PrayerWidgetPreview extends StatelessWidget {
   }
 }
 
+enum _Surface { transparent, glass, dark }
+
 class _Design extends StatelessWidget {
   const _Design({
     required this.config,
@@ -312,7 +298,6 @@ class _Design extends StatelessWidget {
   Color get name => Color(config.nameColor);
   Color get time => Color(config.timeColor);
   Color get title => Color(config.titleColor);
-  PrayerWidgetBackgroundMode get mode => config.effectiveBackgroundMode;
 
   static Color dim(Color c) => c.withValues(alpha: 0.68);
   static Color on(Color c) =>
@@ -381,35 +366,36 @@ class _Design extends StatelessWidget {
     );
   }
 
-  /// The background the member chose, wrapped around [child]. Transparent
-  /// paints nothing at all — the wallpaper shows through.
-  Widget _shell(Widget child, {double? radius}) {
+  /// The fixed surface a design owns. There is no background picker: each
+  /// family keeps the surface its design was drawn for, and the native widget
+  /// paints the exact same values.
+  Widget _shell(
+    Widget child, {
+    double? radius,
+    _Surface surface = _Surface.dark,
+  }) {
+    if (surface == _Surface.transparent) return child;
     final r = radius ?? math.min(width, height) * 0.16;
     final border = BorderRadius.circular(r);
     final darkInk = title.computeLuminance() < 0.3;
-    final (Color? fill, Color? edge) = switch (mode) {
-      PrayerWidgetBackgroundMode.transparent => (null, null),
-      PrayerWidgetBackgroundMode.glass => (
+    final (Color fill, Color edge) = switch (surface) {
+      _Surface.transparent => (Colors.transparent, Colors.transparent),
+      _Surface.glass => (
         Colors.white.withValues(alpha: darkInk ? 0.42 : 0.13),
         (darkInk ? Colors.black : Colors.white).withValues(
           alpha: darkInk ? 0.16 : 0.24,
         ),
       ),
-      PrayerWidgetBackgroundMode.dark => (
-        Color(config.backgroundColor).withValues(alpha: config.opacity),
+      _Surface.dark => (
+        const Color(0xFF13211D).withValues(alpha: 0.9),
         Colors.white.withValues(alpha: 0.16),
       ),
-      PrayerWidgetBackgroundMode.light => (
-        Colors.white.withValues(alpha: 0.88),
-        Colors.black.withValues(alpha: 0.08),
-      ),
     };
-    if (fill == null) return child;
     return Container(
       decoration: BoxDecoration(
         color: fill,
         borderRadius: border,
-        border: Border.all(color: edge!),
+        border: Border.all(color: edge),
       ),
       child: ClipRRect(borderRadius: border, child: child),
     );
@@ -532,6 +518,7 @@ class _Design extends StatelessWidget {
             ],
           ),
           radius: side / 2,
+          surface: _Surface.transparent,
         ),
       ),
     );
@@ -609,6 +596,7 @@ class _Design extends StatelessWidget {
         ),
       ),
       radius: height / 2,
+      surface: _Surface.glass,
     );
   }
 
@@ -708,15 +696,6 @@ class _Design extends StatelessWidget {
               ),
             ),
           ),
-          if (mode == PrayerWidgetBackgroundMode.glass)
-            ColoredBox(color: Colors.white.withValues(alpha: 0.04))
-          else if (mode == PrayerWidgetBackgroundMode.dark)
-            ColoredBox(
-              color: Color(config.backgroundColor)
-                  .withValues(alpha: config.opacity * 0.12),
-            )
-          else if (mode == PrayerWidgetBackgroundMode.light)
-            ColoredBox(color: Colors.white.withValues(alpha: 0.32)),
           Padding(
             padding: _pad,
             child: Column(
@@ -885,7 +864,10 @@ class _Design extends StatelessWidget {
                         text: ' · ${data.chipLabel} ',
                         style: TextStyle(color: dim(time)),
                       ),
-                      TextSpan(text: data.countdownText),
+                      TextSpan(
+                        text: data.countdownText,
+                        style: TextStyle(color: count),
+                      ),
                     ],
                   ),
                   maxLines: 1,
@@ -903,6 +885,7 @@ class _Design extends StatelessWidget {
           ),
         ),
       ),
+      surface: _Surface.transparent,
     );
   }
 

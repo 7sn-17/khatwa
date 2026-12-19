@@ -396,3 +396,46 @@ no media card ever appeared), fresh `khatwa_media_playback` channel,
 prev/play-pause/next/stop card buttons, `MediaButtonReceiver` declared.
 Version `1.3.6+24` preview; not merged or released without owner device
 test and approval.
+
+
+## 1.3.8 — widgets: preview parity, fixed surfaces, working designs (2026-12-19)
+
+Owner review found that many home-screen widgets failed to load or showed only
+text, and that the applied widget did not match the beautiful gallery preview.
+Root causes and fixes:
+
+* **Circular failed to load:** `applyBackground` called `setViewVisibility` on
+  `widget_panel_border`, an id that exists in other layouts but not in the
+  circular layout; RemoteViews throws on an action for a missing view, so the
+  launcher showed "couldn't load widget". Every RemoteViews action now targets
+  only views present in that family's layout, and each family has one layout
+  (`widget_<family>.xml`) instead of three size buckets.
+* **Preview ≠ home screen:** Dart serialised the selected `backgroundMode`,
+  `backgroundColor` and `opacity` into config, while the preview computed
+  glass/dark surfaces from fixed values; native used the saved dark
+  background/opacity for every mode (so glass/light/dark looked the same), and
+  `gridImage` never entered its image mode because Dart sent `dark` instead of
+  `image`. The background picker is **removed**: every family has one fixed
+  surface, painted natively as a bitmap with the exact radii/fills/borders the
+  preview draws (glass pill, dark frosted card, transparent ring/calligraphy,
+  and a hero image + gradient card for `gridImage`). `PrayerWidgetConfig` no
+  longer stores size/background fields; old JSON keys are ignored.
+* **Size picker removed:** eight resizable providers remain (one per family);
+  the member resizes on the home screen. Each provider's `minWidth`,
+  `minHeight`, `targetCellWidth` and `targetCellHeight` match its design shape
+  (circle 3×3, glass bar 4×1, grid/image/arc/date 4×2, list 4×3, minimal 2×2).
+* **Native geometry aligned with the preview:** circular ring radius/stroke,
+  countdown/name/time ratios and label colour; glass-bar height-based sizes,
+  chip padding and capsule; header title/subtitle/chip sizes and alignment;
+  grid weekday in the subtitle, column highlight/highlight-ink and past-row
+  alphas; arc rewritten as the preview's ellipse (six dots including sunrise,
+  no sun marker); list rows with the «القادمة» tag and the iqama row as a real
+  equal-height row under its prayer; minimal sizes and countdown colour; date
+  sizes/alpha and the vocalised weekday strings.
+* **Chip backgrounds:** the pill ImageView inside a wrap-content FrameLayout
+  measured to a few pixels, so chips had no visible background; chips are now
+  layout containers with a rounded shape background, tinted through the remote
+  background tint on API 31+ (default white/glass colours otherwise).
+* **Docs/tests:** gallery no longer shows background or size controls;
+  snapshot/preview/gallery tests updated; release notes and version bumped to
+  `1.3.8+26` for the preview artifact.

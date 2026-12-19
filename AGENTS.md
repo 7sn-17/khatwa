@@ -770,20 +770,27 @@ design sign-off.
   and tests). Prayer notification settings expand «الأذونات» inline (no second
   route), and the city list shows all bundled cities, grouped and scrollable.
   **No adhan audio or voices:** prayer notifications are ordinary local
-  notifications with the regular system notification tone. **Prayer widgets:** 15
-  native AppWidgetProviders (circular / minimal / gridImage / grid / list ×
-  small/medium/large) in `tool/android_assets/`, driven by Dart's 32-day
-  snapshot (`PrayerWidgetService`). Every element has its own colour in
-  `PrayerWidgetConfig` (ring/highlight, countdown, prayer name, prayer time,
-  title, background + opacity), chosen from a curated palette led by plain white
-  and black; the circular widget is fully transparent with a thin ring,
-  countdown inside the top, Amiri name in the centre and the compact time below
-  (iqama countdown after adhan), and all layouts adapt on resize. `widget_preview.dart`
-  mirrors the native composition for the gallery's live preview. Native updates
-  use Chronometer + boundary AlarmManager ticks + boot/package/timezone/date
-  receivers; per-widget-id config is saved natively (`widget_config_<id>`) so
-  editing one placed widget never changes another. The top-bar button is the
-  widgets button. On the **first prayer entry** the combined
+  notifications with the regular system notification tone. **Prayer widgets:**
+  **eight** native AppWidgetProviders — one resizable provider per design
+  (circular / glassBar / gridImage / grid / arc / list / minimal / date) — in
+  `tool/android_assets/`, driven by Dart's 32-day snapshot
+  (`PrayerWidgetService`). **There is no size picker and no background picker:**
+  each design owns its canonical footprint (the provider's default cell size
+  matches its shape) and its own fixed surface — circular/minimal transparent,
+  glassBar a glass pill, gridImage a hero photo with gradient, the rest a dark
+  frosted card — and the native widget paints the same surface and relative
+  proportions as `widget_preview.dart`, so the home-screen widget matches the
+  gallery preview. Every element has its own colour in `PrayerWidgetConfig`
+  (ring/highlight, countdown, prayer name, prayer time, title), chosen from a
+  curated palette led by plain white and black; the circular widget is fully
+  transparent with a thin ring, countdown inside the top, Amiri name in the
+  centre and the compact time below (iqama countdown after adhan), and all
+  layouts adapt on resize. `widget_preview.dart`
+  mirrors the native composition for the gallery's live preview; the member
+  resizes a placed widget on the home screen. Native updates use Chronometer +
+  boundary AlarmManager ticks + boot/package/timezone/date receivers;
+  per-widget-id config is saved natively (`widget_config_<id>`) so editing one
+  placed widget never changes another. The top-bar button is the widgets button. On the **first prayer entry** the combined
   permissions card asks notifications, exact alarms and location; there is no
   full-screen permission row any more. Native extras are copied by
   `tool/patch_android_release.py` (never hand-edit generated android/).

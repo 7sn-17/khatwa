@@ -8,14 +8,17 @@ import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.Shader
 import android.graphics.Typeface
 import android.icu.util.IslamicCalendar
 import android.os.Build
@@ -30,16 +33,21 @@ import java.util.Locale
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.pow
 import kotlin.math.sin
 
 /**
- * The native home-screen prayer widgets: eight designs, three sizes each.
+ * The native home-screen prayer widgets: eight designs, one resizable provider
+ * each. Every design paints the exact same fixed surface (transparent ring,
+ * glass pill, hero image card, or dark frosted card) and the same relative
+ * proportions as the in-app preview, so the home-screen widget matches what
+ * the member saw in the gallery.
  *
  * Dart writes the schedule snapshot; this file only reads it. Every text size
  * is a proportion of the widget's real size (AppWidgetManager options), so
- * resizing scales the whole design and nothing ever crosses the ring, the
- * bar or the card — including with a large system font, whose scale is
- * capped before it can push text out of its safe area.
+ * resizing on the home screen scales the whole design without clipping —
+ * including with a large system font, whose scale is capped before it can
+ * push text out of its safe area.
  */
 open class KhatwaWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(
@@ -47,9 +55,9 @@ open class KhatwaWidgetProvider : AppWidgetProvider() {
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray,
     ) {
-        val id = KhatwaWidgetUpdater.familyAndSize(javaClass) ?: return
+        val family = KhatwaWidgetUpdater.familyOf(javaClass) ?: return
         for (widgetId in appWidgetIds) {
-            KhatwaWidgetUpdater.render(context, appWidgetManager, widgetId, id.first, id.second)
+            KhatwaWidgetUpdater.render(context, appWidgetManager, widgetId, family)
         }
         KhatwaWidgetUpdater.scheduleNext(context)
     }
@@ -75,36 +83,20 @@ open class KhatwaWidgetProvider : AppWidgetProvider() {
         appWidgetId: Int,
         newOptions: Bundle,
     ) {
-        val id = KhatwaWidgetUpdater.familyAndSize(javaClass) ?: return
-        KhatwaWidgetUpdater.render(context, appWidgetManager, appWidgetId, id.first, id.second)
+        val family = KhatwaWidgetUpdater.familyOf(javaClass) ?: return
+        KhatwaWidgetUpdater.render(context, appWidgetManager, appWidgetId, family)
         KhatwaWidgetUpdater.scheduleNext(context)
     }
 }
 
-class KhatwaWidgetCircularSmall : KhatwaWidgetProvider()
-class KhatwaWidgetCircularMedium : KhatwaWidgetProvider()
-class KhatwaWidgetCircularLarge : KhatwaWidgetProvider()
-class KhatwaWidgetGlassBarSmall : KhatwaWidgetProvider()
-class KhatwaWidgetGlassBarMedium : KhatwaWidgetProvider()
-class KhatwaWidgetGlassBarLarge : KhatwaWidgetProvider()
-class KhatwaWidgetGridImageSmall : KhatwaWidgetProvider()
-class KhatwaWidgetGridImageMedium : KhatwaWidgetProvider()
-class KhatwaWidgetGridImageLarge : KhatwaWidgetProvider()
-class KhatwaWidgetGridSmall : KhatwaWidgetProvider()
-class KhatwaWidgetGridMedium : KhatwaWidgetProvider()
-class KhatwaWidgetGridLarge : KhatwaWidgetProvider()
-class KhatwaWidgetArcSmall : KhatwaWidgetProvider()
-class KhatwaWidgetArcMedium : KhatwaWidgetProvider()
-class KhatwaWidgetArcLarge : KhatwaWidgetProvider()
-class KhatwaWidgetListSmall : KhatwaWidgetProvider()
-class KhatwaWidgetListMedium : KhatwaWidgetProvider()
-class KhatwaWidgetListLarge : KhatwaWidgetProvider()
-class KhatwaWidgetMinimalSmall : KhatwaWidgetProvider()
-class KhatwaWidgetMinimalMedium : KhatwaWidgetProvider()
-class KhatwaWidgetMinimalLarge : KhatwaWidgetProvider()
-class KhatwaWidgetDateSmall : KhatwaWidgetProvider()
-class KhatwaWidgetDateMedium : KhatwaWidgetProvider()
-class KhatwaWidgetDateLarge : KhatwaWidgetProvider()
+class KhatwaWidgetCircular : KhatwaWidgetProvider()
+class KhatwaWidgetGlassBar : KhatwaWidgetProvider()
+class KhatwaWidgetGridImage : KhatwaWidgetProvider()
+class KhatwaWidgetGrid : KhatwaWidgetProvider()
+class KhatwaWidgetArc : KhatwaWidgetProvider()
+class KhatwaWidgetList : KhatwaWidgetProvider()
+class KhatwaWidgetMinimal : KhatwaWidgetProvider()
+class KhatwaWidgetDate : KhatwaWidgetProvider()
 
 class KhatwaWidgetTickReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
@@ -146,53 +138,23 @@ object KhatwaWidgetUpdater {
         "محرم", "صفر", "ربيع الأول", "ربيع الآخر", "جمادى الأولى", "جمادى الآخرة",
         "رجب", "شعبان", "رمضان", "شوال", "ذو القعدة", "ذو الحجة",
     )
-    // Sunday first, matching Calendar.DAY_OF_WEEK.
+    // Sunday first, matching Calendar.DAY_OF_WEEK and the Dart preview.
     private val WEEKDAYS = listOf(
-        "الأحَد", "الاثنين", "الثُّلاثاء", "الأربعاء", "الخميس", "الجُمُعَة", "السَّبْت",
+        "الأَحَد", "الاثنين", "الثُّلَاثَاء", "الأَرْبِعَاء",
+        "الخَمِيس", "الجُمُعَة", "السَّبْت",
     )
 
-    // Order matters for familyAndSize prefix matching: gridImage before grid.
-    private val providers: Map<String, Map<String, Class<*>>> = mapOf(
-        "circular" to mapOf(
-            "small" to KhatwaWidgetCircularSmall::class.java,
-            "medium" to KhatwaWidgetCircularMedium::class.java,
-            "large" to KhatwaWidgetCircularLarge::class.java,
-        ),
-        "glassBar" to mapOf(
-            "small" to KhatwaWidgetGlassBarSmall::class.java,
-            "medium" to KhatwaWidgetGlassBarMedium::class.java,
-            "large" to KhatwaWidgetGlassBarLarge::class.java,
-        ),
-        "gridImage" to mapOf(
-            "small" to KhatwaWidgetGridImageSmall::class.java,
-            "medium" to KhatwaWidgetGridImageMedium::class.java,
-            "large" to KhatwaWidgetGridImageLarge::class.java,
-        ),
-        "grid" to mapOf(
-            "small" to KhatwaWidgetGridSmall::class.java,
-            "medium" to KhatwaWidgetGridMedium::class.java,
-            "large" to KhatwaWidgetGridLarge::class.java,
-        ),
-        "arc" to mapOf(
-            "small" to KhatwaWidgetArcSmall::class.java,
-            "medium" to KhatwaWidgetArcMedium::class.java,
-            "large" to KhatwaWidgetArcLarge::class.java,
-        ),
-        "list" to mapOf(
-            "small" to KhatwaWidgetListSmall::class.java,
-            "medium" to KhatwaWidgetListMedium::class.java,
-            "large" to KhatwaWidgetListLarge::class.java,
-        ),
-        "minimal" to mapOf(
-            "small" to KhatwaWidgetMinimalSmall::class.java,
-            "medium" to KhatwaWidgetMinimalMedium::class.java,
-            "large" to KhatwaWidgetMinimalLarge::class.java,
-        ),
-        "date" to mapOf(
-            "small" to KhatwaWidgetDateSmall::class.java,
-            "medium" to KhatwaWidgetDateMedium::class.java,
-            "large" to KhatwaWidgetDateLarge::class.java,
-        ),
+    // The eight families, one resizable provider each. The member resizes a
+    // placed widget on the home screen; there is no size picker.
+    private val providers: Map<String, Class<*>> = linkedMapOf(
+        "circular" to KhatwaWidgetCircular::class.java,
+        "glassBar" to KhatwaWidgetGlassBar::class.java,
+        "gridImage" to KhatwaWidgetGridImage::class.java,
+        "grid" to KhatwaWidgetGrid::class.java,
+        "arc" to KhatwaWidgetArc::class.java,
+        "list" to KhatwaWidgetList::class.java,
+        "minimal" to KhatwaWidgetMinimal::class.java,
+        "date" to KhatwaWidgetDate::class.java,
     )
 
     data class PrayerEntry(
@@ -212,9 +174,6 @@ object KhatwaWidgetUpdater {
         val name: Int,
         val time: Int,
         val title: Int,
-        val background: Int,
-        val opacity: Float,
-        val mode: String,
         val showIqama: Boolean,
     ) {
         val dimTitle: Int get() = withAlpha(title, 0.68f)
@@ -242,32 +201,20 @@ object KhatwaWidgetUpdater {
         val countdownVisible: Boolean get() = targetMs > System.currentTimeMillis()
     }
 
-    fun familyAndSize(clazz: Class<*>): Pair<String, String>? {
+    fun familyOf(clazz: Class<*>): String? {
         val name = clazz.simpleName
         if (!name.startsWith("KhatwaWidget")) return null
         val rest = name.removePrefix("KhatwaWidget")
-        for (family in providers.keys) {
-            val cap = family.replaceFirstChar { it.uppercase() }
-            if (rest.startsWith(cap)) {
-                val tail = rest.removePrefix(cap)
-                for (size in listOf("Small", "Medium", "Large")) {
-                    if (tail == size) return family to size.lowercase()
-                }
-            }
-        }
-        return null
+        val key = rest.replaceFirstChar { it.lowercase() }
+        return if (providers.containsKey(key)) key else null
     }
-
-    fun widgetClass(family: String, size: String): Class<*>? =
-        providers[family]?.get(size)
 
     private fun configPrefs(context: Context) =
         context.getSharedPreferences(PRAYER_PREFS, Context.MODE_PRIVATE)
 
     private fun widgetConfigKey(widgetId: Int) = "widget_config_$widgetId"
 
-    private fun pendingConfigKey(family: String, size: String) =
-        "widget_pending_${family}_${size}"
+    private fun pendingConfigKey(family: String) = "widget_pending_$family"
 
     fun forgetConfigs(context: Context, widgetIds: IntArray) {
         try {
@@ -281,7 +228,6 @@ object KhatwaWidgetUpdater {
         context: Context,
         widgetId: Int,
         family: String,
-        size: String,
         snapshot: JSONObject?,
     ): JSONObject {
         val stored = configPrefs(context).getString(widgetConfigKey(widgetId), null)
@@ -292,8 +238,8 @@ object KhatwaWidgetUpdater {
         }
         // A freshly pinned widget consumes the gallery's pending config once
         // and stores it against its own id, so other placed widgets with the
-        // same family/size keep their own appearance.
-        val key = pendingConfigKey(family, size)
+        // same family keep their own appearance.
+        val key = pendingConfigKey(family)
         val pending = configPrefs(context).getString(key, null)
         if (!pending.isNullOrEmpty()) {
             try {
@@ -316,17 +262,16 @@ object KhatwaWidgetUpdater {
     fun requestPin(
         context: Context,
         family: String,
-        size: String,
         configJson: String = "",
     ): Boolean {
         if (Build.VERSION.SDK_INT < 26) return false
-        val clazz = widgetClass(family, size) ?: return false
+        val clazz = providers[family] ?: return false
         return try {
             val manager = AppWidgetManager.getInstance(context)
             if (!manager.isRequestPinAppWidgetSupported) return false
             if (configJson.isNotEmpty()) {
                 configPrefs(context).edit()
-                    .putString(pendingConfigKey(family, size), configJson)
+                    .putString(pendingConfigKey(family), configJson)
                     .apply()
             }
             manager.requestPinAppWidget(ComponentName(context, clazz), null, null)
@@ -341,17 +286,15 @@ object KhatwaWidgetUpdater {
                 .putString(widgetConfigKey(widgetId), configJson)
                 .apply()
             val manager = AppWidgetManager.getInstance(context)
-            for ((family, sizes) in providers) {
-                for ((size, clazz) in sizes) {
-                    val ids = try {
-                        manager.getAppWidgetIds(ComponentName(context, clazz))
-                    } catch (_: Exception) {
-                        IntArray(0)
-                    }
-                    if (ids.contains(widgetId)) {
-                        render(context, manager, widgetId, family, size)
-                        return true
-                    }
+            for ((family, clazz) in providers) {
+                val ids = try {
+                    manager.getAppWidgetIds(ComponentName(context, clazz))
+                } catch (_: Exception) {
+                    IntArray(0)
+                }
+                if (ids.contains(widgetId)) {
+                    render(context, manager, widgetId, family)
+                    return true
                 }
             }
             true
@@ -363,24 +306,21 @@ object KhatwaWidgetUpdater {
     fun widgetInstances(context: Context): List<Map<String, Any?>> {
         val manager = AppWidgetManager.getInstance(context)
         val out = ArrayList<Map<String, Any?>>()
-        for ((family, sizes) in providers) {
-            for ((size, clazz) in sizes) {
-                val ids = try {
-                    manager.getAppWidgetIds(ComponentName(context, clazz))
-                } catch (_: Exception) {
-                    IntArray(0)
-                }
-                for (id in ids) {
-                    val stored = configPrefs(context).getString(widgetConfigKey(id), null)
-                    out.add(
-                        mapOf(
-                            "id" to id,
-                            "family" to family,
-                            "size" to size,
-                            "config" to (stored ?: ""),
-                        ),
-                    )
-                }
+        for ((family, clazz) in providers) {
+            val ids = try {
+                manager.getAppWidgetIds(ComponentName(context, clazz))
+            } catch (_: Exception) {
+                IntArray(0)
+            }
+            for (id in ids) {
+                val stored = configPrefs(context).getString(widgetConfigKey(id), null)
+                out.add(
+                    mapOf(
+                        "id" to id,
+                        "family" to family,
+                        "config" to (stored ?: ""),
+                    ),
+                )
             }
         }
         return out
@@ -388,15 +328,13 @@ object KhatwaWidgetUpdater {
 
     fun updateAll(context: Context) {
         val manager = AppWidgetManager.getInstance(context)
-        for ((family, sizes) in providers) {
-            for ((size, clazz) in sizes) {
-                val ids = try {
-                    manager.getAppWidgetIds(ComponentName(context, clazz))
-                } catch (_: Exception) {
-                    IntArray(0)
-                }
-                for (id in ids) render(context, manager, id, family, size)
+        for ((family, clazz) in providers) {
+            val ids = try {
+                manager.getAppWidgetIds(ComponentName(context, clazz))
+            } catch (_: Exception) {
+                IntArray(0)
             }
+            for (id in ids) render(context, manager, id, family)
         }
     }
 
@@ -573,46 +511,15 @@ object KhatwaWidgetUpdater {
 
     // ------------------------------------------------------------- theming
 
-    private fun defaultMode(family: String): String = when (family) {
-        "circular", "minimal" -> "transparent"
-        "glassBar" -> "glass"
-        "gridImage" -> "image"
-        else -> "dark"
-    }
-
-    private fun theme(config: JSONObject, family: String): Theme {
+    private fun theme(config: JSONObject): Theme {
         val white = 0xFFFFFFFF.toInt()
         val ring = config.optInt("ringColor", white)
-        val mode = config.optString("backgroundMode", "")
-            .ifEmpty { defaultMode(family) }
-        val background = if (config.has("backgroundColor")) {
-            config.optInt("backgroundColor", white)
-        } else {
-            when (mode) {
-                "dark" -> 0xFF0A100D.toInt()
-                else -> white
-            }
-        }
-        val opacity = if (config.has("opacity")) {
-            config.optDouble("opacity", 1.0).coerceIn(0.0, 1.0).toFloat()
-        } else {
-            when (mode) {
-                "glass" -> 0.16f
-                "dark" -> 0.62f
-                "light" -> 0.88f
-                "transparent" -> 0f
-                else -> 1f
-            }
-        }
         return Theme(
             ring = ring,
             countdown = config.optInt("countdownColor", ring),
             name = config.optInt("nameColor", ring),
             time = config.optInt("timeColor", ring),
             title = config.optInt("titleColor", config.optInt("nameColor", ring)),
-            background = background,
-            opacity = opacity,
-            mode = mode,
             showIqama = config.optBoolean("showIqama", true),
         )
     }
@@ -622,46 +529,37 @@ object KhatwaWidgetUpdater {
         Color.red(color), Color.green(color), Color.blue(color),
     )
 
-    private fun contrastInk(color: Int): Int {
-        val luminance = (0.299 * Color.red(color) +
-            0.587 * Color.green(color) +
-            0.114 * Color.blue(color)) / 255.0
-        return if (luminance > 0.62) 0xFF14181A.toInt() else 0xFFFFFFFF.toInt()
+    /** Flutter Color.computeLuminance(), so contrast ink matches the preview. */
+    private fun luminance(color: Int): Double {
+        fun channel(v: Int): Double {
+            val c = v / 255.0
+            return if (c <= 0.03928) c / 12.92 else ((c + 0.055) / 1.055).pow(2.4)
+        }
+        return 0.2126 * channel(Color.red(color)) +
+            0.7152 * channel(Color.green(color)) +
+            0.0722 * channel(Color.blue(color))
     }
+
+    private fun contrastInk(color: Int): Int =
+        if (luminance(color) > 0.55) 0xFF14181A.toInt() else 0xFFFFFFFF.toInt()
 
     // ------------------------------------------------------------ rendering
 
-    /** Real widget size in dp, falling back to the provider's default. */
+    /** Real widget size in dp, falling back to the family's natural size. */
     private fun widgetSize(
         manager: AppWidgetManager,
         widgetId: Int,
         family: String,
-        size: String,
     ): Pair<Float, Float> {
-        val fallback = when (family to size) {
-            "circular" to "small" -> 105f to 105f
-            "circular" to "medium" -> 135f to 135f
-            "circular" to "large" -> 175f to 175f
-            "glassBar" to "small" -> 250f to 56f
-            "glassBar" to "medium" -> 320f to 72f
-            "glassBar" to "large" -> 360f to 92f
-            "minimal" to "small" -> 120f to 110f
-            "minimal" to "medium" -> 180f to 130f
-            "minimal" to "large" -> 250f to 165f
-            "list" to "small" -> 180f to 200f
-            "list" to "medium" -> 250f to 260f
-            "list" to "large" -> 320f to 320f
-            "arc" to "small" -> 250f to 150f
-            "arc" to "medium" -> 320f to 185f
-            "arc" to "large" -> 360f to 225f
-            "date" to "small" -> 250f to 110f
-            "date" to "medium" -> 320f to 140f
-            "date" to "large" -> 360f to 180f
-            else -> when (size) {
-                "small" -> 210f to 140f
-                "large" -> 340f to 210f
-                else -> 280f to 170f
-            }
+        val fallback = when (family) {
+            "circular" -> 175f to 175f
+            "glassBar" -> 320f to 72f
+            "gridImage", "grid" -> 320f to 170f
+            "arc" -> 320f to 185f
+            "list" -> 320f to 255f
+            "minimal" -> 190f to 175f
+            "date" -> 320f to 170f
+            else -> 280f to 170f
         }
         val options = try {
             manager.getAppWidgetOptions(widgetId)
@@ -674,34 +572,20 @@ object KhatwaWidgetUpdater {
         return w.toFloat() to h.toFloat()
     }
 
-    /** Layout bucket (padding scale only); text scales from the real size. */
-    private fun layoutBucket(family: String, w: Float, h: Float): String {
-        val score = if (family == "circular") min(w, h) else w
-        return when {
-            family == "circular" && score < 120f -> "small"
-            family == "circular" && score < 165f -> "medium"
-            family == "circular" -> "large"
-            score < 215f -> "small"
-            score < 305f -> "medium"
-            else -> "large"
-        }
-    }
-
     fun render(
         context: Context,
         manager: AppWidgetManager,
         widgetId: Int,
         family: String,
-        size: String,
     ) {
-        val (w, h) = widgetSize(manager, widgetId, family, size)
+        val (w, h) = widgetSize(manager, widgetId, family)
         val resourceFamily = when (family) {
             "gridImage" -> "grid_image"
             "glassBar" -> "glass_bar"
             else -> family
         }
         val layoutId = context.resources.getIdentifier(
-            "widget_${resourceFamily}_${layoutBucket(family, w, h)}",
+            "widget_$resourceFamily",
             "layout",
             context.packageName,
         )
@@ -726,11 +610,11 @@ object KhatwaWidgetUpdater {
             ),
         )
 
-        val config = resolveConfig(context, widgetId, family, size, snapshot)
-        val theme = theme(config, family)
+        val config = resolveConfig(context, widgetId, family, snapshot)
+        val theme = theme(config)
         val state = buildState(snapshot, theme)
         val fontDivisor = fontDivisor(context)
-        applyBackground(context, views, family, theme, state, w, h)
+        applySurface(context, views, family, theme, state, w, h)
 
         when (family) {
             "circular" -> renderCircular(views, theme, state, w, h, fontDivisor)
@@ -866,7 +750,13 @@ object KhatwaWidgetUpdater {
         views.setChronometerCountDown(viewId, true)
     }
 
-    private fun applyBackground(
+    // ------------------------------------------------------------- surfaces
+
+    /**
+     * Paints each family's own fixed surface as one bitmap: the same radius,
+     * fill and border the Dart preview draws. There is no background picker.
+     */
+    private fun applySurface(
         context: Context,
         views: RemoteViews,
         family: String,
@@ -875,427 +765,82 @@ object KhatwaWidgetUpdater {
         w: Float,
         h: Float,
     ) {
-        val imageMode = family == "gridImage" && theme.mode == "image"
-        if (family == "gridImage") {
-            views.setViewVisibility(
-                R.id.widget_bg_image, if (imageMode) View.VISIBLE else View.GONE,
-            )
-            views.setViewVisibility(
-                R.id.widget_shade, if (imageMode) View.VISIBLE else View.GONE,
-            )
-            if (imageMode) {
-                val bitmap = heroBitmap(context, state.hero, w, h)
+        when (family) {
+            "circular", "minimal" -> {}
+            "gridImage" -> {
+                val bitmap = heroCardBitmap(context, state.hero, w, h)
                 if (bitmap != null) {
                     views.setImageViewBitmap(R.id.widget_bg_image, bitmap)
-                } else {
-                    val imageId = context.resources.getIdentifier(
-                        "hero_${state.hero}", "drawable", context.packageName,
-                    )
-                    if (imageId != 0) views.setImageViewResource(R.id.widget_bg_image, imageId)
                 }
             }
-        }
-        val panelId = id(context, "widget_panel")
-        val borderId = id(context, "widget_panel_border")
-        if (theme.mode == "transparent" || imageMode || theme.opacity <= 0.001f) {
-            if (panelId != 0) views.setViewVisibility(panelId, View.GONE)
-            if (borderId != 0) {
-                if (imageMode) {
-                    views.setViewVisibility(borderId, View.VISIBLE)
-                    views.setInt(borderId, "setColorFilter", 0xFFFFFFFF.toInt())
-                    views.setInt(borderId, "setImageAlpha", 64)
-                } else {
-                    views.setViewVisibility(borderId, View.GONE)
-                }
+            else -> {
+                val bitmap = panelBitmap(family, theme, w, h)
+                views.setImageViewBitmap(R.id.widget_panel, bitmap)
             }
-            return
-        }
-        if (panelId != 0) {
-            views.setViewVisibility(panelId, View.VISIBLE)
-            views.setInt(panelId, "setColorFilter", theme.background)
-            views.setInt(panelId, "setImageAlpha", (theme.opacity * 255f).toInt())
-        }
-        if (borderId != 0) {
-            val borderAlpha = when (theme.mode) {
-                "glass" -> 0.28f
-                "light" -> 0.14f
-                else -> 0.18f
-            }
-            views.setViewVisibility(borderId, View.VISIBLE)
-            views.setInt(borderId, "setColorFilter", theme.title)
-            views.setInt(borderId, "setImageAlpha", (borderAlpha * 255f).toInt())
         }
     }
 
-    /** Translucent countdown capsule used by the card headers. */
-    private fun headerChip(
-        views: RemoteViews,
-        theme: Theme,
-        state: State,
-        w: Float,
-        fontDivisor: Float,
-        scale: Float = 1f,
-    ) {
-        views.setInt(R.id.widget_chip_bg, "setColorFilter", theme.title)
-        views.setInt(R.id.widget_chip_bg, "setImageAlpha", 36)
-        text(
-            views, R.id.widget_chip_label,
-            if (state.iqamaPhase) "الإقامة بعد" else "بعد",
-            withAlpha(theme.countdown, 0.8f), 0.036f * w * scale, fontDivisor,
-        )
-        countdown(
-            views, R.id.widget_countdown, state,
-            theme.countdown, 0.04f * w * scale, fontDivisor,
-        )
-    }
-
-    private fun header(
-        views: RemoteViews,
-        theme: Theme,
-        title: String,
-        subtitle: String,
-        w: Float,
-        fontDivisor: Float,
-        scale: Float = 1f,
-    ) {
-        text(views, R.id.widget_location, title, theme.title, 0.047f * w * scale, fontDivisor)
-        text(
-            views, R.id.widget_subtitle, subtitle,
-            theme.dimTitle, 0.034f * w * scale, fontDivisor,
-        )
-        views.setViewVisibility(
-            R.id.widget_subtitle, if (subtitle.isEmpty()) View.GONE else View.VISIBLE,
-        )
-    }
-
-    // --------------------------------------------------------- the designs
-
-    private fun renderCircular(
-        views: RemoteViews,
-        theme: Theme,
-        state: State,
-        w: Float,
-        h: Float,
-        fontDivisor: Float,
-    ) {
-        val side = min(w, h)
-        views.setImageViewBitmap(
-            R.id.widget_ring, ringBitmap(theme.ring, state.progress, side),
-        )
-        // Everything lives in the central 66% safe area (layout weights);
-        // sizes are fractions of the diameter, as in the approved design.
-        countdown(views, R.id.widget_countdown, state, theme.countdown, 0.112f * side, fontDivisor)
-        text(
-            views, R.id.widget_countdown_label,
-            if (state.iqamaPhase) "متبقٍّ على الإقامة" else "متبقٍّ على الأذان",
-            theme.dimName, 0.052f * side, fontDivisor,
-        )
-        views.setViewVisibility(
-            R.id.widget_countdown_label,
-            if (state.countdownVisible) View.VISIBLE else View.GONE,
-        )
-        text(views, R.id.widget_next_name, state.displayName, theme.name, 0.195f * side, fontDivisor)
-        val (face, ampm) = clockParts(state.displayMs)
-        text(views, R.id.widget_next_time, face, theme.time, 0.118f * side, fontDivisor)
-        text(
-            views, R.id.widget_next_ampm, ampm,
-            withAlpha(theme.time, 0.68f), 0.056f * side, fontDivisor,
-        )
-    }
-
-    private fun renderGlassBar(
-        views: RemoteViews,
-        theme: Theme,
-        state: State,
-        w: Float,
-        h: Float,
-        fontDivisor: Float,
-    ) {
-        // Shrink with height so a short bar never squeezes its text out.
-        val scale = min(1f, h / (0.215f * w))
-        text(
-            views, R.id.widget_next_label,
-            if (state.iqamaPhase) "إقامة ${state.displayName}" else "الصلاة القادمة",
-            theme.dimName, 0.034f * w * scale, fontDivisor,
-        )
-        text(views, R.id.widget_next_name, state.displayName, theme.name, 0.07f * w * scale, fontDivisor)
-        val (face, ampm) = clockParts(state.displayMs)
-        text(views, R.id.widget_next_time, face, theme.time, 0.062f * w * scale, fontDivisor)
-        text(
-            views, R.id.widget_next_ampm, ampm,
-            withAlpha(theme.time, 0.68f), 0.034f * w * scale, fontDivisor,
-        )
-        // Solid capsule: the countdown colour is its fill, ink contrasts it.
-        views.setInt(R.id.widget_chip_bg, "setColorFilter", theme.countdown)
-        views.setInt(R.id.widget_chip_bg, "setImageAlpha", 255)
-        val ink = contrastInk(theme.countdown)
-        text(
-            views, R.id.widget_chip_label,
-            if (state.iqamaPhase) "الإقامة بعد" else "بعد",
-            withAlpha(ink, 0.75f), 0.03f * w * scale, fontDivisor,
-        )
-        countdown(views, R.id.widget_countdown, state, ink, 0.055f * w * scale, fontDivisor)
-    }
-
-    private fun renderGrid(
-        context: Context,
-        views: RemoteViews,
+    /** Dark frosted card / glass pill, matching widget_preview.dart _shell. */
+    private fun panelBitmap(
         family: String,
         theme: Theme,
-        state: State,
-        w: Float,
-        h: Float,
-        fontDivisor: Float,
-    ) {
-        val scale = min(1f, h / (0.34f * w))
-        if (family == "gridImage") {
-            header(
-                views, theme,
-                state.location.ifEmpty { "خطوة" },
-                if (state.iqamaPhase) "إقامة ${state.displayName}"
-                else "الصلاة القادمة ${state.displayName}",
-                w, fontDivisor, scale,
-            )
-        } else {
-            header(
-                views, theme, "مواقيت اليوم",
-                dateLine(System.currentTimeMillis()), w, fontDivisor, scale,
-            )
-        }
-        headerChip(views, theme, state, w, fontDivisor, scale)
-        val byKey = state.entries.filter { it.dayIndex == state.shownDay }
-            .associateBy { it.key }
-        val now = System.currentTimeMillis()
-        for (key in PRAYER_KEYS) {
-            val entry = byKey[key]
-            val highlighted = state.highlightedKey == key
-            val past = entry != null && entry.ms <= now && !highlighted
-            val bgId = id(context, "widget_col_bg_$key")
-            if (bgId != 0) {
-                views.setViewVisibility(bgId, if (highlighted) View.VISIBLE else View.GONE)
-                if (highlighted) {
-                    views.setInt(bgId, "setColorFilter", theme.highlight)
-                    views.setInt(bgId, "setImageAlpha", 255)
-                }
-            }
-            val nameColor = when {
-                highlighted -> withAlpha(theme.highlightInk, 0.72f)
-                past -> withAlpha(theme.name, 0.45f)
-                else -> theme.dimName
-            }
-            val timeColor = when {
-                highlighted -> theme.highlightInk
-                past -> withAlpha(theme.time, 0.45f)
-                else -> theme.time
-            }
-            text(
-                views, id(context, "widget_name_$key"),
-                entry?.label ?: PRAYER_LABELS[key] ?: key,
-                nameColor, 0.039f * w * scale, fontDivisor,
-            )
-            val (face, ampm) = clockParts(entry?.ms ?: 0L)
-            text(
-                views, id(context, "widget_time_$key"), face,
-                timeColor, 0.047f * w * scale, fontDivisor,
-            )
-            text(
-                views, id(context, "widget_ampm_$key"), ampm,
-                withAlpha(timeColor, 0.68f), 0.029f * w * scale, fontDivisor,
-            )
-        }
-    }
-
-    private fun renderArc(
-        context: Context,
-        views: RemoteViews,
-        theme: Theme,
-        state: State,
-        w: Float,
-        h: Float,
-        fontDivisor: Float,
-    ) {
-        val scale = min(1f, h / (0.42f * w))
-        val (face, ampm) = clockParts(state.displayMs)
-        header(
-            views, theme,
-            if (state.iqamaPhase) {
-                "إقامة ${state.displayName} $face $ampm".trim()
-            } else {
-                "${state.displayName} $face $ampm".trim()
-            },
-            if (state.iqamaPhase) "العدّاد حتى الإقامة" else "الصلاة القادمة",
-            w, fontDivisor, scale,
-        )
-        headerChip(views, theme, state, w, fontDivisor, scale)
-        views.setImageViewBitmap(R.id.widget_arc, arcBitmap(context, theme, state))
-    }
-
-    private fun renderList(
-        context: Context,
-        views: RemoteViews,
-        theme: Theme,
-        state: State,
-        w: Float,
-        h: Float,
-        fontDivisor: Float,
-    ) {
-        val headerScale = min(1.25f, 280f / w)
-        header(
-            views, theme, "اليوم", state.location, w, fontDivisor, headerScale,
-        )
-        headerChip(views, theme, state, w, fontDivisor, headerScale)
-        val byKey = state.entries.filter { it.dayIndex == state.shownDay }
-            .associateBy { it.key }
-        val now = System.currentTimeMillis()
-        // Row height drives the type so five rows always fit the card.
-        val rowH = max(24f, (h - 0.24f * w) / 5f)
-        val nameSize = min(0.047f * w, 0.44f * rowH)
-        val timeSize = min(0.049f * w, 0.46f * rowH)
-        for (key in PRAYER_KEYS) {
-            val entry = byKey[key]
-            val highlighted = state.highlightedKey == key
-            val done = entry != null && entry.ms <= now && !highlighted
-            val bgId = id(context, "widget_row_bg_$key")
-            if (bgId != 0) {
-                views.setViewVisibility(bgId, if (highlighted) View.VISIBLE else View.GONE)
-                if (highlighted) {
-                    views.setInt(bgId, "setColorFilter", theme.highlight)
-                    views.setInt(bgId, "setImageAlpha", 42)
-                }
-            }
-            val ink = theme.name
-            val nameColor = if (done) withAlpha(theme.name, 0.5f) else ink
-            val timeColor = when {
-                highlighted -> theme.time
-                done -> withAlpha(theme.time, 0.5f)
-                else -> theme.time
-            }
-            // Clean rows only: no status circles or checkmarks (owner).
-            val statusBg = id(context, "widget_status_bg_$key")
-            if (statusBg != 0) views.setViewVisibility(statusBg, View.GONE)
-            val statusId = id(context, "widget_status_$key")
-            if (statusId != 0) views.setViewVisibility(statusId, View.GONE)
-            text(
-                views, id(context, "widget_name_$key"),
-                entry?.label ?: PRAYER_LABELS[key] ?: key,
-                nameColor, nameSize, fontDivisor,
-            )
-            val (face, ampm) = clockParts(entry?.ms ?: 0L)
-            text(
-                views, id(context, "widget_time_$key"), face,
-                timeColor, timeSize, fontDivisor,
-            )
-            text(
-                views, id(context, "widget_ampm_$key"), ampm,
-                withAlpha(timeColor, 0.68f), timeSize * 0.62f, fontDivisor,
-            )
-            // The iqama sub-row appears under its own prayer only.
-            val iqamaRow = id(context, "widget_iqama_row_$key")
-            val showRow = state.iqamaPhase && state.active?.key == key
-            if (iqamaRow != 0) {
-                views.setViewVisibility(iqamaRow, if (showRow) View.VISIBLE else View.GONE)
-            }
-            if (showRow) {
-                val subInk = withAlpha(theme.name, 0.8f)
-                text(
-                    views, id(context, "widget_iqama_label_$key"), "الإقامة",
-                    subInk, nameSize * 0.78f, fontDivisor,
-                )
-                countdown(
-                    views, id(context, "widget_iqama_countdown_$key"), state,
-                    theme.countdown, timeSize * 0.82f, fontDivisor,
-                )
-                val (iqamaFace, iqamaAmpm) = clockParts(state.active!!.iqamaMs)
-                text(
-                    views, id(context, "widget_iqama_time_$key"),
-                    "$iqamaFace $iqamaAmpm".trim(),
-                    subInk, timeSize * 0.82f, fontDivisor,
-                )
-            }
-        }
-    }
-
-    private fun renderMinimal(
-        views: RemoteViews,
-        theme: Theme,
-        state: State,
-        w: Float,
-        h: Float,
-        fontDivisor: Float,
-    ) {
-        val nameSize = min(0.24f * w, 0.4f * h)
-        val subSize = min(0.064f * w, 0.125f * h)
-        text(views, R.id.widget_next_name, state.displayName, theme.name, nameSize, fontDivisor)
-        val (face, ampm) = clockParts(state.displayMs)
-        text(views, R.id.widget_next_time, face, theme.time, subSize, fontDivisor)
-        text(
-            views, R.id.widget_next_ampm, ampm,
-            withAlpha(theme.time, 0.68f), subSize * 0.72f, fontDivisor,
-        )
-        text(
-            views, R.id.widget_separator, "·",
-            theme.dimName, subSize, fontDivisor,
-        )
-        text(
-            views, R.id.widget_next_label,
-            if (state.iqamaPhase) "الإقامة بعد" else "بعد",
-            theme.dimName, subSize * 0.92f, fontDivisor,
-        )
-        countdown(views, R.id.widget_countdown, state, theme.countdown, subSize, fontDivisor)
-        val tailVisibility = if (state.countdownVisible) View.VISIBLE else View.GONE
-        views.setViewVisibility(R.id.widget_separator, tailVisibility)
-        views.setViewVisibility(R.id.widget_next_label, tailVisibility)
-    }
-
-    private fun renderDate(
-        views: RemoteViews,
-        theme: Theme,
-        w: Float,
-        h: Float,
-        fontDivisor: Float,
-    ) {
-        val now = System.currentTimeMillis()
-        text(
-            views, R.id.widget_weekday, weekdayLabel(now), theme.name,
-            min(0.135f * w, 0.38f * h), fontDivisor,
-        )
-        text(
-            views, R.id.widget_date_line, dateLine(now), theme.dimTitle,
-            min(0.042f * w, 0.11f * h), fontDivisor,
-        )
-    }
-
-    // -------------------------------------------------------------- bitmaps
-
-    private fun ringBitmap(ringColor: Int, progress: Float, sideDp: Float): Bitmap {
-        val size = (sideDp * 3f).toInt().coerceIn(384, 768)
-        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        wDp: Float,
+        hDp: Float,
+    ): Bitmap {
+        val scale = 2f
+        val pw = (wDp * scale).toInt().coerceIn(160, 1400)
+        val ph = (hDp * scale).toInt().coerceIn(100, 1100)
+        val bitmap = Bitmap.createBitmap(pw, ph, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
-        val centre = size / 2f
-        val stroke = size * 0.028f
-        val radius = centre - stroke / 2f - 2f
-        val track = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        val rect = RectF(0f, 0f, pw.toFloat(), ph.toFloat())
+        val radius = if (family == "glassBar") {
+            ph / 2f
+        } else {
+            min(wDp, hDp) * 0.16f * scale
+        }
+        val fill: Int
+        val edge: Int
+        if (family == "glassBar") {
+            val darkInk = luminance(theme.title) < 0.3
+            fill = Color.argb(
+                (255 * if (darkInk) 0.42f else 0.13f).toInt(),
+                255, 255, 255,
+            )
+            edge = if (darkInk) {
+                Color.argb((255 * 0.16f).toInt(), 0, 0, 0)
+            } else {
+                Color.argb((255 * 0.24f).toInt(), 255, 255, 255)
+            }
+        } else {
+            fill = Color.argb((255 * 0.9f).toInt(), 0x13, 0x21, 0x1D)
+            edge = Color.argb((255 * 0.16f).toInt(), 255, 255, 255)
+        }
+        val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            color = fill
+        }
+        canvas.drawRoundRect(rect, radius, radius, fillPaint)
+        val edgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            strokeWidth = stroke
-            strokeCap = Paint.Cap.ROUND
-            color = withAlpha(ringColor, 0.34f)
+            strokeWidth = 1f * scale
+            color = edge
         }
-        val arc = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = stroke
-            strokeCap = Paint.Cap.ROUND
-            color = ringColor
-        }
-        canvas.drawCircle(centre, centre, radius, track)
-        if (progress > 0.002f) {
-            val rect = RectF(centre - radius, centre - radius, centre + radius, centre + radius)
-            canvas.drawArc(rect, -90f, 360f * progress.coerceIn(0f, 1f), false, arc)
-        }
+        val inset = edgePaint.strokeWidth / 2f
+        val edgeRect = RectF(inset, inset, pw - inset, ph - inset)
+        canvas.drawRoundRect(edgeRect, radius, radius, edgePaint)
         return bitmap
     }
 
-    /** Hero image centre-cropped to the card with rounded corners. */
-    private fun heroBitmap(context: Context, hero: String, w: Float, h: Float): Bitmap? {
+    /**
+     * Hero photo, gradient shade and rounded corners in one bitmap — exactly
+     * the image card the gallery preview draws.
+     */
+    private fun heroCardBitmap(
+        context: Context,
+        hero: String,
+        wDp: Float,
+        hDp: Float,
+    ): Bitmap? {
         return try {
             val resId = context.resources.getIdentifier(
                 "hero_$hero", "drawable", context.packageName,
@@ -1304,8 +849,8 @@ object KhatwaWidgetUpdater {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeResource(context.resources, resId, bounds)
             if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
-            val outW = (w * 2f).toInt().coerceIn(320, 1024)
-            val outH = (h * 2f).toInt().coerceIn(200, 768)
+            val outW = (wDp * 2f).toInt().coerceIn(320, 1200)
+            val outH = (hDp * 2f).toInt().coerceIn(200, 900)
             var sample = 1
             while (bounds.outWidth / (sample * 2) >= outW &&
                 bounds.outHeight / (sample * 2) >= outH
@@ -1318,7 +863,8 @@ object KhatwaWidgetUpdater {
             ) ?: return null
             val bitmap = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bitmap)
-            val radius = 28f * (outW / max(1f, w))
+            val pxPerDp = outW / max(1f, wDp)
+            val radius = min(wDp, hDp) * 0.16f * pxPerDp
             val clip = Path().apply {
                 addRoundRect(
                     RectF(0f, 0f, outW.toFloat(), outH.toFloat()),
@@ -1340,10 +886,451 @@ object KhatwaWidgetUpdater {
                 Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG),
             )
             if (source !== bitmap) source.recycle()
+            val shade = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(
+                    0f, 0f, 0f, outH.toFloat(),
+                    intArrayOf(0x240A0C1E, 0x000A0C1E, 0x610A0C1E),
+                    floatArrayOf(0f, 0.45f, 1f),
+                    Shader.TileMode.CLAMP,
+                )
+            }
+            canvas.drawRect(0f, 0f, outW.toFloat(), outH.toFloat(), shade)
             bitmap
         } catch (_: Exception) {
             null
         }
+    }
+
+    // --------------------------------------------------------- the designs
+
+    private fun renderCircular(
+        views: RemoteViews,
+        theme: Theme,
+        state: State,
+        w: Float,
+        h: Float,
+        fontDivisor: Float,
+    ) {
+        val side = min(w, h)
+        views.setImageViewBitmap(
+            R.id.widget_ring, ringBitmap(theme.ring, state.progress, side),
+        )
+        countdown(
+            views, R.id.widget_countdown, state,
+            theme.countdown, 0.115f * side, fontDivisor,
+        )
+        text(
+            views, R.id.widget_countdown_label,
+            if (state.iqamaPhase) "متبقٍّ على الإقامة" else "متبقٍّ على الأذان",
+            withAlpha(theme.countdown, 0.68f), 0.056f * side, fontDivisor,
+        )
+        views.setViewVisibility(
+            R.id.widget_countdown_label,
+            if (state.countdownVisible) View.VISIBLE else View.GONE,
+        )
+        text(
+            views, R.id.widget_next_name,
+            state.displayName, theme.name, 0.2f * side, fontDivisor,
+        )
+        val (face, ampm) = clockParts(state.displayMs)
+        text(
+            views, R.id.widget_next_time,
+            face, theme.time, 0.125f * side, fontDivisor,
+        )
+        text(
+            views, R.id.widget_next_ampm, ampm,
+            withAlpha(theme.time, 0.68f), 0.125f * side * 0.55f, fontDivisor,
+        )
+    }
+
+    private fun renderGlassBar(
+        views: RemoteViews,
+        theme: Theme,
+        state: State,
+        w: Float,
+        h: Float,
+        fontDivisor: Float,
+    ) {
+        // The bar is 76dp tall at its natural size; shrink only if the member
+        // makes it shorter so both lines always fit. Ratios match preview.
+        val scale = min(
+            1f,
+            (h - 14f).coerceAtLeast(24f) / (0.72f * h).coerceAtLeast(1f),
+        )
+        val label = if (state.iqamaPhase) {
+            "إقامة ${state.displayName}"
+        } else {
+            "الصلاة القادمة"
+        }
+        text(
+            views, R.id.widget_next_label, label,
+            withAlpha(theme.title, 0.68f), 0.2f * h * scale, fontDivisor,
+        )
+        text(
+            views, R.id.widget_next_name,
+            state.displayName, theme.name, 0.4f * h * scale, fontDivisor,
+        )
+        val (face, ampm) = clockParts(state.displayMs)
+        text(
+            views, R.id.widget_next_time,
+            face, theme.time, 0.36f * h * scale, fontDivisor,
+        )
+        text(
+            views, R.id.widget_next_ampm, ampm,
+            withAlpha(theme.time, 0.68f), 0.36f * h * scale * 0.55f, fontDivisor,
+        )
+        // Solid capsule: the countdown colour is its fill, ink contrasts it.
+        tintBackground(
+            views, R.id.widget_chip_bg, theme.countdown, 0xFFFFFFFF.toInt(),
+        )
+        val ink = contrastInk(theme.countdown)
+        text(
+            views, R.id.widget_chip_label,
+            if (state.iqamaPhase) "الإقامة بعد" else "بعد",
+            withAlpha(ink, 0.75f), 0.18f * h * scale, fontDivisor,
+        )
+        countdown(
+            views, R.id.widget_countdown, state,
+            ink, 0.34f * h * scale, fontDivisor,
+        )
+    }
+
+    /** Header title + subtitle (both start-aligned) and countdown pill. */
+    private fun header(
+        views: RemoteViews,
+        theme: Theme,
+        title: String,
+        subtitle: String,
+        titleSize: Float,
+        fontDivisor: Float,
+    ) {
+        text(views, R.id.widget_location, title, theme.title, titleSize, fontDivisor)
+        text(
+            views, R.id.widget_subtitle, subtitle,
+            withAlpha(theme.title, 0.68f), titleSize * 0.72f, fontDivisor,
+        )
+        views.setViewVisibility(
+            R.id.widget_subtitle, if (subtitle.isEmpty()) View.GONE else View.VISIBLE,
+        )
+    }
+
+    /** Translucent countdown capsule used by the card headers. */
+    private fun headerChip(
+        views: RemoteViews,
+        theme: Theme,
+        state: State,
+        chipSize: Float,
+        fontDivisor: Float,
+    ) {
+        tintBackground(
+            views, R.id.widget_chip_bg,
+            withAlpha(theme.title, 0.16f), 0x29FFFFFF,
+        )
+        text(
+            views, R.id.widget_chip_label,
+            if (state.iqamaPhase) "الإقامة بعد" else "بعد",
+            theme.countdown, chipSize, fontDivisor,
+        )
+        countdown(
+            views, R.id.widget_countdown, state,
+            theme.countdown, chipSize, fontDivisor,
+        )
+    }
+
+    /** Tints a rounded shape background; keeps the XML shape on default colours. */
+    private fun tintBackground(
+        views: RemoteViews,
+        viewId: Int,
+        color: Int,
+        defaultColor: Int,
+    ) {
+        if (viewId == 0 || color == defaultColor) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            views.setColorStateList(
+                viewId, "setBackgroundTintList", ColorStateList.valueOf(color),
+            )
+        } else {
+            // Older launchers have no remote ColorStateList tint; a solid
+            // colour is better than an unreadable capsule.
+            views.setInt(viewId, "setBackgroundColor", color)
+        }
+    }
+
+    private fun renderGrid(
+        context: Context,
+        views: RemoteViews,
+        family: String,
+        theme: Theme,
+        state: State,
+        w: Float,
+        h: Float,
+        fontDivisor: Float,
+    ) {
+        val scale = min(1f, h / (0.34f * w).coerceAtLeast(1f))
+        val headerSize = 0.046f * w * scale
+        if (family == "gridImage") {
+            header(
+                views, theme,
+                state.location.ifEmpty { "خطوة" },
+                if (state.iqamaPhase) "إقامة ${state.displayName}"
+                else "الصلاة القادمة ${state.displayName}",
+                headerSize, fontDivisor,
+            )
+        } else {
+            val now = System.currentTimeMillis()
+            header(
+                views, theme, "مواقيت اليوم",
+                "${weekdayLabel(now)} ${dateLine(now)}",
+                headerSize, fontDivisor,
+            )
+        }
+        headerChip(views, theme, state, headerSize * 0.82f, fontDivisor)
+        val byKey = state.entries.filter { it.dayIndex == state.shownDay }
+            .associateBy { it.key }
+        val now = System.currentTimeMillis()
+        for (key in PRAYER_KEYS) {
+            val entry = byKey[key]
+            val highlighted = state.highlightedKey == key
+            val past = entry != null && entry.ms <= now && !highlighted
+            val bgId = id(context, "widget_col_bg_$key")
+            if (bgId != 0) {
+                views.setViewVisibility(bgId, if (highlighted) View.VISIBLE else View.GONE)
+                if (highlighted) {
+                    views.setInt(bgId, "setColorFilter", theme.highlight)
+                    views.setInt(bgId, "setImageAlpha", 255)
+                }
+            }
+            val nameColor = when {
+                highlighted -> withAlpha(theme.highlightInk, 0.68f)
+                past -> withAlpha(theme.name, 0.45f)
+                else -> withAlpha(theme.name, 0.68f)
+            }
+            val timeColor = when {
+                highlighted -> theme.highlightInk
+                past -> withAlpha(theme.time, 0.45f)
+                else -> theme.time
+            }
+            text(
+                views, id(context, "widget_name_$key"),
+                entry?.label ?: PRAYER_LABELS[key] ?: key,
+                nameColor, 0.039f * w * scale, fontDivisor,
+            )
+            val (face, ampm) = clockParts(entry?.ms ?: 0L)
+            val timeSize = 0.047f * w * scale
+            text(
+                views, id(context, "widget_time_$key"), face,
+                timeColor, timeSize, fontDivisor,
+            )
+            text(
+                views, id(context, "widget_ampm_$key"), ampm,
+                withAlpha(timeColor, 0.68f), timeSize * 0.55f, fontDivisor,
+            )
+        }
+    }
+
+    private fun renderArc(
+        context: Context,
+        views: RemoteViews,
+        theme: Theme,
+        state: State,
+        w: Float,
+        h: Float,
+        fontDivisor: Float,
+    ) {
+        val scale = min(1f, h / (0.42f * w).coerceAtLeast(1f))
+        val headerSize = 0.046f * w * scale
+        val (face, ampm) = clockParts(state.displayMs)
+        val heading = if (state.iqamaPhase) {
+            "إقامة ${state.displayName} $face $ampm".trim()
+        } else {
+            "${state.displayName} $face $ampm".trim()
+        }
+        header(
+            views, theme, heading,
+            if (state.iqamaPhase) "عدّاد الإقامة" else "الصلاة القادمة",
+            headerSize, fontDivisor,
+        )
+        headerChip(views, theme, state, headerSize * 0.82f, fontDivisor)
+        views.setImageViewBitmap(
+            R.id.widget_arc,
+            arcBitmap(context, theme, state),
+        )
+    }
+
+    private fun renderList(
+        context: Context,
+        views: RemoteViews,
+        theme: Theme,
+        state: State,
+        w: Float,
+        h: Float,
+        fontDivisor: Float,
+    ) {
+        val headerSize = 0.05f * w
+        header(
+            views, theme, "اليوم", state.location, headerSize, fontDivisor,
+        )
+        headerChip(views, theme, state, headerSize * 0.82f, fontDivisor)
+        val byKey = state.entries.filter { it.dayIndex == state.shownDay }
+            .associateBy { it.key }
+        val now = System.currentTimeMillis()
+        // Same ratios as the preview: the day is seven slots tall, so five
+        // rows (or six with the iqama row) always fit the card.
+        val rowH = h / 7f
+        val fontSize = min(0.058f * w, rowH * 0.54f)
+        val iqamaFont = min(0.055f * w, rowH * 0.52f)
+        for (key in PRAYER_KEYS) {
+            val entry = byKey[key]
+            val highlighted = state.highlightedKey == key
+            val done = entry != null && entry.ms <= now && !highlighted
+            val bgId = id(context, "widget_row_bg_$key")
+            if (bgId != 0) {
+                views.setViewVisibility(bgId, if (highlighted) View.VISIBLE else View.GONE)
+                if (highlighted) {
+                    views.setInt(bgId, "setColorFilter", theme.highlight)
+                    views.setInt(bgId, "setImageAlpha", 41)
+                }
+            }
+            val nameColor = if (done) withAlpha(theme.name, 0.42f) else theme.name
+            val timeColor = if (done) withAlpha(theme.time, 0.42f) else theme.time
+            text(
+                views, id(context, "widget_name_$key"),
+                entry?.label ?: PRAYER_LABELS[key] ?: key,
+                nameColor, fontSize, fontDivisor,
+            )
+            val tagId = id(context, "widget_next_tag_$key")
+            if (tagId != 0) {
+                views.setViewVisibility(tagId, if (highlighted) View.VISIBLE else View.GONE)
+                if (highlighted) {
+                    text(
+                        views, tagId, "القادمة",
+                        withAlpha(theme.countdown, 0.68f),
+                        fontSize * 0.66f, fontDivisor,
+                    )
+                }
+            }
+            val (face, ampm) = clockParts(entry?.ms ?: 0L)
+            val timeSize = fontSize * 1.08f
+            text(
+                views, id(context, "widget_time_$key"), face,
+                timeColor, timeSize, fontDivisor,
+            )
+            text(
+                views, id(context, "widget_ampm_$key"), ampm,
+                withAlpha(timeColor, 0.68f), timeSize * 0.55f, fontDivisor,
+            )
+            // The iqama row is its own row under its own prayer, exactly as
+            // the preview inserts it; GONE rows take no weight.
+            val iqamaRow = id(context, "widget_iqama_row_$key")
+            val showRow = state.iqamaPhase && state.active?.key == key
+            if (iqamaRow != 0) {
+                views.setViewVisibility(iqamaRow, if (showRow) View.VISIBLE else View.GONE)
+            }
+            if (showRow) {
+                val iqamaBg = id(context, "widget_iqama_bg_$key")
+                if (iqamaBg != 0) {
+                    views.setInt(iqamaBg, "setColorFilter", theme.highlight)
+                    views.setInt(iqamaBg, "setImageAlpha", 31)
+                }
+                text(
+                    views, id(context, "widget_iqama_label_$key"), "الإقامة",
+                    theme.name, iqamaFont, fontDivisor,
+                )
+                countdown(
+                    views, id(context, "widget_iqama_countdown_$key"), state,
+                    theme.countdown, iqamaFont * 1.05f, fontDivisor,
+                )
+            }
+        }
+    }
+
+    private fun renderMinimal(
+        views: RemoteViews,
+        theme: Theme,
+        state: State,
+        w: Float,
+        h: Float,
+        fontDivisor: Float,
+    ) {
+        val nameSize = min(0.24f * w, 0.52f * h)
+        val subSize = min(0.075f * w, 0.17f * h)
+        text(
+            views, R.id.widget_next_name,
+            state.displayName, theme.name, nameSize, fontDivisor,
+        )
+        val (face, ampm) = clockParts(state.displayMs)
+        text(
+            views, R.id.widget_next_time,
+            face, theme.time, subSize, fontDivisor,
+        )
+        text(
+            views, R.id.widget_next_ampm, ampm,
+            theme.time, subSize, fontDivisor,
+        )
+        text(
+            views, R.id.widget_separator, "·",
+            withAlpha(theme.time, 0.68f), subSize, fontDivisor,
+        )
+        text(
+            views, R.id.widget_next_label,
+            if (state.iqamaPhase) "الإقامة بعد" else "بعد",
+            withAlpha(theme.time, 0.68f), subSize, fontDivisor,
+        )
+        countdown(
+            views, R.id.widget_countdown, state,
+            theme.countdown, subSize, fontDivisor,
+        )
+        val tailVisibility = if (state.countdownVisible) View.VISIBLE else View.GONE
+        views.setViewVisibility(R.id.widget_separator, tailVisibility)
+        views.setViewVisibility(R.id.widget_next_label, tailVisibility)
+    }
+
+    private fun renderDate(
+        views: RemoteViews,
+        theme: Theme,
+        w: Float,
+        h: Float,
+        fontDivisor: Float,
+    ) {
+        val now = System.currentTimeMillis()
+        text(
+            views, R.id.widget_weekday, weekdayLabel(now), theme.name,
+            min(0.135f * w, 0.42f * h), fontDivisor,
+        )
+        text(
+            views, R.id.widget_date_line, dateLine(now),
+            withAlpha(theme.title, 0.85f),
+            min(0.042f * w, 0.14f * h), fontDivisor,
+        )
+    }
+
+    // -------------------------------------------------------------- bitmaps
+
+    private fun ringBitmap(ringColor: Int, progress: Float, sideDp: Float): Bitmap {
+        val size = (sideDp * 3f).toInt().coerceIn(384, 900)
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val centre = size / 2f
+        val stroke = size * 0.0275f
+        val radius = size * 0.465f
+        val track = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = stroke
+            strokeCap = Paint.Cap.ROUND
+            color = withAlpha(ringColor, 0.34f)
+        }
+        val arc = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = stroke
+            strokeCap = Paint.Cap.ROUND
+            color = ringColor
+        }
+        canvas.drawCircle(centre, centre, radius, track)
+        if (progress > 0.002f) {
+            val rect = RectF(centre - radius, centre - radius, centre + radius, centre + radius)
+            canvas.drawArc(rect, -90f, 360f * progress.coerceIn(0f, 1f), false, arc)
+        }
+        return bitmap
     }
 
     private var arcTypeface: Typeface? = null
@@ -1364,22 +1351,26 @@ object KhatwaWidgetUpdater {
     }
 
     /**
-     * The day arc: Fajr at the left horizon, Isha at the right, each prayer a
-     * dot on the sun's path, the elapsed part filled, the next prayer glowing
-     * and the sun marking now. Drawn as one bitmap so the geometry is exact
-     * at any widget size.
+     * The day arc: Fajr at the left horizon, Isha at the right, each prayer
+     * (and sunrise) a dot on one elliptical sun path, the elapsed part filled,
+     * the next prayer glowing. Mirrors the Dart _ArcPainter geometry exactly.
      */
     private fun arcBitmap(context: Context, theme: Theme, state: State): Bitmap {
         val width = 1080
-        val height = 500
+        val height = 440
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
-        val cx = width / 2f
-        val cy = 442f
-        val radius = 382f
-        val startDeg = 172f
-        val endDeg = 8f
-        val rect = RectF(cx - radius, cy - radius, cx + radius, cy + radius)
+        val cw = width.toFloat()
+        val ch = height.toFloat()
+        val radiusX = cw * 0.44f
+        val radiusY = ch * 0.8f
+        val cx = cw / 2f
+        val cy = ch * 0.86f
+        val rect = RectF(cx - radiusX, cy - radiusY, cx + radiusX, cy + radiusY)
+        val stroke = max(2f, radiusY * 0.025f)
+        val dotR = max(3f, radiusY * 0.045f)
+        val labelSize = min(cw * 0.038f, ch * 0.13f)
+        val labelW = cw * 0.17f
 
         val day = state.entries.filter { it.dayIndex == state.shownDay }
             .associateBy { it.key }
@@ -1389,97 +1380,97 @@ object KhatwaWidgetUpdater {
             if (fajr == null || isha == null || isha <= fajr) return 0f
             return ((ms - fajr).toFloat() / (isha - fajr).toFloat()).coerceIn(0f, 1f)
         }
-        fun angle(frac: Float): Float = startDeg + (endDeg - startDeg) * frac
-        fun point(deg: Float, r: Float = radius): Pair<Float, Float> {
-            val rad = Math.toRadians(deg.toDouble())
-            return (cx + r * cos(rad)).toFloat() to (cy - r * sin(rad)).toFloat()
+        fun point(frac: Float): Pair<Float, Float> {
+            val angle = Math.PI * frac
+            return (cx - radiusX * cos(angle)).toFloat() to
+                (cy - radiusY * sin(angle)).toFloat()
         }
 
         val track = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            strokeWidth = 7f
+            strokeWidth = stroke
             strokeCap = Paint.Cap.ROUND
             color = withAlpha(theme.ring, 0.34f)
         }
         val elapsed = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            strokeWidth = 7f
+            strokeWidth = stroke
             strokeCap = Paint.Cap.ROUND
             color = theme.ring
         }
-        // Android arc angles run clockwise from 3 o'clock: -172° is the left
-        // horizon, sweeping +164° passes over the top to the right horizon.
-        canvas.drawArc(rect, -startDeg, startDeg - endDeg, false, track)
+        // Android angles run clockwise from +x (O'clock): 180 is the left
+        // horizon, sweeping 180° over the top to the right horizon.
+        canvas.drawArc(rect, 180f, 180f, false, track)
         val now = System.currentTimeMillis()
         val nowFrac = fraction(now)
         if (fajr != null && now > fajr) {
-            canvas.drawArc(rect, -startDeg, (startDeg - endDeg) * nowFrac, false, elapsed)
-        }
-
-        // The sun, where the day has reached.
-        if (fajr != null && isha != null && now in fajr..isha) {
-            val (sx, sy) = point(angle(nowFrac))
-            val halo = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = withAlpha(theme.ring, 0.3f)
-            }
-            canvas.drawCircle(sx, sy, 30f, halo)
-            val sun = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = theme.ring }
-            canvas.drawCircle(sx, sy, 15f, sun)
+            canvas.drawArc(rect, 180f, 180f * nowFrac, false, elapsed)
         }
 
         val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             textAlign = Paint.Align.CENTER
             typeface = labelTypeface(context)
+            textSize = labelSize
         }
+        val dotFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+        val dotStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+
+        fun drawPoint(
+            frac: Float,
+            label: String,
+            done: Boolean,
+            highlighted: Boolean,
+            sunrise: Boolean,
+        ) {
+            val (x, y) = point(frac)
+            if (highlighted) {
+                dotFill.color = withAlpha(theme.ring, 0.3f)
+                canvas.drawCircle(x, y, dotR * 2.1f, dotFill)
+            }
+            if (done || highlighted) {
+                dotFill.color = theme.ring
+                canvas.drawCircle(x, y, dotR, dotFill)
+            }
+            dotStroke.strokeWidth = stroke * 0.8f
+            dotStroke.color = if (done || highlighted) {
+                theme.ring
+            } else {
+                withAlpha(theme.name, 0.68f)
+            }
+            canvas.drawCircle(x, y, dotR, dotStroke)
+
+            labelPaint.color = if (highlighted) {
+                theme.name
+            } else {
+                withAlpha(theme.name, 0.68f)
+            }
+            val labelX = (x - labelW / 2f).coerceIn(0f, cw - labelW) + labelW / 2f
+            val top = if (sunrise) {
+                (y - labelSize * 1.9f).coerceIn(0f, max(0f, ch - labelSize * 1.5f))
+            } else {
+                (y + labelSize * 0.7f).coerceIn(0f, max(0f, ch - labelSize * 1.5f))
+            }
+            val rawBaseline = if (sunrise) {
+                top + labelSize * 0.95f
+            } else {
+                top + labelSize * 1.55f
+            }
+            val baseline = rawBaseline.coerceIn(
+                labelSize * 0.85f, ch - labelSize * 0.25f,
+            )
+            canvas.drawText(label, labelX, baseline, labelPaint)
+        }
+
         for (key in PRAYER_KEYS) {
             val entry = day[key] ?: continue
-            val (x, y) = point(angle(fraction(entry.ms)))
             val highlighted = state.highlightedKey == key
             val done = entry.ms <= now && !highlighted
-            if (highlighted) {
-                val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = withAlpha(theme.ring, 0.3f)
-                }
-                canvas.drawCircle(x, y, 34f, glow)
-            }
-            val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = if (done || highlighted) Paint.Style.FILL else Paint.Style.STROKE
-                strokeWidth = 6f
-                color = when {
-                    done || highlighted -> theme.ring
-                    else -> withAlpha(theme.name, 0.55f)
-                }
-            }
-            canvas.drawCircle(x, y, if (highlighted) 17f else 14f, dot)
-            labelPaint.textSize = if (highlighted) 50f else 44f
-            labelPaint.color = when {
-                highlighted -> theme.name
-                done -> withAlpha(theme.name, 0.5f)
-                else -> theme.dimName
-            }
-            val labelX = x.coerceIn(84f, width - 84f)
-            val labelY = min(y + 66f, height - 14f)
-            canvas.drawText(entry.label, labelX, labelY, labelPaint)
+            drawPoint(fraction(entry.ms), entry.label, done, highlighted, false)
         }
-        // Sunrise: the arc's sixth dot (simulation), label above the dot so
-        // it never collides with Fajr's label below its own.
         if (state.sunriseMs > 0L) {
-            val (x, y) = point(angle(fraction(state.sunriseMs)))
-            val done = state.sunriseMs <= now
-            val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = if (done) Paint.Style.FILL else Paint.Style.STROKE
-                strokeWidth = 6f
-                color = if (done) theme.ring else withAlpha(theme.name, 0.55f)
-            }
-            canvas.drawCircle(x, y, 14f, dot)
-            labelPaint.textSize = 44f
-            labelPaint.color =
-                if (done) withAlpha(theme.name, 0.5f) else theme.dimName
-            canvas.drawText(
-                "الشروق",
-                x.coerceIn(84f, width - 84f),
-                max(y - 34f, 48f),
-                labelPaint,
+            drawPoint(
+                fraction(state.sunriseMs), "الشروق",
+                state.sunriseMs <= now, false, true,
             )
         }
         return bitmap

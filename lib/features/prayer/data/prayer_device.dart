@@ -39,23 +39,22 @@ class PrayerDevice {
   static Future<bool> consumeOpenPrayerRequest() async =>
       await _call<bool>('consumeOpenPrayerRequest') ?? false;
 
-  /// Asks the launcher to pin one of Khatwa's widgets (family/size are the
-  /// gallery's own keys, e.g. circular/medium). The appearance config travels
-  /// with the request so the new instance consumes it only for itself.
+  /// Asks the launcher to pin one of Khatwa's widgets (family is the gallery's
+  /// own key, e.g. `circular`; the member resizes it on the home screen). The
+  /// appearance config travels with the request so the new instance consumes
+  /// it only for itself.
   static Future<bool> requestPinWidget(
-    String family,
-    String size, {
+    String family, {
     String? configJson,
   }) async =>
       await _call<bool>('requestPinWidget', <String, Object>{
         'family': family,
-        'size': size,
         'config': configJson ?? '',
       }) ??
       false;
 
-  /// Every placed Khatwa widget with its family, size and per-instance config
-  /// JSON (or null when it still uses the gallery default).
+  /// Every placed Khatwa widget with its family and per-instance config JSON
+  /// (or null when it still uses the gallery default).
   static Future<List<Map<String, Object?>>> widgetInstances() async {
     final raw = await _call<List<dynamic>>('widgetInstances');
     if (raw == null) return const <Map<String, Object?>>[];
