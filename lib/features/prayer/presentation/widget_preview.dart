@@ -395,7 +395,7 @@ class PrayerWidgetPreview extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontFamily: 'Amiri',
-                  fontSize: small ? 11 : (large ? 17 : 14),
+                  fontSize: small ? 9 : (large ? 15 : 12),
                   height: 1,
                   fontWeight: FontWeight.w700,
                   color: highlighted
@@ -403,13 +403,13 @@ class PrayerWidgetPreview extends StatelessWidget {
                       : Color(config.nameColor),
                 ),
               ),
-              SizedBox(height: small ? 1 : 2),
+              const SizedBox(height: 1),
               Text(
                 PrayerWidgetService.formatTimeShort(times[p]),
                 maxLines: 1,
                 style: TextStyle(
                   fontFamily: 'IBM Plex Sans Arabic',
-                  fontSize: small ? 14 : (large ? 26 : 20),
+                  fontSize: small ? 12 : (large ? 23 : 17),
                   height: 1,
                   fontWeight: FontWeight.w700,
                   color: highlighted

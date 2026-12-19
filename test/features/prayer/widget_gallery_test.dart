@@ -61,10 +61,26 @@ void main() {
     expect(preview.config.family, PrayerWidgetFamily.minimal);
     expect(preview.config.nameColor, 0xFFFFFFFF);
 
-    // Index 1 in the curated palette is plain black.
-    await tester.ensureVisible(find.byKey(const ValueKey('name_color_1')));
-    await tester.tap(find.byKey(const ValueKey('name_color_1')));
+    // Index 1 in the curated palette is plain black. The ListView builds
+    // lazily, so scroll down until the name-colour row exists.
+    final blackDot = find.byKey(const ValueKey('name_color_1'));
+    for (var i = 0; i < 10 && blackDot.evaluate().isEmpty; i++) {
+      await tester.drag(find.byType(ListView), const Offset(0, -300));
+      await tester.pumpAndSettle();
+    }
+    expect(blackDot, findsOneWidget);
+    await tester.ensureVisible(blackDot);
+    await tester.tap(blackDot);
     await tester.pumpAndSettle();
+    // Scroll back to the live preview to inspect the applied colour.
+    for (
+      var i = 0;
+      i < 10 && find.byType(PrayerWidgetPreview).evaluate().isEmpty;
+      i++
+    ) {
+      await tester.drag(find.byType(ListView), const Offset(0, 350));
+      await tester.pumpAndSettle();
+    }
     preview = tester.widget<PrayerWidgetPreview>(
       find.byType(PrayerWidgetPreview),
     );
@@ -82,10 +98,9 @@ void main() {
     );
 
     // Choosing another family starts a new pin and updates the live preview.
-    await tester.ensureVisible(
-      find.byKey(const ValueKey('widget_family_grid')),
-    );
-    await tester.tap(find.byKey(const ValueKey('widget_family_grid')));
+    final gridChip = find.byKey(const ValueKey('widget_family_grid'));
+    await tester.ensureVisible(gridChip);
+    await tester.tap(gridChip);
     await tester.pumpAndSettle();
     preview = tester.widget<PrayerWidgetPreview>(
       find.byType(PrayerWidgetPreview),
