@@ -56,7 +56,7 @@ class KhatwaPlayback {
   final StreamController<KhatwaPlaybackSnapshot> _states =
       StreamController<KhatwaPlaybackSnapshot>.broadcast();
   final StreamController<String> _errors = StreamController<String>.broadcast();
-  StreamSubscription<dynamic>? _subscription;
+  bool _started = false;
 
   KhatwaPlaybackSnapshot _snapshot = const KhatwaPlaybackSnapshot();
   bool _endedEmitted = false;
@@ -69,9 +69,11 @@ class KhatwaPlayback {
   /// Starts listening to the native service's state stream. Safe to call more
   /// than once; on a unit test with no platform channel it stays quiet.
   Future<void> start() async {
-    if (_subscription != null) return;
+    if (_started) return;
+    _started = true;
     try {
-      _subscription = _events.receiveBroadcastStream().listen(
+      // Process-lifetime listener: the native service outlives screens.
+      _events.receiveBroadcastStream().listen(
         _onEvent,
         onError: (Object _) {},
         cancelOnError: false,
@@ -153,15 +155,10 @@ class KhatwaPlayback {
   Future<void> stop({String? owner}) async {
     await _invoke<bool>('stop', <String, Object?>{'owner': owner});
     final current = _snapshot;
-    if (owner != null && current.owner != null && current.owner != owner)
+    if (owner != null && current.owner != null && current.owner != owner) {
       return;
-    final idle = KhatwaPlaybackSnapshot(
-      owner: null,
-      playing: false,
-      processing: 'idle',
-      position: Duration.zero,
-      duration: Duration.zero,
-    );
+    }
+    const idle = KhatwaPlaybackSnapshot();
     _snapshot = idle;
     if (!_states.isClosed) _states.add(idle);
   }

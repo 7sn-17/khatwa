@@ -8,7 +8,6 @@ void main() {
   test('the next-prayer family is selectable and serialises its config', () {
     const config = PrayerWidgetConfig(
       family: PrayerWidgetFamily.minimal,
-      size: PrayerWidgetSize.medium,
       ringColor: 0xFFC08A2E,
       backgroundColor: 0xFF142520,
       opacity: 0.7,
@@ -57,7 +56,7 @@ void main() {
       expect(instances.map((e) => e['id']), <int>[42, 77]);
       expect(instances.first['family'], 'minimal');
 
-      final json = '{"family":"circular","size":"small","ringColor":99}';
+      const json = '{"family":"circular","size":"small","ringColor":99}';
       expect(await PrayerDevice.setWidgetConfig(42, json), isTrue);
       expect(
         calls.any(

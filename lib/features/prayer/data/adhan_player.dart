@@ -99,7 +99,6 @@ class RepoAdhanPlayer implements AdhanPlayer {
       id: 'prayer-adhan-preview',
       title: 'معاينة صوت الأذان',
       artist: 'خطوة',
-      album: 'خطوة',
     );
     final ok = await _loadSource(path, tag, volume, waitForEnd: true);
     if (ok && _playback.snapshot.processing == 'ended') {
@@ -172,7 +171,6 @@ class RepoAdhanPlayer implements AdhanPlayer {
         metadata: item,
         owner: 'adhan',
         volume: volume,
-        autoPlay: true,
       );
       if (!ok) {
         await sub?.cancel();
@@ -239,6 +237,5 @@ class RepoAdhanPlayer implements AdhanPlayer {
     id: 'prayer-adhan-${voice.id}',
     title: voice.arabicName,
     artist: 'أذان · خطوة',
-    album: 'خطوة',
   );
 }

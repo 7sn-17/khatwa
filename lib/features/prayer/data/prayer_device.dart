@@ -123,8 +123,8 @@ class PrayerDevice {
     final raw = await _call<List<dynamic>>('widgetInstances');
     if (raw == null) return const <Map<String, Object?>>[];
     return raw
-        .whereType<Map>()
-        .map((entry) => Map<String, Object?>.from(entry))
+        .whereType<Map<Object?, Object?>>()
+        .map(Map<String, Object?>.from)
         .toList(growable: false);
   }
 

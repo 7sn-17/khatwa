@@ -259,7 +259,6 @@ class RecitationController extends _$RecitationController {
           metadata: _mediaMetadata(chapter, verse.location),
           owner: 'recitation',
           start: verse.start,
-          autoPlay: true,
         );
         if (!ok) throw StateError('media_load_failed');
         _loadedChapter = chapter;
@@ -369,7 +368,6 @@ class RecitationController extends _$RecitationController {
       id: '${_reciter.id}:$chapter',
       title: '${_title(chapter)} · آية ${_arabicDigits(ayah)}',
       artist: _reciter.label,
-      album: 'خطوة',
     );
   }
 
