@@ -20,6 +20,7 @@ import 'package:khatwa/logic/providers/auth_provider.dart';
 import 'package:khatwa/ui/models/adhkar_category_view.dart';
 import 'package:khatwa/ui/screens/adhkar/adhkar_landing_screen.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 const Key _shotKey = ValueKey<String>('polish_shot');
 
@@ -126,7 +127,10 @@ Future<void> _pumpShot(
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  setUpAll(_loadFonts);
+  setUpAll(() async {
+    await _loadFonts();
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+  });
   testWidgets('polish screenshots (light + dark)', (tester) async {
     // Capture only on the dedicated CI step with --update-goldens; the normal
     // test run skips this visual harness.
