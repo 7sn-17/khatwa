@@ -1204,7 +1204,7 @@ def patch_prayer_native_assets() -> None:
             encoding="utf-8",
         )
     res = ANDROID / "app" / "src" / "main" / "res"
-    for area in ("xml", "layout", "drawable", "drawable-nodpi", "font"):
+    for area in ("xml", "layout", "drawable", "drawable-nodpi", "font", "values"):
         for source in sorted((assets / "res" / area).glob("*")):
             if source.is_file():
                 target_dir = res / area

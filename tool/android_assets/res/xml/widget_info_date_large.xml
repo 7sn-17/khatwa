@@ -6,7 +6,7 @@
     android:updatePeriodMillis="0"
     android:initialLayout="@layout/widget_date_large"
     android:previewLayout="@layout/widget_date_large"
-    android:description="اليوم بخط عربي والتاريخان الميلادي والهجري"
+    android:description="@string/widget_info_date_large_description"
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"
-    android:label="خطوة — التاريخ (كبير)" />
+    android:label="@string/widget_info_date_large_label" />

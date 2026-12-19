@@ -6,7 +6,7 @@
     android:updatePeriodMillis="0"
     android:initialLayout="@layout/widget_list_small"
     android:previewLayout="@layout/widget_list_small"
-    android:description="كل صلاة في سطر مع علامة ما مضى"
+    android:description="@string/widget_info_list_small_description"
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"
-    android:label="خطوة — قائمة اليوم (صغير)" />
+    android:label="@string/widget_info_list_small_label" />

@@ -6,7 +6,7 @@
     android:updatePeriodMillis="0"
     android:initialLayout="@layout/widget_grid_image_small"
     android:previewLayout="@layout/widget_grid_image_small"
-    android:description="مواقيت اليوم على صورة تتبدّل مع الوقت"
+    android:description="@string/widget_info_grid_image_small_description"
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"
-    android:label="خطوة — بطاقة الصورة (صغير)" />
+    android:label="@string/widget_info_grid_image_small_label" />

@@ -6,7 +6,7 @@
     android:updatePeriodMillis="0"
     android:initialLayout="@layout/widget_arc_medium"
     android:previewLayout="@layout/widget_arc_medium"
-    android:description="الصلوات نقاط على مسار الشمس"
+    android:description="@string/widget_info_arc_medium_description"
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"
-    android:label="خطوة — قوس النهار (متوسط)" />
+    android:label="@string/widget_info_arc_medium_label" />

@@ -6,7 +6,7 @@
     android:updatePeriodMillis="0"
     android:initialLayout="@layout/widget_grid_medium"
     android:previewLayout="@layout/widget_grid_medium"
-    android:description="مواقيت الصلوات الخمس في بطاقة زجاجية"
+    android:description="@string/widget_info_grid_medium_description"
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"
-    android:label="خطوة — شبكة المواقيت (متوسط)" />
+    android:label="@string/widget_info_grid_medium_label" />
