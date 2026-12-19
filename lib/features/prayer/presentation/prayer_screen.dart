@@ -710,31 +710,38 @@ class _TrackingTab extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 16),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'صليت في المسجد ${prayed.length} من 5',
-                        style: const TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          Icon(LucideIcons.flame, size: 16, color: accent),
-                          const SizedBox(width: 4),
-                          Text(
-                            'سلسلة ${c.streak} يوم',
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.onSurface
-                                  .withValues(alpha: 0.7),
-                            ),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'صليت في المسجد ${prayed.length} من 5',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w700,
                           ),
-                        ],
-                      ),
-                    ],
+                        ),
+                        const SizedBox(height: 4),
+                        Row(
+                          children: [
+                            Icon(LucideIcons.flame, size: 16, color: accent),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                'سلسلة ${c.streak} يوم',
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: Theme.of(context).colorScheme.onSurface
+                                      .withValues(alpha: 0.7),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),

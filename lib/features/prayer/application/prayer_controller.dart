@@ -303,6 +303,8 @@ class PrayerController extends ChangeNotifier {
       ...settings.bellEnabled,
       prayer: mode != PrayerNotifyMode.silent,
     };
+    // The icon changes at once; persistence and rescheduling follow.
+    notifyListeners();
     await _changed();
   }
 
