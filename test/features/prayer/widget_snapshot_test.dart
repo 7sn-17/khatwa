@@ -1,7 +1,95 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:khatwa/features/prayer/prayer.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('the next-prayer family is selectable and serialises its config', () {
+    const config = PrayerWidgetConfig(
+      family: PrayerWidgetFamily.minimal,
+      size: PrayerWidgetSize.medium,
+      ringColor: 0xFFC08A2E,
+      backgroundColor: 0xFF142520,
+      opacity: 0.7,
+    );
+    final round = PrayerWidgetConfig.fromJson(
+      Map<String, dynamic>.from(config.toJson()),
+    );
+    expect(round.family, PrayerWidgetFamily.minimal);
+    expect(round.size, PrayerWidgetSize.medium);
+    expect(round.ringColor, 0xFFC08A2E);
+    expect(PrayerWidgetFamily.minimal.arabic, 'الصلاة القادمة');
+  });
+
+  test(
+    'per-widget config and pin config travel over the device channel',
+    () async {
+      const channel = MethodChannel('khatwa/prayer_device');
+      final calls = <MethodCall>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            calls.add(call);
+            if (call.method == 'widgetInstances') {
+              return <Object?>[
+                <String, Object?>{
+                  'id': 42,
+                  'family': 'minimal',
+                  'size': 'medium',
+                  'config': '{"ringColor":123}',
+                },
+                <String, Object?>{
+                  'id': 77,
+                  'family': 'circular',
+                  'size': 'small',
+                  'config': '',
+                },
+              ];
+            }
+            return true;
+          });
+      addTearDown(
+        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, null),
+      );
+
+      final instances = await PrayerDevice.widgetInstances();
+      expect(instances.map((e) => e['id']), <int>[42, 77]);
+      expect(instances.first['family'], 'minimal');
+
+      final json = '{"family":"circular","size":"small","ringColor":99}';
+      expect(await PrayerDevice.setWidgetConfig(42, json), isTrue);
+      expect(
+        calls.any(
+          (c) =>
+              c.method == 'setWidgetConfig' &&
+              (c.arguments as Map)['widgetId'] == 42 &&
+              (c.arguments as Map)['config'] == json,
+        ),
+        isTrue,
+      );
+
+      expect(
+        await PrayerDevice.requestPinWidget(
+          'minimal',
+          'large',
+          configJson: json,
+        ),
+        isTrue,
+      );
+      expect(
+        calls.any(
+          (c) =>
+              c.method == 'requestPinWidget' &&
+              (c.arguments as Map)['family'] == 'minimal' &&
+              (c.arguments as Map)['size'] == 'large' &&
+              (c.arguments as Map)['config'] == json,
+        ),
+        isTrue,
+      );
+    },
+  );
+
   test('widget snapshot uses the app engine, offsets and per-prayer iqama', () {
     final settings = PrayerSettings(
       iqamaMinutes: const {Prayer.fajr: 20, Prayer.maghrib: 5},

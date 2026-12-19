@@ -151,6 +151,11 @@ void main() {
       );
       await _capture(tester, 'prayer_times_$suffix');
 
+      // صلاتي tracking (light + dark, shows the new wording)
+      await tester.tap(find.text('صلاتي'));
+      await tester.pump(const Duration(milliseconds: 550));
+      await _capture(tester, 'prayer_tracking_$suffix');
+
       // Prayer settings
       await _pumpShot(
         tester,
@@ -158,6 +163,21 @@ void main() {
         dark: dark,
       );
       await _capture(tester, 'prayer_settings_$suffix');
+
+      // Prayer widgets gallery (circular + next-prayer family)
+      await _pumpShot(
+        tester,
+        PrayerTheme(child: PrayerWidgetGalleryScreen(controller: c)),
+        dark: dark,
+        settle: const Duration(milliseconds: 500),
+      );
+      await _capture(tester, 'widgets_gallery_$suffix');
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('widget_family_minimal')),
+      );
+      await tester.tap(find.byKey(const ValueKey('widget_family_minimal')));
+      await tester.pump(const Duration(milliseconds: 300));
+      await _capture(tester, 'widgets_gallery_minimal_$suffix');
 
       // Adhan settings, with the inline permissions accordion open.
       await tester.tap(find.text('الأذان والتنبيهات'));
@@ -179,13 +199,6 @@ void main() {
       );
       await _capture(tester, 'location_$suffix');
 
-      // Qibla
-      await _pumpShot(
-        tester,
-        PrayerTheme(child: QiblaScreen(controller: c)),
-        dark: dark,
-      );
-      await _capture(tester, 'qibla_$suffix');
       c.dispose();
 
       // Adhkar landing

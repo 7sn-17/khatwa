@@ -549,18 +549,18 @@ Strict downward dependency: **ui → logic → data**. Do not skip layers.
   `RecitationController.cursor` **alone** (a `ValueNotifier`, five word changes a
   second) while the reader watches only the *ayah*, so a moving highlight never
   rebuilds a page. An ayah split across two printed pages counts from the
-  **ayah's** first word, not the page's. Background playback is `just_audio` behind a **direct `audio_service`
-  handler** (`lib/core/media/audio_playback.dart`): one shared `AudioPlayer`,
-  `KhatwaAudioHandler`, started before `runApp`; recitation and adhan both load
-  through its `load(...)` so the single media session owns one real foreground
-  service and notification. Never reintroduce `just_audio_background` (its
-  proxy rejects a second active player) or a second player instance. The
-  channel `khatwa_playback_v2` is pre-created natively at DEFAULT importance and
-  `VISIBILITY_PUBLIC` (audio_service's fallback is LOW, hidden on Samsung One
-  UI). `MainActivity` extends `AudioServiceActivity`; the generated manifest
-  keeps the media service, media-button receiver and
-  `FOREGROUND_SERVICE_MEDIA_PLAYBACK`. Never fetch the audio through our server,
-  and never cache the audio itself except through the member's own download.
+  **ayah's** first word, not the page's. Background playback is a **native Media3 MediaSessionService + ExoPlayer**
+  (`tool/android_assets/kotlin/KhatwaPlayback.kt`), started from Dart through
+  `lib/core/media/audio_playback.dart`. It owns the only player and the
+  foreground media notification; `just_audio`/`audio_service` are removed.
+  `KhatwaNotificationProvider` pre-creates `default_channel_id` at
+  IMPORTANCE_DEFAULT + VISIBILITY_PUBLIC (never LOW, which One UI hides), and
+  exposes play/pause + stop; `onTaskRemoved` stops and clears the card.
+  `MainActivity` is the standard `FlutterActivity`; the manifest declares
+  `KhatwaPlaybackService` with `foregroundServiceType="mediaPlayback"` and the
+  Media3 session intent filter. Never reintroduce a Dart `AudioPlayer` as a
+  second playback path, never fetch audio through our server, and never cache
+  the audio itself except through the member's own download.
 - **The tab's one search field answers several kinds of question.**
   `parseMushafQuery` (a pure function in `data/mushaf_metadata.dart`) reads the
   field: words → the āyah text search; «البقرة» or «36» → the surah (the list
@@ -730,10 +730,10 @@ design sign-off.
 - **The prayer section is real, local, and opens from «عُدّة».**
   `lib/features/prayer/` holds the approved UI + pure-Dart engine (from the
   `khatwa-prayer-flutter` package) and every native service: GPS (`geolocator`),
-  a native rotation-vector compass with WMM declination, exact alarms through
+  exact alarms through
   `flutter_local_notifications` (one shared response bus with the wird
   reminders — never re-initialise the plugin elsewhere), adhan playback through
-  `just_audio`, SharedPreferences persistence, IANA/DST resolution, WorkManager
+  the native Media3 session, SharedPreferences persistence, IANA/DST resolution, WorkManager
   travel refresh, a native timezone/clock receiver (immediate reschedule,
   background WorkManager one-off), and a full-screen adhan screen. The location
   permission is asked only when the section opens, with an Arabic rationale; a
@@ -746,10 +746,9 @@ design sign-off.
   over a photo may sit on a `KhatwaTokens.dark` scrim.
   The shell has **two tabs only**, المواقيت and صلاتي; the retired تدبّر tab and
   its copy are gone. صلاتي animates a completed prayer (pop + ring + a moving
-  progress ring), never a static check. The qibla dial is a damped custom
-  painter: gold/emerald, a strong needle, a Kaaba marker, upright cardinal
-  letters, bearing/distance and an aligned haptic; calibration appears only at
-  low sensor accuracy. Adhan settings expand «الأذونات» inline (no second
+  progress ring), never a static check. There is **no qibla/compass feature**: it
+  was removed completely (screen, settings row, strings, route, compass channel
+  and tests). Adhan settings expand «الأذونات» inline (no second
   route), and the city list shows all bundled cities, grouped and scrollable.
   **No adhan recording is bundled:** all voices download once
   from the app's free mirrors (jsDelivr → Statically → GitHub raw) on the first
@@ -757,9 +756,12 @@ design sign-off.
   alarm uses Android's default alarm sound, never silence. Every listed mirror
   must answer; the MP3s skip Statically because it answers `403` for them.
   Each row has a working play/pause preview (one at a time, stopped on leave).
-  Audio playback always owns a media notification (play/pause/stop, title,
-  «خطوة» identity). It needs a full APK, never an OTA patch.
-  **1.3.0:** the adhan opens a real full-screen activity over the lock screen
+  Audio playback always owns a **Media3 MediaSessionService** notification
+  (play/pause/stop, title, «خطوة» identity). It needs a full APK, never an OTA
+  patch.
+  **1.3.2:** prayer rows are icon-only again: one mode icon beside the time
+  cycles أذان → تنبيه → بدون; the written pill is gone. صلاتي reads «صليت في
+  المسجد». **1.3.0:** the adhan opens a real full-screen activity over the lock screen
   (USE_FULL_SCREEN_INTENT checked/requested in-app; showWhenLocked,
   turnScreenOn, wake lock, singleTop); when the permission is withheld the
   scheduler posts a heads-up fallback with Android's alarm sound and working
@@ -770,14 +772,14 @@ design sign-off.
   PrayerNativeExtras), assigned separately to الفجر and باقي الصلوات; files
   stay in private storage, are never uploaded, deletion falls back to
   fajr/makkah, and missing/corrupt files use the system alarm with a visible
-  notice. Built-in downloads have pause/resume/cancel. **Prayer widgets:** 12
-  native AppWidgetProviders (circular / gridImage / grid / list ×
+  notice. Built-in downloads have pause/resume/cancel. **Prayer widgets:** 15
+  native AppWidgetProviders (circular / minimal / gridImage / grid / list ×
   small/medium/large) in `tool/android_assets/`, driven by Dart's 32-day
   snapshot (`PrayerWidgetService`), with live Chronometer countdown, iqama,
-  boundary AlarmManager ticks, boot/package/timezone refresh, configurable
-  colours/opacity, and a gallery (`widgets_gallery.dart`) that pins via
-  requestPinAppWidget. The top-bar compass button is now the widgets button;
-  qibla stays in Settings. On the **first prayer entry** the combined
+  boundary AlarmManager ticks, boot/package/timezone refresh, per-widget-id
+  colours/opacity (circular is transparent with the ring only and all text
+  inside), and a gallery (`widgets_gallery.dart`) that pins via
+  requestPinAppWidget. The top-bar button is the widgets button. On the **first prayer entry** the combined
   permissions card asks notifications, exact alarms, location and
   **تنبيهات الشاشة الكاملة** (USE_FULL_SCREEN_INTENT, «حتى يظهر الأذان على
   شاشتك وقت الصلاة» + direct settings button); a refusal leaves the live state

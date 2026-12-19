@@ -31,10 +31,11 @@ object PrayerNativeExtras {
     private const val REQ_MIC = 9301
     private const val REQ_NOTIFICATIONS = 9303
     private const val PREFS = "khatwa_prayer_device"
-    private const val PLAYBACK_CHANNEL_ID = "khatwa_playback_v2"
+    private const val PLAYBACK_CHANNEL_ID = "default_channel_id"
 
     private var pendingPickResult: MethodChannel.Result? = null
     private var pendingMicResult: MethodChannel.Result? = null
+    private var pendingNotificationResult: MethodChannel.Result? = null
     private var recorder: MediaRecorder? = null
     private var recordingPath: String? = null
     private var recordingStartedAt = 0L
@@ -109,6 +110,12 @@ object PrayerNativeExtras {
                 grantResults[0] == PackageManager.PERMISSION_GRANTED
             pendingMicResult?.success(granted)
             pendingMicResult = null
+        }
+        if (requestCode == REQ_NOTIFICATIONS && pendingNotificationResult != null) {
+            val granted = grantResults.isNotEmpty() &&
+                grantResults[0] == PackageManager.PERMISSION_GRANTED
+            pendingNotificationResult?.success(granted)
+            pendingNotificationResult = null
         }
     }
 
@@ -281,7 +288,26 @@ object PrayerNativeExtras {
             "requestPinWidget" -> {
                 val family = call.argument<String>("family") ?: ""
                 val size = call.argument<String>("size") ?: ""
-                result.success(KhatwaWidgetUpdater.requestPin(activity, family, size))
+                val config = call.argument<String>("config") ?: ""
+                result.success(KhatwaWidgetUpdater.requestPin(activity, family, size, config))
+                return true
+            }
+            "widgetInstances" -> {
+                try {
+                    result.success(KhatwaWidgetUpdater.widgetInstances(activity))
+                } catch (_: Exception) {
+                    result.success(emptyList<Map<String, Any?>>())
+                }
+                return true
+            }
+            "setWidgetConfig" -> {
+                val widgetId = call.argument<Int>("widgetId")
+                val config = call.argument<String>("config") ?: ""
+                if (widgetId == null || config.isEmpty()) {
+                    result.success(false)
+                } else {
+                    result.success(KhatwaWidgetUpdater.setWidgetConfig(activity, widgetId, config))
+                }
                 return true
             }
             "isPinWidgetSupported" -> {
@@ -307,13 +333,22 @@ object PrayerNativeExtras {
                         activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
                         PackageManager.PERMISSION_GRANTED
                     ) {
-                        activity.requestPermissions(
-                            arrayOf(Manifest.permission.POST_NOTIFICATIONS),
-                            REQ_NOTIFICATIONS,
-                        )
+                        if (pendingNotificationResult != null) {
+                            result.success(false)
+                        } else {
+                            pendingNotificationResult = result
+                            activity.requestPermissions(
+                                arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                                REQ_NOTIFICATIONS,
+                            )
+                        }
+                    } else {
+                        result.success(true)
                     }
-                } catch (_: Exception) {}
-                result.success(true)
+                } catch (_: Exception) {
+                    pendingNotificationResult = null
+                    result.success(false)
+                }
                 return true
             }
         }

@@ -124,6 +124,7 @@ def patch_gradle() -> None:
 
     text = patch_desugaring(gradle, text)
     text = patch_workmanager_dependency(gradle, text)
+    text = patch_media3_dependencies(gradle, text)
 
     gradle.write_text(text, encoding="utf-8")
     print(
@@ -143,6 +144,10 @@ DESUGAR_JDK_LIBS_VERSION = "2.1.5"
 # the app module's compile classpath by itself. Pinned to workmanager_android
 # 0.10.9's version (pubspec.lock).
 WORKMANAGER_WORK_VERSION = "2.11.2"
+
+# Media3 is the current Android media-session/playback standard. The native
+# KhatwaPlaybackService is a MediaSessionService backed by ExoPlayer.
+MEDIA3_VERSION = "1.5.1"
 
 
 def patch_workmanager_dependency(gradle: pathlib.Path, text: str) -> str:
@@ -171,6 +176,32 @@ def patch_workmanager_dependency(gradle: pathlib.Path, text: str) -> str:
         + f"    {line}\n"
         + "}\n"
     )
+
+
+def patch_media3_dependencies(gradle: pathlib.Path, text: str) -> str:
+    """Expose Media3 ExoPlayer + Session to the native playback service."""
+    if "androidx.media3:media3-exoplayer" in text:
+        return text
+    kts = gradle.suffix == ".kts"
+    if kts:
+        lines = (
+            f'    implementation("androidx.media3:media3-exoplayer:{MEDIA3_VERSION}")\n'
+            f'    implementation("androidx.media3:media3-session:{MEDIA3_VERSION}")\n'
+        )
+    else:
+        lines = (
+            "    implementation 'androidx.media3:media3-exoplayer:"
+            + MEDIA3_VERSION
+            + "'\n"
+            "    implementation 'androidx.media3:media3-session:"
+            + MEDIA3_VERSION
+            + "'\n"
+        )
+    if re.search(r"(?m)^dependencies\s*\{", text):
+        return _insert_before_block_close(
+            text, r"(?m)^dependencies\s*\{", lines
+        )
+    return text.rstrip("\n") + "\n\ndependencies {\n" + lines + "}\n"
 
 
 def patch_desugaring(gradle: pathlib.Path, text: str) -> str:
@@ -259,7 +290,7 @@ MANIFEST_PERMISSIONS = (
     "android.permission.FOREGROUND_SERVICE",
     "android.permission.FOREGROUND_SERVICE_DATA_SYNC",
     # The recitation player is a foreground service too, of the media type:
-    # `just_audio_background` keeps the voice alive with the screen off and puts
+    # The native Media3 media service keeps the voice alive with the screen off and puts
     # a media notification in the shade. Same rule — the typed grant is required
     # by Android 14+ beside the base one.
     "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
@@ -312,16 +343,6 @@ GOOGLE_SERVICES_PLUGIN_VERSION = "4.4.2"
 NOTIFICATIONS_RECEIVER_PACKAGE = "com.dexterous.flutterlocalnotifications"
 
 MANIFEST_RECEIVERS = (
-    (
-        "MediaButtonReceiver",
-        '    <receiver\n'
-        '        android:name="com.ryanheise.audioservice.MediaButtonReceiver"\n'
-        '        android:exported="true">\n'
-        "        <intent-filter>\n"
-        '            <action android:name="android.intent.action.MEDIA_BUTTON" />\n'
-        "        </intent-filter>\n"
-        "    </receiver>\n",
-    ),
     (
         "ScheduledNotificationReceiver",
         '    <receiver android:exported="false" '
@@ -377,23 +398,21 @@ MANIFEST_SERVICES = (
         '        android:exported="false"\n'
         '        android:foregroundServiceType="dataSync" />\n',
     ),
-    # The recitation player's background service, copied from
-    # just_audio_background's README: media playback type, exported (the system
-    # media browser binds to it), and the media-browser intent filter. The
-    # marker is the filter's action, which nothing else in the manifest carries
-    # — the activity's own name (`…AudioServiceActivity`) is a different string.
+    # The app's media session and playback: Media3 MediaSessionService with
+    # ExoPlayer. Media playback type, exported so system media controls and
+    # Samsung's media panel can bind to it.
     (
-        "android.media.browse.MediaBrowserService",
-        '    <service\n'
-        '        android:name="com.ryanheise.audioservice.AudioService"\n'
-        '        android:foregroundServiceType="mediaPlayback"\n'
-        '        android:exported="true">\n'
-        "        <intent-filter>\n"
-        '            <action android:name='
-        '"android.media.browse.MediaBrowserService" />\n'
+        "KhatwaPlaybackService",
+        '    <service android:name=".KhatwaPlaybackService"\n'
+        '        android:exported="true"\n'
+        '        android:foregroundServiceType="mediaPlayback">\n'
+        '        <intent-filter>\n'
+        '            <action android:name="androidx.media3.session.MediaSessionService" />\n'
+        '            <action android:name="android.media.browse.MediaBrowserService" />\n'
         "        </intent-filter>\n"
         "    </service>\n",
     ),
+
 )
 
 
@@ -486,7 +505,7 @@ def patch_manifest() -> None:
         )
         added_services.append(marker)
 
-    # Home-screen widgets: 12 providers (4 families x 3 sizes), the tick
+    # Home-screen widgets: 15 providers (5 families x 3 sizes), the tick
     # receiver and the boot/package/timezone refresh receiver.
     if "KhatwaWidgetCircularSmall" not in text:
         snippet = (ROOT / "tool" / "android_assets" / "manifest_widget_receivers.xml").read_text(
@@ -555,11 +574,10 @@ def patch_manifest() -> None:
 
 DISPLAY_FIX_MARKER = "display_fix.marker"
 
-# MainActivity extends audio_service's activity so the recitation player's
-# background service can bind to it (just_audio_background's documented setup;
-# it is a FlutterActivity subclass, so the engine hooks below are unchanged).
-# Also the marker that says a MainActivity carries the recitation wiring.
-AUDIO_ACTIVITY_BASE = "AudioServiceActivity"
+# MainActivity is the standard FlutterActivity; the native Media3
+# MediaSessionService is the foreground media component and needs no special
+# activity/base class. The marker identifies a MainActivity this script wrote.
+AUDIO_ACTIVITY_BASE = "FlutterActivity"
 
 # The channel between Dart and the sweep's foreground service. It is also how
 # this script recognises the generation of MainActivity it writes, so adding it
@@ -572,11 +590,6 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.hardware.GeomagneticField
-import android.hardware.Sensor
-import android.hardware.SensorEvent
-import android.hardware.SensorEventListener
-import android.hardware.SensorManager
 import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.MediaPlayer
@@ -589,24 +602,16 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.provider.Settings
-import com.ryanheise.audioservice.AudioServiceActivity
+import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 
-class MainActivity : AudioServiceActivity() {
+class MainActivity : FlutterActivity() {
     private var prayerWakeLock: PowerManager.WakeLock? = null
     private var prayerVibrator: Vibrator? = null
     private var prayerFallbackPlayer: MediaPlayer? = null
 
-    private var compassEventSink: EventChannel.EventSink? = null
-    private var compassSensorManager: SensorManager? = null
-    private var compassListener: SensorEventListener? = null
-    private var compassRotationSensor: Sensor? = null
-    private var compassLat: Double? = null
-    private var compassLon: Double? = null
-    private var compassDeclination: Float = 0f
-    private var compassDeclinationAt: Long = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // «إصلاح التشوهات البصرية»: when the member turned the fix on, the
@@ -626,6 +631,7 @@ class MainActivity : AudioServiceActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         PrayerNativeExtras.attach(this, flutterEngine)
+        KhatwaPlaybackBridge.attach(this, flutterEngine)
         // The mushaf sweep is Dart's; this channel only starts, updates and
         // stops the foreground service that keeps the process alive and puts
         // the 604 page fonts in the shade. It is deliberately fail-soft.
@@ -663,8 +669,8 @@ class MainActivity : AudioServiceActivity() {
             }
         }
 
-        // Prayer feature: battery exemption, wake lock, vibration, ringer
-        // silence/restore, and the compass coordinates. All fail-soft.
+        // Prayer feature: battery exemption, wake lock, vibration and ringer
+        // silence/restore. All fail-soft.
         val prayerChannel = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             "khatwa/prayer_device",
@@ -691,16 +697,6 @@ class MainActivity : AudioServiceActivity() {
                         try {
                             startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
                         } catch (_: Exception) {}
-                        result.success(false)
-                    }
-                }
-                "setCompassLocation" -> {
-                    try {
-                        compassLat = call.argument<Double>("latitude")
-                        compassLon = call.argument<Double>("longitude")
-                        compassDeclinationAt = 0L
-                        result.success(true)
-                    } catch (_: Exception) {
                         result.success(false)
                     }
                 }
@@ -818,25 +814,6 @@ class MainActivity : AudioServiceActivity() {
             }
         }
 
-        // Compass: rotation-vector stream, true-north corrected with the WMM
-        // declination for the current coordinates. Emits null when there is no
-        // sensor so the UI shows the fixed bearing honestly.
-        val compassChannel = EventChannel(
-            flutterEngine.dartExecutor.binaryMessenger,
-            "khatwa/compass",
-        )
-        compassChannel.setStreamHandler(object : EventChannel.StreamHandler {
-            override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
-                compassEventSink = events
-                startCompass()
-            }
-
-            override fun onCancel(arguments: Any?) {
-                stopCompass()
-                compassEventSink = null
-            }
-        })
-
         // Timezone/clock changes: the receiver also enqueues the background
         // refresh; this stream is the immediate path while the app is alive.
         val timezoneChannel = EventChannel(
@@ -934,83 +911,7 @@ class MainActivity : AudioServiceActivity() {
         } catch (_: Exception) {}
     }
 
-    private fun startCompass() {
-        val sink = compassEventSink ?: return
-        try {
-            if (compassSensorManager == null) {
-                compassSensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
-            }
-            val sm = compassSensorManager ?: return
-            val sensor = sm.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
-                ?: sm.getDefaultSensor(Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR)
-            if (sensor == null) {
-                stopCompass()
-                sink.success(null)
-                return
-            }
-            if (compassListener != null && compassRotationSensor == sensor) return
-            stopCompass()
-            val listener = object : SensorEventListener {
-                private val rotationMatrix = FloatArray(9)
-                private val orientation = FloatArray(3)
-                private var lastSent = 0L
 
-                override fun onSensorChanged(event: SensorEvent) {
-                    try {
-                        if (event.values.size < 3) return
-                        val now = System.currentTimeMillis()
-                        if (now - lastSent < 40) return
-                        lastSent = now
-                        SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values)
-                        SensorManager.getOrientation(rotationMatrix, orientation)
-                        var azimuth = Math.toDegrees(orientation[0].toDouble()).toFloat()
-                        if (azimuth < 0f) azimuth += 360f
-                        val lat = compassLat
-                        val lon = compassLon
-                        val heading = if (lat != null && lon != null) {
-                            if (compassDeclinationAt == 0L || now - compassDeclinationAt > 600000L) {
-                                val field = GeomagneticField(lat.toFloat(), lon.toFloat(), 0f, now)
-                                compassDeclination = field.declination
-                                compassDeclinationAt = now
-                            }
-                            ((azimuth + compassDeclination) % 360f + 360f) % 360f
-                        } else {
-                            azimuth
-                        }
-                        val accuracy = when (event.accuracy) {
-                            SensorManager.SENSOR_STATUS_ACCURACY_HIGH -> 5.0
-                            SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM -> 15.0
-                            SensorManager.SENSOR_STATUS_ACCURACY_LOW -> 25.0
-                            else -> 35.0
-                        }
-                        compassEventSink?.success(
-                            mapOf("heading" to heading.toDouble(), "accuracy" to accuracy),
-                        )
-                    } catch (_: Exception) {}
-                }
-
-                override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
-            }
-            compassListener = listener
-            compassRotationSensor = sensor
-            val registered = sm.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
-            if (!registered) {
-                stopCompass()
-                sink.success(null)
-            }
-        } catch (_: Exception) {
-            stopCompass()
-            sink.success(null)
-        }
-    }
-
-    private fun stopCompass() {
-        try {
-            compassSensorManager?.unregisterListener(compassListener)
-        } catch (_: Exception) {}
-        compassListener = null
-        compassRotationSensor = null
-    }
 }
 '''
 
@@ -1252,6 +1153,7 @@ def patch_main_activity() -> None:
         and "khatwa/prayer_device" in original
         and "khatwa/prayer_timezone" in original
         and "PrayerNativeExtras" in original
+        and "KhatwaPlaybackBridge" in original
     ):
         print("MainActivity already carries the display-fix flag")
         return
@@ -1424,7 +1326,7 @@ def patch_prayer_native_assets() -> None:
         source = ROOT / "assets" / "prayer" / f"hero_{hero}.jpg"
         if source.exists():
             shutil.copyfile(source, nodpi / f"hero_{hero}.jpg")
-    print("wrote native prayer extras + 12 widget providers/layouts")
+    print("wrote native prayer extras + 15 widget providers/layouts")
 
 
 def _insert_before_block_close(text: str, block: str, line: str) -> str:

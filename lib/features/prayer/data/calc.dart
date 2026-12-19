@@ -508,27 +508,6 @@ PrayerTimes calculatePrayerTimes({
   });
 }
 
-/// Qibla bearing in degrees clockwise from true north, and great-circle
-/// distance to the Kaaba (21.4225, 39.8262) in kilometres.
-({double bearingDegrees, double distanceKm}) qiblaFrom(
-  double latitude,
-  double longitude,
-) {
-  const kaabaLat = 21.4225;
-  const kaabaLon = 39.8262;
-  final dLon = _rad(kaabaLon - longitude);
-  final lat1 = _rad(latitude);
-  final lat2 = _rad(kaabaLat);
-  final y = math.sin(dLon);
-  final x = math.cos(lat1) * math.tan(lat2) - math.sin(lat1) * math.cos(dLon);
-  final bearing = _fix360(_deg(math.atan2(y, x)));
-  final hav =
-      math.pow(math.sin((lat2 - lat1) / 2), 2) +
-      math.cos(lat1) * math.cos(lat2) * math.pow(math.sin(dLon / 2), 2);
-  final distance = 6371 * 2 * math.asin(math.min(1, math.sqrt(hav)));
-  return (bearingDegrees: bearing, distanceKm: distance);
-}
-
 /// Tabular (Kuwaiti) Hijri date. May differ by one day from Umm al-Qura
 /// sighting-based calendars; it is the feature's offline fallback and the only
 /// conversion used unless a sighting-based calendar is added later.

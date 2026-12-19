@@ -161,12 +161,6 @@ void main() {
     expect(Methods.forCountry(null), Methods.mwl);
   });
 
-  test('qibla from Maarrat Misrin ~168 degrees', () {
-    final q = qiblaFrom(35.976, 36.676);
-    expect(q.bearingDegrees, inInclusiveRange(165, 171));
-    expect(q.distanceKm, inInclusiveRange(1550, 1750));
-  });
-
   test('hijri conversion sanity (2026-12-18)', () {
     final h = hijriFromGregorian(date);
     expect(h.year, 1448);

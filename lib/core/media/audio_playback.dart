@@ -1,179 +1,203 @@
 import 'dart:async';
 
-import 'package:audio_service/audio_service.dart';
-import 'package:just_audio/just_audio.dart';
-import 'package:khatwa/core/theme/app_theme.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:khatwa/core/media/media_notification_permission.dart';
 
-/// The one Android media-session channel and playback handler. Created before
-/// `runApp`; the id is also pre-created with default importance by the native
-/// `MainActivity`, so the notification is never hidden in a low-importance
-/// channel on Samsung One UI.
-const String khatwaPlaybackChannelId = 'khatwa_playback_v2';
+/// Metadata shown in the Android Media3 media card (title, artist, album).
+@immutable
+class KhatwaMediaMetadata {
+  const KhatwaMediaMetadata({
+    required this.id,
+    required this.title,
+    required this.artist,
+    this.album = 'خطوة',
+  });
 
-/// The app's one [AudioHandler] instance. `null` only in unit tests that never
-/// call [initKhatwaAudioService].
-KhatwaAudioHandler? khatwaAudioHandler;
-
-/// Initialises the media session, foreground service and notification before
-/// the first frame. Direct `audio_service` (instead of the single-player
-/// `just_audio_background` proxy) lets the recitation and the adhan share one
-/// AudioPlayer without either one being refused a background handler.
-Future<KhatwaAudioHandler> initKhatwaAudioService() async {
-  final existing = khatwaAudioHandler;
-  if (existing != null) return existing;
-  final handler = await AudioService.init(
-    builder: KhatwaAudioHandler.new,
-    config: const AudioServiceConfig(
-      androidNotificationChannelId: khatwaPlaybackChannelId,
-      androidNotificationChannelName: 'تشغيل الصوت — خطوة',
-      androidNotificationChannelDescription: 'التحكم في تلاوة القرآن والأذان',
-      notificationColor: KhatwaColors.emerald,
-      androidNotificationIcon: 'drawable/ic_notification',
-      androidStopForegroundOnPause: false,
-    ),
-  );
-  khatwaAudioHandler = handler;
-  return handler;
+  final String id;
+  final String title;
+  final String artist;
+  final String album;
 }
 
-/// The shared player and its media session.
-///
-/// One player means one real foreground media service: loading a new source
-/// replaces the previous one, sets the MediaItem first (so the notification
-/// always has a title), and every state change is mirrored into
-/// [playbackState]. The notification's play/pause/stop buttons call this
-/// handler, which drives the same player the screens use.
-class KhatwaAudioHandler extends BaseAudioHandler
-    with QueueHandler, SeekHandler {
-  KhatwaAudioHandler() {
-    // The handler lives for the whole process; these listeners are deliberately
-    // never cancelled until the process ends.
-    player.playbackEventStream.listen(
-      (_) => _broadcastState(),
-      onError: (Object _) {},
-    );
-    player.playerStateStream.listen((_) => _broadcastState());
-    _broadcastState();
+/// One state snapshot pushed by the native Media3 service.
+@immutable
+class KhatwaPlaybackSnapshot {
+  const KhatwaPlaybackSnapshot({
+    this.owner,
+    this.playing = false,
+    this.processing = 'idle',
+    this.position = Duration.zero,
+    this.duration = Duration.zero,
+  });
+
+  final String? owner;
+  final bool playing;
+
+  /// `idle | buffering | ready | ended`.
+  final String processing;
+  final Duration position;
+  final Duration duration;
+
+  bool get ended => processing == 'ended';
+  bool get idle => processing == 'idle';
+}
+
+/// Dart side of the native Android Media3 `MediaSessionService` + `ExoPlayer`
+/// (`KhatwaPlayback.kt`). The native service owns the actual player and the
+/// foreground media notification, so there is no second silent audio path:
+/// if `load` fails the caller reports it and no sound plays.
+class KhatwaPlayback {
+  KhatwaPlayback();
+
+  static const MethodChannel _commands = MethodChannel('khatwa/media');
+  static const EventChannel _events = EventChannel('khatwa/media_events');
+
+  final StreamController<KhatwaPlaybackSnapshot> _states =
+      StreamController<KhatwaPlaybackSnapshot>.broadcast();
+  final StreamController<String> _errors = StreamController<String>.broadcast();
+  StreamSubscription<dynamic>? _subscription;
+
+  KhatwaPlaybackSnapshot _snapshot = const KhatwaPlaybackSnapshot();
+  bool _endedEmitted = false;
+
+  KhatwaPlaybackSnapshot get snapshot => _snapshot;
+  String? get owner => _snapshot.owner;
+  Stream<KhatwaPlaybackSnapshot> get states => _states.stream;
+  Stream<String> get errors => _errors.stream;
+
+  /// Starts listening to the native service's state stream. Safe to call more
+  /// than once; on a unit test with no platform channel it stays quiet.
+  Future<void> start() async {
+    if (_subscription != null) return;
+    try {
+      _subscription = _events.receiveBroadcastStream().listen(
+        _onEvent,
+        onError: (Object _) {},
+        cancelOnError: false,
+      );
+    } on Object {
+      // No native side (tests / unsupported platform): methods fail soft.
+    }
   }
 
-  /// The one player for recitation, adhan previews and the full adhan.
-  final AudioPlayer player = AudioPlayer();
+  Future<T?> _invoke<T>(String method, [Object? arguments]) async {
+    await start();
+    try {
+      return await _commands.invokeMethod<T>(method, arguments);
+    } on MissingPluginException {
+      return null;
+    } on PlatformException {
+      return null;
+    }
+  }
 
-  String? _owner;
+  void _onEvent(dynamic raw) {
+    if (raw is! Map) return;
+    final type = raw['type'];
+    if (type == 'error') {
+      final message = raw['message'];
+      if (!_errors.isClosed) _errors.add('$message');
+      return;
+    }
+    if (type != 'state') return;
+    final positionMs = (raw['positionMs'] as num?)?.toInt() ?? 0;
+    final durationMs = (raw['durationMs'] as num?)?.toInt() ?? 0;
+    final next = KhatwaPlaybackSnapshot(
+      owner: raw['owner'] as String?,
+      playing: raw['playing'] == true,
+      processing: raw['processing'] as String? ?? 'idle',
+      position: Duration(milliseconds: positionMs < 0 ? 0 : positionMs),
+      duration: Duration(milliseconds: durationMs < 0 ? 0 : durationMs),
+    );
+    final wasEnded = _endedEmitted;
+    _snapshot = next;
+    if (!_states.isClosed) _states.add(next);
+    if (!next.ended) {
+      _endedEmitted = false;
+    } else if (!wasEnded) {
+      _endedEmitted = true;
+    }
+  }
 
-  /// Which feature last loaded the shared player (`recitation`, `adhan`...),
-  /// so a controller never reacts to the other feature's playback events.
-  String? get owner => _owner;
-
-  /// Loads [source] and announces [item] to the system notification before any
-  /// audio starts.
-  Future<Duration?> load(
-    AudioSource source,
-    MediaItem item, {
+  Future<bool> load({
+    required String uri,
+    required KhatwaMediaMetadata metadata,
     required String owner,
-    Duration? initialPosition,
+    Duration start = Duration.zero,
+    double volume = 1.0,
+    bool autoPlay = true,
   }) async {
-    _owner = owner;
-    mediaItem.add(item);
-    try {
-      await player.stop();
-    } on Object {
-      // A fresh player has nothing to stop.
-    }
-    final duration = await player.setAudioSource(
-      source,
-      initialPosition: initialPosition,
-    );
-    _broadcastState();
-    return duration;
+    final ok = await _invoke<bool>('load', <String, Object>{
+      'uri': uri,
+      'startMs': start.inMilliseconds,
+      'title': metadata.title,
+      'artist': metadata.artist,
+      'album': metadata.album,
+      'mediaId': metadata.id,
+      'autoPlay': autoPlay,
+      'volume': volume.clamp(0.0, 1.0),
+      'owner': owner,
+    });
+    return ok ?? false;
   }
 
-  /// Updates the notification metadata (the ayah line) without reloading.
-  void showMediaItem(MediaItem item) {
-    mediaItem.add(item);
-  }
-
-  /// Stops and clears the media session; the notification disappears cleanly.
-  Future<void> clear({bool clearMediaItem = true}) async {
-    _owner = null;
-    try {
-      await player.stop();
-    } on Object {
-      // Fail-soft.
-    }
-    if (clearMediaItem) mediaItem.add(null);
-    final current = playbackState.hasValue
-        ? playbackState.value
-        : PlaybackState();
-    playbackState.add(
-      current.copyWith(
-        controls: const <MediaControl>[],
-        processingState: AudioProcessingState.idle,
-        playing: false,
-        updatePosition: Duration.zero,
-        bufferedPosition: Duration.zero,
-      ),
-    );
-  }
-
-  @override
   Future<void> play() async {
-    unawaited(player.play());
-    _broadcastState();
+    await _invoke<bool>('play');
   }
 
-  @override
   Future<void> pause() async {
-    await player.pause();
-    _broadcastState();
+    await _invoke<bool>('pause');
   }
 
-  @override
-  Future<void> stop() => clear();
-
-  @override
-  Future<void> seek(Duration position) async {
-    await player.seek(position);
-    _broadcastState();
-  }
-
-  @override
-  Future<void> setSpeed(double speed) async {
-    await player.setSpeed(speed);
-    _broadcastState();
-  }
-
-  @override
-  Future<void> onTaskRemoved() async {
-    // Swiping the app away must take the notification and the sound with it.
-    await clear();
-  }
-
-  void _broadcastState() {
-    final processing = switch (player.processingState) {
-      ProcessingState.idle => AudioProcessingState.idle,
-      ProcessingState.loading => AudioProcessingState.loading,
-      ProcessingState.buffering => AudioProcessingState.buffering,
-      ProcessingState.ready => AudioProcessingState.ready,
-      ProcessingState.completed => AudioProcessingState.completed,
-    };
-    final toggle = player.playing ? MediaControl.pause : MediaControl.play;
-    playbackState.add(
-      playbackState.value.copyWith(
-        controls: <MediaControl>[toggle, MediaControl.stop],
-        systemActions: const <MediaAction>{
-          MediaAction.seek,
-          MediaAction.seekForward,
-          MediaAction.seekBackward,
-        },
-        androidCompactActionIndices: const <int>[0, 1],
-        processingState: processing,
-        playing: player.playing && processing != AudioProcessingState.completed,
-        updatePosition: player.position,
-        bufferedPosition: player.bufferedPosition,
-        speed: player.speed,
-        queueIndex: 0,
-      ),
+  Future<void> stop({String? owner}) async {
+    await _invoke<bool>('stop', <String, Object?>{'owner': owner});
+    final current = _snapshot;
+    if (owner != null && current.owner != null && current.owner != owner)
+      return;
+    final idle = KhatwaPlaybackSnapshot(
+      owner: null,
+      playing: false,
+      processing: 'idle',
+      position: Duration.zero,
+      duration: Duration.zero,
     );
+    _snapshot = idle;
+    if (!_states.isClosed) _states.add(idle);
   }
+
+  Future<void> seek(Duration position) async {
+    await _invoke<bool>('seek', <String, Object>{
+      'positionMs': position.inMilliseconds,
+    });
+  }
+
+  Future<void> setVolume(double volume) async {
+    await _invoke<bool>('setVolume', <String, Object>{
+      'volume': volume.clamp(0.0, 1.0),
+    });
+  }
+
+  Future<void> updateMetadata(KhatwaMediaMetadata metadata) async {
+    await _invoke<bool>('updateMetadata', <String, Object>{
+      'title': metadata.title,
+      'artist': metadata.artist,
+      'album': metadata.album,
+    });
+  }
+
+  /// Android 13+ notification permission is requested before the first sound;
+  /// a refusal still leaves playback working through the media session.
+  Future<void> ensureNotificationPermission() =>
+      MediaNotificationPermission.ensure();
 }
+
+KhatwaPlayback? khatwaPlayback;
+
+Future<KhatwaPlayback> initKhatwaPlayback() async {
+  final playback = khatwaPlayback ??= KhatwaPlayback();
+  await playback.start();
+  return playback;
+}
+
+KhatwaPlayback get playback => khatwaPlayback ??= KhatwaPlayback();

@@ -11,17 +11,19 @@ import 'package:khatwa/features/prayer/data/time_zone.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// The gateways' visual families. Native widget providers use the same keys.
-enum PrayerWidgetFamily { circular, gridImage, grid, list }
+enum PrayerWidgetFamily { circular, minimal, gridImage, grid, list }
 
 extension PrayerWidgetFamilyKey on PrayerWidgetFamily {
   String get key => switch (this) {
     PrayerWidgetFamily.circular => 'circular',
+    PrayerWidgetFamily.minimal => 'minimal',
     PrayerWidgetFamily.gridImage => 'gridImage',
     PrayerWidgetFamily.grid => 'grid',
     PrayerWidgetFamily.list => 'list',
   };
   String get arabic => switch (this) {
     PrayerWidgetFamily.circular => 'دائرة الصلاة',
+    PrayerWidgetFamily.minimal => 'الصلاة القادمة',
     PrayerWidgetFamily.gridImage => 'شبكة بالصور',
     PrayerWidgetFamily.grid => 'شبكة أنيقة',
     PrayerWidgetFamily.list => 'قائمة اليوم',
@@ -106,6 +108,7 @@ abstract final class PrayerWidgetService {
 
   static const String snapshotKey = 'khatwa.prayer.widget.snapshot.v1';
   static const String configKey = 'khatwa.prayer.widget.config.v1';
+  static const String configsKey = 'khatwa.prayer.widget.configs.v1';
   static bool _themeListenerInstalled = false;
 
   static Future<SharedPreferences?> _prefs() async {
@@ -141,6 +144,32 @@ abstract final class PrayerWidgetService {
     } on Object {
       // Fail-soft: the gallery still previews the current choice.
     }
+  }
+
+  /// Saves appearance for one placed widget id only; other placed widgets
+  /// keep their own saved configuration.
+  static Future<bool> saveConfigForWidget(
+    int widgetId,
+    PrayerWidgetConfig config,
+  ) async {
+    final ok = await PrayerDevice.setWidgetConfig(
+      widgetId,
+      jsonEncode(config.toJson()),
+    );
+    if (ok) {
+      final prefs = await _prefs();
+      try {
+        final raw = prefs?.getString(configsKey);
+        final map = raw == null || raw.isEmpty
+            ? <String, Object?>{}
+            : Map<String, Object?>.from(jsonDecode(raw) as Map);
+        map['$widgetId'] = config.toJson();
+        await prefs?.setString(configsKey, jsonEncode(map));
+      } on Object {
+        // Native storage is authoritative; the Dart mirror is best-effort.
+      }
+    }
+    return ok;
   }
 
   static bool _isDark(SharedPreferences? prefs) {

@@ -15,7 +15,6 @@ import 'package:khatwa/features/prayer/presentation/prayer_entry_theme.dart';
 import 'package:khatwa/features/prayer/presentation/prayer_screen.dart'
     show prayerIcon;
 import 'package:khatwa/features/prayer/presentation/prayer_theme.dart';
-import 'package:khatwa/features/prayer/presentation/qibla_screen.dart';
 import 'package:khatwa/features/prayer/presentation/record_voice.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
@@ -64,13 +63,6 @@ class PrayerSettingsScreen extends StatelessWidget {
                 'الموقع',
                 s.locationLabel,
                 () => _push(context, PrayerLocationScreen(controller: c)),
-              ),
-              _row(
-                context,
-                LucideIcons.compass,
-                'القبلة',
-                'بوصلة القبلة واتجاه الكعبة',
-                () => _push(context, QiblaScreen(controller: c)),
               ),
               _row(
                 context,

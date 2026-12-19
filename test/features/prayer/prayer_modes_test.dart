@@ -66,4 +66,19 @@ void main() {
     expect(PrayerNotifyMode.notification.arabic, 'تنبيه');
     expect(PrayerNotifyMode.silent.arabic, 'بدون');
   });
+
+  test('icon tap cycles أذان -> تنبيه -> بدون -> أذان', () {
+    expect(
+      nextPrayerNotifyMode(PrayerNotifyMode.adhan),
+      PrayerNotifyMode.notification,
+    );
+    expect(
+      nextPrayerNotifyMode(PrayerNotifyMode.notification),
+      PrayerNotifyMode.silent,
+    );
+    expect(
+      nextPrayerNotifyMode(PrayerNotifyMode.silent),
+      PrayerNotifyMode.adhan,
+    );
+  });
 }

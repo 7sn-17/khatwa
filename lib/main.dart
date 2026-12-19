@@ -23,13 +23,13 @@ void main() {
         // failure here never delays or blocks launch (see PatchBootstrap).
         await PatchBootstrap.initialize();
 
-        // The recitation's media notification and lock-screen controls. Also
-        // best-effort: a device where the service cannot start still plays the
-        // Quran in the app, it simply has no notification to show.
+        // The native Media3 media session/foreground service. It owns the
+        // actual player, so recitation and adhan can never play invisibly on a
+        // separate in-app player.
         try {
-          await initKhatwaAudioService();
+          await initKhatwaPlayback();
         } on Object catch (error) {
-          debugPrint('Recitation background unavailable: $error');
+          debugPrint('Media session unavailable: $error');
         }
 
         FlutterError.onError = (details) {

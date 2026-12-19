@@ -32,18 +32,6 @@ class PrayerDevice {
     await _call<void>('requestIgnoreBatteryOptimizations');
   }
 
-  /// Gives the native compass the coordinates it needs for true-north
-  /// correction (magnetic declination); nothing is sent off the device.
-  static Future<void> setCompassLocation(
-    double latitude,
-    double longitude,
-  ) async {
-    await _call<void>('setCompassLocation', <String, Object>{
-      'latitude': latitude,
-      'longitude': longitude,
-    });
-  }
-
   /// Holds a partial wake lock while the adhan plays.
   static Future<void> acquireWakeLock() async {
     await _call<void>('acquireWakeLock');
@@ -115,11 +103,36 @@ class PrayerDevice {
       await _call<bool>('consumeOpenPrayerRequest') ?? false;
 
   /// Asks the launcher to pin one of Khatwa's widgets (family/size are the
-  /// gallery's own keys, e.g. circular/medium).
-  static Future<bool> requestPinWidget(String family, String size) async =>
+  /// gallery's own keys, e.g. circular/medium). The appearance config travels
+  /// with the request so the new instance consumes it only for itself.
+  static Future<bool> requestPinWidget(
+    String family,
+    String size, {
+    String? configJson,
+  }) async =>
       await _call<bool>('requestPinWidget', <String, Object>{
         'family': family,
         'size': size,
+        'config': configJson ?? '',
+      }) ??
+      false;
+
+  /// Every placed Khatwa widget with its family, size and per-instance config
+  /// JSON (or null when it still uses the gallery default).
+  static Future<List<Map<String, Object?>>> widgetInstances() async {
+    final raw = await _call<List<dynamic>>('widgetInstances');
+    if (raw == null) return const <Map<String, Object?>>[];
+    return raw
+        .whereType<Map>()
+        .map((entry) => Map<String, Object?>.from(entry))
+        .toList(growable: false);
+  }
+
+  /// Persists appearance for one placed widget id and redraws only it.
+  static Future<bool> setWidgetConfig(int widgetId, String configJson) async =>
+      await _call<bool>('setWidgetConfig', <String, Object>{
+        'widgetId': widgetId,
+        'config': configJson,
       }) ??
       false;
 

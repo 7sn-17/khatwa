@@ -2,7 +2,7 @@
 ///
 /// The UI and the pure-Dart calculation engine came from the approved
 /// `khatwa-prayer-flutter` package; this feature folder wires the real native
-/// services behind them (GPS, compass, exact alarms, adhan audio, persistence)
+/// services behind them (GPS, exact alarms, adhan audio, persistence)
 /// and is opened from the «عُدّة» gateway.
 library;
 
@@ -14,7 +14,6 @@ export 'data/adhan_scheduler.dart';
 export 'data/adhan_voices.dart';
 export 'data/calc.dart';
 export 'data/cities.dart';
-export 'data/compass_service.dart';
 export 'data/custom_voice_store.dart';
 export 'data/location_service.dart';
 export 'data/prayer_device.dart';
@@ -29,7 +28,6 @@ export 'presentation/prayer_entry_screen.dart';
 export 'presentation/prayer_entry_theme.dart';
 export 'presentation/prayer_screen.dart';
 export 'presentation/prayer_theme.dart';
-export 'presentation/qibla_screen.dart';
 export 'presentation/record_voice.dart';
 export 'presentation/settings_screens.dart';
 export 'presentation/widgets_gallery.dart';

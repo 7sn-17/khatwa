@@ -22,21 +22,18 @@ class PrayerController extends ChangeNotifier {
     PrayerStore? store,
     AdhanScheduler? scheduler,
     LocationService? location,
-    CompassService? compass,
     AdhanPlayer? player,
     this.travel,
     Stream<void>? timeZoneChanges,
   }) : store = store ?? InMemoryPrayerStore(),
        scheduler = scheduler ?? InMemoryAdhanScheduler(),
        location = location ?? InMemoryLocationService(),
-       compass = compass ?? InMemoryCompassService(),
        player = player ?? InMemoryAdhanPlayer(),
        _timeZoneChanges = timeZoneChanges ?? PrayerDevice.timeZoneChanges;
 
   final PrayerStore store;
   final AdhanScheduler scheduler;
   final LocationService location;
-  final CompassService compass;
   final AdhanPlayer player;
   final PrayerTravelService? travel;
   final Stream<void> _timeZoneChanges;
@@ -71,7 +68,6 @@ class PrayerController extends ChangeNotifier {
     _hadSavedSettings = saved != null;
     now = prayerWallNow(settings);
     tracking = await store.loadTracking();
-    await compass.setLocation(settings.latitude, settings.longitude);
     try {
       _timeZoneSub = _timeZoneChanges.listen(
         (_) => unawaited(rescheduleNow()),
@@ -120,7 +116,6 @@ class PrayerController extends ChangeNotifier {
   void dispose() {
     _ticker?.cancel();
     unawaited(_timeZoneSub?.cancel());
-    unawaited(compass.dispose());
     unawaited(player.dispose());
     super.dispose();
   }
@@ -177,7 +172,6 @@ class PrayerController extends ChangeNotifier {
     _hadSavedSettings = true;
     await store.saveSettings(settings);
     if (reschedule) await scheduler.reschedule(settings);
-    await compass.setLocation(settings.latitude, settings.longitude);
     await travel?.sync(settings);
     await PrayerWidgetService.sync(settings);
     notifyListeners();

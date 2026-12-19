@@ -19,6 +19,14 @@ extension PrayerNotifyModeAr on PrayerNotifyMode {
   };
 }
 
+/// The single tap-cycle behind the icon-only prayer row:
+/// أذان → تنبيه → بدون → أذان.
+PrayerNotifyMode nextPrayerNotifyMode(PrayerNotifyMode mode) => switch (mode) {
+  PrayerNotifyMode.adhan => PrayerNotifyMode.notification,
+  PrayerNotifyMode.notification => PrayerNotifyMode.silent,
+  PrayerNotifyMode.silent => PrayerNotifyMode.adhan,
+};
+
 /// One adhan recording: downloaded once to the device, never bundled in the
 /// APK. The recording lives on the app's free mirrors (jsDelivr, Statically,
 /// GitHub raw), tried in that order.
@@ -180,19 +188,6 @@ abstract class LocationService {
   currentPosition();
 }
 
-/// Compass heading stream: clockwise degrees from true north, smoothed, or
-/// `null` when the device has no sensor. [accuracyDegrees] is a rough angular
-/// error used only for the calibration hint.
-abstract class CompassService {
-  Stream<double?> get headingDegrees;
-  Stream<double> get accuracyDegrees;
-
-  /// Gives the compass the current coordinates for true-north correction.
-  Future<void> setLocation(double latitude, double longitude);
-
-  Future<void> dispose();
-}
-
 /// Exact-alarm scheduling for adhan/notifications: at least seven days ahead,
 /// rolled forward on every open, rescheduled on any settings change, and
 /// restored after reboot/app update by the notification plugin's receivers.
@@ -218,8 +213,8 @@ abstract class AdhanScheduler {
   Future<void> requestFullScreenIntentPermission() async {}
 }
 
-/// Adhan audio playback: downloaded-once voices through `just_audio` (whose
-/// background service keeps playing with the screen off), with Android's own
+/// Adhan audio playback: downloaded-once voices through the native Media3
+/// service (which keeps playing with the screen off), with Android's own
 /// alarm sound as the fallback until a voice is stored.
 abstract class AdhanPlayer {
   Future<void> playPreview(String voiceId, double volume);
@@ -282,17 +277,6 @@ class InMemoryLocationService implements LocationService {
   @override
   Future<({double latitude, double longitude, String? label})?>
   currentPosition() async => null;
-}
-
-class InMemoryCompassService implements CompassService {
-  @override
-  Stream<double?> get headingDegrees => Stream.value(null);
-  @override
-  Stream<double> get accuracyDegrees => Stream.value(0);
-  @override
-  Future<void> setLocation(double latitude, double longitude) async {}
-  @override
-  Future<void> dispose() async {}
 }
 
 class InMemoryAdhanScheduler implements AdhanScheduler {

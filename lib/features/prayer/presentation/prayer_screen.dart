@@ -442,6 +442,8 @@ class _PrayerRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = KhatwaTokens.of(context);
     final accent = t.pri;
+    final muted = Theme.of(context).colorScheme.onSurface
+        .withValues(alpha: 0.35);
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 2),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
@@ -461,89 +463,16 @@ class _PrayerRow extends StatelessWidget {
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  prayer.arabic,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: isNext ? FontWeight.w800 : FontWeight.w500,
-                    color: isNext ? accent : null,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                PopupMenuButton<PrayerNotifyMode>(
-                  key: ValueKey('prayer_mode_${prayer.name}'),
-                  tooltip: 'وضع ${prayer.arabic}',
-                  initialValue: mode,
-                  onSelected: onMode,
-                  padding: EdgeInsets.zero,
-                  itemBuilder: (context) => <PopupMenuEntry<PrayerNotifyMode>>[
-                    for (final m in PrayerNotifyMode.values)
-                      CheckedPopupMenuItem<PrayerNotifyMode>(
-                        value: m,
-                        checked: m == mode,
-                        child: Row(
-                          children: [
-                            Icon(_modeIcon(m), size: 18, color: accent),
-                            const SizedBox(width: 8),
-                            Text(m.arabic),
-                          ],
-                        ),
-                      ),
-                  ],
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: mode == PrayerNotifyMode.silent
-                          ? Colors.transparent
-                          : accent.withValues(alpha: 0.10),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: mode == PrayerNotifyMode.silent
-                            ? t.line
-                            : accent,
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          _modeIcon(mode),
-                          size: 17,
-                          color: mode == PrayerNotifyMode.silent
-                              ? t.muted
-                              : accent,
-                        ),
-                        const SizedBox(width: 2),
-                        Flexible(
-                          child: Text(
-                            mode.arabic,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: mode == PrayerNotifyMode.silent
-                                  ? t.muted
-                                  : accent,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
+            child: Text(
+              prayer.arabic,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: isNext ? FontWeight.w800 : FontWeight.w500,
+                color: isNext ? accent : null,
+              ),
             ),
           ),
-          const SizedBox(width: 6),
           Text(
             formatTimeAr(time),
             style: TextStyle(
@@ -551,6 +480,20 @@ class _PrayerRow extends StatelessWidget {
               fontWeight: isNext ? FontWeight.w800 : FontWeight.w600,
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
+          ),
+          const SizedBox(width: 6),
+          IconButton(
+            key: ValueKey('prayer_mode_${prayer.name}'),
+            tooltip: 'وضع ${prayer.arabic}: ${mode.arabic}',
+            visualDensity: VisualDensity.compact,
+            constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+            padding: EdgeInsets.zero,
+            icon: Icon(
+              _modeIcon(mode),
+              size: 19,
+              color: mode == PrayerNotifyMode.silent ? muted : accent,
+            ),
+            onPressed: () => onMode(nextPrayerNotifyMode(mode)),
           ),
         ],
       ),
@@ -771,7 +714,7 @@ class _TrackingTab extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'صلّيت ${prayed.length} من 5',
+                        'صليت في المسجد ${prayed.length} من 5',
                         style: const TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.w700,

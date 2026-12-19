@@ -75,20 +75,6 @@ class _FakeLocation implements LocationService {
   currentPosition() async => position;
 }
 
-class _FakeCompass implements CompassService {
-  @override
-  Stream<double?> get headingDegrees => const Stream<double?>.empty();
-
-  @override
-  Stream<double> get accuracyDegrees => const Stream<double>.empty();
-
-  @override
-  Future<void> setLocation(double latitude, double longitude) async {}
-
-  @override
-  Future<void> dispose() async {}
-}
-
 void main() {
   test('a denied permission leaves the city and schedules nothing', () async {
     final scheduler = _RecordingScheduler();
@@ -97,7 +83,6 @@ void main() {
       store: InMemoryPrayerStore(),
       scheduler: scheduler,
       location: location,
-      compass: _FakeCompass(),
       player: InMemoryAdhanPlayer(),
     );
     await controller.init();
@@ -118,7 +103,6 @@ void main() {
       store: InMemoryPrayerStore(),
       scheduler: scheduler,
       location: location,
-      compass: _FakeCompass(),
       player: InMemoryAdhanPlayer(),
     );
     await controller.init();
@@ -136,7 +120,6 @@ void main() {
     final controller = PrayerController(
       store: InMemoryPrayerStore(),
       scheduler: scheduler,
-      compass: _FakeCompass(),
       player: InMemoryAdhanPlayer(),
     );
     await controller.init();
@@ -157,7 +140,6 @@ void main() {
     final controller = PrayerController(
       store: InMemoryPrayerStore(),
       scheduler: scheduler,
-      compass: _FakeCompass(),
       player: InMemoryAdhanPlayer(),
     );
     await controller.init();

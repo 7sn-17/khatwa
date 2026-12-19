@@ -111,7 +111,6 @@ void main() {
     final controller = PrayerController(
       store: InMemoryPrayerStore(),
       scheduler: scheduler,
-      compass: InMemoryCompassService(),
       player: InMemoryAdhanPlayer(),
       timeZoneChanges: stream.stream,
     );

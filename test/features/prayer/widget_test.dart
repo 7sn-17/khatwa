@@ -43,7 +43,7 @@ void main() {
 
     await tester.tap(find.text('صلاتي'));
     await tester.pump(const Duration(milliseconds: 450));
-    expect(find.textContaining('من 5'), findsOneWidget);
+    expect(find.text('صليت في المسجد 0 من 5'), findsOneWidget);
     expect(find.text('السبت'), findsOneWidget);
     expect(find.text('الجمعة'), findsOneWidget);
 
@@ -54,6 +54,42 @@ void main() {
     expect(tester.binding.transientCallbackCount, greaterThan(0));
     await tester.pumpAndSettle();
     expect(find.text('1/5'), findsOneWidget);
+    c.dispose();
+  });
+
+  testWidgets('prayer row has one mode icon beside time and cycles on tap', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final c = PrayerController();
+    await c.init();
+    await tester.pumpWidget(wrap(c));
+    await tester.pump(const Duration(milliseconds: 100));
+
+    // No written pill under any prayer name.
+    expect(find.text('أذان'), findsNothing);
+    expect(find.text('تنبيه'), findsNothing);
+    expect(find.text('بدون'), findsNothing);
+    expect(find.byType(PopupMenuButton<PrayerNotifyMode>), findsNothing);
+
+    final modeButton = find.byKey(const ValueKey('prayer_mode_fajr'));
+    expect(modeButton, findsOneWidget);
+    expect(
+      find.descendant(of: modeButton, matching: find.byType(Text)),
+      findsNothing,
+    );
+    expect(c.settings.notifyModes[Prayer.fajr], PrayerNotifyMode.adhan);
+    await tester.tap(modeButton);
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(c.settings.notifyModes[Prayer.fajr], PrayerNotifyMode.notification);
+    await tester.tap(modeButton);
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(c.settings.notifyModes[Prayer.fajr], PrayerNotifyMode.silent);
+    await tester.tap(modeButton);
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(c.settings.notifyModes[Prayer.fajr], PrayerNotifyMode.adhan);
     c.dispose();
   });
 
@@ -87,6 +123,7 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('مذهب العصر'), findsOneWidget);
+    expect(find.text('القبلة'), findsNothing);
     expect(find.text('الجمهور'), findsOneWidget);
     expect(find.text('الحنفي'), findsOneWidget);
     await tester.tap(find.text('الحنفي'));

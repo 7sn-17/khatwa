@@ -4,7 +4,6 @@ import 'package:khatwa/core/storage/shared_preferences_provider.dart';
 import 'package:khatwa/features/prayer/application/prayer_controller.dart';
 import 'package:khatwa/features/prayer/data/adhan_player.dart';
 import 'package:khatwa/features/prayer/data/adhan_scheduler.dart';
-import 'package:khatwa/features/prayer/data/compass_service.dart';
 import 'package:khatwa/features/prayer/data/custom_voice_store.dart';
 import 'package:khatwa/features/prayer/data/location_service.dart';
 import 'package:khatwa/features/prayer/data/prayer_store.dart';
@@ -24,10 +23,6 @@ PrayerStore prayerStore(Ref ref) =>
 /// Exact-alarm scheduler (one plugin, one response bus).
 @Riverpod(keepAlive: true)
 RepoAdhanScheduler prayerScheduler(Ref ref) => RepoAdhanScheduler();
-
-/// The real compass stream.
-@Riverpod(keepAlive: true)
-NativeCompassService prayerCompass(Ref ref) => NativeCompassService();
 
 /// The adhan player; the controller owns its lifetime.
 @Riverpod(keepAlive: true)
@@ -63,7 +58,6 @@ PrayerController prayerController(Ref ref) {
     store: ref.watch(prayerStoreProvider),
     scheduler: ref.watch(prayerSchedulerProvider),
     location: const RepoLocationService(),
-    compass: ref.watch(prayerCompassProvider),
     player: ref.watch(prayerPlayerProvider),
     travel: ref.watch(prayerTravelProvider),
   );

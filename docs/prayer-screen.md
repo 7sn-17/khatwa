@@ -24,7 +24,6 @@ APK**, never an OTA patch.
 | Shared models/interfaces | `data/services.dart` |
 | Persistence | `data/prayer_store.dart` |
 | GPS | `data/location_service.dart` |
-| Native compass | `data/compass_service.dart`, `data/prayer_device.dart` |
 | Notification plan + scheduler + fallback channel | `data/adhan_plan.dart`, `data/adhan_scheduler.dart` |
 | Adhan voices, player, download state machine | `data/adhan_voices.dart`, `data/adhan_player.dart`, `data/voice_store.dart` |
 | IANA/DST + location wall clock | `data/time_zone.dart` |
@@ -53,18 +52,17 @@ anywhere — see `AGENTS.md`). Behaviour and layout are otherwise unchanged.
 - The picker is `PrayerLocationScreen`; choosing a city auto-selects its
   country's method and the Syria/Lebanon precaution defaults (MWL, Dhuhr +1,
   Maghrib +2).
-- `QiblaScreen`, settings sub-screens and the adhan screen are wrapped in the
-  same prayer theme when pushed.
+- Settings sub-screens and the adhan screen are wrapped in the same prayer
+  theme when pushed.
 
 ## Native wiring (every `TODO(opencode)` is gone)
 
 | Service | Implementation |
 |---|---|
 | GPS | `geolocator`: permission only from the prayer section; exact coordinates; display label resolved **offline** from the bundled city list (`nearestCity`), so coordinates never leave the phone. Denied/disabled/timeout → `null` → city picker. |
-| Compass | Native Android EventChannel: rotation-vector sensor, `GeomagneticField` declination (WMM) for true north, accuracy mapped for the calibration hint. Smoothing in Dart. No sensor → `null`; the UI shows the fixed bearing honestly. |
 | Exact alarms | `flutter_local_notifications`, ten days planned ahead, rolled forward on every open. Exact when granted, inexact with a clear status otherwise. Dated one-shots with stable ids; stale ids cancelled exactly (`staleAdhanIds`). Boot/app-update restore is the plugin's receivers. Per-prayer mode and bell respected; pre-adhan, iqama, Friday and special Fajr alarms real. |
 | Timezone / clock change | Native `PrayerTimezoneReceiver` for `TIMEZONE_CHANGED`, `TIME_CHANGED` and `DATE_CHANGED`: while the app is alive it signals Dart immediately (`khatwa/prayer_timezone`), and it always enqueues a one-off WorkManager task (`khatwa.prayer.timezone`) that reloads settings and reschedules in the background — never waiting for the hourly travel worker or app open. Re-posts the same stable ids and cancels only stale ones, so no duplicate alarm remains. |
-| Adhan audio | `just_audio` (same media service as the recitation): full-screen intent opens `PrayerAdhanScreen`, which pauses any recitation, plays the chosen voice, holds a partial wake lock, vibrates when enabled, and offers stop / snooze 5 minutes. **No audio is bundled.** All five voices download once to the device on the first prayer-screen open (default voice first, sequential, in the background), resumable with HTTP `Range`, from jsDelivr → Statically → GitHub raw. Stored files are never downloaded again; choosing an undownloaded voice starts its download with progress in its own row. Until a voice is stored, the notification uses the dedicated «صوت النظام» channel (Android's default alarm sound) and the full-screen screen plays Android's default alarm ringtone — the alarm is never silent. |
+| Adhan audio | Native Media3 `MediaSessionService`/ExoPlayer (`KhatwaPlayback.kt`, same media session as the recitation): full-screen intent opens `PrayerAdhanScreen`, which pauses any recitation, plays the chosen voice, holds a partial wake lock, vibrates when enabled, and offers stop / snooze 5 minutes. **No audio is bundled.** All five voices download once to the device on the first prayer-screen open (default voice first, sequential, in the background), resumable with HTTP `Range`, from jsDelivr → Statically → GitHub raw. Stored files are never downloaded again; choosing an undownloaded voice starts its download with progress in its own row. Until a voice is stored, the notification uses the dedicated «صوت النظام» channel (Android's default alarm sound) and the full-screen screen plays Android's default alarm ringtone — the alarm is never silent. |
 | Silent during prayer | Native `AudioManager`: saves the previous ringer mode, switches to silent/vibrate, and a native AlarmManager receiver restores it after the chosen duration — only if the member has not changed the mode meanwhile (an interruption is never overwritten). |
 | Persistence | `RepoPrayerStore` over the app's existing `SharedPreferences`; settings, صلاتي tracking (bounded to 400 days) and the GPS-prompt flag. No Supabase table or query. |
 | Travel refresh | `workmanager` periodic task (hourly at most) behind the explicit opt-in **and** «all the time» location. It compares the latest fix with the stored position and, past 20 km, updates the coordinates, recalculates and reschedules — without opening the app. With the opt-in off, times refresh on app open. |
@@ -153,8 +151,8 @@ prayer screen and the «عُدّة» pill so they agree.
 
 - All 17 package tests are kept: exact Aladhan values (Makkah/Cairo), Istanbul
   within a minute, owner-verified Maarrat Misrin (6:06 / 12:31 / 3:04 / 5:23 /
-  6:48), Hanafi Asr, Ramadan Isha, high latitude, country mapping, qibla, city
-  search, tracking/streak, and the light/dark/1.3× widget tests.
+  6:48), Hanafi Asr, Ramadan Isha, high latitude, country mapping, city search,
+  tracking/streak, and the light/dark/1.3× widget tests.
 - Added: the ten-day notification plan (no past instants, at least seven days,
   silent/bell-off suppression, reminders/Friday/Fajr, stable unique ids, stale
   ids after rollover), store round-trip and tracking bound, London DST
@@ -188,8 +186,8 @@ prayer screen and the «عُدّة» pill so they agree.
 ## Remaining work, in priority order
 
 1. Owner device test: hero images offline, voice downloads/resume/fallback,
-   timezone change, location flow, adhan closed/screen-off, reboot, compass,
-   travel, dark/large font, city search.
+   timezone change, location flow, adhan closed/screen-off, reboot, travel,
+   dark/large font, city search.
 2. Verify full-screen intent behaviour on the owner's Android version (some OEMs
    revoke it); if it is withheld, the notification still opens the adhan screen
    when tapped but audio starts only then.
@@ -205,13 +203,8 @@ prayer screen and the «عُدّة» pill so they agree.
   card, text, accent and control reads `KhatwaTokens.of(context)`; hero photos
   keep only a `KhatwaTokens.dark` scrim. `prayerLightTheme()` / `prayerDarkTheme()`
   are aliases to `AppTheme.light` / `AppTheme.dark` for tests.
-* **Qibla:** custom `CustomPainter` dial in emerald/gold: ticks, upright
-  cardinal letters that move with the heading but never rotate, a strong
-  two-tone needle, a Kaaba marker at the qibla bearing, bearing and distance,
-  aligned ring/text + medium haptic. Heading is damped on a `Ticker`
-  (τ≈90 ms, frame-rate independent) and repainted through a `ValueNotifier`, so
-  the screen is not rebuilt per sensor event. Calibration hint appears only at
-  accuracy > 15 (low).
+* **Qibla:** later removed completely in 1.3.2; no entry, route, string or
+  compass code remains.
 * **Two tabs:** the shell is المواقيت | صلاتي only; تدبّر, its copy and its
   carousel are deleted. صلاتي animates a completed prayer (pop/ring/check) and
   animates the top ring and count.
@@ -234,9 +227,7 @@ prayer screen and the «عُدّة» pill so they agree.
   media items carry title/artist/album «خطوة».
 * **Performance:** hero/card images decode at bounded widths/heights
   (`cacheWidth`/`cacheHeight`) and are precached after the first frame on the
-  prayer, adhkar landing and reading screens; the qibla no longer rebuilds the
-  screen per sensor event. The suspected exit lag was full-resolution JPEG/PNG
-  decode plus the 180 ms `AnimatedRotation` rebuild on qibla; both are removed.
+  prayer, adhkar landing and reading screens.
 
 ## 1.3.0 — adhan takeover, custom voices, prayer widgets (2026-12-19)
 
@@ -289,9 +280,10 @@ prayer screen and the «عُدّة» pill so they agree.
   native reads the same snapshot, schedules an `AlarmManager` tick at every
   prayer/iqama boundary (and a boot/package/timezone/date/locale receiver),
   and falls back to the last correct snapshot when unavailable. The top bar's
-  compass button is replaced by `أدوات الصلاة` (`widgets_gallery.dart`): live
-  preview, family/size/colour/opacity customisation, and `requestPinAppWidget`
-  with unsupported-launcher guidance. Qibla remains in Settings → «القبلة».
+  compass button was replaced by `أدوات الصلاة` (`widgets_gallery.dart`); it
+  now offers live preview, family/size/colour/opacity customisation, per-widget
+  config and `requestPinAppWidget` with unsupported-launcher guidance. The old
+  qibla row was removed in 1.3.2.
   The native extras live in `tool/android_assets/` and are copied by
   `tool/patch_android_release.py`; `RECORD_AUDIO` and widget receivers are
   added to the generated manifest.
@@ -320,3 +312,33 @@ prayer screen and the «عُدّة» pill so they agree.
 * Theme contrast fix: the seeded color scheme keeps a light `onPrimary` on the
   brand emerald in both themes, so filled/primary buttons are never dark-green
   on dark-green.
+
+
+## 1.3.2 — real-device follow-up fixes (2026-12-19)
+
+* **Prayer mode:** the pill/written «أذان/تنبيه» selector is deleted. Rows are
+  the old design again: prayer icon, name, time, then one icon-only button
+  beside the time. Tapping cycles **أذان → تنبيه → بدون → أذان** with a distinct
+  icon per mode; the tooltip states the mode, no text sits beside the icon and
+  nothing is under the prayer name.
+* **Circular widget:** fully transparent background (no panel/card/backdrop);
+  a large ring fills the square widget; countdown at the top inside, prayer
+  name in the middle, time below, iqama countdown in the same layout after
+  adhan. Nothing is drawn outside the circle. Per-instance appearance is saved
+  natively per widget id (`widget_config_<id>`); editing one placed widget in
+  the gallery changes only that widget. A new **«الصلاة القادمة» (minimal)**
+  family joins the gallery at small/medium/large with a matching preview.
+  Native providers: 5 families × 3 sizes = 15.
+* **Media notification:** replaced the audio_service/just_audio stack with a
+  native Media3 `MediaSessionService` + ExoPlayer (`KhatwaPlayback.kt`),
+  DEFAULT-importance public channel, play/pause + stop actions, per-ayah
+  metadata, task-removal cleanup. Details in
+  `docs/media-notification-audit.md`.
+* **Qibla removed completely:** settings row, screen, routes, strings, compass
+  service/controller plumbing, native sensor channel, tests, docs and visual
+  screenshot capture are gone.
+* **Wording:** صلاتي header now reads «صليت في المسجد ${prayed.length} من 5».
+* **Screenshots:** CI visual harness now captures prayer times, صلاتي,
+  prayer settings and the widgets gallery in light + dark. Real home-screen
+  widget and device notification screenshots cannot be produced in this
+  checkout (no Android SDK/device); they are in Hassan's manual list.

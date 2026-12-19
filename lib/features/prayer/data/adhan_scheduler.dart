@@ -26,8 +26,8 @@ import 'package:timezone/timezone.dart' as tz;
 ///   * the plugin's boot/package-replaced receivers restore the alarms after a
 ///     reboot or an app update;
 ///   * a full-screen adhan intent opens the app, where the adhan screen plays
-///     the recording through `just_audio` (whose media service keeps it alive
-///     with the screen off).
+///     the recording through the native Media3 media service (which keeps it
+///     alive with the screen off).
 class RepoAdhanScheduler implements AdhanScheduler {
   RepoAdhanScheduler({
     FlutterLocalNotificationsPlugin? plugin,
@@ -325,8 +325,8 @@ class RepoAdhanScheduler implements AdhanScheduler {
         'أذان الصلاة',
         description: 'أذان كامل بشاشة كاملة عند وقت الصلاة.',
         importance: Importance.max,
-        // The app itself plays the adhan through just_audio; a notification
-        // sound on top would double it.
+        // The app itself plays the adhan through the native Media3 service; a
+        // notification sound on top would double it.
         playSound: false,
         enableVibration: false,
         audioAttributesUsage: AudioAttributesUsage.alarm,
