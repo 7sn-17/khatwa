@@ -73,37 +73,36 @@ class _PrayerWidgetGalleryScreenState extends State<PrayerWidgetGalleryScreen> {
 
   Future<void> _load() async {
     final saved = await PrayerWidgetService.loadSavedConfig();
-    var instances = const <Map<String, Object?>>[];
+    if (!mounted) return;
+    setState(() {
+      _config = saved ?? _fallbackConfig();
+      _loaded = true;
+    });
+    unawaited(_refreshInstances());
+  }
+
+  Future<void> _refreshInstances() async {
+    List<Map<String, Object?>> instances;
     try {
       instances = await PrayerDevice.widgetInstances();
     } on Object {
-      instances = const <Map<String, Object?>>[];
+      return;
     }
-    if (!mounted) return;
-    var config = saved;
-    int? editing;
-    if (instances.isNotEmpty) {
-      final first = instances.first;
-      final parsed = _parseConfig(first['config']);
-      editing = (first['id'] as num?)?.toInt();
-      config = (parsed ?? saved ?? _fallbackConfig()).copyWith(
-        family:
-            _familyFromKey(first['family']) ??
-            parsed?.family ??
-            saved?.family ??
-            PrayerWidgetFamily.circular,
-        size:
-            _sizeFromKey(first['size']) ??
-            parsed?.size ??
-            saved?.size ??
-            PrayerWidgetSize.medium,
-      );
-    }
+    if (!mounted || instances.isEmpty) return;
     setState(() {
       _instances = instances;
-      _editingWidgetId = editing;
-      _config = config ?? _fallbackConfig();
-      _loaded = true;
+      if (_editingWidgetId == null) {
+        final first = instances.first;
+        final parsed = _parseConfig(first['config']);
+        _editingWidgetId = (first['id'] as num?)?.toInt();
+        _config = (parsed ?? _config).copyWith(
+          family:
+              _familyFromKey(first['family']) ??
+              parsed?.family ??
+              _config.family,
+          size: _sizeFromKey(first['size']) ?? parsed?.size ?? _config.size,
+        );
+      }
     });
   }
 
