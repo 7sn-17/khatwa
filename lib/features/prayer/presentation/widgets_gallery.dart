@@ -1334,8 +1334,8 @@ class _HueWheelPainter extends CustomPainter {
     final radius = math.min(size.width, size.height) / 2 - 6;
     final rect = Rect.fromCircle(center: centre, radius: radius);
     final hue = Paint()
-      ..shader = SweepGradient(
-        colors: const [
+      ..shader = const SweepGradient(
+        colors: [
           Color(0xFFFF0000),
           Color(0xFFFFFF00),
           Color(0xFF00FF00),

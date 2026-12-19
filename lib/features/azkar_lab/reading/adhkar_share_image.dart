@@ -107,7 +107,7 @@ abstract final class AdhkarCardShare {
 
     const topInset = 160.0;
     const footerGap = 28.0;
-    final landscapeHeight = width * AdhkarAssets.landscapeHeightRatio;
+    const landscapeHeight = width * AdhkarAssets.landscapeHeightRatio;
     final block =
         text.height + (refPainter == null ? 0 : 24 + refPainter.height);
     // Height follows the text: a short dhikr no longer sits inside a tall
@@ -196,7 +196,7 @@ abstract final class AdhkarCardShare {
       // The dhikr itself: the body area is measured from the top inset to the
       // artwork band, so the gaps above and below are proportional to the
       // actual text rather than a fixed 1180 px canvas.
-      final bodyTop = topInset;
+      const bodyTop = topInset;
       final bodyBottom = height - landscapeHeight - footerGap;
       final bodyHeight = math.max(block, bodyBottom - bodyTop);
       var y = bodyTop + (bodyHeight - block) / 2;

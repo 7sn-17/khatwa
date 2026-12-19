@@ -1,5 +1,17 @@
 import 'package:flutter/foundation.dart';
 
+/// Where a reciter's audio and timings come from.
+enum ReciterSource {
+  /// Quran.com's QDC API: one document per surah carrying the audio URL and
+  /// word/ayah timings.
+  quranCdn,
+
+  /// MP3Quran's v4 API: ayah and word timings per surah plus the reciter's own
+  /// audio server. Its document carries timings only, so [Reciter] holds the
+  /// audio base and file pattern.
+  mp3quran,
+}
+
 /// One reciter the app can play.
 ///
 /// The list is **bundled**, not fetched: a recitation must be reachable even
@@ -15,18 +27,6 @@ import 'package:flutter/foundation.dart';
 /// carry the ayah's own window only, so the whole ayah is marked while it is
 /// recited — never an invented word. Names are the source's own catalogue
 /// spellings, corrected only where it plainly misspells a name.
-/// Where a reciter's audio and timings come from.
-enum ReciterSource {
-  /// Quran.com's QDC API: one document per surah carrying the audio URL and
-  /// word/ayah timings.
-  quranCdn,
-
-  /// MP3Quran's v4 API: ayah and word timings per surah plus the reciter's own
-  /// audio server. Its document carries timings only, so [Reciter] holds the
-  /// audio base and file pattern.
-  mp3quran,
-}
-
 @immutable
 class Reciter {
   /// Creates a reciter.
@@ -120,7 +120,7 @@ class Reciter {
 /// The reciters whose recitation the source timestamps **word by word**.
 ///
 /// The best experience the app can offer: the page's mark moves with the
-/// spoken word. Fifteen of them, measured — every one carries a window for
+/// spoken word. Nineteen of them, measured — every one carries a window for
 /// every word of every surah.
 const List<Reciter> kWordReciters = <Reciter>[
   Reciter(

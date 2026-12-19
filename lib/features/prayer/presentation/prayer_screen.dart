@@ -528,12 +528,10 @@ class _WidgetReminderSlotState extends State<_WidgetReminderSlot> {
   void _openGallery() {
     if (!mounted) return;
     setState(() => _visible = false);
-    unawaited(
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => PrayerTheme(
-            child: PrayerWidgetGalleryScreen(controller: widget.controller),
-          ),
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PrayerTheme(
+          child: PrayerWidgetGalleryScreen(controller: widget.controller),
         ),
       ),
     );

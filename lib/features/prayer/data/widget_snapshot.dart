@@ -91,7 +91,7 @@ enum PrayerWidgetBackground {
   light('light', 'صلبة فاتحة', 'سطح فاتح من هوية خطوة'),
   liquid('liquid', 'سائلة', 'تدرّج زمردي هادئ');
 
-  const PrayerWidgetBackground(this.key, this.arabic, this.hint);
+  PrayerWidgetBackground(this.key, this.arabic, this.hint);
   final String key;
   final String arabic;
   final String hint;
@@ -228,28 +228,6 @@ class PrayerWidgetConfig {
     this.showIqama = true,
   });
 
-  /// The background a family keeps when the member has not chosen one: the
-  /// existing look of every design (transparent circles/minimal, glass bar,
-  /// dark cards) is preserved.
-  static PrayerWidgetBackground defaultBackgroundFor(
-    PrayerWidgetFamily family,
-  ) => switch (family) {
-    PrayerWidgetFamily.circular ||
-    PrayerWidgetFamily.minimal ||
-    PrayerWidgetFamily.gridImage ||
-    PrayerWidgetFamily.timeDate => PrayerWidgetBackground.transparent,
-    PrayerWidgetFamily.glassBar => PrayerWidgetBackground.glass,
-    PrayerWidgetFamily.grid ||
-    PrayerWidgetFamily.arc ||
-    PrayerWidgetFamily.list ||
-    PrayerWidgetFamily.date => PrayerWidgetBackground.dark,
-  };
-
-  /// The harmonious default text family for a background: white on
-  /// transparent/dark/glass/liquid, black on the solid light surface.
-  static int defaultColorFor(PrayerWidgetBackground background) =>
-      background == PrayerWidgetBackground.light ? 0xFF000000 : 0xFFFFFFFF;
-
   /// The harmonious starting point for a fresh instance of [family].
   factory PrayerWidgetConfig.defaultsFor(PrayerWidgetFamily family) {
     final background = defaultBackgroundFor(family);
@@ -302,6 +280,28 @@ class PrayerWidgetConfig {
       showIqama: map['showIqama'] is! bool || map['showIqama'] as bool,
     );
   }
+
+  /// The background a family keeps when the member has not chosen one: the
+  /// existing look of every design (transparent circles/minimal, glass bar,
+  /// dark cards) is preserved.
+  static PrayerWidgetBackground defaultBackgroundFor(
+    PrayerWidgetFamily family,
+  ) => switch (family) {
+    PrayerWidgetFamily.circular ||
+    PrayerWidgetFamily.minimal ||
+    PrayerWidgetFamily.gridImage ||
+    PrayerWidgetFamily.timeDate => PrayerWidgetBackground.transparent,
+    PrayerWidgetFamily.glassBar => PrayerWidgetBackground.glass,
+    PrayerWidgetFamily.grid ||
+    PrayerWidgetFamily.arc ||
+    PrayerWidgetFamily.list ||
+    PrayerWidgetFamily.date => PrayerWidgetBackground.dark,
+  };
+
+  /// The harmonious default text family for a background: white on
+  /// transparent/dark/glass/liquid, black on the solid light surface.
+  static int defaultColorFor(PrayerWidgetBackground background) =>
+      background == PrayerWidgetBackground.light ? 0xFF000000 : 0xFFFFFFFF;
 
   final PrayerWidgetFamily family;
   final PrayerWidgetBackground background;

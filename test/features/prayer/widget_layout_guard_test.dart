@@ -59,17 +59,17 @@ void main() {
       expect(xml.contains('@string/'), isTrue);
       // Provider metadata is referenced through @string, never literal Arabic.
       expect(
-        RegExp(r'android:(label|description)="[^@]').hasMatch(xml),
+        RegExp('android:(label|description)="[^@]').hasMatch(xml),
         isFalse,
         reason: file.path,
       );
-      final names = RegExp(r'@string/([A-Za-z0-9_]+)')
+      final names = RegExp('@string/([A-Za-z0-9_]+)')
           .allMatches(xml)
           .map((m) => m.group(1)!);
       for (final name in names) {
         expect(strings.contains('name="$name"'), isTrue, reason: name);
       }
-      final layout = RegExp(r'@layout/([A-Za-z0-9_]+)').firstMatch(xml)!;
+      final layout = RegExp('@layout/([A-Za-z0-9_]+)').firstMatch(xml)!;
       expect(
         File('tool/android_assets/res/layout/${layout.group(1)}.xml')
             .existsSync(),
