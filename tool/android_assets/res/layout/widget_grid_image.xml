@@ -12,7 +12,7 @@
           <Chronometer android:id="@+id/widget_countdown" android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="center" android:fontFamily="@font/plex_bold" android:includeFontPadding="false" android:maxLines="1" android:fontFeatureSettings="tnum" android:layoutDirection="ltr" android:textColor="#FFFFFFFF" android:textSize="13sp" android:layout_marginStart="5dp" android:text="2:11:04" />
         </LinearLayout>
       </LinearLayout>
-      <Space android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.5" />
+      <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.5" />
       <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" android:gravity="center_vertical">
         <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginStart="2dp" android:layout_marginEnd="2dp">
           <ImageView android:id="@+id/widget_col_bg_fajr" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_col_shape" android:visibility="gone" />

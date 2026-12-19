@@ -8,7 +8,6 @@ import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -35,6 +34,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
  * The native home-screen prayer widgets: eight designs, one resizable provider
@@ -552,7 +552,7 @@ object KhatwaWidgetUpdater {
         family: String,
     ): Pair<Float, Float> {
         val fallback = when (family) {
-            "circular" -> 175f to 175f
+            "circular" -> 140f to 140f
             "glassBar" -> 320f to 72f
             "gridImage", "grid" -> 320f to 170f
             "arc" -> 320f to 185f
@@ -573,6 +573,39 @@ object KhatwaWidgetUpdater {
     }
 
     fun render(
+        context: Context,
+        manager: AppWidgetManager,
+        widgetId: Int,
+        family: String,
+    ) {
+        try {
+            renderFamily(context, manager, widgetId, family)
+        } catch (_: Throwable) {
+            renderFallback(context, manager, widgetId)
+        }
+    }
+
+    /** Last-resort safe layout so a rendering bug never leaves a widget unloadable. */
+    private fun renderFallback(
+        context: Context,
+        manager: AppWidgetManager,
+        widgetId: Int,
+    ) {
+        try {
+            val views = RemoteViews(context.packageName, R.layout.widget_minimal)
+            views.setTextViewText(R.id.widget_next_name, "خطوة")
+            views.setTextViewText(R.id.widget_next_time, "--:--")
+            views.setViewVisibility(R.id.widget_next_ampm, View.GONE)
+            views.setViewVisibility(R.id.widget_separator, View.GONE)
+            views.setViewVisibility(R.id.widget_next_label, View.GONE)
+            views.setViewVisibility(R.id.widget_countdown, View.GONE)
+            manager.updateAppWidget(widgetId, views)
+        } catch (_: Throwable) {
+            // Nothing more can be done safely.
+        }
+    }
+
+    private fun renderFamily(
         context: Context,
         manager: AppWidgetManager,
         widgetId: Int,
@@ -917,12 +950,12 @@ object KhatwaWidgetUpdater {
         )
         countdown(
             views, R.id.widget_countdown, state,
-            theme.countdown, 0.115f * side, fontDivisor,
+            theme.countdown, 0.105f * side, fontDivisor,
         )
         text(
             views, R.id.widget_countdown_label,
             if (state.iqamaPhase) "متبقٍّ على الإقامة" else "متبقٍّ على الأذان",
-            withAlpha(theme.countdown, 0.68f), 0.056f * side, fontDivisor,
+            withAlpha(theme.countdown, 0.68f), 0.052f * side, fontDivisor,
         )
         views.setViewVisibility(
             R.id.widget_countdown_label,
@@ -930,16 +963,16 @@ object KhatwaWidgetUpdater {
         )
         text(
             views, R.id.widget_next_name,
-            state.displayName, theme.name, 0.2f * side, fontDivisor,
+            state.displayName, theme.name, 0.185f * side, fontDivisor,
         )
         val (face, ampm) = clockParts(state.displayMs)
         text(
             views, R.id.widget_next_time,
-            face, theme.time, 0.125f * side, fontDivisor,
+            face, theme.time, 0.115f * side, fontDivisor,
         )
         text(
             views, R.id.widget_next_ampm, ampm,
-            withAlpha(theme.time, 0.68f), 0.125f * side * 0.55f, fontDivisor,
+            withAlpha(theme.time, 0.68f), 0.115f * side * 0.55f, fontDivisor,
         )
     }
 
@@ -951,12 +984,19 @@ object KhatwaWidgetUpdater {
         h: Float,
         fontDivisor: Float,
     ) {
-        // The bar is 76dp tall at its natural size; shrink only if the member
-        // makes it shorter so both lines always fit. Ratios match preview.
-        val scale = min(
+        // The bar is 76dp tall at its natural size; shrink if the member
+        // makes it shorter or narrow enough that the row meets the capsule.
+        val heightScale = min(
             1f,
-            (h - 14f).coerceAtLeast(24f) / (0.72f * h).coerceAtLeast(1f),
+            (h - 10f).coerceAtLeast(24f) / (0.72f * h).coerceAtLeast(1f),
         )
+        val innerPad = w * (0.053f + 0.035f)
+        val gap = w * 0.055f
+        val chipEstimate = 1.78f * h
+        val colW = (w - innerPad - gap - chipEstimate).coerceAtLeast(40f)
+        val rowNeed = 2.0f * h + 0.03f * w
+        val fit = (colW / rowNeed).coerceIn(0.45f, 1f)
+        val scale = min(heightScale, fit)
         val label = if (state.iqamaPhase) {
             "إقامة ${state.displayName}"
         } else {
@@ -1024,7 +1064,7 @@ object KhatwaWidgetUpdater {
     ) {
         tintBackground(
             views, R.id.widget_chip_bg,
-            withAlpha(theme.title, 0.16f), 0x29FFFFFF,
+            withAlpha(theme.title, 0.16f), withAlpha(0xFFFFFFFF.toInt(), 0.16f),
         )
         text(
             views, R.id.widget_chip_label,
@@ -1037,7 +1077,11 @@ object KhatwaWidgetUpdater {
         )
     }
 
-    /** Tints a rounded shape background; keeps the XML shape on default colours. */
+    /**
+     * Tints a rounded shape background without any version-specific remote
+     * method. Default colours keep the XML rounded shape; custom colours use
+     * the stable View.setBackgroundColor action.
+     */
     private fun tintBackground(
         views: RemoteViews,
         viewId: Int,
@@ -1045,15 +1089,7 @@ object KhatwaWidgetUpdater {
         defaultColor: Int,
     ) {
         if (viewId == 0 || color == defaultColor) return
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            views.setColorStateList(
-                viewId, "setBackgroundTintList", ColorStateList.valueOf(color),
-            )
-        } else {
-            // Older launchers have no remote ColorStateList tint; a solid
-            // colour is better than an unreadable capsule.
-            views.setInt(viewId, "setBackgroundColor", color)
-        }
+        views.setInt(viewId, "setBackgroundColor", color)
     }
 
     private fun renderGrid(
@@ -1311,8 +1347,8 @@ object KhatwaWidgetUpdater {
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val centre = size / 2f
-        val stroke = size * 0.0275f
-        val radius = size * 0.465f
+        val stroke = size * 0.026f
+        val radius = size * 0.41f
         val track = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = stroke
@@ -1351,60 +1387,75 @@ object KhatwaWidgetUpdater {
     }
 
     /**
-     * The day arc: Fajr at the left horizon, Isha at the right, each prayer
-     * (and sunrise) a dot on one elliptical sun path, the elapsed part filled,
-     * the next prayer glowing. Mirrors the Dart _ArcPainter geometry exactly.
+     * The day arc: five obligatory prayers on five evenly spaced nodes along
+     * a clean arch. Done prayers carry a check, the next prayer is ringed,
+     * upcoming prayers are hollow, and the filled arc grows from node to node.
+     * Mirrors the Dart _ArcPainter geometry exactly.
      */
     private fun arcBitmap(context: Context, theme: Theme, state: State): Bitmap {
         val width = 1080
-        val height = 440
+        val height = 420
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val cw = width.toFloat()
         val ch = height.toFloat()
-        val radiusX = cw * 0.44f
-        val radiusY = ch * 0.8f
+        val labelSize = min(cw * 0.036f, ch * 0.15f)
+        val labelH = labelSize * 1.4f
+        val labelTop = ch - labelH - ch * 0.01f
+        val baselineY = labelTop - ch * 0.05f
+        val top = ch * 0.06f
         val cx = cw / 2f
-        val cy = ch * 0.86f
-        val rect = RectF(cx - radiusX, cy - radiusY, cx + radiusX, cy + radiusY)
-        val stroke = max(2f, radiusY * 0.025f)
-        val dotR = max(3f, radiusY * 0.045f)
-        val labelSize = min(cw * 0.038f, ch * 0.13f)
-        val labelW = cw * 0.17f
+        val radiusX = cw * 0.40f
+        val radiusY = max(4f, baselineY - top)
 
         val day = state.entries.filter { it.dayIndex == state.shownDay }
             .associateBy { it.key }
-        val fajr = day["fajr"]?.ms
-        val isha = day["isha"]?.ms
-        fun fraction(ms: Long): Float {
-            if (fajr == null || isha == null || isha <= fajr) return 0f
-            return ((ms - fajr).toFloat() / (isha - fajr).toFloat()).coerceIn(0f, 1f)
-        }
-        fun point(frac: Float): Pair<Float, Float> {
-            val angle = Math.PI * frac
-            return (cx - radiusX * cos(angle)).toFloat() to
-                (cy - radiusY * sin(angle)).toFloat()
+        val times = PRAYER_KEYS.map { day[it]?.ms ?: 0L }
+        val now = System.currentTimeMillis()
+        val progress = when {
+            times.any { it <= 0L } -> 0f
+            now <= times.first() -> 0f
+            now >= times.last() -> 1f
+            else -> {
+                var p = 1f
+                for (i in 0 until times.size - 1) {
+                    val start = times[i]
+                    val end = times[i + 1]
+                    if (now >= start && now < end) {
+                        val span = (end - start).toFloat()
+                        val within = if (span <= 0f) 0f else (now - start).toFloat() / span
+                        p = (i + within.coerceIn(0f, 1f)) / (times.size - 1)
+                        break
+                    }
+                }
+                p
+            }
         }
 
+        val rect = RectF(
+            cx - radiusX, baselineY - radiusY,
+            cx + radiusX, baselineY + radiusY,
+        )
+        val dotR = max(4.5f, min(cw * 0.022f, ch * 0.065f))
+        val stroke = max(2.5f, dotR * 0.45f)
         val track = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = stroke
             strokeCap = Paint.Cap.ROUND
-            color = withAlpha(theme.ring, 0.34f)
+            color = withAlpha(theme.ring, 0.22f)
         }
-        val elapsed = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        val progressPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = stroke
             strokeCap = Paint.Cap.ROUND
             color = theme.ring
         }
-        // Android angles run clockwise from +x (O'clock): 180 is the left
-        // horizon, sweeping 180° over the top to the right horizon.
         canvas.drawArc(rect, 180f, 180f, false, track)
-        val now = System.currentTimeMillis()
-        val nowFrac = fraction(now)
-        if (fajr != null && now > fajr) {
-            canvas.drawArc(rect, 180f, 180f * nowFrac, false, elapsed)
+        if (progress > 0.002f) {
+            canvas.drawArc(
+                rect, 180f, 180f * progress.coerceIn(0f, 1f), false,
+                progressPaint,
+            )
         }
 
         val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -1412,66 +1463,61 @@ object KhatwaWidgetUpdater {
             typeface = labelTypeface(context)
             textSize = labelSize
         }
-        val dotFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
-        val dotStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
-
-        fun drawPoint(
-            frac: Float,
-            label: String,
-            done: Boolean,
-            highlighted: Boolean,
-            sunrise: Boolean,
-        ) {
-            val (x, y) = point(frac)
-            if (highlighted) {
-                dotFill.color = withAlpha(theme.ring, 0.3f)
-                canvas.drawCircle(x, y, dotR * 2.1f, dotFill)
-            }
-            if (done || highlighted) {
-                dotFill.color = theme.ring
-                canvas.drawCircle(x, y, dotR, dotFill)
-            }
-            dotStroke.strokeWidth = stroke * 0.8f
-            dotStroke.color = if (done || highlighted) {
-                theme.ring
-            } else {
-                withAlpha(theme.name, 0.68f)
-            }
-            canvas.drawCircle(x, y, dotR, dotStroke)
-
-            labelPaint.color = if (highlighted) {
-                theme.name
-            } else {
-                withAlpha(theme.name, 0.68f)
-            }
-            val labelX = (x - labelW / 2f).coerceIn(0f, cw - labelW) + labelW / 2f
-            val top = if (sunrise) {
-                (y - labelSize * 1.9f).coerceIn(0f, max(0f, ch - labelSize * 1.5f))
-            } else {
-                (y + labelSize * 0.7f).coerceIn(0f, max(0f, ch - labelSize * 1.5f))
-            }
-            val rawBaseline = if (sunrise) {
-                top + labelSize * 0.95f
-            } else {
-                top + labelSize * 1.55f
-            }
-            val baseline = rawBaseline.coerceIn(
-                labelSize * 0.85f, ch - labelSize * 0.25f,
-            )
-            canvas.drawText(label, labelX, baseline, labelPaint)
+        val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
         }
-
-        for (key in PRAYER_KEYS) {
-            val entry = day[key] ?: continue
-            val highlighted = state.highlightedKey == key
-            val done = entry.ms <= now && !highlighted
-            drawPoint(fraction(entry.ms), entry.label, done, highlighted, false)
+        val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
         }
-        if (state.sunriseMs > 0L) {
-            drawPoint(
-                fraction(state.sunriseMs), "الشروق",
-                state.sunriseMs <= now, false, true,
-            )
+        val ink = contrastInk(theme.ring)
+        for (i in PRAYER_KEYS.indices) {
+            val key = PRAYER_KEYS[i]
+            val entry = day[key]
+            val next = state.highlightedKey == key
+            val done = entry != null && entry.ms <= now && !next
+            val x = cw * (i + 0.5f) / PRAYER_KEYS.size
+            val ratio = ((x - cx) / radiusX).coerceIn(-1f, 1f)
+            val y = baselineY - radiusY * sqrt(max(0f, 1f - ratio * ratio))
+            when {
+                next -> {
+                    fillPaint.color = withAlpha(theme.ring, 0.18f)
+                    canvas.drawCircle(x, y, dotR * 2.05f, fillPaint)
+                    strokePaint.strokeWidth = stroke * 0.8f
+                    strokePaint.color = withAlpha(theme.ring, 0.65f)
+                    canvas.drawCircle(x, y, dotR * 1.55f, strokePaint)
+                    fillPaint.color = theme.ring
+                    canvas.drawCircle(x, y, dotR, fillPaint)
+                }
+                done -> {
+                    fillPaint.color = theme.ring
+                    canvas.drawCircle(x, y, dotR, fillPaint)
+                    val check = Path().apply {
+                        moveTo(x - dotR * 0.46f, y)
+                        lineTo(x - dotR * 0.08f, y + dotR * 0.38f)
+                        lineTo(x + dotR * 0.50f, y - dotR * 0.38f)
+                    }
+                    strokePaint.strokeWidth = max(1.4f, dotR * 0.32f)
+                    strokePaint.color = ink
+                    canvas.drawPath(check, strokePaint)
+                }
+                else -> {
+                    fillPaint.color = withAlpha(theme.ring, 0.10f)
+                    canvas.drawCircle(x, y, dotR, fillPaint)
+                    strokePaint.strokeWidth = stroke * 0.78f
+                    strokePaint.color = withAlpha(theme.name, 0.55f)
+                    canvas.drawCircle(x, y, dotR, strokePaint)
+                }
+            }
+            labelPaint.color = when {
+                next -> theme.name
+                done -> withAlpha(theme.ring, 0.9f)
+                else -> withAlpha(theme.name, 0.68f)
+            }
+            val label = entry?.label ?: PRAYER_LABELS[key] ?: key
+            val textBaseline = labelTop + labelH * 0.5f + labelSize * 0.36f
+            canvas.drawText(label, x, textBaseline, labelPaint)
         }
         return bitmap
     }

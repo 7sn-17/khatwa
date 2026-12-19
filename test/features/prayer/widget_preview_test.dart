@@ -133,7 +133,8 @@ void main() {
     expect(find.text('العشاء'), findsOneWidget);
 
     await pump(PrayerWidgetFamily.arc);
-    expect(find.text('الشروق'), findsOneWidget);
+    expect(find.text('الفجر'), findsOneWidget);
+    expect(find.text('العشاء'), findsOneWidget);
     expect(find.text('الصلاة القادمة'), findsOneWidget);
 
     await pump(PrayerWidgetFamily.list, iqama: true);

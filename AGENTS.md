@@ -785,7 +785,11 @@ design sign-off.
   curated palette led by plain white and black; the circular widget is fully
   transparent with a thin ring, countdown inside the top, Amiri name in the
   centre and the compact time below (iqama countdown after adhan), and all
-  layouts adapt on resize. `widget_preview.dart`
+  layouts adapt on resize. **Widget layouts may use only RemoteViews-allowed
+  classes** (FrameLayout / LinearLayout / ImageView / TextView / Chronometer) —
+  never `Space` or plain `View`, which the launcher refuses to inflate and turns
+  into «couldn't add widget»; `test/features/prayer/widget_layout_guard_test.dart`
+  fails CI if one returns. `widget_preview.dart`
   mirrors the native composition for the gallery's live preview; the member
   resizes a placed widget on the home screen. Native updates use Chronometer +
   boundary AlarmManager ticks + boot/package/timezone/date receivers;

@@ -8,6 +8,9 @@ import 'package:material_ui/material_ui.dart';
 
 const String _sans = 'IBM Plex Sans Arabic';
 const String _amiri = 'Amiri';
+const List<Shadow> _widgetShadows = [
+  Shadow(color: Color(0x99000000), offset: Offset(0, 1), blurRadius: 2),
+];
 
 /// Everything a widget design needs to draw itself, detached from the
 /// controller so the gallery (and tests) can feed live or fixed data.
@@ -221,7 +224,7 @@ class PrayerWidgetPreview extends StatelessWidget {
   /// there is one canonical preview shape per family.
   static Size sizeFor(PrayerWidgetFamily family) {
     return switch (family) {
-      PrayerWidgetFamily.circular => const Size(175, 175),
+      PrayerWidgetFamily.circular => const Size(140, 140),
       PrayerWidgetFamily.glassBar => const Size(340, 76),
       PrayerWidgetFamily.gridImage => const Size(340, 170),
       PrayerWidgetFamily.grid => const Size(340, 170),
@@ -320,6 +323,7 @@ class _Design extends StatelessWidget {
     FontWeight weight = FontWeight.w700,
     String family = _sans,
     TextAlign align = TextAlign.center,
+    List<Shadow>? shadows,
   }) {
     return FittedBox(
       fit: BoxFit.scaleDown,
@@ -333,6 +337,7 @@ class _Design extends StatelessWidget {
           height: 1.15,
           fontWeight: weight,
           color: color,
+          shadows: shadows,
           fontFeatures: const [FontFeature.tabularFigures()],
         ),
       ),
@@ -340,7 +345,12 @@ class _Design extends StatelessWidget {
   }
 
   /// A time with its small ص/م suffix, as one fitted line.
-  Widget _timeText(DateTime t, double size, Color color) {
+  Widget _timeText(
+    DateTime t,
+    double size,
+    Color color, {
+    List<Shadow>? shadows,
+  }) {
     return FittedBox(
       fit: BoxFit.scaleDown,
       child: Text.rich(
@@ -360,6 +370,7 @@ class _Design extends StatelessWidget {
           height: 1.15,
           fontWeight: FontWeight.w800,
           color: color,
+          shadows: shadows,
           fontFeatures: const [FontFeature.tabularFigures()],
         ),
       ),
@@ -488,10 +499,27 @@ class _Design extends StatelessWidget {
     final inner = Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _text(data.countdownText, side * 0.115, count, weight: FontWeight.w800),
-        _text(data.countdownLabel, side * 0.056, dim(count)),
-        _text(data.prayer.arabic, side * 0.2, name, family: _amiri),
-        _timeText(data.time, side * 0.125, time),
+        _text(
+          data.countdownText,
+          side * 0.105,
+          count,
+          weight: FontWeight.w800,
+          shadows: _widgetShadows,
+        ),
+        _text(
+          data.countdownLabel,
+          side * 0.052,
+          dim(count),
+          shadows: _widgetShadows,
+        ),
+        _text(
+          data.prayer.arabic,
+          side * 0.185,
+          name,
+          family: _amiri,
+          shadows: _widgetShadows,
+        ),
+        _timeText(data.time, side * 0.115, time, shadows: _widgetShadows),
       ],
     );
     return Center(
@@ -510,9 +538,9 @@ class _Design extends StatelessWidget {
                   ),
                 ),
               ),
-              // Central 66% safe area: nothing touches the ring.
+              // Central safe area: nothing touches the smaller ring.
               Padding(
-                padding: EdgeInsets.all(side * 0.17),
+                padding: EdgeInsets.all(side * 0.21),
                 child: Center(child: inner),
               ),
             ],
@@ -531,7 +559,10 @@ class _Design extends StatelessWidget {
         : 'الصلاة القادمة';
     return _shell(
       Padding(
-        padding: EdgeInsets.symmetric(horizontal: width * 0.06),
+        padding: EdgeInsetsDirectional.only(
+          start: width * 0.053,
+          end: width * 0.035,
+        ),
         child: Row(
           children: [
             Expanded(
@@ -560,13 +591,13 @@ class _Design extends StatelessWidget {
                 ],
               ),
             ),
-            SizedBox(width: width * 0.04),
+            SizedBox(width: width * 0.055),
             Flexible(
               child: Align(
                 alignment: AlignmentDirectional.centerEnd,
                 child: Container(
                   padding: EdgeInsets.symmetric(
-                    horizontal: h * 0.28,
+                    horizontal: h * 0.22,
                     vertical: h * 0.12,
                   ),
                   decoration: BoxDecoration(
@@ -853,7 +884,13 @@ class _Design extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              _text(data.prayer.arabic, nameSize, name, family: _amiri),
+              _text(
+                data.prayer.arabic,
+                nameSize,
+                name,
+                family: _amiri,
+                shadows: _widgetShadows,
+              ),
               FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text.rich(
@@ -877,6 +914,7 @@ class _Design extends StatelessWidget {
                     height: 1.2,
                     fontWeight: FontWeight.w800,
                     color: time,
+                    shadows: _widgetShadows,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
@@ -916,8 +954,10 @@ class _Design extends StatelessWidget {
   }
 }
 
-/// The day as one arc: each of the six times is a point on the sun's path,
-/// the elapsed part is filled, the next prayer glows.
+/// The day as one arc: the five obligatory prayers sit on evenly spaced
+/// nodes along a clean arch. Done prayers carry a check, the next prayer is
+/// ringed, upcoming prayers are hollow, and the filled part of the arc grows
+/// from prayer to prayer as the day moves on.
 class _Arc extends StatelessWidget {
   const _Arc({required this.data, required this.ring, required this.name});
 
@@ -925,22 +965,30 @@ class _Arc extends StatelessWidget {
   final Color ring;
   final Color name;
 
-  static const List<Prayer> _points = [
+  static const List<Prayer> _prayers = [
     Prayer.fajr,
-    Prayer.sunrise,
     Prayer.dhuhr,
     Prayer.asr,
     Prayer.maghrib,
     Prayer.isha,
   ];
 
-  double _fraction(DateTime t) {
-    final start = data.times[Prayer.fajr];
-    final end = data.times[Prayer.isha];
-    if (start == null || end == null) return 0;
-    final total = end.difference(start).inSeconds;
-    if (total <= 0) return 0;
-    return (t.difference(start).inSeconds / total).clamp(0.0, 1.0);
+  /// Progress in prayer-node space: 0 at Fajr, .25 at Dhuhr, ... 1 at Isha.
+  double _prayerProgress() {
+    final times = [for (final p in _prayers) data.times[p]];
+    if (times.any((t) => t == null)) return 0;
+    final ms = [for (final t in times) t!.millisecondsSinceEpoch];
+    final now = data.now.millisecondsSinceEpoch;
+    if (now <= ms.first) return 0;
+    if (now >= ms.last) return 1;
+    for (var i = 0; i < ms.length - 1; i++) {
+      if (now >= ms[i] && now < ms[i + 1]) {
+        final span = ms[i + 1] - ms[i];
+        final within = span <= 0 ? 0.0 : (now - ms[i]) / span;
+        return (i + within.clamp(0.0, 1.0)) / (ms.length - 1);
+      }
+    }
+    return 1;
   }
 
   @override
@@ -949,21 +997,24 @@ class _Arc extends StatelessWidget {
       builder: (context, constraints) {
         final w = constraints.maxWidth;
         final h = constraints.maxHeight;
-        // An ellipse, not a circle: the wide card's arc spans the full
-        // width so the six labels never crowd each other at the ends.
-        final radiusX = w * 0.44;
-        final radiusY = h * 0.8;
-        final centre = Offset(w / 2, h * 0.86);
-        Offset point(double fraction) {
-          final angle = math.pi * fraction;
-          return Offset(
-            centre.dx - radiusX * math.cos(angle),
-            centre.dy - radiusY * math.sin(angle),
-          );
+        final labelSize = math.min(w * 0.036, h * 0.15);
+        final labelH = labelSize * 1.4;
+        final labelTop = h - labelH - h * 0.01;
+        final baseline = labelTop - h * 0.05;
+        final top = h * 0.06;
+        final centre = Offset(w / 2, baseline);
+        final radiusX = w * 0.40;
+        final radiusY = math.max(4.0, baseline - top);
+        final progress = _prayerProgress();
+        final ink = _contrastInk(ring);
+
+        Offset node(int i) {
+          final x = w * (i + 0.5) / _prayers.length;
+          final ratio = ((x - centre.dx) / radiusX).clamp(-1.0, 1.0);
+          final y = baseline - radiusY * math.sqrt(1 - ratio * ratio);
+          return Offset(x, y);
         }
 
-        final labelSize = math.min(w * 0.038, h * 0.13);
-        final labelW = w * 0.17;
         return Stack(
           children: [
             Positioned.fill(
@@ -972,50 +1023,48 @@ class _Arc extends StatelessWidget {
                   centre: centre,
                   radiusX: radiusX,
                   radiusY: radiusY,
-                  nowFraction: _fraction(data.now),
+                  progress: progress,
                   points: [
-                    for (final p in _points)
+                    for (var i = 0; i < _prayers.length; i++)
                       (
-                        offset: point(_fraction(data.times[p] ?? data.now)),
-                        done: data.isDone(p),
-                        next: p == data.highlighted,
+                        offset: node(i),
+                        done: data.isDone(_prayers[i]),
+                        next: _prayers[i] == data.highlighted,
                       ),
                   ],
                   ring: ring,
-                  dim: name.withValues(alpha: 0.68),
+                  dim: name.withValues(alpha: 0.55),
+                  ink: ink,
                 ),
               ),
             ),
-            for (final p in _points)
+            for (var i = 0; i < _prayers.length; i++)
               Positioned(
-                left:
-                    (point(_fraction(data.times[p] ?? data.now)).dx -
-                            labelW / 2)
-                        .clamp(0.0, math.max(0, w - labelW).toDouble()),
-                top:
-                    (point(_fraction(data.times[p] ?? data.now)).dy +
-                            (p == Prayer.sunrise
-                                ? -labelSize * 1.9
-                                : labelSize * 0.7))
-                        .clamp(
-                          0.0,
-                          math.max(0, h - labelSize * 1.5).toDouble(),
-                        ),
-                width: labelW,
-                child: Text(
-                  p.arabic,
-                  maxLines: 1,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontFamily: _sans,
-                    fontSize: labelSize,
-                    height: 1.2,
-                    fontWeight: p == data.highlighted
-                        ? FontWeight.w900
-                        : FontWeight.w700,
-                    color: p == data.highlighted
-                        ? name
-                        : name.withValues(alpha: 0.68),
+                left: w * i / _prayers.length,
+                top: labelTop,
+                width: w / _prayers.length,
+                height: labelH,
+                child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      _prayers[i].arabic,
+                      maxLines: 1,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontFamily: _sans,
+                        fontSize: labelSize,
+                        height: 1.2,
+                        fontWeight: _prayers[i] == data.highlighted
+                            ? FontWeight.w900
+                            : FontWeight.w700,
+                        color: _prayers[i] == data.highlighted
+                            ? name
+                            : data.isDone(_prayers[i])
+                            ? ring.withValues(alpha: 0.9)
+                            : name.withValues(alpha: 0.68),
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -1026,24 +1075,29 @@ class _Arc extends StatelessWidget {
   }
 }
 
+Color _contrastInk(Color color) =>
+    color.computeLuminance() > 0.55 ? const Color(0xFF14181A) : Colors.white;
+
 class _ArcPainter extends CustomPainter {
   const _ArcPainter({
     required this.centre,
     required this.radiusX,
     required this.radiusY,
-    required this.nowFraction,
+    required this.progress,
     required this.points,
     required this.ring,
     required this.dim,
+    required this.ink,
   });
 
   final Offset centre;
   final double radiusX;
   final double radiusY;
-  final double nowFraction;
+  final double progress;
   final List<({Offset offset, bool done, bool next})> points;
   final Color ring;
   final Color dim;
+  final Color ink;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1052,49 +1106,91 @@ class _ArcPainter extends CustomPainter {
       width: radiusX * 2,
       height: radiusY * 2,
     );
-    final stroke = math.max(2, radiusY * 0.025).toDouble();
+    final dotR = math.max(
+      4.5,
+      math.min(size.width * 0.022, size.height * 0.065),
+    );
+    final stroke = math.max(2.5, dotR * 0.45);
     final track = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = stroke
       ..strokeCap = StrokeCap.round
-      ..color = ring.withValues(alpha: 0.34);
+      ..color = ring.withValues(alpha: 0.22);
     final done = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = stroke
       ..strokeCap = StrokeCap.round
       ..color = ring;
     canvas.drawArc(rect, math.pi, math.pi, false, track);
-    if (nowFraction > 0.002) {
-      canvas.drawArc(rect, math.pi, math.pi * nowFraction, false, done);
+    if (progress > 0.002) {
+      canvas.drawArc(
+        rect,
+        math.pi,
+        math.pi * progress.clamp(0.0, 1.0),
+        false,
+        done,
+      );
     }
-    final dotR = math.max(3, radiusY * 0.045).toDouble();
     for (final point in points) {
       if (point.next) {
-        canvas.drawCircle(
-          point.offset,
-          dotR * 2.1,
-          Paint()..color = ring.withValues(alpha: 0.3),
-        );
-      }
-      final fill = (point.done || point.next) ? ring : Colors.transparent;
-      canvas
-        ..drawCircle(point.offset, dotR, Paint()..color = fill)
-        ..drawCircle(
-          point.offset,
-          dotR,
+        canvas
+          ..drawCircle(
+            point.offset,
+            dotR * 2.05,
+            Paint()..color = ring.withValues(alpha: 0.18),
+          )
+          ..drawCircle(
+            point.offset,
+            dotR * 1.55,
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = stroke * 0.8
+              ..color = ring.withValues(alpha: 0.65),
+          )
+          ..drawCircle(point.offset, dotR, Paint()..color = ring);
+      } else if (point.done) {
+        canvas.drawCircle(point.offset, dotR, Paint()..color = ring);
+        final check = Path()
+          ..moveTo(point.offset.dx - dotR * 0.46, point.offset.dy)
+          ..lineTo(point.offset.dx - dotR * 0.08, point.offset.dy + dotR * 0.38)
+          ..lineTo(
+            point.offset.dx + dotR * 0.50,
+            point.offset.dy - dotR * 0.38,
+          );
+        canvas.drawPath(
+          check,
           Paint()
             ..style = PaintingStyle.stroke
-            ..strokeWidth = stroke * 0.8
-            ..color = (point.done || point.next) ? ring : dim,
+            ..strokeWidth = math.max(1.4, dotR * 0.32)
+            ..strokeCap = StrokeCap.round
+            ..strokeJoin = StrokeJoin.round
+            ..color = ink,
         );
+      } else {
+        canvas
+          ..drawCircle(
+            point.offset,
+            dotR,
+            Paint()..color = ring.withValues(alpha: 0.10),
+          )
+          ..drawCircle(
+            point.offset,
+            dotR,
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = stroke * 0.78
+              ..color = dim,
+          );
+      }
     }
   }
 
   @override
   bool shouldRepaint(covariant _ArcPainter old) =>
-      old.nowFraction != nowFraction ||
+      old.progress != progress ||
       old.ring != ring ||
       old.dim != dim ||
+      old.ink != ink ||
       old.centre != centre ||
       old.radiusX != radiusX ||
       old.radiusY != radiusY;
@@ -1109,8 +1205,8 @@ class _CircleProgressPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final centre = size.center(Offset.zero);
     final side = size.shortestSide;
-    final radius = side * 0.465;
-    final stroke = side * 0.0275;
+    final radius = side * 0.41;
+    final stroke = side * 0.026;
     final track = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = stroke

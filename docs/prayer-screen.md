@@ -439,3 +439,48 @@ Root causes and fixes:
 * **Docs/tests:** gallery no longer shows background or size controls;
   snapshot/preview/gallery tests updated; release notes and version bumped to
   `1.3.8+26` for the preview artifact.
+
+
+## 1.3.9 — widget load failure, smaller circle, glass gap, functional arc (2026-12-20)
+
+Owner device review found that the four widgets containing a spacer still could
+not be added at all: circular, gridImage, grid, and list. Root cause: those
+layouts used a Space tag, which is **not** annotated @RemoteView and therefore
+is rejected by the launcher when it inflates a widget layout (the same failure
+as a RemoteViews action on a missing id). All spacers are now plain FrameLayout
+(allowed by RemoteViews); every other layout view is an allowed layout/widget
+class. Two extra safety rules were added:
+
+* tintBackground uses only the stable View.setBackgroundColor remote method
+  (no API-specific setColorStateList call); default white/glass chips keep
+  their XML rounded shape, custom colours tint safely.
+* render wraps rendering in a try/catch and falls back to the known-safe
+  minimal layout if anything throws, so a future rendering bug can never leave
+  a widget provider unloadable.
+
+Design changes requested by the owner:
+
+* **Circular:** smaller default footprint (2×2, min 110dp, fallback 140dp instead
+  of 175dp), ring radius 0.410 (was 0.465) and stroke 0.026, content padding
+  0.21 and slightly smaller type; preview and native match. Subtle text shadow
+  added to transparent widgets so white text stays legible on light wallpapers.
+* **Glass bar:** capsule moved left (end padding 12dp instead of 20dp, gap 20dp
+  instead of 14dp, slimmer horizontal padding); native text also scales down by
+  available column width so it can never run into the capsule; layout clips the
+  text column. Preview spacing updated to match.
+* **Arc redesigned (preview + native):** five obligatory prayers only (sunrise
+  is no longer a labelled node), placed on five evenly spaced nodes inside the
+  arch with labels in five equal columns underneath — no overlapping text.
+  Completed prayers carry a drawn check mark in contrast ink, the next prayer
+  has a halo/double ring, upcoming prayers are hollow; the base arc is a subtle
+  22% track and the filled arc grows in prayer-node space (0 at Fajr, 1 at Isha)
+  so completed prayers and the arc are visually distinct and functional. The
+  native arc bitmap is 1080×420 with identical geometry/ratios.
+* **Provider cell spans corrected** to Android's pre-12 formula
+  (minWidth = 70·n − 30, minHeight = 70·m − 30) alongside
+  targetCellWidth/Height: circular 2×2 (110dp), glass 4×1 (250×40dp),
+  gridImage/grid/arc/date 4×2 (250×110dp), list 4×3 (250×180dp), minimal 2×2
+  (110dp). The 1.3.8 sizes were too large for their intended cell spans on
+  launchers that use minWidth/minHeight.
+* Version bumped to 1.3.9+27; preview arc test updated for the five prayer
+  labels.
