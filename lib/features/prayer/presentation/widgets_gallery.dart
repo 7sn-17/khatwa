@@ -309,6 +309,7 @@ class _PrayerWidgetGalleryScreenState extends State<PrayerWidgetGalleryScreen> {
     final tok = KhatwaTokens.of(context);
     final scale = MediaQuery.textScalerOf(context).scale(1);
     return ListView(
+      key: const ValueKey('widget_gallery_list'),
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 34),
       children: [
         Text(
@@ -374,6 +375,7 @@ class _PrayerWidgetGalleryScreenState extends State<PrayerWidgetGalleryScreen> {
         ? KhatwaTokens.dark.bg
         : KhatwaTokens.light.card;
     return ListView(
+      key: const ValueKey('widget_customise_list'),
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 34),
       children: [
         Text(

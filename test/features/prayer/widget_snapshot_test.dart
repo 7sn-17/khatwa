@@ -14,6 +14,10 @@ void main() {
         nameColor: 0xFF000000,
         timeColor: 0xFF2B7A78,
         titleColor: 0xFFD8C3A5,
+        dateColor: 0xFFC08A2E,
+        clockColor: 0xFF2B7A78,
+        prayerLineColor: 0xFFD8C3A5,
+        remainingColor: 0xFF000000,
       );
       final round = PrayerWidgetConfig.fromJson(
         Map<String, dynamic>.from(config.toJson()),
@@ -26,9 +30,9 @@ void main() {
       expect(round.timeColor, 0xFF2B7A78);
       expect(round.titleColor, 0xFFD8C3A5);
       expect(round.dateColor, 0xFFC08A2E);
-      expect(round.clockColor, 0xFFC08A2E);
-      expect(round.prayerLineColor, 0xFFC08A2E);
-      expect(round.remainingColor, 0xFFC08A2E);
+      expect(round.clockColor, 0xFF2B7A78);
+      expect(round.prayerLineColor, 0xFFD8C3A5);
+      expect(round.remainingColor, 0xFF000000);
       expect(PrayerWidgetFamily.minimal.arabic, 'المصغّر الشفاف');
       expect(kPrayerWidgetPalette.first.argb, 0xFFFFFFFF);
       expect(kPrayerWidgetPalette[1].argb, 0xFF000000);
@@ -54,6 +58,10 @@ void main() {
       expect(legacy.nameColor, 0xFF2F6B5E);
       expect(legacy.timeColor, 0xFF2F6B5E);
       expect(legacy.countdownColor, 0xFF2F6B5E);
+      expect(legacy.dateColor, 0xFF2F6B5E);
+      expect(legacy.clockColor, 0xFF2F6B5E);
+      expect(legacy.prayerLineColor, 0xFF2F6B5E);
+      expect(legacy.remainingColor, 0xFF2F6B5E);
       final fresh = PrayerWidgetConfig.fromJson(const <String, dynamic>{});
       expect(fresh.family, PrayerWidgetFamily.circular);
       expect(fresh.ringColor, 0xFFFFFFFF);
