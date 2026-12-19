@@ -4,15 +4,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khatwa/features/prayer/application/prayer_launch.dart';
 import 'package:khatwa/features/prayer/application/prayer_providers.dart';
 import 'package:khatwa/features/prayer/data/prayer_device.dart';
-import 'package:khatwa/features/prayer/presentation/adhan_screen.dart';
 import 'package:khatwa/features/prayer/presentation/prayer_entry_screen.dart';
 import 'package:khatwa/features/prayer/presentation/prayer_entry_theme.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Listens for prayer notification launches and opens the right screen above
-/// whatever is showing: the full-screen adhan for an alarm, the prayer section
-/// for a reminder. It renders its child untouched.
+/// Listens for prayer notification launches and opens the prayer section
+/// above whatever is showing. It renders its child untouched.
 class PrayerAdhanGate extends ConsumerStatefulWidget {
   const PrayerAdhanGate({
     required this.child,
@@ -58,7 +56,7 @@ class _PrayerAdhanGateState extends ConsumerState<PrayerAdhanGate>
     if (_opening) return;
     final requested = await PrayerDevice.consumeOpenPrayerRequest();
     if (!requested || !mounted) return;
-    await _open(const PrayerLaunch(kind: PrayerLaunchKind.open));
+    await _open(const PrayerLaunch());
   }
 
   void _handleLaunch() {
@@ -76,24 +74,9 @@ class _PrayerAdhanGateState extends ConsumerState<PrayerAdhanGate>
       if (!mounted) return;
       final navigator = widget.navigatorKey.currentState;
       if (navigator == null) return;
-      if (launch.kind == PrayerLaunchKind.adhan && launch.prayer != null) {
-        await navigator.push(
-          KhatwaSubRoute<void>(
-            builder: (_) => PrayerTheme(
-              child: PrayerAdhanScreen(
-                controller: controller,
-                prayer: launch.prayer!,
-                voiceId: launch.voiceId,
-                fullScreen: launch.fullScreen,
-              ),
-            ),
-          ),
-        );
-      } else {
-        await navigator.push(
-          KhatwaSubRoute<void>(builder: (_) => const PrayerEntryScreen()),
-        );
-      }
+      await navigator.push(
+        KhatwaSubRoute<void>(builder: (_) => const PrayerEntryScreen()),
+      );
     } finally {
       _opening = false;
     }

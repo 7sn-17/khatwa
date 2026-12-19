@@ -20,8 +20,6 @@ class RepoPrayerStore implements PrayerStore {
   static const String gpsPromptKey = 'khatwa.prayer.gps_prompt_seen.v1';
   static const String permissionsPromptKey =
       'khatwa.prayer.permissions_prompt_seen.v1';
-  static const String fullScreenRetryKey =
-      'khatwa.prayer.fullscreen_retry_seen.v1';
 
   /// The tracking key for a date (`yyyy-MM-dd`), exposed for tests and for
   /// callers that need the same day boundary the controller writes.
@@ -109,15 +107,6 @@ class RepoPrayerStore implements PrayerStore {
     await _prefs.setBool(permissionsPromptKey, true);
   }
 
-  @override
-  Future<bool> loadFullScreenRetrySeen() async =>
-      _prefs.getBool(fullScreenRetryKey) ?? false;
-
-  @override
-  Future<void> saveFullScreenRetrySeen() async {
-    await _prefs.setBool(fullScreenRetryKey, true);
-  }
-
   // --- JSON mapping ---------------------------------------------------------
 
   static Map<String, dynamic> _settingsToJson(PrayerSettings s) => {
@@ -137,18 +126,12 @@ class RepoPrayerStore implements PrayerStore {
       for (final e in s.notifyModes.entries) e.key.name: e.value.name,
     },
     'bellEnabled': {for (final e in s.bellEnabled.entries) e.key.name: e.value},
-    'adhanVoiceId': s.adhanVoiceId,
-    'fajrVoiceId': s.fajrVoiceId,
-    'adhanVolume': s.adhanVolume,
     'preAdhanReminderMinutes': s.preAdhanReminderMinutes,
     'iqamaReminderMinutes': s.iqamaReminderMinutes,
     'iqamaMinutes': {
       for (final e in s.iqamaMinutes.entries) e.key.name: e.value,
     },
-    'fajrSpecialAlarm': s.fajrSpecialAlarm,
     'fridayReminder': s.fridayReminder,
-    'vibration': s.vibration,
-    'fullScreenAdhan': s.fullScreenAdhan,
     'silentDuringPrayer': s.silentDuringPrayer,
     'silentDurationMinutes': s.silentDurationMinutes,
     'travelAutoUpdate': s.travelAutoUpdate,
@@ -189,18 +172,12 @@ class RepoPrayerStore implements PrayerStore {
           ? _notifyModeMap(m['notifyModes'])
           : null,
       bellEnabled: m['bellEnabled'] is Map ? _boolMap(m['bellEnabled']) : null,
-      adhanVoiceId: (m['adhanVoiceId'] ?? 'makkah').toString(),
-      fajrVoiceId: (m['fajrVoiceId'] ?? 'fajr').toString(),
-      adhanVolume: _double(m['adhanVolume'], 0.8),
       preAdhanReminderMinutes: _int(m['preAdhanReminderMinutes'], 0),
       iqamaReminderMinutes: _int(m['iqamaReminderMinutes'], 0),
       iqamaMinutes: m['iqamaMinutes'] is Map
           ? _intMap(m['iqamaMinutes'])
           : null,
-      fajrSpecialAlarm: _bool(m['fajrSpecialAlarm'], true),
       fridayReminder: _bool(m['fridayReminder'], true),
-      vibration: _bool(m['vibration'], true),
-      fullScreenAdhan: _bool(m['fullScreenAdhan'], true),
       silentDuringPrayer: _bool(m['silentDuringPrayer'], false),
       silentDurationMinutes: _int(m['silentDurationMinutes'], 30),
       travelAutoUpdate: _bool(m['travelAutoUpdate'], false),
@@ -251,11 +228,14 @@ class RepoPrayerStore implements PrayerStore {
     final out = <Prayer, PrayerNotifyMode>{};
     raw.forEach((key, value) {
       final p = _prayerFromName(key.toString());
-      final mode = _enumByName(
-        PrayerNotifyMode.values,
-        value,
-        PrayerNotifyMode.adhan,
-      );
+      final rawName = value.toString();
+      final mode = rawName == 'adhan'
+          ? PrayerNotifyMode.notification
+          : _enumByName(
+              PrayerNotifyMode.values,
+              rawName,
+              PrayerNotifyMode.notification,
+            );
       if (p != null) out[p] = mode;
     });
     return out;

@@ -34,7 +34,7 @@ void main() {
     expect(planAdhanNotifications(noBells, now), isEmpty);
   });
 
-  test('pre-adhan, iqama, Friday and the special Fajr alarm are planned', () {
+  test('pre-prayer, iqama and Friday notifications are planned', () {
     final settings = PrayerSettings(
       preAdhanReminderMinutes: 15,
       iqamaReminderMinutes: 10,
@@ -46,7 +46,7 @@ void main() {
     final fajr = plan.firstWhere(
       (o) => o.kind == AdhanEventKind.adhan && o.prayer == Prayer.fajr,
     );
-    expect(fajr.fullScreen, isTrue);
+    expect(fajr.mode, PrayerNotifyMode.notification);
   });
 
   test('ids are stable and distinct per kind, prayer and day', () {

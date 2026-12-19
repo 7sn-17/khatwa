@@ -80,16 +80,13 @@ void main() {
       find.descendant(of: modeButton, matching: find.byType(Text)),
       findsNothing,
     );
-    expect(c.settings.notifyModes[Prayer.fajr], PrayerNotifyMode.adhan);
-    await tester.tap(modeButton);
-    await tester.pump(const Duration(milliseconds: 60));
     expect(c.settings.notifyModes[Prayer.fajr], PrayerNotifyMode.notification);
     await tester.tap(modeButton);
     await tester.pump(const Duration(milliseconds: 60));
     expect(c.settings.notifyModes[Prayer.fajr], PrayerNotifyMode.silent);
     await tester.tap(modeButton);
     await tester.pump(const Duration(milliseconds: 60));
-    expect(c.settings.notifyModes[Prayer.fajr], PrayerNotifyMode.adhan);
+    expect(c.settings.notifyModes[Prayer.fajr], PrayerNotifyMode.notification);
     c.dispose();
   });
 
@@ -131,7 +128,7 @@ void main() {
     expect(c.settings.madhab, AsrMadhab.hanafi);
 
     // Open adhan settings, then expand permissions in place.
-    await tester.tap(find.text('الأذان والتنبيهات'));
+    await tester.tap(find.text('تنبيهات الصلاة'));
     await tester.pumpAndSettle();
     expect(find.text('الأذونات'), findsOneWidget);
     expect(find.byKey(const ValueKey('permissions_content')), findsNothing);
@@ -141,7 +138,7 @@ void main() {
     expect(find.text('المنبه الدقيق'), findsOneWidget);
     expect(find.text('استثناء البطارية'), findsOneWidget);
     // Still on the same adhan settings route (no second screen pushed).
-    expect(find.text('صوت الأذان'), findsOneWidget);
+    expect(find.text('صوت الأذان'), findsNothing);
     c.dispose();
   });
 

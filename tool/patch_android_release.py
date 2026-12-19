@@ -297,16 +297,13 @@ MANIFEST_PERMISSIONS = (
     # Prayer feature: exact coordinates for the calculation, permission asked
     # only when opening the prayer section (a refusal goes to the city picker).
     # Background location is requested ONLY when the member turns on the
-    # explicit travel opt-in. Full-screen intent opens the adhan screen;
-    # MODIFY_AUDIO_SETTINGS lets the silent-during-prayer mode switch the ringer
-    # (with the previous mode saved and restored).
+    # explicit travel opt-in. MODIFY_AUDIO_SETTINGS lets the
+    # silent-during-prayer mode switch the ringer (with the previous mode saved
+    # and restored).
     "android.permission.ACCESS_FINE_LOCATION",
     "android.permission.ACCESS_COARSE_LOCATION",
     "android.permission.ACCESS_BACKGROUND_LOCATION",
-    "android.permission.USE_FULL_SCREEN_INTENT",
     "android.permission.MODIFY_AUDIO_SETTINGS",
-    # Custom adhan recording inside the app (foreground only; never uploaded).
-    "android.permission.RECORD_AUDIO",
 )
 
 # <meta-data> entries merged into the release <application>. Each tuple is
@@ -514,21 +511,12 @@ def patch_manifest() -> None:
         text = re.sub(r"(</application>)", lambda m: snippet + m.group(1), text, count=1)
         print("patched AndroidManifest.xml (home-screen widgets)")
 
-    # The adhan activity must be allowed to appear over the lock screen and to
-    # turn the screen on; singleTop keeps a notification tap on the existing
-    # activity/task.
+    # singleTop keeps a notification tap on the existing activity/task.
     def add_activity_attr(match: re.Match) -> str:
         tag = match.group(0)
-        additions = ""
-        if "android:showWhenLocked" not in tag:
-            additions += '\n        android:showWhenLocked="true"'
-        if "android:turnScreenOn" not in tag:
-            additions += '\n        android:turnScreenOn="true"'
-        if "android:launchMode" not in tag:
-            additions += '\n        android:launchMode="singleTop"'
-        if not additions:
+        if "android:launchMode" in tag:
             return tag
-        return tag[:-1] + additions + ">"
+        return tag[:-1] + '\n        android:launchMode="singleTop"' + ">"
 
     text = re.sub(
         r'<activity[^>]*android:name="\.MainActivity"[^>]*>',
@@ -590,17 +578,11 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.media.AudioAttributes
 import android.media.AudioManager
-import android.media.MediaPlayer
-import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
-import android.os.VibrationEffect
-import android.os.Vibrator
-import android.os.VibratorManager
 import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -608,10 +590,6 @@ import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
-    private var prayerWakeLock: PowerManager.WakeLock? = null
-    private var prayerVibrator: Vibrator? = null
-    private var prayerFallbackPlayer: MediaPlayer? = null
-
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // «إصلاح التشوهات البصرية»: when the member turned the fix on, the
@@ -700,58 +678,6 @@ class MainActivity : FlutterActivity() {
                         result.success(false)
                     }
                 }
-                "acquireWakeLock" -> {
-                    try {
-                        if (prayerWakeLock == null) {
-                            val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
-                            prayerWakeLock = pm.newWakeLock(
-                                PowerManager.PARTIAL_WAKE_LOCK,
-                                "khatwa:prayer_adhan",
-                            )
-                            prayerWakeLock?.setReferenceCounted(false)
-                        }
-                        prayerWakeLock?.acquire(15 * 60 * 1000L)
-                        result.success(true)
-                    } catch (_: Exception) {
-                        result.success(false)
-                    }
-                }
-                "releaseWakeLock" -> {
-                    try {
-                        if (prayerWakeLock?.isHeld == true) prayerWakeLock?.release()
-                        result.success(true)
-                    } catch (_: Exception) {
-                        result.success(false)
-                    }
-                }
-                "startAdhanVibration" -> {
-                    try {
-                        val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                            (getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager)?.defaultVibrator
-                        } else {
-                            getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
-                        }
-                        if (vibrator != null && vibrator.hasVibrator()) {
-                            val pattern = longArrayOf(0, 700, 500)
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                                vibrator.vibrate(VibrationEffect.createWaveform(pattern, 0))
-                            } else {
-                                vibrator.vibrate(pattern, 0)
-                            }
-                            prayerVibrator = vibrator
-                        }
-                        result.success(true)
-                    } catch (_: Exception) {
-                        result.success(false)
-                    }
-                }
-                "stopAdhanVibration" -> {
-                    try {
-                        prayerVibrator?.cancel()
-                        prayerVibrator = null
-                    } catch (_: Exception) {}
-                    result.success(true)
-                }
                 "silenceFor" -> {
                     try {
                         val minutes = call.argument<Int>("minutes") ?: 30
@@ -801,13 +727,6 @@ class MainActivity : FlutterActivity() {
                     restoreRingerNow()
                     result.success(true)
                 }
-                "playFallbackAlarm" -> {
-                    result.success(startFallbackRingtone())
-                }
-                "stopFallbackAlarm" -> {
-                    stopFallbackRingtone()
-                    result.success(true)
-                }
                 else -> if (!PrayerNativeExtras.handlePrayerDevice(this, call, result)) {
                     result.notImplemented()
                 }
@@ -852,46 +771,8 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
-        stopFallbackRingtone()
         try { PrayerNativeExtras.onDestroy(this) } catch (_: Exception) {}
         super.onDestroy()
-    }
-
-    private fun startFallbackRingtone(): Boolean {
-        stopFallbackRingtone()
-        return try {
-            val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-                ?: return false
-            val player = MediaPlayer()
-            player.setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_ALARM)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                    .build(),
-            )
-            player.setDataSource(this, uri)
-            player.isLooping = true
-            player.prepare()
-            player.start()
-            prayerFallbackPlayer = player
-            true
-        } catch (_: Exception) {
-            stopFallbackRingtone()
-            false
-        }
-    }
-
-    private fun stopFallbackRingtone() {
-        val player = prayerFallbackPlayer
-        prayerFallbackPlayer = null
-        if (player == null) return
-        try {
-            player.stop()
-        } catch (_: Exception) {}
-        try {
-            player.release()
-        } catch (_: Exception) {}
     }
 
     private fun restoreRingerNow() {

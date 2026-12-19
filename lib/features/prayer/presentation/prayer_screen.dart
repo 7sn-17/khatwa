@@ -502,7 +502,6 @@ class _PrayerRow extends StatelessWidget {
 }
 
 IconData _modeIcon(PrayerNotifyMode mode) => switch (mode) {
-  PrayerNotifyMode.adhan => LucideIcons.bellRing,
   PrayerNotifyMode.notification => LucideIcons.bell,
   PrayerNotifyMode.silent => LucideIcons.bellOff,
 };

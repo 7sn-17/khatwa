@@ -21,13 +21,6 @@ class _RecordingScheduler implements AdhanScheduler {
   Future<void> cancelAll() async => cancels++;
 
   @override
-  Future<void> snooze(
-    Prayer prayer, {
-    int minutes = 5,
-    PrayerSettings? settings,
-  }) async {}
-
-  @override
   Future<bool> exactAlarmPermitted() async => true;
 
   @override
@@ -44,12 +37,6 @@ class _RecordingScheduler implements AdhanScheduler {
 
   @override
   Future<void> requestBatteryExemption() async {}
-
-  @override
-  Future<bool> fullScreenIntentPermitted() async => true;
-
-  @override
-  Future<void> requestFullScreenIntentPermission() async {}
 }
 
 class _FakeLocation implements LocationService {
@@ -83,7 +70,6 @@ void main() {
       store: InMemoryPrayerStore(),
       scheduler: scheduler,
       location: location,
-      player: InMemoryAdhanPlayer(),
     );
     await controller.init();
     final ok = await controller.useGps();
@@ -103,7 +89,6 @@ void main() {
       store: InMemoryPrayerStore(),
       scheduler: scheduler,
       location: location,
-      player: InMemoryAdhanPlayer(),
     );
     await controller.init();
     final ok = await controller.useGps();
@@ -120,7 +105,6 @@ void main() {
     final controller = PrayerController(
       store: InMemoryPrayerStore(),
       scheduler: scheduler,
-      player: InMemoryAdhanPlayer(),
     );
     await controller.init();
     expect(controller.hasSavedSettings, isFalse);
@@ -140,7 +124,6 @@ void main() {
     final controller = PrayerController(
       store: InMemoryPrayerStore(),
       scheduler: scheduler,
-      player: InMemoryAdhanPlayer(),
     );
     await controller.init();
     await controller.activate();

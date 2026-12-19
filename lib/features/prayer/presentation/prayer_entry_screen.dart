@@ -25,7 +25,6 @@ class PrayerEntryScreen extends ConsumerStatefulWidget {
 
 class _PrayerEntryScreenState extends ConsumerState<PrayerEntryScreen> {
   bool _prompted = false;
-  bool _autoDownloadStarted = false;
 
   @override
   Widget build(BuildContext context) {
@@ -53,30 +52,14 @@ class _PrayerEntryScreenState extends ConsumerState<PrayerEntryScreen> {
             unawaited(_maybePromptPermissions(controller));
           });
         }
-        if (!_autoDownloadStarted) {
-          _autoDownloadStarted = true;
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            final s = controller.settings;
-            unawaited(
-              ref
-                  .read(adhanVoiceDownloadsProvider)
-                  .autoDownload(
-                    priority: <String>[s.adhanVoiceId, s.fajrVoiceId],
-                  ),
-            );
-          });
-        }
         return PrayerTheme(child: PrayerScreen(controller: controller));
       },
     );
   }
 
-  /// First entry: one combined flow for notifications, exact alarms, the
-  /// full-screen adhan permission and location. The full-screen permission is
-  /// asked here so the member never forgets it and the adhan cannot silently
-  /// stay notification-only. If declined, a single gentle reminder is offered
-  /// on the next entry — never again after that; Settings → الأذونات always
-  /// shows the live state and lets them enable it later.
+  /// First entry: one combined flow for notifications, exact alarms and
+  /// location. Notifications are ordinary system notifications with the regular
+  /// notification tone.
   Future<void> _maybePromptPermissions(PrayerController controller) async {
     if (!mounted) return;
     var firstRun = false;
@@ -119,51 +102,6 @@ class _PrayerEntryScreenState extends ConsumerState<PrayerEntryScreen> {
       }
       return;
     }
-
-    // Second entry at most: one gentle full-screen reminder if still refused.
-    try {
-      if (!(await controller.fullScreenRetrySeen())) {
-        final allowed = await controller.scheduler.fullScreenIntentPermitted();
-        if (!allowed) {
-          await controller.markFullScreenRetrySeen();
-          if (!mounted) return;
-          final go = await showKhatwaDialog<bool>(
-            context,
-            builder: (dialogContext) => KhatwaDialogCard(
-              icon: LucideIcons.maximize,
-              title: 'تنبيهات الشاشة الكاملة',
-              subtitle: 'حتى يظهر الأذان على شاشتك وقت الصلاة',
-              child: KhatwaDialogBody(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    KhatwaButton(
-                      label: 'فتح الإعدادات',
-                      icon: LucideIcons.settings,
-                      expand: true,
-                      onPressed: () => Navigator.of(dialogContext).pop(true),
-                    ),
-                    const SizedBox(height: 10),
-                    KhatwaButton(
-                      label: 'لاحقاً',
-                      kind: KhatwaButtonKind.ghost,
-                      expand: true,
-                      onPressed: () => Navigator.of(dialogContext).pop(false),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          );
-          if (go == true) {
-            await controller.scheduler.requestFullScreenIntentPermission();
-          }
-        }
-      }
-    } on Object {
-      // Permission state unavailable: the settings row remains the recovery.
-    }
-    if (!mounted) return;
 
     // Upgrade path: a device that saw the old GPS-only prompt still gets it.
     try {
@@ -266,7 +204,6 @@ class _PrayerPermissionsDialogState extends State<_PrayerPermissionsDialog>
     with WidgetsBindingObserver {
   bool? _notifications;
   bool? _exact;
-  bool? _fullScreen;
   bool? _location;
   bool _busy = false;
 
@@ -301,15 +238,13 @@ class _PrayerPermissionsDialogState extends State<_PrayerPermissionsDialog>
     final values = await Future.wait<bool>([
       _safe(c.scheduler.notificationsPermitted()),
       _safe(c.scheduler.exactAlarmPermitted()),
-      _safe(c.scheduler.fullScreenIntentPermitted()),
       _safe(c.location.hasPermission()),
     ]);
     if (!mounted) return;
     setState(() {
       _notifications = values[0];
       _exact = values[1];
-      _fullScreen = values[2];
-      _location = values[3];
+      _location = values[2];
     });
   }
 
@@ -334,8 +269,8 @@ class _PrayerPermissionsDialogState extends State<_PrayerPermissionsDialog>
       icon: LucideIcons.shieldCheck,
       title: 'أذونات مواقيت الصلاة',
       subtitle:
-          'لتعمل المواقيت والأذان كما ينبغي. يمكنك تغييرها لاحقاً من '
-          'إعدادات الأذان.',
+          'لتعمل المواقيت والتنبيهات كما ينبغي. يمكنك تغييرها لاحقاً من '
+          'إعدادات التنبيهات.',
       child: KhatwaDialogBody(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -343,7 +278,7 @@ class _PrayerPermissionsDialogState extends State<_PrayerPermissionsDialog>
             _PermissionTile(
               icon: LucideIcons.bellRing,
               title: 'الإشعارات',
-              line: 'ليصلك تنبيه الصلاة والأذان',
+              line: 'ليصلك تنبيه الصلاة',
               granted: _notifications,
               actionLabel: 'تفعيل',
               busy: _busy,
@@ -353,21 +288,11 @@ class _PrayerPermissionsDialogState extends State<_PrayerPermissionsDialog>
             _PermissionTile(
               icon: LucideIcons.alarmClock,
               title: 'المنبهات الدقيقة',
-              line: 'ليأتي الأذان في وقته',
+              line: 'ليأتي التنبيه في وقته',
               granted: _exact,
               actionLabel: 'فتح الإعدادات',
               busy: _busy,
               onAction: () => unawaited(_act(sch.requestExactAlarmPermission)),
-            ),
-            _PermissionTile(
-              icon: LucideIcons.maximize,
-              title: 'تنبيهات الشاشة الكاملة',
-              line: 'حتى يظهر الأذان على شاشتك وقت الصلاة',
-              granted: _fullScreen,
-              actionLabel: 'فتح الإعدادات',
-              busy: _busy,
-              onAction: () =>
-                  unawaited(_act(sch.requestFullScreenIntentPermission)),
             ),
             _PermissionTile(
               icon: LucideIcons.locateFixed,
@@ -388,7 +313,8 @@ class _PrayerPermissionsDialogState extends State<_PrayerPermissionsDialog>
             ),
             const SizedBox(height: 4),
             Text(
-              'يمكنك دائماً تفعيل أي إذن لاحقاً من إعدادات الأذان ← الأذونات.',
+              'يمكنك دائماً تفعيل أي إذن لاحقاً من إعدادات التنبيهات ← '
+              'الأذونات.',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 12, color: tok.muted),
             ),

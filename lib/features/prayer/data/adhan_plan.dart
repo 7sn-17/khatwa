@@ -2,7 +2,8 @@ import 'package:khatwa/features/prayer/data/calc.dart';
 import 'package:khatwa/features/prayer/data/services.dart';
 import 'package:khatwa/features/prayer/data/time_zone.dart';
 
-/// The kinds of notification the prayer feature schedules.
+/// The kinds of notification the prayer feature schedules. All are regular
+/// system notifications with the default notification tone.
 enum AdhanEventKind { adhan, preReminder, iqama, friday }
 
 /// One scheduled notification, computed without touching a plugin so the plan
@@ -14,8 +15,6 @@ class AdhanOccurrence {
     required this.prayer,
     required this.at,
     required this.mode,
-    required this.fullScreen,
-    this.voiceId,
   });
 
   final int id;
@@ -26,12 +25,9 @@ class AdhanOccurrence {
   final DateTime at;
 
   final PrayerNotifyMode mode;
-  final bool fullScreen;
-  final String? voiceId;
 }
 
-/// `yyyy-MM-dd`, the day key used in notification ids (device run stability,
-/// not `String.hashCode`, which is seeded per process).
+/// `yyyy-MM-dd`, the day key used in notification ids.
 String adhanDayKey(DateTime date) =>
     '${date.year}-${date.month.toString().padLeft(2, '0')}-'
     '${date.day.toString().padLeft(2, '0')}';
@@ -47,20 +43,15 @@ int adhanNotificationId(AdhanEventKind kind, Prayer prayer, String dayKey) {
   return hash & 0x7FFFFFFF;
 }
 
-/// The id the snooze action posts under (one at a time, deliberately).
-const int adhanSnoozeNotificationId = 0x5052A001;
-
-/// Builds the next [days] days of adhan/reminder notifications.
+/// Builds the next [days] days of prayer notification occurrences.
 ///
 /// Rules:
-///   * a prayer whose bell is off, or whose mode is «صامت», schedules nothing;
-///   * «أذان كامل» opens the full-screen adhan screen when the member allowed
-///     it; Fajr also gets the strong alarm when «منبه الفجر الخاص» is on;
-///   * the pre-adhan and iqama reminders are scheduled only when their minutes
-///     are non-zero, and respect the same per-prayer switch;
-///   * the Friday reminder is one notification on Fridays;
-///   * past instants are never scheduled (they would fire immediately), so the
-///     plan is always rolled forward from [now].
+///   * a prayer whose bell is off, or whose mode is «بدون», schedules nothing;
+///   * a prayer in «تنبيه» mode schedules a regular notification;
+///   * pre-prayer and iqama reminders are scheduled only when their minutes
+///     are non-zero;
+///   * the Friday reminder is one regular notification on Fridays;
+///   * past instants are never scheduled.
 List<AdhanOccurrence> planAdhanNotifications(
   PrayerSettings settings,
   DateTime now, {
@@ -88,17 +79,6 @@ List<AdhanOccurrence> planAdhanNotifications(
           settings.notifyModes[prayer] ?? PrayerNotifyMode.notification;
       if (mode == PrayerNotifyMode.silent) continue;
       final at = times[prayer];
-      final voiceId = prayer == Prayer.fajr
-          ? settings.fajrVoiceId
-          : settings.adhanVoiceId;
-      // The three modes are exact: «أذان» alone can open the full-screen adhan
-      // (and Fajr's own voice), «تنبيه» is a notification only, and «بدون»
-      // schedules nothing. The Fajr special alarm never turns a notification-
-      // only prayer into a full adhan.
-      final fullScreen =
-          mode == PrayerNotifyMode.adhan &&
-          (settings.fullScreenAdhan ||
-              settings.fajrSpecialAlarm && prayer == Prayer.fajr);
       if (!at.isBefore(now)) {
         plan.add(
           AdhanOccurrence(
@@ -107,8 +87,6 @@ List<AdhanOccurrence> planAdhanNotifications(
             prayer: prayer,
             at: at,
             mode: mode,
-            fullScreen: fullScreen,
-            voiceId: voiceId,
           ),
         );
       }
@@ -124,7 +102,6 @@ List<AdhanOccurrence> planAdhanNotifications(
               prayer: prayer,
               at: pre,
               mode: PrayerNotifyMode.notification,
-              fullScreen: false,
             ),
           );
         }
@@ -142,7 +119,6 @@ List<AdhanOccurrence> planAdhanNotifications(
               prayer: prayer,
               at: iqama,
               mode: PrayerNotifyMode.notification,
-              fullScreen: false,
             ),
           );
         }
@@ -158,7 +134,6 @@ List<AdhanOccurrence> planAdhanNotifications(
             prayer: Prayer.dhuhr,
             at: at,
             mode: PrayerNotifyMode.notification,
-            fullScreen: false,
           ),
         );
       }
@@ -168,12 +143,7 @@ List<AdhanOccurrence> planAdhanNotifications(
   return plan;
 }
 
-/// Every id the feature may own around [now] — one day back through two days
-/// past the planning window — so a reschedule can cancel exactly what is no
-/// longer planned and leave every other notification alone.
-/// Ids that were managed before but are not in [plan] any more. A reschedule
-/// cancels exactly these; when only the timezone changed, the same ids are
-/// re-posted (replacing in place), so no duplicate alarm can remain.
+/// Ids that were managed before but are not in [plan] any more.
 Set<int> staleAdhanIds(
   List<AdhanOccurrence> plan,
   DateTime now, {

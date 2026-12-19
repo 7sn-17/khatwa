@@ -22,7 +22,7 @@ extension PrayerAr on Prayer {
   };
 }
 
-/// The five obligatory prayers (tracking / adhan), in order.
+/// The five obligatory prayers (tracking / notifications), in order.
 const List<Prayer> obligatoryPrayers = [
   Prayer.fajr,
   Prayer.dhuhr,

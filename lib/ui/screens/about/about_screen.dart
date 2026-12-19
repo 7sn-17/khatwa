@@ -360,13 +360,6 @@ class AboutScreen extends ConsumerWidget {
                     ),
                     Divider(height: 1, color: line),
                     _SourceRow(
-                      icon: Lu.volume2,
-                      title: l10n.aboutSourceAdhanTitle,
-                      detail: l10n.aboutSourceAdhanDetail,
-                      isDark: isDark,
-                    ),
-                    Divider(height: 1, color: line),
-                    _SourceRow(
                       icon: Lu.image,
                       title: l10n.aboutSourceHeroTitle,
                       detail: l10n.aboutSourceHeroDetail,

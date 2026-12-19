@@ -23,9 +23,9 @@ void main() {
         // failure here never delays or blocks launch (see PatchBootstrap).
         await PatchBootstrap.initialize();
 
-        // The native Media3 media session/foreground service. It owns the
-        // actual player, so recitation and adhan can never play invisibly on a
-        // separate in-app player.
+        // The native Media3 media session/foreground service for Quran
+        // recitation. It owns the actual player, so recitation can never play
+        // invisibly on a separate in-app player.
         try {
           await initKhatwaPlayback();
         } on Object catch (error) {

@@ -22,19 +22,16 @@ class PrayerController extends ChangeNotifier {
     PrayerStore? store,
     AdhanScheduler? scheduler,
     LocationService? location,
-    AdhanPlayer? player,
     this.travel,
     Stream<void>? timeZoneChanges,
   }) : store = store ?? InMemoryPrayerStore(),
        scheduler = scheduler ?? InMemoryAdhanScheduler(),
        location = location ?? InMemoryLocationService(),
-       player = player ?? InMemoryAdhanPlayer(),
        _timeZoneChanges = timeZoneChanges ?? PrayerDevice.timeZoneChanges;
 
   final PrayerStore store;
   final AdhanScheduler scheduler;
   final LocationService location;
-  final AdhanPlayer player;
   final PrayerTravelService? travel;
   final Stream<void> _timeZoneChanges;
 
@@ -51,7 +48,8 @@ class PrayerController extends ChangeNotifier {
 
   /// Whether the member has ever saved prayer settings on this device.
   ///
-  /// No adhan is scheduled for a member who never opened the section: the
+  /// No prayer notification is scheduled for a member who never opened the
+  /// section: the
   /// default settings exist in memory, but nothing is armed until the feature
   /// is actually used (the first open calls [activate]).
   bool get hasSavedSettings => _hadSavedSettings;
@@ -116,7 +114,6 @@ class PrayerController extends ChangeNotifier {
   void dispose() {
     _ticker?.cancel();
     unawaited(_timeZoneSub?.cancel());
-    unawaited(player.dispose());
     super.dispose();
   }
 
@@ -263,10 +260,6 @@ class PrayerController extends ChangeNotifier {
   Future<bool> permissionsPromptSeen() => store.loadPermissionsPromptSeen();
   Future<void> markPermissionsPromptSeen() => store.savePermissionsPromptSeen();
 
-  /// Whether the once-only gentle full-screen reminder was already shown.
-  Future<bool> fullScreenRetrySeen() => store.loadFullScreenRetrySeen();
-  Future<void> markFullScreenRetrySeen() => store.saveFullScreenRetrySeen();
-
   Future<void> setMethod(
     CalculationMethod method, {
     bool overridden = true,
@@ -291,12 +284,12 @@ class PrayerController extends ChangeNotifier {
     settings.bellEnabled = {...settings.bellEnabled, prayer: enabled};
     settings.notifyModes = {
       ...settings.notifyModes,
-      prayer: enabled ? PrayerNotifyMode.adhan : PrayerNotifyMode.silent,
+      prayer: enabled ? PrayerNotifyMode.notification : PrayerNotifyMode.silent,
     };
     await _changed();
   }
 
-  /// The three-way per-prayer mode: أذان / تنبيه / بدون.
+  /// The two-way per-prayer notification mode: تنبيه / بدون.
   Future<void> setNotifyMode(Prayer prayer, PrayerNotifyMode mode) async {
     settings.notifyModes = {...settings.notifyModes, prayer: mode};
     settings.bellEnabled = {

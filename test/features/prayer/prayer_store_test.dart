@@ -28,21 +28,16 @@ void main() {
       adjustmentsCustomised: true,
       highLatitudeRule: HighLatitudeRule.oneSeventh,
       notifyModes: {
-        for (final p in obligatoryPrayers) p: PrayerNotifyMode.adhan,
+        for (final p in obligatoryPrayers) p: PrayerNotifyMode.notification,
         Prayer.asr: PrayerNotifyMode.silent,
       },
       bellEnabled: {
         for (final p in Prayer.values) p: p != Prayer.sunrise,
         Prayer.fajr: false,
       },
-      adhanVoiceId: 'klcc',
-      adhanVolume: 0.45,
       preAdhanReminderMinutes: 15,
       iqamaReminderMinutes: 10,
-      fajrSpecialAlarm: false,
       fridayReminder: false,
-      vibration: false,
-      fullScreenAdhan: false,
       silentDuringPrayer: true,
       silentDurationMinutes: 20,
       travelAutoUpdate: true,
@@ -64,8 +59,6 @@ void main() {
     expect(back.highLatitudeRule, HighLatitudeRule.oneSeventh);
     expect(back.notifyModes[Prayer.asr], PrayerNotifyMode.silent);
     expect(back.bellEnabled[Prayer.fajr], isFalse);
-    expect(back.adhanVoiceId, 'klcc');
-    expect(back.adhanVolume, closeTo(0.45, 0.0001));
     expect(back.preAdhanReminderMinutes, 15);
     expect(back.fridayReminder, isFalse);
     expect(back.silentDuringPrayer, isTrue);

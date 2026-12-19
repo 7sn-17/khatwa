@@ -25,13 +25,6 @@ class _RecordingScheduler implements AdhanScheduler {
   Future<void> cancelAll() async {}
 
   @override
-  Future<void> snooze(
-    Prayer prayer, {
-    int minutes = 5,
-    PrayerSettings? settings,
-  }) async {}
-
-  @override
   Future<bool> exactAlarmPermitted() async => true;
 
   @override
@@ -48,12 +41,6 @@ class _RecordingScheduler implements AdhanScheduler {
 
   @override
   Future<void> requestBatteryExemption() async {}
-
-  @override
-  Future<bool> fullScreenIntentPermitted() async => true;
-
-  @override
-  Future<void> requestFullScreenIntentPermission() async {}
 }
 
 void main() {
@@ -111,7 +98,6 @@ void main() {
     final controller = PrayerController(
       store: InMemoryPrayerStore(),
       scheduler: scheduler,
-      player: InMemoryAdhanPlayer(),
       timeZoneChanges: stream.stream,
     );
     await controller.init();

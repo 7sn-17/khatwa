@@ -4,46 +4,32 @@ import 'package:khatwa/features/prayer/prayer.dart';
 void main() {
   final now = DateTime(2026, 12, 18, 4);
 
-  test('three modes are exact per prayer, including Fajr voice', () {
-    final settings = PrayerSettings(
-      fridayReminder: false,
-      notifyModes: {
-        Prayer.fajr: PrayerNotifyMode.adhan,
-        Prayer.dhuhr: PrayerNotifyMode.notification,
-        Prayer.asr: PrayerNotifyMode.silent,
-        Prayer.maghrib: PrayerNotifyMode.notification,
-        Prayer.isha: PrayerNotifyMode.silent,
-      },
-      bellEnabled: {for (final p in Prayer.values) p: true},
-    );
-    final plan = planAdhanNotifications(settings, now);
-    final adhan = plan.where((o) => o.kind == AdhanEventKind.adhan);
-    expect(adhan.where((o) => o.prayer == Prayer.asr), isEmpty);
-    expect(adhan.where((o) => o.prayer == Prayer.isha), isEmpty);
-    final fajr = adhan.firstWhere((o) => o.prayer == Prayer.fajr);
-    expect(fajr.fullScreen, isTrue);
-    expect(fajr.voiceId, 'fajr');
-    final dhuhr = adhan.firstWhere((o) => o.prayer == Prayer.dhuhr);
-    expect(dhuhr.mode, PrayerNotifyMode.notification);
-    expect(dhuhr.fullScreen, isFalse);
-    expect(dhuhr.voiceId, 'makkah');
-    expect(
-      adhan
-          .where((o) => o.prayer == Prayer.maghrib)
-          .every((o) => !o.fullScreen),
-      isTrue,
-    );
+  test('only notification and silent modes remain', () {
+    expect(PrayerNotifyMode.values, [
+      PrayerNotifyMode.notification,
+      PrayerNotifyMode.silent,
+    ]);
+    expect(PrayerNotifyMode.notification.arabic, 'تنبيه');
+    expect(PrayerNotifyMode.silent.arabic, 'بدون');
   });
 
-  test('a Fajr notification-only mode never opens the full-screen adhan', () {
+  test('notification mode schedules a regular prayer notification', () {
     final settings = PrayerSettings(
       fridayReminder: false,
       notifyModes: {
-        for (final p in obligatoryPrayers) p: PrayerNotifyMode.notification,
+        Prayer.fajr: PrayerNotifyMode.notification,
+        Prayer.dhuhr: PrayerNotifyMode.silent,
+        Prayer.asr: PrayerNotifyMode.notification,
+        Prayer.maghrib: PrayerNotifyMode.silent,
+        Prayer.isha: PrayerNotifyMode.silent,
       },
     );
     final plan = planAdhanNotifications(settings, now);
-    expect(plan.every((o) => !o.fullScreen), isTrue);
+    final prayers = plan
+        .where((o) => o.kind == AdhanEventKind.adhan)
+        .map((o) => o.prayer)
+        .toSet();
+    expect(prayers, {Prayer.fajr, Prayer.asr});
   });
 
   test('per-prayer iqama is scheduled only where configured', () {
@@ -61,24 +47,14 @@ void main() {
     expect(fajrIqama.at.difference(fajrAdhan.at), const Duration(minutes: 20));
   });
 
-  test('mode labels are أذان / تنبيه / بدون', () {
-    expect(PrayerNotifyMode.adhan.arabic, 'أذان');
-    expect(PrayerNotifyMode.notification.arabic, 'تنبيه');
-    expect(PrayerNotifyMode.silent.arabic, 'بدون');
-  });
-
-  test('icon tap cycles أذان -> تنبيه -> بدون -> أذان', () {
-    expect(
-      nextPrayerNotifyMode(PrayerNotifyMode.adhan),
-      PrayerNotifyMode.notification,
-    );
+  test('icon tap toggles notification <-> silent', () {
     expect(
       nextPrayerNotifyMode(PrayerNotifyMode.notification),
       PrayerNotifyMode.silent,
     );
     expect(
       nextPrayerNotifyMode(PrayerNotifyMode.silent),
-      PrayerNotifyMode.adhan,
+      PrayerNotifyMode.notification,
     );
   });
 }

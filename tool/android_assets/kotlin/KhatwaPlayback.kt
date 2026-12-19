@@ -494,7 +494,7 @@ class KhatwaPlaybackService : MediaSessionService() {
                 "تشغيل الصوت — خطوة",
                 NotificationManager.IMPORTANCE_DEFAULT,
             )
-            channel.description = "التحكم في تلاوة القرآن والأذان"
+            channel.description = "التحكم في تلاوة القرآن"
             channel.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
             channel.setShowBadge(false)
             channel.setSound(null, null)

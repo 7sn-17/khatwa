@@ -191,7 +191,7 @@ void main() {
       );
 
       // Adhan settings, with the inline permissions accordion open.
-      await tester.tap(find.text('الأذان والتنبيهات'));
+      await tester.tap(find.text('تنبيهات الصلاة'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       await tester.ensureVisible(
@@ -200,7 +200,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('permissions_toggle')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 350));
-      await _capture(tester, 'adhan_settings_$suffix');
+      await _capture(tester, 'notifications_settings_$suffix');
 
       // Location with the full grouped city list.
       await _pumpShot(

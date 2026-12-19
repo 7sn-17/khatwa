@@ -732,10 +732,13 @@ design sign-off.
   `khatwa-prayer-flutter` package) and every native service: GPS (`geolocator`),
   exact alarms through
   `flutter_local_notifications` (one shared response bus with the wird
-  reminders — never re-initialise the plugin elsewhere), adhan playback through
-  the native Media3 session, SharedPreferences persistence, IANA/DST resolution, WorkManager
-  travel refresh, a native timezone/clock receiver (immediate reschedule,
-  background WorkManager one-off), and a full-screen adhan screen. The location
+  reminders — never re-initialise the plugin elsewhere), ordinary prayer
+  notifications with the regular system notification tone, SharedPreferences
+  persistence, IANA/DST resolution, WorkManager travel refresh, and a native
+  timezone/clock receiver (immediate reschedule, background WorkManager
+  one-off). **There is no call-to-prayer (adhan) audio, full-screen adhan
+  screen, voice download, custom MP3/recording or adhan mode** (removed in
+  1.3.3). The location
   permission is asked only when the section opens, with an Arabic rationale; a
   refusal opens the city picker, never silently wrong times. No Supabase table
   or query. The four hero images are licence-clear Pexels photos bundled in
@@ -748,31 +751,10 @@ design sign-off.
   its copy are gone. صلاتي animates a completed prayer (pop + ring + a moving
   progress ring), never a static check. There is **no qibla/compass feature**: it
   was removed completely (screen, settings row, strings, route, compass channel
-  and tests). Adhan settings expand «الأذونات» inline (no second
+  and tests). Prayer notification settings expand «الأذونات» inline (no second
   route), and the city list shows all bundled cities, grouped and scrollable.
-  **No adhan recording is bundled:** all voices download once
-  from the app's free mirrors (jsDelivr → Statically → GitHub raw) on the first
-  prayer-screen open and are stored on the device; until one is stored the
-  alarm uses Android's default alarm sound, never silence. Every listed mirror
-  must answer; the MP3s skip Statically because it answers `403` for them.
-  Each row has a working play/pause preview (one at a time, stopped on leave).
-  Audio playback always owns a **Media3 MediaSessionService** notification
-  (play/pause/stop, title, «خطوة» identity). It needs a full APK, never an OTA
-  patch.
-  **1.3.2:** prayer rows are icon-only again: one mode icon beside the time
-  cycles أذان → تنبيه → بدون; the written pill is gone. صلاتي reads «صليت في
-  المسجد». **1.3.0:** the adhan opens a real full-screen activity over the lock screen
-  (USE_FULL_SCREEN_INTENT checked/requested in-app; showWhenLocked,
-  turnScreenOn, wake lock, singleTop); when the permission is withheld the
-  scheduler posts a heads-up fallback with Android's alarm sound and working
-  «إيقاف»/«تأجيل» actions. Every prayer has exactly three modes: أذان (only mode
-  that can open full-screen / use Fajr's own voice), تنبيه (notification only),
-  بدون (nothing). Per-prayer iqama lives in `iqamaMinutes`. The member can add
-  an MP3 or record an adhan in-app (CustomAdhanLibrary + native
-  PrayerNativeExtras), assigned separately to الفجر and باقي الصلوات; files
-  stay in private storage, are never uploaded, deletion falls back to
-  fajr/makkah, and missing/corrupt files use the system alarm with a visible
-  notice. Built-in downloads have pause/resume/cancel. **Prayer widgets:** 15
+  **No adhan audio or voices:** prayer notifications are ordinary local
+  notifications with the regular system notification tone. **Prayer widgets:** 15
   native AppWidgetProviders (circular / minimal / gridImage / grid / list ×
   small/medium/large) in `tool/android_assets/`, driven by Dart's 32-day
   snapshot (`PrayerWidgetService`), with live Chronometer countdown, iqama,
@@ -780,11 +762,8 @@ design sign-off.
   colours/opacity (circular is transparent with the ring only and all text
   inside), and a gallery (`widgets_gallery.dart`) that pins via
   requestPinAppWidget. The top-bar button is the widgets button. On the **first prayer entry** the combined
-  permissions card asks notifications, exact alarms, location and
-  **تنبيهات الشاشة الكاملة** (USE_FULL_SCREEN_INTENT, «حتى يظهر الأذان على
-  شاشتك وقت الصلاة» + direct settings button); a refusal leaves the live state
-  and enable row in Settings → الأذونات and is reminded gently at most once on
-  a later entry. Native extras are copied by
+  permissions card asks notifications, exact alarms and location; there is no
+  full-screen permission row any more. Native extras are copied by
   `tool/patch_android_release.py` (never hand-edit generated android/).
 - **The bottom bar's second destination is «عُدّة», a gateway — not the mushaf
   itself.** `lib/features/udda/presentation/udda_screen.dart` shows the approved

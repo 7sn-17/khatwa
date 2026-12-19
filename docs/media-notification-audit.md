@@ -17,7 +17,7 @@ keeps its own Dart-side player plus a Java `MediaSessionCompat`/service. In
 this app the previous attempt failed for two compounding reasons:
 
 1. `just_audio_background` accepts only one active `AudioPlayer`; the app had
-   two (`RecitationController` and `RepoAdhanPlayer`), and the Dart init was
+   two (recitation and adhan audio, since removed), and the Dart init was
    wrapped in a silent catch. When the background handler did not bind, the
    fallback `AudioPlayer` still played in-app — audio with no notification.
 2. `audio_service`'s notification provider created its channel at
@@ -36,7 +36,7 @@ notification/session engine and channel, not a missing manifest permission.
 - Native **`KhatwaPlayback.kt`**:
   - `KhatwaPlaybackService : MediaSessionService()` owns an **ExoPlayer** and a
     **Media3 `MediaSession`**. It is the only thing that produces recitation,
-    preview or adhan sound.
+    recitation sound (adhan audio was removed in 1.3.3).
   - `KhatwaNotificationProvider : DefaultMediaNotificationProvider` sets the
     Khatwa notification icon and exposes exactly **play/pause** and **stop**
     actions (`khatwa.playback.STOP`), with compact-view indices for both.
@@ -54,8 +54,7 @@ notification/session engine and channel, not a missing manifest permission.
   `androidx.media3.session.MediaSessionService` intent filter.
 - Recitation sets the Media3 metadata **before** loading: title
   `سورة … · آية …`, artist = reciter; it updates the metadata as the ayah
-  changes. Adhan preview and scheduled adhan use the same service with the
-  voice name as title. If native load fails, recitation reports a failure
+  changes. If native load fails, recitation reports a failure
   instead of playing invisibly.
 - Android 13+ `POST_NOTIFICATIONS` is requested and awaited before the first
   load (the first-run prompt remains the primary path).
@@ -89,5 +88,3 @@ notification/session engine and channel, not a missing manifest permission.
    media panel.
 7. Start again and swipe the app away from Recents: sound and notification
    disappear together.
-8. Repeat with an adhan preview (الإعدادات ← صوت الأذان): the voice name is in
-   the card; pause/resume/stop work; finishing clears it.

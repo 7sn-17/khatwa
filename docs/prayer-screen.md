@@ -18,19 +18,17 @@ APK**, never an OTA patch.
 |---|---|
 | Feature entry, exports | `lib/features/prayer/prayer.dart` |
 | Controller (settings, wall clock, reschedule, timezone event) | `application/prayer_controller.dart` |
-| Providers, ready/activate, notification bootstrap, voice downloads | `application/prayer_providers.dart` |
+| Providers, ready/activate, notification bootstrap | `application/prayer_providers.dart` |
 | Notification launch gate | `application/prayer_gate.dart`, `application/prayer_launch.dart` |
 | Engine + city database | `data/calc.dart`, `data/cities.dart` |
 | Shared models/interfaces | `data/services.dart` |
 | Persistence | `data/prayer_store.dart` |
 | GPS | `data/location_service.dart` |
-| Notification plan + scheduler + fallback channel | `data/adhan_plan.dart`, `data/adhan_scheduler.dart` |
-| Adhan voices, player, download state machine | `data/adhan_voices.dart`, `data/adhan_player.dart`, `data/voice_store.dart` |
+| Notification plan + scheduler (regular notification tone) | `data/adhan_plan.dart`, `data/adhan_scheduler.dart` |
 | IANA/DST + location wall clock | `data/time_zone.dart` |
 | Travel + timezone background refresh (WorkManager) | `data/travel_service.dart` |
-| UI, theme, adhan screen | `presentation/` |
+| UI, theme | `presentation/` |
 | Android generator (permissions, receivers, channels, fallback alarm) | `tool/patch_android_release.py` |
-| Hosted voice files + licence record | `hosting/adhan/` (mirror branch `prayer-adhan-assets`) |
 | Bundled hero images | `assets/prayer/hero_{dawn,day,sunset,night}.jpg` |
 
 The package's files were copied with repo conventions only: `package:material_ui`
@@ -42,8 +40,7 @@ anywhere — see `AGENTS.md`). Behaviour and layout are otherwise unchanged.
 ## Routing and the location question
 
 - `PrayerEntryScreen` loads the controller, saves the defaults the first time
-  (this is when alarms are first armed), then opens `PrayerScreen`. It also
-  starts the background adhan-voice download queue (never blocking the screen).
+  (this is when notifications are first armed), then opens `PrayerScreen`.
 - On entering, a one-time Arabic rationale explains that coordinates are used
   **on the device only**. «استخدام موقعي» requests the OS permission; a refusal
   (or location being unavailable) goes **straight to the city picker**, never to
@@ -52,17 +49,16 @@ anywhere — see `AGENTS.md`). Behaviour and layout are otherwise unchanged.
 - The picker is `PrayerLocationScreen`; choosing a city auto-selects its
   country's method and the Syria/Lebanon precaution defaults (MWL, Dhuhr +1,
   Maghrib +2).
-- Settings sub-screens and the adhan screen are wrapped in the same prayer
-  theme when pushed.
+- Settings sub-screens are wrapped in the same prayer theme when pushed.
 
 ## Native wiring (every `TODO(opencode)` is gone)
 
 | Service | Implementation |
 |---|---|
 | GPS | `geolocator`: permission only from the prayer section; exact coordinates; display label resolved **offline** from the bundled city list (`nearestCity`), so coordinates never leave the phone. Denied/disabled/timeout → `null` → city picker. |
-| Exact alarms | `flutter_local_notifications`, ten days planned ahead, rolled forward on every open. Exact when granted, inexact with a clear status otherwise. Dated one-shots with stable ids; stale ids cancelled exactly (`staleAdhanIds`). Boot/app-update restore is the plugin's receivers. Per-prayer mode and bell respected; pre-adhan, iqama, Friday and special Fajr alarms real. |
+| Exact alarms | `flutter_local_notifications`, ten days planned ahead, rolled forward on every open. Exact when granted, inexact with a clear status otherwise. Dated one-shots with stable ids; stale ids cancelled exactly (`staleAdhanIds`). Boot/app-update restore is the plugin's receivers. Per-prayer notification mode and bell respected; pre-prayer, iqama and Friday notifications are ordinary system notifications with the regular notification tone. |
 | Timezone / clock change | Native `PrayerTimezoneReceiver` for `TIMEZONE_CHANGED`, `TIME_CHANGED` and `DATE_CHANGED`: while the app is alive it signals Dart immediately (`khatwa/prayer_timezone`), and it always enqueues a one-off WorkManager task (`khatwa.prayer.timezone`) that reloads settings and reschedules in the background — never waiting for the hourly travel worker or app open. Re-posts the same stable ids and cancels only stale ones, so no duplicate alarm remains. |
-| Adhan audio | Native Media3 `MediaSessionService`/ExoPlayer (`KhatwaPlayback.kt`, same media session as the recitation): full-screen intent opens `PrayerAdhanScreen`, which pauses any recitation, plays the chosen voice, holds a partial wake lock, vibrates when enabled, and offers stop / snooze 5 minutes. **No audio is bundled.** All five voices download once to the device on the first prayer-screen open (default voice first, sequential, in the background), resumable with HTTP `Range`, from jsDelivr → Statically → GitHub raw. Stored files are never downloaded again; choosing an undownloaded voice starts its download with progress in its own row. Until a voice is stored, the notification uses the dedicated «صوت النظام» channel (Android's default alarm sound) and the full-screen screen plays Android's default alarm ringtone — the alarm is never silent. |
+| Prayer notifications | Ordinary `flutter_local_notifications` notifications on `prayer_notifications`, importance high, default system notification sound. **No adhan audio, no full-screen alarm, no voice downloads or custom recordings.** |
 | Silent during prayer | Native `AudioManager`: saves the previous ringer mode, switches to silent/vibrate, and a native AlarmManager receiver restores it after the chosen duration — only if the member has not changed the mode meanwhile (an interruption is never overwritten). |
 | Persistence | `RepoPrayerStore` over the app's existing `SharedPreferences`; settings, صلاتي tracking (bounded to 400 days) and the GPS-prompt flag. No Supabase table or query. |
 | Travel refresh | `workmanager` periodic task (hourly at most) behind the explicit opt-in **and** «all the time» location. It compares the latest fix with the stored position and, past 20 km, updates the coordinates, recalculates and reschedules — without opening the app. With the opt-in off, times refresh on app open. |
@@ -75,9 +71,8 @@ anywhere — see `AGENTS.md`). Behaviour and layout are otherwise unchanged.
 |---|---|
 | `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION` | city-level prayer times in GPS mode; requested only in the prayer section |
 | `ACCESS_BACKGROUND_LOCATION` | only behind the travel opt-in; never requested silently |
-| `USE_FULL_SCREEN_INTENT` | the full-screen adhan alarm |
 | `MODIFY_AUDIO_SETTINGS` | silent-during-prayer ringer switch/restore |
-| (`SCHEDULE_EXACT_ALARM`, `RECEIVE_BOOT_COMPLETED`, `POST_NOTIFICATIONS`, `WAKE_LOCK`, `VIBRATE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK` already existed for reminders/recitation) | exact alarms, reboot restore, permission, wake lock, vibration, adhan/recitation foreground playback |
+| (`SCHEDULE_EXACT_ALARM`, `RECEIVE_BOOT_COMPLETED`, `POST_NOTIFICATIONS`, `WAKE_LOCK`, `VIBRATE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK` already existed for reminders/recitation) | exact alarms, reboot restore, notification permission, recitation foreground playback |
 
 `RECEIVE_BOOT_COMPLETED` and the notification plugin's boot/package-replaced
 receiver re-arm scheduled alarms after a reboot or app update. A **force-stop**
@@ -102,50 +97,12 @@ The previous images (one with a visible partial © mark, the others without
 usable provenance) are no longer in the app. The source and licence are also
 shown in About → «المصادر والتراخيص» → «صور الواجهة».
 
-## Adhan recordings (verified 2026-12-18; all downloaded once)
+## Adhan audio (removed in 1.3.3)
 
-| Voice | Source / item | Licence | Delivery |
-|---|---|---|---|
-| أذان مكة المكرمة | `archive.org/details/MakkahAzan-ramadan` | CC0 1.0 | download once (`makkah.ogg`, 1.17 MB) |
-| أذان الفجر — الصلاة خير من النوم | `archive.org/details/28MayFajrAdhanMakkah` | CC0 1.0 | download once (`fajr.ogg`, 3.24 MB) |
-| أذان مصري — عبدالناصر حرك | `archive.org/details/adhan-from-egypt-abdulnasser-harak` | Public Domain Mark 1.0 | download once (`egypt.mp3`, 4.32 MB) |
-| أذان مسجد كلانتان — كوالالمبور | `archive.org/details/AzanZhurMasjidKlcc` | CC0 1.0 | download once (`klcc.mp3`, 1.87 MB) |
-| أذان عبدالمجيد السريحي | `archive.org/details/abdulmajid-al-suraihi-hayya-ala-salah-adhan-clip` | Public Domain Mark 1.0 | download once (`suraihi.mp3`, 1.62 MB) |
-
-**Nothing is bundled in the APK** (`assets/prayer/` contains only the four hero
-images; the two old Ogg files were removed). The recordings live under
-`hosting/adhan/` and are served from the `prayer-adhan-assets` branch through
-three free mirrors in order: jsDelivr, Statically, GitHub raw (`adhan_voices.dart`
-→ `adhanMirrorUrls`). The branch holds a copy of `hosting/adhan/` so the
-experimental test APK can download before anything is merged; after a merge the
-ref can move to `main`. See `hosting/adhan/README.md`.
-
-The download state machine is `AdhanVoiceDownloads` (`voice_store.dart`):
-`notStarted → downloading → stored` (or `failed`, retried on the next open).
-The first prayer-screen open queues the whole library in the background, current
-voices first; stored files are never re-downloaded. A transfer writes
-`<file>.part`, keeps it on interruption, resumes with an HTTP `Range`, and
-rotates through the mirror tiers; a 200 to a ranged request restarts that file,
-and a 416 deletes the unusable part. Progress is shown only in the voice's own
-settings row. Until a voice is stored, the alarm notification uses the
-`prayer_adhan_fallback` channel (default system alarm sound) and the full-screen
-screen loops Android's default alarm ringtone; once a chosen voice is stored the
-scheduler is rescheduled to the silent adhan channel and the voice plays.
-CC0/Public Domain Mark require no attribution; the credit is shown in About →
-«المصادر والتراخيص».
-
-## «عُدّة» icons — owner decision
-
-The three 3D gateway icons stay **unchanged** (owner decision, 2026-12-18: keep
-as they are, do not replace). The licence record remains in
-`docs/udda-gateway.md`.
-
-## Hijri
-
-The tabular (Kuwaiti) conversion is kept. It can differ one day from Umm al-Qura
-around month starts (on 2026-12-18 it reads ٨ رجب ١٤٤٨ while the official
-calendar reads ٩). When a sighting-based calendar is adopted, pass it to both the
-prayer screen and the «عُدّة» pill so they agree.
+No call-to-prayer audio, full-screen adhan screen, voice download, custom MP3
+or in-app recording exists any more. Prayer times schedule ordinary system
+notifications with the regular notification tone; the bell icon beside each
+row toggles تنبيه / بدون. `hosting/adhan/` was deleted.
 
 ## Tests
 
@@ -177,20 +134,16 @@ prayer screen and the «عُدّة» pill so they agree.
 - Preview APKs are built from this branch with `test_build=true` (both
   architectures, signed, uploaded as run artifacts, nothing published). The
   owner installs them over 1.1.0; the release only happens after approval.
-- Bundled prayer additions: four hero images **494,292 B ≈ 0.47 MiB**; adhan
-  audio adds **0 B** to the APK (downloaded once to the device). The adhkar
+- Bundled prayer additions: four hero images **494,292 B ≈ 0.47 MiB**. The adhkar
   section adds its own artwork/content (2.83 MB, owner-approved) and is not
   compressed or resized. Native plugin code (geolocator/workmanager) is the
   remainder of the size difference against released 1.1.0.
 
 ## Remaining work, in priority order
 
-1. Owner device test: hero images offline, voice downloads/resume/fallback,
-   timezone change, location flow, adhan closed/screen-off, reboot, travel,
-   dark/large font, city search.
-2. Verify full-screen intent behaviour on the owner's Android version (some OEMs
-   revoke it); if it is withheld, the notification still opens the adhan screen
-   when tapped but audio starts only then.
+1. Owner device test: hero images offline, timezone change, location flow,
+   regular prayer notification sound, reboot, travel, dark/large font, city
+   search.
 3. Consider a small Umm al-Qura swap (kept tabular as fallback) if the owner
    wants the civil calendar exactly.
 4. Wrong-device-clock behaviour remains an honest OS limit (prayer times follow
@@ -342,3 +295,22 @@ prayer screen and the «عُدّة» pill so they agree.
   prayer settings and the widgets gallery in light + dark. Real home-screen
   widget and device notification screenshots cannot be produced in this
   checkout (no Android SDK/device); they are in Hassan's manual list.
+
+
+## 1.3.3 — call-to-prayer (adhan) removed (2026-12-19)
+
+* **Removed completely:** the full-screen adhan screen, `USE_FULL_SCREEN_INTENT`
+  permission and permission row, adhan audio playback, adhan voices/downloads,
+  custom MP3 import and in-app recording, voice picker/preview, adhan volume,
+  full-screen/Fajr-special switches, adhan channels/actions, `hosting/adhan/`,
+  and the About entry for adhan recordings. `RECORD_AUDIO` is gone from the
+  manifest.
+* **Prayer notifications:** regular local notifications on
+  `prayer_notifications` with the system's default notification tone; no
+  full-screen intent, no alarm audio, no adhan wording.
+* **Bell kept:** the icon-only bell beside each prayer time remains, toggling
+  between **تنبيه** (bell) and **بدون** (bell-off); no «أذان» mode remains.
+  Saved `adhan` modes migrate to `notification`.
+* **Unchanged from 1.3.2:** transparent circular widget + new «الصلاة القادمة»
+  family, per-instance widget colours, qibla removed, «صليت في المسجد» wording,
+  native Media3 recitation notification.

@@ -2,7 +2,6 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:khatwa/features/prayer/data/adhan_scheduler.dart';
-import 'package:khatwa/features/prayer/data/custom_voice_store.dart';
 import 'package:khatwa/features/prayer/data/location_service.dart';
 import 'package:khatwa/features/prayer/data/prayer_store.dart';
 import 'package:khatwa/features/prayer/data/services.dart';
@@ -36,7 +35,6 @@ void prayerTravelCallbackDispatcher() {
       DartPluginRegistrant.ensureInitialized();
       tz_data.initializeTimeZones();
       final prefs = await SharedPreferences.getInstance();
-      await CustomAdhanLibrary.loadForBackground(prefs);
       final store = RepoPrayerStore(prefs);
       if (task == prayerTimezoneTask) {
         return await runPrayerTimezoneRefresh(store: store);
@@ -124,7 +122,6 @@ Future<bool> runPrayerTimezoneRefresh({
 }) async {
   try {
     final prefs = store == null ? await SharedPreferences.getInstance() : null;
-    if (prefs != null) await CustomAdhanLibrary.loadForBackground(prefs);
     final s = store ?? RepoPrayerStore(prefs!);
     final settings = await s.loadSettings();
     if (settings == null) return true;
