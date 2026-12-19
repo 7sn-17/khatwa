@@ -5,21 +5,64 @@ import 'package:khatwa/features/prayer/prayer.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('the next-prayer family is selectable and serialises its config', () {
-    const config = PrayerWidgetConfig(
-      family: PrayerWidgetFamily.minimal,
-      ringColor: 0xFFC08A2E,
-      backgroundColor: 0xFF142520,
-      opacity: 0.7,
-    );
-    final round = PrayerWidgetConfig.fromJson(
-      Map<String, dynamic>.from(config.toJson()),
-    );
-    expect(round.family, PrayerWidgetFamily.minimal);
-    expect(round.size, PrayerWidgetSize.medium);
-    expect(round.ringColor, 0xFFC08A2E);
-    expect(PrayerWidgetFamily.minimal.arabic, 'الصلاة القادمة');
-  });
+  test(
+    'every element colour round-trips and the palette offers white/black',
+    () {
+      const config = PrayerWidgetConfig(
+        family: PrayerWidgetFamily.minimal,
+        size: PrayerWidgetSize.large,
+        ringColor: 0xFFC08A2E,
+        countdownColor: 0xFFFFFFFF,
+        nameColor: 0xFF000000,
+        timeColor: 0xFF2B7A78,
+        titleColor: 0xFFD8C3A5,
+        backgroundColor: 0xFF142520,
+        opacity: 0.7,
+      );
+      final round = PrayerWidgetConfig.fromJson(
+        Map<String, dynamic>.from(config.toJson()),
+      );
+      expect(round.family, PrayerWidgetFamily.minimal);
+      expect(round.size, PrayerWidgetSize.large);
+      expect(round.ringColor, 0xFFC08A2E);
+      expect(round.countdownColor, 0xFFFFFFFF);
+      expect(round.nameColor, 0xFF000000);
+      expect(round.timeColor, 0xFF2B7A78);
+      expect(round.titleColor, 0xFFD8C3A5);
+      expect(round.backgroundColor, 0xFF142520);
+      expect(round.opacity, 0.7);
+      expect(PrayerWidgetFamily.minimal.arabic, 'الصلاة القادمة');
+      expect(kPrayerWidgetPalette.first.argb, 0xFFFFFFFF);
+      expect(kPrayerWidgetPalette[1].argb, 0xFF000000);
+      expect(kPrayerWidgetPalette.length, greaterThanOrEqualTo(12));
+      expect(prayerWidgetSwatchName(0xFFFFFFFF), 'أبيض');
+      expect(prayerWidgetSwatchName(0xFF000000), 'أسود');
+    },
+  );
+
+  test(
+    'legacy config falls back to the ring colour and white/black defaults',
+    () {
+      final legacy = PrayerWidgetConfig.fromJson(<String, dynamic>{
+        'family': 'circular',
+        'size': 'small',
+        'ringColor': 0xFF2F6B5E,
+        'backgroundColor': 0xFFFFFFFF,
+        'opacity': 1.0,
+      });
+      expect(legacy.ringColor, 0xFF2F6B5E);
+      expect(legacy.nameColor, 0xFF2F6B5E);
+      expect(legacy.timeColor, 0xFF2F6B5E);
+      expect(legacy.countdownColor, 0xFF2F6B5E);
+      expect(legacy.opacity, 1.0);
+      final fresh = PrayerWidgetConfig.fromJson(const <String, dynamic>{});
+      expect(fresh.family, PrayerWidgetFamily.circular);
+      expect(fresh.ringColor, 0xFFFFFFFF);
+      expect(fresh.nameColor, 0xFFFFFFFF);
+      expect(fresh.timeColor, 0xFFFFFFFF);
+      expect(fresh.countdownColor, 0xFFFFFFFF);
+    },
+  );
 
   test(
     'per-widget config and pin config travel over the device channel',
@@ -149,6 +192,9 @@ void main() {
             .millisecondsSinceEpoch;
     expect(fajr['ms'], expectedMs);
     expect(fajr['iqamaMinutes'], 20);
+    expect(fajr['timeShort'], '06:06');
+    expect((fajr['time'] as String), contains('6:06'));
+    expect(snapshot['previousIshaMs'], isA<int>());
     expect((times['maghrib']! as Map<String, Object?>)['iqamaMinutes'], 5);
     expect((times['dhuhr']! as Map<String, Object?>)['iqamaMinutes'], 0);
     final config = snapshot['config']! as Map<String, Object?>;

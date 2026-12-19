@@ -2,10 +2,10 @@
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:minWidth="180dp"
     android:minHeight="130dp"
-    android:minResizeWidth="90dp"
-    android:minResizeHeight="90dp"
+    android:minResizeWidth="100dp"
+    android:minResizeHeight="95dp"
     android:updatePeriodMillis="0"
     android:initialLayout="@layout/widget_minimal_medium"
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"
-    android:label="خطوة — مواقيت الصلاة" />
+    android:label="خطوة — الصلاة القادمة (متوسط)" />

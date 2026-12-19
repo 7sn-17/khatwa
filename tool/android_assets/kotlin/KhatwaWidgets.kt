@@ -14,6 +14,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.os.Build
+import android.os.Bundle
 import android.os.SystemClock
 import android.view.View
 import android.widget.RemoteViews
@@ -37,6 +38,29 @@ open class KhatwaWidgetProvider : AppWidgetProvider() {
 
     override fun onEnabled(context: Context) {
         KhatwaWidgetUpdater.updateAll(context)
+        KhatwaWidgetUpdater.scheduleNext(context)
+    }
+
+    override fun onDisabled(context: Context) {
+        try {
+            KhatwaWidgetUpdater.scheduleNext(context)
+        } catch (_: Exception) {}
+    }
+
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle,
+    ) {
+        val id = KhatwaWidgetUpdater.familyAndSize(javaClass) ?: return
+        KhatwaWidgetUpdater.render(
+            context,
+            appWidgetManager,
+            appWidgetId,
+            id.first,
+            id.second,
+        )
         KhatwaWidgetUpdater.scheduleNext(context)
     }
 }
@@ -81,6 +105,14 @@ object KhatwaWidgetUpdater {
     private const val TICK_ACTION = "khatwa.widget.TICK"
     private const val ALARM_REQUEST = 0x5701
     private const val SOON_REQUEST = 0x5702
+    private val PRAYER_KEYS = listOf("fajr", "dhuhr", "asr", "maghrib", "isha")
+    private val PRAYER_LABELS = mapOf(
+        "fajr" to "الفجر",
+        "dhuhr" to "الظهر",
+        "asr" to "العصر",
+        "maghrib" to "المغرب",
+        "isha" to "العشاء",
+    )
 
     private val providers: Map<String, Map<String, Class<*>>> = mapOf(
         "circular" to mapOf(
@@ -117,6 +149,7 @@ object KhatwaWidgetUpdater {
         val iqamaMinutes: Int,
         val dayIndex: Int,
         val timeLabel: String,
+        val timeShort: String,
     )
 
     fun familyAndSize(clazz: Class<*>): Pair<String, String>? {
@@ -348,7 +381,7 @@ object KhatwaWidgetUpdater {
         if (order != null) {
             for (i in 0 until order.length()) keys.add(order.optString(i))
         }
-        if (keys.isEmpty()) keys.addAll(listOf("fajr", "dhuhr", "asr", "maghrib", "isha"))
+        if (keys.isEmpty()) keys.addAll(PRAYER_KEYS)
         val days = snapshot.optJSONArray("days") ?: return emptyList()
         val out = ArrayList<PrayerEntry>()
         for (d in 0 until days.length()) {
@@ -356,14 +389,19 @@ object KhatwaWidgetUpdater {
             val times = day.optJSONObject("times") ?: continue
             for (key in keys) {
                 val item = times.optJSONObject(key) ?: continue
+                val ms = item.optLong("ms", 0L)
+                val short = item.optString("timeShort", "").ifEmpty {
+                    formatTimeShort(ms)
+                }
                 out.add(
                     PrayerEntry(
                         key = key,
-                        label = labels.optString(key, key),
-                        ms = item.optLong("ms", 0L),
+                        label = labels.optString(key, PRAYER_LABELS[key] ?: key),
+                        ms = ms,
                         iqamaMinutes = item.optInt("iqamaMinutes", 0),
                         dayIndex = d,
-                        timeLabel = item.optString("time", ""),
+                        timeLabel = item.optString("time", short),
+                        timeShort = short,
                     ),
                 )
             }
@@ -372,15 +410,63 @@ object KhatwaWidgetUpdater {
         return out
     }
 
-    private fun formatTime(ms: Long): String {
+    private fun formatTimeShort(ms: Long): String {
         val cal = Calendar.getInstance()
         cal.timeInMillis = ms
         val h24 = cal.get(Calendar.HOUR_OF_DAY)
-        val minute = cal.get(Calendar.MINUTE)
-        val suffix = if (h24 < 12) "ص" else "م"
         var h = h24 % 12
         if (h == 0) h = 12
-        return String.format(Locale.US, "%d:%02d %s", h, minute, suffix)
+        return String.format(
+            Locale.US,
+            "%02d:%02d",
+            h,
+            cal.get(Calendar.MINUTE),
+        )
+    }
+
+    private fun layoutSize(
+        manager: AppWidgetManager,
+        widgetId: Int,
+        family: String,
+        fallback: String,
+    ): String {
+        val options = try {
+            manager.getAppWidgetOptions(widgetId)
+        } catch (_: Exception) {
+            null
+        } ?: return fallback
+        val w = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
+        val h = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
+        if (w <= 0 || h <= 0) return fallback
+        if (family == "circular") {
+            val side = minOf(w, h)
+            return when {
+                side < 120 -> "small"
+                side < 165 -> "medium"
+                else -> "large"
+            }
+        }
+        return when {
+            w < 180 || h < 132 -> "small"
+            w < 250 || h < 165 -> "medium"
+            else -> "large"
+        }
+    }
+
+    private fun applyPanel(
+        views: RemoteViews,
+        family: String,
+        bgColor: Int,
+        opacity: Float,
+    ) {
+        if (family == "circular") return
+        if (opacity <= 0.001f) {
+            views.setViewVisibility(R.id.widget_panel, View.GONE)
+            return
+        }
+        views.setViewVisibility(R.id.widget_panel, View.VISIBLE)
+        views.setInt(R.id.widget_panel, "setColorFilter", bgColor)
+        views.setInt(R.id.widget_panel, "setImageAlpha", (opacity * 255f).toInt())
     }
 
     fun render(
@@ -391,8 +477,9 @@ object KhatwaWidgetUpdater {
         size: String,
     ) {
         val resourceFamily = if (family == "gridImage") "grid_image" else family
+        val bucket = layoutSize(manager, widgetId, family, size)
         val layoutId = context.resources.getIdentifier(
-            "widget_${resourceFamily}_${size}",
+            "widget_${resourceFamily}_$bucket",
             "layout",
             context.packageName,
         )
@@ -415,60 +502,39 @@ object KhatwaWidgetUpdater {
         )
         views.setOnClickPendingIntent(R.id.widget_root, openPending)
 
-        val dark = snapshot?.optBoolean("dark", false) ?: false
         val config = resolveConfig(context, widgetId, family, size, snapshot)
-        val ringColor = config.optInt("ringColor", 0xFF0E5A4F.toInt())
-        val bgColor = config.optInt("backgroundColor", 0xFFFFFFFF.toInt())
-        val opacity = config.optDouble("opacity", 0.92).coerceIn(0.35, 1.0).toFloat()
-        val ink = if (dark) 0xFFE7F0EC.toInt() else 0xFF12211F.toInt()
-        val muted = if (dark) 0xFF93A8A0.toInt() else 0xFF66766F.toInt()
+        val ringColor = config.optInt("ringColor", 0xFFFFFFFF.toInt())
+        val countdownColor = config.optInt("countdownColor", ringColor)
+        val nameColor = config.optInt("nameColor", ringColor)
+        val timeColor = config.optInt("timeColor", ringColor)
+        val titleColor = config.optInt("titleColor", 0xFFE8EFEC.toInt())
+        val bgColor = config.optInt("backgroundColor", 0xFF13211D.toInt())
+        val opacity = config.optDouble("opacity", 0.9)
+            .coerceIn(0.0, 1.0)
+            .toFloat()
 
-        val isCircular = family == "circular"
-        val isMinimal = family == "minimal"
-        if (!isCircular) {
-            views.setInt(R.id.widget_panel, "setColorFilter", Color.rgb(
-                Color.red(bgColor),
-                Color.green(bgColor),
-                Color.blue(bgColor),
-            ))
-            views.setInt(R.id.widget_panel, "setImageAlpha", (opacity * 255).toInt())
+        applyPanel(views, family, bgColor, opacity)
+
+        val entries = try {
+            snapshot?.let { parseEntries(it) } ?: emptyList()
+        } catch (_: Exception) {
+            emptyList()
         }
-
-        if (snapshot == null) {
-            if (isCircular) {
-                views.setImageViewBitmap(R.id.widget_ring, ringBitmap(ringColor, 0f))
-                views.setTextViewText(R.id.widget_next_name, "خطوة")
-                views.setTextViewText(R.id.widget_next_time, "--:--")
-                views.setTextColor(R.id.widget_next_name, ink)
-                views.setTextColor(R.id.widget_next_time, ringColor)
-                views.setTextViewText(R.id.widget_countdown_label, "افتح التطبيق")
-                views.setTextColor(R.id.widget_countdown_label, muted)
-                views.setViewVisibility(R.id.widget_countdown, View.GONE)
-            } else if (isMinimal) {
-                views.setTextViewText(R.id.widget_location, "خطوة")
-                views.setTextColor(R.id.widget_location, muted)
-                views.setTextColor(R.id.widget_next_label, ringColor)
-                views.setTextViewText(R.id.widget_next_name, "—")
-                views.setTextViewText(R.id.widget_next_time, "--:--")
-                views.setTextColor(R.id.widget_next_name, ink)
-                views.setTextColor(R.id.widget_next_time, ringColor)
-                views.setTextViewText(R.id.widget_countdown_label, "افتح التطبيق")
-                views.setTextColor(R.id.widget_countdown_label, muted)
-                views.setViewVisibility(R.id.widget_countdown, View.GONE)
-                views.setImageViewBitmap(R.id.widget_progress, barBitmap(ringColor, 0f))
-            } else {
-                views.setViewVisibility(R.id.widget_countdown, View.GONE)
-                views.setViewVisibility(R.id.widget_countdown_label, View.VISIBLE)
-                views.setTextViewText(R.id.widget_countdown_label, "افتح التطبيق لتحديث المواقيت")
-                views.setTextColor(R.id.widget_countdown_label, muted)
-                views.setTextViewText(R.id.widget_location, "خطوة")
-                views.setTextColor(R.id.widget_location, muted)
-            }
+        if (entries.isEmpty()) {
+            renderEmpty(
+                context,
+                views,
+                family,
+                ringColor,
+                countdownColor,
+                nameColor,
+                timeColor,
+                titleColor,
+            )
             manager.updateAppWidget(widgetId, views)
             return
         }
 
-        val entries = parseEntries(snapshot)
         val now = System.currentTimeMillis()
         val active = entries.lastOrNull { it.ms <= now }
         val next = entries.firstOrNull { it.ms > now }
@@ -477,66 +543,60 @@ object KhatwaWidgetUpdater {
         val target = if (iqamaPhase) {
             active!!.ms + active.iqamaMinutes * 60_000L
         } else {
-            next?.ms ?: (now + 15 * 60_000L)
+            next?.ms ?: (active?.ms ?: now)
         }
-        val displayName = if (iqamaPhase) active!!.label else (next?.label ?: "—")
-        val displayMs = if (iqamaPhase) active!!.ms else (next?.ms ?: now)
+        val displayName = if (iqamaPhase) {
+            active!!.label
+        } else {
+            next?.label ?: active?.label ?: "—"
+        }
         val displayTime = if (iqamaPhase) {
-            active!!.timeLabel.ifEmpty { formatTime(displayMs) }
+            active!!.timeShort
         } else {
-            next?.timeLabel?.ifEmpty { formatTime(displayMs) } ?: formatTime(displayMs)
+            (next ?: active)?.timeShort ?: formatTimeShort(target)
         }
-        val countdownLabel = if (iqamaPhase) "الإقامة بعد" else "بعد"
-        val progress = if (iqamaPhase) {
-            val total = (target - active!!.ms).coerceAtLeast(1L)
-            ((now - active.ms).toFloat() / total.toFloat()).coerceIn(0f, 1f)
-        } else if (active != null && next != null) {
-            val total = (next.ms - active.ms).coerceAtLeast(1L)
-            ((now - active.ms).toFloat() / total.toFloat()).coerceIn(0f, 1f)
+        val startMs = if (iqamaPhase) {
+            active!!.ms
+        } else if (active != null) {
+            active.ms
         } else {
-            0f
+            snapshot?.optLong("previousIshaMs", 0L)?.takeIf { it > 0L }
+                ?: (target - 6 * 60 * 60_000L)
         }
-        val location = snapshot.optString("location", "")
-        val hero = snapshot.optString("hero", "day")
-        val base = SystemClock.elapsedRealtime() + (target - now).coerceAtLeast(0L)
+        val total = (target - startMs).coerceAtLeast(1L)
+        val progress = ((now - startMs).toFloat() / total.toFloat())
+            .coerceIn(0f, 1f)
+        val base = SystemClock.elapsedRealtime() +
+            (target - now).coerceAtLeast(0L)
+        val location = snapshot?.optString("location", "") ?: ""
+        val hero = snapshot?.optString("hero", "day") ?: "day"
 
-        if (isCircular) {
-            // Transparent background: only the circle itself is drawn; every
-            // label lives inside it (countdown at top, prayer name middle,
-            // its time below). Nothing is painted outside the circle.
+        if (family == "circular") {
             views.setImageViewBitmap(R.id.widget_ring, ringBitmap(ringColor, progress))
             views.setTextViewText(R.id.widget_next_name, displayName)
             views.setTextViewText(R.id.widget_next_time, displayTime)
-            views.setTextColor(R.id.widget_next_name, ink)
-            views.setTextColor(R.id.widget_next_time, ringColor)
-            views.setTextViewText(R.id.widget_countdown_label, countdownLabel)
-            views.setTextColor(R.id.widget_countdown_label, muted)
+            views.setTextColor(R.id.widget_next_name, nameColor)
+            views.setTextColor(R.id.widget_next_time, timeColor)
+            views.setTextColor(R.id.widget_countdown, countdownColor)
             views.setChronometer(R.id.widget_countdown, base, null, true)
             views.setChronometerCountDown(R.id.widget_countdown, true)
-            views.setTextColor(R.id.widget_countdown, ink)
             views.setViewVisibility(R.id.widget_countdown, View.VISIBLE)
-        } else if (isMinimal) {
+        } else if (family == "minimal") {
             views.setTextViewText(R.id.widget_location, location)
-            views.setTextColor(R.id.widget_location, muted)
+            views.setTextColor(R.id.widget_location, titleColor)
             views.setTextColor(R.id.widget_next_label, ringColor)
             views.setTextViewText(R.id.widget_next_name, displayName)
+            views.setTextColor(R.id.widget_next_name, nameColor)
             views.setTextViewText(R.id.widget_next_time, displayTime)
-            views.setTextColor(R.id.widget_next_name, ink)
-            views.setTextColor(R.id.widget_next_time, ringColor)
-            views.setTextViewText(R.id.widget_countdown_label, countdownLabel)
-            views.setTextColor(R.id.widget_countdown_label, muted)
+            views.setTextColor(R.id.widget_next_time, timeColor)
+            views.setTextColor(R.id.widget_countdown, countdownColor)
             views.setChronometer(R.id.widget_countdown, base, null, true)
             views.setChronometerCountDown(R.id.widget_countdown, true)
-            views.setTextColor(R.id.widget_countdown, ink)
             views.setViewVisibility(R.id.widget_countdown, View.VISIBLE)
             views.setImageViewBitmap(R.id.widget_progress, barBitmap(ringColor, progress))
         } else {
-            val showImage = family == "gridImage"
-            views.setViewVisibility(
-                R.id.widget_bg_image,
-                if (showImage) View.VISIBLE else View.GONE,
-            )
-            if (showImage) {
+            if (family == "gridImage") {
+                views.setViewVisibility(R.id.widget_bg_image, View.VISIBLE)
                 val imageId = context.resources.getIdentifier(
                     "hero_$hero",
                     "drawable",
@@ -548,17 +608,21 @@ object KhatwaWidgetUpdater {
                 )
             }
             views.setTextViewText(R.id.widget_location, location)
-            views.setTextColor(R.id.widget_location, muted)
-            views.setTextViewText(R.id.widget_countdown_label, countdownLabel)
-            views.setTextColor(R.id.widget_countdown_label, muted)
+            views.setTextColor(R.id.widget_location, titleColor)
+            views.setTextColor(R.id.widget_countdown, countdownColor)
             views.setChronometer(R.id.widget_countdown, base, null, true)
             views.setChronometerCountDown(R.id.widget_countdown, true)
-            views.setTextColor(R.id.widget_countdown, ink)
             views.setViewVisibility(R.id.widget_countdown, View.VISIBLE)
-            val day = active?.dayIndex ?: next?.dayIndex ?: 0
-            val byKey = entries.filter { it.dayIndex == day }.associateBy { it.key }
-            for (key in listOf("fajr", "dhuhr", "asr", "maghrib", "isha")) {
-                val entry = byKey[key] ?: continue
+            val shownDay = active?.dayIndex ?: next?.dayIndex ?: 0
+            val highlightedKey = when {
+                iqamaPhase -> active?.key
+                next != null && next.dayIndex == shownDay -> next.key
+                else -> null
+            }
+            val byKey = entries.filter { it.dayIndex == shownDay }
+                .associateBy { it.key }
+            for (key in PRAYER_KEYS) {
+                val entry = byKey[key]
                 val nameId = context.resources.getIdentifier(
                     "widget_name_$key",
                     "id",
@@ -570,28 +634,25 @@ object KhatwaWidgetUpdater {
                     context.packageName,
                 )
                 if (nameId != 0) {
-                    views.setTextViewText(nameId, entry.label)
+                    val highlighted = highlightedKey == key
+                    views.setTextViewText(
+                        nameId,
+                        entry?.label ?: PRAYER_LABELS[key] ?: key,
+                    )
                     views.setTextColor(
                         nameId,
-                        if (entry.key == (if (iqamaPhase) active?.key else next?.key)) {
-                            ringColor
-                        } else {
-                            ink
-                        },
+                        if (highlighted) ringColor else nameColor,
                     )
                 }
                 if (timeId != 0) {
+                    val highlighted = highlightedKey == key
                     views.setTextViewText(
                         timeId,
-                        entry.timeLabel.ifEmpty { formatTime(entry.ms) },
+                        entry?.timeShort ?: "--:--",
                     )
                     views.setTextColor(
                         timeId,
-                        if (entry.key == (if (iqamaPhase) active?.key else next?.key)) {
-                            ringColor
-                        } else {
-                            ink
-                        },
+                        if (highlighted) ringColor else timeColor,
                     )
                 }
             }
@@ -599,19 +660,76 @@ object KhatwaWidgetUpdater {
         manager.updateAppWidget(widgetId, views)
     }
 
+    private fun renderEmpty(
+        context: Context,
+        views: RemoteViews,
+        family: String,
+        ringColor: Int,
+        countdownColor: Int,
+        nameColor: Int,
+        timeColor: Int,
+        titleColor: Int,
+    ) {
+        if (family == "circular") {
+            views.setImageViewBitmap(R.id.widget_ring, ringBitmap(ringColor, 0f))
+            views.setTextViewText(R.id.widget_next_name, "خطوة")
+            views.setTextViewText(R.id.widget_next_time, "--:--")
+            views.setTextColor(R.id.widget_next_name, nameColor)
+            views.setTextColor(R.id.widget_next_time, timeColor)
+            views.setViewVisibility(R.id.widget_countdown, View.GONE)
+            return
+        }
+        if (family == "minimal") {
+            views.setTextViewText(R.id.widget_location, "خطوة")
+            views.setTextColor(R.id.widget_location, titleColor)
+            views.setTextColor(R.id.widget_next_label, ringColor)
+            views.setTextViewText(R.id.widget_next_name, "—")
+            views.setTextViewText(R.id.widget_next_time, "--:--")
+            views.setTextColor(R.id.widget_next_name, nameColor)
+            views.setTextColor(R.id.widget_next_time, timeColor)
+            views.setViewVisibility(R.id.widget_countdown, View.GONE)
+            views.setImageViewBitmap(R.id.widget_progress, barBitmap(ringColor, 0f))
+            return
+        }
+        views.setTextViewText(R.id.widget_location, "خطوة")
+        views.setTextColor(R.id.widget_location, titleColor)
+        views.setViewVisibility(R.id.widget_countdown, View.GONE)
+        views.setTextColor(R.id.widget_countdown, countdownColor)
+        for (key in PRAYER_KEYS) {
+            val nameId = context.resources.getIdentifier(
+                "widget_name_$key",
+                "id",
+                context.packageName,
+            )
+            val timeId = context.resources.getIdentifier(
+                "widget_time_$key",
+                "id",
+                context.packageName,
+            )
+            if (nameId != 0) {
+                views.setTextViewText(nameId, PRAYER_LABELS[key] ?: key)
+                views.setTextColor(nameId, nameColor)
+            }
+            if (timeId != 0) {
+                views.setTextViewText(timeId, "--:--")
+                views.setTextColor(timeId, timeColor)
+            }
+        }
+    }
+
     private fun ringBitmap(ringColor: Int, progress: Float): Bitmap {
         val size = 512
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val centre = size / 2f
-        val radius = 230f
-        val stroke = 26f
+        val radius = 218f
+        val stroke = 16f
         val track = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = stroke
             strokeCap = Paint.Cap.ROUND
             color = Color.argb(
-                70,
+                55,
                 Color.red(ringColor),
                 Color.green(ringColor),
                 Color.blue(ringColor),
@@ -624,8 +742,15 @@ object KhatwaWidgetUpdater {
             color = ringColor
         }
         canvas.drawCircle(centre, centre, radius, track)
-        val rect = RectF(centre - radius, centre - radius, centre + radius, centre + radius)
-        canvas.drawArc(rect, -90f, 360f * progress.coerceIn(0f, 1f), false, arc)
+        if (progress > 0.002f) {
+            val rect = RectF(
+                centre - radius,
+                centre - radius,
+                centre + radius,
+                centre + radius,
+            )
+            canvas.drawArc(rect, -90f, 360f * progress.coerceIn(0f, 1f), false, arc)
+        }
         return bitmap
     }
 
@@ -635,15 +760,29 @@ object KhatwaWidgetUpdater {
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val radius = height / 2f
-        val c = color
         val track = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            this.color = Color.argb(45, Color.red(c), Color.green(c), Color.blue(c))
+            this.color = Color.argb(
+                55,
+                Color.red(color),
+                Color.green(color),
+                Color.blue(color),
+            )
         }
-        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = c }
-        canvas.drawRoundRect(RectF(0f, 0f, width.toFloat(), height.toFloat()), radius, radius, track)
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
+        canvas.drawRoundRect(
+            RectF(0f, 0f, width.toFloat(), height.toFloat()),
+            radius,
+            radius,
+            track,
+        )
         val w = width.toFloat() * progress.coerceIn(0f, 1f)
         if (w > 0f) {
-            canvas.drawRoundRect(RectF(0f, 0f, w.coerceAtLeast(height.toFloat()), height.toFloat()), radius, radius, fill)
+            canvas.drawRoundRect(
+                RectF(0f, 0f, w.coerceAtLeast(height.toFloat()), height.toFloat()),
+                radius,
+                radius,
+                fill,
+            )
         }
         return bitmap
     }

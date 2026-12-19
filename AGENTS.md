@@ -757,11 +757,17 @@ design sign-off.
   notifications with the regular system notification tone. **Prayer widgets:** 15
   native AppWidgetProviders (circular / minimal / gridImage / grid / list ×
   small/medium/large) in `tool/android_assets/`, driven by Dart's 32-day
-  snapshot (`PrayerWidgetService`), with live Chronometer countdown, iqama,
-  boundary AlarmManager ticks, boot/package/timezone refresh, per-widget-id
-  colours/opacity (circular is transparent with the ring only and all text
-  inside), and a gallery (`widgets_gallery.dart`) that pins via
-  requestPinAppWidget. The top-bar button is the widgets button. On the **first prayer entry** the combined
+  snapshot (`PrayerWidgetService`). Every element has its own colour in
+  `PrayerWidgetConfig` (ring/highlight, countdown, prayer name, prayer time,
+  title, background + opacity), chosen from a curated palette led by plain white
+  and black; the circular widget is fully transparent with a thin ring,
+  countdown inside the top, Amiri name in the centre and the compact time below
+  (iqama countdown after adhan), and all layouts adapt on resize. `widget_preview.dart`
+  mirrors the native composition for the gallery's live preview. Native updates
+  use Chronometer + boundary AlarmManager ticks + boot/package/timezone/date
+  receivers; per-widget-id config is saved natively (`widget_config_<id>`) so
+  editing one placed widget never changes another. The top-bar button is the
+  widgets button. On the **first prayer entry** the combined
   permissions card asks notifications, exact alarms and location; there is no
   full-screen permission row any more. Native extras are copied by
   `tool/patch_android_release.py` (never hand-edit generated android/).

@@ -125,6 +125,67 @@ Future<void> _pumpShot(
   await tester.pump(settle);
 }
 
+/// A plain home-screen-like backdrop used only by the visual harness. It is
+/// not a launcher capture; the real placed-widget check is done on device.
+class _PreviewHome extends StatelessWidget {
+  const _PreviewHome({
+    required this.config,
+    required this.dark,
+    required this.controller,
+  });
+  final PrayerWidgetConfig config;
+  final bool dark;
+  final PrayerController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = dark
+        ? const [Color(0xFF102127), Color(0xFF294946), Color(0xFF0C1A17)]
+        : const [Color(0xFFF4EFE5), Color(0xFFD9E8EC), Color(0xFFEADFD1)];
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+          colors: colors,
+        ),
+      ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Positioned(
+            left: -70,
+            top: -55,
+            child: Container(
+              width: 260,
+              height: 260,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: dark ? const Color(0x22FFFFFF) : const Color(0x33FFFFFF),
+              ),
+            ),
+          ),
+          Positioned(
+            right: -50,
+            bottom: -80,
+            child: Container(
+              width: 300,
+              height: 300,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: dark ? const Color(0x1A9CC8C0) : const Color(0x22C7A56B),
+              ),
+            ),
+          ),
+          Center(
+            child: PrayerWidgetPreview(controller: controller, config: config),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async {
@@ -182,6 +243,52 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('widget_family_minimal')));
       await tester.pump(const Duration(milliseconds: 300));
       await _capture(tester, 'widgets_gallery_minimal_$suffix');
+
+      // Home-screen-like previews of every family, with white/black applied
+      // and a mixed per-element colour example. Still a Flutter harness; the
+      // real launcher check is on Hassan's device.
+      final darkWall = dark;
+      final circularBase = darkWall
+          ? const PrayerWidgetConfig()
+          : const PrayerWidgetConfig(
+              ringColor: 0xFF000000,
+              countdownColor: 0xFF000000,
+              nameColor: 0xFF000000,
+              timeColor: 0xFF000000,
+            );
+      final circularCustom = darkWall
+          ? const PrayerWidgetConfig(
+              ringColor: 0xFFFFFFFF,
+              countdownColor: 0xFFC9A227,
+              nameColor: 0xFFFFFFFF,
+              timeColor: 0xFFD8C3A5,
+            )
+          : const PrayerWidgetConfig(
+              ringColor: 0xFFC9A227,
+              countdownColor: 0xFF000000,
+              nameColor: 0xFF2F6B5E,
+              timeColor: 0xFF000000,
+            );
+      final previewConfigs = <String, PrayerWidgetConfig>{
+        'circular_${darkWall ? 'white' : 'black'}': circularBase,
+        'circular_custom': circularCustom,
+        'minimal': const PrayerWidgetConfig(family: PrayerWidgetFamily.minimal),
+        'grid_image': const PrayerWidgetConfig(
+          family: PrayerWidgetFamily.gridImage,
+          opacity: 0.55,
+        ),
+        'grid': const PrayerWidgetConfig(family: PrayerWidgetFamily.grid),
+        'list': const PrayerWidgetConfig(family: PrayerWidgetFamily.list),
+      };
+      for (final entry in previewConfigs.entries) {
+        await _pumpShot(
+          tester,
+          _PreviewHome(controller: c, config: entry.value, dark: darkWall),
+          dark: dark,
+          settle: const Duration(milliseconds: 220),
+        );
+        await _capture(tester, 'widget_preview_${entry.key}_$suffix');
+      }
 
       // Back to settings for the adhan accordion capture.
       await _pumpShot(

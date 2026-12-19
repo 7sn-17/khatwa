@@ -314,3 +314,35 @@ row toggles تنبيه / بدون. `hosting/adhan/` was deleted.
 * **Unchanged from 1.3.2:** transparent circular widget + new «الصلاة القادمة»
   family, per-instance widget colours, qibla removed, «صليت في المسجد» wording,
   native Media3 recitation notification.
+
+
+## 1.3.4 — widgets redesign (2026-12-19)
+
+* **Circular widget:** transparent composition matched to Hassan's reference —
+  compact sizes (105/135/175 dp), a thin white-by-default ring with a soft
+  track and rounded caps, countdown inside the top (without the old «بعد»
+  label that clipped), Amiri Bold prayer name centred, and a compact zero-padded
+  12-hour time below. After adhan the same layout shows the iqama countdown
+  when the prayer has iqama configured.
+* **Per-element colours:** `PrayerWidgetConfig` now stores `ringColor`,
+  `countdownColor`, `nameColor`, `timeColor`, `titleColor`,
+  `backgroundColor` and `opacity`. The curated palette in
+  `widget_snapshot.dart` starts with white and black, then fourteen restrained
+  colours. Legacy configs fall back to their ring colour for new text elements.
+  Native `KhatwaWidgets.kt` reads every field per widget id and the gallery
+  saves each placed instance separately (`widget_config_<id>`).
+* **All families rebuilt:** `minimal` (next-prayer card), `gridImage`
+  (time-of-day photo with tint overlay), `grid` (five-prayer tiles) and
+  `list` (five clean rows) share the same palette, Amiri names, Plex times,
+  compact countdown, header location and next-prayer highlight. Provider min
+  sizes and three layout buckets per family keep content centred and unclipped;
+  `onAppWidgetOptionsChanged` re-renders on resize.
+* **Gallery:** live preview in `widget_preview.dart` mirrors the native
+  layouts, with dark/light wallpaper preview toggles, horizontal curated colour
+  rows per element, per-instance editing (pin a new family/size starts a new
+  pin), and the pin flow unchanged. Screenshot harness now captures gallery and
+  home-screen-like preview boards for every family (still Flutter harness, not
+  a launcher capture; real home-screen verification is manual on device).
+* **Data:** snapshot adds `timeShort` per prayer and `previousIshaMs` for
+  pre-Fajr progress; the 32-day schedule, iqama, offsets and app engine are
+  unchanged. Version bumped to `1.3.4+22` for the preview artifact.

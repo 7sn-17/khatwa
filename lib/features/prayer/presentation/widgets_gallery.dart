@@ -3,18 +3,17 @@ import 'dart:convert';
 
 import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/features/prayer/application/prayer_controller.dart';
-import 'package:khatwa/features/prayer/data/calc.dart';
 import 'package:khatwa/features/prayer/data/prayer_device.dart';
 import 'package:khatwa/features/prayer/data/widget_snapshot.dart';
-import 'package:khatwa/features/prayer/presentation/prayer_theme.dart';
+import 'package:khatwa/features/prayer/presentation/widget_preview.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The widgets gallery: choose a design and size, tune the circle/accent
-/// colour and — for card designs — the background, edit a specific placed
+/// The widgets gallery: pick a family and size, tune every element's colour
+/// with a live preview that mirrors the native widget, edit a specific placed
 /// widget without touching the others, and pin a new one.
 class PrayerWidgetGalleryScreen extends StatefulWidget {
   const PrayerWidgetGalleryScreen({required this.controller, super.key});
@@ -31,19 +30,12 @@ class _PrayerWidgetGalleryScreenState extends State<PrayerWidgetGalleryScreen> {
   int? _editingWidgetId;
   bool _loaded = false;
   bool _pinning = false;
+  bool _previewDark = true;
 
   @override
   void initState() {
     super.initState();
     unawaited(_load());
-  }
-
-  PrayerWidgetConfig _fallbackConfig() {
-    final t = KhatwaTokens.of(context);
-    return PrayerWidgetConfig(
-      ringColor: t.pri.toARGB32(),
-      backgroundColor: t.card.toARGB32(),
-    );
   }
 
   PrayerWidgetConfig? _parseConfig(Object? raw) {
@@ -75,7 +67,7 @@ class _PrayerWidgetGalleryScreenState extends State<PrayerWidgetGalleryScreen> {
     final saved = await PrayerWidgetService.loadSavedConfig();
     if (!mounted) return;
     setState(() {
-      _config = saved ?? _fallbackConfig();
+      _config = saved ?? const PrayerWidgetConfig();
       _loaded = true;
     });
     unawaited(_refreshInstances());
@@ -88,10 +80,10 @@ class _PrayerWidgetGalleryScreenState extends State<PrayerWidgetGalleryScreen> {
     } on Object {
       return;
     }
-    if (!mounted || instances.isEmpty) return;
+    if (!mounted) return;
     setState(() {
       _instances = instances;
-      if (_editingWidgetId == null) {
+      if (instances.isNotEmpty && _editingWidgetId == null) {
         final first = instances.first;
         final parsed = _parseConfig(first['config']);
         _editingWidgetId = (first['id'] as num?)?.toInt();
@@ -133,14 +125,22 @@ class _PrayerWidgetGalleryScreenState extends State<PrayerWidgetGalleryScreen> {
     if (_editingWidgetId != null && family != _config.family) {
       // Choosing another design starts a new pin instead of mutating the
       // placed widget's family/size.
-      _editingWidgetId = null;
+      setState(() => _editingWidgetId = null);
     }
-    await _change(_config.copyWith(family: family));
+    var next = _config.copyWith(family: family);
+    // The image family is a photo first: a fresh default starts translucent
+    // enough that the time-of-day image is actually visible.
+    if (family == PrayerWidgetFamily.gridImage &&
+        _config.opacity >= 0.9 &&
+        _config.backgroundColor == 0xFF13211D) {
+      next = next.copyWith(opacity: 0.55);
+    }
+    await _change(next);
   }
 
   Future<void> _chooseSize(PrayerWidgetSize size) async {
     if (_editingWidgetId != null && size != _config.size) {
-      _editingWidgetId = null;
+      setState(() => _editingWidgetId = null);
     }
     await _change(_config.copyWith(size: size));
   }
@@ -213,16 +213,18 @@ class _PrayerWidgetGalleryScreenState extends State<PrayerWidgetGalleryScreen> {
           if (!_loaded) {
             return Center(child: KhatwaSpinner(color: tok.pri));
           }
-          final ring = Color(_config.ringColor);
           final isCircle = _config.family == PrayerWidgetFamily.circular;
+          final onPri = tok.pri.computeLuminance() > 0.5
+              ? KhatwaTokens.dark.bg
+              : KhatwaTokens.light.card;
           return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 32),
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 34),
             children: [
               Text(
-                'اختر شكلاً وحجماً وألواناً، وشاهد المعاينة الحية، ثم ثبّتها '
-                'على شاشتك الرئيسية. تتحدّث المواقيت تلقائياً عند دخول الوقت '
-                'وعند تغيير الموقع أو طريقة الحساب.',
-                style: TextStyle(fontSize: 13, color: tok.muted),
+                'اختر الشكل والحجم، وخصّص لون كل عنصر على حدة، وشاهد '
+                'المعاينة الحية مطابقةً لما سيظهر على شاشتك الرئيسية. '
+                'كل أداة مثبتة تحفظ ألوانها وحدها.',
+                style: TextStyle(fontSize: 13, height: 1.5, color: tok.muted),
               ),
               const SizedBox(height: 14),
               if (_instances.isNotEmpty) ...[
@@ -260,7 +262,12 @@ class _PrayerWidgetGalleryScreenState extends State<PrayerWidgetGalleryScreen> {
                 ),
                 const SizedBox(height: 14),
               ],
-              _PreviewCard(controller: c, config: _config),
+              _PreviewStage(
+                controller: c,
+                config: _config,
+                dark: _previewDark,
+                onToggle: (dark) => setState(() => _previewDark = dark),
+              ),
               const SizedBox(height: 18),
               const _SectionLabel('التصميم'),
               const SizedBox(height: 8),
@@ -277,6 +284,11 @@ class _PrayerWidgetGalleryScreenState extends State<PrayerWidgetGalleryScreen> {
                     ),
                 ],
               ),
+              const SizedBox(height: 6),
+              Text(
+                _config.family.hint,
+                style: TextStyle(fontSize: 12, height: 1.45, color: tok.muted),
+              ),
               const SizedBox(height: 16),
               const _SectionLabel('الحجم'),
               const SizedBox(height: 8),
@@ -289,113 +301,71 @@ class _PrayerWidgetGalleryScreenState extends State<PrayerWidgetGalleryScreen> {
                 showSelectedIcon: false,
                 onSelectionChanged: (v) => unawaited(_chooseSize(v.first)),
               ),
-              const SizedBox(height: 16),
-              _SectionLabel(
-                isCircle ? 'لون الدائرة والتمييز' : 'لون الحلقة والتمييز',
+              const SizedBox(height: 20),
+              const _SectionLabel('الألوان — لكل عنصر لونه'),
+              const SizedBox(height: 4),
+              Text(
+                isCircle
+                    ? 'الدائرة شفافة بالكامل؛ اختر لون الحلقة، والعدّاد، '
+                          'واسم الصلاة، ووقتها. الأبيض والأسود والألوان '
+                          'المنتقاة متاحة لكل عنصر على حدة.'
+                    : 'اختر لون التمييز، والعنوان، واسم الصلاة، ووقت الصلاة، '
+                          'والعدّاد، والخلفية. يمكنك جعل المعاينة داكنة أو '
+                          'فاتحة لتتأكد من الوضوح على خلفيتك.',
+                style: TextStyle(fontSize: 12, height: 1.45, color: tok.muted),
               ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                children: [
-                  _ColorDot(
-                    key: const ValueKey('ring_color_primary'),
-                    color: tok.pri,
-                    selected: _config.ringColor == tok.pri.toARGB32(),
-                    onTap: () => unawaited(
-                      _change(_config.copyWith(ringColor: tok.pri.toARGB32())),
-                    ),
-                  ),
-                  _ColorDot(
-                    key: const ValueKey('ring_color_gold'),
-                    color: tok.gold,
-                    selected: _config.ringColor == tok.gold.toARGB32(),
-                    onTap: () => unawaited(
-                      _change(_config.copyWith(ringColor: tok.gold.toARGB32())),
-                    ),
-                  ),
-                  _ColorDot(
-                    key: const ValueKey('ring_color_blue'),
-                    color: tok.sicBlueFg,
-                    selected: _config.ringColor == tok.sicBlueFg.toARGB32(),
-                    onTap: () => unawaited(
-                      _change(
-                        _config.copyWith(ringColor: tok.sicBlueFg.toARGB32()),
-                      ),
-                    ),
-                  ),
-                  _ColorDot(
-                    key: const ValueKey('ring_color_rose'),
-                    color: tok.danger,
-                    selected: _config.ringColor == tok.danger.toARGB32(),
-                    onTap: () => unawaited(
-                      _change(
-                        _config.copyWith(ringColor: tok.danger.toARGB32()),
-                      ),
-                    ),
-                  ),
-                ],
+              const SizedBox(height: 12),
+              _ColorField(
+                keyPrefix: 'ring',
+                label: isCircle ? 'حلقة التقدم' : 'التمييز / الصلاة القادمة',
+                value: _config.ringColor,
+                onPick: (v) =>
+                    unawaited(_change(_config.copyWith(ringColor: v))),
+              ),
+              const SizedBox(height: 14),
+              _ColorField(
+                keyPrefix: 'countdown',
+                label: 'العدّاد التنازلي',
+                value: _config.countdownColor,
+                onPick: (v) =>
+                    unawaited(_change(_config.copyWith(countdownColor: v))),
+              ),
+              const SizedBox(height: 14),
+              _ColorField(
+                keyPrefix: 'name',
+                label: 'اسم الصلاة',
+                value: _config.nameColor,
+                onPick: (v) =>
+                    unawaited(_change(_config.copyWith(nameColor: v))),
+              ),
+              const SizedBox(height: 14),
+              _ColorField(
+                keyPrefix: 'time',
+                label: 'وقت الصلاة',
+                value: _config.timeColor,
+                onPick: (v) =>
+                    unawaited(_change(_config.copyWith(timeColor: v))),
               ),
               if (!isCircle) ...[
-                const SizedBox(height: 16),
-                const _SectionLabel('لون الخلفية'),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
-                  children: [
-                    _ColorDot(
-                      key: const ValueKey('bg_color_card'),
-                      color: tok.card,
-                      selected: _config.backgroundColor == tok.card.toARGB32(),
-                      onTap: () => unawaited(
-                        _change(
-                          _config.copyWith(
-                            backgroundColor: tok.card.toARGB32(),
-                          ),
-                        ),
-                      ),
-                    ),
-                    _ColorDot(
-                      key: const ValueKey('bg_color_soft'),
-                      color: tok.soft,
-                      selected: _config.backgroundColor == tok.soft.toARGB32(),
-                      onTap: () => unawaited(
-                        _change(
-                          _config.copyWith(
-                            backgroundColor: tok.soft.toARGB32(),
-                          ),
-                        ),
-                      ),
-                    ),
-                    _ColorDot(
-                      key: const ValueKey('bg_color_emerald'),
-                      color: tok.hero,
-                      selected: _config.backgroundColor == tok.hero.toARGB32(),
-                      onTap: () => unawaited(
-                        _change(
-                          _config.copyWith(
-                            backgroundColor: tok.hero.toARGB32(),
-                          ),
-                        ),
-                      ),
-                    ),
-                    _ColorDot(
-                      key: const ValueKey('bg_color_gold'),
-                      color: tok.goldSoft,
-                      selected:
-                          _config.backgroundColor == tok.goldSoft.toARGB32(),
-                      onTap: () => unawaited(
-                        _change(
-                          _config.copyWith(
-                            backgroundColor: tok.goldSoft.toARGB32(),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
+                const SizedBox(height: 14),
+                _ColorField(
+                  keyPrefix: 'title',
+                  label: 'العنوان والموقع',
+                  value: _config.titleColor,
+                  onPick: (v) =>
+                      unawaited(_change(_config.copyWith(titleColor: v))),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
+                _ColorField(
+                  keyPrefix: 'background',
+                  label: _config.family == PrayerWidgetFamily.gridImage
+                      ? 'لون التغطية فوق الصورة'
+                      : 'لون الخلفية',
+                  value: _config.backgroundColor,
+                  onPick: (v) =>
+                      unawaited(_change(_config.copyWith(backgroundColor: v))),
+                ),
+                const SizedBox(height: 12),
                 Row(
                   children: [
                     const _SectionLabel('الشفافية'),
@@ -412,9 +382,9 @@ class _PrayerWidgetGalleryScreenState extends State<PrayerWidgetGalleryScreen> {
                 Slider(
                   key: const ValueKey('widget_opacity'),
                   value: _config.opacity,
-                  min: 0.35,
+                  min: 0,
                   max: 1,
-                  divisions: 13,
+                  divisions: 20,
                   label: '${(_config.opacity * 100).round()}%',
                   onChanged: (v) => unawaited(
                     _change(_config.copyWith(opacity: v), persist: false),
@@ -425,12 +395,12 @@ class _PrayerWidgetGalleryScreenState extends State<PrayerWidgetGalleryScreen> {
               ] else ...[
                 const SizedBox(height: 10),
                 Text(
-                  'الدائرة شفافة بالكامل: لا خلفية ولا بطاقة — يظهر شكل '
-                  'الدائرة فقط على الشاشة الرئيسية، وجميع المعلومات داخلها.',
+                  'الدائرة شفافة بالكامل: لا خلفية ولا بطاقة — الحلقة '
+                  'والنصوص فقط فوق خلفية الشاشة الرئيسية.',
                   style: TextStyle(fontSize: 12, color: tok.muted),
                 ),
               ],
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
               FilledButton.icon(
                 key: const ValueKey('pin_widget_button'),
                 onPressed: _pinning ? null : _pin,
@@ -444,10 +414,8 @@ class _PrayerWidgetGalleryScreenState extends State<PrayerWidgetGalleryScreen> {
                 label: const Text('تثبيت الأداة على الشاشة الرئيسية'),
                 style: FilledButton.styleFrom(
                   minimumSize: const Size.fromHeight(54),
-                  backgroundColor: ring,
-                  foregroundColor: _isLight(ring)
-                      ? KhatwaTokens.dark.bg
-                      : KhatwaTokens.light.card,
+                  backgroundColor: tok.pri,
+                  foregroundColor: onPri,
                   textStyle: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
@@ -459,13 +427,10 @@ class _PrayerWidgetGalleryScreenState extends State<PrayerWidgetGalleryScreen> {
               ),
               const SizedBox(height: 10),
               Text(
-                isCircle
-                    ? 'معاينة الدائرة مطابقة لما سيظهر على الشاشة الرئيسية، '
-                          'واللون يُحفظ لكل أداة على حدة.'
-                    : 'ألوان الخلفية والشفافية تنطبق على الأداة، والمعاينة '
-                          'مطابقة لما سيظهر على الشاشة الرئيسية؛ واللون '
-                          'يُحفظ لكل أداة على حدة.',
-                style: TextStyle(fontSize: 12, color: tok.muted),
+                'المعاينة مطابقة للتصميم الذي يرسمه النظام على الشاشة '
+                'الرئيسية. عند اختيار أداة مثبتة يُحفظ التغيير لها وحدها؛ '
+                'وعند تثبيت أداة جديدة تُحفظ الألوان معها.',
+                style: TextStyle(fontSize: 12, height: 1.45, color: tok.muted),
               ),
             ],
           );
@@ -473,8 +438,6 @@ class _PrayerWidgetGalleryScreenState extends State<PrayerWidgetGalleryScreen> {
       ),
     );
   }
-
-  static bool _isLight(Color c) => c.computeLuminance() > 0.5;
 }
 
 class _SectionLabel extends StatelessWidget {
@@ -486,6 +449,228 @@ class _SectionLabel extends StatelessWidget {
     return Text(
       text,
       style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+    );
+  }
+}
+
+class _PreviewStage extends StatelessWidget {
+  const _PreviewStage({
+    required this.controller,
+    required this.config,
+    required this.dark,
+    required this.onToggle,
+  });
+
+  final PrayerController controller;
+  final PrayerWidgetConfig config;
+  final bool dark;
+  final ValueChanged<bool> onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final tok = KhatwaTokens.of(context);
+    final stage = dark
+        ? const [Color(0xFF12242A), Color(0xFF314C4A), Color(0xFF10201C)]
+        : const [Color(0xFFF4EFE5), Color(0xFFD9E8EC), Color(0xFFEADFD1)];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            const _SectionLabel('معاينة حية'),
+            const Spacer(),
+            _WallpaperToggle(
+              label: 'داكنة',
+              selected: dark,
+              key: const ValueKey('preview_wallpaper_dark'),
+              onTap: () => onToggle(true),
+            ),
+            const SizedBox(width: 6),
+            _WallpaperToggle(
+              label: 'فاتحة',
+              selected: !dark,
+              key: const ValueKey('preview_wallpaper_light'),
+              onTap: () => onToggle(false),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        AnimatedContainer(
+          duration: const Duration(milliseconds: 250),
+          constraints: const BoxConstraints(minHeight: 236),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(28),
+            gradient: LinearGradient(
+              begin: Alignment.topRight,
+              end: Alignment.bottomLeft,
+              colors: stage,
+            ),
+          ),
+          child: Stack(
+            fit: StackFit.passthrough,
+            children: [
+              Positioned(
+                left: -40,
+                top: -35,
+                child: _Glow(
+                  size: 150,
+                  color: dark
+                      ? const Color(0x22FFFFFF)
+                      : const Color(0x33FFFFFF),
+                ),
+              ),
+              Positioned(
+                right: -20,
+                bottom: -55,
+                child: _Glow(
+                  size: 180,
+                  color: dark
+                      ? const Color(0x1A9CC8C0)
+                      : const Color(0x22C7A56B),
+                ),
+              ),
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 236),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 24,
+                    horizontal: 18,
+                  ),
+                  child: Center(
+                    child: PrayerWidgetPreview(
+                      controller: controller,
+                      config: config,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          'خلفية المعاينة للتجربة فقط؛ الأداة نفسها شفافة أو بلون خلفيتها '
+          'المختار.',
+          style: TextStyle(fontSize: 11, color: tok.muted),
+        ),
+      ],
+    );
+  }
+}
+
+class _Glow extends StatelessWidget {
+  const _Glow({required this.size, required this.color});
+  final double size;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(shape: BoxShape.circle, color: color),
+  );
+}
+
+class _WallpaperToggle extends StatelessWidget {
+  const _WallpaperToggle({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    super.key,
+  });
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tok = KhatwaTokens.of(context);
+    final onPri = tok.pri.computeLuminance() > 0.5
+        ? KhatwaTokens.dark.bg
+        : KhatwaTokens.light.card;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: selected ? tok.pri : Colors.transparent,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: selected ? tok.pri : tok.line),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+            color: selected ? onPri : tok.muted,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ColorField extends StatelessWidget {
+  const _ColorField({
+    required this.keyPrefix,
+    required this.label,
+    required this.value,
+    required this.onPick,
+  });
+  final String keyPrefix;
+  final String label;
+  final int value;
+  final ValueChanged<int> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final tok = KhatwaTokens.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Text(
+              label,
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              width: 14,
+              height: 14,
+              decoration: BoxDecoration(
+                color: Color(value),
+                shape: BoxShape.circle,
+                border: Border.all(color: tok.line),
+              ),
+            ),
+            const SizedBox(width: 5),
+            Text(
+              prayerWidgetSwatchName(value),
+              style: TextStyle(fontSize: 11, color: tok.muted),
+            ),
+          ],
+        ),
+        const SizedBox(height: 7),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              for (var i = 0; i < kPrayerWidgetPalette.length; i++)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(end: 8),
+                  child: _ColorDot(
+                    key: ValueKey('${keyPrefix}_color_$i'),
+                    color: Color(kPrayerWidgetPalette[i].argb),
+                    selected: value == kPrayerWidgetPalette[i].argb,
+                    onTap: () => onPick(kPrayerWidgetPalette[i].argb),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -504,12 +689,15 @@ class _ColorDot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tok = KhatwaTokens.of(context);
+    final ink = color.computeLuminance() > 0.55
+        ? const Color(0xFF10201C)
+        : Colors.white;
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(24),
       child: Container(
-        width: 42,
-        height: 42,
+        width: 40,
+        height: 40,
         decoration: BoxDecoration(
           color: color,
           shape: BoxShape.circle,
@@ -518,413 +706,8 @@ class _ColorDot extends StatelessWidget {
             width: selected ? 3 : 1,
           ),
         ),
-        child: selected
-            ? Icon(
-                LucideIcons.check,
-                size: 18,
-                color: color.computeLuminance() > 0.5
-                    ? KhatwaTokens.dark.bg
-                    : KhatwaTokens.light.card,
-              )
-            : null,
+        child: selected ? Icon(LucideIcons.check, size: 17, color: ink) : null,
       ),
     );
   }
-}
-
-class _PreviewCard extends StatelessWidget {
-  const _PreviewCard({required this.controller, required this.config});
-  final PrayerController controller;
-  final PrayerWidgetConfig config;
-
-  @override
-  Widget build(BuildContext context) {
-    final tok = KhatwaTokens.of(context);
-    final now = controller.now;
-    final times = controller.today;
-    Prayer? active;
-    for (final p in obligatoryPrayers) {
-      if (!times[p].isAfter(now)) active = p;
-    }
-    final next = controller.next;
-    final iqamaMinutes = active == null
-        ? 0
-        : controller.iqamaMinutesFor(active);
-    final iqamaAt = active == null || iqamaMinutes <= 0
-        ? null
-        : times[active].add(Duration(minutes: iqamaMinutes));
-    final iqamaPhase =
-        active != null &&
-        iqamaAt != null &&
-        now.isBefore(iqamaAt) &&
-        !now.isBefore(times[active]);
-    final target = iqamaPhase ? iqamaAt : next.time;
-    final displayPrayer = iqamaPhase ? active : next.prayer;
-    final displayTime = iqamaPhase ? times[active] : next.time;
-    final countdown = target.difference(now);
-    final ring = Color(config.ringColor);
-    final bg = Color(config.backgroundColor);
-    final darkBg = bg.computeLuminance() < 0.35;
-    final fg = darkBg ? KhatwaTokens.dark.ink : KhatwaTokens.light.ink;
-    final muted = darkBg ? KhatwaTokens.dark.muted : KhatwaTokens.light.muted;
-    final progress = iqamaPhase
-        ? (now.difference(times[active]).inMilliseconds /
-                  Duration(minutes: iqamaMinutes).inMilliseconds)
-              .clamp(0.0, 1.0)
-        : _periodProgress(now, times, active, next);
-    final countdownLabel = iqamaPhase ? 'الإقامة بعد' : 'بعد';
-
-    if (config.family == PrayerWidgetFamily.circular) {
-      final side = switch (config.size) {
-        PrayerWidgetSize.small => 120.0,
-        PrayerWidgetSize.medium => 160.0,
-        PrayerWidgetSize.large => 220.0,
-      };
-      return Center(
-        child: SizedBox(
-          width: side,
-          height: side,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              Positioned.fill(
-                child: CustomPaint(
-                  painter: _WidgetDialPainter(color: ring, progress: progress),
-                ),
-              ),
-              Padding(
-                padding: EdgeInsets.all(side * 0.135),
-                child: Column(
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          countdownLabel,
-                          style: TextStyle(
-                            fontSize: side * 0.072,
-                            color: tok.muted,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                        SizedBox(width: side * 0.015),
-                        Text(
-                          formatCountdown(countdown),
-                          style: TextStyle(
-                            fontSize: side * 0.082,
-                            fontWeight: FontWeight.w700,
-                            color: tok.ink,
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                      ],
-                    ),
-                    Expanded(
-                      child: Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              displayPrayer.arabic,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontFamily: 'Amiri',
-                                fontSize: side * 0.125,
-                                fontWeight: FontWeight.w700,
-                                color: tok.ink,
-                              ),
-                            ),
-                            Text(
-                              formatTimeAr(displayTime),
-                              maxLines: 1,
-                              style: TextStyle(
-                                fontSize: side * 0.155,
-                                fontWeight: FontWeight.w800,
-                                color: ring,
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures(),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    final size = switch (config.size) {
-      PrayerWidgetSize.small => const Size(130, 130),
-      PrayerWidgetSize.medium => const Size(210, 145),
-      PrayerWidgetSize.large => const Size(290, 185),
-    };
-
-    final Widget content;
-    if (config.family == PrayerWidgetFamily.minimal) {
-      final small = config.size == PrayerWidgetSize.small;
-      final large = config.size == PrayerWidgetSize.large;
-      content = Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(
-            controller.settings.locationLabel,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: small ? 8.5 : (large ? 11 : 10),
-              color: muted,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          SizedBox(height: small ? 1 : 2),
-          Text(
-            'الصلاة القادمة',
-            style: TextStyle(
-              fontSize: small ? 8 : (large ? 10 : 9),
-              color: ring,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          SizedBox(height: small ? 1 : 2),
-          Text(
-            displayPrayer.arabic,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontFamily: 'Amiri',
-              fontSize: small ? 14 : (large ? 21 : 17),
-              fontWeight: FontWeight.w700,
-              color: fg,
-            ),
-          ),
-          Text(
-            formatTimeAr(displayTime),
-            maxLines: 1,
-            style: TextStyle(
-              fontSize: small ? 19 : (large ? 32 : 24),
-              fontWeight: FontWeight.w800,
-              color: ring,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-          ),
-          SizedBox(height: small ? 1 : 2),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Flexible(
-                child: Text(
-                  countdownLabel,
-                  maxLines: 1,
-                  style: TextStyle(
-                    fontSize: small ? 8 : (large ? 10.5 : 9.5),
-                    color: muted,
-                  ),
-                ),
-              ),
-              SizedBox(width: small ? 3 : 4),
-              Text(
-                formatCountdown(countdown),
-                maxLines: 1,
-                style: TextStyle(
-                  fontSize: small ? 8.5 : (large ? 11 : 10),
-                  fontWeight: FontWeight.w700,
-                  color: fg,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
-            ],
-          ),
-          SizedBox(height: small ? 3 : 4),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: LinearProgressIndicator(
-              value: progress,
-              minHeight: small ? 3 : (large ? 5 : 4),
-              backgroundColor: ring.withValues(alpha: 0.16),
-              valueColor: AlwaysStoppedAnimation(ring),
-            ),
-          ),
-        ],
-      );
-    } else {
-      final rows = [
-        for (final p in obligatoryPrayers)
-          Container(
-            padding: const EdgeInsets.symmetric(vertical: 2),
-            color: p == (iqamaPhase ? active : next.prayer)
-                ? ring.withValues(alpha: 0.10)
-                : Colors.transparent,
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    p.arabic,
-                    style: TextStyle(
-                      fontFamily: 'Amiri',
-                      fontWeight: FontWeight.w700,
-                      color: p == (iqamaPhase ? active : next.prayer)
-                          ? ring
-                          : fg,
-                      fontSize: config.size == PrayerWidgetSize.small ? 10 : 13,
-                    ),
-                  ),
-                ),
-                Text(
-                  formatTimeAr(times[p]),
-                  style: TextStyle(
-                    fontSize: config.size == PrayerWidgetSize.small ? 10 : 13,
-                    fontWeight: FontWeight.w700,
-                    color: p == (iqamaPhase ? active : next.prayer) ? ring : fg,
-                  ),
-                ),
-              ],
-            ),
-          ),
-      ];
-      final grid = config.family != PrayerWidgetFamily.list;
-      final Widget body = grid
-          ? Column(
-              children: [
-                for (var i = 0; i < obligatoryPrayers.length; i += 2)
-                  Expanded(
-                    child: Row(
-                      children: [
-                        Expanded(child: rows[i]),
-                        if (i + 1 < rows.length)
-                          Expanded(child: rows[i + 1])
-                        else
-                          const Expanded(child: SizedBox()),
-                      ],
-                    ),
-                  ),
-              ],
-            )
-          : Column(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: rows,
-            );
-      content = Column(
-        children: [
-          Text(
-            controller.settings.locationLabel,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 10,
-              color: muted,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Expanded(child: body),
-          Text(
-            '$countdownLabel ${formatCountdown(countdown)}',
-            style: TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w700,
-              color: fg,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-          ),
-        ],
-      );
-    }
-
-    return Center(
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
-        width: size.width,
-        height: size.height,
-        decoration: BoxDecoration(
-          color: bg.withValues(alpha: config.opacity),
-          borderRadius: BorderRadius.circular(26),
-          border: Border.all(color: tok.line),
-          boxShadow: [
-            BoxShadow(
-              color: tok.shadow,
-              blurRadius: 14,
-              offset: const Offset(0, 5),
-            ),
-          ],
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(26),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              if (config.family == PrayerWidgetFamily.gridImage)
-                Opacity(
-                  opacity: 0.42,
-                  child: Image.asset(
-                    controller.heroAsset,
-                    fit: BoxFit.cover,
-                    cacheWidth: 600,
-                  ),
-                ),
-              Padding(
-                padding: EdgeInsets.all(
-                  config.size == PrayerWidgetSize.small ? 8 : 12,
-                ),
-                child: content,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  static double _periodProgress(
-    DateTime now,
-    PrayerTimes times,
-    Prayer? active,
-    ({Prayer prayer, DateTime time, DateTime periodStart}) next,
-  ) {
-    final start = active == null ? next.periodStart : times[active];
-    final total = next.time.difference(start).inSeconds;
-    if (total <= 0) return 0;
-    return (now.difference(start).inSeconds / total).clamp(0.0, 1.0);
-  }
-}
-
-class _WidgetDialPainter extends CustomPainter {
-  const _WidgetDialPainter({required this.color, required this.progress});
-  final Color color;
-  final double progress;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final centre = size.center(Offset.zero);
-    final radius = size.shortestSide / 2 - 5;
-    final stroke = size.shortestSide * 0.045;
-    final track = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = stroke
-      ..strokeCap = StrokeCap.round
-      ..color = color.withValues(alpha: 0.22);
-    final arc = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = stroke
-      ..strokeCap = StrokeCap.round
-      ..color = color;
-    canvas
-      ..drawCircle(centre, radius, track)
-      ..drawArc(
-        Rect.fromCircle(center: centre, radius: radius),
-        -1.5708,
-        6.2832 * progress.clamp(0.0, 1.0),
-        false,
-        arc,
-      );
-  }
-
-  @override
-  bool shouldRepaint(covariant _WidgetDialPainter old) =>
-      old.color != color || old.progress != progress;
 }

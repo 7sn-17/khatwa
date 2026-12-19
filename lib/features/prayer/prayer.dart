@@ -24,4 +24,5 @@ export 'presentation/prayer_entry_theme.dart';
 export 'presentation/prayer_screen.dart';
 export 'presentation/prayer_theme.dart';
 export 'presentation/settings_screens.dart';
+export 'presentation/widget_preview.dart';
 export 'presentation/widgets_gallery.dart';

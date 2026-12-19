@@ -10,7 +10,7 @@ import 'package:khatwa/features/prayer/data/services.dart';
 import 'package:khatwa/features/prayer/data/time_zone.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// The gateways' visual families. Native widget providers use the same keys.
+/// The gallery's visual families. Native widget providers use the same keys.
 enum PrayerWidgetFamily { circular, minimal, gridImage, grid, list }
 
 extension PrayerWidgetFamilyKey on PrayerWidgetFamily {
@@ -28,6 +28,23 @@ extension PrayerWidgetFamilyKey on PrayerWidgetFamily {
     PrayerWidgetFamily.grid => 'شبكة أنيقة',
     PrayerWidgetFamily.list => 'قائمة اليوم',
   };
+  String get hint => switch (this) {
+    PrayerWidgetFamily.circular =>
+      'دائرة شفافة أنيقة: العدّاد أعلى، واسم الصلاة '
+          'في الوسط، ووقتها تحته.',
+    PrayerWidgetFamily.minimal =>
+      'بطاقة الصلاة القادمة: الاسم بخط عربي '
+          'جميل، والوقت والعدّاد وشريط تقدّم هادئ.',
+    PrayerWidgetFamily.gridImage =>
+      'صورة من اليوم خلف البطاقة مع أوقات '
+          'الصلوات الخمس؛ الخلفية قابلة للتعتيم والشفافية.',
+    PrayerWidgetFamily.grid =>
+      'بطاقة أنيقة تعرض الصلوات الخمس في شبكة '
+          'واضحة مع إبراز الصلاة القادمة.',
+    PrayerWidgetFamily.list =>
+      'قائمة اليوم كاملة: الصلوات الخمس ووقتها '
+          'وعدّاد الصلاة القادمة في صفوف مرتّبة.',
+  };
 }
 
 enum PrayerWidgetSize { small, medium, large }
@@ -41,15 +58,55 @@ extension PrayerWidgetSizeKey on PrayerWidgetSize {
   };
 }
 
-/// Member-tunable appearance for the widgets. Saved with the snapshot so a
-/// provider draw and the gallery preview can never disagree.
+/// One curated colour in the gallery's palette. White and black are first so
+/// the plain choices are always one tap away.
+class PrayerWidgetSwatch {
+  const PrayerWidgetSwatch(this.name, this.argb);
+  final String name;
+  final int argb;
+}
+
+/// The curated palette shared by every widget element. It deliberately starts
+/// with plain white and plain black, then a restrained range of ink, jewel and
+/// earth tones that stay readable on both light and dark wallpapers.
+const List<PrayerWidgetSwatch> kPrayerWidgetPalette = <PrayerWidgetSwatch>[
+  PrayerWidgetSwatch('أبيض', 0xFFFFFFFF),
+  PrayerWidgetSwatch('أسود', 0xFF000000),
+  PrayerWidgetSwatch('عاجي', 0xFFF4EFE4),
+  PrayerWidgetSwatch('رملي', 0xFFD8C3A5),
+  PrayerWidgetSwatch('ذهبي', 0xFFC9A227),
+  PrayerWidgetSwatch('وردي', 0xFFD98C9B),
+  PrayerWidgetSwatch('زيتوني', 0xFF9CB4A3),
+  PrayerWidgetSwatch('زمردي', 0xFF2F6B5E),
+  PrayerWidgetSwatch('أزرق مخضر', 0xFF2B7A78),
+  PrayerWidgetSwatch('سماوي', 0xFF6BA3C9),
+  PrayerWidgetSwatch('نيلي', 0xFF5B6BB5),
+  PrayerWidgetSwatch('بنفسجي', 0xFF8E6C9E),
+  PrayerWidgetSwatch('طيني', 0xFFC77B58),
+  PrayerWidgetSwatch('فحمي', 0xFF3B4252),
+];
+
+String prayerWidgetSwatchName(int argb) {
+  for (final swatch in kPrayerWidgetPalette) {
+    if (swatch.argb == argb) return swatch.name;
+  }
+  return '#${(argb & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}';
+}
+
+/// Member-tunable appearance for the widgets. Every element has its own
+/// colour — ring/highlight, countdown, prayer name, prayer time, title and
+/// background — and the config is saved per placed widget instance.
 class PrayerWidgetConfig {
   const PrayerWidgetConfig({
     this.family = PrayerWidgetFamily.circular,
     this.size = PrayerWidgetSize.medium,
-    this.ringColor = 0xFF0E5A4F,
-    this.backgroundColor = 0xFFFFFFFF,
-    this.opacity = 0.92,
+    this.ringColor = 0xFFFFFFFF,
+    this.countdownColor = 0xFFFFFFFF,
+    this.nameColor = 0xFFFFFFFF,
+    this.timeColor = 0xFFFFFFFF,
+    this.titleColor = 0xFFE8EFEC,
+    this.backgroundColor = 0xFF13211D,
+    this.opacity = 0.9,
   });
 
   factory PrayerWidgetConfig.fromJson(Map<String, dynamic> map) {
@@ -61,18 +118,31 @@ class PrayerWidgetConfig {
     for (final s in PrayerWidgetSize.values) {
       if (s.key == map['size']) size = s;
     }
+    int read(String key, int fallback) =>
+        (map[key] as num?)?.toInt() ?? fallback;
+    final ring = read('ringColor', 0xFFFFFFFF);
     return PrayerWidgetConfig(
       family: family,
       size: size,
-      ringColor: (map['ringColor'] as num?)?.toInt() ?? 0xFF0E5A4F,
-      backgroundColor: (map['backgroundColor'] as num?)?.toInt() ?? 0xFFFFFFFF,
-      opacity: ((map['opacity'] as num?)?.toDouble() ?? 0.92).clamp(0.35, 1.0),
+      ringColor: ring,
+      // Older configs only carried ringColor; falling back to it keeps their
+      // look intact while new configs always serialise every element.
+      countdownColor: read('countdownColor', ring),
+      nameColor: read('nameColor', ring),
+      timeColor: read('timeColor', ring),
+      titleColor: read('titleColor', 0xFFE8EFEC),
+      backgroundColor: read('backgroundColor', 0xFF13211D),
+      opacity: ((map['opacity'] as num?)?.toDouble() ?? 0.9).clamp(0.0, 1.0),
     );
   }
 
   final PrayerWidgetFamily family;
   final PrayerWidgetSize size;
   final int ringColor;
+  final int countdownColor;
+  final int nameColor;
+  final int timeColor;
+  final int titleColor;
   final int backgroundColor;
   final double opacity;
 
@@ -80,12 +150,20 @@ class PrayerWidgetConfig {
     PrayerWidgetFamily? family,
     PrayerWidgetSize? size,
     int? ringColor,
+    int? countdownColor,
+    int? nameColor,
+    int? timeColor,
+    int? titleColor,
     int? backgroundColor,
     double? opacity,
   }) => PrayerWidgetConfig(
     family: family ?? this.family,
     size: size ?? this.size,
     ringColor: ringColor ?? this.ringColor,
+    countdownColor: countdownColor ?? this.countdownColor,
+    nameColor: nameColor ?? this.nameColor,
+    timeColor: timeColor ?? this.timeColor,
+    titleColor: titleColor ?? this.titleColor,
     backgroundColor: backgroundColor ?? this.backgroundColor,
     opacity: opacity ?? this.opacity,
   );
@@ -94,12 +172,16 @@ class PrayerWidgetConfig {
     'family': family.key,
     'size': size.key,
     'ringColor': ringColor,
+    'countdownColor': countdownColor,
+    'nameColor': nameColor,
+    'timeColor': timeColor,
+    'titleColor': titleColor,
     'backgroundColor': backgroundColor,
     'opacity': opacity,
   };
 }
 
-/// Writes a compact, self-contained 31-day prayer schedule to
+/// Writes a compact, self-contained 32-day prayer schedule to
 /// SharedPreferences. Native widgets read this file directly (they do not run
 /// Dart), so times always come from the app's own engine, adjustments, method
 /// and location — never a second native calculation.
@@ -225,6 +307,16 @@ abstract final class PrayerWidgetService {
     });
   }
 
+  /// The widget's compact 12-hour clock: zero-padded, no suffix, e.g. 03:04.
+  /// The value is the same prayer time the app shows, only formatted for the
+  /// compact widget canvas.
+  static String formatTimeShort(DateTime t) {
+    var h = t.hour % 12;
+    if (h == 0) h = 12;
+    return '${h.toString().padLeft(2, '0')}:'
+        '${t.minute.toString().padLeft(2, '0')}';
+  }
+
   /// Pure snapshot builder (tested directly; native reads this JSON).
   static Map<String, Object?> buildSnapshot({
     required PrayerSettings settings,
@@ -256,10 +348,24 @@ abstract final class PrayerWidgetService {
               'ms': _epochMs(times[p], offsetHours),
               'iqamaMinutes': settings.iqamaMinutesFor(p),
               'time': _formatTimeAr(times[p]),
+              'timeShort': formatTimeShort(times[p]),
             },
         },
       });
     }
+    final yesterday = DateTime(today.year, today.month, today.day - 1);
+    final yesterdayOffset = utcOffsetHoursForSettings(settings, yesterday);
+    final yesterdayTimes = calculatePrayerTimes(
+      date: yesterday,
+      latitude: settings.latitude,
+      longitude: settings.longitude,
+      utcOffsetHours: yesterdayOffset,
+      method: settings.method,
+      madhab: settings.madhab,
+      adjustments: settings.adjustments,
+      highLatitudeRule: settings.highLatitudeRule,
+      isRamadan: isRamadanDate(yesterday),
+    );
     final todayTimes = calculatePrayerTimes(
       date: today,
       latitude: settings.latitude,
@@ -285,6 +391,7 @@ abstract final class PrayerWidgetService {
       'location': settings.locationLabel,
       'hero': hero,
       'now': now.millisecondsSinceEpoch,
+      'previousIshaMs': _epochMs(yesterdayTimes[Prayer.isha], yesterdayOffset),
       'prayers': <String>[for (final p in obligatoryPrayers) p.name],
       'labels': <String, String>{
         for (final p in obligatoryPrayers) p.name: p.arabic,

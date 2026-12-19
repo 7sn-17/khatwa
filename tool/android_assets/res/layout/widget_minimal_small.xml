@@ -2,7 +2,9 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="match_parent"
+    android:layoutDirection="rtl"
+    android:background="@android:color/transparent">
     <ImageView
         android:id="@+id/widget_panel"
         android:layout_width="match_parent"
@@ -14,34 +16,41 @@
         android:layout_height="match_parent"
         android:orientation="vertical"
         android:gravity="center"
-        android:padding="8dp">
+        android:padding="7dp">
         <TextView
             android:id="@+id/widget_location"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:gravity="center"
             android:fontFamily="@font/plex_regular"
-            android:textSize="8.5sp"
+            android:textSize="8sp"
+            android:includeFontPadding="false"
             android:maxLines="1"
             android:ellipsize="end" />
         <TextView
             android:id="@+id/widget_next_label"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:fontFamily="@font/plex_bold"
+            android:layout_marginTop="1dp"
             android:text="الصلاة القادمة"
-            android:textSize="8.5sp"
+            android:gravity="center"
+            android:fontFamily="@font/plex_bold"
+            android:textSize="7.8sp"
             android:textStyle="bold"
-            android:layout_marginTop="1dp" />
+            android:includeFontPadding="false"
+            android:maxLines="1" />
         <TextView
             android:id="@+id/widget_next_name"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginTop="1dp"
             android:fontFamily="@font/amiri_bold"
             android:textSize="14sp"
             android:textStyle="bold"
+            android:includeFontPadding="false"
+            android:gravity="center"
             android:maxLines="1"
-            android:ellipsize="end"
-            android:layout_marginTop="1dp" />
+            android:ellipsize="end" />
         <TextView
             android:id="@+id/widget_next_time"
             android:layout_width="wrap_content"
@@ -49,36 +58,27 @@
             android:fontFamily="@font/plex_bold"
             android:textSize="19sp"
             android:textStyle="bold"
-            android:maxLines="1" />
-        <LinearLayout
+            android:includeFontPadding="false"
+            android:gravity="center"
+            android:maxLines="1"
+            android:fontFeatureSettings="tnum" />
+        <Chronometer
+            android:id="@+id/widget_countdown"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="2dp"
+            android:fontFamily="@font/plex_bold"
+            android:textSize="8.5sp"
+            android:textStyle="bold"
+            android:includeFontPadding="false"
             android:gravity="center"
-            android:orientation="horizontal"
-            android:layout_marginTop="2dp">
-            <TextView
-                android:id="@+id/widget_countdown_label"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:fontFamily="@font/plex_regular"
-                android:textSize="8.5sp"
-                android:paddingEnd="3dp"
-                android:maxLines="1" />
-            <Chronometer
-                android:id="@+id/widget_countdown"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:fontFamily="@font/plex_bold"
-                android:textSize="8.5sp"
-                android:textStyle="bold"
-                android:maxLines="1" />
-        </LinearLayout>
+            android:maxLines="1"
+            android:fontFeatureSettings="tnum" />
         <ImageView
             android:id="@+id/widget_progress"
             android:layout_width="match_parent"
-            android:layout_height="4dp"
-            android:layout_marginTop="4dp"
+            android:layout_height="3dp"
+            android:layout_marginTop="1dp"
             android:scaleType="fitXY" />
     </LinearLayout>
 </FrameLayout>
