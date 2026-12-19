@@ -817,11 +817,7 @@ class _Design extends StatelessWidget {
               ),
             ),
             if (next) ...[
-              _text(
-                'القادمة',
-                fontSize * 0.66,
-                dim(count),
-              ),
+              _text('القادمة', fontSize * 0.66, dim(count)),
               SizedBox(width: width * 0.035),
             ],
             _timeText(data.times[p] ?? data.time, fontSize * 1.08, time),
