@@ -56,6 +56,8 @@ class KhatwaPlayback {
   final StreamController<KhatwaPlaybackSnapshot> _states =
       StreamController<KhatwaPlaybackSnapshot>.broadcast();
   final StreamController<String> _errors = StreamController<String>.broadcast();
+  final StreamController<String> _mediaCommands =
+      StreamController<String>.broadcast();
   bool _started = false;
 
   KhatwaPlaybackSnapshot _snapshot = const KhatwaPlaybackSnapshot();
@@ -65,6 +67,11 @@ class KhatwaPlayback {
   String? get owner => _snapshot.owner;
   Stream<KhatwaPlaybackSnapshot> get states => _states.stream;
   Stream<String> get errors => _errors.stream;
+
+  /// Ayah-skip commands from the system media card (`next` / `previous`).
+  /// Only Dart knows the ayah timings inside the surah's one file, so the
+  /// native card forwards these instead of seeking the player itself.
+  Stream<String> get commands => _mediaCommands.stream;
 
   /// Starts listening to the native service's state stream. Safe to call more
   /// than once; on a unit test with no platform channel it stays quiet.
@@ -100,6 +107,13 @@ class KhatwaPlayback {
     if (type == 'error') {
       final message = raw['message'];
       if (!_errors.isClosed) _errors.add('$message');
+      return;
+    }
+    if (type == 'command') {
+      final command = raw['command'];
+      if (command is String && !_mediaCommands.isClosed) {
+        _mediaCommands.add(command);
+      }
       return;
     }
     if (type != 'state') return;

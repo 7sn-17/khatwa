@@ -239,9 +239,12 @@ void main() {
         settle: const Duration(milliseconds: 500),
       );
       await _capture(tester, 'widgets_gallery_$suffix');
-      await tester.ensureVisible(
+      await tester.scrollUntilVisible(
         find.byKey(const ValueKey('widget_family_minimal')),
+        220,
+        scrollable: find.byType(Scrollable).first,
       );
+      await tester.pump(const Duration(milliseconds: 300));
       await tester.tap(find.byKey(const ValueKey('widget_family_minimal')));
       await tester.pump(const Duration(milliseconds: 300));
       await _capture(tester, 'widgets_gallery_minimal_$suffix');

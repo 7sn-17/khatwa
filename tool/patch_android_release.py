@@ -340,6 +340,21 @@ GOOGLE_SERVICES_PLUGIN_VERSION = "4.4.2"
 NOTIFICATIONS_RECEIVER_PACKAGE = "com.dexterous.flutterlocalnotifications"
 
 MANIFEST_RECEIVERS = (
+    # Media3's media-button receiver: headset/Bluetooth/system media
+    # buttons reach KhatwaPlaybackService even when the process was dead.
+    # Exported, as the Media3 background-playback guide declares it; it
+    # forwards only MEDIA_BUTTON intents to the session service named by
+    # the androidx.media3.session.MediaSessionService intent filter.
+    (
+        "androidx.media3.session.MediaButtonReceiver",
+        '    <receiver android:exported="true" '
+        'android:name="androidx.media3.session.MediaButtonReceiver">\n'
+        "        <intent-filter>\n"
+        '            <action android:name='
+        '"android.intent.action.MEDIA_BUTTON" />\n'
+        "        </intent-filter>\n"
+        "    </receiver>\n",
+    ),
     (
         "ScheduledNotificationReceiver",
         '    <receiver android:exported="false" '

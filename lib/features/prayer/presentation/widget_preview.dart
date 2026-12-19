@@ -4,7 +4,6 @@ import 'package:khatwa/features/prayer/application/prayer_controller.dart';
 import 'package:khatwa/features/prayer/data/calc.dart';
 import 'package:khatwa/features/prayer/data/widget_snapshot.dart';
 import 'package:khatwa/features/prayer/presentation/prayer_theme.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 const String _sans = 'IBM Plex Sans Arabic';
@@ -316,7 +315,6 @@ class _Design extends StatelessWidget {
   PrayerWidgetBackgroundMode get mode => config.effectiveBackgroundMode;
 
   static Color dim(Color c) => c.withValues(alpha: 0.68);
-  static Color faint(Color c) => c.withValues(alpha: 0.34);
   static Color on(Color c) =>
       c.computeLuminance() > 0.55 ? const Color(0xFF14181A) : Colors.white;
 
@@ -475,7 +473,12 @@ class _Design extends StatelessWidget {
           ),
         ),
         SizedBox(width: width * 0.03),
-        Flexible(child: _chip(fontSize * 0.82)),
+        Flexible(
+          child: Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: _chip(fontSize * 0.82),
+          ),
+        ),
       ],
     );
   }
@@ -572,30 +575,33 @@ class _Design extends StatelessWidget {
             ),
             SizedBox(width: width * 0.04),
             Flexible(
-              child: Container(
-                padding: EdgeInsets.symmetric(
-                  horizontal: h * 0.28,
-                  vertical: h * 0.12,
-                ),
-                decoration: BoxDecoration(
-                  color: count,
-                  borderRadius: BorderRadius.circular(h),
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _text(
-                      data.chipLabel,
-                      h * 0.18,
-                      on(count).withValues(alpha: 0.75),
-                    ),
-                    _text(
-                      data.countdownText,
-                      h * 0.34,
-                      on(count),
-                      weight: FontWeight.w900,
-                    ),
-                  ],
+              child: Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: Container(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: h * 0.28,
+                    vertical: h * 0.12,
+                  ),
+                  decoration: BoxDecoration(
+                    color: count,
+                    borderRadius: BorderRadius.circular(h),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _text(
+                        data.chipLabel,
+                        h * 0.18,
+                        on(count).withValues(alpha: 0.75),
+                      ),
+                      _text(
+                        data.countdownText,
+                        h * 0.34,
+                        on(count),
+                        weight: FontWeight.w900,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -694,23 +700,23 @@ class _Design extends StatelessWidget {
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: [
-                  Color(0x570A0C1E),
-                  Color(0x140A0C1E),
-                  Color(0x9E0A0C1E),
+                  Color(0x240A0C1E),
+                  Color(0x000A0C1E),
+                  Color(0x610A0C1E),
                 ],
                 stops: [0, 0.45, 1],
               ),
             ),
           ),
           if (mode == PrayerWidgetBackgroundMode.glass)
-            ColoredBox(color: Colors.white.withValues(alpha: 0.1))
+            ColoredBox(color: Colors.white.withValues(alpha: 0.04))
           else if (mode == PrayerWidgetBackgroundMode.dark)
             ColoredBox(
               color: Color(config.backgroundColor)
-                  .withValues(alpha: config.opacity * 0.35),
+                  .withValues(alpha: config.opacity * 0.12),
             )
           else if (mode == PrayerWidgetBackgroundMode.light)
-            ColoredBox(color: Colors.white.withValues(alpha: 0.55)),
+            ColoredBox(color: Colors.white.withValues(alpha: 0.32)),
           Padding(
             padding: _pad,
             child: Column(
@@ -781,76 +787,44 @@ class _Design extends StatelessWidget {
     );
   }
 
-  Widget _statusCircle(Prayer p, double size) {
-    final done = data.isDone(p);
-    final next = p == data.highlighted;
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: done ? ring : null,
-        border: Border.all(
-          color: next ? on(ring) : faint(name),
-          width: size * 0.1,
-        ),
-      ),
-      child: done
-          ? Icon(LucideIcons.check, size: size * 0.66, color: on(ring))
-          : next
-          ? Center(
-              child: Container(
-                width: size * 0.34,
-                height: size * 0.34,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: on(ring),
-                ),
-              ),
-            )
-          : null,
-    );
-  }
-
   Widget _listRow(Prayer p) {
     final next = p == data.highlighted;
     final rowH = height / 7;
-    final fontSize = math.min(width * 0.055, rowH * 0.52);
-    final ink = next ? on(ring) : name;
+    final fontSize = math.min(width * 0.058, rowH * 0.54);
     return Opacity(
-      opacity: data.isDone(p) ? 0.5 : 1,
+      opacity: data.isDone(p) ? 0.42 : 1,
       child: Container(
-        margin: EdgeInsets.symmetric(vertical: height * 0.006),
-        padding: EdgeInsets.symmetric(horizontal: width * 0.045),
+        margin: EdgeInsets.symmetric(vertical: height * 0.004),
+        padding: EdgeInsets.symmetric(horizontal: width * 0.05),
         decoration: next
             ? BoxDecoration(
-                color: ring,
+                color: ring.withValues(alpha: 0.16),
                 borderRadius: BorderRadius.circular(width * 0.045),
               )
             : null,
         child: Row(
           children: [
-            _statusCircle(p, fontSize * 1.25),
-            SizedBox(width: width * 0.035),
             Expanded(
               child: Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: _text(
                   p.arabic,
                   fontSize,
-                  ink,
-                  weight: FontWeight.w800,
+                  name,
+                  weight: next ? FontWeight.w900 : FontWeight.w700,
                   align: TextAlign.start,
                 ),
               ),
             ),
-            Flexible(
-              child: _timeText(
-                data.times[p] ?? data.time,
-                fontSize * 1.05,
-                next ? on(ring) : time,
+            if (next) ...[
+              _text(
+                'القادمة',
+                fontSize * 0.66,
+                dim(count),
               ),
-            ),
+              SizedBox(width: width * 0.035),
+            ],
+            _timeText(data.times[p] ?? data.time, fontSize * 1.08, time),
           ],
         ),
       ),
@@ -864,13 +838,11 @@ class _Design extends StatelessWidget {
       margin: EdgeInsets.symmetric(vertical: height * 0.006),
       padding: EdgeInsets.symmetric(horizontal: width * 0.045),
       decoration: BoxDecoration(
-        color: ring.withValues(alpha: 0.18),
+        color: ring.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(width * 0.045),
       ),
       child: Row(
         children: [
-          Icon(LucideIcons.clock, size: fontSize * 1.25, color: count),
-          SizedBox(width: width * 0.035),
           Expanded(
             child: Align(
               alignment: AlignmentDirectional.centerStart,

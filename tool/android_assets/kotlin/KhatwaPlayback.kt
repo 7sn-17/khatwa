@@ -215,15 +215,19 @@ object KhatwaPlaybackBridge {
 /**
  * A Media3 notification provider whose channel is created with DEFAULT
  * importance and public lock-screen visibility, and whose two actions are
- * play/pause and stop. media3's default provider creates its channel at
- * IMPORTANCE_LOW; Samsung One UI suppresses such a channel from the status
- * bar, lock screen and media panel.
+ * previous, play/pause, next and stop. media3's default provider creates
+ * its channel at IMPORTANCE_LOW; Samsung One UI suppresses such a channel
+ * from the status bar, lock screen and media panel. The channel id is a
+ * fresh one on purpose: a channel's importance is immutable once created,
+ * and the old shared `default_channel_id` (also the local-notifications
+ * default) may already exist on a member's phone at LOW from an earlier
+ * build — pre-creating it again could never raise it.
  */
 private class KhatwaNotificationProvider(context: Context) :
     DefaultMediaNotificationProvider(
         context,
         { DefaultMediaNotificationProvider.DEFAULT_NOTIFICATION_ID },
-        "default_channel_id",
+        KhatwaPlaybackService.CHANNEL_ID,
         androidx.media3.session.R.string.default_notification_channel_name,
     ) {
     init {
@@ -236,30 +240,61 @@ private class KhatwaNotificationProvider(context: Context) :
         mediaButtonPreferences: ImmutableList<CommandButton>,
         showPauseButton: Boolean,
     ): ImmutableList<CommandButton> {
+        fun custom(icon: Int, action: String, name: String, compact: Int?) =
+            CommandButton.Builder(icon)
+                .setSessionCommand(SessionCommand(action, Bundle.EMPTY))
+                .setDisplayName(name)
+                .apply {
+                    if (compact != null) {
+                        setExtras(Bundle().apply {
+                            putInt(
+                                DefaultMediaNotificationProvider
+                                    .COMMAND_KEY_COMPACT_VIEW_INDEX,
+                                compact,
+                            )
+                        })
+                    }
+                }
+                .build()
+        // Previous/next are ayah skips inside the surah's one file, which
+        // only Dart knows (timings), so they travel back as custom commands.
+        val previous = custom(
+            CommandButton.ICON_PREVIOUS,
+            KhatwaPlaybackService.ACTION_PREVIOUS,
+            "الآية السابقة",
+            0,
+        )
         val toggle = CommandButton.Builder(
             if (showPauseButton) CommandButton.ICON_PAUSE else CommandButton.ICON_PLAY,
         )
             .setPlayerCommand(Player.COMMAND_PLAY_PAUSE)
             .setDisplayName(if (showPauseButton) "إيقاف مؤقت" else "تشغيل")
             .setExtras(Bundle().apply {
-                putInt(DefaultMediaNotificationProvider.COMMAND_KEY_COMPACT_VIEW_INDEX, 0)
-            })
-            .build()
-        val stop = CommandButton.Builder(CommandButton.ICON_STOP)
-            .setSessionCommand(SessionCommand(KhatwaPlaybackService.ACTION_STOP, Bundle.EMPTY))
-            .setDisplayName("إيقاف")
-            .setExtras(Bundle().apply {
                 putInt(DefaultMediaNotificationProvider.COMMAND_KEY_COMPACT_VIEW_INDEX, 1)
             })
             .build()
-        return ImmutableList.of(toggle, stop)
+        val next = custom(
+            CommandButton.ICON_NEXT,
+            KhatwaPlaybackService.ACTION_NEXT,
+            "الآية التالية",
+            2,
+        )
+        val stop = custom(
+            CommandButton.ICON_STOP,
+            KhatwaPlaybackService.ACTION_STOP,
+            "إيقاف",
+            null,
+        )
+        return ImmutableList.of(previous, toggle, next, stop)
     }
 }
 
 class KhatwaPlaybackService : MediaSessionService() {
     companion object {
         const val ACTION_STOP = "khatwa.playback.STOP"
-        private const val CHANNEL_ID = "default_channel_id"
+        const val ACTION_NEXT = "khatwa.playback.NEXT"
+        const val ACTION_PREVIOUS = "khatwa.playback.PREVIOUS"
+        const val CHANNEL_ID = "khatwa_media_playback"
         private const val TICK_MS = 250L
     }
 
@@ -303,6 +338,8 @@ class KhatwaPlaybackService : MediaSessionService() {
                 val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS
                     .buildUpon()
                     .add(SessionCommand(ACTION_STOP, Bundle.EMPTY))
+                    .add(SessionCommand(ACTION_NEXT, Bundle.EMPTY))
+                    .add(SessionCommand(ACTION_PREVIOUS, Bundle.EMPTY))
                     .build()
                 return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
                     .setAvailableSessionCommands(commands)
@@ -315,9 +352,18 @@ class KhatwaPlaybackService : MediaSessionService() {
                 customCommand: SessionCommand,
                 args: Bundle,
             ): ListenableFuture<SessionResult> {
-                if (customCommand.customAction == ACTION_STOP) {
-                    mainHandler.post { stopAndFinish() }
-                    return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+                when (customCommand.customAction) {
+                    ACTION_STOP -> mainHandler.post { stopAndFinish() }
+                    ACTION_NEXT -> KhatwaPlaybackBridge.emit(
+                        mapOf("type" to "command", "command" to "next", "owner" to owner),
+                    )
+                    ACTION_PREVIOUS -> KhatwaPlaybackBridge.emit(
+                        mapOf(
+                            "type" to "command",
+                            "command" to "previous",
+                            "owner" to owner,
+                        ),
+                    )
                 }
                 return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
             }
@@ -327,6 +373,23 @@ class KhatwaPlaybackService : MediaSessionService() {
             .setCallback(callback)
             .build()
         setMediaNotificationProvider(KhatwaNotificationProvider(this))
+        // THE fix for the missing media card (owner, Samsung One UI, three
+        // earlier attempts): a MediaSessionService only tracks — and only
+        // posts a MediaStyle notification / promotes itself to a
+        // mediaPlayback foreground service for — sessions that were added
+        // to it, either by a MediaController binding (onGetSession) or by
+        // addSession(). This app drives the player directly over the Dart
+        // bridge and never creates a MediaController, so without this call
+        // the session was invisible to the service: audio played from a
+        // plain started service with no notification, no lock-screen or
+        // One UI media-panel controls, and nothing in the shade.
+        addSession(session)
+        // A stopped/cleared player must take the card down, not leave a
+        // dead play button behind (paused is STATE_READY, so the paused
+        // card with its resume button is unaffected).
+        setShowNotificationForIdlePlayer(
+            MediaSessionService.SHOW_NOTIFICATION_FOR_IDLE_PLAYER_NEVER,
+        )
         player.addListener(object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 emitState()
@@ -355,9 +418,18 @@ class KhatwaPlaybackService : MediaSessionService() {
     ): MediaSession? = session
 
     override fun onTaskRemoved(rootIntent: Intent?) {
-        // Swiping the app away stops the sound and takes the media card down.
-        stopAndFinish()
-        super.onTaskRemoved(rootIntent)
+        // Swiping the app away while reciting keeps the foreground media
+        // service (and its shade/lock-screen controls, including stop)
+        // alive — that is the point of background playback. Swiping away
+        // while paused/idle stops and takes the card down.
+        val keepPlaying = player.playWhenReady &&
+            player.mediaItemCount > 0 &&
+            player.playbackState != Player.STATE_IDLE &&
+            player.playbackState != Player.STATE_ENDED
+        if (!keepPlaying) {
+            stopAndFinish()
+            super.onTaskRemoved(rootIntent)
+        }
     }
 
     override fun onDestroy() {
@@ -385,19 +457,21 @@ class KhatwaPlaybackService : MediaSessionService() {
     ): Boolean {
         return try {
             this.owner = owner
+            // stopAndFinish() removes the session so the card comes down;
+            // if a bound system controller kept this service instance
+            // alive, the next load must re-add it or the card never returns.
+            if (!isSessionAdded(session)) addSession(session)
             player.setVolume(volume.coerceIn(0f, 1f))
             val parsed = parseUri(uri)
-            val metadata = MediaMetadata.Builder()
-                .setTitle(title)
-                .setArtist(artist)
-                .setAlbumTitle(album)
-                .build()
+            val metadata = mediaMetadata(title, artist, album)
             val item = MediaItem.Builder()
                 .setUri(parsed)
                 .setMediaId(mediaId)
                 .setMediaMetadata(metadata)
                 .build()
-            player.stop()
+            // No player.stop() first: setMediaItem replaces the item, and
+            // stopping would drop the player to STATE_IDLE and flicker the
+            // media card away and back on every surah change.
             player.setMediaItem(item, startMs.coerceAtLeast(0L))
             player.prepare()
             if (autoPlay) {
@@ -414,6 +488,7 @@ class KhatwaPlaybackService : MediaSessionService() {
     }
 
     fun play() {
+        if (!isSessionAdded(session)) addSession(session)
         player.playWhenReady = true
         player.play()
         emitState()
@@ -437,13 +512,7 @@ class KhatwaPlaybackService : MediaSessionService() {
         try {
             val current = player.currentMediaItem ?: return
             val updated = current.buildUpon()
-                .setMediaMetadata(
-                    MediaMetadata.Builder()
-                        .setTitle(title)
-                        .setArtist(artist)
-                        .setAlbumTitle(album)
-                        .build(),
-                )
+                .setMediaMetadata(mediaMetadata(title, artist, album))
                 .build()
             player.replaceMediaItem(player.currentMediaItemIndex, updated)
         } catch (_: Exception) {}
@@ -454,6 +523,19 @@ class KhatwaPlaybackService : MediaSessionService() {
         stopAndFinish()
     }
 
+    private fun mediaMetadata(
+        title: String,
+        artist: String,
+        album: String,
+    ): MediaMetadata = MediaMetadata.Builder()
+        .setTitle(title)
+        .setDisplayTitle(title)
+        .setArtist(artist)
+        .setDisplaySubtitle(artist)
+        .setAlbumTitle(album)
+        .setIsPlayable(true)
+        .build()
+
     private fun stopAndFinish() {
         owner = null
         try {
@@ -461,6 +543,13 @@ class KhatwaPlaybackService : MediaSessionService() {
             player.clearMediaItems()
         } catch (_: Exception) {}
         emitState()
+        // Removing the session is what makes MediaSessionService cancel
+        // the media notification and demote itself from the foreground;
+        // stopForeground/stopSelf alone leave the card up while a system
+        // controller is still bound.
+        try {
+            if (isSessionAdded(session)) removeSession(session)
+        } catch (_: Exception) {}
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                 stopForeground(STOP_FOREGROUND_REMOVE)

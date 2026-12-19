@@ -553,9 +553,21 @@ Strict downward dependency: **ui → logic → data**. Do not skip layers.
   (`tool/android_assets/kotlin/KhatwaPlayback.kt`), started from Dart through
   `lib/core/media/audio_playback.dart`. It owns the only player and the
   foreground media notification; `just_audio`/`audio_service` are removed.
-  `KhatwaNotificationProvider` pre-creates `default_channel_id` at
-  IMPORTANCE_DEFAULT + VISIBILITY_PUBLIC (never LOW, which One UI hides), and
-  exposes play/pause + stop; `onTaskRemoved` stops and clears the card.
+  The service **must `addSession(session)`** in `onCreate` (and re-add on
+  `load`/`play` after a stop removed it): `MediaSessionService` only posts
+  its MediaStyle card and foregrounds itself for added sessions, and this
+  app never creates a `MediaController` — without `addSession` the audio
+  played with no notification or lock-screen/One UI controls at all (owner,
+  2026-12-19, after three failed fixes; `test/core/media_notification_guard_test.dart`
+  holds it). `KhatwaNotificationProvider` uses the fresh
+  `khatwa_media_playback` channel at IMPORTANCE_DEFAULT + VISIBILITY_PUBLIC
+  (never LOW, which One UI hides, and never the shared `default_channel_id`,
+  whose importance may already be frozen at LOW on a member's phone), and
+  exposes previous-ayah / play-pause / next-ayah / stop (ayah skips travel
+  back to Dart as custom commands, since only Dart knows the timings);
+  `onTaskRemoved` keeps a playing recitation (card and stop stay reachable)
+  and stops a paused one. The manifest also declares Media3's
+  `MediaButtonReceiver`.
   `MainActivity` is the standard `FlutterActivity`; the manifest declares
   `KhatwaPlaybackService` with `foregroundServiceType="mediaPlayback"` and the
   Media3 session intent filter. Never reintroduce a Dart `AudioPlayer` as a

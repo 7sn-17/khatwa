@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/services.dart';
@@ -235,6 +236,29 @@ class _QcfPageViewState extends ConsumerState<QcfPageView> {
     final bookmarked = ref.watch(mushafAyahBookmarksProvider).toSet();
     if (runtime == null) return const _QcfPageLoading(slow: false);
     if (_future == null) _begin();
+    Widget body(QcfPage page) => QcfPageBody(
+      page: page,
+      transform: widget.transform,
+      onSingleTap: widget.onSingleTap,
+      onToggleZoom: widget.onToggleZoom,
+      onSelect: widget.onSelect,
+      onListen: widget.onListen,
+      cursor: widget.cursor,
+      wordOffset: _wordOffset,
+      seed: widget.seed,
+      captureKey: widget.captureKey,
+      bookmarkedAyahs: bookmarked,
+      onToggleBookmark: (locations) => unawaited(_toggleBookmark(locations)),
+    );
+    // A page whose pack entry and font are already in memory — every
+    // neighbour the reader has warmed — draws in this very frame. Routing it
+    // through the future anyway cost a loading frame and a second full build
+    // of the page, and for the page entering the pager's cache that second
+    // build landed in the middle of the member's swipe.
+    final cached = runtime.data.pageIfLoaded(widget.page);
+    if (cached != null && runtime.fonts.isLoaded(widget.page)) {
+      return body(cached);
+    }
     return FutureBuilder<_PageReady>(
       future: _future,
       builder: (context, snapshot) {
@@ -242,21 +266,7 @@ class _QcfPageViewState extends ConsumerState<QcfPageView> {
         if (ready == null || !ready.fontLoaded) {
           return _QcfPageLoading(slow: _slow);
         }
-        return QcfPageBody(
-          page: ready.page,
-          transform: widget.transform,
-          onSingleTap: widget.onSingleTap,
-          onToggleZoom: widget.onToggleZoom,
-          onSelect: widget.onSelect,
-          onListen: widget.onListen,
-          cursor: widget.cursor,
-          wordOffset: _wordOffset,
-          seed: widget.seed,
-          captureKey: widget.captureKey,
-          bookmarkedAyahs: bookmarked,
-          onToggleBookmark: (locations) =>
-              unawaited(_toggleBookmark(locations)),
-        );
+        return body(ready.page);
       },
     );
   }
@@ -420,6 +430,11 @@ class _QcfPageBodyState extends State<QcfPageBody> {
   /// Each word's rectangle, in this page's own coordinates, after layout.
   List<Rect> _rects = <Rect>[];
 
+  /// The page size [_rects] was measured at. The rectangles only move when
+  /// the page's own size does, so a rebuild at the same size — the chrome
+  /// toggling, a bookmark landing — must not re-measure a hundred words.
+  Size? _measuredSize;
+
   /// The selection, as its own listenable.
   ///
   /// A drag changes it on every pointer move, and a page that rebuilt for each
@@ -481,6 +496,7 @@ class _QcfPageBodyState extends State<QcfPageBody> {
     if (!identical(old.page, widget.page)) {
       _selectionNotifier.value = null;
       _rects = <Rect>[];
+      _measuredSize = null;
       _dragging = false;
       _dragAnchor = null;
       _lastTapAt = null;
@@ -554,6 +570,11 @@ class _QcfPageBodyState extends State<QcfPageBody> {
         ancestor: stack,
       );
       rects.add(Rect.fromPoints(topLeft, bottomRight));
+    }
+    if (rects.every((rect) => rect.isEmpty)) {
+      // Nothing was laid out to measure yet: forget the size so the next
+      // build tries again instead of trusting empty rectangles forever.
+      _measuredSize = null;
     }
     if (_sameRects(rects, _rects)) {
       _applySeed();
@@ -832,12 +853,18 @@ class _QcfPageBodyState extends State<QcfPageBody> {
     final family = QcfFontLoader.familyOf(widget.page.page);
     final lines = widget.page.lines;
     final palette = SelectionPalette(dark: dark);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
     final paperColour = dark ? _paperDark : _paper;
     return ColoredBox(
       color: paperColour,
       child: LayoutBuilder(
         builder: (context, constraints) {
+          // Measure once per size, not once per build: this used to schedule
+          // a hundred `localToGlobal` conversions after *every* build of
+          // every cached page, including the rebuilds a page turn caused.
+          if (_rects.isEmpty || _measuredSize != constraints.biggest) {
+            _measuredSize = constraints.biggest;
+            WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
+          }
           // The system bars are the page's business only where its own print
           // sits: the paper still reaches the screen's edges, and the strips
           // keep clear of the status icons and the gesture bar (owner's report,
@@ -1291,6 +1318,115 @@ class _QcfPageBodyState extends State<QcfPageBody> {
   }
 }
 
+/// The one script size the whole mushaf is drawn at, for a page of [size].
+///
+/// The width is what caps the script: seventeen words are the widest line
+/// the printed mushaf has, so a size that fits seventeen fits every line at
+/// its own size, and no line is ever silently scaled down on its own. The
+/// height is a full page's fifteen lines, always, so the eight-line openings
+/// keep the size and sit as a centred block.
+///
+/// Public so the reader can warm a neighbour's glyphs at the size they will
+/// actually be painted at (see [warmQcfPageGlyphs]) without a second copy of
+/// the formula drifting away from the page's own.
+double qcfScriptSize(Size size, {double safeTop = 0, double safeBottom = 0}) {
+  final h = size.height;
+  final header = math.max<double>(18, math.min<double>(30, h * 0.032));
+  final footer = math.max<double>(16, math.min<double>(26, h * 0.028));
+  final textH = math.max<double>(1, h - header - footer - safeTop - safeBottom);
+  final byWidth = math.max<double>(1, size.width - 8) / 17;
+  final byHeight = textH / (kQcfDefaultLines * 1.85);
+  return math.max<double>(1, math.min<double>(byWidth, byHeight));
+}
+
+/// Rasterises [page]'s glyphs once, off screen, at the size and resolution
+/// they will be painted at — and throws the picture away.
+///
+/// The pager builds and lays out its neighbours, but a viewport only
+/// *paints* what is visible, so a neighbour's glyphs met the rasteriser for
+/// the first time inside the member's first swipe: a whole page of a font
+/// family the engine had never drawn, rasterised while the finger was
+/// moving. That is the first-turn stutter — the page visibly redraws, then
+/// every later movement is smooth because the glyphs are cached. Painting
+/// the same words into a throw-away picture while the member is reading
+/// fills the glyph cache ahead of the swipe instead.
+///
+/// The caller owns the timing (idle, after a settle) and must have loaded
+/// the page's font already: a glyph is meaningless in any other family, so
+/// warming before the font lands would cache the wrong shapes. Bounded by
+/// construction — one page, one picture, disposed here.
+Future<void> warmQcfPageGlyphs(
+  QcfPage page, {
+  required double fontSize,
+  required bool dark,
+  required double pixelRatio,
+}) async {
+  if (fontSize <= 0 || pixelRatio <= 0) return;
+  final style = TextStyle(
+    fontFamily: QcfFontLoader.familyOf(page.page),
+    fontSize: fontSize,
+    height: 1,
+    color: dark ? _inkDark : _ink,
+  );
+  final painters = <TextPainter>[];
+  var width = 0.0;
+  var height = 0.0;
+  for (final line in page.lines) {
+    if (!line.isText) continue;
+    var x = 0.0;
+    for (final word in line.words) {
+      if (word.glyphs.isEmpty) continue;
+      final painter = TextPainter(
+        text: TextSpan(text: word.glyphs, style: style),
+        textDirection: TextDirection.rtl,
+        textScaler: TextScaler.noScaling,
+        maxLines: 1,
+      )..layout();
+      painters.add(painter);
+      // The same side padding the page itself puts around a word, so the
+      // words land where the printed line puts them.
+      x += painter.width + fontSize * 0.12;
+    }
+    width = math.max(width, x);
+    height += fontSize * 1.85;
+  }
+  if (painters.isEmpty || width <= 0 || height <= 0) {
+    for (final painter in painters) {
+      painter.dispose();
+    }
+    return;
+  }
+  final recorder = ui.PictureRecorder();
+  final canvas = Canvas(recorder);
+  var index = 0;
+  var y = 0.0;
+  for (final line in page.lines) {
+    if (!line.isText) continue;
+    var x = width;
+    for (final word in line.words) {
+      if (word.glyphs.isEmpty) continue;
+      final painter = painters[index++];
+      x -= painter.width + fontSize * 0.06;
+      painter.paint(canvas, Offset(x, y));
+      x -= fontSize * 0.06;
+    }
+    y += fontSize * 1.85;
+  }
+  final picture = recorder.endRecording();
+  try {
+    final image = await picture.toImage(
+      (width * pixelRatio).ceil(),
+      (height * pixelRatio).ceil(),
+    );
+    image.dispose();
+  } finally {
+    picture.dispose();
+    for (final painter in painters) {
+      painter.dispose();
+    }
+  }
+}
+
 /// The page's own measure: two strips and the script between them.
 ///
 /// A page **fills the screen**. The only thing outside the script is the thin
@@ -1338,12 +1474,11 @@ class _PageFrame {
       1,
       h - header - footer - safeTop - safeBottom,
     );
-    // The width is what caps the script: seventeen words are the widest line
-    // the printed mushaf has, so a size that fits seventeen fits every line at
-    // its own size, and no line is ever silently scaled down on its own.
-    final byWidth = math.max<double>(1, w - 8) / 17;
-    final byHeight = textH / (kQcfDefaultLines * 1.85);
-    final size = math.max<double>(1, math.min<double>(byWidth, byHeight));
+    final size = qcfScriptSize(
+      Size(w, h),
+      safeTop: safeTop,
+      safeBottom: safeBottom,
+    );
     final gold = dark ? const Color(0xFFC08A2E) : const Color(0xFF8A6A2F);
     return _PageFrame(
       header: header,

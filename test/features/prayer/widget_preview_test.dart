@@ -142,8 +142,9 @@ void main() {
 
     await pump(PrayerWidgetFamily.list, iqama: true);
     expect(find.text('الإقامة'), findsOneWidget);
-    // Fajr and Dhuhr are done: two check marks.
-    expect(find.byIcon(LucideIcons.check), findsNWidgets(2));
+    // Clean rows: no status circles or check marks (owner, 2026-12-19).
+    expect(find.byIcon(LucideIcons.check), findsNothing);
+    expect(find.text('القادمة'), findsOneWidget);
 
     await pump(PrayerWidgetFamily.date);
     expect(find.text('السَّبْت'), findsOneWidget);

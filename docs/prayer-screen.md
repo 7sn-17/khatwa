@@ -378,3 +378,21 @@ row toggles تنبيه / بدون. `hosting/adhan/` was deleted.
   Umm al-Qura calendar (`PrayerDevice.hijriLabel`), tabular only as fallback.
 * Version bumped to `1.3.5+23` for the preview artifact. Not merged or
   released without the owner's device test and approval.
+
+## 1.3.6 — widget polish, reader smoothness, media card (2026-12-19)
+
+Owner review of the 1.3.5 verification boards: day-list rows are clean
+(name + time, next prayer softly washed, no status circles/checkmarks in
+preview, Kotlin or layouts); image-card shade lightened so the hero is
+vivid; countdown chip pinned to the physical left corner in every family
+(the header `Flexible` that centred it is gone); gallery is exactly two
+columns with larger true previews; customisation grouped into calm cards
+with section labels. Mushaf: neighbour pages pre-warmed (pack, font,
+glyph raster) after settle, ±2 cache extent, Brotli inflate off the UI
+isolate, pager subtree identical across chrome rebuilds — first swipe no
+longer pays first-render cost. Recitation: the Media3 session is now
+`addSession`-ed to the `MediaSessionService` (it never was — that is why
+no media card ever appeared), fresh `khatwa_media_playback` channel,
+prev/play-pause/next/stop card buttons, `MediaButtonReceiver` declared.
+Version `1.3.6+24` preview; not merged or released without owner device
+test and approval.

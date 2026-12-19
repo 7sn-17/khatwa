@@ -119,6 +119,7 @@ class RecitationController extends _$RecitationController {
   KhatwaPlayback get _playback => playback;
   StreamSubscription<KhatwaPlaybackSnapshot>? _stateSub;
   StreamSubscription<String>? _errorSub;
+  StreamSubscription<String>? _commandSub;
   RecitationTimings? _timings;
   int? _loadedChapter;
   bool _advancing = false;
@@ -133,6 +134,15 @@ class RecitationController extends _$RecitationController {
   RecitationState build() {
     final pb = _playback;
     _stateSub = pb.states.listen(_onSnapshot);
+    // Previous/next on the shade/lock-screen media card skip one ayah.
+    _commandSub = pb.commands.listen((command) {
+      if (!state.active || _timings == null) return;
+      if (command == 'next') {
+        unawaited(skipVerse(1));
+      } else if (command == 'previous') {
+        unawaited(skipVerse(-1));
+      }
+    });
     _errorSub = pb.errors.listen((_) {
       if (pb.owner == 'recitation' &&
           state.active &&
@@ -144,6 +154,7 @@ class RecitationController extends _$RecitationController {
     ref.onDispose(() {
       unawaited(_stateSub?.cancel());
       unawaited(_errorSub?.cancel());
+      unawaited(_commandSub?.cancel());
       if (_playback.owner == 'recitation') {
         unawaited(_playback.stop(owner: 'recitation'));
       }

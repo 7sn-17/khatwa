@@ -277,10 +277,10 @@ class _PrayerWidgetGalleryScreenState extends State<PrayerWidgetGalleryScreen> {
         const SizedBox(height: 18),
         LayoutBuilder(
           builder: (context, constraints) {
-            final columns = constraints.maxWidth > 560 ? 3 : 2;
+            const columns = 2;
             // Wallpaper stage + two name lines + size line, scaled with the
             // system font so nothing truncates or overflows.
-            final extent = 140 + 55 * scale.clamp(1.0, 1.8);
+            final extent = 178 + 55 * scale.clamp(1.0, 1.8);
             return GridView.builder(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
@@ -329,45 +329,54 @@ class _PrayerWidgetGalleryScreenState extends State<PrayerWidgetGalleryScreen> {
           child: _FittedPreview(
             controller: widget.controller,
             config: _config,
-            maxHeight: 210,
+            maxHeight: 240,
             hijriLabel: _hijriLabel,
           ),
         ),
         const SizedBox(height: 20),
         const _SectionLabel('اللون الأساسي'),
         const SizedBox(height: 10),
-        Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          children: [
-            for (var i = 0; i < _baseColors.length; i++)
-              _ColorDot(
-                key: ValueKey('base_color_$i'),
-                color: Color(_baseColors[i]),
-                selected: _config.elementColors.every(
-                  (c) => c == _baseColors[i],
+        _SectionCard(
+          child: Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              for (var i = 0; i < _baseColors.length; i++)
+                _ColorDot(
+                  key: ValueKey('base_color_$i'),
+                  color: Color(_baseColors[i]),
+                  selected: _config.elementColors.every(
+                    (c) => c == _baseColors[i],
+                  ),
+                  onTap: () => _update(_config.withBaseColor(_baseColors[i])),
                 ),
-                onTap: () => _update(_config.withBaseColor(_baseColors[i])),
-              ),
-          ],
+            ],
+          ),
         ),
         const SizedBox(height: 20),
         const _SectionLabel('لون كل عنصر على حدة'),
         const SizedBox(height: 10),
-        for (final element in _elementsFor(family)) ...[
-          _ElementColorRow(
-            element: element,
-            value: element.read(_config),
-            expanded: _expandedElement == element.keyPrefix,
-            onToggle: () => setState(
-              () => _expandedElement = _expandedElement == element.keyPrefix
-                  ? null
-                  : element.keyPrefix,
-            ),
-            onPick: (argb) => _update(element.write(_config, argb)),
+        _SectionCard(
+          child: Column(
+            children: [
+              for (final element in _elementsFor(family)) ...[
+                _ElementColorRow(
+                  element: element,
+                  value: element.read(_config),
+                  expanded: _expandedElement == element.keyPrefix,
+                  onToggle: () => setState(
+                    () =>
+                        _expandedElement = _expandedElement == element.keyPrefix
+                        ? null
+                        : element.keyPrefix,
+                  ),
+                  onPick: (argb) => _update(element.write(_config, argb)),
+                ),
+                const SizedBox(height: 8),
+              ],
+            ],
           ),
-          const SizedBox(height: 8),
-        ],
+        ),
         const SizedBox(height: 12),
         const _SectionLabel('الخلفية'),
         const SizedBox(height: 10),
@@ -519,9 +528,50 @@ class _SectionLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Text(
-      text,
-      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+    final tok = KhatwaTokens.of(context);
+    return Row(
+      children: [
+        Container(
+          width: 4,
+          height: 18,
+          decoration: BoxDecoration(
+            color: tok.pri,
+            borderRadius: BorderRadius.circular(2),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            text,
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+              height: 1.3,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// One grouped card holding a customisation section, so the screen reads
+/// as a few calm groups instead of a long stack of separate boxes.
+class _SectionCard extends StatelessWidget {
+  const _SectionCard({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final tok = KhatwaTokens.of(context);
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: tok.card,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: tok.line),
+      ),
+      child: child,
     );
   }
 }
@@ -529,15 +579,17 @@ class _SectionLabel extends StatelessWidget {
 /// The dark wallpaper every preview sits on, exactly as the design will look
 /// on the home screen. There is no light/dark preview toggle.
 class _WallpaperStage extends StatelessWidget {
-  const _WallpaperStage({required this.child, this.height});
+  const _WallpaperStage({required this.child, this.height, this.padding});
   final Widget child;
   final double? height;
+  final EdgeInsets? padding;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       height: height,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+      padding:
+          padding ?? const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(20),
         gradient: const RadialGradient(
@@ -630,12 +682,13 @@ class _DesignCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _WallpaperStage(
-                  height: 104,
+                  height: 128,
+                  padding: const EdgeInsets.all(5),
                   child: _FittedPreview(
                     hijriLabel: hijriLabel,
                     controller: controller,
                     config: PrayerWidgetConfig.defaultsFor(family),
-                    maxHeight: 64,
+                    maxHeight: 118,
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -762,9 +815,8 @@ class _ElementColorRow extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
             decoration: BoxDecoration(
-              color: tok.card,
+              color: tok.bg.withValues(alpha: 0.55),
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: tok.line),
             ),
             child: Row(
               children: [

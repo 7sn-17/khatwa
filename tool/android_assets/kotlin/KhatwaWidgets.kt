@@ -1160,48 +1160,21 @@ object KhatwaWidgetUpdater {
                 views.setViewVisibility(bgId, if (highlighted) View.VISIBLE else View.GONE)
                 if (highlighted) {
                     views.setInt(bgId, "setColorFilter", theme.highlight)
-                    views.setInt(bgId, "setImageAlpha", 255)
+                    views.setInt(bgId, "setImageAlpha", 42)
                 }
             }
-            val ink = if (highlighted) theme.highlightInk else theme.name
+            val ink = theme.name
             val nameColor = if (done) withAlpha(theme.name, 0.5f) else ink
             val timeColor = when {
-                highlighted -> theme.highlightInk
+                highlighted -> theme.time
                 done -> withAlpha(theme.time, 0.5f)
                 else -> theme.time
             }
-            // Status circle: filled check for what passed, dot for next.
+            // Clean rows only: no status circles or checkmarks (owner).
             val statusBg = id(context, "widget_status_bg_$key")
-            if (statusBg != 0) {
-                val drawable = if (done) "widget_circle_shape" else "widget_circle_border"
-                val drawableId = context.resources.getIdentifier(
-                    drawable, "drawable", context.packageName,
-                )
-                if (drawableId != 0) views.setImageViewResource(statusBg, drawableId)
-                views.setInt(
-                    statusBg, "setColorFilter",
-                    when {
-                        done -> theme.highlight
-                        highlighted -> theme.highlightInk
-                        else -> withAlpha(theme.name, 0.4f)
-                    },
-                )
-                views.setInt(statusBg, "setImageAlpha", 255)
-            }
-            text(
-                views, id(context, "widget_status_$key"),
-                when {
-                    done -> "✓"
-                    highlighted -> "●"
-                    else -> ""
-                },
-                when {
-                    done -> theme.highlightInk
-                    highlighted -> theme.highlightInk
-                    else -> theme.name
-                },
-                nameSize * 0.72f, fontDivisor,
-            )
+            if (statusBg != 0) views.setViewVisibility(statusBg, View.GONE)
+            val statusId = id(context, "widget_status_$key")
+            if (statusId != 0) views.setViewVisibility(statusId, View.GONE)
             text(
                 views, id(context, "widget_name_$key"),
                 entry?.label ?: PRAYER_LABELS[key] ?: key,
@@ -1223,14 +1196,14 @@ object KhatwaWidgetUpdater {
                 views.setViewVisibility(iqamaRow, if (showRow) View.VISIBLE else View.GONE)
             }
             if (showRow) {
-                val subInk = withAlpha(theme.highlightInk, 0.8f)
+                val subInk = withAlpha(theme.name, 0.8f)
                 text(
                     views, id(context, "widget_iqama_label_$key"), "الإقامة",
                     subInk, nameSize * 0.78f, fontDivisor,
                 )
                 countdown(
                     views, id(context, "widget_iqama_countdown_$key"), state,
-                    theme.highlightInk, timeSize * 0.82f, fontDivisor,
+                    theme.countdown, timeSize * 0.82f, fontDivisor,
                 )
                 val (iqamaFace, iqamaAmpm) = clockParts(state.active!!.iqamaMs)
                 text(
