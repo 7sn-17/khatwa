@@ -364,6 +364,18 @@ class _PrayerWidgetGalleryScreenState extends State<PrayerWidgetGalleryScreen> {
             ],
           ),
         ),
+        const SizedBox(height: 20),
+        const _SectionLabel('الإقامة'),
+        const SizedBox(height: 10),
+        _SettingRow(
+          label: 'إظهار عدّاد الإقامة',
+          sub: 'تُحسب مدة الإقامة من إعدادات الصلاة في التطبيق.',
+          trailing: Switch(
+            key: const ValueKey('widget_show_iqama'),
+            value: _config.showIqama,
+            onChanged: (v) => _update(_config.copyWith(showIqama: v)),
+          ),
+        ),
         const SizedBox(height: 24),
         FilledButton.icon(
           key: const ValueKey('pin_widget_button'),
@@ -705,7 +717,7 @@ class _PlacedWidgetRow extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                '${family.arabic}',
+                family.arabic,
                 maxLines: 2,
                 style: const TextStyle(
                   fontSize: 15,
