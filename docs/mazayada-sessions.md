@@ -18,15 +18,18 @@ points, the same boards, the same notices.
 1. The member opens their wird («اقرأ الآن»), so the reader is handed the
    assignment and its group.
 2. `WirdReading` (`lib/features/mushaf/application/wird_reading.dart`) collects
-   the pages that have been on screen, **seeded with the position the reader
-   opened on** — the position the app already treats as read.
-3. When the member turns the page **past** the wird's last page *and* the wird
-   is still open, the completion card is raised (once per opening). Landing on
-   the last page is **not** the trigger: they are still reading it, and the card
-   over it rushes them (owner, 2026-12-13). The rule lives in one place —
-   `WirdReading.completionDue`, which is `saw(lastPage + 1)` — so while they sit
-   on the last page the ordinary «أنهيت وردي» button in the overlay is the way to
-   finish, and the card belongs to the swipe that carries them beyond it. It
+   the pages that have been read in order, starting with the opening page when
+   the reader opens at the wird's first page (plus a device-local resume hint).
+3. When the member reaches **any page beyond** the wird's last page while the
+   wird is still open, the completion card is raised (once per opening). Landing
+   on the last page is **not** the trigger: they are still reading it, and the
+   card over it rushes them (owner, 2026-12-13). The rule lives in one place —
+   `WirdReading.completionDue` — so while they sit on the last page the ordinary
+   «أنهيت وردي» button in the overlay is the way to finish, and the card belongs
+   to the page past the end. If the run was not read in full, the same card uses
+   the «وصلت إلى ما بعد ورد اليوم» wording instead of «أتممت وردك اليومي»; the two
+   actions are unchanged. The old jump toast was removed (2026-12-19) because it
+   replaced this card and also fired on the first normal page turn. It
    carries the owner's exact words, the pages done, and exactly two actions:
    - **«إنهاء الورد»** — the wird is finished through the ancient flow
      (`onFinishWird`), and the reader closes;

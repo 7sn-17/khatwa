@@ -253,6 +253,13 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
       wirdStart: widget.wirdStart ?? _wirdFirstPage,
       resumeHint: _runHint,
     );
+    // The first page is where the member starts reading: count it so the run
+    // can advance page by page instead of treating the very first turn as a
+    // jump. A page inside the portion that is not the first is left to the
+    // resume hint; opening outside it already moved _page to the first page.
+    if (widget.wirdPages.isNotEmpty && _page == _wirdFirstPage) {
+      _wirdReading.saw(_page);
+    }
     _pages = PageController(initialPage: _page - 1);
     if (widget.resumeFromSaved && saved == null) {
       // Nothing on this device (a fresh install, cleared data): the account
@@ -849,14 +856,6 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
           );
         }
       }
-      // A jump is not reading: say so once, gently, and never block the page.
-      if (_wirdReading.takeJumpNotice()) {
-        KhatwaToast.show(
-          context,
-          title: AppLocalizations.of(context).mushafJumpNotReading,
-          icon: LucideIcons.info,
-        );
-      }
       _maybePromptCompletion();
     }
     final assignmentId = widget.assignmentId;
@@ -876,7 +875,9 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
   /// page, and the card over it would rush them. So the gate is
   /// `WirdReading.completionDue` — `saw(lastPage + 1)` — and sitting on the
   /// last page leaves the ordinary «أنهيت وردي» button as the way to finish.
-  /// Nothing is claimed by a jump: a jump to page 600 is not reading a wird.
+  /// Reaching a page beyond the portion raises this card even when the run was
+  /// not read in full; the card's copy says which case it is, and skipped pages
+  /// are still never counted as read.
   void _maybePromptCompletion() {
     if (_wirdPrompted) return;
     final assignmentId = widget.assignmentId;
@@ -889,15 +890,17 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
     _wirdPrompted = true;
     // Raised after the frame it was decided in — never from inside a scroll
     // callback's own frame.
+    final completed = _wirdReading.isComplete;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(_celebrateCompletion());
+      if (mounted) unawaited(_celebrateCompletion(completed: completed));
     });
   }
 
-  Future<void> _celebrateCompletion() async {
+  Future<void> _celebrateCompletion({required bool completed}) async {
     final choice = await showMushafWirdDoneDialog(
       context,
       pages: widget.wirdPages.length,
+      completed: completed,
     );
     if (!mounted || choice == null) return;
     switch (choice) {

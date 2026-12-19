@@ -596,16 +596,20 @@ Strict downward dependency: **ui → logic → data**. Do not skip layers.
   leaves what landed. A page the reader is looking at is fetched by `fetchNow`,
   outside the sweep, so holding or cancelling never leaves a member on a page
   that will not load.
-- **Reading is sequential, and a jump is not reading.** A page counts only when
-  it is the one after the page already read; the wird is complete when that run
-  covers every page, and the card is due only when the member then turns past
-  the end (`WirdReading`). A jump to page 200 can neither complete a 16–20 wird
-  nor raise the card, and the reader says so gently
-  (`mushafJumpNotReading`) instead of congratulating. A wird session opens at the
-  wird's own first page whenever the saved position is outside it, because the
-  saved position is account-wide and freely movable — it can neither seed nor
-  skip today's wird. A mazayada counts the next page only, for the same reason
-  (owner's report, 2026-12-15).
+- **Reading is sequential, and reaching past the portion asks the question.** A
+  page inside the wird counts only when it is the one after the page already
+  read; skipped pages are never credited and cannot make `isComplete` true
+  (`WirdReading`). The reader counts its opening first page so the first turn
+  advances the run. **Reaching any page beyond the wird's last page raises the
+  two-action completion card** — «إنهاء الورد» or «مزايدة» — once per opening,
+  even if the run was not read in full; the card says «أتممت وردك اليومي» when
+  `isComplete` and «وصلت إلى ما بعد ورد اليوم» otherwise. The old
+  `mushafJumpNotReading` toast is gone (it had replaced the card and fired on
+  the first normal page turn because the opening page was not counted). A wird
+  session opens at the wird's own first page whenever the saved position is
+  outside it, because the saved position is account-wide and freely movable — it
+  can neither seed nor skip today's wird. A mazayada counts the next page only,
+  for the same reason (owner's report, 2026-12-15; card restored 2026-12-19).
 - Strings live in `lib/l10n/*.arb` (Arabic-first). **A time the member reads is
   a twelve-hour clock** (`clockLabel`, `lib/core/time/clock_label.dart`): `1:05
   مساءً`, never `13:05`, with the ARB's own «صباحًا»/«مساءً» words. Only the
