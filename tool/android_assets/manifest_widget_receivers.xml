@@ -1,0 +1,165 @@
+    <receiver
+        android:name=".KhatwaWidgetCircularSmall"
+        android:exported="true">
+        <intent-filter>
+            <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+        </intent-filter>
+        <meta-data
+            android:name="android.appwidget.provider"
+            android:resource="@xml/widget_info_circular_small" />
+    </receiver>
+    <receiver
+        android:name=".KhatwaWidgetCircularMedium"
+        android:exported="true">
+        <intent-filter>
+            <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+        </intent-filter>
+        <meta-data
+            android:name="android.appwidget.provider"
+            android:resource="@xml/widget_info_circular_medium" />
+    </receiver>
+    <receiver
+        android:name=".KhatwaWidgetCircularLarge"
+        android:exported="true">
+        <intent-filter>
+            <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+        </intent-filter>
+        <meta-data
+            android:name="android.appwidget.provider"
+            android:resource="@xml/widget_info_circular_large" />
+    </receiver>
+    <receiver
+        android:name=".KhatwaWidgetMinimalSmall"
+        android:exported="true">
+        <intent-filter>
+            <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+        </intent-filter>
+        <meta-data
+            android:name="android.appwidget.provider"
+            android:resource="@xml/widget_info_minimal_small" />
+    </receiver>
+    <receiver
+        android:name=".KhatwaWidgetMinimalMedium"
+        android:exported="true">
+        <intent-filter>
+            <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+        </intent-filter>
+        <meta-data
+            android:name="android.appwidget.provider"
+            android:resource="@xml/widget_info_minimal_medium" />
+    </receiver>
+    <receiver
+        android:name=".KhatwaWidgetMinimalLarge"
+        android:exported="true">
+        <intent-filter>
+            <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+        </intent-filter>
+        <meta-data
+            android:name="android.appwidget.provider"
+            android:resource="@xml/widget_info_minimal_large" />
+    </receiver>
+    <receiver
+        android:name=".KhatwaWidgetGridImageSmall"
+        android:exported="true">
+        <intent-filter>
+            <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+        </intent-filter>
+        <meta-data
+            android:name="android.appwidget.provider"
+            android:resource="@xml/widget_info_grid_image_small" />
+    </receiver>
+    <receiver
+        android:name=".KhatwaWidgetGridImageMedium"
+        android:exported="true">
+        <intent-filter>
+            <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+        </intent-filter>
+        <meta-data
+            android:name="android.appwidget.provider"
+            android:resource="@xml/widget_info_grid_image_medium" />
+    </receiver>
+    <receiver
+        android:name=".KhatwaWidgetGridImageLarge"
+        android:exported="true">
+        <intent-filter>
+            <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+        </intent-filter>
+        <meta-data
+            android:name="android.appwidget.provider"
+            android:resource="@xml/widget_info_grid_image_large" />
+    </receiver>
+    <receiver
+        android:name=".KhatwaWidgetGridSmall"
+        android:exported="true">
+        <intent-filter>
+            <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+        </intent-filter>
+        <meta-data
+            android:name="android.appwidget.provider"
+            android:resource="@xml/widget_info_grid_small" />
+    </receiver>
+    <receiver
+        android:name=".KhatwaWidgetGridMedium"
+        android:exported="true">
+        <intent-filter>
+            <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+        </intent-filter>
+        <meta-data
+            android:name="android.appwidget.provider"
+            android:resource="@xml/widget_info_grid_medium" />
+    </receiver>
+    <receiver
+        android:name=".KhatwaWidgetGridLarge"
+        android:exported="true">
+        <intent-filter>
+            <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+        </intent-filter>
+        <meta-data
+            android:name="android.appwidget.provider"
+            android:resource="@xml/widget_info_grid_large" />
+    </receiver>
+    <receiver
+        android:name=".KhatwaWidgetListSmall"
+        android:exported="true">
+        <intent-filter>
+            <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+        </intent-filter>
+        <meta-data
+            android:name="android.appwidget.provider"
+            android:resource="@xml/widget_info_list_small" />
+    </receiver>
+    <receiver
+        android:name=".KhatwaWidgetListMedium"
+        android:exported="true">
+        <intent-filter>
+            <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+        </intent-filter>
+        <meta-data
+            android:name="android.appwidget.provider"
+            android:resource="@xml/widget_info_list_medium" />
+    </receiver>
+    <receiver
+        android:name=".KhatwaWidgetListLarge"
+        android:exported="true">
+        <intent-filter>
+            <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+        </intent-filter>
+        <meta-data
+            android:name="android.appwidget.provider"
+            android:resource="@xml/widget_info_list_large" />
+    </receiver>
+    <receiver
+        android:name=".KhatwaWidgetTickReceiver"
+        android:exported="false" />
+    <receiver
+        android:name=".KhatwaWidgetBootReceiver"
+        android:exported="false">
+        <intent-filter>
+            <action android:name="android.intent.action.BOOT_COMPLETED" />
+            <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            <action android:name="android.intent.action.TIME_SET" />
+            <action android:name="android.intent.action.DATE_CHANGED" />
+            <action android:name="android.intent.action.LOCALE_CHANGED" />
+        </intent-filter>
+    </receiver>

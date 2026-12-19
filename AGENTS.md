@@ -549,13 +549,18 @@ Strict downward dependency: **ui → logic → data**. Do not skip layers.
   `RecitationController.cursor` **alone** (a `ValueNotifier`, five word changes a
   second) while the reader watches only the *ayah*, so a moving highlight never
   rebuilds a page. An ayah split across two printed pages counts from the
-  **ayah's** first word, not the page's. Background playback is `just_audio` +
-  `just_audio_background` — the generated manifest carries the media service, the
-  media-button receiver and `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `MainActivity`
-  extends `AudioServiceActivity`, and `main.dart` arms it **best-effort** so a
-  device where the service cannot start still plays. Never add a second player,
-  never fetch the audio through our server, and never cache the audio itself
-  except through the member's own download.
+  **ayah's** first word, not the page's. Background playback is a **native Media3 MediaSessionService + ExoPlayer**
+  (`tool/android_assets/kotlin/KhatwaPlayback.kt`), started from Dart through
+  `lib/core/media/audio_playback.dart`. It owns the only player and the
+  foreground media notification; `just_audio`/`audio_service` are removed.
+  `KhatwaNotificationProvider` pre-creates `default_channel_id` at
+  IMPORTANCE_DEFAULT + VISIBILITY_PUBLIC (never LOW, which One UI hides), and
+  exposes play/pause + stop; `onTaskRemoved` stops and clears the card.
+  `MainActivity` is the standard `FlutterActivity`; the manifest declares
+  `KhatwaPlaybackService` with `foregroundServiceType="mediaPlayback"` and the
+  Media3 session intent filter. Never reintroduce a Dart `AudioPlayer` as a
+  second playback path, never fetch audio through our server, and never cache
+  the audio itself except through the member's own download.
 - **The tab's one search field answers several kinds of question.**
   `parseMushafQuery` (a pure function in `data/mushaf_metadata.dart`) reads the
   field: words → the āyah text search; «البقرة» or «36» → the surah (the list
@@ -707,7 +712,9 @@ design sign-off.
   from the same tokens, so light and dark can never drift apart. The flat
   semantic colours a screen needs by name (`KhatwaColors.heart`, `.gold`,
   `.freezeBlue`, …) live in `app_theme.dart` in light/dark pairs — add a pair
-  rather than writing a literal in a widget.
+  rather than writing a literal in a widget. `KhatwaColors.hero` is frozen:
+  the **native** launch ground is generated from it and
+  `test/brand_ground_test.dart` holds the two together.
 - **Fonts:** IBM Plex Sans Arabic (400/500/600/700) is **bundled** in
   `assets/fonts/ibm_plex_sans_arabic/` — never fetched at runtime (the app is
   offline-first). **Amiri** (400/700, OFL, `assets/fonts/amiri/`) is the Quranic
@@ -720,9 +727,70 @@ design sign-off.
   same thing. The tab now takes `l10n.groupsTitle` and the section keeps
   `l10n.myGroups` — a label is not a heading (owner, 2026-12-12). The tab's own
   screen still titles itself «المجموعات».
+- **The prayer section is real, local, and opens from «عُدّة».**
+  `lib/features/prayer/` holds the approved UI + pure-Dart engine (from the
+  `khatwa-prayer-flutter` package) and every native service: GPS (`geolocator`),
+  exact alarms through
+  `flutter_local_notifications` (one shared response bus with the wird
+  reminders — never re-initialise the plugin elsewhere), ordinary prayer
+  notifications with the regular system notification tone, SharedPreferences
+  persistence, IANA/DST resolution, WorkManager travel refresh, and a native
+  timezone/clock receiver (immediate reschedule, background WorkManager
+  one-off). **There is no call-to-prayer (adhan) audio, full-screen adhan
+  screen, voice download, custom MP3/recording or adhan mode** (removed in
+  1.3.3). The location
+  permission is asked only when the section opens, with an Arabic rationale; a
+  refusal opens the city picker, never silently wrong times. No Supabase table
+  or query. The four hero images are licence-clear Pexels photos bundled in
+  the APK (source/licence in `docs/prayer-screen.md` and About → «المصادر
+  والتراخيص»). **Every surface uses the production `KhatwaTokens`** — the
+  feature has no cream/paper palette and no hard-coded surface hex — so prayer,
+  adhkar, «عُدّة» and the Mushaf read as one app in light and dark; only type
+  over a photo may sit on a `KhatwaTokens.dark` scrim.
+  The shell has **two tabs only**, المواقيت and صلاتي; the retired تدبّر tab and
+  its copy are gone. صلاتي animates a completed prayer (pop + ring + a moving
+  progress ring), never a static check. There is **no qibla/compass feature**: it
+  was removed completely (screen, settings row, strings, route, compass channel
+  and tests). Prayer notification settings expand «الأذونات» inline (no second
+  route), and the city list shows all bundled cities, grouped and scrollable.
+  **No adhan audio or voices:** prayer notifications are ordinary local
+  notifications with the regular system notification tone. **Prayer widgets:** 15
+  native AppWidgetProviders (circular / minimal / gridImage / grid / list ×
+  small/medium/large) in `tool/android_assets/`, driven by Dart's 32-day
+  snapshot (`PrayerWidgetService`), with live Chronometer countdown, iqama,
+  boundary AlarmManager ticks, boot/package/timezone refresh, per-widget-id
+  colours/opacity (circular is transparent with the ring only and all text
+  inside), and a gallery (`widgets_gallery.dart`) that pins via
+  requestPinAppWidget. The top-bar button is the widgets button. On the **first prayer entry** the combined
+  permissions card asks notifications, exact alarms and location; there is no
+  full-screen permission row any more. Native extras are copied by
+  `tool/patch_android_release.py` (never hand-edit generated android/).
+- **The bottom bar's second destination is «عُدّة», a gateway — not the mushaf
+  itself.** `lib/features/udda/presentation/udda_screen.dart` shows the approved
+  arches design (`docs/udda-gateway.md`): title «عُدّة», a Hijri pill, and
+  **three cards only** — المصحف wide on top, مواقيت الصلاة والأذكار side by side —
+  each a 3D icon in a mihrab-arch panel with the section name below; **no
+  subtitles, no counters, no progress, no times and no hadith card anywhere**
+  (hadith is an unplanned future idea). The three PNGs in `assets/images/udda/`
+  are used **verbatim** — never redrawn, recoloured, cropped or swapped — and
+  their Vecteezy licence record (and the release stop-gate) is in
+  `docs/udda-gateway.md`. Tapping المصحف pushes the **existing `MushafScreen`
+  completely unchanged** on `KhatwaSubRoute` with its own scroll controller, so
+  back returns to «عُدّة» as it was left; the prayer card opens the real prayer
+  section (`PrayerEntryScreen`, `lib/features/prayer/`), and the adhkar card
+  opens the real landing (`AdhkarLandingScreen`) with all six categories wired
+  to the reading screen.
+  Every other path that opens the mushaf (the wird and group `openMushafReader` calls, the pushed
+  tab screen's own entries, notifications) still opens it directly and never
+  lands on the gateway; there is no `_onTap(1)`. The tab icon is the one
+  constant `kUddaTabIcon` (backpack by default) in
+  `navigation_and_feedback.dart`. New bundled assets ⇒ a full APK release, never
+  an OTA patch.
 - **Icons:** Lucide everywhere except the **bottom bar**, which draws Hugeicons
-  stroke-rounded glyphs (`HugeIcons.strokeRoundedHome01/Quran01/UserGroup/
-  Trophy` in `navigation_and_feedback.dart`). The single Lucide font is
+  stroke-rounded glyphs (`HugeIcons.strokeRoundedHome01`, `kUddaTabIcon`
+  (backpack), `HugeIcons.strokeRoundedUserGroup` and
+  `HugeIcons.strokeRoundedTrophy` in `navigation_and_feedback.dart`). The
+  single Lucide font is
   vendored at `assets/fonts/lucide/lucide.ttf` and mapped by codepoint in
   `lib/ui/widgets/design/lu_icons.dart`; extend it with
   `node tool/generate_lucide_icons.mjs <extracted lucide_icons_flutter dir>`.
@@ -737,6 +805,16 @@ design sign-off.
   > `Icons.favorite_border`) because that design asks for an outline heart that
   > fills, and every icon family the app ships is stroke-only (2026-12-12). Do
   > not "correct" either to Lucide — and do not extend the exception further.
+- **The Adhkar screen is the one second icon family, and it hides behind one
+  file.** `icon_monks` 0.4.3 is used **only** by
+  `lib/ui/widgets/design/adhkar_icons.dart` — the sole importer, and a guard
+  test fails the build if another appears. Screens ask for `AdhkarIcons.morning`,
+  never for `IconMonks.sunHorizon`, the same way they ask `Lu` for Lucide. Only
+  the **regular** weight, through the const shorthand: `IconMonks.fill.*` /
+  `.bold.*` resolves against another font family and bundles a second ~1 MB font.
+  Its dua glyph is `IconMonks.hands` (two open raised palms, the closest thing to
+  🤲 the package has — no exact cupped-hands glyph exists), because the design
+  forbids a pointing finger. See `docs/adhkar-screen.md`.
 - **The router decides every entry, in one place.** `appRouter` is a
   `@Riverpod(keepAlive: true)` provider whose `redirect` runs **before any route
   is built**, so no wrong screen can ever flash: signed in → `/` (the first-run
@@ -910,6 +988,30 @@ design sign-off.
   never from a decorative bool. The group's "start page" stepper and its
   "join by code" switch were exactly this bug: one wrote nothing anywhere and
   the other only moved a local flag.
+- **The Adhkar section is real, offline, and opens from «عُدّة».**
+  `lib/ui/screens/adhkar/adhkar_landing_screen.dart` loads the bundled content
+  (`lib/features/adhkar/data/adhkar_content.dart`, from
+  `assets/adhkar_content/`) and shows the six categories with their real item
+  counts; each opens `AdhkarReadingScreen`
+  (`lib/features/azkar_lab/reading/`) with that category's real items, header
+  image, repetition counter, progress and font-size control. Back from a
+  category returns to the landing; back from the landing returns to «عُدّة».
+  The reading screen's footer is a **floating** bar (margins, rounded, app
+  surface), the font starts at the smallest step, and every counter starts at
+  **0**: a tap increments, the required count completes, one more tap resets to
+  0, and overall progress follows the real completed count. Share renders the
+  dhikr card as a high-resolution PNG (same design, app icon + «خطوة» in the
+  bottom-right; text is only the caption). The landing's reminder sits at the
+  bottom of the viewport — no 122px dead strip after the grid.
+  Nothing says adhkar is «قريباً». The eight owner-created images in
+  `assets/adhkar/` are addressed only through `kAdhkarImageAssets` and the
+  reading-card artwork lives in `assets/adhkar_lab/cards/` (owner-supplied,
+  recorded in `docs/adhkar-screen.md`). **One theme only:** every colour comes
+  from the production `KhatwaTokens` (light/dark) via
+  `AdhkarPalette.fromTokens`; text over the photos may use a `KhatwaTokens.dark`
+  scrim for legibility, never a second palette. No diamond/square/line
+  decorative motifs. See `docs/adhkar-screen.md` and
+  `docs/azkar-reading-screen.md`.
 - **Caching is hybrid, and the split is a rule.** Dynamic reads — today's wird
   and the group day view, the leaderboards, the member's groups — are
   **network-first and are never painted stale**; Realtime and `KhatwaInvalidation`
@@ -1165,8 +1267,12 @@ ship, and CI is expected to refuse it.
   `flutter_local_notifications` + `timezone`); the server sends **no** afternoon or
   evening reminder, and `groups.remind_afternoon` / `remind_evening` are gone. The
   06:00 wird assignment stays, because it is the day being handed out, not a
-  reminder. Reminder text sits off the l10n pipeline on purpose — a notification
-  fires with no `BuildContext` — like `AppConstants.shareTextAr`.
+  reminder. **The 22:00 day-end warning is one notification per device, never
+  one per group** (`kDeviceEveningKey` + `planDeviceEvening`): a member in two
+  unfinished groups must not get two alerts for the same thing. Morning and
+  afternoon remain per group. Reminder text sits off the l10n pipeline on
+  purpose — a notification fires with no `BuildContext` — like
+  `AppConstants.shareTextAr`.
 - **A big group's news is delivered, not shouted.** `friend_finished` is queued
   once per other member, so only the day's **first three finishers** in a group are
   pushed; the rest are written with `push_enabled = false` and

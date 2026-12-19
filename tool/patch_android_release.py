@@ -41,6 +41,7 @@ import base64
 import os
 import pathlib
 import re
+import shutil
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -122,6 +123,8 @@ def patch_gradle() -> None:
         text = text[:insert_at] + lint + text[insert_at:]
 
     text = patch_desugaring(gradle, text)
+    text = patch_workmanager_dependency(gradle, text)
+    text = patch_media3_dependencies(gradle, text)
 
     gradle.write_text(text, encoding="utf-8")
     print(
@@ -135,6 +138,70 @@ def patch_gradle() -> None:
 # Gradle changes a hard requirement, so a release without them builds but its
 # scheduled reminders fail at runtime.
 DESUGAR_JDK_LIBS_VERSION = "2.1.5"
+
+# The timezone receiver talks to WorkManager directly from Kotlin; the plugin
+# pulls this same version in as an implementation dependency, which is not on
+# the app module's compile classpath by itself. Pinned to workmanager_android
+# 0.10.9's version (pubspec.lock).
+WORKMANAGER_WORK_VERSION = "2.11.2"
+
+# Media3 is the current Android media-session/playback standard. The native
+# KhatwaPlaybackService is a MediaSessionService backed by ExoPlayer.
+MEDIA3_VERSION = "1.5.1"
+
+
+def patch_workmanager_dependency(gradle: pathlib.Path, text: str) -> str:
+    """Expose androidx.work to the app module for PrayerTimezoneReceiver."""
+    if "androidx.work:work-runtime" in text:
+        return text
+    if gradle.suffix == ".kts":
+        line = (
+            'implementation("androidx.work:work-runtime:'
+            + WORKMANAGER_WORK_VERSION
+            + '")'
+        )
+    else:
+        line = (
+            "implementation 'androidx.work:work-runtime:"
+            + WORKMANAGER_WORK_VERSION
+            + "'"
+        )
+    if re.search(r"(?m)^dependencies\s*\{", text):
+        return _insert_before_block_close(
+            text, r"(?m)^dependencies\s*\{", f"    {line}\n"
+        )
+    return (
+        text.rstrip("\n")
+        + "\n\ndependencies {\n"
+        + f"    {line}\n"
+        + "}\n"
+    )
+
+
+def patch_media3_dependencies(gradle: pathlib.Path, text: str) -> str:
+    """Expose Media3 ExoPlayer + Session to the native playback service."""
+    if "androidx.media3:media3-exoplayer" in text:
+        return text
+    kts = gradle.suffix == ".kts"
+    if kts:
+        lines = (
+            f'    implementation("androidx.media3:media3-exoplayer:{MEDIA3_VERSION}")\n'
+            f'    implementation("androidx.media3:media3-session:{MEDIA3_VERSION}")\n'
+        )
+    else:
+        lines = (
+            "    implementation 'androidx.media3:media3-exoplayer:"
+            + MEDIA3_VERSION
+            + "'\n"
+            "    implementation 'androidx.media3:media3-session:"
+            + MEDIA3_VERSION
+            + "'\n"
+        )
+    if re.search(r"(?m)^dependencies\s*\{", text):
+        return _insert_before_block_close(
+            text, r"(?m)^dependencies\s*\{", lines
+        )
+    return text.rstrip("\n") + "\n\ndependencies {\n" + lines + "}\n"
 
 
 def patch_desugaring(gradle: pathlib.Path, text: str) -> str:
@@ -223,10 +290,20 @@ MANIFEST_PERMISSIONS = (
     "android.permission.FOREGROUND_SERVICE",
     "android.permission.FOREGROUND_SERVICE_DATA_SYNC",
     # The recitation player is a foreground service too, of the media type:
-    # `just_audio_background` keeps the voice alive with the screen off and puts
+    # The native Media3 media service keeps the voice alive with the screen off and puts
     # a media notification in the shade. Same rule — the typed grant is required
     # by Android 14+ beside the base one.
     "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+    # Prayer feature: exact coordinates for the calculation, permission asked
+    # only when opening the prayer section (a refusal goes to the city picker).
+    # Background location is requested ONLY when the member turns on the
+    # explicit travel opt-in. MODIFY_AUDIO_SETTINGS lets the
+    # silent-during-prayer mode switch the ringer (with the previous mode saved
+    # and restored).
+    "android.permission.ACCESS_FINE_LOCATION",
+    "android.permission.ACCESS_COARSE_LOCATION",
+    "android.permission.ACCESS_BACKGROUND_LOCATION",
+    "android.permission.MODIFY_AUDIO_SETTINGS",
 )
 
 # <meta-data> entries merged into the release <application>. Each tuple is
@@ -264,20 +341,29 @@ NOTIFICATIONS_RECEIVER_PACKAGE = "com.dexterous.flutterlocalnotifications"
 
 MANIFEST_RECEIVERS = (
     (
-        "MediaButtonReceiver",
-        '    <receiver\n'
-        '        android:name="com.ryanheise.audioservice.MediaButtonReceiver"\n'
-        '        android:exported="true">\n'
-        "        <intent-filter>\n"
-        '            <action android:name="android.intent.action.MEDIA_BUTTON" />\n'
-        "        </intent-filter>\n"
-        "    </receiver>\n",
-    ),
-    (
         "ScheduledNotificationReceiver",
         '    <receiver android:exported="false" '
         f'android:name="{NOTIFICATIONS_RECEIVER_PACKAGE}'
         '.ScheduledNotificationReceiver" />\n',
+    ),
+    (
+        "PrayerRingerRestoreReceiver",
+        '    <receiver android:exported="false" '
+        'android:name=".PrayerRingerRestoreReceiver" />\n',
+    ),
+    (
+        "PrayerTimezoneReceiver",
+        '    <receiver android:exported="false" '
+        'android:name=".PrayerTimezoneReceiver">\n'
+        "        <intent-filter>\n"
+        '            <action android:name='
+        '"android.intent.action.TIMEZONE_CHANGED" />\n'
+        '            <action android:name='
+        '"android.intent.action.TIME_CHANGED" />\n'
+        '            <action android:name='
+        '"android.intent.action.DATE_CHANGED" />\n'
+        "        </intent-filter>\n"
+        "    </receiver>\n",
     ),
     (
         "ScheduledNotificationBootReceiver",
@@ -309,23 +395,21 @@ MANIFEST_SERVICES = (
         '        android:exported="false"\n'
         '        android:foregroundServiceType="dataSync" />\n',
     ),
-    # The recitation player's background service, copied from
-    # just_audio_background's README: media playback type, exported (the system
-    # media browser binds to it), and the media-browser intent filter. The
-    # marker is the filter's action, which nothing else in the manifest carries
-    # — the activity's own name (`…AudioServiceActivity`) is a different string.
+    # The app's media session and playback: Media3 MediaSessionService with
+    # ExoPlayer. Media playback type, exported so system media controls and
+    # Samsung's media panel can bind to it.
     (
-        "android.media.browse.MediaBrowserService",
-        '    <service\n'
-        '        android:name="com.ryanheise.audioservice.AudioService"\n'
-        '        android:foregroundServiceType="mediaPlayback"\n'
-        '        android:exported="true">\n'
-        "        <intent-filter>\n"
-        '            <action android:name='
-        '"android.media.browse.MediaBrowserService" />\n'
+        "KhatwaPlaybackService",
+        '    <service android:name=".KhatwaPlaybackService"\n'
+        '        android:exported="true"\n'
+        '        android:foregroundServiceType="mediaPlayback">\n'
+        '        <intent-filter>\n'
+        '            <action android:name="androidx.media3.session.MediaSessionService" />\n'
+        '            <action android:name="android.media.browse.MediaBrowserService" />\n'
         "        </intent-filter>\n"
         "    </service>\n",
     ),
+
 )
 
 
@@ -418,6 +502,29 @@ def patch_manifest() -> None:
         )
         added_services.append(marker)
 
+    # Home-screen widgets: 15 providers (5 families x 3 sizes), the tick
+    # receiver and the boot/package/timezone refresh receiver.
+    if "KhatwaWidgetCircularSmall" not in text:
+        snippet = (ROOT / "tool" / "android_assets" / "manifest_widget_receivers.xml").read_text(
+            encoding="utf-8"
+        )
+        text = re.sub(r"(</application>)", lambda m: snippet + m.group(1), text, count=1)
+        print("patched AndroidManifest.xml (home-screen widgets)")
+
+    # singleTop keeps a notification tap on the existing activity/task.
+    def add_activity_attr(match: re.Match) -> str:
+        tag = match.group(0)
+        if "android:launchMode" in tag:
+            return tag
+        return tag[:-1] + '\n        android:launchMode="singleTop"' + ">"
+
+    text = re.sub(
+        r'<activity[^>]*android:name="\.MainActivity"[^>]*>',
+        add_activity_attr,
+        text,
+        count=1,
+    )
+
     manifest.write_text(text, encoding="utf-8")
     if added_permissions:
         print(f"added permissions: {', '.join(added_permissions)}")
@@ -455,11 +562,10 @@ def patch_manifest() -> None:
 
 DISPLAY_FIX_MARKER = "display_fix.marker"
 
-# MainActivity extends audio_service's activity so the recitation player's
-# background service can bind to it (just_audio_background's documented setup;
-# it is a FlutterActivity subclass, so the engine hooks below are unchanged).
-# Also the marker that says a MainActivity carries the recitation wiring.
-AUDIO_ACTIVITY_BASE = "AudioServiceActivity"
+# MainActivity is the standard FlutterActivity; the native Media3
+# MediaSessionService is the foreground media component and needs no special
+# activity/base class. The marker identifies a MainActivity this script wrote.
+AUDIO_ACTIVITY_BASE = "FlutterActivity"
 
 # The channel between Dart and the sweep's foreground service. It is also how
 # this script recognises the generation of MainActivity it writes, so adding it
@@ -468,12 +574,23 @@ DOWNLOAD_CHANNEL = "khatwa/download_service"
 
 MAIN_ACTIVITY_TEMPLATE = '''%PACKAGE%
 
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.media.AudioManager
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
-import com.ryanheise.audioservice.AudioServiceActivity
+import android.os.PowerManager
+import android.provider.Settings
+import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 
-class MainActivity : AudioServiceActivity() {
+class MainActivity : FlutterActivity() {
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // «إصلاح التشوهات البصرية»: when the member turned the fix on, the
         // marker exists and the engine must start without Impeller. This runs
@@ -486,10 +603,13 @@ class MainActivity : AudioServiceActivity() {
             // stop the app from opening.
         }
         super.onCreate(savedInstanceState)
+        try { PrayerNativeExtras.onCreate(this, intent) } catch (_: Exception) {}
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        PrayerNativeExtras.attach(this, flutterEngine)
+        KhatwaPlaybackBridge.attach(this, flutterEngine)
         // The mushaf sweep is Dart's; this channel only starts, updates and
         // stops the foreground service that keeps the process alive and puts
         // the 604 page fonts in the shade. It is deliberately fail-soft.
@@ -497,8 +617,6 @@ class MainActivity : AudioServiceActivity() {
             flutterEngine.dartExecutor.binaryMessenger,
             "%CHANNEL%",
         )
-        // The service answers the member's own taps in the shade (pause,
-        // resume, cancel) through this same channel, so give it one.
         QcfDownloadService.channel = channel
         channel.setMethodCallHandler { call, result ->
             when (call.method) {
@@ -528,7 +646,153 @@ class MainActivity : AudioServiceActivity() {
                 else -> result.notImplemented()
             }
         }
+
+        // Prayer feature: battery exemption, wake lock, vibration and ringer
+        // silence/restore. All fail-soft.
+        val prayerChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "khatwa/prayer_device",
+        )
+        prayerChannel.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "isIgnoringBatteryOptimizations" -> {
+                    try {
+                        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+                        result.success(pm.isIgnoringBatteryOptimizations(packageName))
+                    } catch (_: Exception) {
+                        result.success(false)
+                    }
+                }
+                "requestIgnoreBatteryOptimizations" -> {
+                    try {
+                        val intent = Intent(
+                            Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                            Uri.parse("package:$packageName"),
+                        )
+                        startActivity(intent)
+                        result.success(true)
+                    } catch (_: Exception) {
+                        try {
+                            startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                        } catch (_: Exception) {}
+                        result.success(false)
+                    }
+                }
+                "silenceFor" -> {
+                    try {
+                        val minutes = call.argument<Int>("minutes") ?: 30
+                        val vibrate = call.argument<Boolean>("vibrate") ?: false
+                        val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                        val prefs = getSharedPreferences("khatwa_prayer_device", Context.MODE_PRIVATE)
+                        if (!prefs.contains("saved_ringer")) {
+                            prefs.edit().putInt("saved_ringer", am.ringerMode).apply()
+                        }
+                        val target = if (vibrate) {
+                            AudioManager.RINGER_MODE_VIBRATE
+                        } else {
+                            AudioManager.RINGER_MODE_SILENT
+                        }
+                        try {
+                            am.ringerMode = target
+                            prefs.edit().putInt("set_ringer", target).apply()
+                        } catch (_: Exception) {
+                            prefs.edit().remove("saved_ringer").remove("set_ringer").apply()
+                        }
+                        val restore = Intent(this, PrayerRingerRestoreReceiver::class.java)
+                        val pending = PendingIntent.getBroadcast(
+                            this,
+                            4201,
+                            restore,
+                            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                        )
+                        val alarms = getSystemService(Context.ALARM_SERVICE) as AlarmManager
+                        val at = System.currentTimeMillis() + minutes * 60_000L
+                        try {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && alarms.canScheduleExactAlarms()) {
+                                alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
+                            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                                alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
+                            } else {
+                                alarms.setExact(AlarmManager.RTC_WAKEUP, at, pending)
+                            }
+                        } catch (_: Exception) {
+                            alarms.set(AlarmManager.RTC_WAKEUP, at, pending)
+                        }
+                        result.success(true)
+                    } catch (_: Exception) {
+                        result.success(false)
+                    }
+                }
+                "restoreRinger" -> {
+                    restoreRingerNow()
+                    result.success(true)
+                }
+                else -> if (!PrayerNativeExtras.handlePrayerDevice(this, call, result)) {
+                    result.notImplemented()
+                }
+            }
+        }
+
+        // Timezone/clock changes: the receiver also enqueues the background
+        // refresh; this stream is the immediate path while the app is alive.
+        val timezoneChannel = EventChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "khatwa/prayer_timezone",
+        )
+        timezoneChannel.setStreamHandler(object : EventChannel.StreamHandler {
+            override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+                PrayerTimezoneBridge.sink = events
+            }
+
+            override fun onCancel(arguments: Any?) {
+                if (PrayerTimezoneBridge.sink != null) PrayerTimezoneBridge.sink = null
+            }
+        })
     }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        try { PrayerNativeExtras.onNewIntent(this, intent) } catch (_: Exception) {}
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (PrayerNativeExtras.onActivityResult(this, requestCode, resultCode, data)) return
+        super.onActivityResult(requestCode, resultCode, data)
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        PrayerNativeExtras.onRequestPermissionsResult(this, requestCode, grantResults)
+    }
+
+    override fun onDestroy() {
+        try { PrayerNativeExtras.onDestroy(this) } catch (_: Exception) {}
+        super.onDestroy()
+    }
+
+    private fun restoreRingerNow() {
+        try {
+            val prefs = getSharedPreferences("khatwa_prayer_device", Context.MODE_PRIVATE)
+            if (!prefs.contains("saved_ringer")) return
+            val saved = prefs.getInt("saved_ringer", AudioManager.RINGER_MODE_NORMAL)
+            val set = prefs.getInt("set_ringer", -1)
+            val am = getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+            // Restore only if the ringer is still the mode we set: a change the
+            // member made during the period (an interruption) is never
+            // overwritten.
+            if (am != null && set != -1 && am.ringerMode == set) {
+                am.ringerMode = saved
+            }
+            prefs.edit().remove("saved_ringer").remove("set_ringer").apply()
+        } catch (_: Exception) {}
+    }
+
+
 }
 '''
 
@@ -767,6 +1031,10 @@ def patch_main_activity() -> None:
         DISPLAY_FIX_MARKER in original
         and DOWNLOAD_CHANNEL in original
         and AUDIO_ACTIVITY_BASE in original
+        and "khatwa/prayer_device" in original
+        and "khatwa/prayer_timezone" in original
+        and "PrayerNativeExtras" in original
+        and "KhatwaPlaybackBridge" in original
     ):
         print("MainActivity already carries the display-fix flag")
         return
@@ -795,6 +1063,151 @@ def patch_download_service() -> None:
     )
     print("wrote QcfDownloadService.kt (foreground sweep service)")
 
+
+
+PRAYER_TIMEZONE_RECEIVER_TEMPLATE = '''%PACKAGE%
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import androidx.work.Data
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequest
+import androidx.work.WorkManager
+import dev.fluttercommunity.workmanager.BackgroundWorker
+import dev.fluttercommunity.workmanager.UNIQUE_NAME_KEY
+import io.flutter.plugin.common.EventChannel
+
+/// The immediate in-app signal from the timezone receiver to the running Dart
+/// engine; null when the app is not alive (the WorkManager task covers that).
+object PrayerTimezoneBridge {
+    @Volatile
+    var sink: EventChannel.EventSink? = null
+
+    fun publish() {
+        try {
+            sink?.success(true)
+        } catch (_: Exception) {}
+    }
+}
+
+/// Android tells us when the timezone or clock changes (manually, by travel,
+/// or at midnight). We notify the running app immediately and enqueue a
+/// one-off background task that recalculates the times and reschedules every
+/// alarm without waiting for the hourly travel worker or the next app open.
+class PrayerTimezoneReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent?) {
+        try {
+            PrayerTimezoneBridge.publish()
+            try {
+                KhatwaWidgetUpdater.updateAll(context)
+                KhatwaWidgetUpdater.scheduleNext(context)
+                KhatwaWidgetUpdater.scheduleSoon(context)
+            } catch (_: Exception) {}
+            val data = Data.Builder()
+                .putString(BackgroundWorker.DART_TASK_KEY, "khatwa.prayer.timezone")
+                .putString(UNIQUE_NAME_KEY, "khatwa-prayer-timezone")
+                .build()
+            val request = OneTimeWorkRequest.Builder(BackgroundWorker::class.java)
+                .setInputData(data)
+                .build()
+            WorkManager.getInstance(context).enqueueUniqueWork(
+                "khatwa-prayer-timezone",
+                ExistingWorkPolicy.REPLACE,
+                request,
+            )
+        } catch (_: Exception) {
+            // The next app open reschedules the alarms.
+        }
+    }
+}
+'''
+
+PRAYER_RINGER_RECEIVER_TEMPLATE = '''%PACKAGE%
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.media.AudioManager
+
+/// Restores the ringer mode saved by \'silenceFor\' after the silent window.
+/// Declared unexported beside MainActivity; written by patch_android_release.py.
+class PrayerRingerRestoreReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent?) {
+        try {
+            val prefs = context.getSharedPreferences("khatwa_prayer_device", Context.MODE_PRIVATE)
+            if (!prefs.contains("saved_ringer")) return
+            val saved = prefs.getInt("saved_ringer", AudioManager.RINGER_MODE_NORMAL)
+            val set = prefs.getInt("set_ringer", -1)
+            val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+            if (am != null && set != -1 && am.ringerMode == set) {
+                am.ringerMode = saved
+            }
+            prefs.edit().remove("saved_ringer").remove("set_ringer").apply()
+        } catch (_: Exception) {}
+    }
+}
+'''
+
+def patch_prayer_receiver() -> None:
+    """Write the ringer-restore and timezone-change receivers beside MainActivity."""
+    activity = _main_activity_file()
+    pkg = f"package {_app_package(activity)}"
+    target = activity.parent / "PrayerRingerRestoreReceiver.kt"
+    target.write_text(
+        PRAYER_RINGER_RECEIVER_TEMPLATE.replace("%PACKAGE%", pkg),
+        encoding="utf-8",
+    )
+    timezone = activity.parent / "PrayerTimezoneReceiver.kt"
+    timezone.write_text(
+        PRAYER_TIMEZONE_RECEIVER_TEMPLATE.replace("%PACKAGE%", pkg),
+        encoding="utf-8",
+    )
+    print(
+        "wrote PrayerRingerRestoreReceiver.kt and PrayerTimezoneReceiver.kt "
+        "(ringer restore + timezone refresh)"
+    )
+
+
+def patch_prayer_native_assets() -> None:
+    """Copy the extra Kotlin, widget layouts/providers, fonts and hero images."""
+    activity = _main_activity_file()
+    package = f"package {_app_package(activity)}"
+    assets = ROOT / "tool" / "android_assets"
+    for source in sorted((assets / "kotlin").glob("*.kt")):
+        target = activity.parent / source.name
+        target.write_text(
+            source.read_text(encoding="utf-8").replace("%PACKAGE%", package),
+            encoding="utf-8",
+        )
+    res = ANDROID / "app" / "src" / "main" / "res"
+    for area in ("xml", "layout", "drawable", "drawable-nodpi", "font"):
+        for source in sorted((assets / "res" / area).glob("*")):
+            if source.is_file():
+                target_dir = res / area
+                target_dir.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(source, target_dir / source.name)
+    # Bundled fonts for the widget's typography (copied from the app's own
+    # licence-clear assets; never a network font).
+    fonts = res / "font"
+    fonts.mkdir(parents=True, exist_ok=True)
+    font_map = {
+        "plex_regular.ttf": "assets/fonts/ibm_plex_sans_arabic/IBMPlexSansArabic-Regular.ttf",
+        "plex_bold.ttf": "assets/fonts/ibm_plex_sans_arabic/IBMPlexSansArabic-Bold.ttf",
+        "amiri_bold.ttf": "assets/fonts/amiri/Amiri-Bold.ttf",
+    }
+    for name, rel in font_map.items():
+        source = ROOT / rel
+        if source.exists():
+            shutil.copyfile(source, fonts / name)
+    # Time-of-day imagery behind the image grid widget.
+    nodpi = res / "drawable-nodpi"
+    nodpi.mkdir(parents=True, exist_ok=True)
+    for hero in ("dawn", "day", "sunset", "night"):
+        source = ROOT / "assets" / "prayer" / f"hero_{hero}.jpg"
+        if source.exists():
+            shutil.copyfile(source, nodpi / f"hero_{hero}.jpg")
+    print("wrote native prayer extras + 15 widget providers/layouts")
 
 
 def _insert_before_block_close(text: str, block: str, line: str) -> str:
@@ -973,6 +1386,8 @@ def main() -> None:
     patch_manifest()
     patch_main_activity()
     patch_download_service()
+    patch_prayer_receiver()
+    patch_prayer_native_assets()
     patch_google_services(require=not args.skip_keystore)
     print("android configuration ready")
 
