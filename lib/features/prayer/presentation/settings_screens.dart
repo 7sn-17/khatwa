@@ -756,7 +756,7 @@ class _PermissionsAccordionState extends State<_PermissionsAccordion>
                         _permRow(
                           context,
                           LucideIcons.maximize,
-                          'شاشة الأذان الكاملة',
+                          'تنبيهات الشاشة الكاملة',
                           sch.fullScreenIntentPermitted,
                           sch.requestFullScreenIntentPermission,
                         ),

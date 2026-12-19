@@ -1,8 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:audio_service/audio_service.dart' show MediaItem;
 import 'package:just_audio/just_audio.dart';
-import 'package:just_audio_background/just_audio_background.dart';
+import 'package:khatwa/core/media/audio_playback.dart';
 import 'package:khatwa/core/media/media_notification_permission.dart';
 import 'package:khatwa/features/mushaf/data/mushaf_metadata.dart';
 import 'package:khatwa/features/mushaf/data/recitation_audio_store.dart';
@@ -153,7 +154,10 @@ class RecitationState {
 /// controls come from `just_audio_background`; nothing here manages a service.
 @Riverpod(keepAlive: true)
 class RecitationController extends _$RecitationController {
-  late final AudioPlayer _player;
+  AudioPlayer? _fallbackPlayer;
+  AudioPlayer get _player =>
+      khatwaAudioHandler?.player ?? (_fallbackPlayer ??= AudioPlayer());
+  KhatwaAudioHandler? get _handler => khatwaAudioHandler;
   StreamSubscription<Duration>? _positions;
   StreamSubscription<ProcessingState>? _processing;
   StreamSubscription<PlayerState>? _playerState;
@@ -171,15 +175,18 @@ class RecitationController extends _$RecitationController {
 
   @override
   RecitationState build() {
-    _player = AudioPlayer();
-    _positions = _player.positionStream.listen(_onPosition);
-    _processing = _player.processingStateStream.listen(_onProcessing);
-    _playerState = _player.playerStateStream.listen(_onPlayerState);
+    final player = _player;
+    _positions = player.positionStream.listen(_onPosition);
+    _processing = player.processingStateStream.listen(_onProcessing);
+    _playerState = player.playerStateStream.listen(_onPlayerState);
     ref.onDispose(() {
       unawaited(_positions?.cancel());
       unawaited(_processing?.cancel());
       unawaited(_playerState?.cancel());
-      unawaited(_player.dispose());
+      unawaited(_fallbackPlayer?.dispose());
+      // The shared media player belongs to the handler for the process
+      // lifetime; only stop it when this feature still owns it.
+      if (_handler?.owner == 'recitation') unawaited(_handler?.clear());
       cursor.dispose();
     });
     return const RecitationState();
@@ -264,7 +271,12 @@ class RecitationController extends _$RecitationController {
     _timings = null;
     _loadedChapter = null;
     cursor.value = null;
-    await _player.stop();
+    final handler = _handler;
+    if (handler != null) {
+      if (handler.owner == 'recitation') await handler.clear();
+    } else {
+      await _player.stop();
+    }
     state = RecitationState(reciter: _reciter);
   }
 
@@ -288,28 +300,35 @@ class RecitationController extends _$RecitationController {
       final timings = await ref
           .read(recitationStoreProvider)
           .timings(reciter: _reciter.id, chapter: chapter);
-      if (_loadedChapter != chapter) {
+      final verse = timings.verse(location) ?? timings.verses.first;
+      final needsLoad = _loadedChapter != chapter;
+      if (needsLoad) {
         // A reciter the member downloaded plays from the phone, not from the
         // network: that is what makes a download worth its bytes.
         final stored = await ref
             .read(recitationAudioStoreProvider)
             .file(reciter: _reciter.id, chapter: chapter);
-        final tag = MediaItem(
-          id: '${_reciter.id}:$chapter',
-          title: _title(chapter),
-          artist: _reciter.label,
-          album: 'خطوة',
-        );
-        await _player.setAudioSource(
-          stored == null
-              ? AudioSource.uri(Uri.parse(timings.audioUrl), tag: tag)
-              : AudioSource.file(stored.path, tag: tag),
-        );
+        final source = stored == null
+            ? AudioSource.uri(Uri.parse(timings.audioUrl))
+            : AudioSource.file(stored.path);
+        final item = _mediaItem(chapter, verse.location);
+        final handler = _handler;
+        if (handler != null) {
+          await handler.load(
+            source,
+            item,
+            owner: 'recitation',
+            initialPosition: verse.start,
+          );
+        } else {
+          await _player.setAudioSource(source, initialPosition: verse.start);
+        }
         _loadedChapter = chapter;
+      } else {
+        await _player.seek(verse.start);
+        _handler?.updateMediaItem(_mediaItem(chapter, verse.location));
       }
       _timings = timings;
-      final verse = timings.verse(location) ?? timings.verses.first;
-      await _player.seek(verse.start);
       unawaited(_player.play());
       if (!ref.mounted) return;
       state = state.copyWith(
@@ -324,6 +343,11 @@ class RecitationController extends _$RecitationController {
     } on RecitationUnavailable {
       if (!ref.mounted) return;
       state = state.copyWith(status: RecitationStatus.failed);
+    } on Object {
+      // A media-service/load failure must say so cleanly instead of leaving
+      // the bar stuck on «جارٍ الفتح».
+      if (!ref.mounted) return;
+      state = state.copyWith(status: RecitationStatus.failed);
     }
   }
 
@@ -331,6 +355,7 @@ class RecitationController extends _$RecitationController {
     final timings = _timings;
     final current = state;
     if (timings == null) return;
+    if (_handler != null && _handler!.owner != 'recitation') return;
     if (current.status == RecitationStatus.idle ||
         current.status == RecitationStatus.preparing ||
         current.status == RecitationStatus.failed) {
@@ -341,6 +366,9 @@ class RecitationController extends _$RecitationController {
     final word = _reciter.wordTimings ? verse.wordAt(position) : null;
     final value = RecitationCursor(location: verse.location, word: word);
     if (cursor.value != value) cursor.value = value;
+    if (verse.location != current.location && current.chapter != null) {
+      _handler?.updateMediaItem(_mediaItem(current.chapter!, verse.location));
+    }
     state = current.copyWith(
       position: position,
       // The ayah only changes once every few seconds; the reader watches that
@@ -356,6 +384,7 @@ class RecitationController extends _$RecitationController {
   }
 
   void _onPlayerState(PlayerState playerState) {
+    if (_handler != null && _handler!.owner != 'recitation') return;
     final current = state;
     if (!current.active ||
         current.status == RecitationStatus.preparing ||
@@ -385,6 +414,22 @@ class RecitationController extends _$RecitationController {
     );
     await _open(chapter: next, location: '$next:1');
   }
+
+  MediaItem _mediaItem(int chapter, String location) {
+    final ayah = location.split(':').last;
+    return MediaItem(
+      id: '${_reciter.id}:$chapter',
+      title: '${_title(chapter)} · آية ${_arabicDigits(ayah)}',
+      artist: _reciter.label,
+      album: 'خطوة',
+      extras: <String, dynamic>{'location': location},
+    );
+  }
+
+  static String _arabicDigits(String value) => value.replaceAllMapped(
+    RegExp('[0-9]'),
+    (m) => '٠١٢٣٤٥٦٧٨٩'[int.parse(m[0]!)],
+  );
 
   String _title(int chapter) {
     final name = _nameOf?.call(chapter);

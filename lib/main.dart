@@ -1,11 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:just_audio_background/just_audio_background.dart';
 import 'package:khatwa/core/bootstrap/app_bootstrap.dart';
 import 'package:khatwa/core/bootstrap/startup_crash_screen.dart';
+import 'package:khatwa/core/media/audio_playback.dart';
 import 'package:khatwa/core/storage/shared_preferences_provider.dart';
-import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/features/updates/application/patch_bootstrap.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -28,15 +27,7 @@ void main() {
         // best-effort: a device where the service cannot start still plays the
         // Quran in the app, it simply has no notification to show.
         try {
-          await JustAudioBackground.init(
-            androidNotificationChannelId: 'khatwa_playback',
-            androidNotificationChannelName: 'تشغيل الصوت — خطوة',
-            androidNotificationChannelDescription:
-                'التحكم في تلاوة القرآن والأذان',
-            notificationColor: KhatwaColors.emerald,
-            androidNotificationIcon: 'drawable/ic_notification',
-            androidStopForegroundOnPause: false,
-          );
+          await initKhatwaAudioService();
         } on Object catch (error) {
           debugPrint('Recitation background unavailable: $error');
         }

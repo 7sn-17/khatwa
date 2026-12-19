@@ -265,6 +265,14 @@ class PrayerController extends ChangeNotifier {
 
   Future<void> markGpsPromptSeen() => store.saveGpsPromptSeen();
 
+  /// Whether the combined first-run permissions flow was already shown.
+  Future<bool> permissionsPromptSeen() => store.loadPermissionsPromptSeen();
+  Future<void> markPermissionsPromptSeen() => store.savePermissionsPromptSeen();
+
+  /// Whether the once-only gentle full-screen reminder was already shown.
+  Future<bool> fullScreenRetrySeen() => store.loadFullScreenRetrySeen();
+  Future<void> markFullScreenRetrySeen() => store.saveFullScreenRetrySeen();
+
   Future<void> setMethod(
     CalculationMethod method, {
     bool overridden = true,

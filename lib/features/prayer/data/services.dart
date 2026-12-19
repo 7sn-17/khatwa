@@ -256,6 +256,14 @@ abstract class PrayerStore {
   /// Whether the first-open GPS explanation has already been shown.
   Future<bool> loadGpsPromptSeen();
   Future<void> saveGpsPromptSeen();
+
+  /// Whether the prayer section's combined permissions flow has been shown.
+  Future<bool> loadPermissionsPromptSeen();
+  Future<void> savePermissionsPromptSeen();
+
+  /// Whether the gentle second full-screen-permission reminder was shown.
+  Future<bool> loadFullScreenRetrySeen();
+  Future<void> saveFullScreenRetrySeen();
 }
 
 // ---------------------------------------------------------------------------
@@ -358,4 +366,15 @@ class InMemoryPrayerStore implements PrayerStore {
   Future<bool> loadGpsPromptSeen() async => _gpsPromptSeen;
   @override
   Future<void> saveGpsPromptSeen() async => _gpsPromptSeen = true;
+  bool _permissionsPromptSeen = false;
+  bool _fullScreenRetrySeen = false;
+  @override
+  Future<bool> loadPermissionsPromptSeen() async => _permissionsPromptSeen;
+  @override
+  Future<void> savePermissionsPromptSeen() async =>
+      _permissionsPromptSeen = true;
+  @override
+  Future<bool> loadFullScreenRetrySeen() async => _fullScreenRetrySeen;
+  @override
+  Future<void> saveFullScreenRetrySeen() async => _fullScreenRetrySeen = true;
 }

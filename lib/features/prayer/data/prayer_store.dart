@@ -18,6 +18,10 @@ class RepoPrayerStore implements PrayerStore {
   static const String settingsKey = 'khatwa.prayer.settings.v1';
   static const String trackingKey = 'khatwa.prayer.tracking.v1';
   static const String gpsPromptKey = 'khatwa.prayer.gps_prompt_seen.v1';
+  static const String permissionsPromptKey =
+      'khatwa.prayer.permissions_prompt_seen.v1';
+  static const String fullScreenRetryKey =
+      'khatwa.prayer.fullscreen_retry_seen.v1';
 
   /// The tracking key for a date (`yyyy-MM-dd`), exposed for tests and for
   /// callers that need the same day boundary the controller writes.
@@ -94,6 +98,24 @@ class RepoPrayerStore implements PrayerStore {
   @override
   Future<void> saveGpsPromptSeen() async {
     await _prefs.setBool(gpsPromptKey, true);
+  }
+
+  @override
+  Future<bool> loadPermissionsPromptSeen() async =>
+      _prefs.getBool(permissionsPromptKey) ?? false;
+
+  @override
+  Future<void> savePermissionsPromptSeen() async {
+    await _prefs.setBool(permissionsPromptKey, true);
+  }
+
+  @override
+  Future<bool> loadFullScreenRetrySeen() async =>
+      _prefs.getBool(fullScreenRetryKey) ?? false;
+
+  @override
+  Future<void> saveFullScreenRetrySeen() async {
+    await _prefs.setBool(fullScreenRetryKey, true);
   }
 
   // --- JSON mapping ---------------------------------------------------------

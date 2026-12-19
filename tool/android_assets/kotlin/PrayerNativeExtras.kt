@@ -2,6 +2,8 @@
 
 import android.Manifest
 import android.app.Activity
+import android.app.Notification
+import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.appwidget.AppWidgetManager
 import android.content.Context
@@ -29,6 +31,7 @@ object PrayerNativeExtras {
     private const val REQ_MIC = 9301
     private const val REQ_NOTIFICATIONS = 9303
     private const val PREFS = "khatwa_prayer_device"
+    private const val PLAYBACK_CHANNEL_ID = "khatwa_playback_v2"
 
     private var pendingPickResult: MethodChannel.Result? = null
     private var pendingMicResult: MethodChannel.Result? = null
@@ -41,7 +44,37 @@ object PrayerNativeExtras {
     private var customChannel: MethodChannel? = null
 
     fun onCreate(activity: Activity, intent: Intent?) {
+        ensurePlaybackChannel(activity)
         handlePrayerIntent(activity, intent)
+    }
+
+    /**
+     * Creates the media playback channel with DEFAULT importance before
+     * audio_service ever posts. audio_service's own fallback channel is
+     * IMPORTANCE_LOW, which Samsung One UI hides from the status bar, lock
+     * screen and media panel. A channel's importance can never be raised after
+     * creation, so the app owns this channel id from the first launch.
+     */
+    private fun ensurePlaybackChannel(activity: Activity) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        try {
+            val manager = activity.getSystemService(Context.NOTIFICATION_SERVICE)
+                as NotificationManager
+            if (manager.getNotificationChannel(PLAYBACK_CHANNEL_ID) != null) return
+            val channel = NotificationChannel(
+                PLAYBACK_CHANNEL_ID,
+                "تشغيل الصوت — خطوة",
+                NotificationManager.IMPORTANCE_DEFAULT,
+            )
+            channel.description = "التحكم في تلاوة القرآن والأذان"
+            channel.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            channel.setShowBadge(false)
+            channel.setSound(null, null)
+            channel.enableVibration(false)
+            manager.createNotificationChannel(channel)
+        } catch (_: Exception) {
+            // The service still tries its own channel as a last resort.
+        }
     }
 
     fun onNewIntent(activity: Activity, intent: Intent?) {
@@ -139,6 +172,7 @@ object PrayerNativeExtras {
     }
 
     fun attach(activity: Activity, engine: FlutterEngine) {
+        ensurePlaybackChannel(activity)
         val channel = MethodChannel(
             engine.dartExecutor.binaryMessenger,
             "khatwa/adhan_custom",

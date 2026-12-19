@@ -135,11 +135,16 @@ class AppTheme {
     required Color onCard,
     required Color muted,
   }) {
+    // The brand emerald is always a deep green; its ink is always light. A
+    // seeded scheme keeps the generated onPrimary (dark in dark mode), which
+    // made filled buttons dark-green on dark-green and look disabled.
     final colorScheme = ColorScheme.fromSeed(
       seedColor: KhatwaColors.emerald,
       brightness: brightness,
       primary: KhatwaColors.emerald,
+      onPrimary: KhatwaColors.lightCard,
       secondary: KhatwaColors.gold,
+      onSecondary: KhatwaColors.lightInk,
       surface: card,
     );
     return ThemeData(

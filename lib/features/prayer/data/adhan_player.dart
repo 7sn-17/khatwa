@@ -1,8 +1,9 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:audio_service/audio_service.dart' show MediaItem;
 import 'package:just_audio/just_audio.dart';
-import 'package:just_audio_background/just_audio_background.dart';
+import 'package:khatwa/core/media/audio_playback.dart';
 import 'package:khatwa/features/prayer/data/adhan_voices.dart';
 import 'package:khatwa/features/prayer/data/prayer_device.dart';
 import 'package:khatwa/features/prayer/data/services.dart';
@@ -33,12 +34,17 @@ Future<void> stopActiveAdhanPlayback() async {
 class RepoAdhanPlayer implements AdhanPlayer {
   RepoAdhanPlayer({AdhanVoiceStore? voices, AudioPlayer? player})
     : _voices = voices ?? AdhanVoiceStore(),
-      _player = player ?? AudioPlayer() {
+      _injectedPlayer = player {
     activeAdhanPlayer = this;
   }
 
   final AdhanVoiceStore _voices;
-  final AudioPlayer _player;
+  final AudioPlayer? _injectedPlayer;
+  AudioPlayer? _fallbackPlayer;
+  AudioPlayer get _player =>
+      _injectedPlayer ??
+      khatwaAudioHandler?.player ??
+      (_fallbackPlayer ??= AudioPlayer());
 
   bool _playing = false;
   bool _fallback = false;
@@ -67,7 +73,8 @@ class RepoAdhanPlayer implements AdhanPlayer {
       return;
     }
     final ok = await _playSource(
-      AudioSource.file(file.path, tag: _tag(voice)),
+      AudioSource.file(file.path),
+      _tag(voice),
       volume,
       waitForEnd: true,
     );
@@ -95,7 +102,8 @@ class RepoAdhanPlayer implements AdhanPlayer {
       album: 'خطوة',
     );
     final ok = await _playSource(
-      AudioSource.file(path, tag: tag),
+      AudioSource.file(path),
+      tag,
       volume,
       waitForEnd: true,
     );
@@ -125,7 +133,8 @@ class RepoAdhanPlayer implements AdhanPlayer {
     }
     _fallback = false;
     final ok = await _playSource(
-      AudioSource.file(file.path, tag: _tag(voice)),
+      AudioSource.file(file.path),
+      _tag(voice),
       volume,
     );
     if (!ok) {
@@ -143,14 +152,19 @@ class RepoAdhanPlayer implements AdhanPlayer {
 
   Future<bool> _playSource(
     AudioSource source,
+    MediaItem item,
     double volume, {
     bool waitForEnd = false,
   }) async {
     try {
-      await stopPlayerOnly();
       await PrayerDevice.stopFallbackAlarm();
       _fallback = false;
-      await _player.setAudioSource(source);
+      final handler = khatwaAudioHandler;
+      if (handler != null) {
+        await handler.load(source, item, owner: 'adhan');
+      } else {
+        await _player.setAudioSource(source);
+      }
       await _player.setVolume(volume.clamp(0.0, 1.0));
       _playing = true;
       if (waitForEnd) {
@@ -176,7 +190,16 @@ class RepoAdhanPlayer implements AdhanPlayer {
   Future<void> stopPlayerOnly() async {
     _playing = false;
     try {
-      await _player.stop();
+      final handler = khatwaAudioHandler;
+      if (handler != null) {
+        if (handler.owner == 'adhan' || handler.owner == null) {
+          await handler.clear();
+        } else {
+          await handler.player.stop();
+        }
+      } else {
+        await _player.stop();
+      }
     } on Object {
       // Fail-soft.
     }
@@ -199,7 +222,7 @@ class RepoAdhanPlayer implements AdhanPlayer {
   Future<void> dispose() async {
     await stop();
     try {
-      await _player.dispose();
+      await _fallbackPlayer?.dispose();
     } on Object {
       // Fail-soft.
     }
@@ -212,7 +235,7 @@ class RepoAdhanPlayer implements AdhanPlayer {
   MediaItem _tag(AdhanVoice voice) => MediaItem(
     id: 'prayer-adhan-${voice.id}',
     title: voice.arabicName,
-    artist: 'خطوة',
+    artist: 'أذان · خطوة',
     album: 'خطوة',
   );
 }
