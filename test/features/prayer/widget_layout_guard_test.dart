@@ -20,7 +20,7 @@ void main() {
     expect(files.length, 8);
     for (final file in files) {
       final xml = file.readAsStringSync();
-      final tags = RegExp(r'<([A-Za-z][A-Za-z0-9_.-]*)')
+      final tags = RegExp('<([A-Za-z][A-Za-z0-9_.-]*)')
           .allMatches(xml)
           .map((m) => m.group(1)!)
           .where((t) => t != '?xml')

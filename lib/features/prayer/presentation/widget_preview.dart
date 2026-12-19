@@ -1003,7 +1003,7 @@ class _Arc extends StatelessWidget {
         final baseline = labelTop - h * 0.05;
         final top = h * 0.06;
         final centre = Offset(w / 2, baseline);
-        final radiusX = w * 0.40;
+        final radiusX = w * 0.4;
         final radiusY = math.max(4.0, baseline - top);
         final progress = _prayerProgress();
         final ink = _contrastInk(ring);
