@@ -195,8 +195,8 @@ class _Medallion extends StatelessWidget {
               ),
               Transform.scale(
                 scale: pop.clamp(0, 1.08),
-                child: const DecoratedBox(
-                  decoration: BoxDecoration(
+                child: DecoratedBox(
+                  decoration: const BoxDecoration(
                     shape: BoxShape.circle,
                     gradient: LinearGradient(
                       begin: Alignment.topLeft,

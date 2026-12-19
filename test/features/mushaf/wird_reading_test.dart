@@ -12,7 +12,7 @@ import 'package:khatwa/features/mushaf/application/wird_reading.dart';
 /// Landing on the last page is *reading* that page; the card belongs to the
 /// page beyond it. Skipped pages inside the portion are never credited, but
 /// reaching any page beyond the portion still asks the member what they want
-/// to do — the card chooses its copy from [isComplete].
+/// to do — the card chooses its copy from `isComplete`.
 void main() {
   const wird = <int>[5, 6, 7, 8];
   const start = 5; // the server's `start_pointer + 1`
@@ -23,8 +23,8 @@ void main() {
   test('reading in order completes it; the card waits for the turn past', () {
     final reading = open();
     // The reader counts its opening first page.
-    reading.saw(5);
     reading
+      ..saw(5)
       ..saw(6)
       ..saw(7)
       ..saw(8);
@@ -74,7 +74,7 @@ void main() {
     expect(reading.completionDue, isTrue);
   });
 
-  test("jumping to the last page then past it asks, not celebrates", () {
+  test('jumping to the last page then past it asks, not celebrates', () {
     final reading = open()
       ..saw(8)
       ..saw(9);
@@ -166,9 +166,7 @@ void main() {
 
   test('a second opening past the end still asks for an answer', () {
     final first = open();
-    for (final page in <int>[5, 6, 7, 8, 9]) {
-      first.saw(page);
-    }
+    <int>[5, 6, 7, 8, 9].forEach(first.saw);
     expect(first.completionDue, isTrue);
 
     // The reader suppresses a repeat in the same opening; a new opening that
