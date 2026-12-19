@@ -14,7 +14,7 @@
         android:layout_height="match_parent"
         android:orientation="vertical"
         android:gravity="center"
-        android:padding="18dp">
+        android:padding="14dp">
         <TextView
             android:id="@+id/widget_location"
             android:layout_width="wrap_content"
@@ -29,7 +29,7 @@
             android:layout_height="wrap_content"
             android:fontFamily="@font/plex_bold"
             android:text="الصلاة القادمة"
-            android:textSize="12sp"
+            android:textSize="10sp"
             android:textStyle="bold"
             android:layout_marginTop="1dp" />
         <TextView
@@ -37,7 +37,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:fontFamily="@font/amiri_bold"
-            android:textSize="23sp"
+            android:textSize="21sp"
             android:textStyle="bold"
             android:maxLines="1"
             android:ellipsize="end"
@@ -47,7 +47,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:fontFamily="@font/plex_bold"
-            android:textSize="34sp"
+            android:textSize="32sp"
             android:textStyle="bold"
             android:maxLines="1" />
         <LinearLayout
@@ -56,13 +56,13 @@
             android:layout_gravity="center_horizontal"
             android:gravity="center"
             android:orientation="horizontal"
-            android:layout_marginTop="3dp">
+            android:layout_marginTop="2dp">
             <TextView
                 android:id="@+id/widget_countdown_label"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:fontFamily="@font/plex_regular"
-                android:textSize="12sp"
+                android:textSize="10sp"
                 android:paddingEnd="3dp"
                 android:maxLines="1" />
             <Chronometer
@@ -70,7 +70,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:fontFamily="@font/plex_bold"
-                android:textSize="12sp"
+                android:textSize="10sp"
                 android:textStyle="bold"
                 android:maxLines="1" />
         </LinearLayout>
@@ -78,7 +78,7 @@
             android:id="@+id/widget_progress"
             android:layout_width="match_parent"
             android:layout_height="4dp"
-            android:layout_marginTop="5dp"
+            android:layout_marginTop="4dp"
             android:scaleType="fitXY" />
     </LinearLayout>
 </FrameLayout>

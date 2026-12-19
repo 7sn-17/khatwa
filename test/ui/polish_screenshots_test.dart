@@ -183,6 +183,13 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       await _capture(tester, 'widgets_gallery_minimal_$suffix');
 
+      // Back to settings for the adhan accordion capture.
+      await _pumpShot(
+        tester,
+        PrayerTheme(child: PrayerSettingsScreen(controller: c)),
+        dark: dark,
+      );
+
       // Adhan settings, with the inline permissions accordion open.
       await tester.tap(find.text('الأذان والتنبيهات'));
       await tester.pump();

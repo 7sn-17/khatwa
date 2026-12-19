@@ -687,7 +687,7 @@ class _PreviewCard extends StatelessWidget {
           Text(
             'الصلاة القادمة',
             style: TextStyle(
-              fontSize: small ? 8 : (large ? 10.5 : 9.5),
+              fontSize: small ? 8 : (large ? 10 : 9),
               color: ring,
               fontWeight: FontWeight.w700,
             ),
@@ -699,7 +699,7 @@ class _PreviewCard extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontFamily: 'Amiri',
-              fontSize: small ? 15 : (large ? 23 : 18),
+              fontSize: small ? 14 : (large ? 21 : 17),
               fontWeight: FontWeight.w700,
               color: fg,
             ),
@@ -708,13 +708,13 @@ class _PreviewCard extends StatelessWidget {
             formatTimeAr(displayTime),
             maxLines: 1,
             style: TextStyle(
-              fontSize: small ? 20 : (large ? 34 : 26),
+              fontSize: small ? 19 : (large ? 32 : 24),
               fontWeight: FontWeight.w800,
               color: ring,
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
-          SizedBox(height: small ? 2 : 3),
+          SizedBox(height: small ? 1 : 2),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -741,7 +741,7 @@ class _PreviewCard extends StatelessWidget {
               ),
             ],
           ),
-          SizedBox(height: small ? 4 : 6),
+          SizedBox(height: small ? 3 : 4),
           ClipRRect(
             borderRadius: BorderRadius.circular(4),
             child: LinearProgressIndicator(
