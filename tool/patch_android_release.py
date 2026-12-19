@@ -502,14 +502,22 @@ def patch_manifest() -> None:
         )
         added_services.append(marker)
 
-    # Home-screen widgets: 15 providers (5 families x 3 sizes), the tick
-    # receiver and the boot/package/timezone refresh receiver.
-    if "KhatwaWidgetCircularSmall" not in text:
-        snippet = (ROOT / "tool" / "android_assets" / "manifest_widget_receivers.xml").read_text(
-            encoding="utf-8"
-        )
-        text = re.sub(r"(</application>)", lambda m: snippet + m.group(1), text, count=1)
-        print("patched AndroidManifest.xml (home-screen widgets)")
+    # Home-screen widgets: 24 providers (8 families x 3 sizes), the tick
+    # receiver and the boot/package/timezone refresh receiver. Insert each
+    # missing receiver individually so an upgrade that already carries the
+    # original providers still gains the newer families.
+    snippet = (ROOT / "tool" / "android_assets" / "manifest_widget_receivers.xml").read_text(
+        encoding="utf-8"
+    )
+    missing = []
+    for block in re.split(r"(?=    <receiver\b)", snippet):
+        name = re.search(r'android:name="\.(\w+)"', block)
+        if name and name.group(1) not in text:
+            missing.append(block)
+    if missing:
+        addition = "".join(missing)
+        text = re.sub(r"(</application>)", lambda m: addition + m.group(1), text, count=1)
+        print(f"patched AndroidManifest.xml ({len(missing)} home-screen widget receivers)")
 
     # singleTop keeps a notification tap on the existing activity/task.
     def add_activity_attr(match: re.Match) -> str:
@@ -1207,7 +1215,7 @@ def patch_prayer_native_assets() -> None:
         source = ROOT / "assets" / "prayer" / f"hero_{hero}.jpg"
         if source.exists():
             shutil.copyfile(source, nodpi / f"hero_{hero}.jpg")
-    print("wrote native prayer extras + 15 widget providers/layouts")
+    print("wrote native prayer extras + 24 widget providers/layouts")
 
 
 def _insert_before_block_close(text: str, block: str, line: str) -> str:

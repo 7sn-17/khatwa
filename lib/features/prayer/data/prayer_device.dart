@@ -20,6 +20,9 @@ class PrayerDevice {
       return null;
     } on PlatformException {
       return null;
+    } on Object {
+      // A malformed native reply must never crash the prayer section.
+      return null;
     }
   }
 
@@ -77,6 +80,23 @@ class PrayerDevice {
   /// SharedPreferences.
   static Future<void> updateWidgets() async {
     await _call<void>('updateWidgets');
+  }
+
+  /// The Umm al-Qura Hijri label for [date] (default: today), e.g.
+  /// `10 رجب 1448 هـ`, computed natively with Android's ICU
+  /// `IslamicCalendar` (`ISLAMIC_UMALQURA`) — the single Hijri source for
+  /// the prayer screen and the widgets. Null when the channel is absent or
+  /// the native side fails; callers fall back to the tabular conversion.
+  /// The date's own year/month/day travel, so a selected city whose wall
+  /// clock is on another day still labels that day.
+  static Future<String?> hijriLabel([DateTime? date]) async {
+    final d = date ?? DateTime.now();
+    final label = await _call<String>('hijriLabel', <String, Object>{
+      'year': d.year,
+      'month': d.month,
+      'day': d.day,
+    });
+    return (label == null || label.isEmpty) ? null : label;
   }
 
   /// Makes sure the media playback notification can be posted on Android 13+

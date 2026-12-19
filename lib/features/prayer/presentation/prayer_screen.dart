@@ -5,6 +5,7 @@ import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/features/prayer/application/prayer_controller.dart';
 import 'package:khatwa/features/prayer/data/calc.dart';
+import 'package:khatwa/features/prayer/data/prayer_device.dart';
 import 'package:khatwa/features/prayer/data/services.dart';
 import 'package:khatwa/features/prayer/presentation/prayer_entry_theme.dart';
 import 'package:khatwa/features/prayer/presentation/prayer_theme.dart';
@@ -263,6 +264,10 @@ class _TimesTab extends StatelessWidget {
     final total = next.time.difference(next.periodStart).inSeconds;
     final elapsed = c.now.difference(next.periodStart).inSeconds;
     final progress = total <= 0 ? 0.0 : (elapsed / total).clamp(0.0, 1.0);
+    final nextIqamaMinutes = c.iqamaMinutesFor(next.prayer);
+    final nextIqamaLabel = formatTimeAr(
+      next.time.add(Duration(minutes: nextIqamaMinutes)),
+    );
 
     return ListView(
       padding: EdgeInsets.zero,
@@ -345,6 +350,17 @@ class _TimesTab extends StatelessWidget {
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
+                if (nextIqamaMinutes > 0) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    'الإقامة $nextIqamaLabel',
+                    style: TextStyle(
+                      color: onPhoto.withValues(alpha: 0.85),
+                      fontSize: 14,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 14),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 64),
@@ -358,7 +374,7 @@ class _TimesTab extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(height: 54),
+                SizedBox(height: nextIqamaMinutes > 0 ? 34 : 54),
               ],
             ),
           ],
@@ -389,9 +405,12 @@ class _TimesTab extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        Text(
-                          '${hijri.day} ${hijriMonthNames[hijri.month - 1]} '
-                          '${hijri.year} هـ',
+                        _HijriLabel(
+                          date: c.now,
+                          fallback:
+                              '${hijri.day} '
+                              '${hijriMonthNames[hijri.month - 1]} '
+                              '${hijri.year} هـ',
                           style: TextStyle(
                             fontSize: 13,
                             color: Theme.of(context).colorScheme.onSurface
@@ -422,6 +441,59 @@ class _TimesTab extends StatelessWidget {
       ],
     );
   }
+}
+
+/// The Umm al-Qura Hijri date from the native channel (the single Hijri
+/// source), falling back to the tabular label while it loads or if the
+/// channel is unavailable. Fetches once per calendar day, not per rebuild —
+/// the times tab rebuilds every second for the countdown.
+class _HijriLabel extends StatefulWidget {
+  const _HijriLabel({
+    required this.date,
+    required this.fallback,
+    required this.style,
+  });
+  final DateTime date;
+  final String fallback;
+  final TextStyle style;
+
+  @override
+  State<_HijriLabel> createState() => _HijriLabelState();
+}
+
+class _HijriLabelState extends State<_HijriLabel> {
+  String? _label;
+  String? _forDay;
+
+  String get _dayKey =>
+      '${widget.date.year}-${widget.date.month}-${widget.date.day}';
+
+  @override
+  void initState() {
+    super.initState();
+    _fetch();
+  }
+
+  @override
+  void didUpdateWidget(_HijriLabel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_forDay != _dayKey) _fetch();
+  }
+
+  void _fetch() {
+    final day = _dayKey;
+    _forDay = day;
+    unawaited(
+      PrayerDevice.hijriLabel(widget.date).then((label) {
+        if (!mounted || _forDay != day || label == null) return;
+        setState(() => _label = label);
+      }),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      Text(_label ?? widget.fallback, style: widget.style);
 }
 
 class _PrayerRow extends StatelessWidget {

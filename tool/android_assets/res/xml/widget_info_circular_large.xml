@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
-    android:minWidth="175dp"
-    android:minHeight="175dp"
-    android:minResizeWidth="85dp"
-    android:minResizeHeight="85dp"
+    android:minWidth="175dp" android:minHeight="175dp"
+    android:minResizeWidth="100dp" android:minResizeHeight="100dp"
+    android:targetCellWidth="3" android:targetCellHeight="3"
     android:updatePeriodMillis="0"
     android:initialLayout="@layout/widget_circular_large"
+    android:previewLayout="@layout/widget_circular_large"
+    android:description="العدّاد والصلاة القادمة داخل حلقة شفافة"
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"
     android:label="خطوة — دائرة الصلاة (كبير)" />

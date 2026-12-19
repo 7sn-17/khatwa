@@ -1,59 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/widget_root"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:layoutDirection="rtl"
-    android:background="@android:color/transparent">
-    <ImageView
-        android:id="@+id/widget_ring"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:scaleType="fitCenter" />
-    <FrameLayout
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:padding="18dp">
-        <Chronometer
-            android:id="@+id/widget_countdown"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="top|center_horizontal"
-            android:fontFamily="@font/plex_bold"
-            android:textSize="11sp"
-            android:textStyle="bold"
-            android:includeFontPadding="false"
-            android:gravity="center"
-            android:maxLines="1"
-            android:fontFeatureSettings="tnum" />
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:orientation="vertical"
-            android:gravity="center">
-            <TextView
-                android:id="@+id/widget_next_name"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:fontFamily="@font/amiri_bold"
-                android:textSize="23sp"
-                android:textStyle="bold"
-                android:includeFontPadding="false"
-                android:gravity="center"
-                android:maxLines="1"
-                android:ellipsize="end" />
-            <TextView
-                android:id="@+id/widget_next_time"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:fontFamily="@font/plex_bold"
-                android:textSize="24sp"
-                android:textStyle="bold"
-                android:includeFontPadding="false"
-                android:gravity="center"
-                android:maxLines="1"
-                android:fontFeatureSettings="tnum" />
+    android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:layoutDirection="rtl" android:background="@android:color/transparent">
+<ImageView android:id="@+id/widget_panel" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_circle_shape" android:visibility="gone" />
+    <ImageView android:id="@+id/widget_ring" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter"/>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal">
+      <Space android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="17"/>
+      <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="66" android:orientation="vertical" android:gravity="center_horizontal">
+        <Space android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="16"/>
+        <Chronometer android:id="@+id/widget_countdown" android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="center" android:fontFamily="@font/plex_bold" android:textSize="18sp" android:includeFontPadding="false" android:maxLines="1" android:fontFeatureSettings="tnum" android:layoutDirection="ltr" />
+        <TextView android:id="@+id/widget_countdown_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="center" android:fontFamily="@font/plex_bold" android:textSize="10sp" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" />
+        <TextView android:id="@+id/widget_next_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="center" android:fontFamily="@font/amiri_bold" android:textSize="30sp" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="true"/>
+        <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+          <TextView android:id="@+id/widget_next_time" android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="center" android:fontFamily="@font/plex_bold" android:textSize="19sp" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:fontFeatureSettings="tnum" android:layoutDirection="ltr"/>
+          <TextView android:id="@+id/widget_next_ampm" android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="center" android:fontFamily="@font/plex_bold" android:textSize="10sp" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:layout_marginStart="4dp"/>
         </LinearLayout>
-    </FrameLayout>
+        <Space android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="16"/>
+      </LinearLayout>
+      <Space android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="17"/>
+    </LinearLayout>
 </FrameLayout>

@@ -346,3 +346,35 @@ row toggles تنبيه / بدون. `hosting/adhan/` was deleted.
 * **Data:** snapshot adds `timeShort` per prayer and `previousIshaMs` for
   pre-Fajr progress; the 32-day schedule, iqama, offsets and app engine are
   unchanged. Version bumped to `1.3.4+22` for the preview artifact.
+
+## 1.3.5 — eight-design widget family, app iqama (2026-12-19)
+
+* **Design source:** the owner-approved simulation (eight designs, one visual
+  language, white-on-transparent default, black on light). Implemented
+  natively and in the in-app preview from the same spec; visual boards
+  (dark/light/iqama) render in `test/ui/widget_verification_test.dart`
+  under `KHATWA_SHOTS=1`.
+* **Eight families × 3 sizes = 24 providers:** circular (transparent ring,
+  countdown/label/Amiri name/time inside the central 66%), glassBar (frosted
+  pill, countdown in a solid capsule), gridImage (existing hero images,
+  five equal columns), grid (frosted card, Gregorian+Hijri header), arc
+  (sun-path bitmap, six dots incl. sunrise from snapshot `sunriseMs`), list
+  (status circles, iqama sub-row), minimal (transparent calligraphy), date
+  (vocalised weekday, Gregorian + Umm al-Qura Hijri via `IslamicCalendar`).
+  Existing 15 provider class names kept so placed widgets survive; the patch
+  script now inserts manifest receivers per-receiver so upgrades gain the
+  new nine. All type is proportional to the real widget size
+  (`OPTION_APPWIDGET_MIN_WIDTH/HEIGHT`), font scale capped at 1.15×.
+* **Gallery replaced:** visual grid of true previews → one short
+  customisation screen (base colour, per-element rows expanding one palette
+  at a time, background segmented transparent/glass/dark/light, iqama show
+  toggle, size, one save/add). No light/dark preview toggles. Config gains
+  `backgroundMode` + `showIqama`, saved per placed instance.
+* **Iqama is app-determined:** fixed offsets Fajr 20, Dhuhr 15, Asr 15,
+  Maghrib 10, Isha 15 minutes; no user editing. Widgets switch
+  adhan → iqama countdown (clamped, never negative) → next prayer.
+* **Notification copy:** title states the event, body adds new information
+  (times/iqama), never duplicated. Hijri everywhere from the native
+  Umm al-Qura calendar (`PrayerDevice.hijriLabel`), tabular only as fallback.
+* Version bumped to `1.3.5+23` for the preview artifact. Not merged or
+  released without the owner's device test and approval.

@@ -1,84 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/widget_root"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:layoutDirection="rtl"
-    android:background="@android:color/transparent">
-    <ImageView
-        android:id="@+id/widget_panel"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:scaleType="fitXY"
-        android:src="@drawable/widget_panel_shape" />
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:orientation="vertical"
-        android:gravity="center"
-        android:padding="15dp">
-        <TextView
-            android:id="@+id/widget_location"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center"
-            android:fontFamily="@font/plex_regular"
-            android:textSize="11.5sp"
-            android:includeFontPadding="false"
-            android:maxLines="1"
-            android:ellipsize="end" />
-        <TextView
-            android:id="@+id/widget_next_label"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:text="الصلاة القادمة"
-            android:gravity="center"
-            android:fontFamily="@font/plex_bold"
-            android:textSize="10sp"
-            android:textStyle="bold"
-            android:includeFontPadding="false"
-            android:maxLines="1" />
-        <TextView
-            android:id="@+id/widget_next_name"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:fontFamily="@font/amiri_bold"
-            android:textSize="26sp"
-            android:textStyle="bold"
-            android:includeFontPadding="false"
-            android:gravity="center"
-            android:maxLines="1"
-            android:ellipsize="end" />
-        <TextView
-            android:id="@+id/widget_next_time"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:fontFamily="@font/plex_bold"
-            android:textSize="34sp"
-            android:textStyle="bold"
-            android:includeFontPadding="false"
-            android:gravity="center"
-            android:maxLines="1"
-            android:fontFeatureSettings="tnum" />
-        <Chronometer
-            android:id="@+id/widget_countdown"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="3dp"
-            android:fontFamily="@font/plex_bold"
-            android:textSize="12sp"
-            android:textStyle="bold"
-            android:includeFontPadding="false"
-            android:gravity="center"
-            android:maxLines="1"
-            android:fontFeatureSettings="tnum" />
-        <ImageView
-            android:id="@+id/widget_progress"
-            android:layout_width="match_parent"
-            android:layout_height="5dp"
-            android:layout_marginTop="3dp"
-            android:scaleType="fitXY" />
+    android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:layoutDirection="rtl" android:background="@android:color/transparent">
+<ImageView android:id="@+id/widget_panel" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_card_shape" />
+<ImageView android:id="@+id/widget_panel_border" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_card_border" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center" android:padding="14dp">
+      <TextView android:id="@+id/widget_next_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="center" android:fontFamily="@font/amiri_bold" android:textSize="44sp" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="true"/>
+      <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+        <TextView android:id="@+id/widget_next_time" android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="center" android:fontFamily="@font/plex_bold" android:textSize="17sp" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:fontFeatureSettings="tnum" android:layoutDirection="ltr"/>
+        <TextView android:id="@+id/widget_next_ampm" android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="center" android:fontFamily="@font/plex_bold" android:textSize="11sp" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:layout_marginStart="4dp"/>
+        <TextView android:id="@+id/widget_separator" android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="center" android:fontFamily="@font/plex_bold" android:textSize="13sp" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:layout_marginStart="7dp" android:layout_marginEnd="7dp" android:text="·"/>
+        <TextView android:id="@+id/widget_next_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="center" android:fontFamily="@font/plex_bold" android:textSize="13sp" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" />
+        <Chronometer android:id="@+id/widget_countdown" android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="center" android:fontFamily="@font/plex_bold" android:textSize="16sp" android:includeFontPadding="false" android:maxLines="1" android:fontFeatureSettings="tnum" android:layoutDirection="ltr" android:layout_marginStart="5dp"/>
+      </LinearLayout>
     </LinearLayout>
 </FrameLayout>

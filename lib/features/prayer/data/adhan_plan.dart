@@ -14,6 +14,8 @@ class AdhanOccurrence {
     required this.kind,
     required this.prayer,
     required this.at,
+    required this.adhanAt,
+    required this.iqamaAt,
     required this.mode,
   });
 
@@ -21,10 +23,63 @@ class AdhanOccurrence {
   final AdhanEventKind kind;
   final Prayer prayer;
 
-  /// Wall-clock time on the selected city's clock.
+  /// Wall-clock time this notification fires, on the selected city's clock.
   final DateTime at;
 
+  /// The prayer's adhan (entry) time that day, for the notification copy.
+  final DateTime adhanAt;
+
+  /// The app-determined iqama time that day (adhan + fixed offset).
+  final DateTime iqamaAt;
+
   final PrayerNotifyMode mode;
+}
+
+/// 12-hour Arabic clock label, e.g. `3:04 م` — the shape the prayer screen
+/// and the widgets already show.
+String prayerClockLabel(DateTime t) {
+  final suffix = t.hour < 12 ? 'ص' : 'م';
+  var h = t.hour % 12;
+  if (h == 0) h = 12;
+  return '$h:${t.minute.toString().padLeft(2, '0')} $suffix';
+}
+
+/// `10 دقائق` / `15 دقيقة` — Arabic minute agreement for the counts the
+/// settings and the fixed iqama offsets actually produce.
+String prayerMinutesLabel(int minutes) =>
+    minutes >= 3 && minutes <= 10 ? '$minutes دقائق' : '$minutes دقيقة';
+
+/// Title/body for one occurrence. The title names the event; the body only
+/// adds new information (times), never repeats the title.
+({String title, String body}) adhanNotificationCopy(AdhanOccurrence o) {
+  final name = o.prayer.arabic;
+  return switch (o.kind) {
+    AdhanEventKind.preReminder => (
+      title:
+          '$name بعد '
+          '${prayerMinutesLabel(o.adhanAt.difference(o.at).inMinutes)}',
+      body:
+          'الأذان ${prayerClockLabel(o.adhanAt)} · '
+          'الإقامة ${prayerClockLabel(o.iqamaAt)}',
+    ),
+    AdhanEventKind.adhan => (
+      title: 'حان وقت صلاة $name',
+      body:
+          '${prayerClockLabel(o.adhanAt)} · الإقامة بعد '
+          '${prayerMinutesLabel(o.iqamaAt.difference(o.adhanAt).inMinutes)}'
+          ' — حيّ على الصلاة',
+    ),
+    AdhanEventKind.iqama => (
+      title: 'إقامة صلاة $name الآن',
+      body: '${prayerClockLabel(o.iqamaAt)} · تقبّل الله صلاتك',
+    ),
+    AdhanEventKind.friday => (
+      title: 'حان وقت صلاة الجمعة',
+      body:
+          '${prayerClockLabel(o.adhanAt)} · '
+          'الإقامة ${prayerClockLabel(o.iqamaAt)} — حيّ على الصلاة',
+    ),
+  };
 }
 
 /// `yyyy-MM-dd`, the day key used in notification ids.
@@ -48,8 +103,9 @@ int adhanNotificationId(AdhanEventKind kind, Prayer prayer, String dayKey) {
 /// Rules:
 ///   * a prayer whose bell is off, or whose mode is «بدون», schedules nothing;
 ///   * a prayer in «تنبيه» mode schedules a regular notification;
-///   * pre-prayer and iqama reminders are scheduled only when their minutes
-///     are non-zero;
+///   * the pre-prayer reminder is scheduled only when its minutes are
+///     non-zero; the iqama notification always fires at the app-determined
+///     fixed offset after the adhan;
 ///   * the Friday reminder is one regular notification on Fridays;
 ///   * past instants are never scheduled.
 List<AdhanOccurrence> planAdhanNotifications(
@@ -79,6 +135,9 @@ List<AdhanOccurrence> planAdhanNotifications(
           settings.notifyModes[prayer] ?? PrayerNotifyMode.notification;
       if (mode == PrayerNotifyMode.silent) continue;
       final at = times[prayer];
+      final iqamaAt = at.add(
+        Duration(minutes: settings.iqamaMinutesFor(prayer)),
+      );
       if (!at.isBefore(now)) {
         plan.add(
           AdhanOccurrence(
@@ -86,6 +145,8 @@ List<AdhanOccurrence> planAdhanNotifications(
             kind: AdhanEventKind.adhan,
             prayer: prayer,
             at: at,
+            adhanAt: at,
+            iqamaAt: iqamaAt,
             mode: mode,
           ),
         );
@@ -101,27 +162,25 @@ List<AdhanOccurrence> planAdhanNotifications(
               kind: AdhanEventKind.preReminder,
               prayer: prayer,
               at: pre,
+              adhanAt: at,
+              iqamaAt: iqamaAt,
               mode: PrayerNotifyMode.notification,
             ),
           );
         }
       }
-      final iqamaMinutes = settings.iqamaMinutesFor(prayer) > 0
-          ? settings.iqamaMinutesFor(prayer)
-          : settings.iqamaReminderMinutes;
-      if (iqamaMinutes > 0) {
-        final iqama = at.add(Duration(minutes: iqamaMinutes));
-        if (!iqama.isBefore(now)) {
-          plan.add(
-            AdhanOccurrence(
-              id: adhanNotificationId(AdhanEventKind.iqama, prayer, day),
-              kind: AdhanEventKind.iqama,
-              prayer: prayer,
-              at: iqama,
-              mode: PrayerNotifyMode.notification,
-            ),
-          );
-        }
+      if (!iqamaAt.isBefore(now)) {
+        plan.add(
+          AdhanOccurrence(
+            id: adhanNotificationId(AdhanEventKind.iqama, prayer, day),
+            kind: AdhanEventKind.iqama,
+            prayer: prayer,
+            at: iqamaAt,
+            adhanAt: at,
+            iqamaAt: iqamaAt,
+            mode: PrayerNotifyMode.notification,
+          ),
+        );
       }
     }
     if (settings.fridayReminder && date.weekday == DateTime.friday) {
@@ -133,6 +192,10 @@ List<AdhanOccurrence> planAdhanNotifications(
             kind: AdhanEventKind.friday,
             prayer: Prayer.dhuhr,
             at: at,
+            adhanAt: at,
+            iqamaAt: at.add(
+              Duration(minutes: settings.iqamaMinutesFor(Prayer.dhuhr)),
+            ),
             mode: PrayerNotifyMode.notification,
           ),
         );

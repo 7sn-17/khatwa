@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:khatwa/features/prayer/application/prayer_launch.dart';
 import 'package:khatwa/features/prayer/data/adhan_plan.dart';
-import 'package:khatwa/features/prayer/data/calc.dart';
 import 'package:khatwa/features/prayer/data/prayer_device.dart';
 import 'package:khatwa/features/prayer/data/services.dart';
 import 'package:khatwa/features/prayer/data/time_zone.dart';
@@ -64,10 +63,11 @@ class RepoAdhanScheduler implements AdhanScheduler {
           ? AndroidScheduleMode.exactAllowWhileIdle
           : AndroidScheduleMode.inexactAllowWhileIdle;
       for (final occurrence in plan) {
+        final copy = adhanNotificationCopy(occurrence);
         await _plugin.zonedSchedule(
           id: occurrence.id,
-          title: _title(occurrence),
-          body: _body(occurrence),
+          title: copy.title,
+          body: copy.body,
           scheduledDate: _instantFor(settings, occurrence.at),
           notificationDetails: _detailsFor(),
           payload: _payload(occurrence),
@@ -172,20 +172,6 @@ class RepoAdhanScheduler implements AdhanScheduler {
       visibility: NotificationVisibility.public,
     ),
   );
-
-  String _title(AdhanOccurrence occurrence) => switch (occurrence.kind) {
-    AdhanEventKind.adhan => 'حان وقت صلاة ${occurrence.prayer.arabic}',
-    AdhanEventKind.preReminder => 'قبل صلاة ${occurrence.prayer.arabic}',
-    AdhanEventKind.iqama => 'إقامة صلاة ${occurrence.prayer.arabic}',
-    AdhanEventKind.friday => 'تذكير الجمعة',
-  };
-
-  String _body(AdhanOccurrence occurrence) => switch (occurrence.kind) {
-    AdhanEventKind.adhan => 'حان وقت صلاة ${occurrence.prayer.arabic}',
-    AdhanEventKind.preReminder => 'استعد لصلاة ${occurrence.prayer.arabic}.',
-    AdhanEventKind.iqama => 'حان وقت إقامة صلاة ${occurrence.prayer.arabic}.',
-    AdhanEventKind.friday => 'لا تنسَ صلاة الجمعة.',
-  };
 
   String _payload(AdhanOccurrence occurrence) =>
       '${prayerPayloadPrefix}open:'

@@ -32,19 +32,28 @@ void main() {
     expect(prayers, {Prayer.fajr, Prayer.asr});
   });
 
-  test('per-prayer iqama is scheduled only where configured', () {
+  test('iqama is app-determined: fixed offsets, stored values ignored', () {
     final settings = PrayerSettings(
       fridayReminder: false,
-      iqamaMinutes: const {Prayer.fajr: 20, Prayer.isha: 15},
+      iqamaMinutes: const {Prayer.fajr: 5, Prayer.isha: 60},
+      iqamaReminderMinutes: 45,
     );
     final plan = planAdhanNotifications(settings, now);
     final iqama = plan.where((o) => o.kind == AdhanEventKind.iqama).toList();
-    expect(iqama.map((o) => o.prayer).toSet(), {Prayer.fajr, Prayer.isha});
+    expect(iqama.map((o) => o.prayer).toSet(), obligatoryPrayers.toSet());
     final fajrAdhan = plan.firstWhere(
       (o) => o.kind == AdhanEventKind.adhan && o.prayer == Prayer.fajr,
     );
     final fajrIqama = iqama.firstWhere((o) => o.prayer == Prayer.fajr);
     expect(fajrIqama.at.difference(fajrAdhan.at), const Duration(minutes: 20));
+    final maghribAdhan = plan.firstWhere(
+      (o) => o.kind == AdhanEventKind.adhan && o.prayer == Prayer.maghrib,
+    );
+    final maghribIqama = iqama.firstWhere((o) => o.prayer == Prayer.maghrib);
+    expect(
+      maghribIqama.at.difference(maghribAdhan.at),
+      const Duration(minutes: 10),
+    );
   });
 
   test('icon tap toggles notification <-> silent', () {

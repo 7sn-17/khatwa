@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/features/prayer/application/prayer_controller.dart';
@@ -12,9 +13,11 @@ import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The widgets gallery: pick a family and size, tune every element's colour
-/// with a live preview that mirrors the native widget, edit a specific placed
-/// widget without touching the others, and pin a new one.
+/// The widgets gallery in two steps: a visual grid of the eight designs,
+/// each shown as a true preview on a dark wallpaper, then one short
+/// customisation screen (live preview, base colour, per-element colours,
+/// background, iqama toggle, size where the design has one, one save/add
+/// button). A placed widget opens the same customisation for itself only.
 class PrayerWidgetGalleryScreen extends StatefulWidget {
   const PrayerWidgetGalleryScreen({required this.controller, super.key});
   final PrayerController controller;
@@ -25,12 +28,20 @@ class PrayerWidgetGalleryScreen extends StatefulWidget {
 }
 
 class _PrayerWidgetGalleryScreenState extends State<PrayerWidgetGalleryScreen> {
-  PrayerWidgetConfig _config = const PrayerWidgetConfig();
+  PrayerWidgetConfig _config = PrayerWidgetConfig.defaultsFor(
+    PrayerWidgetFamily.circular,
+  );
   List<Map<String, Object?>> _instances = const [];
   int? _editingWidgetId;
   bool _loaded = false;
-  bool _pinning = false;
-  bool _previewDark = true;
+  String? _hijriLabel;
+  bool _saving = false;
+
+  /// 0 = design gallery, 1 = customisation.
+  int _step = 0;
+
+  /// Which per-element palette is expanded; only one at a time.
+  String? _expandedElement;
 
   @override
   void initState() {
@@ -67,10 +78,15 @@ class _PrayerWidgetGalleryScreenState extends State<PrayerWidgetGalleryScreen> {
     final saved = await PrayerWidgetService.loadSavedConfig();
     if (!mounted) return;
     setState(() {
-      _config = saved ?? const PrayerWidgetConfig();
+      if (saved != null) _config = saved;
       _loaded = true;
     });
     unawaited(_refreshInstances());
+    // Umm al-Qura from the native calendar — the same source the placed
+    // widgets draw, so previews never disagree with the home screen.
+    final hijri = await PrayerDevice.hijriLabel();
+    if (!mounted || hijri == null) return;
+    setState(() => _hijriLabel = hijri);
   }
 
   Future<void> _refreshInstances() async {
@@ -81,73 +97,78 @@ class _PrayerWidgetGalleryScreenState extends State<PrayerWidgetGalleryScreen> {
       return;
     }
     if (!mounted) return;
+    setState(() => _instances = instances);
+  }
+
+  /// Step 1 → step 2 for a fresh widget. Colours the member already chose
+  /// carry over; the size and background become the new design's defaults
+  /// (flipping plain white/black so the elements stay readable).
+  void _chooseDesign(PrayerWidgetFamily family) {
     setState(() {
-      _instances = instances;
-      if (instances.isNotEmpty && _editingWidgetId == null) {
-        final first = instances.first;
-        final parsed = _parseConfig(first['config']);
-        _editingWidgetId = (first['id'] as num?)?.toInt();
-        _config = (parsed ?? _config).copyWith(
-          family:
-              _familyFromKey(first['family']) ??
-              parsed?.family ??
-              _config.family,
-          size: _sizeFromKey(first['size']) ?? parsed?.size ?? _config.size,
-        );
+      if (_editingWidgetId != null && family != _config.family) {
+        _editingWidgetId = null;
       }
+      if (_editingWidgetId == null) {
+        _config = _config
+            .copyWith(family: family, size: family.defaultSize)
+            .applyingBackgroundMode(family.defaultBackgroundMode);
+      }
+      _expandedElement = null;
+      _step = 1;
     });
   }
 
-  void _selectInstance(Map<String, Object?> instance) {
+  /// Step 1 → step 2 for one placed widget; saving touches it alone.
+  void _customiseInstance(Map<String, Object?> instance) {
     final id = (instance['id'] as num?)?.toInt();
     if (id == null) return;
+    final family =
+        _familyFromKey(instance['family']) ?? PrayerWidgetFamily.circular;
+    final size = _sizeFromKey(instance['size']) ?? family.defaultSize;
     final parsed = _parseConfig(instance['config']);
-    final family = _familyFromKey(instance['family']) ?? _config.family;
-    final size = _sizeFromKey(instance['size']) ?? _config.size;
     setState(() {
       _editingWidgetId = id;
-      _config = (parsed ?? _config).copyWith(family: family, size: size);
+      _config = (parsed ?? PrayerWidgetConfig.defaultsFor(family)).copyWith(
+        family: family,
+        size: size,
+      );
+      _expandedElement = null;
+      _step = 1;
     });
   }
 
-  Future<void> _change(PrayerWidgetConfig next, {bool persist = true}) async {
-    setState(() => _config = next);
-    if (!persist) return;
+  void _update(PrayerWidgetConfig next) => setState(() => _config = next);
+
+  Future<void> _save() async {
+    if (_saving) return;
     final editingId = _editingWidgetId;
     if (editingId != null) {
-      await PrayerWidgetService.saveConfigForWidget(editingId, next);
-    } else {
-      await PrayerWidgetService.saveConfig(next);
+      setState(() => _saving = true);
+      try {
+        final ok = await PrayerWidgetService.saveConfigForWidget(
+          editingId,
+          _config,
+        );
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              ok ? 'حُفظت تغييرات الأداة.' : 'تعذّر حفظ التغييرات.',
+            ),
+          ),
+        );
+        if (ok) setState(() => _step = 0);
+        unawaited(_refreshInstances());
+      } finally {
+        if (mounted) setState(() => _saving = false);
+      }
+      return;
     }
-  }
-
-  Future<void> _chooseFamily(PrayerWidgetFamily family) async {
-    if (_editingWidgetId != null && family != _config.family) {
-      // Choosing another design starts a new pin instead of mutating the
-      // placed widget's family/size.
-      setState(() => _editingWidgetId = null);
-    }
-    var next = _config.copyWith(family: family);
-    // The image family is a photo first: a fresh default starts translucent
-    // enough that the time-of-day image is actually visible.
-    if (family == PrayerWidgetFamily.gridImage &&
-        _config.opacity >= 0.9 &&
-        _config.backgroundColor == 0xFF13211D) {
-      next = next.copyWith(opacity: 0.55);
-    }
-    await _change(next);
-  }
-
-  Future<void> _chooseSize(PrayerWidgetSize size) async {
-    if (_editingWidgetId != null && size != _config.size) {
-      setState(() => _editingWidgetId = null);
-    }
-    await _change(_config.copyWith(size: size));
+    await _pin();
   }
 
   Future<void> _pin() async {
-    if (_pinning) return;
-    setState(() => _pinning = true);
+    setState(() => _saving = true);
     try {
       await PrayerWidgetService.saveConfig(_config);
       final supported = await PrayerDevice.isPinWidgetSupported();
@@ -188,7 +209,7 @@ class _PrayerWidgetGalleryScreenState extends State<PrayerWidgetGalleryScreen> {
         ),
       );
     } finally {
-      if (mounted) setState(() => _pinning = false);
+      if (mounted) setState(() => _saving = false);
     }
   }
 
@@ -200,11 +221,17 @@ class _PrayerWidgetGalleryScreenState extends State<PrayerWidgetGalleryScreen> {
       appBar: AppBar(
         leading: IconButton(
           icon: const Icon(LucideIcons.arrowRight),
-          onPressed: () => Navigator.of(context).maybePop(),
+          onPressed: () {
+            if (_step == 1) {
+              setState(() => _step = 0);
+            } else {
+              Navigator.of(context).maybePop();
+            }
+          },
         ),
-        title: const Text(
-          'أدوات الصلاة',
-          style: TextStyle(fontWeight: FontWeight.w700),
+        title: Text(
+          _step == 0 ? 'أدوات الصلاة' : _config.family.arabic,
+          style: const TextStyle(fontWeight: FontWeight.w700),
         ),
       ),
       body: AnimatedBuilder(
@@ -213,232 +240,278 @@ class _PrayerWidgetGalleryScreenState extends State<PrayerWidgetGalleryScreen> {
           if (!_loaded) {
             return Center(child: KhatwaSpinner(color: tok.pri));
           }
-          final isCircle = _config.family == PrayerWidgetFamily.circular;
-          final onPri = tok.pri.computeLuminance() > 0.5
-              ? KhatwaTokens.dark.bg
-              : KhatwaTokens.light.card;
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 34),
-            children: [
-              Text(
-                'اختر الشكل والحجم، وخصّص لون كل عنصر على حدة، وشاهد '
-                'المعاينة الحية مطابقةً لما سيظهر على شاشتك الرئيسية. '
-                'كل أداة مثبتة تحفظ ألوانها وحدها.',
-                style: TextStyle(fontSize: 13, height: 1.5, color: tok.muted),
-              ),
-              const SizedBox(height: 14),
-              if (_instances.isNotEmpty) ...[
-                const _SectionLabel('الأدوات المثبتة'),
-                const SizedBox(height: 4),
-                Text(
-                  'اختر أداة مثبتة لتعديل ألوانها؛ التغيير يخصها وحدها ولا '
-                  'يغيّر بقية الأدوات.',
-                  style: TextStyle(fontSize: 12, color: tok.muted),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final instance in _instances)
-                      Builder(
-                        builder: (context) {
-                          final id = (instance['id'] as num?)?.toInt();
-                          final family =
-                              _familyFromKey(instance['family']) ??
-                              PrayerWidgetFamily.circular;
-                          final size =
-                              _sizeFromKey(instance['size']) ??
-                              PrayerWidgetSize.medium;
-                          return ChoiceChip(
-                            key: ValueKey('widget_instance_$id'),
-                            label: Text('${family.arabic} · ${size.arabic}'),
-                            selected: _editingWidgetId == id,
-                            onSelected: (_) => _selectInstance(instance),
-                          );
-                        },
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-              ],
-              _PreviewStage(
-                controller: c,
-                config: _config,
-                dark: _previewDark,
-                onToggle: (dark) => setState(() => _previewDark = dark),
-              ),
-              const SizedBox(height: 18),
-              const _SectionLabel('التصميم'),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final family in PrayerWidgetFamily.values)
-                    ChoiceChip(
-                      key: ValueKey('widget_family_${family.key}'),
-                      label: Text(family.arabic),
-                      selected: _config.family == family,
-                      onSelected: (_) => unawaited(_chooseFamily(family)),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Text(
-                _config.family.hint,
-                style: TextStyle(fontSize: 12, height: 1.45, color: tok.muted),
-              ),
-              const SizedBox(height: 16),
-              const _SectionLabel('الحجم'),
-              const SizedBox(height: 8),
-              SegmentedButton<PrayerWidgetSize>(
-                segments: [
-                  for (final size in PrayerWidgetSize.values)
-                    ButtonSegment(value: size, label: Text(size.arabic)),
-                ],
-                selected: {_config.size},
-                showSelectedIcon: false,
-                onSelectionChanged: (v) => unawaited(_chooseSize(v.first)),
-              ),
-              const SizedBox(height: 20),
-              const _SectionLabel('الألوان — لكل عنصر لونه'),
-              const SizedBox(height: 4),
-              Text(
-                isCircle
-                    ? 'الدائرة شفافة بالكامل؛ اختر لون الحلقة، والعدّاد، '
-                          'واسم الصلاة، ووقتها. الأبيض والأسود والألوان '
-                          'المنتقاة متاحة لكل عنصر على حدة.'
-                    : 'اختر لون التمييز، والعنوان، واسم الصلاة، ووقت الصلاة، '
-                          'والعدّاد، والخلفية. يمكنك جعل المعاينة داكنة أو '
-                          'فاتحة لتتأكد من الوضوح على خلفيتك.',
-                style: TextStyle(fontSize: 12, height: 1.45, color: tok.muted),
-              ),
-              const SizedBox(height: 12),
-              _ColorField(
-                keyPrefix: 'ring',
-                label: isCircle ? 'حلقة التقدم' : 'التمييز / الصلاة القادمة',
-                value: _config.ringColor,
-                onPick: (v) =>
-                    unawaited(_change(_config.copyWith(ringColor: v))),
-              ),
-              const SizedBox(height: 14),
-              _ColorField(
-                keyPrefix: 'countdown',
-                label: 'العدّاد التنازلي',
-                value: _config.countdownColor,
-                onPick: (v) =>
-                    unawaited(_change(_config.copyWith(countdownColor: v))),
-              ),
-              const SizedBox(height: 14),
-              _ColorField(
-                keyPrefix: 'name',
-                label: 'اسم الصلاة',
-                value: _config.nameColor,
-                onPick: (v) =>
-                    unawaited(_change(_config.copyWith(nameColor: v))),
-              ),
-              const SizedBox(height: 14),
-              _ColorField(
-                keyPrefix: 'time',
-                label: 'وقت الصلاة',
-                value: _config.timeColor,
-                onPick: (v) =>
-                    unawaited(_change(_config.copyWith(timeColor: v))),
-              ),
-              if (!isCircle) ...[
-                const SizedBox(height: 14),
-                _ColorField(
-                  keyPrefix: 'title',
-                  label: 'العنوان والموقع',
-                  value: _config.titleColor,
-                  onPick: (v) =>
-                      unawaited(_change(_config.copyWith(titleColor: v))),
-                ),
-                const SizedBox(height: 14),
-                _ColorField(
-                  keyPrefix: 'background',
-                  label: _config.family == PrayerWidgetFamily.gridImage
-                      ? 'لون التغطية فوق الصورة'
-                      : 'لون الخلفية',
-                  value: _config.backgroundColor,
-                  onPick: (v) =>
-                      unawaited(_change(_config.copyWith(backgroundColor: v))),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    const _SectionLabel('الشفافية'),
-                    const Spacer(),
-                    Text(
-                      '${(_config.opacity * 100).round()}%',
-                      style: TextStyle(
-                        color: tok.muted,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                ),
-                Slider(
-                  key: const ValueKey('widget_opacity'),
-                  value: _config.opacity,
-                  min: 0,
-                  max: 1,
-                  divisions: 20,
-                  label: '${(_config.opacity * 100).round()}%',
-                  onChanged: (v) => unawaited(
-                    _change(_config.copyWith(opacity: v), persist: false),
-                  ),
-                  onChangeEnd: (v) =>
-                      unawaited(_change(_config.copyWith(opacity: v))),
-                ),
-              ] else ...[
-                const SizedBox(height: 10),
-                Text(
-                  'الدائرة شفافة بالكامل: لا خلفية ولا بطاقة — الحلقة '
-                  'والنصوص فقط فوق خلفية الشاشة الرئيسية.',
-                  style: TextStyle(fontSize: 12, color: tok.muted),
-                ),
-              ],
-              const SizedBox(height: 16),
-              FilledButton.icon(
-                key: const ValueKey('pin_widget_button'),
-                onPressed: _pinning ? null : _pin,
-                icon: _pinning
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(LucideIcons.plus, size: 19),
-                label: const Text('تثبيت الأداة على الشاشة الرئيسية'),
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(54),
-                  backgroundColor: tok.pri,
-                  foregroundColor: onPri,
-                  textStyle: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(18),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                'المعاينة مطابقة للتصميم الذي يرسمه النظام على الشاشة '
-                'الرئيسية. عند اختيار أداة مثبتة يُحفظ التغيير لها وحدها؛ '
-                'وعند تثبيت أداة جديدة تُحفظ الألوان معها.',
-                style: TextStyle(fontSize: 12, height: 1.45, color: tok.muted),
-              ),
-            ],
-          );
+          return _step == 0 ? _galleryStep(context) : _customiseStep(context);
         },
       ),
     );
   }
+
+  // --- Step 1: the visual gallery -------------------------------------------
+
+  Widget _galleryStep(BuildContext context) {
+    final tok = KhatwaTokens.of(context);
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 34),
+      children: [
+        Text(
+          'اختر تصميماً، وسيُضاف إلى شاشتك الرئيسية',
+          style: TextStyle(fontSize: 13, height: 1.5, color: tok.muted),
+        ),
+        if (_instances.isNotEmpty) ...[
+          const SizedBox(height: 18),
+          const _SectionLabel('الأدوات المثبتة'),
+          const SizedBox(height: 8),
+          for (final instance in _instances) ...[
+            _PlacedWidgetRow(
+              instance: instance,
+              family:
+                  _familyFromKey(instance['family']) ??
+                  PrayerWidgetFamily.circular,
+              size: _sizeFromKey(instance['size']) ?? PrayerWidgetSize.medium,
+              onTap: () => _customiseInstance(instance),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ],
+        const SizedBox(height: 18),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final columns = constraints.maxWidth > 560 ? 3 : 2;
+            // Wallpaper stage + two name lines + size line, scaled with the
+            // system font so nothing truncates or overflows.
+            final extent = 140 + 55 * scale.clamp(1.0, 1.8);
+            return GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: PrayerWidgetFamily.values.length,
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: columns,
+                crossAxisSpacing: 12,
+                mainAxisSpacing: 12,
+                mainAxisExtent: extent,
+              ),
+              itemBuilder: (context, index) {
+                final family = PrayerWidgetFamily.values[index];
+                return _DesignCard(
+                  hijriLabel: _hijriLabel,
+                  controller: widget.controller,
+                  family: family,
+                  selected:
+                      _editingWidgetId == null && _config.family == family,
+                  onTap: () => _chooseDesign(family),
+                );
+              },
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  // --- Step 2: one short customisation screen -------------------------------
+
+  Widget _customiseStep(BuildContext context) {
+    final tok = KhatwaTokens.of(context);
+    final family = _config.family;
+    final onPri = tok.pri.computeLuminance() > 0.5
+        ? KhatwaTokens.dark.bg
+        : KhatwaTokens.light.card;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 34),
+      children: [
+        Text(
+          'خصّصها كما تريد، والمعاينة تتحدّث فوراً',
+          style: TextStyle(fontSize: 13, height: 1.5, color: tok.muted),
+        ),
+        const SizedBox(height: 12),
+        _WallpaperStage(
+          child: _FittedPreview(
+            controller: widget.controller,
+            config: _config,
+            maxHeight: 210,
+            hijriLabel: _hijriLabel,
+          ),
+        ),
+        const SizedBox(height: 20),
+        const _SectionLabel('اللون الأساسي'),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            for (var i = 0; i < _baseColors.length; i++)
+              _ColorDot(
+                key: ValueKey('base_color_$i'),
+                color: Color(_baseColors[i]),
+                selected: _config.elementColors.every(
+                  (c) => c == _baseColors[i],
+                ),
+                onTap: () => _update(_config.withBaseColor(_baseColors[i])),
+              ),
+          ],
+        ),
+        const SizedBox(height: 20),
+        const _SectionLabel('لون كل عنصر على حدة'),
+        const SizedBox(height: 10),
+        for (final element in _elementsFor(family)) ...[
+          _ElementColorRow(
+            element: element,
+            value: element.read(_config),
+            expanded: _expandedElement == element.keyPrefix,
+            onToggle: () => setState(
+              () => _expandedElement = _expandedElement == element.keyPrefix
+                  ? null
+                  : element.keyPrefix,
+            ),
+            onPick: (argb) => _update(element.write(_config, argb)),
+          ),
+          const SizedBox(height: 8),
+        ],
+        const SizedBox(height: 12),
+        const _SectionLabel('الخلفية'),
+        const SizedBox(height: 10),
+        _Segmented<PrayerWidgetBackgroundMode>(
+          options: PrayerWidgetBackgroundMode.values,
+          selected: _config.effectiveBackgroundMode,
+          labelOf: (mode) => mode.arabic,
+          keyOf: (mode) => ValueKey('background_mode_${mode.key}'),
+          onPick: (mode) => _update(_config.applyingBackgroundMode(mode)),
+        ),
+        const SizedBox(height: 20),
+        const _SectionLabel('الإقامة'),
+        const SizedBox(height: 10),
+        _SettingRow(
+          label: 'إظهار عدّاد الإقامة',
+          sub: 'تُحسب مدة الإقامة من إعدادات الصلاة في التطبيق.',
+          trailing: Switch(
+            key: const ValueKey('widget_show_iqama'),
+            value: _config.showIqama,
+            onChanged: (v) => _update(_config.copyWith(showIqama: v)),
+          ),
+        ),
+        if (family.supportedSizes.length > 1) ...[
+          const SizedBox(height: 20),
+          const _SectionLabel('الحجم'),
+          const SizedBox(height: 10),
+          _Segmented<PrayerWidgetSize>(
+            options: family.supportedSizes,
+            selected: _config.size,
+            labelOf: (size) => size.arabic,
+            keyOf: (size) => ValueKey('widget_size_${size.key}'),
+            onPick: (size) {
+              // A placed widget cannot change size; choosing another size
+              // starts a new pin instead of mutating it.
+              if (_editingWidgetId != null && size != _config.size) {
+                _editingWidgetId = null;
+              }
+              _update(_config.copyWith(size: size));
+            },
+          ),
+        ],
+        const SizedBox(height: 24),
+        FilledButton.icon(
+          key: const ValueKey('pin_widget_button'),
+          onPressed: _saving ? null : _save,
+          icon: _saving
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(LucideIcons.plus, size: 19),
+          label: Text(
+            _editingWidgetId != null
+                ? 'حفظ التغييرات'
+                : 'حفظ وإضافة إلى الشاشة',
+          ),
+          style: FilledButton.styleFrom(
+            minimumSize: const Size.fromHeight(54),
+            backgroundColor: tok.pri,
+            foregroundColor: onPri,
+            textStyle: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+            ),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Text(
+          'كل أداة مثبتة على شاشتك تحفظ ألوانها وإعداداتها وحدها — '
+          'تغيير واحدة لا يمسّ البقية.',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 12, height: 1.45, color: tok.muted),
+        ),
+      ],
+    );
+  }
 }
+
+/// Base colours: white (the default), black, Khatwa emerald and gold, then
+/// the rest of the curated palette.
+const List<int> _baseColors = [
+  0xFFFFFFFF,
+  0xFF000000,
+  0xFF0E5A4F,
+  0xFFC08A2E,
+  0xFFF4EFE4,
+  0xFFD8C3A5,
+  0xFFD98C9B,
+  0xFF9CB4A3,
+  0xFF2B7A78,
+  0xFF6BA3C9,
+  0xFF5B6BB5,
+  0xFF8E6C9E,
+  0xFFC77B58,
+  0xFF3B4252,
+];
+
+class _Element {
+  const _Element(this.keyPrefix, this.label, this.read, this.write);
+  final String keyPrefix;
+  final String label;
+  final int Function(PrayerWidgetConfig) read;
+  final PrayerWidgetConfig Function(PrayerWidgetConfig, int) write;
+}
+
+List<_Element> _elementsFor(PrayerWidgetFamily family) => [
+  _Element(
+    'ring',
+    family == PrayerWidgetFamily.circular ? 'الحلقة' : 'الحلقة / التمييز',
+    (c) => c.ringColor,
+    (c, v) => c.copyWith(ringColor: v),
+  ),
+  _Element(
+    'countdown',
+    'العدّاد',
+    (c) => c.countdownColor,
+    (c, v) => c.copyWith(countdownColor: v),
+  ),
+  _Element(
+    'name',
+    'اسم الصلاة',
+    (c) => c.nameColor,
+    (c, v) => c.copyWith(nameColor: v),
+  ),
+  _Element(
+    'time',
+    'الوقت',
+    (c) => c.timeColor,
+    (c, v) => c.copyWith(timeColor: v),
+  ),
+  // The circle and the minimal design have no title/location line.
+  if (family != PrayerWidgetFamily.circular &&
+      family != PrayerWidgetFamily.minimal)
+    _Element(
+      'title',
+      'العنوان والموقع',
+      (c) => c.titleColor,
+      (c, v) => c.copyWith(titleColor: v),
+    ),
+];
 
 class _SectionLabel extends StatelessWidget {
   const _SectionLabel(this.text);
@@ -453,132 +526,81 @@ class _SectionLabel extends StatelessWidget {
   }
 }
 
-class _PreviewStage extends StatelessWidget {
-  const _PreviewStage({
-    required this.controller,
-    required this.config,
-    required this.dark,
-    required this.onToggle,
-  });
-
-  final PrayerController controller;
-  final PrayerWidgetConfig config;
-  final bool dark;
-  final ValueChanged<bool> onToggle;
+/// The dark wallpaper every preview sits on, exactly as the design will look
+/// on the home screen. There is no light/dark preview toggle.
+class _WallpaperStage extends StatelessWidget {
+  const _WallpaperStage({required this.child, this.height});
+  final Widget child;
+  final double? height;
 
   @override
   Widget build(BuildContext context) {
-    final tok = KhatwaTokens.of(context);
-    final stage = dark
-        ? const [Color(0xFF12242A), Color(0xFF314C4A), Color(0xFF10201C)]
-        : const [Color(0xFFF4EFE5), Color(0xFFD9E8EC), Color(0xFFEADFD1)];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            const _SectionLabel('معاينة حية'),
-            const Spacer(),
-            _WallpaperToggle(
-              label: 'داكنة',
-              selected: dark,
-              key: const ValueKey('preview_wallpaper_dark'),
-              onTap: () => onToggle(true),
-            ),
-            const SizedBox(width: 6),
-            _WallpaperToggle(
-              label: 'فاتحة',
-              selected: !dark,
-              key: const ValueKey('preview_wallpaper_light'),
-              onTap: () => onToggle(false),
-            ),
-          ],
+    return Container(
+      height: height,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(20),
+        gradient: const RadialGradient(
+          center: Alignment(0, -1.1),
+          radius: 1.4,
+          colors: [Color(0xFF4C5751), Color(0xFF141A17)],
         ),
-        const SizedBox(height: 8),
-        AnimatedContainer(
-          duration: const Duration(milliseconds: 250),
-          constraints: const BoxConstraints(minHeight: 236),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(28),
-            gradient: LinearGradient(
-              begin: Alignment.topRight,
-              end: Alignment.bottomLeft,
-              colors: stage,
-            ),
-          ),
-          child: Stack(
-            fit: StackFit.passthrough,
-            children: [
-              Positioned(
-                left: -40,
-                top: -35,
-                child: _Glow(
-                  size: 150,
-                  color: dark
-                      ? const Color(0x22FFFFFF)
-                      : const Color(0x33FFFFFF),
-                ),
-              ),
-              Positioned(
-                right: -20,
-                bottom: -55,
-                child: _Glow(
-                  size: 180,
-                  color: dark
-                      ? const Color(0x1A9CC8C0)
-                      : const Color(0x22C7A56B),
-                ),
-              ),
-              ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 236),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    vertical: 24,
-                    horizontal: 18,
-                  ),
-                  child: Center(
-                    child: PrayerWidgetPreview(
-                      controller: controller,
-                      config: config,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          'خلفية المعاينة للتجربة فقط؛ الأداة نفسها شفافة أو بلون خلفيتها '
-          'المختار.',
-          style: TextStyle(fontSize: 11, color: tok.muted),
-        ),
-      ],
+      ),
+      child: Center(child: child),
     );
   }
 }
 
-class _Glow extends StatelessWidget {
-  const _Glow({required this.size, required this.color});
-  final double size;
-  final Color color;
+/// A preview fitted inside the available width and [maxHeight], keeping the
+/// design's own aspect ratio.
+class _FittedPreview extends StatelessWidget {
+  const _FittedPreview({
+    required this.controller,
+    required this.config,
+    required this.maxHeight,
+    this.hijriLabel,
+  });
+
+  final PrayerController controller;
+  final PrayerWidgetConfig config;
+  final double maxHeight;
+  final String? hijriLabel;
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: size,
-    height: size,
-    decoration: BoxDecoration(shape: BoxShape.circle, color: color),
-  );
+  Widget build(BuildContext context) {
+    final shape = PrayerWidgetPreview.sizeFor(config.family, config.size);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final scale = math.min(
+          constraints.maxWidth / shape.width,
+          maxHeight / shape.height,
+        );
+        return SizedBox(
+          width: shape.width * scale,
+          height: shape.height * scale,
+          child: PrayerWidgetPreview(
+            controller: controller,
+            config: config,
+            hijriLabel: hijriLabel,
+          ),
+        );
+      },
+    );
+  }
 }
 
-class _WallpaperToggle extends StatelessWidget {
-  const _WallpaperToggle({
-    required this.label,
+class _DesignCard extends StatelessWidget {
+  const _DesignCard({
+    required this.controller,
+    required this.family,
     required this.selected,
     required this.onTap,
-    super.key,
+    this.hijriLabel,
   });
-  final String label;
+
+  final PrayerController controller;
+  final PrayerWidgetFamily family;
+  final String? hijriLabel;
   final bool selected;
   final VoidCallback onTap;
 
@@ -589,109 +611,348 @@ class _WallpaperToggle extends StatelessWidget {
         ? KhatwaTokens.dark.bg
         : KhatwaTokens.light.card;
     return InkWell(
+      key: ValueKey('widget_family_${family.key}'),
       onTap: onTap,
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(18),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
-          color: selected ? tok.pri : Colors.transparent,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: selected ? tok.pri : tok.line),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w700,
-            color: selected ? onPri : tok.muted,
+          color: tok.card,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: selected ? tok.pri : tok.line,
+            width: selected ? 2 : 1,
           ),
+        ),
+        child: Stack(
+          children: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _WallpaperStage(
+                  height: 104,
+                  child: _FittedPreview(
+                    hijriLabel: hijriLabel,
+                    controller: controller,
+                    config: PrayerWidgetConfig.defaultsFor(family),
+                    maxHeight: 64,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  family.arabic,
+                  maxLines: 2,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    height: 1.3,
+                  ),
+                ),
+                Text(
+                  family.sizeLabel,
+                  maxLines: 1,
+                  style: TextStyle(fontSize: 12, color: tok.muted),
+                ),
+              ],
+            ),
+            if (selected)
+              PositionedDirectional(
+                top: 0,
+                end: 0,
+                child: Container(
+                  width: 22,
+                  height: 22,
+                  decoration: BoxDecoration(
+                    color: tok.pri,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(LucideIcons.check, size: 14, color: onPri),
+                ),
+              ),
+          ],
         ),
       ),
     );
   }
 }
 
-class _ColorField extends StatelessWidget {
-  const _ColorField({
-    required this.keyPrefix,
-    required this.label,
+class _PlacedWidgetRow extends StatelessWidget {
+  const _PlacedWidgetRow({
+    required this.instance,
+    required this.family,
+    required this.size,
+    required this.onTap,
+  });
+
+  final Map<String, Object?> instance;
+  final PrayerWidgetFamily family;
+  final PrayerWidgetSize size;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tok = KhatwaTokens.of(context);
+    final id = (instance['id'] as num?)?.toInt();
+    return InkWell(
+      key: ValueKey('widget_instance_$id'),
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: tok.card,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: tok.line),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                '${family.arabic} · ${size.arabic}',
+                maxLines: 2,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  height: 1.35,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              'تخصيص',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: tok.pri,
+              ),
+            ),
+            Icon(LucideIcons.chevronLeft, size: 18, color: tok.muted),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ElementColorRow extends StatelessWidget {
+  const _ElementColorRow({
+    required this.element,
     required this.value,
+    required this.expanded,
+    required this.onToggle,
     required this.onPick,
   });
-  final String keyPrefix;
-  final String label;
+
+  final _Element element;
   final int value;
+  final bool expanded;
+  final VoidCallback onToggle;
   final ValueChanged<int> onPick;
 
   @override
   Widget build(BuildContext context) {
     final tok = KhatwaTokens.of(context);
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
+        InkWell(
+          key: ValueKey('element_row_${element.keyPrefix}'),
+          onTap: onToggle,
+          borderRadius: BorderRadius.circular(14),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+            decoration: BoxDecoration(
+              color: tok.card,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: tok.line),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 24,
+                  height: 24,
+                  decoration: BoxDecoration(
+                    color: Color(value),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: tok.line, width: 2),
+                  ),
                 ),
-              ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    element.label,
+                    maxLines: 2,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      height: 1.35,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    prayerWidgetSwatchName(value),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 13, color: tok.muted),
+                  ),
+                ),
+                Icon(
+                  expanded ? LucideIcons.chevronUp : LucideIcons.chevronDown,
+                  size: 18,
+                  color: tok.muted,
+                ),
+              ],
             ),
-            const SizedBox(width: 8),
-            Container(
-              width: 14,
-              height: 14,
-              decoration: BoxDecoration(
-                color: Color(value),
-                shape: BoxShape.circle,
-                border: Border.all(color: tok.line),
-              ),
-            ),
-            const SizedBox(width: 5),
-            Flexible(
-              child: Text(
-                prayerWidgetSwatchName(value),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 11, color: tok.muted),
-              ),
-            ),
-          ],
+          ),
         ),
-        const SizedBox(height: 7),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              for (var i = 0; i < kPrayerWidgetPalette.length; i++)
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(end: 8),
-                  child: _ColorDot(
-                    key: ValueKey('${keyPrefix}_color_$i'),
+        if (expanded)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 10, 4, 4),
+            child: Wrap(
+              spacing: 9,
+              runSpacing: 9,
+              children: [
+                for (var i = 0; i < kPrayerWidgetPalette.length; i++)
+                  _ColorDot(
+                    key: ValueKey('${element.keyPrefix}_color_$i'),
                     color: Color(kPrayerWidgetPalette[i].argb),
                     selected: value == kPrayerWidgetPalette[i].argb,
                     onTap: () => onPick(kPrayerWidgetPalette[i].argb),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
-        ),
       ],
+    );
+  }
+}
+
+class _SettingRow extends StatelessWidget {
+  const _SettingRow({
+    required this.label,
+    required this.sub,
+    required this.trailing,
+  });
+
+  final String label;
+  final String sub;
+  final Widget trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final tok = KhatwaTokens.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      decoration: BoxDecoration(
+        color: tok.card,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: tok.line),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    height: 1.35,
+                  ),
+                ),
+                Text(
+                  sub,
+                  style: TextStyle(fontSize: 12, height: 1.4, color: tok.muted),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          trailing,
+        ],
+      ),
+    );
+  }
+}
+
+/// A segmented choice whose labels wrap instead of truncating at large
+/// system fonts.
+class _Segmented<T> extends StatelessWidget {
+  const _Segmented({
+    required this.options,
+    required this.selected,
+    required this.labelOf,
+    required this.keyOf,
+    required this.onPick,
+  });
+
+  final List<T> options;
+  final T selected;
+  final String Function(T) labelOf;
+  final Key Function(T) keyOf;
+  final ValueChanged<T> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final tok = KhatwaTokens.of(context);
+    final onPri = tok.pri.computeLuminance() > 0.5
+        ? KhatwaTokens.dark.bg
+        : KhatwaTokens.light.card;
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: tok.card,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: tok.line),
+      ),
+      child: Row(
+        children: [
+          for (final option in options)
+            Expanded(
+              child: InkWell(
+                key: keyOf(option),
+                onTap: () => onPick(option),
+                borderRadius: BorderRadius.circular(999),
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 40),
+                  alignment: Alignment.center,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: option == selected ? tok.pri : Colors.transparent,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    labelOf(option),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      height: 1.3,
+                      color: option == selected ? onPri : tok.muted,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
 
 class _ColorDot extends StatelessWidget {
   const _ColorDot({
-    super.key,
     required this.color,
     required this.selected,
     required this.onTap,
+    super.key,
   });
   final Color color;
   final bool selected;
@@ -701,7 +962,7 @@ class _ColorDot extends StatelessWidget {
   Widget build(BuildContext context) {
     final tok = KhatwaTokens.of(context);
     final ink = color.computeLuminance() > 0.55
-        ? const Color(0xFF10201C)
+        ? const Color(0xFF14181A)
         : Colors.white;
     return InkWell(
       onTap: onTap,
@@ -713,7 +974,7 @@ class _ColorDot extends StatelessWidget {
           color: color,
           shape: BoxShape.circle,
           border: Border.all(
-            color: selected ? tok.ink : tok.line,
+            color: selected ? tok.pri : tok.line,
             width: selected ? 3 : 1,
           ),
         ),

@@ -101,4 +101,18 @@ void main() {
     final store = RepoPrayerStore(prefs);
     expect(await store.loadSettings(), isNull);
   });
+
+  test('legacy stored iqama values load but never drive the offsets', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      RepoPrayerStore.settingsKey:
+          '{"iqamaReminderMinutes":45,"iqamaMinutes":{"fajr":5,"isha":60}}',
+    });
+    final prefs = await SharedPreferences.getInstance();
+    final back = await RepoPrayerStore(prefs).loadSettings();
+    expect(back, isNotNull);
+    expect(back!.iqamaMinutesFor(Prayer.fajr), 20);
+    expect(back.iqamaMinutesFor(Prayer.isha), 15);
+    expect(back.iqamaMinutesFor(Prayer.maghrib), 10);
+    expect(back.iqamaMinutesFor(Prayer.sunrise), 0);
+  });
 }

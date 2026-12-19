@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/features/prayer/application/prayer_controller.dart';
+import 'package:khatwa/features/prayer/data/adhan_plan.dart'
+    show prayerMinutesLabel;
 import 'package:khatwa/features/prayer/data/calc.dart';
 import 'package:khatwa/features/prayer/data/cities.dart';
 import 'package:khatwa/features/prayer/data/services.dart';
@@ -137,14 +139,11 @@ class PrayerSettingsScreen extends StatelessWidget {
     );
   }
 
-  String _iqamaSummary(PrayerSettings s) {
-    final configured = <String>[];
-    for (final p in obligatoryPrayers) {
-      final minutes = s.iqamaMinutes[p] ?? s.iqamaReminderMinutes;
-      if (minutes > 0) configured.add('${p.arabic} $minutesد');
-    }
-    return configured.isEmpty ? 'بدون إقامة' : configured.join(' · ');
-  }
+  /// The app-determined iqama offsets, e.g.
+  /// «الفجر 20د · الظهر 15د · العصر 15د · المغرب 10د · العشاء 15د».
+  String _iqamaSummary(PrayerSettings s) => [
+    for (final p in obligatoryPrayers) '${p.arabic} ${s.iqamaMinutesFor(p)}د',
+  ].join(' · ');
 
   String _adjustmentsSummary(PrayerSettings s) {
     final parts = <String>[];
@@ -948,6 +947,8 @@ Widget _minutesRow(
   );
 }
 
+/// Read-only: iqama offsets are determined by the app, not the member, so
+/// this screen only shows today's iqama time for each prayer.
 class _IqamaScreen extends StatelessWidget {
   const _IqamaScreen({required this.controller});
   final PrayerController controller;
@@ -967,18 +968,36 @@ class _IqamaScreen extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.fromLTRB(6, 0, 6, 10),
               child: Text(
-                'حدّد لكل صلاة كم دقيقة تفصل بين دخول الوقت والإقامة. '
-                'تظهر الإقامة في أدوات الصلاة، وإن لم تُحدَّد لصلاة فلا '
-                'تظهر لها إقامة.',
+                'مواعيد الإقامة محدّدة في التطبيق بعد دخول وقت كل صلاة، '
+                'وتظهر في تنبيهات الصلاة وأدواتها.',
                 style: TextStyle(fontSize: 13, color: tok.muted),
               ),
             ),
             for (final p in obligatoryPrayers)
-              _minutesRow(
-                context,
-                'إقامة ${p.arabic}',
-                c.iqamaMinutesFor(p),
-                (v) => unawaited(c.setIqamaMinutes(p, v)),
+              Card(
+                elevation: 0,
+                margin: const EdgeInsets.only(bottom: 8),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: ListTile(
+                  leading: Icon(prayerIcon(p), size: 21),
+                  title: Text(
+                    'إقامة ${p.arabic}',
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: Text(
+                    'بعد الأذان بـ${prayerMinutesLabel(c.iqamaMinutesFor(p))}',
+                  ),
+                  trailing: Text(
+                    formatTimeAr(c.iqamaTimeFor(p)!),
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
               ),
           ],
         ),

@@ -83,12 +83,26 @@ class PrayerSettings {
   Map<Prayer, PrayerNotifyMode> notifyModes;
   Map<Prayer, bool> bellEnabled;
   int preAdhanReminderMinutes;
-  int iqamaReminderMinutes;
 
-  /// Per-prayer iqama delay in minutes. A prayer without an entry has no
-  /// iqama configured (0), so the widget never invents one.
+  /// Legacy user-configured iqama values, kept only so settings written by
+  /// older versions still load and round-trip. Iqama is determined by the
+  /// app now (see [appIqamaMinutes]); these no longer drive any behaviour.
+  int iqamaReminderMinutes;
   Map<Prayer, int> iqamaMinutes;
-  int iqamaMinutesFor(Prayer prayer) => iqamaMinutes[prayer] ?? 0;
+
+  /// The app-determined iqama delay after the adhan, in minutes, per prayer.
+  /// Fixed for every member — not a user setting. Sunrise has no iqama.
+  static const Map<Prayer, int> appIqamaMinutes = {
+    Prayer.fajr: 20,
+    Prayer.dhuhr: 15,
+    Prayer.asr: 15,
+    Prayer.maghrib: 10,
+    Prayer.isha: 15,
+  };
+
+  /// Minutes from the adhan to the iqama for [prayer] (0 for sunrise),
+  /// always the app-fixed offset regardless of any legacy stored value.
+  int iqamaMinutesFor(Prayer prayer) => appIqamaMinutes[prayer] ?? 0;
   bool fridayReminder;
   bool silentDuringPrayer;
   int silentDurationMinutes;

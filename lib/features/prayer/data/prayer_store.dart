@@ -127,6 +127,9 @@ class RepoPrayerStore implements PrayerStore {
     },
     'bellEnabled': {for (final e in s.bellEnabled.entries) e.key.name: e.value},
     'preAdhanReminderMinutes': s.preAdhanReminderMinutes,
+    // Legacy user iqama values: still written/read so older builds and
+    // stored blobs stay compatible, but iqama offsets are app-determined
+    // now and these never drive behaviour.
     'iqamaReminderMinutes': s.iqamaReminderMinutes,
     'iqamaMinutes': {
       for (final e in s.iqamaMinutes.entries) e.key.name: e.value,

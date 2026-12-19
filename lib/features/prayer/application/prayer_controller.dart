@@ -301,24 +301,12 @@ class PrayerController extends ChangeNotifier {
     await _changed();
   }
 
-  Future<void> setIqamaMinutes(Prayer prayer, int minutes) async {
-    settings.iqamaMinutes = {
-      ...settings.iqamaMinutes,
-      prayer: minutes.clamp(0, 60),
-    };
-    await _changed();
-  }
+  /// The app-determined iqama delay for [prayer] (fixed offsets, not a user
+  /// setting; 0 for sunrise).
+  int iqamaMinutesFor(Prayer prayer) => settings.iqamaMinutesFor(prayer);
 
-  /// The iqama delay for [prayer], honouring the legacy global setting when
-  /// the member has never opened the per-prayer editor.
-  int iqamaMinutesFor(Prayer prayer) {
-    final specific = settings.iqamaMinutes[prayer];
-    if (specific != null) return specific;
-    return settings.iqamaReminderMinutes;
-  }
-
-  /// The instant the iqama starts for the current day's [prayer], when one is
-  /// configured; null means no iqama is shown (never an invented time).
+  /// The instant the iqama starts for the current day's [prayer]; null only
+  /// for sunrise, which has no iqama.
   DateTime? iqamaTimeFor(Prayer prayer) {
     final minutes = iqamaMinutesFor(prayer);
     if (minutes <= 0) return null;

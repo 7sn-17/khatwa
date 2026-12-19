@@ -30,7 +30,7 @@ void main() {
       expect(round.titleColor, 0xFFD8C3A5);
       expect(round.backgroundColor, 0xFF142520);
       expect(round.opacity, 0.7);
-      expect(PrayerWidgetFamily.minimal.arabic, 'الصلاة القادمة');
+      expect(PrayerWidgetFamily.minimal.arabic, 'المصغّر الشفاف');
       expect(kPrayerWidgetPalette.first.argb, 0xFFFFFFFF);
       expect(kPrayerWidgetPalette[1].argb, 0xFF000000);
       expect(kPrayerWidgetPalette.length, greaterThanOrEqualTo(12));
@@ -190,20 +190,28 @@ void main() {
             )
             .millisecondsSinceEpoch;
     expect(fajr['ms'], expectedMs);
-    expect(fajr['iqamaMinutes'], 20);
+    // Iqama is app-determined per prayer, not a per-widget/user choice.
+    expect(fajr['iqamaMinutes'], settings.iqamaMinutesFor(Prayer.fajr));
     expect(fajr['timeShort'], '06:06');
     expect(fajr['time'], contains('6:06'));
     expect(snapshot['previousIshaMs'], isA<int>());
-    expect((times['maghrib']! as Map<String, Object?>)['iqamaMinutes'], 5);
-    expect((times['dhuhr']! as Map<String, Object?>)['iqamaMinutes'], 0);
+    expect(
+      (times['maghrib']! as Map<String, Object?>)['iqamaMinutes'],
+      settings.iqamaMinutesFor(Prayer.maghrib),
+    );
+    expect(
+      (times['dhuhr']! as Map<String, Object?>)['iqamaMinutes'],
+      settings.iqamaMinutesFor(Prayer.dhuhr),
+    );
     final config = snapshot['config']! as Map<String, Object?>;
     expect(config['family'], 'gridImage');
     expect(config['opacity'], 0.8);
   });
 
-  test('no configured iqama stays zero in the snapshot', () {
+  test('snapshot carries the app-determined iqama for every prayer', () {
+    final settings = PrayerSettings();
     final snapshot = PrayerWidgetService.buildSnapshot(
-      settings: PrayerSettings(),
+      settings: settings,
       now: DateTime(2026, 12, 18, 12),
       dark: false,
       config: const PrayerWidgetConfig(),
@@ -211,8 +219,117 @@ void main() {
     final days = snapshot['days']! as List<Object?>;
     final times =
         (days.first! as Map<String, Object?>)['times']! as Map<String, Object?>;
-    for (final key in ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha']) {
-      expect((times[key]! as Map<String, Object?>)['iqamaMinutes'], 0);
+    for (final prayer in obligatoryPrayers) {
+      expect(
+        (times[prayer.name]! as Map<String, Object?>)['iqamaMinutes'],
+        settings.iqamaMinutesFor(prayer),
+      );
+      expect(settings.iqamaMinutesFor(prayer), greaterThan(0));
     }
+  });
+
+  test('the eight designs carry the simulation names, keys and defaults', () {
+    expect(PrayerWidgetFamily.values.length, 8);
+    const expected = <PrayerWidgetFamily, (String, String)>{
+      PrayerWidgetFamily.circular: ('circular', 'الدائرة الشفافة'),
+      PrayerWidgetFamily.glassBar: ('glassBar', 'الشريط الزجاجي'),
+      PrayerWidgetFamily.gridImage: ('gridImage', 'بطاقة الصورة'),
+      PrayerWidgetFamily.grid: ('grid', 'شبكة اليوم'),
+      PrayerWidgetFamily.arc: ('arc', 'قوس النهار'),
+      PrayerWidgetFamily.list: ('list', 'قائمة اليوم'),
+      PrayerWidgetFamily.minimal: ('minimal', 'المصغّر الشفاف'),
+      PrayerWidgetFamily.date: ('date', 'التاريخ بخط عربي'),
+    };
+    for (final entry in expected.entries) {
+      expect(entry.key.key, entry.value.$1);
+      expect(entry.key.arabic, entry.value.$2);
+      final fresh = PrayerWidgetConfig.defaultsFor(entry.key);
+      expect(fresh.family, entry.key);
+      expect(
+        fresh.elementColors.every((c) => c == 0xFFFFFFFF),
+        isTrue,
+        reason: '${entry.key.key} must default to white elements',
+      );
+      expect(fresh.showIqama, isTrue);
+      expect(entry.key.supportedSizes, contains(fresh.size));
+    }
+    expect(
+      PrayerWidgetConfig.defaultsFor(PrayerWidgetFamily.circular)
+          .effectiveBackgroundMode,
+      PrayerWidgetBackgroundMode.transparent,
+    );
+    expect(
+      PrayerWidgetConfig.defaultsFor(PrayerWidgetFamily.minimal)
+          .effectiveBackgroundMode,
+      PrayerWidgetBackgroundMode.transparent,
+    );
+    expect(
+      PrayerWidgetConfig.defaultsFor(PrayerWidgetFamily.glassBar)
+          .effectiveBackgroundMode,
+      PrayerWidgetBackgroundMode.glass,
+    );
+    for (final family in [
+      PrayerWidgetFamily.gridImage,
+      PrayerWidgetFamily.grid,
+      PrayerWidgetFamily.arc,
+      PrayerWidgetFamily.list,
+      PrayerWidgetFamily.date,
+    ]) {
+      expect(
+        PrayerWidgetConfig.defaultsFor(family).effectiveBackgroundMode,
+        PrayerWidgetBackgroundMode.dark,
+        reason: family.key,
+      );
+    }
+  });
+
+  test('background mode and showIqama round-trip; legacy JSON defaults', () {
+    const config = PrayerWidgetConfig(
+      family: PrayerWidgetFamily.arc,
+      backgroundMode: PrayerWidgetBackgroundMode.light,
+      showIqama: false,
+    );
+    final json = config.toJson();
+    expect(json['backgroundMode'], 'light');
+    expect(json['showIqama'], isFalse);
+    final round = PrayerWidgetConfig.fromJson(Map<String, dynamic>.from(json));
+    expect(round.effectiveBackgroundMode, PrayerWidgetBackgroundMode.light);
+    expect(round.showIqama, isFalse);
+
+    // A config saved before these fields existed: family default background,
+    // iqama shown.
+    final legacy = PrayerWidgetConfig.fromJson(<String, dynamic>{
+      'family': 'glassBar',
+      'ringColor': 0xFFFFFFFF,
+    });
+    expect(legacy.family, PrayerWidgetFamily.glassBar);
+    expect(legacy.effectiveBackgroundMode, PrayerWidgetBackgroundMode.glass);
+    expect(legacy.showIqama, isTrue);
+    final bogus = PrayerWidgetConfig.fromJson(<String, dynamic>{
+      'family': 'date',
+      'backgroundMode': 'sparkly',
+      'showIqama': 'yes',
+    });
+    expect(bogus.effectiveBackgroundMode, PrayerWidgetBackgroundMode.dark);
+  });
+
+  test('light background flips white elements to black and back', () {
+    final fresh = PrayerWidgetConfig.defaultsFor(PrayerWidgetFamily.grid);
+    final light = fresh.applyingBackgroundMode(
+      PrayerWidgetBackgroundMode.light,
+    );
+    expect(light.elementColors.every((c) => c == 0xFF000000), isTrue);
+    final back = light.applyingBackgroundMode(PrayerWidgetBackgroundMode.dark);
+    expect(back.elementColors.every((c) => c == 0xFFFFFFFF), isTrue);
+
+    // A deliberately chosen colour is never flipped.
+    final gold = fresh
+        .copyWith(nameColor: 0xFFC08A2E)
+        .applyingBackgroundMode(PrayerWidgetBackgroundMode.light);
+    expect(gold.nameColor, 0xFFC08A2E);
+    expect(gold.timeColor, 0xFF000000);
+
+    final base = fresh.withBaseColor(0xFF0E5A4F);
+    expect(base.elementColors.every((c) => c == 0xFF0E5A4F), isTrue);
   });
 }

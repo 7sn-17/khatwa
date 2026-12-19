@@ -134,4 +134,31 @@ void main() {
     expect(scheduler.reschedules, before + 3);
     controller.dispose();
   });
+
+  test('iqama offsets are app-fixed and sunrise has none', () async {
+    final store = InMemoryPrayerStore();
+    await store.saveSettings(
+      PrayerSettings(
+        iqamaReminderMinutes: 45,
+        iqamaMinutes: const {Prayer.fajr: 5},
+      ),
+    );
+    final controller = PrayerController(
+      store: store,
+      scheduler: _RecordingScheduler(),
+    );
+    await controller.init();
+    expect(controller.iqamaMinutesFor(Prayer.fajr), 20);
+    expect(controller.iqamaMinutesFor(Prayer.dhuhr), 15);
+    expect(controller.iqamaMinutesFor(Prayer.asr), 15);
+    expect(controller.iqamaMinutesFor(Prayer.maghrib), 10);
+    expect(controller.iqamaMinutesFor(Prayer.isha), 15);
+    expect(controller.iqamaMinutesFor(Prayer.sunrise), 0);
+    expect(
+      controller.iqamaTimeFor(Prayer.fajr),
+      controller.today[Prayer.fajr].add(const Duration(minutes: 20)),
+    );
+    expect(controller.iqamaTimeFor(Prayer.sunrise), isNull);
+    controller.dispose();
+  });
 }
