@@ -635,10 +635,11 @@ object KhatwaWidgetUpdater {
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val radius = height / 2f
+        val c = color
         val track = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(45, Color.red(color), Color.green(color), Color.blue(color))
+            this.color = Color.argb(45, Color.red(c), Color.green(c), Color.blue(c))
         }
-        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = c }
         canvas.drawRoundRect(RectF(0f, 0f, width.toFloat(), height.toFloat()), radius, radius, track)
         val w = width.toFloat() * progress.coerceIn(0f, 1f)
         if (w > 0f) {
