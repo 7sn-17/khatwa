@@ -522,7 +522,7 @@ object KhatwaWidgetUpdater {
     fun hijriLabel(ms: Long): String {
         return try {
             val cal = IslamicCalendar()
-            cal.calculationType = IslamicCalendar.CalculationType.ISLAMIC_UMMALQURA
+            cal.calculationType = IslamicCalendar.CalculationType.ISLAMIC_UMALQURA
             cal.timeInMillis = ms
             val day = cal.get(android.icu.util.Calendar.DAY_OF_MONTH)
             val month = cal.get(android.icu.util.Calendar.MONTH)

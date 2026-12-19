@@ -385,11 +385,9 @@ class KhatwaPlaybackService : MediaSessionService() {
         // One UI media-panel controls, and nothing in the shade.
         addSession(session)
         // A stopped/cleared player must take the card down, not leave a
-        // dead play button behind (paused is STATE_READY, so the paused
-        // card with its resume button is unaffected).
-        setShowNotificationForIdlePlayer(
-            MediaSessionService.SHOW_NOTIFICATION_FOR_IDLE_PLAYER_NEVER,
-        )
+        // dead play button behind: stopAndFinish() removes the session and
+        // stops the foreground (Media3 1.5.1 has no idle-player mode setter;
+        // removing the session is the supported way to clear the card).
         player.addListener(object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 emitState()
@@ -531,7 +529,7 @@ class KhatwaPlaybackService : MediaSessionService() {
         .setTitle(title)
         .setDisplayTitle(title)
         .setArtist(artist)
-        .setDisplaySubtitle(artist)
+        .setSubtitle(artist)
         .setAlbumTitle(album)
         .setIsPlayable(true)
         .build()
