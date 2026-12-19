@@ -515,7 +515,10 @@ class _Design extends StatelessWidget {
             children: [
               Positioned.fill(
                 child: CustomPaint(
-                  painter: _CircleProgressPainter(color: ring, progress: data.progress),
+                  painter: _CircleProgressPainter(
+                    color: ring,
+                    progress: data.progress,
+                  ),
                 ),
               ),
               // Central 66% safe area: nothing touches the ring.
