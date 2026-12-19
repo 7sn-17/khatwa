@@ -229,7 +229,9 @@ void main() {
       );
       await _capture(tester, 'prayer_settings_$suffix');
 
-      // Prayer widgets gallery (circular + next-prayer family)
+      // Prayer widgets gallery (circular + next-prayer family). Reset the
+      // saved gallery default so both theme captures start from circular.
+      SharedPreferences.setMockInitialValues(<String, Object>{});
       await _pumpShot(
         tester,
         PrayerTheme(child: PrayerWidgetGalleryScreen(controller: c)),

@@ -82,33 +82,36 @@ class PrayerWidgetPreview extends StatelessWidget {
               .clamp(0.0, 1.0)
         : _periodProgress(now, next);
     final shape = sizeFor(config.family, config.size);
-    return Directionality(
-      textDirection: TextDirection.rtl,
-      child: switch (config.family) {
-        PrayerWidgetFamily.circular => _circular(
-          shape.shortestSide,
-          displayPrayer,
-          displayTime,
-          countdown,
-          progress,
-        ),
-        PrayerWidgetFamily.minimal => _minimal(
-          shape,
-          displayPrayer,
-          displayTime,
-          countdown,
-          progress,
-        ),
-        PrayerWidgetFamily.gridImage ||
-        PrayerWidgetFamily.grid ||
-        PrayerWidgetFamily.list => _timesCard(
-          shape,
-          active,
-          iqamaPhase,
-          next,
-          countdown,
-        ),
-      },
+    return DefaultTextStyle(
+      style: const TextStyle(decoration: TextDecoration.none),
+      child: Directionality(
+        textDirection: TextDirection.rtl,
+        child: switch (config.family) {
+          PrayerWidgetFamily.circular => _circular(
+            shape.shortestSide,
+            displayPrayer,
+            displayTime,
+            countdown,
+            progress,
+          ),
+          PrayerWidgetFamily.minimal => _minimal(
+            shape,
+            displayPrayer,
+            displayTime,
+            countdown,
+            progress,
+          ),
+          PrayerWidgetFamily.gridImage ||
+          PrayerWidgetFamily.grid ||
+          PrayerWidgetFamily.list => _timesCard(
+            shape,
+            active,
+            iqamaPhase,
+            next,
+            countdown,
+          ),
+        },
+      ),
     );
   }
 
