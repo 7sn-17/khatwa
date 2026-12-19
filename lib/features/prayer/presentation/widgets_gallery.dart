@@ -631,9 +631,16 @@ class _ColorField extends StatelessWidget {
       children: [
         Row(
           children: [
-            Text(
-              label,
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+            Expanded(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ),
             const SizedBox(width: 8),
             Container(
@@ -646,9 +653,13 @@ class _ColorField extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 5),
-            Text(
-              prayerWidgetSwatchName(value),
-              style: TextStyle(fontSize: 11, color: tok.muted),
+            Flexible(
+              child: Text(
+                prayerWidgetSwatchName(value),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 11, color: tok.muted),
+              ),
             ),
           ],
         ),

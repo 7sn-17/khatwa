@@ -102,6 +102,14 @@ void main() {
     await tester.ensureVisible(gridChip);
     await tester.tap(gridChip);
     await tester.pumpAndSettle();
+    for (
+      var i = 0;
+      i < 10 && find.byType(PrayerWidgetPreview).evaluate().isEmpty;
+      i++
+    ) {
+      await tester.drag(find.byType(ListView), const Offset(0, 350));
+      await tester.pumpAndSettle();
+    }
     preview = tester.widget<PrayerWidgetPreview>(
       find.byType(PrayerWidgetPreview),
     );
