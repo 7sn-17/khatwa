@@ -170,7 +170,6 @@ class RepoAdhanScheduler implements AdhanScheduler {
       priority: Priority.high,
       category: AndroidNotificationCategory.reminder,
       visibility: NotificationVisibility.public,
-      playSound: true,
     ),
   );
 

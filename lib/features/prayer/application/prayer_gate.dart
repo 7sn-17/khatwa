@@ -5,7 +5,6 @@ import 'package:khatwa/features/prayer/application/prayer_launch.dart';
 import 'package:khatwa/features/prayer/application/prayer_providers.dart';
 import 'package:khatwa/features/prayer/data/prayer_device.dart';
 import 'package:khatwa/features/prayer/presentation/prayer_entry_screen.dart';
-import 'package:khatwa/features/prayer/presentation/prayer_entry_theme.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:material_ui/material_ui.dart';
 
