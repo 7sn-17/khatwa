@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:audio_service/audio_service.dart';
-import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 
@@ -24,18 +23,13 @@ Future<KhatwaAudioHandler> initKhatwaAudioService() async {
   if (existing != null) return existing;
   final handler = await AudioService.init(
     builder: KhatwaAudioHandler.new,
-    config: AudioServiceConfig(
+    config: const AudioServiceConfig(
       androidNotificationChannelId: khatwaPlaybackChannelId,
       androidNotificationChannelName: 'تشغيل الصوت — خطوة',
       androidNotificationChannelDescription: 'التحكم في تلاوة القرآن والأذان',
       notificationColor: KhatwaColors.emerald,
       androidNotificationIcon: 'drawable/ic_notification',
-      androidNotificationOngoing: false,
       androidStopForegroundOnPause: false,
-      androidNotificationClickStartsActivity: true,
-      androidResumeOnClick: true,
-      fastForwardInterval: const Duration(seconds: 10),
-      rewindInterval: const Duration(seconds: 10),
     ),
   );
   khatwaAudioHandler = handler;
@@ -52,19 +46,19 @@ Future<KhatwaAudioHandler> initKhatwaAudioService() async {
 class KhatwaAudioHandler extends BaseAudioHandler
     with QueueHandler, SeekHandler {
   KhatwaAudioHandler() {
-    _events = player.playbackEventStream.listen(
+    // The handler lives for the whole process; these listeners are deliberately
+    // never cancelled until the process ends.
+    player.playbackEventStream.listen(
       (_) => _broadcastState(),
       onError: (Object _) {},
     );
-    _states = player.playerStateStream.listen((_) => _broadcastState());
+    player.playerStateStream.listen((_) => _broadcastState());
     _broadcastState();
   }
 
   /// The one player for recitation, adhan previews and the full adhan.
   final AudioPlayer player = AudioPlayer();
 
-  StreamSubscription<PlaybackEvent>? _events;
-  StreamSubscription<PlayerState>? _states;
   String? _owner;
 
   /// Which feature last loaded the shared player (`recitation`, `adhan`...),
@@ -95,7 +89,7 @@ class KhatwaAudioHandler extends BaseAudioHandler
   }
 
   /// Updates the notification metadata (the ayah line) without reloading.
-  void updateMediaItem(MediaItem item) {
+  void showMediaItem(MediaItem item) {
     mediaItem.add(item);
   }
 
@@ -109,7 +103,7 @@ class KhatwaAudioHandler extends BaseAudioHandler
     }
     if (clearMediaItem) mediaItem.add(null);
     final current = playbackState.hasValue
-        ? playbackState.value!
+        ? playbackState.value
         : PlaybackState();
     playbackState.add(
       current.copyWith(
@@ -163,12 +157,10 @@ class KhatwaAudioHandler extends BaseAudioHandler
       ProcessingState.ready => AudioProcessingState.ready,
       ProcessingState.completed => AudioProcessingState.completed,
     };
+    final toggle = player.playing ? MediaControl.pause : MediaControl.play;
     playbackState.add(
       playbackState.value.copyWith(
-        controls: <MediaControl>[
-          player.playing ? MediaControl.pause : MediaControl.play,
-          MediaControl.stop,
-        ],
+        controls: <MediaControl>[toggle, MediaControl.stop],
         systemActions: const <MediaAction>{
           MediaAction.seek,
           MediaAction.seekForward,

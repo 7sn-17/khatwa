@@ -13,6 +13,11 @@ dependencies:
   # Damascus time here (flutter_local_notifications already pulls it in, but the
   # depend_on_referenced_packages lint wants it declared).
   android_intent_plus: ^6.1.0
+  # Recitation (design §6.10): one shared player and a direct audio_service
+  # media session/foreground service. Direct audio_service (instead of the
+  # single-player just_audio_background proxy) lets recitation and adhan share
+  # one AudioPlayer and guarantees the media notification's visibility.
+  audio_service: 0.18.19
   # Pure-Dart Brotli: a downloaded QCF page font is stored compressed and
   # inflated in memory, with no native plugin (WOFF2 is not loadable).
   brotli_fast: ^1.0.0
@@ -64,11 +69,6 @@ dependencies:
   image_picker: ^1.1.2
   intl: ^0.20.3
   json_annotation: ^4.12.0
-  # Recitation (design §6.10): one shared player and a direct audio_service
-  # media session/foreground service. Direct audio_service (instead of the
-  # single-player just_audio_background proxy) lets recitation and adhan share
-  # one AudioPlayer and guarantees the media notification's visibility.
-  audio_service: 0.18.19
   just_audio: ^0.10.6
   lucide_icons_flutter: ^4.0.4
   material_ui: ^1.12.0

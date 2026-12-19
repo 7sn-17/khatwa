@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:audio_service/audio_service.dart' show MediaItem;
+import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:khatwa/core/media/audio_playback.dart';
 import 'package:khatwa/core/media/media_notification_permission.dart';
@@ -326,7 +326,7 @@ class RecitationController extends _$RecitationController {
         _loadedChapter = chapter;
       } else {
         await _player.seek(verse.start);
-        _handler?.updateMediaItem(_mediaItem(chapter, verse.location));
+        _handler?.showMediaItem(_mediaItem(chapter, verse.location));
       }
       _timings = timings;
       unawaited(_player.play());
@@ -367,7 +367,7 @@ class RecitationController extends _$RecitationController {
     final value = RecitationCursor(location: verse.location, word: word);
     if (cursor.value != value) cursor.value = value;
     if (verse.location != current.location && current.chapter != null) {
-      _handler?.updateMediaItem(_mediaItem(current.chapter!, verse.location));
+      _handler?.showMediaItem(_mediaItem(current.chapter!, verse.location));
     }
     state = current.copyWith(
       position: position,
