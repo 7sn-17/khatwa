@@ -299,3 +299,24 @@ prayer screen and the «عُدّة» pill so they agree.
   `widget_snapshot_test.dart` (same engine, offsets, per-prayer iqama, config),
   `custom_voice_test.dart` (register/persist/fallback), plus the adhkar cleanup
   suite (`adhkar_content_cleanup_test.dart`).
+
+## 1.3.1 — media notification root-cause fix + first-run full-screen permission
+
+* Replaced the single-player `just_audio_background` proxy with direct
+  `audio_service: 0.18.19` and one shared `KhatwaAudioHandler`/`AudioPlayer`
+  (`lib/core/media/audio_playback.dart`). The notification title is
+  `سورة … · آية …` + reciter label; play/pause/stop work from the shade, lock
+  screen and media panel; previews clear on completion; `onTaskRemoved` clears
+  on swipe-away. Native `PrayerNativeExtras` pre-creates
+  `khatwa_playback_v2` at DEFAULT importance/public visibility so Samsung One
+  UI cannot hide it as a silent channel. Full audit and device steps:
+  `docs/media-notification-audit.md`.
+* First prayer entry now shows one combined **أذونات مواقيت الصلاة** card:
+  notifications, exact alarms, location, and **تنبيهات الشاشة الكاملة** with
+  «حتى يظهر الأذان على شاشتك وقت الصلاة» and a direct system-settings button.
+  The state and enable row remain in Settings → الأذونات; a declined
+  full-screen permission is gently reminded at most once on a later entry.
+  Store flags: `permissions_prompt_seen`, `fullscreen_retry_seen`.
+* Theme contrast fix: the seeded color scheme keeps a light `onPrimary` on the
+  brand emerald in both themes, so filled/primary buttons are never dark-green
+  on dark-green.

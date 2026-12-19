@@ -549,13 +549,18 @@ Strict downward dependency: **ui → logic → data**. Do not skip layers.
   `RecitationController.cursor` **alone** (a `ValueNotifier`, five word changes a
   second) while the reader watches only the *ayah*, so a moving highlight never
   rebuilds a page. An ayah split across two printed pages counts from the
-  **ayah's** first word, not the page's. Background playback is `just_audio` +
-  `just_audio_background` — the generated manifest carries the media service, the
-  media-button receiver and `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `MainActivity`
-  extends `AudioServiceActivity`, and `main.dart` arms it **best-effort** so a
-  device where the service cannot start still plays. Never add a second player,
-  never fetch the audio through our server, and never cache the audio itself
-  except through the member's own download.
+  **ayah's** first word, not the page's. Background playback is `just_audio` behind a **direct `audio_service`
+  handler** (`lib/core/media/audio_playback.dart`): one shared `AudioPlayer`,
+  `KhatwaAudioHandler`, started before `runApp`; recitation and adhan both load
+  through its `load(...)` so the single media session owns one real foreground
+  service and notification. Never reintroduce `just_audio_background` (its
+  proxy rejects a second active player) or a second player instance. The
+  channel `khatwa_playback_v2` is pre-created natively at DEFAULT importance and
+  `VISIBILITY_PUBLIC` (audio_service's fallback is LOW, hidden on Samsung One
+  UI). `MainActivity` extends `AudioServiceActivity`; the generated manifest
+  keeps the media service, media-button receiver and
+  `FOREGROUND_SERVICE_MEDIA_PLAYBACK`. Never fetch the audio through our server,
+  and never cache the audio itself except through the member's own download.
 - **The tab's one search field answers several kinds of question.**
   `parseMushafQuery` (a pure function in `data/mushaf_metadata.dart`) reads the
   field: words → the āyah text search; «البقرة» or «36» → the surah (the list
@@ -772,7 +777,12 @@ design sign-off.
   boundary AlarmManager ticks, boot/package/timezone refresh, configurable
   colours/opacity, and a gallery (`widgets_gallery.dart`) that pins via
   requestPinAppWidget. The top-bar compass button is now the widgets button;
-  qibla stays in Settings. Native extras are copied by
+  qibla stays in Settings. On the **first prayer entry** the combined
+  permissions card asks notifications, exact alarms, location and
+  **تنبيهات الشاشة الكاملة** (USE_FULL_SCREEN_INTENT, «حتى يظهر الأذان على
+  شاشتك وقت الصلاة» + direct settings button); a refusal leaves the live state
+  and enable row in Settings → الأذونات and is reminded gently at most once on
+  a later entry. Native extras are copied by
   `tool/patch_android_release.py` (never hand-edit generated android/).
 - **The bottom bar's second destination is «عُدّة», a gateway — not the mushaf
   itself.** `lib/features/udda/presentation/udda_screen.dart` shows the approved

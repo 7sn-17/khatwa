@@ -78,6 +78,9 @@ class RepoAdhanPlayer implements AdhanPlayer {
       volume,
       waitForEnd: true,
     );
+    if (ok && _player.processingState == ProcessingState.completed) {
+      await stopPlayerOnly();
+    }
     if (!ok) {
       _warn(
         voice.isCustom
@@ -107,6 +110,9 @@ class RepoAdhanPlayer implements AdhanPlayer {
       volume,
       waitForEnd: true,
     );
+    if (ok && _player.processingState == ProcessingState.completed) {
+      await stopPlayerOnly();
+    }
     if (!ok) _warn('تعذّر تشغيل التسجيل — الملف تالف أو غير مدعوم.');
   }
 
