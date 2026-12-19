@@ -258,9 +258,7 @@ void main() {
             );
       final circularCustom = darkWall
           ? const PrayerWidgetConfig(
-              ringColor: 0xFFFFFFFF,
               countdownColor: 0xFFC9A227,
-              nameColor: 0xFFFFFFFF,
               timeColor: 0xFFD8C3A5,
             )
           : const PrayerWidgetConfig(

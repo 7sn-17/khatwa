@@ -47,10 +47,6 @@ void main() {
     final c = PrayerController();
     await c.init();
     const config = PrayerWidgetConfig(
-      family: PrayerWidgetFamily.circular,
-      size: PrayerWidgetSize.medium,
-      ringColor: 0xFFFFFFFF,
-      countdownColor: 0xFFFFFFFF,
       nameColor: 0xFF000000,
       timeColor: 0xFFC9A227,
     );

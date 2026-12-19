@@ -12,7 +12,6 @@ void main() {
         family: PrayerWidgetFamily.minimal,
         size: PrayerWidgetSize.large,
         ringColor: 0xFFC08A2E,
-        countdownColor: 0xFFFFFFFF,
         nameColor: 0xFF000000,
         timeColor: 0xFF2B7A78,
         titleColor: 0xFFD8C3A5,
@@ -193,7 +192,7 @@ void main() {
     expect(fajr['ms'], expectedMs);
     expect(fajr['iqamaMinutes'], 20);
     expect(fajr['timeShort'], '06:06');
-    expect((fajr['time'] as String), contains('6:06'));
+    expect(fajr['time'], contains('6:06'));
     expect(snapshot['previousIshaMs'], isA<int>());
     expect((times['maghrib']! as Map<String, Object?>)['iqamaMinutes'], 5);
     expect((times['dhuhr']! as Map<String, Object?>)['iqamaMinutes'], 0);

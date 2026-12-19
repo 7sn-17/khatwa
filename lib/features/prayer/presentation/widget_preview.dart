@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:ui' show FontFeature;
 
 import 'package:khatwa/features/prayer/application/prayer_controller.dart';
 import 'package:khatwa/features/prayer/data/calc.dart';
@@ -180,7 +179,7 @@ class PrayerWidgetPreview extends StatelessWidget {
                         style: TextStyle(
                           fontFamily: 'Amiri',
                           fontSize: nameSize,
-                          height: 1.0,
+                          height: 1,
                           fontWeight: FontWeight.w700,
                           color: Color(config.nameColor),
                         ),
@@ -192,7 +191,7 @@ class PrayerWidgetPreview extends StatelessWidget {
                         style: TextStyle(
                           fontFamily: 'IBM Plex Sans Arabic',
                           fontSize: timeSize,
-                          height: 1.0,
+                          height: 1,
                           fontWeight: FontWeight.w700,
                           color: Color(config.timeColor),
                           fontFeatures: const [FontFeature.tabularFigures()],
@@ -284,7 +283,7 @@ class PrayerWidgetPreview extends StatelessWidget {
               style: TextStyle(
                 fontFamily: 'IBM Plex Sans Arabic',
                 fontSize: small ? 19.0 : (large ? 34.0 : 26.0),
-                height: 1.0,
+                height: 1,
                 fontWeight: FontWeight.w700,
                 color: Color(config.timeColor),
                 fontFeatures: const [FontFeature.tabularFigures()],
@@ -297,7 +296,7 @@ class PrayerWidgetPreview extends StatelessWidget {
               style: TextStyle(
                 fontFamily: 'IBM Plex Sans Arabic',
                 fontSize: small ? 8.5 : (large ? 12.0 : 10.0),
-                height: 1.0,
+                height: 1,
                 fontWeight: FontWeight.w700,
                 color: Color(config.countdownColor),
                 fontFeatures: const [FontFeature.tabularFigures()],
@@ -356,7 +355,7 @@ class PrayerWidgetPreview extends StatelessWidget {
                     style: TextStyle(
                       fontFamily: 'Amiri',
                       fontSize: small ? 11 : (large ? 17 : 14),
-                      height: 1.0,
+                      height: 1,
                       fontWeight: FontWeight.w700,
                       color: nameColor,
                     ),
@@ -368,7 +367,7 @@ class PrayerWidgetPreview extends StatelessWidget {
                   style: TextStyle(
                     fontFamily: 'IBM Plex Sans Arabic',
                     fontSize: small ? 11 : (large ? 18 : 15),
-                    height: 1.0,
+                    height: 1,
                     fontWeight: FontWeight.w700,
                     color: timeColor,
                     fontFeatures: const [FontFeature.tabularFigures()],
@@ -397,7 +396,7 @@ class PrayerWidgetPreview extends StatelessWidget {
                 style: TextStyle(
                   fontFamily: 'Amiri',
                   fontSize: small ? 11 : (large ? 17 : 14),
-                  height: 1.0,
+                  height: 1,
                   fontWeight: FontWeight.w700,
                   color: highlighted
                       ? Color(config.ringColor)
@@ -411,7 +410,7 @@ class PrayerWidgetPreview extends StatelessWidget {
                 style: TextStyle(
                   fontFamily: 'IBM Plex Sans Arabic',
                   fontSize: small ? 14 : (large ? 26 : 20),
-                  height: 1.0,
+                  height: 1,
                   fontWeight: FontWeight.w700,
                   color: highlighted
                       ? Color(config.ringColor)
@@ -455,20 +454,20 @@ class PrayerWidgetPreview extends StatelessWidget {
                   style: TextStyle(
                     fontFamily: 'IBM Plex Sans Arabic',
                     fontSize: small ? 8.0 : (large ? 11.0 : 9.5),
-                    height: 1.0,
+                    height: 1,
                     color: Color(config.titleColor),
                     fontWeight: FontWeight.w500,
                   ),
                 ),
               ),
-              SizedBox(width: 6),
+              const SizedBox(width: 6),
               Text(
                 formatCountdown(countdown),
                 maxLines: 1,
                 style: TextStyle(
                   fontFamily: 'IBM Plex Sans Arabic',
                   fontSize: small ? 8.5 : (large ? 11.5 : 10.0),
-                  height: 1.0,
+                  height: 1,
                   fontWeight: FontWeight.w700,
                   color: Color(config.countdownColor),
                   fontFeatures: const [FontFeature.tabularFigures()],
