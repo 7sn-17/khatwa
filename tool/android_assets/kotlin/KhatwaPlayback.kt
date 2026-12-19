@@ -222,7 +222,7 @@ object KhatwaPlaybackBridge {
 private class KhatwaNotificationProvider(context: Context) :
     DefaultMediaNotificationProvider(
         context,
-        { DEFAULT_NOTIFICATION_ID },
+        { DefaultMediaNotificationProvider.DEFAULT_NOTIFICATION_ID },
         "default_channel_id",
         androidx.media3.session.R.string.default_notification_channel_name,
     ) {
@@ -230,7 +230,7 @@ private class KhatwaNotificationProvider(context: Context) :
         setSmallIcon(R.drawable.ic_notification)
     }
 
-    override fun getMediaButtons(
+    protected override fun getMediaButtons(
         session: MediaSession,
         playerCommands: Player.Commands,
         mediaButtonPreferences: ImmutableList<CommandButton>,
@@ -242,14 +242,14 @@ private class KhatwaNotificationProvider(context: Context) :
             .setPlayerCommand(Player.COMMAND_PLAY_PAUSE)
             .setDisplayName(if (showPauseButton) "إيقاف مؤقت" else "تشغيل")
             .setExtras(Bundle().apply {
-                putInt(COMMAND_KEY_COMPACT_VIEW_INDEX, 0)
+                putInt(DefaultMediaNotificationProvider.COMMAND_KEY_COMPACT_VIEW_INDEX, 0)
             })
             .build()
         val stop = CommandButton.Builder(CommandButton.ICON_STOP)
             .setSessionCommand(SessionCommand(KhatwaPlaybackService.ACTION_STOP, Bundle.EMPTY))
             .setDisplayName("إيقاف")
             .setExtras(Bundle().apply {
-                putInt(COMMAND_KEY_COMPACT_VIEW_INDEX, 1)
+                putInt(DefaultMediaNotificationProvider.COMMAND_KEY_COMPACT_VIEW_INDEX, 1)
             })
             .build()
         return ImmutableList.of(toggle, stop)
@@ -319,7 +319,7 @@ class KhatwaPlaybackService : MediaSessionService() {
                     mainHandler.post { stopAndFinish() }
                     return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
                 }
-                return super.onCustomCommand(session, controller, customCommand, args)
+                return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
             }
         }
         session = MediaSession.Builder(this, player)
