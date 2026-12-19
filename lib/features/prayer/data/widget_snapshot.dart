@@ -21,6 +21,7 @@ enum PrayerWidgetFamily {
   list,
   minimal,
   date,
+  timeDate,
 }
 
 extension PrayerWidgetFamilyKey on PrayerWidgetFamily {
@@ -33,6 +34,7 @@ extension PrayerWidgetFamilyKey on PrayerWidgetFamily {
     PrayerWidgetFamily.list => 'list',
     PrayerWidgetFamily.minimal => 'minimal',
     PrayerWidgetFamily.date => 'date',
+    PrayerWidgetFamily.timeDate => 'timeDate',
   };
   String get arabic => switch (this) {
     PrayerWidgetFamily.circular => 'الدائرة الشفافة',
@@ -43,6 +45,7 @@ extension PrayerWidgetFamilyKey on PrayerWidgetFamily {
     PrayerWidgetFamily.list => 'قائمة اليوم',
     PrayerWidgetFamily.minimal => 'المصغّر الشفاف',
     PrayerWidgetFamily.date => 'التاريخ بخط عربي',
+    PrayerWidgetFamily.timeDate => 'الوقت والتاريخ',
   };
   String get hint => switch (this) {
     PrayerWidgetFamily.circular =>
@@ -69,11 +72,102 @@ extension PrayerWidgetFamilyKey on PrayerWidgetFamily {
     PrayerWidgetFamily.date =>
       'اليوم بخط عربي كبير، والتاريخان الميلادي '
           'والهجري تحته.',
+    PrayerWidgetFamily.timeDate =>
+      'دائرة كبيرة: التاريخ الهجري، والساعة، والصلاة '
+          'القادمة، والوقت المتبقي حتى الأذان.',
   };
 
   /// Home-screen hint shown under the design in the gallery. The member
   /// resizes a placed widget directly on the home screen.
   String get sizeLabel => 'قابلة للتحجيم على الشاشة';
+}
+
+/// The surface a placed widget draws behind its content. The image card is the
+/// one family whose background is the photo and never offers this choice.
+enum PrayerWidgetBackground {
+  transparent('transparent', 'شفافة', 'بلا خلفية — على ورق الشاشة'),
+  glass('glass', 'زجاجية', 'لوح زجاجي شفاف ناعم'),
+  dark('dark', 'صلبة داكنة', 'سطح داكن من هوية خطوة'),
+  light('light', 'صلبة فاتحة', 'سطح فاتح من هوية خطوة'),
+  liquid('liquid', 'سائلة', 'تدرّج زمردي هادئ');
+
+  const PrayerWidgetBackground(this.key, this.arabic, this.hint);
+  final String key;
+  final String arabic;
+  final String hint;
+}
+
+const List<PrayerWidgetBackground> kPrayerWidgetBackgrounds =
+    PrayerWidgetBackground.values;
+
+/// The compact remaining-time wording for the time/date circle, e.g. «5س 29د».
+/// Negative durations are clamped at zero, so the widget can never show a
+/// value below zero.
+String formatCompactRemaining(Duration remaining) {
+  final safe = remaining.isNegative ? Duration.zero : remaining;
+  final totalMinutes = safe.inMinutes;
+  if (totalMinutes <= 0) return '0د';
+  final h = totalMinutes ~/ 60;
+  final m = totalMinutes % 60;
+  if (h > 0) return m > 0 ? '$hس $mد' : '$hس';
+  return '$mد';
+}
+
+/// The remaining line for the time/date circle: «الإقامة 12د» during iqama.
+String formatWidgetRemaining(Duration remaining, {bool iqama = false}) {
+  final compact = formatCompactRemaining(remaining);
+  return iqama ? 'الإقامة $compact' : compact;
+}
+
+const List<String> _arabicIndicDigits = <String>[
+  '٠',
+  '١',
+  '٢',
+  '٣',
+  '٤',
+  '٥',
+  '٦',
+  '٧',
+  '٨',
+  '٩',
+];
+
+String arabicIndicNumber(int value) => value
+    .toString()
+    .split('')
+    .map((ch) => _arabicIndicDigits[int.parse(ch)])
+    .join();
+
+int? _parseDayNumber(String raw) {
+  final normalized = raw.replaceAllMapped(RegExp('[٠-٩]'), (m) {
+    return '${m.group(0)!.codeUnitAt(0) - 0x0660}';
+  });
+  return int.tryParse(normalized);
+}
+
+/// The Hijri day number (Arabic-Indic) and Arabic month name for the
+/// time/date circle. [ummAlQuraLabel] is the native Umm al-Qura label already
+/// used everywhere else; when it is absent (or unreadable) the app's tabular
+/// fallback is the only other source. Never a second native calculation.
+({String day, String month}) hijriDayMonth(
+  DateTime date, {
+  String? ummAlQuraLabel,
+}) {
+  int? day;
+  var month = '';
+  final label = ummAlQuraLabel?.trim();
+  if (label != null && label.isNotEmpty) {
+    final monthIndex = hijriMonthNames.indexWhere(label.contains);
+    if (monthIndex >= 0) month = hijriMonthNames[monthIndex];
+    final match = RegExp('[0-9٠-٩]+').firstMatch(label);
+    if (match != null) day = _parseDayNumber(match.group(0)!);
+  }
+  if (day == null || month.isEmpty) {
+    final fallback = hijriFromGregorian(date);
+    day ??= fallback.day;
+    if (month.isEmpty) month = hijriMonthNames[fallback.month - 1];
+  }
+  return (day: arabicIndicNumber(day), month: month);
 }
 
 /// One curated colour in the gallery's palette. White and black are first so
@@ -113,54 +207,113 @@ String prayerWidgetSwatchName(int argb) {
 }
 
 /// Member-tunable appearance for the widgets. Every element has its own
-/// colour — ring/highlight, countdown, prayer name, prayer time and title —
-/// and the config is saved per placed widget instance. Each design owns its
-/// own fixed surface (transparent, glass or dark card), so the home-screen
-/// widget matches its gallery preview exactly; there is no background picker
-/// and no size picker.
+/// colour — ring/highlight, countdown, prayer name, prayer time, title, plus
+/// the time/date circle's date, clock, prayer line and remaining line — and
+/// the background type and colours are saved per placed widget instance. The
+/// chosen surface can be transparent, frosted glass, solid dark, solid light
+/// or a subtle emerald liquid gradient; the image card keeps its photo.
 class PrayerWidgetConfig {
   const PrayerWidgetConfig({
     this.family = PrayerWidgetFamily.circular,
+    this.background = PrayerWidgetBackground.transparent,
     this.ringColor = 0xFFFFFFFF,
     this.countdownColor = 0xFFFFFFFF,
     this.nameColor = 0xFFFFFFFF,
     this.timeColor = 0xFFFFFFFF,
     this.titleColor = 0xFFFFFFFF,
+    this.dateColor = 0xFFFFFFFF,
+    this.clockColor = 0xFFFFFFFF,
+    this.prayerLineColor = 0xFFFFFFFF,
+    this.remainingColor = 0xFFFFFFFF,
     this.showIqama = true,
   });
 
-  /// The harmonious starting point for a fresh instance of [family]: white
-  /// elements on the family's fixed surface.
-  factory PrayerWidgetConfig.defaultsFor(PrayerWidgetFamily family) =>
-      PrayerWidgetConfig(family: family);
+  /// The background a family keeps when the member has not chosen one: the
+  /// existing look of every design (transparent circles/minimal, glass bar,
+  /// dark cards) is preserved.
+  static PrayerWidgetBackground defaultBackgroundFor(
+    PrayerWidgetFamily family,
+  ) => switch (family) {
+    PrayerWidgetFamily.circular ||
+    PrayerWidgetFamily.minimal ||
+    PrayerWidgetFamily.gridImage ||
+    PrayerWidgetFamily.timeDate => PrayerWidgetBackground.transparent,
+    PrayerWidgetFamily.glassBar => PrayerWidgetBackground.glass,
+    PrayerWidgetFamily.grid ||
+    PrayerWidgetFamily.arc ||
+    PrayerWidgetFamily.list ||
+    PrayerWidgetFamily.date => PrayerWidgetBackground.dark,
+  };
+
+  /// The harmonious default text family for a background: white on
+  /// transparent/dark/glass/liquid, black on the solid light surface.
+  static int defaultColorFor(PrayerWidgetBackground background) =>
+      background == PrayerWidgetBackground.light ? 0xFF000000 : 0xFFFFFFFF;
+
+  /// The harmonious starting point for a fresh instance of [family].
+  factory PrayerWidgetConfig.defaultsFor(PrayerWidgetFamily family) {
+    final background = defaultBackgroundFor(family);
+    final color = defaultColorFor(background);
+    return PrayerWidgetConfig(
+      family: family,
+      background: background,
+      ringColor: color,
+      countdownColor: color,
+      nameColor: color,
+      timeColor: color,
+      titleColor: color,
+      dateColor: color,
+      clockColor: color,
+      prayerLineColor: color,
+      remainingColor: color,
+    );
+  }
 
   factory PrayerWidgetConfig.fromJson(Map<String, dynamic> map) {
     var family = PrayerWidgetFamily.circular;
     for (final f in PrayerWidgetFamily.values) {
       if (f.key == map['family']) family = f;
     }
+    var background = defaultBackgroundFor(family);
+    final rawBackground = map['background'];
+    if (rawBackground is String) {
+      for (final b in PrayerWidgetBackground.values) {
+        if (b.key == rawBackground) background = b;
+      }
+    }
     int read(String key, int fallback) =>
         (map[key] as num?)?.toInt() ?? fallback;
-    final ring = read('ringColor', 0xFFFFFFFF);
+    final defaultColor = defaultColorFor(background);
+    final ring = read('ringColor', defaultColor);
     return PrayerWidgetConfig(
       family: family,
+      background: background,
       ringColor: ring,
       // Older configs only carried ringColor; falling back to it keeps their
       // look intact while new configs always serialise every element.
       countdownColor: read('countdownColor', ring),
       nameColor: read('nameColor', ring),
       timeColor: read('timeColor', ring),
-      titleColor: read('titleColor', 0xFFFFFFFF),
+      titleColor: read('titleColor', defaultColor),
+      dateColor: read('dateColor', ring),
+      clockColor: read('clockColor', ring),
+      prayerLineColor: read('prayerLineColor', ring),
+      remainingColor: read('remainingColor', ring),
       showIqama: map['showIqama'] is! bool || map['showIqama'] as bool,
     );
   }
 
   final PrayerWidgetFamily family;
+  final PrayerWidgetBackground background;
   final int ringColor;
   final int countdownColor;
   final int nameColor;
   final int timeColor;
   final int titleColor;
+  final int dateColor;
+  final int clockColor;
+  final int prayerLineColor;
+  final int remainingColor;
 
   /// Whether the widget switches to the iqama countdown after the adhan.
   /// The iqama duration itself is app-determined (prayer settings), never
@@ -174,6 +327,10 @@ class PrayerWidgetConfig {
     nameColor,
     timeColor,
     titleColor,
+    dateColor,
+    clockColor,
+    prayerLineColor,
+    remainingColor,
   ];
 
   /// The base-colour choice: one colour for every element at once.
@@ -183,33 +340,64 @@ class PrayerWidgetConfig {
     nameColor: argb,
     timeColor: argb,
     titleColor: argb,
+    dateColor: argb,
+    clockColor: argb,
+    prayerLineColor: argb,
+    remainingColor: argb,
   );
+
+  /// Changes the surface without silently overriding the member's own
+  /// colours: only a still-default palette follows the new background's
+  /// harmonious default (white on dark/glass/liquid, black on light).
+  PrayerWidgetConfig withBackground(PrayerWidgetBackground next) {
+    final previousDefault = defaultColorFor(background);
+    final stillDefault = elementColors.every((c) => c == previousDefault);
+    final changed = copyWith(background: next);
+    return stillDefault
+        ? changed.withBaseColor(defaultColorFor(next))
+        : changed;
+  }
 
   PrayerWidgetConfig copyWith({
     PrayerWidgetFamily? family,
+    PrayerWidgetBackground? background,
     int? ringColor,
     int? countdownColor,
     int? nameColor,
     int? timeColor,
     int? titleColor,
+    int? dateColor,
+    int? clockColor,
+    int? prayerLineColor,
+    int? remainingColor,
     bool? showIqama,
   }) => PrayerWidgetConfig(
     family: family ?? this.family,
+    background: background ?? this.background,
     ringColor: ringColor ?? this.ringColor,
     countdownColor: countdownColor ?? this.countdownColor,
     nameColor: nameColor ?? this.nameColor,
     timeColor: timeColor ?? this.timeColor,
     titleColor: titleColor ?? this.titleColor,
+    dateColor: dateColor ?? this.dateColor,
+    clockColor: clockColor ?? this.clockColor,
+    prayerLineColor: prayerLineColor ?? this.prayerLineColor,
+    remainingColor: remainingColor ?? this.remainingColor,
     showIqama: showIqama ?? this.showIqama,
   );
 
   Map<String, Object?> toJson() => <String, Object?>{
     'family': family.key,
+    'background': background.key,
     'ringColor': ringColor,
     'countdownColor': countdownColor,
     'nameColor': nameColor,
     'timeColor': timeColor,
     'titleColor': titleColor,
+    'dateColor': dateColor,
+    'clockColor': clockColor,
+    'prayerLineColor': prayerLineColor,
+    'remainingColor': remainingColor,
     'showIqama': showIqama,
   };
 }

@@ -12,12 +12,17 @@ class KhatwaMediaMetadata {
     required this.title,
     required this.artist,
     this.album = 'خطوة',
+    this.artworkUrl,
   });
 
   final String id;
   final String title;
   final String artist;
   final String album;
+
+  /// The reciter's free portrait URL, when one exists; native falls back to a
+  /// painted emerald/gold name card when it is null.
+  final String? artworkUrl;
 }
 
 /// One state snapshot pushed by the native Media3 service.
@@ -151,6 +156,7 @@ class KhatwaPlayback {
       'artist': metadata.artist,
       'album': metadata.album,
       'mediaId': metadata.id,
+      'artworkUrl': metadata.artworkUrl ?? '',
       'autoPlay': autoPlay,
       'volume': volume.clamp(0.0, 1.0),
       'owner': owner,
@@ -194,6 +200,7 @@ class KhatwaPlayback {
       'title': metadata.title,
       'artist': metadata.artist,
       'album': metadata.album,
+      'artworkUrl': metadata.artworkUrl ?? '',
     });
   }
 

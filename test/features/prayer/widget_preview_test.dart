@@ -57,7 +57,7 @@ void main() {
     final c = PrayerController();
     await c.init();
     for (final family in PrayerWidgetFamily.values) {
-      final config = PrayerWidgetConfig(family: family);
+      final config = PrayerWidgetConfig.defaultsFor(family);
       await tester.pumpWidget(
         _host(PrayerWidgetPreview(controller: c, config: config)),
       );
@@ -71,7 +71,7 @@ void main() {
     c.dispose();
   });
 
-  testWidgets('all eight designs render from fixed data, iqama included', (
+  testWidgets('all nine designs render from fixed data, iqama included', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(900, 900);
@@ -147,6 +147,16 @@ void main() {
     expect(find.text('السَّبْت'), findsOneWidget);
     expect(find.textContaining('19 ديسمبر 2026'), findsOneWidget);
     expect(find.textContaining('هـ'), findsOneWidget);
+
+    await pump(PrayerWidgetFamily.timeDate);
+    final hm = hijriDayMonth(_data().now);
+    expect(find.text(hm.day), findsOneWidget);
+    expect(find.text(hm.month), findsOneWidget);
+    expect(find.text('العصر 3:04'), findsOneWidget);
+    expect(find.text('2س 11د'), findsOneWidget);
+
+    await pump(PrayerWidgetFamily.timeDate, iqama: true);
+    expect(find.text('الإقامة 12د'), findsOneWidget);
   });
 
   testWidgets('every design renders at small and large boxes', (tester) async {
@@ -202,10 +212,42 @@ void main() {
     c.dispose();
   });
 
+  testWidgets('every background renders without overflow on two families', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(900, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    for (final family in [
+      PrayerWidgetFamily.circular,
+      PrayerWidgetFamily.timeDate,
+      PrayerWidgetFamily.grid,
+      PrayerWidgetFamily.glassBar,
+    ]) {
+      for (final background in PrayerWidgetBackground.values) {
+        await tester.pumpWidget(
+          _host(
+            PrayerWidgetPreview(
+              config: PrayerWidgetConfig.defaultsFor(family)
+                  .withBackground(background),
+              data: _data(),
+            ),
+          ),
+        );
+        await tester.pump();
+        expect(
+          tester.takeException(),
+          isNull,
+          reason: '${family.key}/${background.key} overflowed',
+        );
+      }
+    }
+  });
+
   // Golden capture follows test/ui/polish_screenshots_test.dart: only on the
   // dedicated step (KHATWA_SHOTS=1 flutter test --update-goldens), never in
   // the normal run.
-  testWidgets('golden: the eight designs on a dark wallpaper', (tester) async {
+  testWidgets('golden: the nine designs on a dark wallpaper', (tester) async {
     if (Platform.environment['KHATWA_SHOTS'] != '1') return;
     Future<void> load(String family, List<String> files) async {
       final loader = FontLoader(family);

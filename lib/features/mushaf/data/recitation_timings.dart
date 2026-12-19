@@ -1,4 +1,7 @@
+import 'dart:collection';
+
 import 'package:flutter/foundation.dart';
+import 'package:khatwa/features/mushaf/data/recitation_reciters.dart';
 
 /// The spoken window of one word of one ayah.
 ///
@@ -123,6 +126,74 @@ class RecitationTimings {
             verses.last.end.inMilliseconds,
       ),
       verses: verses,
+    );
+  }
+
+  /// Reads one surah from MP3Quran's v4 `word-timings` document.
+  ///
+  /// Its rows are `[ayah, word, startMs, endMs, …]`; grouping them by ayah
+  /// gives both the ayah's own window and its word windows. Rows for the
+  /// basmala (ayah 0) are skipped because the app addresses ayahs from 1, and
+  /// the audio URL is the reciter's own server URL from [audioUrl].
+  static RecitationTimings? fromMp3QuranJson(
+    Map<String, Object?> json, {
+    required String audioUrl,
+  }) {
+    final data = json['data'];
+    if (data is! Map) return null;
+    final rawWords = data['words'];
+    if (rawWords is! List || rawWords.isEmpty) return null;
+    final byAyah = SplayTreeMap<int, List<WordTiming>>();
+    for (final entry in rawWords) {
+      if (entry is! List || entry.length < 4) continue;
+      final ayah = (entry[0] as num?)?.toInt();
+      final word = (entry[1] as num?)?.toInt();
+      final from = (entry[2] as num?)?.toInt();
+      final to = (entry[3] as num?)?.toInt();
+      if (ayah == null ||
+          ayah <= 0 ||
+          word == null ||
+          word <= 0 ||
+          from == null ||
+          to == null ||
+          to <= from) {
+        continue;
+      }
+      byAyah
+          .putIfAbsent(ayah, () => <WordTiming>[])
+          .add(
+            WordTiming(
+              word: word - 1,
+              start: Duration(milliseconds: from),
+              end: Duration(milliseconds: to),
+            ),
+          );
+    }
+    if (byAyah.isEmpty) return null;
+    final surah = (data['surah'] as num?)?.toInt();
+    if (surah == null || surah <= 0) return null;
+    final verses = <VerseTiming>[];
+    for (final entry in byAyah.entries) {
+      final words = entry.value..sort((a, b) => a.start.compareTo(b.start));
+      var from = words.first.start;
+      var to = words.first.end;
+      for (final word in words) {
+        if (word.start < from) from = word.start;
+        if (word.end > to) to = word.end;
+      }
+      verses.add(
+        VerseTiming(
+          location: '$surah:${entry.key}',
+          start: from,
+          end: to,
+          words: List<WordTiming>.unmodifiable(words),
+        ),
+      );
+    }
+    return RecitationTimings(
+      audioUrl: audioUrl,
+      duration: verses.last.end,
+      verses: List<VerseTiming>.unmodifiable(verses),
     );
   }
 
@@ -255,24 +326,36 @@ class ChapterAudio {
 /// Deliberately one small class: the endpoint is one URL, and the app never
 /// rehosts the audio, so there is nothing else to configure.
 abstract final class RecitationSource {
+  /// Whether [reciter] is served by MP3Quran's v4 API.
+  static bool isMp3Quran(int reciter) =>
+      reciterById(reciter).source == ReciterSource.mp3quran;
+
   /// The recitation service's own document for one surah.
   ///
-  /// It carries the audio URL *and* the verse and word timings, which is why
-  /// nothing is constructed by hand: the URLs of the reciters genuinely differ
-  /// in shape, and guessing one would break a reciter somewhere.
-  static Uri timingsUri({required int reciter, required int chapter}) =>
-      Uri.parse(
-        'https://api.qurancdn.com/api/qdc/audio/reciters/$reciter/audio_files'
-        '?chapter=$chapter&segments=true',
+  /// Quran.com carries the audio URL *and* the verse and word timings; MP3Quran
+  /// v4 carries the word timings alone, with the audio URL from [Reciter].
+  static Uri timingsUri({required int reciter, required int chapter}) {
+    final info = reciterById(reciter);
+    if (info.source == ReciterSource.mp3quran) {
+      return Uri.parse(
+        'https://api.mp3quran.net/v4/recitations/'
+        '${info.sourceReciterId}/surahs/$chapter/word-timings',
       );
+    }
+    return Uri.parse(
+      'https://api.qurancdn.com/api/qdc/audio/reciters/$reciter/audio_files'
+      '?chapter=$chapter&segments=true',
+    );
+  }
 
   /// The same endpoint with no chapter: the reciter's **whole** catalog, one
   /// entry per surah with its size — what the download screen's figures are
-  /// read from, and what the downloader walks.
+  /// read from, and what the downloader walks. MP3Quran's catalog is built
+  /// from its own coverage metadata (the audio server is a plain pattern).
   static Uri catalogUri({required int reciter}) => Uri.parse(
     'https://api.qurancdn.com/api/qdc/audio/reciters/$reciter/audio_files',
   );
 
-  /// Where the timings document was published, for the app's sources area.
-  static const String attribution = 'Quran.com (Quran Foundation)';
+  /// Where the timings documents were published, for the app's sources area.
+  static const String attribution = 'Quran.com (Quran Foundation) · MP3Quran';
 }

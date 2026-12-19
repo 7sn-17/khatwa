@@ -312,12 +312,18 @@ class _Card extends StatelessWidget {
                     ),
             ),
             // How far through the ayah the voice is: a hairline, never a
-            // second slider.
-            LinearProgressIndicator(
-              value: state.ayahProgress,
-              minHeight: 2,
-              backgroundColor: Colors.transparent,
-              color: KhatwaColors.gold,
+            // second slider. Full width and 3 px so it is visible on every
+            // screen density.
+            SizedBox(
+              width: double.infinity,
+              height: 3,
+              child: LinearProgressIndicator(
+                key: const ValueKey('recitation_progress'),
+                value: state.ayahProgress,
+                minHeight: 3,
+                backgroundColor: Colors.transparent,
+                color: KhatwaColors.gold,
+              ),
             ),
           ],
         ),

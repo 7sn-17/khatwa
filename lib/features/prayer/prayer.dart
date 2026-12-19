@@ -18,6 +18,7 @@ export 'data/prayer_store.dart';
 export 'data/services.dart';
 export 'data/time_zone.dart';
 export 'data/travel_service.dart';
+export 'data/widget_reminder.dart';
 export 'data/widget_snapshot.dart';
 export 'presentation/prayer_entry_screen.dart';
 export 'presentation/prayer_entry_theme.dart';

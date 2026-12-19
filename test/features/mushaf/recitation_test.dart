@@ -119,6 +119,38 @@ void main() {
         contains('/reciters/7/audio_files?chapter=2&segments=true'),
       );
     });
+
+    test('MP3Quran word timings become verses and words', () {
+      final timings = RecitationTimings.fromMp3QuranJson(<String, Object?>{
+        'data': <String, Object?>{
+          'surah': 1,
+          'words': <Object?>[
+            <Object?>[1, 1, 100, 400, 1],
+            <Object?>[1, 2, 400, 900, 1],
+            <Object?>[2, 1, 1200, 1800, 1],
+          ],
+        },
+      }, audioUrl: 'https://example.test/001.mp3')!;
+      expect(timings.audioUrl, 'https://example.test/001.mp3');
+      expect(timings.verses, hasLength(2));
+      expect(timings.verses.first.location, '1:1');
+      expect(timings.verses.first.words, hasLength(2));
+      expect(timings.verses.first.words.first.word, 0);
+      expect(
+        timings.verseAt(const Duration(milliseconds: 500))?.location,
+        '1:1',
+      );
+      expect(
+        RecitationSource.timingsUri(reciter: 1001, chapter: 2).toString(),
+        contains('/v4/recitations/206/surahs/2/word-timings'),
+      );
+      final luhaidan = reciterById(1003);
+      expect(luhaidan.source, ReciterSource.mp3quran);
+      expect(
+        luhaidan.audioUrlFor(2),
+        'https://server8.mp3quran.net/lhdan/002.mp3',
+      );
+    });
   });
 
   group('the reciters', () {
@@ -168,6 +200,14 @@ void main() {
         containsAll(<int>[6, 12]),
       );
       expect(searchReciters('لا أحد'), isEmpty);
+      expect(
+        searchReciters('إسلام صبحي').map((reciter) => reciter.id),
+        contains(1001),
+      );
+      expect(
+        searchReciters('السالمي').map((reciter) => reciter.id),
+        contains(1002),
+      );
     });
 
     test('a stored choice that no longer exists falls back to the default', () {

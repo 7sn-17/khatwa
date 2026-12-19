@@ -63,7 +63,7 @@ void main() {
   PrayerWidgetPreview livePreview(WidgetTester tester) => tester
       .widget<PrayerWidgetPreview>(find.byType(PrayerWidgetPreview).first);
 
-  testWidgets('step 1 is a visual grid of the eight designs, no toggles', (
+  testWidgets('step 1 is a visual grid of the nine designs, no toggles', (
     tester,
   ) async {
     final c = PrayerController();
@@ -73,7 +73,7 @@ void main() {
     // Eight true previews, one per design card (the grid builds lazily, so
     // count the cards by scrolling through them).
     final seen = <String>{};
-    for (var i = 0; i < 8; i++) {
+    for (var i = 0; i < 9; i++) {
       for (final family in PrayerWidgetFamily.values) {
         if (find
             .byKey(ValueKey('widget_family_${family.key}'))
@@ -85,7 +85,8 @@ void main() {
       await tester.drag(find.byType(ListView), const Offset(0, -320));
       await tester.pumpAndSettle();
     }
-    expect(seen.length, 8);
+    expect(seen.length, 9);
+    expect(seen, contains('timeDate'));
     expect(find.byType(PrayerWidgetPreview), findsWidgets);
     // The useless light/dark preview toggles are gone.
     expect(find.byKey(const ValueKey('preview_wallpaper_dark')), findsNothing);
@@ -142,27 +143,51 @@ void main() {
     expect(preview.config.nameColor, 0xFF000000);
     expect(preview.config.ringColor, 0xFFFFFFFF);
     expect(preview.config.timeColor, 0xFFFFFFFF);
-    // Nothing is persisted until Save.
-    expect(calls.any((call) => call.method == 'setWidgetConfig'), isFalse);
+    // Applying a colour on a placed widget updates it immediately.
+    final live = calls.where((call) => call.method == 'setWidgetConfig');
+    expect(live, isNotEmpty);
+    expect((live.last.arguments as Map)['widgetId'], 42);
+    final liveConfig = PrayerWidgetConfig.fromJson(
+      Map<String, dynamic>.from(
+        jsonDecode((live.last.arguments as Map)['config'] as String) as Map,
+      ),
+    );
+    expect(liveConfig.nameColor, 0xFF000000);
+
+    // Background applies to the same instance immediately too.
+    await scrollTo(tester, find.byKey(const ValueKey('background_glass')));
+    await tester.tap(find.byKey(const ValueKey('background_glass')));
+    await tester.pumpAndSettle();
+    final afterBg = calls
+        .where((call) => call.method == 'setWidgetConfig')
+        .last;
+    expect(
+      PrayerWidgetConfig.fromJson(
+        Map<String, dynamic>.from(
+          jsonDecode((afterBg.arguments as Map)['config'] as String) as Map,
+        ),
+      ).background,
+      PrayerWidgetBackground.glass,
+    );
 
     await scrollTo(tester, find.byKey(const ValueKey('pin_widget_button')));
     expect(find.text('حفظ التغييرات'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('pin_widget_button')));
     await tester.pumpAndSettle();
     final saved = calls.where((call) => call.method == 'setWidgetConfig');
-    expect(saved.length, 1);
-    expect((saved.first.arguments as Map)['widgetId'], 42);
+    expect(saved.length, greaterThanOrEqualTo(2));
     final savedConfig = PrayerWidgetConfig.fromJson(
       Map<String, dynamic>.from(
-        jsonDecode((saved.first.arguments as Map)['config'] as String) as Map,
+        jsonDecode((saved.last.arguments as Map)['config'] as String) as Map,
       ),
     );
     expect(savedConfig.nameColor, 0xFF000000);
+    expect(savedConfig.background, PrayerWidgetBackground.glass);
     expect(savedConfig.showIqama, isTrue);
     c.dispose();
   });
 
-  testWidgets('new design: base colour, iqama, no size/background pickers', (
+  testWidgets('new design: backgrounds, base colour, iqama, no size pickers', (
     tester,
   ) async {
     final c = PrayerController();
@@ -174,11 +199,42 @@ void main() {
     await tester.tap(gridCard);
     await tester.pumpAndSettle();
     expect(find.text('شبكة اليوم'), findsWidgets);
-    // The size and background pickers are gone; the design owns both.
+    // No size picker; every background is offered with dark preserved as
+    // this family's default.
     expect(find.byKey(const ValueKey('widget_size_small')), findsNothing);
     expect(find.byKey(const ValueKey('widget_size_large')), findsNothing);
-    expect(find.byKey(const ValueKey('background_mode_glass')), findsNothing);
-    expect(find.byKey(const ValueKey('background_mode_light')), findsNothing);
+    expect(livePreview(tester).config.background, PrayerWidgetBackground.dark);
+    await scrollTo(tester, find.byKey(const ValueKey('background_light')));
+    await tester.tap(find.byKey(const ValueKey('background_light')));
+    await tester.pumpAndSettle();
+    for (
+      var i = 0;
+      i < 12 && find.byType(PrayerWidgetPreview).evaluate().isEmpty;
+      i++
+    ) {
+      await tester.drag(find.byType(ListView), const Offset(0, 350));
+      await tester.pumpAndSettle();
+    }
+    expect(livePreview(tester).config.background, PrayerWidgetBackground.light);
+    expect(
+      livePreview(tester).config.elementColors.every((c) => c == 0xFF000000),
+      isTrue,
+    );
+    await scrollTo(tester, find.byKey(const ValueKey('background_glass')));
+    await tester.tap(find.byKey(const ValueKey('background_glass')));
+    await tester.pumpAndSettle();
+    for (
+      var i = 0;
+      i < 12 && find.byType(PrayerWidgetPreview).evaluate().isEmpty;
+      i++
+    ) {
+      await tester.drag(find.byType(ListView), const Offset(0, 350));
+      await tester.pumpAndSettle();
+    }
+    expect(
+      livePreview(tester).config.elementColors.every((c) => c == 0xFFFFFFFF),
+      isTrue,
+    );
 
     // Base colour emerald (index 2) sets every element at once.
     await scrollTo(tester, find.byKey(const ValueKey('base_color_2')));
@@ -215,6 +271,57 @@ void main() {
     );
     expect(pinnedConfig.showIqama, isFalse);
     expect(pinnedConfig.ringColor, 0xFF0E5A4F);
+    expect(pinnedConfig.background, PrayerWidgetBackground.glass);
+    c.dispose();
+  });
+
+  testWidgets('colour wheel picks a custom colour and saves it', (
+    tester,
+  ) async {
+    final c = PrayerController();
+    await c.init();
+    final calls = await pumpGallery(
+      tester,
+      c,
+      instances: <Object?>[
+        <String, Object?>{
+          'id': 55,
+          'family': 'grid',
+          'config': jsonEncode(
+            PrayerWidgetConfig.defaultsFor(PrayerWidgetFamily.grid).toJson(),
+          ),
+        },
+      ],
+    );
+    await tester.tap(find.byKey(const ValueKey('widget_instance_55')));
+    await tester.pumpAndSettle();
+    await scrollTo(tester, find.byKey(const ValueKey('element_row_name')));
+    await tester.tap(find.byKey(const ValueKey('element_row_name')));
+    await tester.pumpAndSettle();
+    await scrollTo(tester, find.byKey(const ValueKey('name_color_wheel')));
+    await tester.tap(find.byKey(const ValueKey('name_color_wheel')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('color_wheel_picker')), findsOneWidget);
+    final wheel = find.byKey(const ValueKey('color_wheel_picker'));
+    final centre = tester.getCenter(wheel);
+    final gesture = await tester.startGesture(centre);
+    await gesture.moveBy(const Offset(55, -20));
+    await tester.pump();
+    await gesture.up();
+    await tester.pump();
+    final done = find.byKey(const ValueKey('color_picker_done'));
+    await tester.ensureVisible(done);
+    await tester.tap(done);
+    await tester.pumpAndSettle();
+    final saved = calls.where((call) => call.method == 'setWidgetConfig');
+    expect(saved, isNotEmpty);
+    final savedConfig = PrayerWidgetConfig.fromJson(
+      Map<String, dynamic>.from(
+        jsonDecode((saved.last.arguments as Map)['config'] as String) as Map,
+      ),
+    );
+    expect(savedConfig.nameColor, isNot(0xFFFFFFFF));
+    expect(savedConfig.nameColor, isNot(0xFF000000));
     c.dispose();
   });
 
@@ -230,8 +337,9 @@ void main() {
     await tester.tap(card);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    await scrollTo(tester, find.byKey(const ValueKey('pin_widget_button')));
+    await scrollTo(tester, find.byKey(const ValueKey('background_liquid')));
     expect(find.byKey(const ValueKey('widget_size_small')), findsNothing);
+    await scrollTo(tester, find.byKey(const ValueKey('pin_widget_button')));
     expect(tester.takeException(), isNull);
     c.dispose();
   });

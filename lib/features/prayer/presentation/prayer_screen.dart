@@ -7,6 +7,7 @@ import 'package:khatwa/features/prayer/application/prayer_controller.dart';
 import 'package:khatwa/features/prayer/data/calc.dart';
 import 'package:khatwa/features/prayer/data/prayer_device.dart';
 import 'package:khatwa/features/prayer/data/services.dart';
+import 'package:khatwa/features/prayer/data/widget_reminder.dart';
 import 'package:khatwa/features/prayer/presentation/prayer_entry_theme.dart';
 import 'package:khatwa/features/prayer/presentation/prayer_theme.dart';
 import 'package:khatwa/features/prayer/presentation/settings_screens.dart';
@@ -24,9 +25,34 @@ class PrayerScreen extends StatefulWidget {
   State<PrayerScreen> createState() => _PrayerScreenState();
 }
 
-class _PrayerScreenState extends State<PrayerScreen> {
+class _PrayerScreenState extends State<PrayerScreen>
+    with WidgetsBindingObserver {
   int _tab = 0;
   bool _precached = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      widget.controller.resumeTicker();
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached) {
+      widget.controller.pauseTicker();
+    }
+  }
 
   @override
   void didChangeDependencies() {
@@ -437,8 +463,177 @@ class _TimesTab extends StatelessWidget {
             ),
           ),
         ),
+        _WidgetReminderSlot(controller: controller),
         const SizedBox(height: 70), // clear the floating glass bar
       ],
+    );
+  }
+}
+
+/// The gentle home-screen widget nudge shown while the member is looking at
+/// the prayer countdown. It appears at most once every few days, never more
+/// than three times, never when a widget is already placed, and never while a
+/// dialog or another route is on top; «لاحقاً» hides it and restarts the quiet
+/// interval.
+class _WidgetReminderSlot extends StatefulWidget {
+  const _WidgetReminderSlot({required this.controller});
+
+  final PrayerController controller;
+
+  @override
+  State<_WidgetReminderSlot> createState() => _WidgetReminderSlotState();
+}
+
+class _WidgetReminderSlotState extends State<_WidgetReminderSlot> {
+  Timer? _timer;
+  bool _visible = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer(const Duration(milliseconds: 1200), _maybeShow);
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _maybeShow() async {
+    if (!mounted) return;
+    final route = ModalRoute.of(context);
+    if (route != null && !route.isCurrent) return;
+    try {
+      final show = await PrayerWidgetReminder.shouldShowNow(
+        now: widget.controller.now,
+      );
+      if (!mounted || !show) return;
+      final current = ModalRoute.of(context);
+      if (current != null && !current.isCurrent) return;
+      await PrayerWidgetReminder.recordShown(now: widget.controller.now);
+      if (!mounted) return;
+      setState(() => _visible = true);
+    } on Object {
+      // A reminder is never worth disturbing the prayer screen.
+    }
+  }
+
+  Future<void> _dismiss() async {
+    if (!mounted) return;
+    setState(() => _visible = false);
+    await PrayerWidgetReminder.dismiss(now: widget.controller.now);
+  }
+
+  void _openGallery() {
+    if (!mounted) return;
+    setState(() => _visible = false);
+    unawaited(
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => PrayerTheme(
+            child: PrayerWidgetGalleryScreen(controller: widget.controller),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_visible) return const SizedBox.shrink();
+    final tok = KhatwaTokens.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      child: Container(
+        key: const ValueKey('widget_reminder'),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: tok.card,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: tok.line),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            InkWell(
+              key: const ValueKey('widget_reminder_open'),
+              onTap: _openGallery,
+              borderRadius: BorderRadius.circular(14),
+              child: Row(
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: tok.soft,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      LucideIcons.layoutGrid,
+                      size: 20,
+                      color: tok.pri,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'جرّب أدوات الصلاة على شاشتك الرئيسية',
+                          style: TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w700,
+                            height: 1.35,
+                            color: tok.ink,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'الوقت والتاريخ أو الصلاة القادمة أمامك دائماً.',
+                          style: TextStyle(
+                            fontSize: 12,
+                            height: 1.4,
+                            color: tok.muted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    key: const ValueKey('widget_reminder_add'),
+                    onPressed: _openGallery,
+                    icon: const Icon(LucideIcons.plus, size: 17),
+                    label: const Text('إضافة أداة'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: tok.pri,
+                      foregroundColor: tok.isDark ? tok.bg : tok.card,
+                      minimumSize: const Size.fromHeight(44),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                TextButton(
+                  key: const ValueKey('widget_reminder_dismiss'),
+                  onPressed: () => unawaited(_dismiss()),
+                  child: Text('لاحقاً', style: TextStyle(color: tok.muted)),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

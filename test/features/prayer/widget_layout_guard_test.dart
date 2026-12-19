@@ -17,7 +17,7 @@ void main() {
         .whereType<File>()
         .where((f) => f.uri.pathSegments.last.startsWith('widget_'))
         .toList();
-    expect(files.length, 8);
+    expect(files.length, 9);
     for (final file in files) {
       final xml = file.readAsStringSync();
       final tags = RegExp('<([A-Za-z][A-Za-z0-9_.-]*)')
@@ -37,13 +37,13 @@ void main() {
     }
   });
 
-  test('exactly eight resizable widget providers exist', () {
+  test('exactly nine resizable widget providers exist', () {
     final info = Directory('tool/android_assets/res/xml')
         .listSync()
         .whereType<File>()
         .where((f) => f.uri.pathSegments.last.startsWith('widget_info_'))
         .toList();
-    expect(info.length, 8);
+    expect(info.length, 9);
     for (final file in info) {
       final xml = file.readAsStringSync();
       expect(xml.contains('android:resizeMode="horizontal|vertical"'), isTrue);
@@ -51,6 +51,30 @@ void main() {
     }
     final manifest = File('tool/android_assets/manifest_widget_receivers.xml')
         .readAsStringSync();
-    expect(RegExp('APPWIDGET_UPDATE').allMatches(manifest).length, 8);
+    expect(RegExp('APPWIDGET_UPDATE').allMatches(manifest).length, 9);
+    final strings = File('tool/android_assets/res/values/strings_widget.xml')
+        .readAsStringSync();
+    for (final file in info) {
+      final xml = file.readAsStringSync();
+      expect(xml.contains('@string/'), isTrue);
+      // Provider metadata is referenced through @string, never literal Arabic.
+      expect(
+        RegExp(r'android:(label|description)="[^@]').hasMatch(xml),
+        isFalse,
+        reason: file.path,
+      );
+      final names = RegExp(r'@string/([A-Za-z0-9_]+)')
+          .allMatches(xml)
+          .map((m) => m.group(1)!);
+      for (final name in names) {
+        expect(strings.contains('name="$name"'), isTrue, reason: name);
+      }
+      final layout = RegExp(r'@layout/([A-Za-z0-9_]+)').firstMatch(xml)!;
+      expect(
+        File('tool/android_assets/res/layout/${layout.group(1)}.xml')
+            .existsSync(),
+        isTrue,
+      );
+    }
   });
 }

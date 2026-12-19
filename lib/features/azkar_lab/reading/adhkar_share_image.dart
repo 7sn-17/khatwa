@@ -15,9 +15,10 @@ import 'package:share_plus/share_plus.dart';
 /// Paints one dhikr as the card image that the share sheet sends.
 ///
 /// The image is drawn with a `PictureRecorder` rather than captured from the
-/// reading list: it is always complete, never clipped by the viewport, and it
-/// carries the small app icon + «خطوة» mark in the bottom-right corner. Light
-/// and dark follow the active production tokens passed in `palette`.
+/// reading list: it is always complete, never clipped by the viewport, and its
+/// footer carries the app mark beside the dhikr's collection name and
+/// repetition count. Light and dark follow the active production tokens passed
+/// in `palette`.
 abstract final class AdhkarCardShare {
   const AdhkarCardShare._();
 
@@ -33,13 +34,14 @@ abstract final class AdhkarCardShare {
     required AdhkarPalette palette,
     required AdhkarVariant variant,
     required String appName,
+    String? title,
     Future<Directory> Function()? directoryProvider,
   }) async {
     final textStyle = TextStyle(
       fontFamily: 'IBM Plex Sans Arabic',
       fontFamilyFallback: AdhkarStyles.arabicFallback,
       fontSize: 46,
-      height: 1.9,
+      height: 1.65,
       fontWeight: FontWeight.w600,
       color: palette.textPrimary,
     );
@@ -65,9 +67,54 @@ abstract final class AdhkarCardShare {
             textDirection: TextDirection.rtl,
           )..layout(maxWidth: width - padding * 2));
 
+    // The footer names the dhikr's collection (or, when a caller has no
+    // title, the app) and states its repetition count. It replaces the old
+    // bare «خطوة» caption; the app icon stays as the mark.
+    final heading = (title == null || title.trim().isEmpty)
+        ? appName
+        : title.trim();
+    final countText = item.repeat == 1
+        ? 'تُقال مرة واحدة'
+        : 'تُقال ${_arabicDigits(item.repeat)} مرات';
+    final footerHeading = TextPainter(
+      text: TextSpan(
+        text: heading,
+        style: TextStyle(
+          fontFamily: 'IBM Plex Sans Arabic',
+          fontSize: 29,
+          fontWeight: FontWeight.w800,
+          color: palette.textPrimary,
+        ),
+      ),
+      textDirection: TextDirection.rtl,
+      maxLines: 1,
+      ellipsis: '…',
+    )..layout(maxWidth: width - 280);
+    final footerCount = TextPainter(
+      text: TextSpan(
+        text: countText,
+        style: TextStyle(
+          fontFamily: 'IBM Plex Sans Arabic',
+          fontSize: 23,
+          fontWeight: FontWeight.w600,
+          color: palette.softGold,
+        ),
+      ),
+      textDirection: TextDirection.rtl,
+      maxLines: 1,
+      ellipsis: '…',
+    )..layout(maxWidth: width - 280);
+
+    const topInset = 160.0;
+    const footerGap = 28.0;
+    final landscapeHeight = width * AdhkarAssets.landscapeHeightRatio;
+    final block =
+        text.height + (refPainter == null ? 0 : 24 + refPainter.height);
+    // Height follows the text: a short dhikr no longer sits inside a tall
+    // empty card. The artwork remains a compact foot band, never a void.
     final height = math.max<double>(
-      1180,
-      text.height + (refPainter == null ? 0 : refPainter.height + 26) + 480,
+      620,
+      topInset + block + footerGap + landscapeHeight,
     );
 
     ui.Image? landscape;
@@ -119,10 +166,14 @@ abstract final class AdhkarCardShare {
       }
 
       // The approved landscape slice sits at the foot of the card, dimmed so
-      // the words and the brand mark stay clear.
+      // the words and the footer stay clear.
       if (landscape != null) {
-        const lh = width * AdhkarAssets.landscapeHeightRatio;
-        final dst = Rect.fromLTWH(0, height - lh, width, lh);
+        final dst = Rect.fromLTWH(
+          0,
+          height - landscapeHeight,
+          width,
+          landscapeHeight,
+        );
         canvas
           ..saveLayer(
             dst,
@@ -142,35 +193,27 @@ abstract final class AdhkarCardShare {
           ..restore();
       }
 
-      // The dhikr itself, centred in the upper body of the card.
-      final block =
-          text.height + (refPainter == null ? 0 : 26 + refPainter.height);
-      var y = (height - 190 - block) / 2;
+      // The dhikr itself: the body area is measured from the top inset to the
+      // artwork band, so the gaps above and below are proportional to the
+      // actual text rather than a fixed 1180 px canvas.
+      final bodyTop = topInset;
+      final bodyBottom = height - landscapeHeight - footerGap;
+      final bodyHeight = math.max(block, bodyBottom - bodyTop);
+      var y = bodyTop + (bodyHeight - block) / 2;
       text.paint(canvas, Offset((width - text.width) / 2, y));
       y += text.height;
       if (refPainter != null) {
-        y += 26;
+        y += 24;
         refPainter.paint(canvas, Offset((width - refPainter.width) / 2, y));
       }
 
-      // The app mark: a small icon + «خطوة» in the bottom-right corner, on a
-      // quiet card-coloured plate so it stays legible over the artwork.
-      final namePainter = TextPainter(
-        text: TextSpan(
-          text: appName,
-          style: TextStyle(
-            fontFamily: 'IBM Plex Sans Arabic',
-            fontSize: 32,
-            fontWeight: FontWeight.w800,
-            color: palette.textPrimary,
-          ),
-        ),
-        textDirection: TextDirection.rtl,
-      )..layout();
-      const iconSize = 58.0;
+      // The footer: app icon + the dhikr's collection name and repetition
+      // count, on a quiet card-coloured plate over the artwork band.
+      const iconSize = 52.0;
       const gap = 12.0;
-      final plateW = 24 + iconSize + gap + namePainter.width + 24;
-      const plateH = 88.0;
+      final textWidth = math.max(footerHeading.width, footerCount.width);
+      final plateW = 22 + iconSize + gap + textWidth + 22;
+      const plateH = 96.0;
       final plate = RRect.fromRectAndRadius(
         Rect.fromLTWH(
           width - plateW - 38,
@@ -193,7 +236,7 @@ abstract final class AdhkarCardShare {
             ..color = palette.divider,
         );
       if (appIcon != null) {
-        final ix = width - plateW - 38 + 24;
+        final ix = width - plateW - 38 + 22;
         final iy = height - plateH - 34 + (plateH - iconSize) / 2;
         canvas.drawImageRect(
           appIcon,
@@ -207,12 +250,13 @@ abstract final class AdhkarCardShare {
           Paint(),
         );
       }
-      namePainter.paint(
+      final textX = width - plateW - 38 + 22 + iconSize + gap;
+      final footerTextHeight = footerHeading.height + 4 + footerCount.height;
+      final footerTop = height - plateH - 34 + (plateH - footerTextHeight) / 2;
+      footerHeading.paint(canvas, Offset(textX, footerTop));
+      footerCount.paint(
         canvas,
-        Offset(
-          width - plateW - 38 + 24 + iconSize + gap,
-          height - plateH - 34 + (plateH - namePainter.height) / 2,
-        ),
+        Offset(textX, footerTop + footerHeading.height + 4),
       );
 
       canvas
@@ -263,12 +307,14 @@ abstract final class AdhkarCardShare {
     required AdhkarPalette palette,
     required AdhkarVariant variant,
     required String appName,
+    String? title,
   }) async {
     final file = await render(
       item: item,
       palette: palette,
       variant: variant,
       appName: appName,
+      title: title,
     );
     if (file == null) return false;
     await SharePlus.instance.share(
@@ -279,6 +325,11 @@ abstract final class AdhkarCardShare {
     );
     return true;
   }
+
+  static String _arabicDigits(int value) => value.toString().replaceAllMapped(
+    RegExp('[0-9]'),
+    (m) => '٠١٢٣٤٥٦٧٨٩'[int.parse(m[0]!)],
+  );
 
   static Future<ui.Image?> _assetImage(String path, {int? targetWidth}) async {
     try {

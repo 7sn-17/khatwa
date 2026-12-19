@@ -13,12 +13,11 @@ import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The widgets gallery in two steps: a visual grid of the eight designs,
-/// each shown as a true preview on a dark wallpaper, then one short
-/// customisation screen (live preview, base colour, per-element colours,
-/// iqama toggle, one save/add button). Each design keeps its own fixed
-/// surface; the member resizes the placed widget on the home screen. A placed
-/// widget opens the same customisation for itself only.
+/// The widgets gallery in two steps: a visual grid of the nine designs,
+/// each shown as a true preview on a dark wallpaper, then one customisation
+/// screen (live preview, background choice, base and per-element colours with
+/// full colour wheel, iqama toggle, one save/add button). A placed widget
+/// opens the same customisation for itself only and updates immediately.
 class PrayerWidgetGalleryScreen extends StatefulWidget {
   const PrayerWidgetGalleryScreen({required this.controller, super.key});
   final PrayerController controller;
@@ -37,6 +36,7 @@ class _PrayerWidgetGalleryScreenState extends State<PrayerWidgetGalleryScreen> {
   bool _loaded = false;
   String? _hijriLabel;
   bool _saving = false;
+  Timer? _liveTimer;
 
   /// 0 = design gallery, 1 = customisation.
   int _step = 0;
@@ -48,6 +48,18 @@ class _PrayerWidgetGalleryScreenState extends State<PrayerWidgetGalleryScreen> {
   void initState() {
     super.initState();
     unawaited(_load());
+  }
+
+  @override
+  void dispose() {
+    final pending = _liveTimer;
+    _liveTimer = null;
+    pending?.cancel();
+    final id = _editingWidgetId;
+    if (pending != null && id != null) {
+      unawaited(PrayerWidgetService.saveConfigForWidget(id, _config));
+    }
+    super.dispose();
   }
 
   PrayerWidgetConfig? _parseConfig(Object? raw) {
@@ -102,7 +114,9 @@ class _PrayerWidgetGalleryScreenState extends State<PrayerWidgetGalleryScreen> {
         _editingWidgetId = null;
       }
       if (_editingWidgetId == null) {
-        _config = _config.copyWith(family: family);
+        _config = _config
+            .copyWith(family: family)
+            .withBackground(PrayerWidgetConfig.defaultBackgroundFor(family));
       }
       _expandedElement = null;
       _step = 1;
@@ -126,10 +140,64 @@ class _PrayerWidgetGalleryScreenState extends State<PrayerWidgetGalleryScreen> {
     });
   }
 
-  void _update(PrayerWidgetConfig next) => setState(() => _config = next);
+  void _update(PrayerWidgetConfig next, {bool live = false}) {
+    setState(() => _config = next);
+    final id = _editingWidgetId;
+    if (id == null) return;
+    if (live) {
+      _liveTimer?.cancel();
+      _liveTimer = Timer(const Duration(milliseconds: 140), () {
+        _liveTimer = null;
+        if (mounted) {
+          unawaited(PrayerWidgetService.saveConfigForWidget(id, next));
+        }
+      });
+    } else {
+      _liveTimer?.cancel();
+      _liveTimer = null;
+      unawaited(PrayerWidgetService.saveConfigForWidget(id, next));
+    }
+  }
+
+  void _flushPendingLive() {
+    final pending = _liveTimer;
+    if (pending == null) return;
+    pending.cancel();
+    _liveTimer = null;
+    final id = _editingWidgetId;
+    if (id != null) {
+      unawaited(PrayerWidgetService.saveConfigForWidget(id, _config));
+    }
+  }
+
+  Future<void> _pickElementColor(_Element element, int initial) async {
+    final chosen = await showKhatwaDialog<int>(
+      context,
+      builder: (_) => _PrayerColorPickerDialog(
+        initial: initial,
+        onPreview: (argb) => _update(element.write(_config, argb), live: true),
+      ),
+    );
+    if (!mounted) return;
+    _update(element.write(_config, chosen ?? initial));
+  }
+
+  Future<void> _pickBaseColor(int initial) async {
+    final chosen = await showKhatwaDialog<int>(
+      context,
+      builder: (_) => _PrayerColorPickerDialog(
+        initial: initial,
+        onPreview: (argb) => _update(_config.withBaseColor(argb), live: true),
+      ),
+    );
+    if (!mounted) return;
+    _update(_config.withBaseColor(chosen ?? initial));
+  }
 
   Future<void> _save() async {
     if (_saving) return;
+    _liveTimer?.cancel();
+    _liveTimer = null;
     final editingId = _editingWidgetId;
     if (editingId != null) {
       setState(() => _saving = true);
@@ -211,6 +279,7 @@ class _PrayerWidgetGalleryScreenState extends State<PrayerWidgetGalleryScreen> {
           icon: const Icon(LucideIcons.arrowRight),
           onPressed: () {
             if (_step == 1) {
+              _flushPendingLive();
               setState(() => _step = 0);
             } else {
               Navigator.of(context).maybePop();
@@ -320,23 +389,66 @@ class _PrayerWidgetGalleryScreenState extends State<PrayerWidgetGalleryScreen> {
             hijriLabel: _hijriLabel,
           ),
         ),
+        if (family != PrayerWidgetFamily.gridImage) ...[
+          const SizedBox(height: 20),
+          const _SectionLabel('الخلفية'),
+          const SizedBox(height: 10),
+          _SectionCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final background in kPrayerWidgetBackgrounds)
+                      _BackgroundChoice(
+                        key: ValueKey('background_${background.key}'),
+                        background: background,
+                        selected: _config.background == background,
+                        onTap: () =>
+                            _update(_config.withBackground(background)),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  _config.background.hint,
+                  style: TextStyle(fontSize: 12, height: 1.4, color: tok.muted),
+                ),
+              ],
+            ),
+          ),
+        ],
         const SizedBox(height: 20),
         const _SectionLabel('اللون الأساسي'),
         const SizedBox(height: 10),
         _SectionCard(
-          child: Wrap(
-            spacing: 10,
-            runSpacing: 10,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              for (var i = 0; i < _baseColors.length; i++)
-                _ColorDot(
-                  key: ValueKey('base_color_$i'),
-                  color: Color(_baseColors[i]),
-                  selected: _config.elementColors.every(
-                    (c) => c == _baseColors[i],
-                  ),
-                  onTap: () => _update(_config.withBaseColor(_baseColors[i])),
-                ),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  for (var i = 0; i < _baseColors.length; i++)
+                    _ColorDot(
+                      key: ValueKey('base_color_$i'),
+                      color: Color(_baseColors[i]),
+                      selected: _config.elementColors.every(
+                        (c) => c == _baseColors[i],
+                      ),
+                      onTap: () =>
+                          _update(_config.withBaseColor(_baseColors[i])),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              _ColorWheelButton(
+                key: const ValueKey('base_color_wheel'),
+                color: Color(_config.ringColor),
+                onTap: () => _pickBaseColor(_config.ringColor),
+              ),
             ],
           ),
         ),
@@ -358,6 +470,8 @@ class _PrayerWidgetGalleryScreenState extends State<PrayerWidgetGalleryScreen> {
                         : element.keyPrefix,
                   ),
                   onPick: (argb) => _update(element.write(_config, argb)),
+                  onWheel: () =>
+                      _pickElementColor(element, element.read(_config)),
                 ),
                 const SizedBox(height: 8),
               ],
@@ -444,41 +558,77 @@ class _Element {
   final PrayerWidgetConfig Function(PrayerWidgetConfig, int) write;
 }
 
-List<_Element> _elementsFor(PrayerWidgetFamily family) => [
-  _Element(
-    'ring',
-    family == PrayerWidgetFamily.circular ? 'الحلقة' : 'الحلقة / التمييز',
-    (c) => c.ringColor,
-    (c, v) => c.copyWith(ringColor: v),
-  ),
-  _Element(
-    'countdown',
-    'العدّاد',
-    (c) => c.countdownColor,
-    (c, v) => c.copyWith(countdownColor: v),
-  ),
-  _Element(
-    'name',
-    'اسم الصلاة',
-    (c) => c.nameColor,
-    (c, v) => c.copyWith(nameColor: v),
-  ),
-  _Element(
-    'time',
-    'الوقت',
-    (c) => c.timeColor,
-    (c, v) => c.copyWith(timeColor: v),
-  ),
-  // The circle and the minimal design have no title/location line.
-  if (family != PrayerWidgetFamily.circular &&
-      family != PrayerWidgetFamily.minimal)
+List<_Element> _elementsFor(PrayerWidgetFamily family) {
+  if (family == PrayerWidgetFamily.timeDate) {
+    return [
+      _Element(
+        'ring',
+        'القوس',
+        (c) => c.ringColor,
+        (c, v) => c.copyWith(ringColor: v),
+      ),
+      _Element(
+        'date',
+        'التاريخ',
+        (c) => c.dateColor,
+        (c, v) => c.copyWith(dateColor: v),
+      ),
+      _Element(
+        'clock',
+        'الساعة',
+        (c) => c.clockColor,
+        (c, v) => c.copyWith(clockColor: v),
+      ),
+      _Element(
+        'prayer_line',
+        'سطر الصلاة',
+        (c) => c.prayerLineColor,
+        (c, v) => c.copyWith(prayerLineColor: v),
+      ),
+      _Element(
+        'remaining',
+        'الوقت المتبقي',
+        (c) => c.remainingColor,
+        (c, v) => c.copyWith(remainingColor: v),
+      ),
+    ];
+  }
+  return [
     _Element(
-      'title',
-      'العنوان والموقع',
-      (c) => c.titleColor,
-      (c, v) => c.copyWith(titleColor: v),
+      'ring',
+      family == PrayerWidgetFamily.circular ? 'الحلقة' : 'الحلقة / التمييز',
+      (c) => c.ringColor,
+      (c, v) => c.copyWith(ringColor: v),
     ),
-];
+    _Element(
+      'countdown',
+      'العدّاد',
+      (c) => c.countdownColor,
+      (c, v) => c.copyWith(countdownColor: v),
+    ),
+    _Element(
+      'name',
+      'اسم الصلاة',
+      (c) => c.nameColor,
+      (c, v) => c.copyWith(nameColor: v),
+    ),
+    _Element(
+      'time',
+      'الوقت',
+      (c) => c.timeColor,
+      (c, v) => c.copyWith(timeColor: v),
+    ),
+    // The circle and the minimal design have no title/location line.
+    if (family != PrayerWidgetFamily.circular &&
+        family != PrayerWidgetFamily.minimal)
+      _Element(
+        'title',
+        'العنوان والموقع',
+        (c) => c.titleColor,
+        (c, v) => c.copyWith(titleColor: v),
+      ),
+  ];
+}
 
 class _SectionLabel extends StatelessWidget {
   const _SectionLabel(this.text);
@@ -750,6 +900,7 @@ class _ElementColorRow extends StatelessWidget {
     required this.expanded,
     required this.onToggle,
     required this.onPick,
+    required this.onWheel,
   });
 
   final _Element element;
@@ -757,6 +908,7 @@ class _ElementColorRow extends StatelessWidget {
   final bool expanded;
   final VoidCallback onToggle;
   final ValueChanged<int> onPick;
+  final VoidCallback onWheel;
 
   @override
   Widget build(BuildContext context) {
@@ -818,17 +970,28 @@ class _ElementColorRow extends StatelessWidget {
         if (expanded)
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 10, 4, 4),
-            child: Wrap(
-              spacing: 9,
-              runSpacing: 9,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                for (var i = 0; i < kPrayerWidgetPalette.length; i++)
-                  _ColorDot(
-                    key: ValueKey('${element.keyPrefix}_color_$i'),
-                    color: Color(kPrayerWidgetPalette[i].argb),
-                    selected: value == kPrayerWidgetPalette[i].argb,
-                    onTap: () => onPick(kPrayerWidgetPalette[i].argb),
-                  ),
+                Wrap(
+                  spacing: 9,
+                  runSpacing: 9,
+                  children: [
+                    for (var i = 0; i < kPrayerWidgetPalette.length; i++)
+                      _ColorDot(
+                        key: ValueKey('${element.keyPrefix}_color_$i'),
+                        color: Color(kPrayerWidgetPalette[i].argb),
+                        selected: value == kPrayerWidgetPalette[i].argb,
+                        onTap: () => onPick(kPrayerWidgetPalette[i].argb),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                _ColorWheelButton(
+                  key: ValueKey('${element.keyPrefix}_color_wheel'),
+                  color: Color(value),
+                  onTap: onWheel,
+                ),
               ],
             ),
           ),
@@ -922,4 +1085,410 @@ class _ColorDot extends StatelessWidget {
       ),
     );
   }
+}
+
+String _hexColor(int argb) =>
+    '#${(argb & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
+
+/// A background choice button with a small visual sample of the surface.
+class _BackgroundChoice extends StatelessWidget {
+  const _BackgroundChoice({
+    required this.background,
+    required this.selected,
+    required this.onTap,
+    super.key,
+  });
+
+  final PrayerWidgetBackground background;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tok = KhatwaTokens.of(context);
+    final (
+      List<Color>? gradient,
+      Color? fill,
+      Color border,
+    ) = switch (background) {
+      PrayerWidgetBackground.transparent => (
+        null,
+        Colors.transparent,
+        tok.line,
+      ),
+      PrayerWidgetBackground.glass => (
+        const [Color(0xCC2A3E37), Color(0xB3142420)],
+        null,
+        const Color(0x47FFFFFF),
+      ),
+      PrayerWidgetBackground.dark => (
+        null,
+        const Color(0xFF142520),
+        const Color(0x29FFFFFF),
+      ),
+      PrayerWidgetBackground.light => (
+        null,
+        const Color(0xFFFFFFFF),
+        const Color(0xFFE0E8E4),
+      ),
+      PrayerWidgetBackground.liquid => (
+        const [Color(0xFF155F53), Color(0xFF0A3A33)],
+        null,
+        const Color(0x24FFFFFF),
+      ),
+    };
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? tok.soft : tok.card,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: selected ? tok.pri : tok.line,
+            width: selected ? 2 : 1,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 22,
+              height: 22,
+              decoration: BoxDecoration(
+                color: fill,
+                gradient: gradient == null
+                    ? null
+                    : LinearGradient(colors: gradient),
+                shape: BoxShape.circle,
+                border: Border.all(color: border),
+              ),
+              child: background == PrayerWidgetBackground.transparent
+                  ? Icon(LucideIcons.ban, size: 12, color: tok.muted)
+                  : null,
+            ),
+            const SizedBox(width: 7),
+            Text(
+              background.arabic,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Opens the full colour wheel dialog. [onPreview] fires while the member
+/// drags so the customisation preview updates live; the dialog returns the
+/// chosen ARGB on «تم» and null when cancelled (the caller restores).
+class _PrayerColorPickerDialog extends StatefulWidget {
+  const _PrayerColorPickerDialog({
+    required this.initial,
+    required this.onPreview,
+  });
+
+  final int initial;
+  final ValueChanged<int> onPreview;
+
+  @override
+  State<_PrayerColorPickerDialog> createState() =>
+      _PrayerColorPickerDialogState();
+}
+
+class _PrayerColorPickerDialogState extends State<_PrayerColorPickerDialog> {
+  late HSVColor _hsv;
+
+  @override
+  void initState() {
+    super.initState();
+    _hsv = HSVColor.fromColor(Color(widget.initial));
+  }
+
+  int get _argb => _hsv.toColor().toARGB32();
+
+  void _set(HSVColor next) {
+    setState(() => _hsv = next);
+    widget.onPreview(_argb);
+  }
+
+  void _onWheel(Offset local, Size size) {
+    final centre = size.center(Offset.zero);
+    final radius = math.min(size.width, size.height) / 2 - 6;
+    final d = local - centre;
+    final saturation = radius <= 0
+        ? 0.0
+        : (d.distance / radius).clamp(0.0, 1.0);
+    var hue = math.atan2(d.dy, d.dx) * 180 / math.pi;
+    if (hue < 0) hue += 360;
+    _set(HSVColor.fromAHSV(1, hue, saturation, _hsv.value));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tok = KhatwaTokens.of(context);
+    final color = _hsv.toColor();
+    return KhatwaDialogCard(
+      icon: LucideIcons.palette,
+      title: 'اختر لوناً',
+      subtitle: _hexColor(_argb),
+      child: KhatwaDialogBody(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 220),
+                child: AspectRatio(
+                  aspectRatio: 1,
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final size = Size(
+                        constraints.maxWidth,
+                        constraints.maxHeight,
+                      );
+                      return GestureDetector(
+                        key: const ValueKey('color_wheel_picker'),
+                        behavior: HitTestBehavior.opaque,
+                        onPanDown: (d) => _onWheel(d.localPosition, size),
+                        onPanUpdate: (d) => _onWheel(d.localPosition, size),
+                        child: CustomPaint(
+                          painter: _HueWheelPainter(hsv: _hsv),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Container(
+                  width: 30,
+                  height: 30,
+                  decoration: BoxDecoration(
+                    color: color,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: tok.line, width: 2),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'الإضاءة',
+                    style: TextStyle(fontSize: 13, color: tok.muted),
+                  ),
+                ),
+                Text(
+                  _hexColor(_argb),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+            ),
+            Slider(
+              key: const ValueKey('color_picker_value'),
+              value: _hsv.value,
+              onChanged: (v) => _set(_hsv.withValue(v)),
+            ),
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                Expanded(
+                  child: TextButton(
+                    onPressed: () => Navigator.of(context).pop<int>(),
+                    child: const Text('إلغاء'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: FilledButton(
+                    key: const ValueKey('color_picker_done'),
+                    onPressed: () => Navigator.of(context).pop<int>(_argb),
+                    child: const Text('تم'),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _HueWheelPainter extends CustomPainter {
+  const _HueWheelPainter({required this.hsv});
+  final HSVColor hsv;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final centre = size.center(Offset.zero);
+    final radius = math.min(size.width, size.height) / 2 - 6;
+    final rect = Rect.fromCircle(center: centre, radius: radius);
+    final hue = Paint()
+      ..shader = SweepGradient(
+        colors: const [
+          Color(0xFFFF0000),
+          Color(0xFFFFFF00),
+          Color(0xFF00FF00),
+          Color(0xFF00FFFF),
+          Color(0xFF0000FF),
+          Color(0xFFFF00FF),
+          Color(0xFFFF0000),
+        ],
+      ).createShader(rect);
+    canvas.drawCircle(centre, radius, hue);
+    final white = Paint()
+      ..shader = RadialGradient(
+        colors: [Colors.white, Colors.white.withValues(alpha: 0)],
+      ).createShader(rect);
+    canvas.drawCircle(centre, radius, white);
+    if (hsv.value < 1) {
+      canvas.drawCircle(
+        centre,
+        radius,
+        Paint()..color = Colors.black.withValues(alpha: 1 - hsv.value),
+      );
+    }
+    final angle = hsv.hue * math.pi / 180;
+    final point = Offset(
+      centre.dx + math.cos(angle) * hsv.saturation * radius,
+      centre.dy + math.sin(angle) * hsv.saturation * radius,
+    );
+    canvas
+      ..drawCircle(
+        point,
+        10,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3
+          ..color = Colors.white,
+      )
+      ..drawCircle(
+        point,
+        11.5,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5
+          ..color = Colors.black54,
+      );
+  }
+
+  @override
+  bool shouldRepaint(covariant _HueWheelPainter old) => old.hsv != hsv;
+}
+
+/// The wheel entry point beside the preset swatches.
+class _ColorWheelButton extends StatelessWidget {
+  const _ColorWheelButton({
+    required this.color,
+    required this.onTap,
+    super.key,
+  });
+
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tok = KhatwaTokens.of(context);
+    final argb = color.toARGB32();
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        decoration: BoxDecoration(
+          color: tok.bg.withValues(alpha: 0.6),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: tok.line),
+        ),
+        child: Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            const SizedBox(
+              width: 26,
+              height: 26,
+              child: CustomPaint(painter: _WheelIconPainter()),
+            ),
+            Text(
+              'عجلة الألوان',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: tok.ink,
+              ),
+            ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 18,
+                  height: 18,
+                  decoration: BoxDecoration(
+                    color: color,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: tok.line),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  _hexColor(argb),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: tok.muted,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _WheelIconPainter extends CustomPainter {
+  const _WheelIconPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final centre = size.center(Offset.zero);
+    final radius = size.shortestSide / 2 - 1;
+    final rect = Rect.fromCircle(center: centre, radius: radius);
+    canvas
+      ..drawCircle(
+        centre,
+        radius,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3
+          ..shader = const SweepGradient(
+            colors: [
+              Color(0xFFFF0000),
+              Color(0xFFFFFF00),
+              Color(0xFF00FF00),
+              Color(0xFF00FFFF),
+              Color(0xFF0000FF),
+              Color(0xFFFF00FF),
+              Color(0xFFFF0000),
+            ],
+          ).createShader(rect),
+      )
+      ..drawCircle(centre, radius - 5, Paint()..color = Colors.white);
+  }
+
+  @override
+  bool shouldRepaint(covariant _WheelIconPainter oldDelegate) => false;
 }

@@ -88,3 +88,19 @@ notification/session engine and channel, not a missing manifest permission.
    media panel.
 7. Start again and swipe the app away from Recents: sound and notification
    disappear together.
+
+## 1.3.10 — أزرار السورة، صورة القارئ، وتخفيف الاستهلاك (2026-12-20)
+
+* **السابق/التالي بالسورة:** البطاقة الإعلامية تستخدم أمرين مخصّصين
+  (`khatwa.playback.PREVIOUS` / `khatwa.playback.NEXT`) يصلان إلى Dart
+  فينفّذ `skipSurah(-1/1)`؛ أُزيلت أوامر ExoPlayer الأصلية للانتقال
+  (`COMMAND_SEEK_TO_NEXT/PREVIOUS[_MEDIA_ITEM]`) لأن السورة ملف واحد وكان
+  الزرّ يعيد الآية الأولى. زر السابق ظاهر دائماً بجانب التشغيل/الإيقاف
+  والتالي والإيقاف، ويتغيّر أيقونة التشغيل/الإيقاف مع الحالة.
+* **صورة القارئ:** `Reciter.photoUrl` (صور مجانية من QuranCDN / Way2Quran)
+  تُمرَّر في `MediaMetadata.artworkUri` عند التحميل وتحديث الآية. القارئ بلا
+  صورة يحصل على بطاقة مرسومة بالزمردي والذهبي تحمل اسمه (`fallbackArtwork`)
+  بدل صورة فارغة.
+* **طاقة:** مؤقّت الإشعارات (250ms) يعمل أثناء التشغيل فقط؛ عند الإيقاف
+  المؤقت/الجاهز يتوقف ولا يُرسل حالات مكرّرة، ويستأنف عند `onIsPlayingChanged`
+  أو `play()`. كما يوقف `pause()` المؤقّت فوراً.

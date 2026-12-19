@@ -191,6 +191,17 @@ class PrayerWidgetPreviewData {
         );
 
   String get dateLine => '$gregorianLabel · $hijriLabel';
+
+  /// The two-line Hijri date of the time/date circle: Arabic-Indic day number
+  /// and the Arabic month name, from the same Umm al-Qura source as
+  /// [hijriLabel].
+  ({String day, String month}) get hijriDayMonthParts =>
+      hijriDayMonth(now, ummAlQuraLabel: hijriOverride);
+
+  /// Compact remaining time for the time/date circle, clamped at zero and
+  /// labelled «الإقامة» during the iqama phase.
+  String get compactRemaining =>
+      formatWidgetRemaining(countdown, iqama: iqamaPhase);
 }
 
 /// Renders the true visual design of a home-screen widget inside the app so
@@ -232,6 +243,7 @@ class PrayerWidgetPreview extends StatelessWidget {
       PrayerWidgetFamily.list => const Size(340, 255),
       PrayerWidgetFamily.minimal => const Size(190, 175),
       PrayerWidgetFamily.date => const Size(340, 170),
+      PrayerWidgetFamily.timeDate => const Size(160, 160),
     };
   }
 
@@ -281,8 +293,6 @@ class PrayerWidgetPreview extends StatelessWidget {
   }
 }
 
-enum _Surface { transparent, glass, dark }
-
 class _Design extends StatelessWidget {
   const _Design({
     required this.config,
@@ -301,6 +311,10 @@ class _Design extends StatelessWidget {
   Color get name => Color(config.nameColor);
   Color get time => Color(config.timeColor);
   Color get title => Color(config.titleColor);
+  Color get date => Color(config.dateColor);
+  Color get clock => Color(config.clockColor);
+  Color get prayerLine => Color(config.prayerLineColor);
+  Color get remaining => Color(config.remainingColor);
 
   static Color dim(Color c) => c.withValues(alpha: 0.68);
   static Color on(Color c) =>
@@ -350,6 +364,7 @@ class _Design extends StatelessWidget {
     double size,
     Color color, {
     List<Shadow>? shadows,
+    FontWeight weight = FontWeight.w800,
   }) {
     return FittedBox(
       fit: BoxFit.scaleDown,
@@ -368,7 +383,7 @@ class _Design extends StatelessWidget {
           fontFamily: _sans,
           fontSize: size,
           height: 1.15,
-          fontWeight: FontWeight.w800,
+          fontWeight: weight,
           color: color,
           shadows: shadows,
           fontFeatures: const [FontFeature.tabularFigures()],
@@ -377,34 +392,52 @@ class _Design extends StatelessWidget {
     );
   }
 
-  /// The fixed surface a design owns. There is no background picker: each
-  /// family keeps the surface its design was drawn for, and the native widget
-  /// paints the exact same values.
-  Widget _shell(
-    Widget child, {
-    double? radius,
-    _Surface surface = _Surface.dark,
-  }) {
-    if (surface == _Surface.transparent) return child;
+  /// The chosen surface behind a design. Transparent leaves the content on
+  /// the wallpaper; glass is a frosted translucent panel, liquid a subtle
+  /// two-tone emerald gradient, and the solid surfaces are Khatwa's own dark
+  /// and light cards. The native widget paints the same geometry and colours.
+  Widget _shell(Widget child, {double? radius}) {
+    final background = config.background;
+    if (background == PrayerWidgetBackground.transparent) return child;
     final r = radius ?? math.min(width, height) * 0.16;
     final border = BorderRadius.circular(r);
-    final darkInk = title.computeLuminance() < 0.3;
-    final (Color fill, Color edge) = switch (surface) {
-      _Surface.transparent => (Colors.transparent, Colors.transparent),
-      _Surface.glass => (
-        Colors.white.withValues(alpha: darkInk ? 0.42 : 0.13),
-        (darkInk ? Colors.black : Colors.white).withValues(
-          alpha: darkInk ? 0.16 : 0.24,
-        ),
-      ),
-      _Surface.dark => (
-        const Color(0xFF13211D).withValues(alpha: 0.9),
-        Colors.white.withValues(alpha: 0.16),
-      ),
-    };
+    final List<Color>? gradient;
+    final Color? fill;
+    final Color edge;
+    switch (background) {
+      case PrayerWidgetBackground.glass:
+        gradient = const [Color(0xCC2A3E37), Color(0xB3142420)];
+        fill = null;
+        edge = Colors.white.withValues(alpha: 0.28);
+      case PrayerWidgetBackground.dark:
+        gradient = null;
+        fill = const Color(0xFF142520);
+        edge = Colors.white.withValues(alpha: 0.16);
+      case PrayerWidgetBackground.light:
+        gradient = null;
+        fill = const Color(0xFFFFFFFF);
+        edge = const Color(0xFFE0E8E4);
+      case PrayerWidgetBackground.liquid:
+        gradient = const [Color(0xFF155F53), Color(0xFF0A3A33)];
+        fill = null;
+        edge = Colors.white.withValues(alpha: 0.14);
+      case PrayerWidgetBackground.transparent:
+        return child;
+    }
     return Container(
       decoration: BoxDecoration(
         color: fill,
+        gradient: gradient == null
+            ? null
+            : LinearGradient(
+                begin: background == PrayerWidgetBackground.glass
+                    ? Alignment.topCenter
+                    : Alignment.topLeft,
+                end: background == PrayerWidgetBackground.glass
+                    ? Alignment.bottomCenter
+                    : Alignment.bottomRight,
+                colors: gradient,
+              ),
         borderRadius: border,
         border: Border.all(color: edge),
       ),
@@ -491,6 +524,7 @@ class _Design extends StatelessWidget {
       PrayerWidgetFamily.list => _listCard(),
       PrayerWidgetFamily.minimal => _minimal(),
       PrayerWidgetFamily.date => _dateCard(),
+      PrayerWidgetFamily.timeDate => _timeDate(),
     };
   }
 
@@ -546,7 +580,6 @@ class _Design extends StatelessWidget {
             ],
           ),
           radius: side / 2,
-          surface: _Surface.transparent,
         ),
       ),
     );
@@ -627,7 +660,6 @@ class _Design extends StatelessWidget {
         ),
       ),
       radius: height / 2,
-      surface: _Surface.glass,
     );
   }
 
@@ -923,7 +955,83 @@ class _Design extends StatelessWidget {
           ),
         ),
       ),
-      surface: _Surface.transparent,
+    );
+  }
+
+  /// الوقت والتاريخ: a large ring around the Hijri date, the live clock, the
+  /// next prayer line and the compact remaining time.
+  Widget _timeDate() {
+    final side = math.min(width, height);
+    final hm = data.hijriDayMonthParts;
+    return Center(
+      child: SizedBox(
+        width: side,
+        height: side,
+        child: _shell(
+          Stack(
+            alignment: Alignment.center,
+            children: [
+              Positioned.fill(
+                child: CustomPaint(
+                  painter: _CircleProgressPainter(
+                    color: ring,
+                    progress: data.progress,
+                  ),
+                ),
+              ),
+              Padding(
+                padding: EdgeInsets.all(side * 0.21),
+                child: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _text(
+                        hm.day,
+                        side * 0.135,
+                        date,
+                        weight: FontWeight.w800,
+                        shadows: _widgetShadows,
+                      ),
+                      _text(
+                        hm.month,
+                        side * 0.06,
+                        dim(date),
+                        weight: FontWeight.w600,
+                        shadows: _widgetShadows,
+                      ),
+                      SizedBox(height: side * 0.012),
+                      _timeText(
+                        data.now,
+                        side * 0.175,
+                        clock,
+                        weight: FontWeight.w400,
+                        shadows: _widgetShadows,
+                      ),
+                      SizedBox(height: side * 0.01),
+                      _text(
+                        '${data.prayer.arabic} ${_short(data.time)}',
+                        side * 0.072,
+                        prayerLine,
+                        weight: FontWeight.w700,
+                        shadows: _widgetShadows,
+                      ),
+                      SizedBox(height: side * 0.008),
+                      _text(
+                        data.compactRemaining,
+                        side * 0.064,
+                        remaining,
+                        weight: FontWeight.w700,
+                        shadows: _widgetShadows,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          radius: side / 2,
+        ),
+      ),
     );
   }
 
@@ -1206,7 +1314,7 @@ class _CircleProgressPainter extends CustomPainter {
     final centre = size.center(Offset.zero);
     final side = size.shortestSide;
     final radius = side * 0.41;
-    final stroke = side * 0.026;
+    final stroke = side * 0.05;
     final track = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = stroke

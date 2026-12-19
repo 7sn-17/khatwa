@@ -517,7 +517,7 @@ def patch_manifest() -> None:
         )
         added_services.append(marker)
 
-    # Home-screen widgets: 8 resizable providers (one per design family), the
+    # Home-screen widgets: 9 resizable providers (one per design family), the
     # tick receiver and the boot/package/timezone refresh receiver. Insert
     # each missing receiver individually so an upgrade that already carries
     # an older set still gains the current providers.
@@ -1230,7 +1230,7 @@ def patch_prayer_native_assets() -> None:
         source = ROOT / "assets" / "prayer" / f"hero_{hero}.jpg"
         if source.exists():
             shutil.copyfile(source, nodpi / f"hero_{hero}.jpg")
-    print("wrote native prayer extras + 8 widget providers/layouts")
+    print("wrote native prayer extras + 9 widget providers/layouts")
 
 
 def _insert_before_block_close(text: str, block: str, line: str) -> str:

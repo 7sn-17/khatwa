@@ -518,14 +518,21 @@ Strict downward dependency: **ui → logic → data**. Do not skip layers.
   are a **bundled list** (`data/recitation_reciters.dart`), verified per reciter
   against the source itself and split by what the highlight will do —
   `kWordReciters` (a window for every word) and `kAyahReciters` (the ayah's
-  window) — thirty-seven of them, with a search field in the picker. The audio is
-  streamed from the source and **never rehosted**, and only the small timings
-  document is cached (`data/recitation_store.dart`), so a surah listened to once
-  plays offline. **The hosts were audited for a blocked network** (owner,
-  2026-12-16d): the timings and catalog API is `api.qurancdn.com`, and the audio
-  itself is served by `download.quranicaudio.com` (**BunnyCDN**, no
+  window) — forty-one of them, with a search field in the picker. Four are
+  served by MP3Quran v4 (`ReciterSource.mp3quran`): إسلام صبحي (١٠٩ سور),
+  منصور السالمي, محمد اللحيدان, محمد أيوب; the rest use Quran.com QDC. The
+  audio is streamed from the source and **never rehosted**, and only the small
+  timings document is cached (`data/recitation_store.dart`), so a surah listened
+  to once plays offline. **The hosts were audited for a blocked network** (owner,
+  2026-12-16d): the timings and catalog API is `api.qurancdn.com` (plus
+  `api.mp3quran.net/v4` for the MP3Quran reciters), and the audio is served by
+  `download.quranicaudio.com` / `cdn.mp3quran.net` (**BunnyCDN / MP3Quran**, no
   `github.com` anywhere in the path, and it answers HTTP `206` — measured), so
-  nothing in recitation depends on a host Syria blocks. **A member may also
+  nothing in recitation depends on a host Syria blocks. **Media notification:**
+  previous/next move a whole **surah** (custom Media3 commands, never ExoPlayer's
+  own seek-next which restarted verse one); each reciter carries a free portrait
+  URL (`Reciter.photoUrl`, QuranCDN / Way2Quran) used as notification artwork,
+  with a painted emerald/gold name card when no photo exists. **A member may also
   download a reciter whole**
   (`data/recitation_audio_store.dart` + «تحميل القراء» in Settings → القراءة):
   one reciter at a time, surah by surah, sizes from the source's own catalog,
@@ -771,30 +778,42 @@ design sign-off.
   route), and the city list shows all bundled cities, grouped and scrollable.
   **No adhan audio or voices:** prayer notifications are ordinary local
   notifications with the regular system notification tone. **Prayer widgets:**
-  **eight** native AppWidgetProviders — one resizable provider per design
-  (circular / glassBar / gridImage / grid / arc / list / minimal / date) — in
-  `tool/android_assets/`, driven by Dart's 32-day snapshot
-  (`PrayerWidgetService`). **There is no size picker and no background picker:**
-  each design owns its canonical footprint (the provider's default cell size
-  matches its shape) and its own fixed surface — circular/minimal transparent,
-  glassBar a glass pill, gridImage a hero photo with gradient, the rest a dark
-  frosted card — and the native widget paints the same surface and relative
-  proportions as `widget_preview.dart`, so the home-screen widget matches the
-  gallery preview. Every element has its own colour in `PrayerWidgetConfig`
-  (ring/highlight, countdown, prayer name, prayer time, title), chosen from a
-  curated palette led by plain white and black; the circular widget is fully
-  transparent with a thin ring, countdown inside the top, Amiri name in the
-  centre and the compact time below (iqama countdown after adhan), and all
-  layouts adapt on resize. **Widget layouts may use only RemoteViews-allowed
-  classes** (FrameLayout / LinearLayout / ImageView / TextView / Chronometer) —
-  never `Space` or plain `View`, which the launcher refuses to inflate and turns
-  into «couldn't add widget»; `test/features/prayer/widget_layout_guard_test.dart`
-  fails CI if one returns. `widget_preview.dart`
-  mirrors the native composition for the gallery's live preview; the member
-  resizes a placed widget on the home screen. Native updates use Chronometer +
-  boundary AlarmManager ticks + boot/package/timezone/date receivers;
-  per-widget-id config is saved natively (`widget_config_<id>`) so editing one
-  placed widget never changes another. The top-bar button is the widgets button. On the **first prayer entry** the combined
+  **nine** native AppWidgetProviders — one resizable provider per design
+  (circular / glassBar / gridImage / grid / arc / list / minimal / date /
+  timeDate) — in `tool/android_assets/`, driven by Dart's 32-day snapshot
+  (`PrayerWidgetService`). **There is no size picker:** each design owns its
+  canonical footprint (the provider's default cell size matches its shape); the
+  member resizes on the home screen. Every design except gridImage offers five
+  per-instance backgrounds — transparent / glass / solid dark / solid light /
+  liquid — with defaults preserving the previous fixed looks (transparent
+  circular/minimal/timeDate, glass glassBar, dark grid/arc/list/date; gridImage
+  keeps its photo). The chosen surface is pre-rendered and cached per
+  family/background/size (`surfaceCache`), never per second. Every element has
+  its own colour in `PrayerWidgetConfig` (ring/highlight, countdown, prayer
+  name, prayer time, title, plus timeDate's date, clock, prayer line,
+  remaining), changed by a preset palette and a full colour wheel with lightness
+  and hex preview; `withBackground` only follows white/black defaults while all
+  colours are still default, never overwriting custom choices. The ninth design
+  «الوقت والتاريخ» is a 2×2 circle: thick top-start clockwise arc with rounded
+  ends over a faint track, Umm al-Qura Hijri day+month, thin 12-hour clock with
+  ص/م, next prayer+time, compact remaining («5س 29د», «الإقامة …» during iqama,
+  clamped at zero). Circular and timeDate ring stroke is ~double (`0.05` vs
+  `0.026`) in preview and native. **Widget layouts may use only
+  RemoteViews-allowed classes** (FrameLayout / LinearLayout / ImageView /
+  TextView / Chronometer) — never `Space` or plain `View`, which the launcher
+  refuses to inflate and turns into «couldn't add widget»;
+  `test/features/prayer/widget_layout_guard_test.dart` fails CI if one returns.
+  `widget_preview.dart` mirrors the native composition for the gallery's live
+  preview. Native updates use Chronometer + boundary AlarmManager ticks +
+  boot/package/timezone/date receivers; the next alarm sleeps to the next real
+  change (only a placed timeDate adds a minute tick), and removing the last
+  widget cancels it. Per-widget-id config is saved natively
+  (`widget_config_<id>`) so editing one placed widget never changes another; a
+  placed widget's gallery edits save immediately. **A quiet in-app widget
+  reminder** (`widget_reminder.dart`) appears on the times countdown after
+  1.2s, at least 3 days apart and at most 3 times, never when any Khatwa widget
+  is placed; «لاحقاً» defers it and «إضافة أداة» opens the gallery. On the
+  **first prayer entry** the combined
   permissions card asks notifications, exact alarms and location; there is no
   full-screen permission row any more. Native extras are copied by
   `tool/patch_android_release.py` (never hand-edit generated android/).

@@ -112,6 +112,7 @@ class _AdhkarReadingScreenState extends State<AdhkarReadingScreen> {
       palette: p,
       variant: widget.variant,
       appName: appName,
+      title: widget.title,
     );
     if (!ok && mounted) {
       ScaffoldMessenger.of(context)

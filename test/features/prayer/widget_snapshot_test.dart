@@ -19,11 +19,16 @@ void main() {
         Map<String, dynamic>.from(config.toJson()),
       );
       expect(round.family, PrayerWidgetFamily.minimal);
+      expect(round.background, PrayerWidgetBackground.transparent);
       expect(round.ringColor, 0xFFC08A2E);
       expect(round.countdownColor, 0xFFFFFFFF);
       expect(round.nameColor, 0xFF000000);
       expect(round.timeColor, 0xFF2B7A78);
       expect(round.titleColor, 0xFFD8C3A5);
+      expect(round.dateColor, 0xFFC08A2E);
+      expect(round.clockColor, 0xFFC08A2E);
+      expect(round.prayerLineColor, 0xFFC08A2E);
+      expect(round.remainingColor, 0xFFC08A2E);
       expect(PrayerWidgetFamily.minimal.arabic, 'المصغّر الشفاف');
       expect(kPrayerWidgetPalette.first.argb, 0xFFFFFFFF);
       expect(kPrayerWidgetPalette[1].argb, 0xFF000000);
@@ -210,8 +215,8 @@ void main() {
     }
   });
 
-  test('the eight designs carry the simulation names, keys and defaults', () {
-    expect(PrayerWidgetFamily.values.length, 8);
+  test('the nine designs carry names, keys, defaults and backgrounds', () {
+    expect(PrayerWidgetFamily.values.length, 9);
     const expected = <PrayerWidgetFamily, (String, String)>{
       PrayerWidgetFamily.circular: ('circular', 'الدائرة الشفافة'),
       PrayerWidgetFamily.glassBar: ('glassBar', 'الشريط الزجاجي'),
@@ -221,6 +226,7 @@ void main() {
       PrayerWidgetFamily.list: ('list', 'قائمة اليوم'),
       PrayerWidgetFamily.minimal: ('minimal', 'المصغّر الشفاف'),
       PrayerWidgetFamily.date: ('date', 'التاريخ بخط عربي'),
+      PrayerWidgetFamily.timeDate: ('timeDate', 'الوقت والتاريخ'),
     };
     for (final entry in expected.entries) {
       expect(entry.key.key, entry.value.$1);
@@ -233,13 +239,25 @@ void main() {
         reason: '${entry.key.key} must default to white elements',
       );
       expect(fresh.showIqama, isTrue);
-      // Background and size are fixed per design, not in config JSON.
+      expect(
+        fresh.background,
+        PrayerWidgetConfig.defaultBackgroundFor(entry.key),
+      );
       final json = fresh.toJson();
+      expect(json['background'], fresh.background.key);
       expect(json.containsKey('backgroundMode'), isFalse);
       expect(json.containsKey('backgroundColor'), isFalse);
       expect(json.containsKey('opacity'), isFalse);
       expect(json.containsKey('size'), isFalse);
     }
+    expect(
+      PrayerWidgetConfig.defaultBackgroundFor(PrayerWidgetFamily.grid),
+      PrayerWidgetBackground.dark,
+    );
+    expect(
+      PrayerWidgetConfig.defaultBackgroundFor(PrayerWidgetFamily.glassBar),
+      PrayerWidgetBackground.glass,
+    );
   });
 
   test('showIqama round-trips; legacy background/size JSON is ignored', () {
@@ -276,5 +294,64 @@ void main() {
     final gold = fresh.copyWith(nameColor: 0xFFC08A2E);
     expect(gold.nameColor, 0xFFC08A2E);
     expect(gold.timeColor, 0xFFFFFFFF);
+  });
+
+  test('background persists per instance and chooses harmonious defaults', () {
+    const custom = PrayerWidgetConfig(
+      family: PrayerWidgetFamily.timeDate,
+      ringColor: 0xFF123456,
+      nameColor: 0xFF123456,
+    );
+    final round = PrayerWidgetConfig.fromJson(
+      Map<String, dynamic>.from(
+        custom.withBackground(PrayerWidgetBackground.liquid).toJson(),
+      ),
+    );
+    expect(round.background, PrayerWidgetBackground.liquid);
+    // A custom palette is never silently overwritten by a background change.
+    expect(round.ringColor, 0xFF123456);
+    expect(round.nameColor, 0xFF123456);
+    // A still-default palette follows the background: black on solid light.
+    final fresh = PrayerWidgetConfig.defaultsFor(PrayerWidgetFamily.circular)
+        .withBackground(PrayerWidgetBackground.light);
+    expect(fresh.background, PrayerWidgetBackground.light);
+    expect(fresh.elementColors.every((c) => c == 0xFF000000), isTrue);
+    final back = fresh.withBackground(PrayerWidgetBackground.liquid);
+    expect(back.elementColors.every((c) => c == 0xFFFFFFFF), isTrue);
+    // Legacy JSON without a background keeps each family's existing look.
+    final legacy = PrayerWidgetConfig.fromJson(<String, dynamic>{
+      'family': 'grid',
+      'ringColor': 0xFFFFFFFF,
+    });
+    expect(legacy.background, PrayerWidgetBackground.dark);
+  });
+
+  test('time/date circle formatting: Hijri line, remaining, iqama clamp', () {
+    expect(
+      formatCompactRemaining(const Duration(hours: 5, minutes: 29)),
+      '5س 29د',
+    );
+    expect(formatCompactRemaining(const Duration(hours: 2)), '2س');
+    expect(formatCompactRemaining(const Duration(minutes: 45)), '45د');
+    expect(formatCompactRemaining(Duration.zero), '0د');
+    expect(formatCompactRemaining(const Duration(minutes: -5)), '0د');
+    expect(
+      formatWidgetRemaining(const Duration(minutes: 12), iqama: true),
+      'الإقامة 12د',
+    );
+    expect(
+      formatWidgetRemaining(const Duration(seconds: -30), iqama: true),
+      'الإقامة 0د',
+    );
+    final hm = hijriDayMonth(
+      DateTime(2026, 12, 19),
+      ummAlQuraLabel: '10 رجب 1448 هـ',
+    );
+    expect(hm.day, '١٠');
+    expect(hm.month, 'رجب');
+    final fallback = hijriDayMonth(DateTime(2026, 12, 19));
+    expect(fallback.day, isNot(isEmpty));
+    expect(fallback.month, isNotEmpty);
+    expect(arabicIndicNumber(11), '١١');
   });
 }

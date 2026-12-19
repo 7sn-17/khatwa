@@ -23,6 +23,7 @@ import android.icu.util.IslamicCalendar
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
+import android.util.LruCache
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
@@ -37,9 +38,8 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * The native home-screen prayer widgets: eight designs, one resizable provider
- * each. Every design paints the exact same fixed surface (transparent ring,
- * glass pill, hero image card, or dark frosted card) and the same relative
+ * The native home-screen prayer widgets: nine designs, one resizable provider
+ * each. Every design paints the same background choice and the same relative
  * proportions as the in-app preview, so the home-screen widget matches what
  * the member saw in the gallery.
  *
@@ -75,6 +75,7 @@ open class KhatwaWidgetProvider : AppWidgetProvider() {
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
         KhatwaWidgetUpdater.forgetConfigs(context, appWidgetIds)
+        KhatwaWidgetUpdater.scheduleNext(context)
     }
 
     override fun onAppWidgetOptionsChanged(
@@ -97,6 +98,7 @@ class KhatwaWidgetArc : KhatwaWidgetProvider()
 class KhatwaWidgetList : KhatwaWidgetProvider()
 class KhatwaWidgetMinimal : KhatwaWidgetProvider()
 class KhatwaWidgetDate : KhatwaWidgetProvider()
+class KhatwaWidgetTimeDate : KhatwaWidgetProvider()
 
 class KhatwaWidgetTickReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
@@ -144,7 +146,7 @@ object KhatwaWidgetUpdater {
         "الخَمِيس", "الجُمُعَة", "السَّبْت",
     )
 
-    // The eight families, one resizable provider each. The member resizes a
+    // The nine families, one resizable provider each. The member resizes a
     // placed widget on the home screen; there is no size picker.
     private val providers: Map<String, Class<*>> = linkedMapOf(
         "circular" to KhatwaWidgetCircular::class.java,
@@ -155,6 +157,7 @@ object KhatwaWidgetUpdater {
         "list" to KhatwaWidgetList::class.java,
         "minimal" to KhatwaWidgetMinimal::class.java,
         "date" to KhatwaWidgetDate::class.java,
+        "timeDate" to KhatwaWidgetTimeDate::class.java,
     )
 
     data class PrayerEntry(
@@ -174,6 +177,11 @@ object KhatwaWidgetUpdater {
         val name: Int,
         val time: Int,
         val title: Int,
+        val date: Int,
+        val clock: Int,
+        val prayerLine: Int,
+        val remaining: Int,
+        val background: String,
         val showIqama: Boolean,
     ) {
         val dimTitle: Int get() = withAlpha(title, 0.68f)
@@ -344,12 +352,17 @@ object KhatwaWidgetUpdater {
 
     /**
      * One alarm at the next moment anything can change: a prayer, an iqama,
-     * or midnight (date widget, hero image, a fresh day of times). The
-     * chronometers tick by themselves, so nothing wakes per second; a
-     * quarter-hour watchdog re-arms the chain if an exact alarm was refused.
+     * midnight (date widget, hero image, a fresh day of times), or the next
+     * minute while a time/date clock is placed. The chronometers tick by
+     * themselves, so nothing wakes per second, and an ordinary widget sleeps
+     * until its next real change instead of a 15-minute watchdog.
      */
     fun scheduleNext(context: Context) {
         try {
+            if (!hasAnyWidgets(context)) {
+                cancelAlarm(context)
+                return
+            }
             val now = System.currentTimeMillis()
             var next = nextMidnight(now)
             val snapshot = readSnapshot(context)
@@ -363,14 +376,67 @@ object KhatwaWidgetUpdater {
                     }
                 }
             }
-            val watchdog = now + 15 * 60_000L
-            if (next > watchdog) {
-                scheduleAt(context, watchdog, ALARM_REQUEST, exact = false)
-            } else {
-                scheduleAt(context, next, ALARM_REQUEST, exact = true)
+            if (hasTimeDateWidgets(context)) {
+                val cal = Calendar.getInstance()
+                val sec = cal.get(Calendar.SECOND)
+                val millis = cal.get(Calendar.MILLISECOND)
+                val nextMinute = now + (60 - sec) * 1000L - millis + 120L
+                if (nextMinute < next) next = nextMinute
+            }
+            scheduleAt(context, next, ALARM_REQUEST, exact = true)
+        } catch (_: Exception) {
+            try {
+                if (hasAnyWidgets(context)) {
+                    scheduleAt(
+                        context,
+                        System.currentTimeMillis() + 60 * 60_000L,
+                        ALARM_REQUEST,
+                        exact = false,
+                    )
+                }
+            } catch (_: Exception) {}
+        }
+    }
+
+    private fun cancelAlarm(context: Context) {
+        try {
+            val alarms = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            val intent = Intent(context, KhatwaWidgetTickReceiver::class.java)
+                .setAction(TICK_ACTION)
+            val pending = PendingIntent.getBroadcast(
+                context,
+                ALARM_REQUEST,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            alarms.cancel(pending)
+            pending.cancel()
+        } catch (_: Exception) {}
+    }
+
+    private fun hasAnyWidgets(context: Context): Boolean {
+        return try {
+            val manager = AppWidgetManager.getInstance(context)
+            providers.values.any { clazz ->
+                try {
+                    manager.getAppWidgetIds(ComponentName(context, clazz)).isNotEmpty()
+                } catch (_: Exception) {
+                    false
+                }
             }
         } catch (_: Exception) {
-            scheduleAt(context, System.currentTimeMillis() + 15 * 60_000L, ALARM_REQUEST)
+            false
+        }
+    }
+
+    private fun hasTimeDateWidgets(context: Context): Boolean {
+        return try {
+            val manager = AppWidgetManager.getInstance(context)
+            manager.getAppWidgetIds(
+                ComponentName(context, KhatwaWidgetTimeDate::class.java),
+            ).isNotEmpty()
+        } catch (_: Exception) {
+            false
         }
     }
 
@@ -497,6 +563,48 @@ object KhatwaWidgetUpdater {
         else "${gregorianLabel(ms)} · $hijri"
     }
 
+    private fun arabicDigits(value: Int): String = value.toString()
+        .map { ch ->
+            if (ch in '0'..'9') ('٠'.code + (ch - '0')).toChar() else ch
+        }
+        .joinToString("")
+
+    /** Umm al-Qura day (Arabic-Indic) and Arabic month name for the circle. */
+    private fun hijriDayMonth(ms: Long): Pair<String, String> {
+        return try {
+            val cal = IslamicCalendar()
+            cal.calculationType = IslamicCalendar.CalculationType.ISLAMIC_UMALQURA
+            cal.timeInMillis = ms
+            val day = cal.get(android.icu.util.Calendar.DAY_OF_MONTH)
+            val month = cal.get(android.icu.util.Calendar.MONTH)
+            val monthName = HIJRI_MONTHS.getOrNull(month)
+            if (monthName != null) arabicDigits(day) to monthName
+            else fallbackHijriDayMonth(ms)
+        } catch (_: Exception) {
+            fallbackHijriDayMonth(ms)
+        }
+    }
+
+    private fun fallbackHijriDayMonth(ms: Long): Pair<String, String> {
+        val cal = Calendar.getInstance()
+        cal.timeInMillis = ms
+        return arabicDigits(cal.get(Calendar.DAY_OF_MONTH)) to
+            GREGORIAN_MONTHS[cal.get(Calendar.MONTH)]
+    }
+
+    /** Compact remaining form: «5س 29د», clamped at zero, never negative. */
+    private fun compactRemaining(ms: Long): String {
+        val minutes = ms.coerceAtLeast(0L) / 60_000L
+        if (minutes <= 0L) return "0د"
+        val hours = minutes / 60L
+        val mins = minutes % 60L
+        return when {
+            hours > 0L && mins > 0L -> "${hours}س ${mins}د"
+            hours > 0L -> "${hours}س"
+            else -> "${mins}د"
+        }
+    }
+
     /** «3:04» plus «م» — the clock face and its half-day marker, separately. */
     private fun clockParts(ms: Long): Pair<String, String> {
         if (ms <= 0L) return "--:--" to ""
@@ -511,15 +619,34 @@ object KhatwaWidgetUpdater {
 
     // ------------------------------------------------------------- theming
 
-    private fun theme(config: JSONObject): Theme {
-        val white = 0xFFFFFFFF.toInt()
-        val ring = config.optInt("ringColor", white)
+    private fun defaultBackground(family: String): String = when (family) {
+        "glassBar" -> "glass"
+        "grid", "arc", "list", "date" -> "dark"
+        else -> "transparent"
+    }
+
+    private fun defaultColor(background: String): Int =
+        if (background == "light") 0xFF000000.toInt() else 0xFFFFFFFF.toInt()
+
+    private fun theme(config: JSONObject, family: String): Theme {
+        val storedBackground = config.optString("background", "")
+        val background = when (storedBackground) {
+            "transparent", "glass", "dark", "light", "liquid" -> storedBackground
+            else -> defaultBackground(family)
+        }
+        val base = defaultColor(background)
+        val ring = config.optInt("ringColor", base)
         return Theme(
             ring = ring,
             countdown = config.optInt("countdownColor", ring),
             name = config.optInt("nameColor", ring),
             time = config.optInt("timeColor", ring),
-            title = config.optInt("titleColor", config.optInt("nameColor", ring)),
+            title = config.optInt("titleColor", base),
+            date = config.optInt("dateColor", ring),
+            clock = config.optInt("clockColor", ring),
+            prayerLine = config.optInt("prayerLineColor", ring),
+            remaining = config.optInt("remainingColor", ring),
+            background = background,
             showIqama = config.optBoolean("showIqama", true),
         )
     }
@@ -559,6 +686,7 @@ object KhatwaWidgetUpdater {
             "list" -> 320f to 255f
             "minimal" -> 190f to 175f
             "date" -> 320f to 170f
+            "timeDate" -> 160f to 160f
             else -> 280f to 170f
         }
         val options = try {
@@ -615,6 +743,7 @@ object KhatwaWidgetUpdater {
         val resourceFamily = when (family) {
             "gridImage" -> "grid_image"
             "glassBar" -> "glass_bar"
+            "timeDate" -> "time_date"
             else -> family
         }
         val layoutId = context.resources.getIdentifier(
@@ -644,7 +773,7 @@ object KhatwaWidgetUpdater {
         )
 
         val config = resolveConfig(context, widgetId, family, snapshot)
-        val theme = theme(config)
+        val theme = theme(config, family)
         val state = buildState(snapshot, theme)
         val fontDivisor = fontDivisor(context)
         applySurface(context, views, family, theme, state, w, h)
@@ -658,6 +787,9 @@ object KhatwaWidgetUpdater {
             "list" -> renderList(context, views, theme, state, w, h, fontDivisor)
             "minimal" -> renderMinimal(views, theme, state, w, h, fontDivisor)
             "date" -> renderDate(views, theme, w, h, fontDivisor)
+            "timeDate" -> renderTimeDate(
+                context, views, theme, state, w, h, fontDivisor,
+            )
         }
         manager.updateAppWidget(widgetId, views)
     }
@@ -786,8 +918,9 @@ object KhatwaWidgetUpdater {
     // ------------------------------------------------------------- surfaces
 
     /**
-     * Paints each family's own fixed surface as one bitmap: the same radius,
-     * fill and border the Dart preview draws. There is no background picker.
+     * Paints the chosen surface behind a design as one rounded bitmap. The
+     * bitmap is cached per family/background/size, so a resize regenerates it
+     * once and a minute/text update never repaints the surface.
      */
     private fun applySurface(
         context: Context,
@@ -798,69 +931,112 @@ object KhatwaWidgetUpdater {
         w: Float,
         h: Float,
     ) {
-        when (family) {
-            "circular", "minimal" -> {}
-            "gridImage" -> {
-                val bitmap = heroCardBitmap(context, state.hero, w, h)
-                if (bitmap != null) {
-                    views.setImageViewBitmap(R.id.widget_bg_image, bitmap)
-                }
+        if (family == "gridImage") {
+            val bitmap = heroCardBitmap(context, state.hero, w, h)
+            if (bitmap != null) {
+                views.setImageViewBitmap(R.id.widget_bg_image, bitmap)
             }
-            else -> {
-                val bitmap = panelBitmap(family, theme, w, h)
-                views.setImageViewBitmap(R.id.widget_panel, bitmap)
-            }
+            return
         }
+        val panelId = R.id.widget_panel
+        if (theme.background == "transparent") {
+            views.setViewVisibility(panelId, View.GONE)
+            return
+        }
+        val bitmap = backgroundBitmap(family, theme.background, w, h)
+        views.setViewVisibility(panelId, View.VISIBLE)
+        views.setImageViewBitmap(panelId, bitmap)
     }
 
-    /** Dark frosted card / glass pill, matching widget_preview.dart _shell. */
-    private fun panelBitmap(
+    private val surfaceCache = object : LruCache<String, Bitmap>(8 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
+    }
+
+    private fun backgroundBitmap(
         family: String,
-        theme: Theme,
+        background: String,
         wDp: Float,
         hDp: Float,
     ): Bitmap {
+        val key = "$family|$background|${wDp.toInt()}x${hDp.toInt()}"
+        surfaceCache.get(key)?.let { return it }
         val scale = 2f
         val pw = (wDp * scale).toInt().coerceIn(160, 1400)
         val ph = (hDp * scale).toInt().coerceIn(100, 1100)
         val bitmap = Bitmap.createBitmap(pw, ph, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val rect = RectF(0f, 0f, pw.toFloat(), ph.toFloat())
-        val radius = if (family == "glassBar") {
-            ph / 2f
-        } else {
-            min(wDp, hDp) * 0.16f * scale
-        }
-        val fill: Int
-        val edge: Int
-        if (family == "glassBar") {
-            val darkInk = luminance(theme.title) < 0.3
-            fill = Color.argb(
-                (255 * if (darkInk) 0.42f else 0.13f).toInt(),
-                255, 255, 255,
-            )
-            edge = if (darkInk) {
-                Color.argb((255 * 0.16f).toInt(), 0, 0, 0)
-            } else {
-                Color.argb((255 * 0.24f).toInt(), 255, 255, 255)
-            }
-        } else {
-            fill = Color.argb((255 * 0.9f).toInt(), 0x13, 0x21, 0x1D)
-            edge = Color.argb((255 * 0.16f).toInt(), 255, 255, 255)
+        val radius = when (family) {
+            "glassBar" -> ph / 2f
+            "circular", "timeDate" -> min(pw, ph) / 2f
+            else -> min(wDp, hDp) * 0.16f * scale
         }
         val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.FILL
-            color = fill
         }
-        canvas.drawRoundRect(rect, radius, radius, fillPaint)
-        val edgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = 1f * scale
-            color = edge
+        var edge = 0
+        when (background) {
+            "glass" -> {
+                fillPaint.shader = LinearGradient(
+                    0f, 0f, 0f, ph.toFloat(),
+                    intArrayOf(0xCC2A3E37.toInt(), 0xB3142420.toInt()),
+                    null,
+                    Shader.TileMode.CLAMP,
+                )
+                canvas.drawRoundRect(rect, radius, radius, fillPaint)
+                canvas.save()
+                val clip = Path().apply {
+                    addRoundRect(rect, radius, radius, Path.Direction.CW)
+                }
+                canvas.clipPath(clip)
+                val sheen = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    shader = LinearGradient(
+                        0f, 0f, 0f, ph * 0.5f,
+                        intArrayOf(0x2EFFFFFF, 0x00FFFFFF),
+                        null,
+                        Shader.TileMode.CLAMP,
+                    )
+                }
+                canvas.drawRect(0f, 0f, pw.toFloat(), ph * 0.5f, sheen)
+                canvas.restore()
+                edge = 0x47FFFFFF
+            }
+            "dark" -> {
+                fillPaint.color = 0xFF142520.toInt()
+                canvas.drawRoundRect(rect, radius, radius, fillPaint)
+                edge = 0x29FFFFFF
+            }
+            "light" -> {
+                fillPaint.color = 0xFFFFFFFF.toInt()
+                canvas.drawRoundRect(rect, radius, radius, fillPaint)
+                edge = 0xFFE0E8E4.toInt()
+            }
+            "liquid" -> {
+                fillPaint.shader = LinearGradient(
+                    0f, 0f, pw.toFloat(), ph.toFloat(),
+                    intArrayOf(0xFF155F53.toInt(), 0xFF0A3A33.toInt()),
+                    null,
+                    Shader.TileMode.CLAMP,
+                )
+                canvas.drawRoundRect(rect, radius, radius, fillPaint)
+                edge = 0x24FFFFFF
+            }
+            else -> {
+                fillPaint.color = 0x00000000
+                canvas.drawRoundRect(rect, radius, radius, fillPaint)
+            }
         }
-        val inset = edgePaint.strokeWidth / 2f
-        val edgeRect = RectF(inset, inset, pw - inset, ph - inset)
-        canvas.drawRoundRect(edgeRect, radius, radius, edgePaint)
+        if (edge != 0) {
+            val edgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = 1f * scale
+                color = edge
+            }
+            val inset = edgePaint.strokeWidth / 2f
+            val edgeRect = RectF(inset, inset, pw - inset, ph - inset)
+            canvas.drawRoundRect(edgeRect, radius, radius, edgePaint)
+        }
+        surfaceCache.put(key, bitmap)
         return bitmap
     }
 
@@ -1321,6 +1497,52 @@ object KhatwaWidgetUpdater {
         views.setViewVisibility(R.id.widget_next_label, tailVisibility)
     }
 
+    private fun renderTimeDate(
+        context: Context,
+        views: RemoteViews,
+        theme: Theme,
+        state: State,
+        w: Float,
+        h: Float,
+        fontDivisor: Float,
+    ) {
+        val side = min(w, h)
+        views.setImageViewBitmap(
+            R.id.widget_ring, ringBitmap(theme.ring, state.progress, side),
+        )
+        val now = System.currentTimeMillis()
+        val (hijriDay, hijriMonth) = hijriDayMonth(now)
+        text(
+            views, R.id.widget_hijri_day, hijriDay,
+            theme.date, 0.135f * side, fontDivisor,
+        )
+        text(
+            views, R.id.widget_hijri_month, hijriMonth,
+            withAlpha(theme.date, 0.72f), 0.06f * side, fontDivisor,
+        )
+        val (nowFace, nowAmpm) = clockParts(now)
+        text(
+            views, R.id.widget_clock_face, nowFace,
+            theme.clock, 0.175f * side, fontDivisor,
+        )
+        text(
+            views, R.id.widget_clock_ampm, nowAmpm,
+            withAlpha(theme.clock, 0.72f), 0.175f * side * 0.42f, fontDivisor,
+        )
+        val (prayerFace, _) = clockParts(state.displayMs)
+        text(
+            views, R.id.widget_next_line,
+            "${state.displayName} ${prayerFace}",
+            theme.prayerLine, 0.072f * side, fontDivisor,
+        )
+        val remaining = compactRemaining(state.targetMs - now)
+        val remainingText = if (state.iqamaPhase) "الإقامة $remaining" else remaining
+        text(
+            views, R.id.widget_remaining, remainingText,
+            theme.remaining, 0.064f * side, fontDivisor,
+        )
+    }
+
     private fun renderDate(
         views: RemoteViews,
         theme: Theme,
@@ -1347,7 +1569,7 @@ object KhatwaWidgetUpdater {
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val centre = size / 2f
-        val stroke = size * 0.026f
+        val stroke = size * 0.05f
         val radius = size * 0.41f
         val track = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE

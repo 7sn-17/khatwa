@@ -1475,19 +1475,43 @@ class _ReaderTopBar extends StatelessWidget {
               ),
             ),
           ),
-          // Where the reader is in the mushaf, at a glance — never a control.
+          // Where the reader is in the current juz, at a glance — never a
+          // control. Measuring the whole 604-page mushaf here made the line
+          // invisible (page 3 of 604 is half a percent); the juz's own span
+          // moves visibly with every page.
           IgnorePointer(
-            child: LinearProgressIndicator(
-              value: page / kMushafPageCount,
-              minHeight: 2,
-              backgroundColor: Colors.transparent,
-              color: tokens.pri,
+            child: Semantics(
+              label: 'الجزء ${mushafJuzOfPage(page)}',
+              value: 'صفحة $page',
+              child: SizedBox(
+                width: double.infinity,
+                height: 3,
+                child: LinearProgressIndicator(
+                  value: _readerProgress(page),
+                  minHeight: 3,
+                  backgroundColor: Colors.transparent,
+                  color: tokens.pri,
+                ),
+              ),
             ),
           ),
         ],
       ),
     );
   }
+}
+
+/// Progress through the juz containing [page], 0..1.
+double _readerProgress(int page) {
+  final safe = clampMushafPage(page);
+  final juz = mushafJuzOfPage(safe);
+  final start = kMushafAjza[juz - 1].startPage;
+  final end = juz < kMushafAjza.length
+      ? kMushafAjza[juz].startPage - 1
+      : kMushafPageCount;
+  final span = end - start + 1;
+  if (span <= 0) return 0;
+  return ((safe - start + 1) / span).clamp(0.0, 1.0);
 }
 
 /// One round action in the chrome, at a comfortable tap target.

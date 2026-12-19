@@ -1,6 +1,12 @@
 %PACKAGE%
 
 import android.app.Activity
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Shader
+import android.graphics.Typeface
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -12,6 +18,10 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextPaint
+import java.io.ByteArrayOutputStream
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -141,6 +151,7 @@ object KhatwaPlaybackBridge {
                 val mediaId = call.argument<String>("mediaId") ?: uri
                 val autoPlay = call.argument<Boolean>("autoPlay") ?: true
                 val volume = (call.argument<Number>("volume") ?: 1.0).toFloat()
+                val artworkUrl = call.argument<String>("artworkUrl") ?: ""
                 val owner = call.argument<String>("owner") ?: "recitation"
                 if (uri.isEmpty()) {
                     result.success(false)
@@ -157,6 +168,7 @@ object KhatwaPlaybackBridge {
                             mediaId = mediaId,
                             autoPlay = autoPlay,
                             volume = volume,
+                            artworkUrl = artworkUrl,
                             owner = owner,
                         ),
                     )
@@ -204,7 +216,8 @@ object KhatwaPlaybackBridge {
                 val title = call.argument<String>("title") ?: ""
                 val artist = call.argument<String>("artist") ?: ""
                 val album = call.argument<String>("album") ?: "خطوة"
-                service?.updateMetadata(title, artist, album)
+                val artworkUrl = call.argument<String>("artworkUrl") ?: ""
+                service?.updateMetadata(title, artist, album, artworkUrl)
                 result.success(true)
             }
             else -> result.notImplemented()
@@ -239,54 +252,8 @@ private class KhatwaNotificationProvider(context: Context) :
         playerCommands: Player.Commands,
         mediaButtonPreferences: ImmutableList<CommandButton>,
         showPauseButton: Boolean,
-    ): ImmutableList<CommandButton> {
-        fun custom(icon: Int, action: String, name: String, compact: Int?) =
-            CommandButton.Builder(icon)
-                .setSessionCommand(SessionCommand(action, Bundle.EMPTY))
-                .setDisplayName(name)
-                .apply {
-                    if (compact != null) {
-                        setExtras(Bundle().apply {
-                            putInt(
-                                DefaultMediaNotificationProvider
-                                    .COMMAND_KEY_COMPACT_VIEW_INDEX,
-                                compact,
-                            )
-                        })
-                    }
-                }
-                .build()
-        // Previous/next are ayah skips inside the surah's one file, which
-        // only Dart knows (timings), so they travel back as custom commands.
-        val previous = custom(
-            CommandButton.ICON_PREVIOUS,
-            KhatwaPlaybackService.ACTION_PREVIOUS,
-            "الآية السابقة",
-            0,
-        )
-        val toggle = CommandButton.Builder(
-            if (showPauseButton) CommandButton.ICON_PAUSE else CommandButton.ICON_PLAY,
-        )
-            .setPlayerCommand(Player.COMMAND_PLAY_PAUSE)
-            .setDisplayName(if (showPauseButton) "إيقاف مؤقت" else "تشغيل")
-            .setExtras(Bundle().apply {
-                putInt(DefaultMediaNotificationProvider.COMMAND_KEY_COMPACT_VIEW_INDEX, 1)
-            })
-            .build()
-        val next = custom(
-            CommandButton.ICON_NEXT,
-            KhatwaPlaybackService.ACTION_NEXT,
-            "الآية التالية",
-            2,
-        )
-        val stop = custom(
-            CommandButton.ICON_STOP,
-            KhatwaPlaybackService.ACTION_STOP,
-            "إيقاف",
-            null,
-        )
-        return ImmutableList.of(previous, toggle, next, stop)
-    }
+    ): ImmutableList<CommandButton> =
+        KhatwaPlaybackService.mediaButtons(showPauseButton)
 }
 
 class KhatwaPlaybackService : MediaSessionService() {
@@ -296,6 +263,62 @@ class KhatwaPlaybackService : MediaSessionService() {
         const val ACTION_PREVIOUS = "khatwa.playback.PREVIOUS"
         const val CHANNEL_ID = "khatwa_media_playback"
         private const val TICK_MS = 250L
+
+        /**
+         * The one ordered action set for both the notification and Android's
+         * media panel. Previous/next are **surah** moves, handled by Dart;
+         * they are custom session commands, never the player's own next/prev
+         * (which on a single-surah file would restart at verse one).
+         */
+        fun mediaButtons(showPauseButton: Boolean): ImmutableList<CommandButton> {
+            fun custom(icon: Int, action: String, name: String, compact: Int?) =
+                CommandButton.Builder(icon)
+                    .setSessionCommand(SessionCommand(action, Bundle.EMPTY))
+                    .setDisplayName(name)
+                    .apply {
+                        if (compact != null) {
+                            setExtras(Bundle().apply {
+                                putInt(
+                                    DefaultMediaNotificationProvider
+                                        .COMMAND_KEY_COMPACT_VIEW_INDEX,
+                                    compact,
+                                )
+                            })
+                        }
+                    }
+                    .build()
+            val previous = custom(
+                CommandButton.ICON_PREVIOUS,
+                ACTION_PREVIOUS,
+                "السورة السابقة",
+                0,
+            )
+            val toggle = CommandButton.Builder(
+                if (showPauseButton) CommandButton.ICON_PAUSE else CommandButton.ICON_PLAY,
+            )
+                .setPlayerCommand(Player.COMMAND_PLAY_PAUSE)
+                .setDisplayName(if (showPauseButton) "إيقاف مؤقت" else "تشغيل")
+                .setExtras(Bundle().apply {
+                    putInt(
+                        DefaultMediaNotificationProvider.COMMAND_KEY_COMPACT_VIEW_INDEX,
+                        1,
+                    )
+                })
+                .build()
+            val next = custom(
+                CommandButton.ICON_NEXT,
+                ACTION_NEXT,
+                "السورة التالية",
+                2,
+            )
+            val stop = custom(
+                CommandButton.ICON_STOP,
+                ACTION_STOP,
+                "إيقاف",
+                null,
+            )
+            return ImmutableList.of(previous, toggle, next, stop)
+        }
     }
 
     private lateinit var player: ExoPlayer
@@ -303,11 +326,27 @@ class KhatwaPlaybackService : MediaSessionService() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var owner: String? = null
 
+    // Only runs while audio is actually playing: a paused card does not need
+    // four state pushes a second, and that wake-up was pure battery/CPU cost.
     private val ticker = object : Runnable {
         override fun run() {
+            if (!player.isPlaying) {
+                emitState()
+                return
+            }
             emitState()
+            mainHandler.removeCallbacks(this)
             mainHandler.postDelayed(this, TICK_MS)
         }
+    }
+
+    private fun startTicker() {
+        mainHandler.removeCallbacks(ticker)
+        if (player.isPlaying) mainHandler.postDelayed(ticker, TICK_MS)
+    }
+
+    private fun stopTicker() {
+        mainHandler.removeCallbacks(ticker)
     }
 
     override fun onCreate() {
@@ -341,8 +380,21 @@ class KhatwaPlaybackService : MediaSessionService() {
                     .add(SessionCommand(ACTION_NEXT, Bundle.EMPTY))
                     .add(SessionCommand(ACTION_PREVIOUS, Bundle.EMPTY))
                     .build()
+                // A single media item is a whole surah, so the player's own
+                // next/previous must never be offered: it would restart the
+                // current surah at verse one. The custom buttons above replace
+                // them with surah navigation.
+                val playerCommands = MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS
+                    .buildUpon()
+                    .remove(Player.COMMAND_SEEK_TO_NEXT)
+                    .remove(Player.COMMAND_SEEK_TO_PREVIOUS)
+                    .remove(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
+                    .remove(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)
+                    .build()
                 return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
                     .setAvailableSessionCommands(commands)
+                    .setAvailablePlayerCommands(playerCommands)
+                    .setMediaButtonPreferences(mediaButtons(player.isPlaying))
                     .build()
             }
 
@@ -372,6 +424,9 @@ class KhatwaPlaybackService : MediaSessionService() {
             .setSessionActivity(sessionActivity)
             .setCallback(callback)
             .build()
+        try {
+            session.setMediaButtonPreferences(mediaButtons(player.isPlaying))
+        } catch (_: Exception) {}
         setMediaNotificationProvider(KhatwaNotificationProvider(this))
         // THE fix for the missing media card (owner, Samsung One UI, three
         // earlier attempts): a MediaSessionService only tracks — and only
@@ -390,6 +445,10 @@ class KhatwaPlaybackService : MediaSessionService() {
         // removing the session is the supported way to clear the card).
         player.addListener(object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
+                try {
+                    session.setMediaButtonPreferences(mediaButtons(isPlaying))
+                } catch (_: Exception) {}
+                if (isPlaying) startTicker() else stopTicker()
                 emitState()
             }
 
@@ -407,7 +466,7 @@ class KhatwaPlaybackService : MediaSessionService() {
                 )
             }
         })
-        mainHandler.post(ticker)
+        emitState()
         KhatwaPlaybackBridge.onServiceCreated(this)
     }
 
@@ -451,6 +510,7 @@ class KhatwaPlaybackService : MediaSessionService() {
         mediaId: String,
         autoPlay: Boolean,
         volume: Float,
+        artworkUrl: String,
         owner: String,
     ): Boolean {
         return try {
@@ -461,7 +521,7 @@ class KhatwaPlaybackService : MediaSessionService() {
             if (!isSessionAdded(session)) addSession(session)
             player.setVolume(volume.coerceIn(0f, 1f))
             val parsed = parseUri(uri)
-            val metadata = mediaMetadata(title, artist, album)
+            val metadata = mediaMetadata(title, artist, album, artworkUrl)
             val item = MediaItem.Builder()
                 .setUri(parsed)
                 .setMediaId(mediaId)
@@ -489,11 +549,13 @@ class KhatwaPlaybackService : MediaSessionService() {
         if (!isSessionAdded(session)) addSession(session)
         player.playWhenReady = true
         player.play()
+        startTicker()
         emitState()
     }
 
     fun pause() {
         player.pause()
+        stopTicker()
         emitState()
     }
 
@@ -506,11 +568,16 @@ class KhatwaPlaybackService : MediaSessionService() {
         player.setVolume(volume.coerceIn(0f, 1f))
     }
 
-    fun updateMetadata(title: String, artist: String, album: String) {
+    fun updateMetadata(
+        title: String,
+        artist: String,
+        album: String,
+        artworkUrl: String = "",
+    ) {
         try {
             val current = player.currentMediaItem ?: return
             val updated = current.buildUpon()
-                .setMediaMetadata(mediaMetadata(title, artist, album))
+                .setMediaMetadata(mediaMetadata(title, artist, album, artworkUrl))
                 .build()
             player.replaceMediaItem(player.currentMediaItemIndex, updated)
         } catch (_: Exception) {}
@@ -521,21 +588,100 @@ class KhatwaPlaybackService : MediaSessionService() {
         stopAndFinish()
     }
 
+    private var fallbackArtist: String? = null
+    private var fallbackBytes: ByteArray? = null
+
     private fun mediaMetadata(
         title: String,
         artist: String,
         album: String,
-    ): MediaMetadata = MediaMetadata.Builder()
-        .setTitle(title)
-        .setDisplayTitle(title)
-        .setArtist(artist)
-        .setSubtitle(artist)
-        .setAlbumTitle(album)
-        .setIsPlayable(true)
-        .build()
+        artworkUrl: String,
+    ): MediaMetadata {
+        val builder = MediaMetadata.Builder()
+            .setTitle(title)
+            .setDisplayTitle(title)
+            .setArtist(artist)
+            .setSubtitle(artist)
+            .setAlbumTitle(album)
+            .setIsPlayable(true)
+        if (artworkUrl.isNotEmpty()) {
+            builder.setArtworkUri(Uri.parse(artworkUrl))
+        } else {
+            fallbackArtwork(artist)?.let {
+                builder.setArtworkData(it, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
+            }
+        }
+        return builder.build()
+    }
+
+    /** A tasteful emerald/gold card with the reciter's name when no photo exists. */
+    private fun fallbackArtwork(artist: String): ByteArray? {
+        if (fallbackArtist == artist) return fallbackBytes
+        return try {
+            val size = 512
+            val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bitmap)
+            val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(
+                    0f, 0f, size.toFloat(), size.toFloat(),
+                    intArrayOf(0xFF155F53.toInt(), 0xFF0A3A33.toInt()),
+                    null,
+                    Shader.TileMode.CLAMP,
+                )
+            }
+            canvas.drawRect(0f, 0f, size.toFloat(), size.toFloat(), bg)
+            val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = 5f
+                color = 0x99E7C26E.toInt()
+            }
+            canvas.drawCircle(size / 2f, size / 2f, size * 0.39f, ring)
+            val text = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xFFFFFFFF.toInt()
+                textSize = 34f
+                typeface = try {
+                    Typeface.createFromAsset(
+                        assets,
+                        "flutter_assets/assets/fonts/ibm_plex_sans_arabic/" +
+                            "IBMPlexSansArabic-Bold.ttf",
+                    )
+                } catch (_: Exception) {
+                    Typeface.create("sans-serif", Typeface.BOLD)
+                }
+            }
+            val layout = StaticLayout.Builder.obtain(
+                artist,
+                0,
+                artist.length,
+                text,
+                (size * 0.62f).toInt(),
+            )
+                .setAlignment(Layout.Alignment.ALIGN_CENTER)
+                .setIncludePad(false)
+                .setLineSpacing(4f, 1f)
+                .build()
+            canvas.save()
+            canvas.translate(
+                (size - layout.width) / 2f,
+                (size - layout.height) / 2f,
+            )
+            layout.draw(canvas)
+            canvas.restore()
+            val out = ByteArrayOutputStream()
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+            bitmap.recycle()
+            val bytes = out.toByteArray()
+            fallbackArtist = artist
+            fallbackBytes = bytes
+            bytes
+        } catch (_: Exception) {
+            null
+        }
+    }
 
     private fun stopAndFinish() {
         owner = null
+        stopTicker()
         try {
             player.stop()
             player.clearMediaItems()

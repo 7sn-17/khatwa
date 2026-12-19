@@ -42,6 +42,7 @@ class PrayerController extends ChangeNotifier {
   DateTime now = DateTime.now();
   double? _lastFreshLatitude;
   double? _lastFreshLongitude;
+  final Map<String, PrayerTimes> _timesCache = <String, PrayerTimes>{};
 
   Future<void>? _initFuture;
   bool _hadSavedSettings = false;
@@ -64,6 +65,7 @@ class PrayerController extends ChangeNotifier {
     final saved = await store.loadSettings();
     if (saved != null) settings = saved;
     _hadSavedSettings = saved != null;
+    _timesCache.clear();
     now = prayerWallNow(settings);
     tracking = await store.loadTracking();
     try {
@@ -100,7 +102,8 @@ class PrayerController extends ChangeNotifier {
   }
 
   /// The one-second clock runs only while a screen is listening; a controller
-  /// kept alive for the notifications must not wake the CPU all day.
+  /// kept alive for the notifications must not wake the CPU all day. The
+  /// prayer screen also pauses it while the app is in the background.
   void _ensureTicker() {
     if (_ticker != null) return;
     now = prayerWallNow(settings);
@@ -110,6 +113,18 @@ class PrayerController extends ChangeNotifier {
     });
   }
 
+  /// Stops the one-second clock when the app is not in front; [resumeTicker]
+  /// restarts it only if a screen is still listening.
+  void pauseTicker() {
+    _ticker?.cancel();
+    _ticker = null;
+  }
+
+  /// Restarts the clock after [pauseTicker] when the app returns to front.
+  void resumeTicker() {
+    if (hasListeners) _ensureTicker();
+  }
+
   @override
   void dispose() {
     _ticker?.cancel();
@@ -117,17 +132,25 @@ class PrayerController extends ChangeNotifier {
     super.dispose();
   }
 
-  PrayerTimes timesFor(DateTime date) => calculatePrayerTimes(
-    date: date,
-    latitude: settings.latitude,
-    longitude: settings.longitude,
-    utcOffsetHours: utcOffsetHoursForSettings(settings, date),
-    method: settings.method,
-    madhab: settings.madhab,
-    adjustments: settings.adjustments,
-    highLatitudeRule: settings.highLatitudeRule,
-    isRamadan: isRamadanDate(date),
-  );
+  PrayerTimes timesFor(DateTime date) {
+    final key = '${date.year}-${date.month}-${date.day}';
+    final cached = _timesCache[key];
+    if (cached != null) return cached;
+    final computed = calculatePrayerTimes(
+      date: date,
+      latitude: settings.latitude,
+      longitude: settings.longitude,
+      utcOffsetHours: utcOffsetHoursForSettings(settings, date),
+      method: settings.method,
+      madhab: settings.madhab,
+      adjustments: settings.adjustments,
+      highLatitudeRule: settings.highLatitudeRule,
+      isRamadan: isRamadanDate(date),
+    );
+    if (_timesCache.length >= 6) _timesCache.clear();
+    _timesCache[key] = computed;
+    return computed;
+  }
 
   PrayerTimes get today => timesFor(DateTime(now.year, now.month, now.day));
 
@@ -165,6 +188,7 @@ class PrayerController extends ChangeNotifier {
   }
 
   Future<void> _changed({bool reschedule = true}) async {
+    _timesCache.clear();
     now = prayerWallNow(settings);
     _hadSavedSettings = true;
     await store.saveSettings(settings);
@@ -182,6 +206,7 @@ class PrayerController extends ChangeNotifier {
   /// downloading (so the next alarm switches off the fallback sound).
   Future<void> rescheduleNow() async {
     if (!_hadSavedSettings) return;
+    _timesCache.clear();
     now = prayerWallNow(settings);
     await scheduler.reschedule(settings);
     await PrayerWidgetService.sync(settings);

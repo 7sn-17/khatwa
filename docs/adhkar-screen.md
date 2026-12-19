@@ -160,3 +160,12 @@ tokens and the removed ornament.
   safe-area padding, so tall screens have no dead area under it.
 * **Daily sheet:** the «لا يتوفّر مصدر موثّق…» line is deleted; the sheet uses
   active tokens for its inner box, not the photo overlay.
+
+## 1.3.10 — صورة الذكر (2026-12-20)
+
+* **ملاءمة النص:** ارتفاع البطاقة يتبع النص فعلاً (`topInset + block +
+  footerGap + landscapeHeight` بحد أدنى 620px بدل 1180px ثابتة)، وتباعد
+  الأسطر أخف، فنص قصير لم يعد يجلس في فراغ كبير.
+* **تذييل جديد:** تذييل الصورة يعرض اسم مجموعة الذكر (مثل «أذكار الصباح»)
+  وعدد التكرار («تُقال ٣ مرات» / «تُقال مرة واحدة») بدل «خطوة» وحدها، مع
+  بقاء أيقونة التطبيق كعلامة؛ شريط الصورة السفلي بقي هادئاً خلف التذييل.
