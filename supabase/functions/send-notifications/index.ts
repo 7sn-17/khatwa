@@ -637,7 +637,15 @@ Deno.serve(async (req: Request) => {
     // is what lets a big group's friend-finished tail arrive without a push, and
     // it is why it runs before the secret is even read.
     // ------------------------------------------------------------------------
-    const inAppOnly = pending.filter((row) => row.push_enabled === false);
+    // The two old server reminders (16:00 afternoon and 22:00 warning) were
+    // replaced by the device's own schedule in Stage C. A legacy pending row
+    // may still exist; it may enter the inbox, but it must never push a second
+    // notification beside the local reminder (owner's report, 2026-12-18).
+    const obsoleteReminder = (row: PendingRow) =>
+      row.type === "afternoon" || row.type === "warning";
+    const inAppOnly = pending.filter((row) =>
+      row.push_enabled === false || obsoleteReminder(row)
+    );
 
     await inBatches(inAppOnly, CONCURRENCY, async (row) => {
       // Nothing goes out after midnight, in-app or otherwise.
@@ -660,7 +668,9 @@ Deno.serve(async (req: Request) => {
     // ------------------------------------------------------------------------
     // 2. Everything else goes over FCM.
     // ------------------------------------------------------------------------
-    const toPush = pending.filter((row) => row.push_enabled !== false);
+    const toPush = pending.filter((row) =>
+      row.push_enabled !== false && !obsoleteReminder(row)
+    );
 
     const raw = Deno.env.get("FIREBASE_SERVICE_ACCOUNT");
     if (!raw) {

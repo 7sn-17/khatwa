@@ -183,6 +183,7 @@ class KhatwaBottomNav extends StatefulWidget {
   /// bar exactly — see the builder in `lib/app.dart`. Never hardcode the bar
   /// colour anywhere else.
   static const Color lightSurface = Colors.white;
+
   static const Color darkSurface = Color(0xFF14211D);
 
   @override
@@ -369,7 +370,6 @@ class _KhatwaBottomNavState extends State<KhatwaBottomNav>
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    // Wave-space palette (exact values from the space).
     final barColor = isDark
         ? KhatwaBottomNav.darkSurface
         : KhatwaBottomNav.lightSurface;
@@ -675,16 +675,25 @@ class _WaveBarPainter extends CustomPainter {
   }
 }
 
+/// «عُدّة» tab icon — ONE constant حسن can swap. Default: backpack
+/// (حقيبة ظهر, عُدّة الطريق). Verified to exist in hugeicons 4.4.0
+/// (pub.dev API docs): strokeRoundedBackpack01/02/03,
+/// strokeRoundedCompass (بوصلة), strokeRoundedDoor01/02 (باب),
+/// strokeRoundedMoon01 (هلال). NOT verified — check the package
+/// source before using, never guess a name: lamp (مصباح), map
+/// (خريطة), route (مسار), footprints (آثار خطوات), tent (خيمة),
+/// flag (علم), moon+star (هلال ونجمة).
+const List<List<dynamic>> kUddaTabIcon = HugeIcons.strokeRoundedBackpack01;
+
 /// The four nav icons — Hugeicons stroke-rounded, outline only,
 /// the same glyph in both states:
 ///   Today   — `HugeIcons.strokeRoundedHome01` (plain house).
-///   Mushaf  — `HugeIcons.strokeRoundedQuran01` (open Quran on a
-///             rehal X-shaped stand).
+///   عُدّة   — [kUddaTabIcon] (a backpack by default).
 ///   Groups  — `HugeIcons.strokeRoundedUserGroup` (three people).
 ///   Ranking — `HugeIcons.strokeRoundedTrophy` (trophy).
 const List<List<List<dynamic>>> _navIcons = <List<List<dynamic>>>[
   HugeIcons.strokeRoundedHome01,
-  HugeIcons.strokeRoundedQuran01,
+  kUddaTabIcon,
   HugeIcons.strokeRoundedUserGroup,
   HugeIcons.strokeRoundedTrophy,
 ];
@@ -1732,7 +1741,7 @@ class _TopToastState extends State<_TopToast>
       case ToastType.success:
         return (
           accent: const Color(0xFF1E8E5A),
-          accent2: const Color(0xFF0E5A4F),
+          accent2: KhatwaColors.emerald,
           icon: widget.icon ?? LucideIcons.check,
         );
       case ToastType.error:
@@ -2503,7 +2512,7 @@ Future<bool?> showKhatwaConfirm(
   final isDark = scheme.brightness == Brightness.dark;
   // Dark mode: the medallion icon and the primary button use
   // bright --pri (#4CC5A5) with #07332B text — the HTML dark
-  // `.btn.primary` rule — never dark emerald (#0E5A4F) on a dark
+  // `.btn.primary` rule — never the dark emerald (#0E5A4F) on a dark
   // surface, where it is nearly invisible.
   final accent = danger
       ? KhatwaColors.danger

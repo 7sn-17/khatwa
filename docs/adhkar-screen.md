@@ -1,0 +1,162 @@
+# The Adhkar section (الأذكار)
+
+Opened from the «الأذكار» card in «عُدّة». The landing loads the bundled
+content, shows the six categories with their real item counts, and each card
+opens the reading screen with that category's real items. Back from a category
+returns to the landing; back from the landing returns to «عُدّة». Nothing says
+Adhkar is «قريباً».
+
+## Files
+
+```
+lib/features/adhkar/data/adhkar_content.dart       // loads/parses bundled JSON
+lib/ui/screens/adhkar/
+  adhkar_landing_screen.dart                      // production host + back + load states
+  adhkar_landing_view.dart                        // hero + six-card grid + reminder
+  adhkar_landing_hero.dart                        // full-bleed hero + daily capsule
+  adhkar_landing_card.dart                        // category card + real count bar
+  adhkar_landing_style.dart                       // geometry + photo scrims
+  adhkar_landing_content.dart                     // daily capsule model/excerpt
+  adhkar_dhikr_sheet.dart                         // daily remembrance sheet
+  adhkar_image_slots.dart                         // slot enum, asset map, slot view
+  adhkar_style.dart                               // shared old-screen geometry/overlay
+  adhkar_screen.dart                              // earlier tab-body composition (legacy, unrouted)
+  adhkar_hero_card.dart / adhkar_category_card.dart / adhkar_reminder_strip.dart
+  adhkar_period.dart                              // Damascus 18:00–05:00 rule for the legacy hero
+lib/features/azkar_lab/reading/                    // reading screen (production)
+lib/features/azkar_lab/reading/adhkar_colors.dart  // AdhkarPalette.fromTokens
+lib/ui/models/adhkar_category_view.dart            // category presentation model
+lib/ui/widgets/design/adhkar_icons.dart            // only Icon Monks importer
+assets/adhkar/adhkar_image_01..08.jpg              // eight owner-created images
+assets/adhkar_content/*.json                       // 377 bundled items (six files)
+assets/adhkar_lab/cards/*.png                      // reading-card artwork (owner-supplied)
+```
+
+The preview host, preview entry points, preview workflow,
+`tool/patch_android_preview.py`, the preview-only content notice, the demo
+dataset and the temporary `collection_placeholder.png` were deleted in 1.2.0.
+`AdhkarScreen`/its widgets and tests remain as the earlier composition but are
+not routed; production uses `AdhkarLandingScreen`.
+
+## Landing
+
+1. **Hero** — full-bleed `image01` by day / `image08` in dark, with a dark
+   token scrim, the title «الأذكار» inside the banner, the tagline, and the
+   day's first morning remembrance in a capsule (tap opens its detail sheet).
+   The title sits below the status bar via `MediaQuery.paddingOf(context).top`.
+2. **Grid** — two RTL columns, six category cards; each card is a live button
+   showing its artwork, icon disc, title/subtitle and a capsule bar with the
+   **real** count (`AdhkarContent.forCategory(id).length`) and a gold forward
+   button. «عرض الكل» stays hidden (no destination).
+3. **Reminder strip** — «تذكّر دائمًا .. ذكر الله هو سر السعادة والطمأنينة».
+4. **Back** — a circular back control at the physical top-left pops to «عُدّة».
+   The list keeps 122 dp bottom clearance (the shell's bar sits above the root,
+   but the landing is pushed as a sub-route and keeps the app convention).
+
+No diamond/square/line decorative motif is drawn: the old ornament divider was
+removed from the hero, reminder strip and legacy hero.
+
+## Theme — one Khatwa identity
+
+The adhkar branch's «Morning sage / Evening deep green» app-wide palette was
+reverted. `lib/core/theme/app_theme.dart` and `design_tokens.dart` are back to
+the production `main` values exactly, and `KhatwaColors.stripLight` /
+`.stripDark` are gone. The adhkar screens now read the same theme as the rest of
+the app:
+
+* **Landing** — `KhatwaTokens.of(context)` for ground, text, chips, icons and
+  the reminder strip. Text/scrims **on photos** use `AdhkarStyle.overlay`
+  (`KhatwaTokens.dark` as tokens, production values) for legibility in both
+  modes; this is a scrim, not a second palette.
+* **Footer of the legacy card** — `AdhkarStyle.footerFill` maps to
+  production tokens: light `t.pri` (emerald), dark `t.card`.
+* **Reading screen** — `AdhkarPalette.fromTokens(t)`:
+  `background→t.bg`, `card→t.card`, `cardCompleted→t.card2`, `footer→t.soft`,
+  `gold→t.gold`, `softGold→t.goldText`, `goldHairline→t.gold2`,
+  `textPrimary→t.ink`, `textMuted→t.muted`, `divider→t.line`,
+  `progressTrack→t.soft`, `progressFill→t.pri`, `barSurface→t.card`,
+  `checkFill→t.gold`, `checkIcon→t.bg`, `headerScrim→KhatwaTokens.dark.bg`
+  (the photo header's dark scrim only). `AdhkarVariant` still selects the
+  day/night **card artwork**, not a colour identity.
+
+### App-wide tokens restored from `main`
+
+| Token | Restored value |
+|---|---|
+| `KhatwaColors.emerald` / `KhatwaTokens.light.pri` | `#0E5A4F` |
+| `KhatwaColors.lightBackground` / `KhatwaTokens.light.bg` | `#F1F5F3` |
+| `KhatwaColors.darkBackground` / `KhatwaTokens.dark.bg` | `#0B1513` |
+| `KhatwaColors.darkCard` / `KhatwaTokens.dark.card` | `#142520` |
+| `KhatwaColors.darkSurface` | `#1B2E29` |
+| `KhatwaColors.lightLine` / `KhatwaTokens.light.line` | `#E0E8E4` |
+| `KhatwaColors.darkLine` / `KhatwaTokens.dark.line` | `#22372F` |
+| `KhatwaColors.lightSoft` / `KhatwaTokens.light.soft` | `#E2EFEA` |
+| `KhatwaColors.darkSoft` / `KhatwaTokens.dark.soft` | `#1B332B` |
+| `KhatwaTokens.light.pri` / `.card2` / `.soft` / `.accent` | `#0E5A4F` / `#E2EFEA` / `#E2EFEA` / `#0E5A4F` |
+| `KhatwaTokens.dark.card2` / `.soft` | `#1B332B` / `#1B332B` |
+| `AppTheme` seed / primary / secondary | `KhatwaColors.emerald` / `KhatwaColors.emerald` / gold |
+| `KhatwaBottomNav` dark surface + bar line/inactive/active | `#14211D`, `#22352E`/`#E0E8E4`, `#93A79D`/`#66766F`, `#45B08F`/`emerald` |
+| Onboarding slide dark card | `#1B332B` |
+
+No `stripLight`/`stripDark` token remains.
+
+## Images and licences
+
+All artwork used by this section is **owner-created / owner-supplied** and was
+committed to the repository by the product owner (Hasan):
+
+* `assets/adhkar/adhkar_image_01..08.jpg` — the eight landing/reading photos
+  (committed 2026-12-16 in `510a153`, described as the owner's JPEGs; no
+  third-party stock source). Slot list: 01 hero day, 02 الصباح, 03 المساء,
+  04 الصلاة, 05 النوم, 06 الأدعية, 07 متنوعة, 08 hero night.
+* `assets/adhkar_lab/cards/adhkar_landscape_{day,night}.png` and
+  `adhkar_corner_ornament_{day,night}.png` — the reading-card artwork, copied
+  byte-identically from the owner's delivery (commit `da62b65`, 2026-12-17).
+  They are not redrawn, recompressed or resized.
+
+No third-party licence is required for these owner-supplied assets; no artwork
+was substituted. The earlier temporary placeholder was removed.
+
+## Content
+
+`AdhkarContent` reads `assets/adhkar_content/*.json` (bundled, offline):
+`morning_evening.json` 24 (shared by الصباح and المساء), `sleep.json` 20,
+`prayer.json` 8, `waking.json` 4 (متنوعة), `duas.json` 105, `daily.json` 216 —
+377 items in the six files. The content was cleaned of raw-import artifacts and
+split merged cards documented in `docs/adhkar-content-audit.md` (ids, counts and
+source notes; the text still keeps the source's wording and vocalisation).
+Every item has a positive integer `repeat` (the stated count, or 1 when none is
+stated); the reading screen's counter starts at each item's `repeat` and
+completes at zero. Card counts are real category lengths; the progress bar and
+font-size control act on the whole category. `Share` opens the system share
+sheet with the card's plain text and never changes the count. An optional
+`sourceNote` field keeps guidance or alternative-count context as metadata and
+is not rendered. Content is presented as delivered from Hisn al-Muslim; this
+integration does not alter or certify it.
+
+## Legacy `AdhkarScreen`
+
+`lib/ui/screens/adhkar/adhkar_screen.dart` and its widgets are the earlier
+tab-body design. They are not mounted or routed in 1.2.0; their tests stay
+green (`test/ui/adhkar_screen_test.dart`), adapted only for the restored theme
+tokens and the removed ornament.
+
+## 1.2.1 reading polish (2026-12-18)
+
+* **Floating footer:** `AdhkarReadingScreen` overlays a rounded card-surface
+  bar with 14 px side margins, a soft `KhatwaTokens.shadow`, progress/count and
+  the font control; it stacks vertically on very narrow widths.
+* **Counter:** every dhikr starts at `0`. A tap increments; at `repeat` it is
+  complete; one more tap resets to `0`. Overall progress counts items whose
+  count reached `repeat`.
+* **Font:** default is the smallest step (`minFontSize = 20`). The control is a
+  single pill with a clear `Aa` centre and disabled ends at min/max.
+* **Share as image:** `AdhkarCardShare` paints a 1080 px-wide PNG of the card
+  (active light/dark tokens, artwork, dhikr text, reference, and a small app
+  icon + «خطوة» plate in the bottom-right), verifies the PNG and shares it;
+  the dhikr text is the caption only.
+* **Landing void:** the 122 px bottom padding after the grid is gone; the
+  reminder strip sits in a `SliverFillRemaining` aligned to the bottom with
+  safe-area padding, so tall screens have no dead area under it.
+* **Daily sheet:** the «لا يتوفّر مصدر موثّق…» line is deleted; the sheet uses
+  active tokens for its inner box, not the photo overlay.

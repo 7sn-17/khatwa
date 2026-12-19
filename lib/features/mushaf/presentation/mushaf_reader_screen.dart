@@ -132,8 +132,52 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
   /// for the same location twice still seeds the page again.
   QcfSeed? _seed;
 
-  /// The boundary of the page on screen, for «مشاركة الصفحة كصورة».
-  final GlobalKey _pageKey = GlobalKey();
+  /// One capture boundary per page, for «مشاركة الصفحة كصورة».
+  ///
+  /// It used to be a single key handed to whichever page was current, so
+  /// every turn *moved* a [GlobalKey] from the outgoing page to the incoming
+  /// one at the halfway point of the drag: both subtrees were reparented and
+  /// both repaint boundaries invalidated mid-swipe, and the member watched
+  /// the page redraw under their finger. Each page keeps its own key now;
+  /// sharing reads the current page's. Keys for pages far from the one on
+  /// screen are dropped by the neighbour warm-up, so the map stays the size
+  /// of the pager's cache window, not of the mushaf.
+  final Map<int, GlobalKey> _captureKeys = <int, GlobalKey>{};
+
+  GlobalKey _captureKeyFor(int page) =>
+      _captureKeys.putIfAbsent(page, GlobalKey.new);
+
+  /// The pager subtree, built once and handed back identical on every
+  /// rebuild that does not change what it depends on.
+  ///
+  /// The reader rebuilds for its chrome — a page settling, the overlay
+  /// hiding, a bookmark landing — and each of those rebuilds used to rebuild
+  /// every cached page with it: three pages of eighty text runs, re-created
+  /// in the middle of the drag that caused the rebuild. An identical widget
+  /// instance short-circuits the element update, so the pages are untouched
+  /// by chrome rebuilds; theme, locale and size still reach them through
+  /// their inherited-widget dependencies, and the pages still watch their
+  /// own providers. The cache is keyed by everything the pager closure
+  /// captures: direction, seed, wird pages and the recitation cursor.
+  Widget? _pagerCache;
+  ReadingDirection? _pagerDirection;
+  QcfSeed? _pagerSeed;
+  List<int>? _pagerWirdPages;
+  ValueListenable<RecitationCursor?>? _pagerCursor;
+
+  /// Which neighbour warm-up is current; a newer settle supersedes an older
+  /// one still waiting for an idle moment.
+  int _warmGeneration = 0;
+  Timer? _warmTimer;
+
+  /// What the neighbour warm-up needs to paint glyphs the way the page will:
+  /// captured in [build], where inherited-widget lookups belong, because the
+  /// warm-up itself runs later, at idle, outside any build.
+  bool _warmDark = false;
+  Size _warmSize = Size.zero;
+  double _warmSafeTop = 0;
+  double _warmSafeBottom = 0;
+  double _warmPixelRatio = 1;
 
   Timer? _hideTimer;
   bool _chromeVisible = true;
@@ -209,6 +253,13 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
       wirdStart: widget.wirdStart ?? _wirdFirstPage,
       resumeHint: _runHint,
     );
+    // The first page is where the member starts reading: count it so the run
+    // can advance page by page instead of treating the very first turn as a
+    // jump. A page inside the portion that is not the first is left to the
+    // resume hint; opening outside it already moved _page to the first page.
+    if (widget.wirdPages.isNotEmpty && _page == _wirdFirstPage) {
+      _wirdReading.saw(_page);
+    }
     _pages = PageController(initialPage: _page - 1);
     if (widget.resumeFromSaved && saved == null) {
       // Nothing on this device (a fresh install, cleared data): the account
@@ -221,6 +272,25 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
     // it is what keeps a long reading session flat in memory.
     PaintingBinding.instance.imageCache.maximumSizeBytes = 64 << 20;
     _warm(_page);
+    _scheduleNeighbourWarm(_page);
+    // The two images a page can carry, decoded before a page that needs one
+    // is swiped to: a first decode inside the turn is one more hitch in it.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      for (final asset in const <String>[
+        'assets/images/basmala.png',
+        'assets/images/surah_header_light.png',
+        'assets/images/surah_header_dark.png',
+      ]) {
+        unawaited(
+          precacheImage(
+            AssetImage(asset),
+            context,
+            onError: (error, stackTrace) {},
+          ),
+        );
+      }
+    });
     // Opening the reader is **not** a navigation: the position is saved when a
     // page is actually shown (see [_remember]), never by an open, so reopening
     // can neither move the moment nor claim a page nobody turned to.
@@ -230,6 +300,7 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
   @override
   void dispose() {
     _hideTimer?.cancel();
+    _warmTimer?.cancel();
     _transform
       ..removeListener(_onTransform)
       ..dispose();
@@ -319,8 +390,12 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
     // settle (see [_commitPage]): this fires at the halfway point of a drag,
     // and a page the member pulled back is a page nobody read.
     _scheduleHide();
-    // A turn always starts from the whole page.
-    _transform.value = Matrix4.identity();
+    // A turn always starts from the whole page. Only when it was actually
+    // zoomed: assigning a fresh identity matrix notifies every page's viewer
+    // even when nothing moved, in the middle of the drag.
+    if (!_transform.value.isIdentity()) {
+      _transform.value = Matrix4.identity();
+    }
   }
 
   void _goTo(int page) {
@@ -445,6 +520,83 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
     _committedPage = page;
     unawaited(_remember(page));
     _noteReading(page);
+    // The member has settled and is reading: this is the idle moment the
+    // next page's glyphs are rasterised in, so the swipe that follows does
+    // not pay for them.
+    _scheduleNeighbourWarm(page);
+  }
+
+  /// Warms the pages around [page] while the member reads it.
+  ///
+  /// The pager already builds and lays out two pages either side, and their
+  /// fonts load with them — but a viewport paints only what is visible, so
+  /// a neighbour's glyphs were rasterised for the first time inside the
+  /// first swipe to it. Here, a beat after a settle — the turn finished,
+  /// the member reading — the two immediate neighbours have their pack
+  /// entry read, their font ensured and their glyphs rasterised into a
+  /// throw-away picture (see `warmQcfPageGlyphs`); the pages two away get
+  /// pack and font only, which is all their own build will ask for.
+  /// Nothing here rebuilds anything, and a newer settle supersedes a
+  /// warm-up still waiting: turning pages quickly never queues a backlog of
+  /// stale work behind the finger.
+  void _scheduleNeighbourWarm(int page) {
+    final generation = ++_warmGeneration;
+    _warmTimer?.cancel();
+    _warmTimer = Timer(
+      const Duration(milliseconds: 400),
+      () => unawaited(_warmNeighbours(page, generation)),
+    );
+  }
+
+  Future<void> _warmNeighbours(int page, int generation) async {
+    try {
+      if (!mounted || generation != _warmGeneration) return;
+      final dark = _warmDark;
+      final pixelRatio = _warmPixelRatio;
+      final fontSize = _warmSize.isEmpty
+          ? 0.0
+          : qcfScriptSize(
+              _warmSize,
+              safeTop: _warmSafeTop,
+              safeBottom: _warmSafeBottom,
+            );
+      // Never force the runtime into being, and never fetch a font
+      // from here: warming is for what is already on the phone. A
+      // neighbour whose font is still downloading is the sweep's
+      // business (see [_warm]); its own page load fetches it when it
+      // is reached, exactly as before.
+      final runtime = ref.read(qcfRuntimeProvider).value;
+      if (runtime == null) return;
+      bool stale() =>
+          !mounted || generation != _warmGeneration || _page != page;
+      for (final neighbour in <int>[page + 1, page - 1]) {
+        if (stale()) return;
+        if (neighbour < 1 || neighbour > kMushafPageCount) continue;
+        if (!runtime.store.hasPage(neighbour)) continue;
+        final data = await runtime.data.page(neighbour);
+        if (!await runtime.fonts.ensure(neighbour)) continue;
+        if (stale()) return;
+        await warmQcfPageGlyphs(
+          data,
+          fontSize: fontSize,
+          dark: dark,
+          pixelRatio: pixelRatio,
+        );
+      }
+      for (final neighbour in <int>[page + 2, page - 2]) {
+        if (stale()) return;
+        if (neighbour < 1 || neighbour > kMushafPageCount) continue;
+        if (!runtime.store.hasPage(neighbour)) continue;
+        await runtime.data.page(neighbour);
+        await runtime.fonts.ensure(neighbour);
+      }
+      // Capture keys live only for the cache window around the page
+      // on screen (see [_captureKeys]).
+      _captureKeys.removeWhere((keyPage, _) => (keyPage - page).abs() > 3);
+    } on Object {
+      // Warming is best-effort: a page that could not be warmed loads
+      // the ordinary way when it is reached, exactly as before.
+    }
   }
 
   void _scheduleHide() {
@@ -551,7 +703,7 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
   Future<void> _sharePage() async {
     final l10n = AppLocalizations.of(context);
     KhatwaToast.show(context, title: l10n.readerSharePreparing);
-    final file = await renderPageForSharing(_pageKey, page: _page);
+    final file = await renderPageForSharing(_captureKeyFor(_page), page: _page);
     if (!mounted) return;
     if (file == null) {
       KhatwaToast.show(
@@ -704,14 +856,6 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
           );
         }
       }
-      // A jump is not reading: say so once, gently, and never block the page.
-      if (_wirdReading.takeJumpNotice()) {
-        KhatwaToast.show(
-          context,
-          title: AppLocalizations.of(context).mushafJumpNotReading,
-          icon: LucideIcons.info,
-        );
-      }
       _maybePromptCompletion();
     }
     final assignmentId = widget.assignmentId;
@@ -731,7 +875,9 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
   /// page, and the card over it would rush them. So the gate is
   /// `WirdReading.completionDue` — `saw(lastPage + 1)` — and sitting on the
   /// last page leaves the ordinary «أنهيت وردي» button as the way to finish.
-  /// Nothing is claimed by a jump: a jump to page 600 is not reading a wird.
+  /// Reaching a page beyond the portion raises this card even when the run was
+  /// not read in full; the card's copy says which case it is, and skipped pages
+  /// are still never counted as read.
   void _maybePromptCompletion() {
     if (_wirdPrompted) return;
     final assignmentId = widget.assignmentId;
@@ -744,15 +890,17 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
     _wirdPrompted = true;
     // Raised after the frame it was decided in — never from inside a scroll
     // callback's own frame.
+    final completed = _wirdReading.isComplete;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(_celebrateCompletion());
+      if (mounted) unawaited(_celebrateCompletion(completed: completed));
     });
   }
 
-  Future<void> _celebrateCompletion() async {
+  Future<void> _celebrateCompletion({required bool completed}) async {
     final choice = await showMushafWirdDoneDialog(
       context,
       pages: widget.wirdPages.length,
+      completed: completed,
     );
     if (!mounted || choice == null) return;
     switch (choice) {
@@ -849,9 +997,79 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
     }
   }
 
+  /// The selection bar's «استماع»: hear the selected ayahs from the first.
+  void _onListenLocations(List<String> locations) {
+    if (locations.isNotEmpty) _startRecitation(locations.first);
+  }
+
+  /// The pager, cached identical across chrome rebuilds (see [_pagerCache]).
+  Widget _pager(ReadingDirection direction) {
+    final cursor = ref.read(recitationControllerProvider.notifier).cursor;
+    final cached = _pagerCache;
+    if (cached != null &&
+        _pagerDirection == direction &&
+        identical(_pagerSeed, _seed) &&
+        identical(_pagerWirdPages, widget.wirdPages) &&
+        identical(_pagerCursor, cursor)) {
+      return cached;
+    }
+    _pagerDirection = direction;
+    _pagerSeed = _seed;
+    _pagerWirdPages = widget.wirdPages;
+    _pagerCursor = cursor;
+    return _pagerCache = Directionality(
+      textDirection: TextDirection.ltr,
+      child: PageView.builder(
+        controller: _pages,
+        scrollDirection: direction.isVertical ? Axis.vertical : Axis.horizontal,
+        reverse: direction.reversed,
+        // The zoomable page owns every gesture; the pager only ever
+        // moves when this screen asks it to (see _onGestureEnd).
+        physics: const NeverScrollableScrollPhysics(),
+        // Build, lay out and load the fonts of two pages either side,
+        // while the member is still reading the page on screen. One page
+        // either side was not enough: the moment a drag moved, the cache
+        // window shifted and the page two away was created *during* the
+        // turn — its pack read, its font inflated and registered, its
+        // eighty text runs built, all competing with the finger. Two
+        // pages of cache moves that work to the settle before it, and
+        // the window is still bounded: five page trees, never the mushaf.
+        allowImplicitScrolling: true,
+        scrollCacheExtent: const ScrollCacheExtent.viewport(2),
+        itemCount: kMushafPageCount,
+        onPageChanged: _onPageChanged,
+        itemBuilder: (context, index) => _MushafPageText(
+          // A page's identity is its number, so its element — selection,
+          // measured rectangles, loaded font — follows it through the
+          // cache window instead of being recycled for another page.
+          key: ValueKey<int>(index + 1),
+          page: index + 1,
+          wirdPages: widget.wirdPages,
+          transform: _transform,
+          onSingleTap: _toggleChrome,
+          onToggleZoom: _toggleZoom,
+          onSelect: _onSelect,
+          onListen: _onListenLocations,
+          cursor: cursor,
+          seed: _seed,
+          captureKey: _captureKeyFor(index + 1),
+          onGestureStart: _onGestureStart,
+          onGestureUpdate: _onGestureUpdate,
+          onGestureEnd: _onGestureEnd,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final tokens = KhatwaTokens.of(context);
+    // Captured for the idle neighbour warm-up (see [_warmDark]).
+    _warmDark = Theme.of(context).brightness == Brightness.dark;
+    _warmSize = MediaQuery.sizeOf(context);
+    _warmSafeTop = MediaQuery.viewPaddingOf(context).top;
+    _warmSafeBottom = MediaQuery.viewPaddingOf(context).bottom;
+    _warmPixelRatio = MediaQuery.devicePixelRatioOf(context);
     // The page-turn direction: the pager below takes its axis from it, and
     // watching it here is what makes a change in the settings sheet rebuild.
     final direction = ref.watch(readingDirectionControllerProvider);
@@ -879,6 +1097,13 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
       recitationControllerProvider.select((state) => state.active),
     );
     final barHeight = mazayadaHeight;
+    // The warm-up scheduled at open may have found no runtime yet; when it
+    // lands, warm the opening page's neighbours then.
+    ref.listen(qcfRuntimeProvider, (previous, next) {
+      if (next.hasValue && !(previous?.hasValue ?? false)) {
+        _scheduleNeighbourWarm(_page);
+      }
+    });
     // The recitation crosses the page break by itself; the reader follows it.
     ref.listen(recitationControllerProvider.select((state) => state.location), (
       previous,
@@ -920,47 +1145,7 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
               bottom: barHeight,
               // The page itself interprets its own taps now: a selection it
               // owns, and the chrome toggle it hands back up (see QcfPageView).
-              child: Directionality(
-                textDirection: TextDirection.ltr,
-                child: PageView.builder(
-                  controller: _pages,
-                  scrollDirection: direction.isVertical
-                      ? Axis.vertical
-                      : Axis.horizontal,
-                  reverse: direction.reversed,
-                  // The zoomable page owns every gesture; the pager only ever
-                  // moves when this screen asks it to (see _onGestureEnd).
-                  physics: const NeverScrollableScrollPhysics(),
-                  // Build (and start decoding) one page either side. Without
-                  // this the next page is created *during* the turn, so its
-                  // first frame waits on a disk decode — the hitch the reader
-                  // felt when changing pages.
-                  allowImplicitScrolling: true,
-                  itemCount: kMushafPageCount,
-                  onPageChanged: _onPageChanged,
-                  itemBuilder: (context, index) => _MushafPageText(
-                    page: index + 1,
-                    wirdPages: widget.wirdPages,
-                    transform: _transform,
-                    onSingleTap: _toggleChrome,
-                    onToggleZoom: _toggleZoom,
-                    onSelect: _onSelect,
-                    onListen: (locations) {
-                      if (locations.isNotEmpty) {
-                        _startRecitation(locations.first);
-                      }
-                    },
-                    cursor: ref
-                        .read(recitationControllerProvider.notifier)
-                        .cursor,
-                    seed: _seed,
-                    captureKey: index + 1 == _page ? _pageKey : null,
-                    onGestureStart: _onGestureStart,
-                    onGestureUpdate: _onGestureUpdate,
-                    onGestureEnd: _onGestureEnd,
-                  ),
-                ),
-              ),
+              child: _pager(direction),
             ),
             if (_chromeVisible) ...<Widget>[
               Positioned(
@@ -1049,6 +1234,7 @@ class _MushafPageText extends ConsumerWidget {
     this.cursor,
     this.seed,
     this.captureKey,
+    super.key,
   });
 
   final int page;

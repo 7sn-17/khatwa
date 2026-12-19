@@ -9,6 +9,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:khatwa/core/router/app_router.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
+import 'package:khatwa/features/prayer/application/prayer_gate.dart';
+import 'package:khatwa/features/prayer/application/prayer_providers.dart';
 import 'package:khatwa/features/updates/presentation/update_gate.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/reminder_provider.dart';
@@ -52,7 +54,11 @@ class KhatwaApp extends ConsumerWidget {
     // signed-in account is known (Stage C, 4.6). Watching it here keeps it
     // running for the app's whole life, and it never touches the network: the
     // groups come from the device's own store.
-    ref.watch(reminderBootstrapProvider);
+    ref
+      ..watch(reminderBootstrapProvider)
+      // The prayer feature's notification plugin and travel task are prepared
+      // once per launch; this schedules nothing until the member opens it.
+      ..watch(prayerNotificationsBootstrapProvider);
     return ScreenUtilInit(
       // The mushaf pages were tuned on a ~392.73 x 800.73 phone; every screen
       // scales from that, so a page looks the same on any Android screen.
@@ -126,10 +132,13 @@ class KhatwaApp extends ConsumerWidget {
                         ? Brightness.light
                         : Brightness.dark,
                   ),
-                  child: DeviceRegistrar(
-                    child: PushNotifications(
-                      child: UpdateGate(
-                        child: child ?? const SizedBox.shrink(),
+                  child: PrayerAdhanGate(
+                    navigatorKey: rootNavigatorKey,
+                    child: DeviceRegistrar(
+                      child: PushNotifications(
+                        child: UpdateGate(
+                          child: child ?? const SizedBox.shrink(),
+                        ),
                       ),
                     ),
                   ),

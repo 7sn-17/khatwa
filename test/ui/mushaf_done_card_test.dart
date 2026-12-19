@@ -30,7 +30,10 @@ void main() {
   );
 
   /// Pumps a host that opens the card on a tap and records its answer.
-  Future<WirdDoneChoice? Function()> openCard(WidgetTester tester) async {
+  Future<WirdDoneChoice? Function()> openCard(
+    WidgetTester tester, {
+    bool completed = true,
+  }) async {
     WirdDoneChoice? choice;
     var opened = false;
     await tester.pumpWidget(
@@ -39,7 +42,11 @@ void main() {
           builder: (context) => TextButton(
             onPressed: () async {
               opened = true;
-              choice = await showMushafWirdDoneDialog(context, pages: 10);
+              choice = await showMushafWirdDoneDialog(
+                context,
+                pages: 10,
+                completed: completed,
+              );
             },
             child: const Text('افتح'),
           ),
@@ -66,6 +73,27 @@ void main() {
     );
     expect(find.text('أُنجز ورد اليوم'), findsOneWidget);
     expect(find.text('10 صفحات'), findsOneWidget);
+  });
+
+  testWidgets('crossing the portion without reading it in full asks honestly', (
+    tester,
+  ) async {
+    await openCard(tester, completed: false);
+    expect(find.text('وصلت إلى ما بعد ورد اليوم'), findsOneWidget);
+    expect(
+      find.text('يمكنك الآن إنهاء ورد اليوم، أو بدء مزايدة لمواصلة القراءة.'),
+      findsOneWidget,
+    );
+    expect(find.text('نهاية ورد اليوم'), findsOneWidget);
+    expect(
+      find.text('ما شاء الله! أحسنت، لقد أتممت وردك اليومي.'),
+      findsNothing,
+    );
+    // The same two answers, no third way out.
+    expect(find.text('إنهاء الورد'), findsOneWidget);
+    expect(find.text('مزايدة'), findsOneWidget);
+    expect(find.byType(ElevatedButton), findsOneWidget);
+    expect(find.byType(OutlinedButton), findsOneWidget);
   });
 
   testWidgets('exactly two actions: finish the wird, or mazayada', (

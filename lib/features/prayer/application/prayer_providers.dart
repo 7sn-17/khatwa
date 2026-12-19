@@ -1,0 +1,66 @@
+import 'dart:async';
+
+import 'package:khatwa/core/storage/shared_preferences_provider.dart';
+import 'package:khatwa/features/prayer/application/prayer_controller.dart';
+import 'package:khatwa/features/prayer/data/adhan_scheduler.dart';
+import 'package:khatwa/features/prayer/data/location_service.dart';
+import 'package:khatwa/features/prayer/data/prayer_store.dart';
+import 'package:khatwa/features/prayer/data/services.dart';
+import 'package:khatwa/features/prayer/data/travel_service.dart';
+import 'package:khatwa/features/prayer/data/widget_snapshot.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'prayer_providers.g.dart';
+
+/// The feature's local store, over the app's existing SharedPreferences.
+@Riverpod(keepAlive: true)
+PrayerStore prayerStore(Ref ref) =>
+    RepoPrayerStore(ref.watch(sharedPreferencesProvider));
+
+/// Exact-alarm scheduler (one plugin, one response bus).
+@Riverpod(keepAlive: true)
+RepoAdhanScheduler prayerScheduler(Ref ref) => RepoAdhanScheduler();
+
+/// WorkManager's dispatcher and the periodic travel task.
+@Riverpod(keepAlive: true)
+PrayerTravelService prayerTravel(Ref ref) => PrayerTravelService();
+
+/// The feature's one controller.
+@Riverpod(keepAlive: true)
+PrayerController prayerController(Ref ref) {
+  final controller = PrayerController(
+    store: ref.watch(prayerStoreProvider),
+    scheduler: ref.watch(prayerSchedulerProvider),
+    location: const RepoLocationService(),
+    travel: ref.watch(prayerTravelProvider),
+  );
+  unawaited(controller.init());
+  ref.onDispose(controller.dispose);
+  return controller;
+}
+
+/// Ready to draw: settings are loaded and the feature has been armed once.
+///
+/// The first open is what arms it (saves the defaults, schedules the
+/// notifications); a member who never opens the section is never notified.
+@riverpod
+Future<PrayerController> prayerReady(Ref ref) async {
+  final controller = ref.watch(prayerControllerProvider);
+  await controller.ready;
+  if (!controller.hasSavedSettings) {
+    await controller.activate();
+  } else {
+    unawaited(controller.onAppOpen());
+  }
+  return controller;
+}
+
+/// Prepares the notification plugin and WorkManager once per launch, so a
+/// cold start from a prayer notification can read its launch payload and the
+/// travel task stays registered. It schedules nothing.
+@riverpod
+Future<void> prayerNotificationsBootstrap(Ref ref) async {
+  PrayerWidgetService.ensureThemeListener();
+  await ref.watch(prayerSchedulerProvider).init();
+  await ref.watch(prayerTravelProvider).init();
+}

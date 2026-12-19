@@ -594,13 +594,24 @@ the one reader everywhere, and it takes effect the next time the reader opens.
 13. **The tab's four sections** (سور / أجزاء / صفحات / بحث) all open the right
     page, and nothing in them loads a page font.
 
-## Sequential reading, and what a jump does (2026-12-15)
+## Sequential reading and the completion card (updated 2026-12-19)
 
-`WirdReading` enforces the rule its own doc comment always claimed:
+`WirdReading` keeps the sequential rule but restores the completion card on
+any page beyond the daily portion:
 
-* a page counts only when it is the one after the page already read;
-* `completionDue` requires **every** wird page read *and* a turn past the end;
-* opening past the wird no longer seeds `passedTheEnd`; a wird session opens at
-  the wird's own first page when the saved (account-wide, freely movable)
-  position is outside it;
-* a jump shows one gentle line, `mushafJumpNotReading`, and never congratulates.
+* the reader counts its own opening page (when it opens at the wird's first
+  page), so the very first page turn advances the run instead of being read as
+  a jump;
+* a page inside the portion counts only when it is the one after the page
+  already read; skipped pages are never credited and cannot make
+  `isComplete` true;
+* **reaching any page beyond the portion's last page** sets `passedTheEnd` and
+  raises the same two-action card — «إنهاء الورد» or «مزايدة» — even if the run
+  was not read in full;
+* the card chooses its copy honestly: «أتممت وردك اليومي» when `isComplete`,
+  and «وصلت إلى ما بعد ورد اليوم» otherwise, with the same two answers;
+* the old `mushafJumpNotReading` toast is gone. It had been added with the
+  sequential rule and, because the opening page was never counted, appeared on
+  the first ordinary turn and replaced the card;
+* opening outside the wird still clamps the session to the wird's own first
+  page; the saved account position is never evidence for the run.

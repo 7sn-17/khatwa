@@ -142,6 +142,12 @@ them directly.
 | `--ink:#12211F` / `--muted:#66766F` | `KhatwaColors.lightInk` / `.lightMuted` | ✓ |
 | dark `--sheet:#142520`, `--card:#1B332B`, `--ink:#E7F0EC`, `--muted:#93A8A0`, `--soft:#22372F`, `--pri:#4CC5A5` | `darkCard` / export literal / `darkInk` / `darkMuted` / `darkLine` / `emeraldDark` | ✓ |
 
+The hexes above are the prototype's own, kept for the audit trail. Since
+2026-12-17 the token column is what the app follows and the two identities are
+the owner's: **Morning** sage `#63845F` on light surfaces, **Evening** deep green
+`#123D32` on dark ones (gold unchanged in both). See `AGENTS.md` → *Design
+system → Tokens*.
+
 Sizes were audited the same way (`.card` 26px radius, `.pg b` 50px, `.bar` 8px
 and radius 9px, `.fin` 48px and radius 15px, `.sheet` radius 34px, `.txt`
 122px, `.next` 56px and radius 18px with a 20px arrow, `.dots` 7px/26px) — each

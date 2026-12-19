@@ -32,6 +32,25 @@ import 'package:material_ui/material_ui.dart';
 /// The number of dots the week strip shows: six past days and today.
 const int _weekLength = 7;
 
+/// The labels for the week strip, in the same oldest-first order as the
+/// states. The last dot is always «اليوم»; the other six are each date's own
+/// weekday, never a fixed Sunday..Friday list.
+List<String> weekStripLabels(AppLocalizations l10n, List<DateTime> dates) {
+  String day(int weekday) => switch (weekday) {
+    DateTime.monday => l10n.monday,
+    DateTime.tuesday => l10n.tuesday,
+    DateTime.wednesday => l10n.wednesday,
+    DateTime.thursday => l10n.thursday,
+    DateTime.friday => l10n.friday,
+    DateTime.saturday => l10n.saturday,
+    _ => l10n.sunday,
+  };
+  return <String>[
+    for (var i = 0; i < dates.length; i++)
+      if (i == dates.length - 1) l10n.today else day(dates[i].weekday),
+  ];
+}
+
 /// The pages in the Madani mushaf, used for the khatmah percentage.
 const int _mushafPages = 604;
 
@@ -252,9 +271,24 @@ TodayWirdView uiTodayWird({
     for (final row in rows) _weekState(row.status),
   ];
   // Pad with "none" so the strip is always seven dots: its height never
-  // changes while the week is loading, and nothing is invented.
+  // changes while the week is loading, and nothing is invented. The dates are
+  // padded with it, so every dot's label is its own real day.
+  final endDay = rows.isEmpty
+      ? DateTime.now()
+      : DateTime(rows.last.day.year, rows.last.day.month, rows.last.day.day);
+  final weekDates = <DateTime>[
+    for (var i = 0; i < rows.length; i++)
+      DateTime(rows[i].day.year, rows[i].day.month, rows[i].day.day),
+  ];
   while (weekStates.length < _weekLength) {
     weekStates.insert(0, WeekDayState.none);
+    weekDates.insert(
+      0,
+      DateTime(endDay.year, endDay.month, endDay.day - (weekStates.length - 1)),
+    );
+  }
+  if (weekDates.length > _weekLength) {
+    weekDates.removeRange(0, weekDates.length - _weekLength);
   }
   if (weekStates.isNotEmpty) {
     weekStates[weekStates.length - 1] = finished
@@ -302,6 +336,7 @@ TodayWirdView uiTodayWird({
         state == WeekDayState.done || state == WeekDayState.today,
     ],
     weekStates: weekStates,
+    weekDates: weekDates,
     notFinished: notFinished,
     bidders: bidders,
     countdown: '',
@@ -529,6 +564,12 @@ typedef _NotifTile = ({Color bg, Color fg, Color bgDark, Color fgDark});
 
 /// The design's per-kind tiles: the prototype's light tints, each with a dark
 /// tint that stays readable on a dark card.
+///
+/// There is deliberately **one** warm family — [KhatwaColors.goldSoft] and its
+/// dark twin. The prototype also carried a separate brown-amber tile; a frozen
+/// streak and an upcoming khatmah are the gold register anyway, so they share
+/// the gold one and no stray brown is left in the light theme (owner,
+/// 2026-12-17).
 const _NotifTile _emeraldTile = (
   bg: Color(0xFFDCF2E7),
   fg: Color(0xFF0D6B4A),
@@ -540,12 +581,6 @@ const _NotifTile _goldTile = (
   fg: KhatwaColors.goldText,
   bgDark: KhatwaColors.goldSoftDark,
   fgDark: KhatwaColors.goldTextDark,
-);
-const _NotifTile _warmTile = (
-  bg: Color(0xFFFDEEE2),
-  fg: Color(0xFFB45309),
-  bgDark: Color(0xFF3A2415),
-  fgDark: Color(0xFFE8A25A),
 );
 const _NotifTile _blueTile = (
   bg: Color(0xFFE0F2FE),
@@ -591,7 +626,7 @@ _NotifStyle _notifStyle(String type, AppLocalizations l10n) => switch (type) {
   ),
   'group_streak_frozen' => (
     icon: LucideIcons.flame,
-    tile: _warmTile,
+    tile: _goldTile,
     kind: l10n.notifKindSlsla,
   ),
   'freeze_available' => (
@@ -631,7 +666,7 @@ _NotifStyle _notifStyle(String type, AppLocalizations l10n) => switch (type) {
   ),
   'khatmah_soon' || 'khatmah_complete' => (
     icon: LucideIcons.bookOpen,
-    tile: _warmTile,
+    tile: _goldTile,
     kind: l10n.notifKindKhatma,
   ),
   'usage_alert' => (

@@ -26,6 +26,14 @@ const Set<ReminderSlot> kSilencedOnCompletion = {
 /// payload is empty, which the tap reads as «just open Today».
 const String kUserReminderKey = '';
 
+/// The device-level day-end warning's key.
+///
+/// The evening slot is **one notification for the device**, not one per group:
+/// a member in two groups used to receive two 10 PM alerts with the same
+/// meaning (owner's report, 2026-12-18). The morning and afternoon reminders
+/// stay per group; only the day-end warning is merged.
+const String kDeviceEveningKey = '__evening__';
+
 /// The keys one device must hold reminders under.
 ///
 /// The member's own groups, each getting a set that can open **that** group's
@@ -75,6 +83,38 @@ class ReminderOccurrence {
 
   @override
   String toString() => '${slot.key} $day for $groupId';
+}
+
+/// Plans the one device-wide day-end warning.
+///
+/// [unfinishedGroups] maps a group id to its stored evening time, and contains
+/// only groups whose reminders and evening slot are on and whose wird is still
+/// unfinished today. The earliest time wins; an empty map plans nothing. The
+/// occurrence carries [kDeviceEveningKey], so every group shares one
+/// notification id and the tap opens Today rather than a single group.
+List<ReminderOccurrence> planDeviceEvening({
+  required tz.TZDateTime now,
+  required Map<String, String> unfinishedGroups,
+  int days = kReminderPlanDays,
+}) {
+  if (unfinishedGroups.isEmpty) return const <ReminderOccurrence>[];
+  final times = unfinishedGroups.values.toList()
+    ..sort((a, b) => _minutes(a).compareTo(_minutes(b)));
+  final time = times.first;
+  return planReminders(
+    groupId: kDeviceEveningKey,
+    now: now,
+    completedToday: false,
+    enabled: (slot) => slot == ReminderSlot.evening,
+    timeOf: (_) => time,
+    days: days,
+  );
+}
+
+int _minutes(String hhmm) {
+  final parts = hhmm.split(':');
+  if (parts.length != 2) return 0;
+  return (int.tryParse(parts[0]) ?? 0) * 60 + (int.tryParse(parts[1]) ?? 0);
 }
 
 /// The Damascus `yyyy-MM-dd` key for a day, [offset] days from [day].

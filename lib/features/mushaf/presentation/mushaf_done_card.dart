@@ -29,6 +29,7 @@ enum WirdDoneChoice {
 Future<WirdDoneChoice?> showMushafWirdDoneDialog(
   BuildContext context, {
   required int pages,
+  bool completed = true,
 }) {
   final scheme = Theme.of(context).colorScheme;
   final isDark = scheme.brightness == Brightness.dark;
@@ -37,17 +38,22 @@ Future<WirdDoneChoice?> showMushafWirdDoneDialog(
     // Not dismissible: the member answers with one of the two buttons.
     barrierDismissible: false,
     barrierColor: isDark ? const Color(0x9905140F) : const Color(0x5905140F),
-    builder: (_) => _WirdDoneCard(pages: pages),
+    builder: (_) => _WirdDoneCard(pages: pages, completed: completed),
   );
 }
 
 /// The completion card itself: the medallion, the owner's words, the pages, and
 /// the two buttons.
 class _WirdDoneCard extends StatefulWidget {
-  const _WirdDoneCard({required this.pages});
+  const _WirdDoneCard({required this.pages, required this.completed});
 
   /// How many pages today's wird held (what "you finished your wird" means).
   final int pages;
+
+  /// Whether the run was read in full. When false the member crossed the end
+  /// of today's portion (perhaps by jumping) and the card asks the same
+  /// question in honest words instead of congratulating them.
+  final bool completed;
 
   @override
   State<_WirdDoneCard> createState() => _WirdDoneCardState();
@@ -98,19 +104,30 @@ class _WirdDoneCardState extends State<_WirdDoneCard>
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  _Medallion(play: curve),
+                  _Medallion(
+                    play: curve,
+                    icon: widget.completed
+                        ? LucideIcons.check
+                        : LucideIcons.bookOpen,
+                  ),
                   const SizedBox(height: 14),
-                  _DoneBadge(label: l10n.wirdDoneBadge),
+                  _DoneBadge(
+                    label: widget.completed
+                        ? l10n.wirdDoneBadge
+                        : l10n.wirdBeyondBadge,
+                  ),
                   const SizedBox(height: 12),
                   Text(
-                    l10n.wirdDoneTitle,
+                    widget.completed
+                        ? l10n.wirdDoneTitle
+                        : l10n.wirdBeyondTitle,
                     textAlign: TextAlign.center,
                     style: KhatwaText.rowTitle(tokens.ink)
                         .copyWith(fontSize: 19, height: 1.6),
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    l10n.wirdDoneBody,
+                    widget.completed ? l10n.wirdDoneBody : l10n.wirdBeyondBody,
                     textAlign: TextAlign.center,
                     style: KhatwaText.body(tokens.muted).copyWith(height: 1.9),
                   ),
@@ -149,9 +166,10 @@ class _WirdDoneCardState extends State<_WirdDoneCard>
 /// The drawn badge: a gold disc with a check, a ring that draws itself around
 /// it, and a small pop as the check lands.
 class _Medallion extends StatelessWidget {
-  const _Medallion({required this.play});
+  const _Medallion({required this.play, required this.icon});
 
   final Animation<double> play;
+  final IconData icon;
 
   @override
   Widget build(BuildContext context) {
@@ -177,8 +195,8 @@ class _Medallion extends StatelessWidget {
               ),
               Transform.scale(
                 scale: pop.clamp(0, 1.08),
-                child: const DecoratedBox(
-                  decoration: BoxDecoration(
+                child: DecoratedBox(
+                  decoration: const BoxDecoration(
                     shape: BoxShape.circle,
                     gradient: LinearGradient(
                       begin: Alignment.topLeft,
@@ -189,11 +207,7 @@ class _Medallion extends StatelessWidget {
                   child: SizedBox(
                     width: 58,
                     height: 58,
-                    child: Icon(
-                      LucideIcons.check,
-                      size: 28,
-                      color: Color(0xFF3D2C05),
-                    ),
+                    child: Icon(icon, size: 28, color: const Color(0xFF3D2C05)),
                   ),
                 ),
               ),

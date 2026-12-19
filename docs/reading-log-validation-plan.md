@@ -116,9 +116,11 @@ existing suites, asserting:
 11. A completion replayed with the same idempotency key inserts one row.
 
 **C. Client (`WirdReading`) — pure unit tests, no DB**
-12. A jump into the middle of the wird seeds nothing and `completionDue` stays
-    false after turning past the end (`jumpDetected` instead).
-13. A jump to the wird's **last** page does not complete it.
+12. A jump into the middle of the wird seeds nothing and `isComplete` stays
+    false; reaching a page beyond the portion still raises the card with the
+    «وصلت إلى ما بعد ورد اليوم» copy.
+13. A jump to the wird's **last** page does not complete it; going past it asks
+    the question without celebrating.
 14. A genuine resume (the run's own persisted mark) continues and completes.
 15. Re-opening after the card is shown does not re-raise it for the same day.
 
@@ -135,8 +137,9 @@ existing suites, asserting:
 2. **`completionDue` additionally requires that this session advanced the run**
    — at least one page `saw`-ed beyond the seed. A resume may continue a run; it
    may not, by itself, complete one.
-3. A jump into the wird shows the existing gentle notice
-   (`mushafJumpNotReading`) and claims nothing.
+3. A jump inside the wird is not credited. Reaching any page beyond the
+   portion raises the restored completion card («إنهاء الورد» / «مزايدة»); the
+   old jump toast was removed on 2026-12-19 because it had replaced the card.
 
 ### Server (one migration, **written only after your approval**)
 
