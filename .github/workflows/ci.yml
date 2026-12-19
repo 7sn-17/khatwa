@@ -884,7 +884,10 @@ jobs:
       # day, in its summary, instead of during an emergency. It never blocks the
       # release: the APK is built and users should get it.
       - name: Check the host can take an OTA patch
-        if: env.OTA_HOST == 'true'
+        # Preview test_build runs only prove the native build/patchable host and
+        # upload artifacts; skip the extra patch-health rebuild (the real release
+        # still runs it unconditionally).
+        if: env.OTA_HOST == 'true' && inputs.test_build != true
         run: |
           set -uo pipefail
           code="$(grep -m1 '^version:' pubspec.yaml | awk '{print $2}' |
