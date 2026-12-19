@@ -982,46 +982,49 @@ class _Design extends StatelessWidget {
               Padding(
                 padding: EdgeInsets.all(side * 0.21),
                 child: Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _text(
-                        hm.day,
-                        side * 0.135,
-                        date,
-                        weight: FontWeight.w800,
-                        shadows: _widgetShadows,
-                      ),
-                      _text(
-                        hm.month,
-                        side * 0.06,
-                        dim(date),
-                        weight: FontWeight.w600,
-                        shadows: _widgetShadows,
-                      ),
-                      SizedBox(height: side * 0.012),
-                      _timeText(
-                        data.now,
-                        side * 0.175,
-                        clock,
-                        weight: FontWeight.w400,
-                        shadows: _widgetShadows,
-                      ),
-                      SizedBox(height: side * 0.01),
-                      _text(
-                        '${data.prayer.arabic} ${_short(data.time)}',
-                        side * 0.072,
-                        prayerLine,
-                        shadows: _widgetShadows,
-                      ),
-                      SizedBox(height: side * 0.008),
-                      _text(
-                        data.compactRemaining,
-                        side * 0.064,
-                        remaining,
-                        shadows: _widgetShadows,
-                      ),
-                    ],
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _text(
+                          hm.day,
+                          side * 0.135,
+                          date,
+                          weight: FontWeight.w800,
+                          shadows: _widgetShadows,
+                        ),
+                        _text(
+                          hm.month,
+                          side * 0.06,
+                          dim(date),
+                          weight: FontWeight.w600,
+                          shadows: _widgetShadows,
+                        ),
+                        SizedBox(height: side * 0.012),
+                        _timeText(
+                          data.now,
+                          side * 0.175,
+                          clock,
+                          weight: FontWeight.w400,
+                          shadows: _widgetShadows,
+                        ),
+                        SizedBox(height: side * 0.01),
+                        _text(
+                          '${data.prayer.arabic} ${_short(data.time)}',
+                          side * 0.072,
+                          prayerLine,
+                          shadows: _widgetShadows,
+                        ),
+                        SizedBox(height: side * 0.008),
+                        _text(
+                          data.compactRemaining,
+                          side * 0.064,
+                          remaining,
+                          shadows: _widgetShadows,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
