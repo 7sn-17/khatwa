@@ -1273,8 +1273,26 @@ def _insert_into_plugins_block(text: str, line: str) -> str:
 # Central, which throttles a shared runner's IP with HTTP 429 often enough that
 # three 1.0.3 builds came out without their 32-bit APK. Flutter's own bucket
 # serves the same coordinates (pom + jar) and is not rate-limited.
+# The content filter matters: without it Gradle asks the bucket about *every*
+# dependency (hundreds of 404s), and — worse — everything that is not the
+# engine still resolves from Maven Central itself, whose 429 on a shared
+# runner IP is what actually hung the 32-bit build for 18 minutes on
+# 2026-12-19 (six full-build retries, each with eight internal Gradle
+# retries). So the bucket serves `io.flutter` only, and Google's own mirror
+# of Maven Central (same artifacts, same checksums, no shared-IP throttle)
+# serves everything else, with Central itself last as the fallback.
 ENGINE_MAVEN = (
-    'maven { url = uri("https://storage.googleapis.com/download.flutter.io") }'
+    "maven {\n"
+    '            url = uri("https://storage.googleapis.com/download.flutter.io")\n'
+    '            content { includeGroup("io.flutter") }\n'
+    "        }"
+)
+CENTRAL_MIRROR_MAVEN = (
+    "maven {\n"
+    "            url = uri("
+    '"https://maven-central.storage-download.googleapis.com/maven2")\n'
+    '            content { excludeGroup("io.flutter") }\n'
+    "        }"
 )
 
 
@@ -1301,17 +1319,26 @@ def patch_engine_repository() -> None:
     added from settings context is rejected outright ("repository 'maven' was
     added by settings file") — the first attempt, and a lesson worth keeping.
     """
-    candidates = (
-        ("build.gradle.kts", r"allprojects\s*\{"),
-        ("build.gradle.kts", r"subprojects\s*\{"),
-        ("settings.gradle.kts", r"dependencyResolutionManagement\s*\{"),
+    _pin_repository_first(
+        (
+            ("build.gradle.kts", r"allprojects\s*\{"),
+            ("build.gradle.kts", r"subprojects\s*\{"),
+            ("settings.gradle.kts", r"dependencyResolutionManagement\s*\{"),
+        ),
+        ENGINE_MAVEN,
+        "download.flutter.io",
+        "Flutter's engine bucket",
     )
+
+
+def _pin_repository_first(candidates, declaration, marker, label) -> None:
+    """Insert `declaration` first in the first matching repositories block."""
     for name, block_pattern in candidates:
         path = ANDROID / name
         if not path.exists():
             continue
         text = path.read_text(encoding="utf-8")
-        if "download.flutter.io" in text:
+        if marker in text:
             return
         block = re.search(rf"(?m)^(?:{block_pattern})", text)
         if block is None:
@@ -1324,15 +1351,70 @@ def patch_engine_repository() -> None:
         indent = f"{repositories.group(1)}    "
         insert_at = block.end() + repositories.end()
         path.write_text(
-            text[:insert_at] + f"\n{indent}{ENGINE_MAVEN}" + text[insert_at:],
+            text[:insert_at] + f"\n{indent}{declaration}" + text[insert_at:],
             encoding="utf-8",
         )
-        print(f"pinned Flutter's engine bucket first in {name} ({block_pattern})")
+        print(f"pinned {label} first in {name} ({block_pattern})")
         return
     fail(
-        "no repositories block to pin the engine bucket in — the Flutter Gradle "
+        f"no repositories block to pin {label} in — the Flutter Gradle "
         "template changed; see docs/OTA.md (the engine repository)."
     )
+
+
+def patch_central_mirror() -> None:
+    """Resolve Maven Central through Google's mirror, everywhere Gradle looks.
+
+    The engine bucket alone never fixed the 32-bit build: every non-engine
+    artifact (Kotlin, Firebase, plugin dependencies) still came from
+    `repo.maven.apache.org`, which answers `429` to a shared runner IP for
+    minutes at a time — six full-build retries turned that into an
+    18-minute hang (2026-12-19). Google's GCS mirror of Central serves the
+    identical artifacts without the throttle, so it is declared ahead of
+    `mavenCentral()` in both places Gradle resolves from:
+
+    * the project repositories (`allprojects` / dependency-resolution
+      management), for app and plugin-module dependencies;
+    * `pluginManagement` in `settings.gradle.kts`, for the Gradle plugins
+      themselves — the half the engine-bucket patch never reached.
+
+    `io.flutter` is excluded from the mirror: the engine's source stays
+    exactly what it was (bucket for the plain 32-bit build, the patcher's
+    own path for the OTA host), so this cannot change the host binary.
+    """
+    _pin_repository_first(
+        (
+            ("build.gradle.kts", r"allprojects\s*\{"),
+            ("build.gradle.kts", r"subprojects\s*\{"),
+            ("settings.gradle.kts", r"dependencyResolutionManagement\s*\{"),
+        ),
+        CENTRAL_MIRROR_MAVEN,
+        "maven-central.storage-download.googleapis.com",
+        "Google's Maven Central mirror",
+    )
+    # pluginManagement is best-effort: a template without it resolves plugins
+    # from the defaults, and failing the release over its absence would trade
+    # a throttle for a hard stop.
+    settings = ANDROID / "settings.gradle.kts"
+    if settings.exists():
+        text = settings.read_text(encoding="utf-8")
+        if "maven-central.storage-download.googleapis.com" not in text:
+            block = re.search(r"(?m)^pluginManagement\s*\{", text)
+            repositories = (
+                re.search(r"\n([ \t]*)repositories\s*\{", text[block.end() :])
+                if block
+                else None
+            )
+            if block and repositories:
+                indent = f"{repositories.group(1)}    "
+                insert_at = block.end() + repositories.end()
+                settings.write_text(
+                    text[:insert_at]
+                    + f"\n{indent}{CENTRAL_MIRROR_MAVEN}"
+                    + text[insert_at:],
+                    encoding="utf-8",
+                )
+                print("pinned Google's Maven Central mirror in pluginManagement")
 
 
 def patch_google_services(require: bool) -> None:
@@ -1401,10 +1483,12 @@ def main() -> None:
         # The bucket's engine is *not* byte-identical to Central's, and the
         # patcher verifies the .so against the engine manifest before injecting
         # (ENGINE_INJECTION_FAILED). So this is opt-in, for a plain build only.
+        patch_central_mirror()
         patch_engine_repository()
         return
     if not args.skip_keystore:
         write_keystore_and_properties()
+    patch_central_mirror()
     patch_gradle()
     patch_manifest()
     patch_main_activity()
