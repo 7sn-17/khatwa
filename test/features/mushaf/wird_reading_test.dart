@@ -21,9 +21,8 @@ void main() {
       WirdReading(pages: wird, wirdStart: start, resumeHint: hint);
 
   test('reading in order completes it; the card waits for the turn past', () {
-    final reading = open();
     // The reader counts its opening first page.
-    reading
+    final reading = open()
       ..saw(5)
       ..saw(6)
       ..saw(7)

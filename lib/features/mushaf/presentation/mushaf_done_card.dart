@@ -207,7 +207,7 @@ class _Medallion extends StatelessWidget {
                   child: SizedBox(
                     width: 58,
                     height: 58,
-                    child: Icon(icon, size: 28, color: Color(0xFF3D2C05)),
+                    child: Icon(icon, size: 28, color: const Color(0xFF3D2C05)),
                   ),
                 ),
               ),
