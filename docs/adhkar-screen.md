@@ -120,7 +120,7 @@ was substituted. The earlier temporary placeholder was removed.
 ## Content
 
 `AdhkarContent` reads `assets/adhkar_content/*.json` (bundled, offline):
-`morning_evening.json` 24 (shared by الصباح and المساء), `sleep.json` 20,
+`morning_evening.json` 24 (الصباح 23 والمساء 21 بعد `periods` و`eveningText`), `sleep.json` 20,
 `prayer.json` 8, `waking.json` 4 (متنوعة), `duas.json` 105, `daily.json` 216 —
 377 items in the six files. The content was cleaned of raw-import artifacts and
 split merged cards documented in `docs/adhkar-content-audit.md` (ids, counts and
@@ -182,3 +182,22 @@ tokens and the removed ornament.
 
 * **مشاركة الصورة وحدها** ضمن الإصدار الأول للجميع: تصل صورة الذكر إلى
   واتساب وغيرها بلا نص مكرّر تحتها، مع بقاء تصميم الصورة وتذييلها كما هو.
+
+
+## 1.3.2 OTA — بطاقة أذكار اليوم وحفظ التقدّم (2026-12-20)
+
+* **بطاقة اليوم الزمردية:** حلّت `AdhkarTodayCard`
+  (`lib/ui/widgets/adhkar_today_card.dart`) مكان حاوية «هذا الأسبوع» في
+  شاشة اليوم، بنفس الموضع والهوامش (أسفل بطاقات السلاسل، فوق «مجموعاتي»).
+  أُزيلت بطاقة الأسبوع ونصوصها غير المستخدمة، وبقيت بيانات الأسبوع في
+  النماذج حيث تحتاجها الشاشات الأخرى.
+* **حسب الوقت:** تنتقل البطاقة بين أذكار الصباح بعد الفجر، والمساء بعد
+  العصر، والنوم ليلاً (مع رجوع إلى ٤:٠٠/١٥:٠٠/٢١:٠٠ عند غياب المواقيت)،
+  وتُحدَّث عند تغيّر المواقيت أو الموقع وعند عودة التطبيق. لا تعرض أي عبارة
+  توقيت، وتستعمل تدرّجات زمردية هادئة فاتحة/داكنة مع قصّ الزوايا ٢٦ بلا ظل.
+* **التقدّم الحقيقي:** يُحفظ تقدّم كل فئة لكل يوم محلي في
+  `AdhkarProgressStore` فوق `SharedPreferences` (حد أقصى ١٤ يوماً) عبر
+  `AdhkarProgressService`. المكتمل يبقى في مكانه بشارة ذهبية و«أتممتها اليوم،
+  تقبل الله» وقابلاً للضغط؛ وقيد التقدّم يعرض «أكملت X من Y» مع خط ذهبي؛
+  والفترة التالية تبدأ فئتها الخاصة من صفر. الضغط يفتح شاشة القراءة الموجودة
+  لنفس الفئة عبر `openAdhkarCategory`، وتُستعاد العدّادات عند إعادة الفتح.

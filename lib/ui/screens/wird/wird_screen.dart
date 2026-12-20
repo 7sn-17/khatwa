@@ -9,8 +9,13 @@ import 'package:khatwa/core/errors/wird_exception.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/core/time/damascus_time.dart';
+import 'package:khatwa/features/adhkar/application/adhkar_progress.dart';
+import 'package:khatwa/features/adhkar/data/adhkar_content.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_names.dart';
 import 'package:khatwa/features/mushaf/presentation/open_mushaf_reader.dart';
+import 'package:khatwa/features/prayer/application/prayer_controller.dart';
+import 'package:khatwa/features/prayer/application/prayer_providers.dart';
+import 'package:khatwa/features/prayer/data/calc.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
 import 'package:khatwa/logic/providers/avatar_cache.dart';
@@ -25,14 +30,17 @@ import 'package:khatwa/logic/providers/reports_provider.dart';
 import 'package:khatwa/logic/providers/selected_group_provider.dart';
 import 'package:khatwa/logic/providers/suggestions_provider.dart';
 import 'package:khatwa/logic/providers/wird_provider.dart';
+import 'package:khatwa/ui/models/adhkar_category_view.dart';
 import 'package:khatwa/ui/models/ui_mappers.dart';
 import 'package:khatwa/ui/models/ui_models.dart';
+import 'package:khatwa/ui/screens/adhkar/open_adhkar_category.dart';
 // The bell badge's unread count is still the demo store (notifications are a
 // separate B.1 item); the import is prefixed so the presentation models come
 // from `ui_models.dart`, not its re-export.
 import 'package:khatwa/ui/screens/create_group/create_group_screen.dart';
 import 'package:khatwa/ui/screens/group/group_screen.dart';
 import 'package:khatwa/ui/screens/groups/groups_screen.dart';
+import 'package:khatwa/ui/widgets/adhkar_today_card.dart';
 import 'package:khatwa/ui/widgets/code_input.dart';
 import 'package:khatwa/ui/widgets/design/encourage_heart.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_celebration.dart';
@@ -720,6 +728,36 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
         .push(KhatwaSubRoute<void>(builder: (_) => GroupScreen(group: group)));
   }
 
+  Future<void> _openAdhkarCard(
+    AdhkarCardState state,
+    PrayerController prayer,
+    AdhkarProgressService progress,
+  ) async {
+    final category = switch (state) {
+      AdhkarCardState.morning => AdhkarCategoryId.morning,
+      AdhkarCardState.evening => AdhkarCategoryId.evening,
+      AdhkarCardState.sleep => AdhkarCategoryId.sleep,
+    };
+    try {
+      final content = await AdhkarContent.load();
+      if (!mounted) return;
+      await openAdhkarCategory(
+        context,
+        category,
+        content: content,
+        progress: progress,
+        day: prayer.now,
+      );
+    } on Object {
+      if (!mounted) return;
+      KhatwaToast.show(
+        context,
+        title: AppLocalizations.of(context).errorGeneric,
+        type: ToastType.error,
+      );
+    }
+  }
+
   /// Pull-to-refresh: re-reads what the screen is made of, then stops.
   ///
   /// The list is network-first everywhere it matters, so invalidating is the
@@ -840,6 +878,12 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
     }
     final display = built;
     _today = display;
+    final prayerController = display == null
+        ? null
+        : ref.watch(prayerControllerProvider);
+    final adhkarProgress = display == null
+        ? null
+        : ref.watch(adhkarProgressProvider);
 
     // The member's own identity, resolved exactly as the profile card
     // resolves it — the loaded profile first, then the name and photo kept for
@@ -1028,7 +1072,14 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
                   onNotFinishedTap: _openNotFinishedSheet,
                 ),
                 const SizedBox(height: 8),
-                _WeekCard(today: display),
+                if (prayerController != null && adhkarProgress != null)
+                  _TodayAdhkarCard(
+                    controller: prayerController,
+                    progress: adhkarProgress,
+                    onOpen: (state) => unawaited(
+                      _openAdhkarCard(state, prayerController, adhkarProgress),
+                    ),
+                  ),
                 const SizedBox(height: 9),
                 SizedBox(
                   height: 44,
@@ -3501,218 +3552,131 @@ class _PendingAvatars extends StatelessWidget {
   }
 }
 
-/// "هذا الأسبوع" card: 26px day dots (green check / blue
-/// snowflake / red x / dashed today) with 12px muted labels.
-class _WeekCard extends StatelessWidget {
-  const _WeekCard({required this.today});
-
-  final TodayWirdView today;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final scheme = Theme.of(context).colorScheme;
-    final isDark = scheme.brightness == Brightness.dark;
-    final cardColor = isDark ? KhatwaColors.darkCard : Colors.white;
-    final line = isDark ? KhatwaColors.darkLine : KhatwaColors.lightLine;
-    final ink = isDark ? KhatwaColors.darkInk : KhatwaColors.lightInk;
-    final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
-    // The server's week is oldest-first and ends today. Label each dot from
-    // its own date, never from a fixed Sunday..Friday list (which put the
-    // wrong weekday under the right state whenever today was not Friday).
-    final dates = today.weekDates.length == today.weekStates.length
-        ? today.weekDates
-        : <DateTime>[
-            for (var i = 0; i < today.weekStates.length; i++)
-              DateTime.now().subtract(
-                Duration(days: today.weekStates.length - 1 - i),
-              ),
-          ];
-    final labels = weekStripLabels(l10n, dates);
-    return Container(
-      // No bottom margin: the 9px gap below comes from the
-      // SizedBox between the week card and the groups section.
-      padding: const EdgeInsets.fromLTRB(14, 9, 14, 9),
-      decoration: BoxDecoration(
-        color: cardColor,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: line),
-      ),
-      child: Column(
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              Text(
-                l10n.thisWeek,
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                  color: ink,
-                  fontFamily: AppTheme.fontFamily,
-                ),
-              ),
-              const Spacer(),
-              Text(
-                today.finished ? l10n.wellDone : l10n.weekNotDone,
-                style: TextStyle(
-                  fontSize: 13,
-                  color: muted,
-                  fontFamily: AppTheme.fontFamily,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 7),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: <Widget>[
-              for (int i = 0; i < today.weekStates.length; i++)
-                _WeekDayCell(
-                  label: labels[i],
-                  state: today.weekStates[i],
-                  muted: muted,
-                ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _WeekDayCell extends StatelessWidget {
-  const _WeekDayCell({
-    required this.label,
-    required this.state,
-    required this.muted,
+/// The emerald Adhkar card on Today, following the prayer clock and saved
+/// per-day progress. It rebuilds only when the category, day or progress
+/// changes, and refreshes the prayer clock on resume.
+class _TodayAdhkarCard extends StatefulWidget {
+  const _TodayAdhkarCard({
+    required this.controller,
+    required this.progress,
+    required this.onOpen,
   });
 
-  final String label;
-  final WeekDayState state;
-  final Color muted;
+  final PrayerController controller;
+  final AdhkarProgressService progress;
+  final ValueChanged<AdhkarCardState> onOpen;
+
+  @override
+  State<_TodayAdhkarCard> createState() => _TodayAdhkarCardState();
+}
+
+class _TodayAdhkarCardState extends State<_TodayAdhkarCard>
+    with WidgetsBindingObserver {
+  String? _signature;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    widget.controller.addListener(_onChanged);
+    widget.progress.addListener(_onChanged);
+    _signature = _readSignature();
+  }
+
+  @override
+  void didUpdateWidget(_TodayAdhkarCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_onChanged);
+      widget.controller.addListener(_onChanged);
+    }
+    if (oldWidget.progress != widget.progress) {
+      oldWidget.progress.removeListener(_onChanged);
+      widget.progress.addListener(_onChanged);
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    widget.controller.removeListener(_onChanged);
+    widget.progress.removeListener(_onChanged);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      widget.controller.resumeTicker();
+      if (mounted) setState(() {});
+      unawaited(_refreshPrayerTimes());
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached) {
+      widget.controller.pauseTicker();
+    }
+  }
+
+  Future<void> _refreshPrayerTimes() async {
+    try {
+      await widget.controller.ready;
+      if (!mounted) return;
+      await widget.controller.onAppOpen();
+    } on Object {
+      // The default or last-known prayer times keep the card working.
+    }
+    if (mounted) setState(() {});
+  }
+
+  AdhkarCardState _stateFor(PrayerController c) {
+    final today = c.today;
+    return adhkarCardStateFor(
+      now: c.now,
+      fajr: today[Prayer.fajr],
+      asr: today[Prayer.asr],
+    );
+  }
+
+  String _categoryKey(AdhkarCardState state) => switch (state) {
+    AdhkarCardState.morning => 'morning',
+    AdhkarCardState.evening => 'evening',
+    AdhkarCardState.sleep => 'sleep',
+  };
+
+  String _readSignature() {
+    final c = widget.controller;
+    final state = _stateFor(c);
+    final progress = widget.progress.progressFor(c.now, _categoryKey(state));
+    return '${state.name}|${c.now.year}-${c.now.month}-${c.now.day}|'
+        '${progress.completedCount}|${progress.totalCount}|'
+        '${progress.isCompleted}';
+  }
+
+  void _onChanged() {
+    if (!mounted) return;
+    final next = _readSignature();
+    if (next == _signature) return;
+    setState(() => _signature = next);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final isDark = scheme.brightness == Brightness.dark;
-    Widget dot;
-    switch (state) {
-      case WeekDayState.done:
-        dot = Container(
-          width: 26,
-          height: 26,
-          decoration: const BoxDecoration(
-            color: KhatwaColors.success,
-            shape: BoxShape.circle,
-          ),
-          child: const Icon(LucideIcons.check, size: 19, color: Colors.white),
-        );
-      case WeekDayState.frozen:
-        dot = Container(
-          width: 26,
-          height: 26,
-          decoration: const BoxDecoration(
-            color: KhatwaColors.freezeBlue,
-            shape: BoxShape.circle,
-          ),
-          child: const Icon(
-            LucideIcons.snowflake,
-            size: 19,
-            color: Colors.white,
-          ),
-        );
-      case WeekDayState.missed:
-        dot = Container(
-          width: 26,
-          height: 26,
-          decoration: const BoxDecoration(
-            color: KhatwaColors.danger,
-            shape: BoxShape.circle,
-          ),
-          child: const Icon(LucideIcons.x, size: 19, color: Colors.white),
-        );
-      case WeekDayState.none:
-        dot = Opacity(
-          opacity: 0.6,
-          child: Container(
-            width: 26,
-            height: 26,
-            decoration: BoxDecoration(
-              color: isDark ? KhatwaColors.darkSoft : KhatwaColors.lightSoft,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(LucideIcons.minus, size: 19, color: muted),
-          ),
-        );
-      case WeekDayState.today:
-        dot = CustomPaint(
-          size: const Size(26, 26),
-          painter: _DashedCirclePainter(
-            color: isDark ? KhatwaColors.emeraldDark : KhatwaColors.emerald,
-          ),
-          child: Container(
-            width: 26,
-            height: 26,
-            alignment: Alignment.center,
-            child: Icon(
-              LucideIcons.clock,
-              size: 19,
-              color: isDark ? KhatwaColors.emeraldDark : KhatwaColors.emerald,
-            ),
-          ),
-        );
-    }
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        dot,
-        const SizedBox(height: 6),
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 12,
-            color: muted,
-            fontFamily: AppTheme.fontFamily,
-          ),
-        ),
-      ],
+    final c = widget.controller;
+    final state = _stateFor(c);
+    final progress = widget.progress.progressFor(c.now, _categoryKey(state));
+    _signature = _readSignature();
+    return AdhkarTodayCard(
+      state: state,
+      now: c.now,
+      fajr: c.today[Prayer.fajr],
+      asr: c.today[Prayer.asr],
+      completedCount: progress.completedCount,
+      totalCount: progress.totalCount,
+      isCompleted: progress.isCompleted,
+      onTap: widget.onOpen,
     );
   }
-}
-
-/// 2px dashed circle (the "today" dot in the week strip).
-class _DashedCirclePainter extends CustomPainter {
-  _DashedCirclePainter({required this.color});
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2;
-    const double dash = 4;
-    const double gap = 3;
-    final circumference = 3.14159 * size.width;
-    double drawn = 0;
-    while (drawn < circumference) {
-      final start = drawn / circumference * 6.28318 - 1.5708;
-      final end = (drawn + dash) / circumference * 6.28318 - 1.5708;
-      canvas.drawArc(
-        Rect.fromLTWH(1, 1, size.width - 2, size.height - 2),
-        start,
-        end - start,
-        false,
-        paint,
-      );
-      drawn += dash + gap;
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DashedCirclePainter oldDelegate) =>
-      oldDelegate.color != color;
 }
 
 /// Wraps a tappable child with the standard press-scale feedback
@@ -4192,12 +4156,11 @@ class _JoinByCodeSheetState extends ConsumerState<_JoinByCodeSheet> {
 
 /// The Today screen's placeholder, at the geometry of the real blocks below it:
 /// the wird card's 24 radius, the stats row's three 80px cards with 8px gaps,
-/// and the week card's 18 radius with its 9px paddings.
+/// and the emerald Adhkar card's 26 radius and compact height.
 ///
-/// The stats row and the week card are drawn at their exact heights (80, and
-/// the week card's own paddings around its two rows); the wird card is
-/// content-driven, so its block keeps the card's radius and the 150 ms fade
-/// covers the few pixels the content itself decides.
+/// The stats row and the Adhkar card are drawn at their exact heights; the
+/// wird card is content-driven, so its block keeps the card's radius and the
+/// 150 ms fade covers the few pixels the content itself decides.
 class _TodaySkeleton extends StatelessWidget {
   const _TodaySkeleton();
 
@@ -4241,37 +4204,7 @@ class _TodaySkeleton extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 8),
-        Container(
-          padding: const EdgeInsets.fromLTRB(14, 9, 14, 9),
-          decoration: BoxDecoration(
-            color: t.card,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: t.line),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              const KhatwaSkeleton.line(width: 84, height: 15),
-              const SizedBox(height: 10),
-              Row(
-                children: <Widget>[
-                  for (int i = 0; i < 7; i++) ...<Widget>[
-                    if (i > 0) const SizedBox(width: 6),
-                    const Expanded(
-                      child: Column(
-                        children: <Widget>[
-                          KhatwaSkeleton.line(width: 18, height: 11),
-                          SizedBox(height: 6),
-                          KhatwaSkeleton.circle(size: 22),
-                        ],
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ],
-          ),
-        ),
+        KhatwaSkeleton(width: width, height: 92, radius: 26),
       ],
     );
   }

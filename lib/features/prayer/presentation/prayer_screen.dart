@@ -12,6 +12,7 @@ import 'package:khatwa/features/prayer/presentation/prayer_entry_theme.dart';
 import 'package:khatwa/features/prayer/presentation/prayer_theme.dart';
 import 'package:khatwa/features/prayer/presentation/settings_screens.dart';
 import 'package:khatwa/features/prayer/presentation/widgets_gallery.dart';
+import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -290,10 +291,6 @@ class _TimesTab extends StatelessWidget {
     final total = next.time.difference(next.periodStart).inSeconds;
     final elapsed = c.now.difference(next.periodStart).inSeconds;
     final progress = total <= 0 ? 0.0 : (elapsed / total).clamp(0.0, 1.0);
-    final nextIqamaMinutes = c.iqamaMinutesFor(next.prayer);
-    final nextIqamaLabel = formatTimeAr(
-      next.time.add(Duration(minutes: nextIqamaMinutes)),
-    );
 
     return ListView(
       padding: EdgeInsets.zero,
@@ -376,17 +373,6 @@ class _TimesTab extends StatelessWidget {
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
-                if (nextIqamaMinutes > 0) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    'الإقامة $nextIqamaLabel',
-                    style: TextStyle(
-                      color: onPhoto.withValues(alpha: 0.85),
-                      fontSize: 14,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                ],
                 const SizedBox(height: 14),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 64),
@@ -400,7 +386,7 @@ class _TimesTab extends StatelessWidget {
                     ),
                   ),
                 ),
-                SizedBox(height: nextIqamaMinutes > 0 ? 34 : 54),
+                const SizedBox(height: 54),
               ],
             ),
           ],
@@ -471,10 +457,10 @@ class _TimesTab extends StatelessWidget {
 }
 
 /// The gentle home-screen widget nudge shown while the member is looking at
-/// the prayer countdown. It appears at most once every few days, never more
-/// than three times, never when a widget is already placed, and never while a
-/// dialog or another route is on top; «لاحقاً» hides it and restarts the quiet
-/// interval.
+/// the prayer countdown. It is a centred pop-up window (never a card under the
+/// navigation bar), appears at most once every few days, never more than three
+/// times, never when a widget is already placed, and never while another route
+/// is on top; «لاحقاً» closes it and restarts the quiet interval.
 class _WidgetReminderSlot extends StatefulWidget {
   const _WidgetReminderSlot({required this.controller});
 
@@ -486,7 +472,7 @@ class _WidgetReminderSlot extends StatefulWidget {
 
 class _WidgetReminderSlotState extends State<_WidgetReminderSlot> {
   Timer? _timer;
-  bool _visible = false;
+  bool _opening = false;
 
   @override
   void initState() {
@@ -501,136 +487,90 @@ class _WidgetReminderSlotState extends State<_WidgetReminderSlot> {
   }
 
   Future<void> _maybeShow() async {
-    if (!mounted) return;
+    if (!mounted || _opening) return;
     final route = ModalRoute.of(context);
     if (route != null && !route.isCurrent) return;
     try {
       final show = await PrayerWidgetReminder.shouldShowNow(
         now: widget.controller.now,
       );
-      if (!mounted || !show) return;
+      if (!mounted || !show || _opening) return;
       final current = ModalRoute.of(context);
       if (current != null && !current.isCurrent) return;
       await PrayerWidgetReminder.recordShown(now: widget.controller.now);
       if (!mounted) return;
-      setState(() => _visible = true);
+      _opening = true;
+      var openGallery = false;
+      try {
+        final result = await showKhatwaDialog<bool>(
+          context,
+          barrierLabel: 'لاحقاً',
+          builder: (_) => const _WidgetReminderDialog(),
+        );
+        openGallery = result ?? false;
+      } finally {
+        _opening = false;
+      }
+      if (!mounted) return;
+      if (openGallery) {
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => PrayerTheme(
+              child: PrayerWidgetGalleryScreen(controller: widget.controller),
+            ),
+          ),
+        );
+      } else {
+        await PrayerWidgetReminder.dismiss(now: widget.controller.now);
+      }
     } on Object {
+      _opening = false;
       // A reminder is never worth disturbing the prayer screen.
     }
   }
 
-  Future<void> _dismiss() async {
-    if (!mounted) return;
-    setState(() => _visible = false);
-    await PrayerWidgetReminder.dismiss(now: widget.controller.now);
-  }
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
+}
 
-  void _openGallery() {
-    if (!mounted) return;
-    setState(() => _visible = false);
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => PrayerTheme(
-          child: PrayerWidgetGalleryScreen(controller: widget.controller),
-        ),
-      ),
-    );
-  }
+class _WidgetReminderDialog extends StatelessWidget {
+  const _WidgetReminderDialog();
 
   @override
   Widget build(BuildContext context) {
-    if (!_visible) return const SizedBox.shrink();
     final tok = KhatwaTokens.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-      child: Container(
-        key: const ValueKey('widget_reminder'),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: tok.card,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: tok.line),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            InkWell(
-              key: const ValueKey('widget_reminder_open'),
-              onTap: _openGallery,
-              borderRadius: BorderRadius.circular(14),
-              child: Row(
-                children: [
-                  Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      color: tok.soft,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      LucideIcons.layoutGrid,
-                      size: 20,
-                      color: tok.pri,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'جرّب أدوات الصلاة على شاشتك الرئيسية',
-                          style: TextStyle(
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w700,
-                            height: 1.35,
-                            color: tok.ink,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'مواقيت الصلاة وورد اليوم أمامك دائماً.',
-                          style: TextStyle(
-                            fontSize: 12,
-                            height: 1.4,
-                            color: tok.muted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+    return KhatwaDialogCard(
+      key: const ValueKey('widget_reminder'),
+      icon: LucideIcons.layoutGrid,
+      title: 'جرّب أدوات الصلاة على شاشتك الرئيسية',
+      subtitle: 'مواقيت الصلاة وورد اليوم أمامك دائماً.',
+      onClose: () => Navigator.of(context).pop(false),
+      closeLabel: 'لاحقاً',
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          FilledButton.icon(
+            key: const ValueKey('widget_reminder_add'),
+            onPressed: () => Navigator.of(context).pop(true),
+            icon: const Icon(LucideIcons.plus, size: 18),
+            label: const Text('إضافة أداة'),
+            style: FilledButton.styleFrom(
+              backgroundColor: tok.pri,
+              foregroundColor: tok.isDark ? tok.bg : tok.card,
+              minimumSize: const Size.fromHeight(48),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
               ),
             ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: FilledButton.icon(
-                    key: const ValueKey('widget_reminder_add'),
-                    onPressed: _openGallery,
-                    icon: const Icon(LucideIcons.plus, size: 17),
-                    label: const Text('إضافة أداة'),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: tok.pri,
-                      foregroundColor: tok.isDark ? tok.bg : tok.card,
-                      minimumSize: const Size.fromHeight(44),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                TextButton(
-                  key: const ValueKey('widget_reminder_dismiss'),
-                  onPressed: () => unawaited(_dismiss()),
-                  child: Text('لاحقاً', style: TextStyle(color: tok.muted)),
-                ),
-              ],
-            ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 8),
+          TextButton(
+            key: const ValueKey('widget_reminder_dismiss'),
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text('لاحقاً', style: TextStyle(color: tok.muted)),
+          ),
+        ],
       ),
     );
   }

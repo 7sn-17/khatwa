@@ -14,8 +14,8 @@ void main() {
 
   test('the six categories hold the reviewed content', () async {
     final content = await AdhkarContent.load();
-    expect(content.forCategory(AdhkarCategoryId.morning), hasLength(24));
-    expect(content.forCategory(AdhkarCategoryId.evening), hasLength(24));
+    expect(content.forCategory(AdhkarCategoryId.morning), hasLength(23));
+    expect(content.forCategory(AdhkarCategoryId.evening), hasLength(21));
     expect(content.forCategory(AdhkarCategoryId.sleep), hasLength(20));
     expect(content.forCategory(AdhkarCategoryId.misc), hasLength(4));
     expect(content.forCategory(AdhkarCategoryId.afterPrayer), hasLength(8));

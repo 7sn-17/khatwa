@@ -1,15 +1,15 @@
 import 'dart:async';
 
 import 'package:khatwa/core/theme/design_tokens.dart';
+import 'package:khatwa/features/adhkar/application/adhkar_progress.dart';
 import 'package:khatwa/features/adhkar/data/adhkar_content.dart';
-import 'package:khatwa/features/azkar_lab/reading/adhkar_colors.dart';
-import 'package:khatwa/features/azkar_lab/reading/adhkar_reading_screen.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/ui/models/adhkar_category_view.dart';
 import 'package:khatwa/ui/screens/adhkar/adhkar_dhikr_sheet.dart';
 import 'package:khatwa/ui/screens/adhkar/adhkar_image_slots.dart';
 import 'package:khatwa/ui/screens/adhkar/adhkar_landing_content.dart';
 import 'package:khatwa/ui/screens/adhkar/adhkar_landing_view.dart';
+import 'package:khatwa/ui/screens/adhkar/open_adhkar_category.dart';
 import 'package:khatwa/ui/widgets/design/lu_icons.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:material_ui/material_ui.dart';
@@ -22,13 +22,21 @@ import 'package:material_ui/material_ui.dart';
 class AdhkarLandingScreen extends StatefulWidget {
   /// Creates the landing screen. [content] is injectable for tests; the real
   /// screen loads the bundled assets.
-  const AdhkarLandingScreen({super.key, this.content, this.scrollController});
+  const AdhkarLandingScreen({
+    super.key,
+    this.content,
+    this.scrollController,
+    this.progressService,
+  });
 
   /// Pre-loaded content for tests; null loads the bundled files.
   final AdhkarContent? content;
 
   /// Optional scroll controller; a pushed screen owns one when omitted.
   final ScrollController? scrollController;
+
+  /// Shared Adhkar progress service; null keeps the screen local-only (tests).
+  final AdhkarProgressService? progressService;
 
   @override
   State<AdhkarLandingScreen> createState() => _AdhkarLandingScreenState();
@@ -93,25 +101,14 @@ class _AdhkarLandingScreenState extends State<AdhkarLandingScreen> {
 
   bool get _night => Theme.of(context).brightness == Brightness.dark;
 
-  Future<void> _open(AdhkarContent content, AdhkarCategoryId id) async {
-    final l10n = AppLocalizations.of(context);
-    final category = adhkarCategories(l10n).firstWhere((c) => c.id == id);
-    final items = content.forCategory(id);
-    final headerImage =
-        kAdhkarImageAssets[category.slot] ??
-        kAdhkarImageAssets[AdhkarImageSlot.image01]!;
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => AdhkarReadingScreen(
-          title: category.title,
-          subtitle: category.subtitle,
-          items: items,
-          variant: _night ? AdhkarVariant.night : AdhkarVariant.day,
-          headerImageAsset: headerImage,
-        ),
-      ),
-    );
-  }
+  Future<void> _open(AdhkarContent content, AdhkarCategoryId id) =>
+      openAdhkarCategory(
+        context,
+        id,
+        content: content,
+        progress: widget.progressService,
+        day: DateTime.now(),
+      );
 
   List<AdhkarCategoryView> _categories(
     AppLocalizations l10n,

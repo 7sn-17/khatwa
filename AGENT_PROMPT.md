@@ -166,7 +166,9 @@ Two channels, and the difference matters:
 * **An OTA patch** = a Dart/asset hotfix with **no** version bump:
   `.github/workflows/patch.yml` (or `gh workflow run patch.yml`). It is built
   against the installed host's baseline, so it must not change anything native.
-  A patch never changes the version name — that is the point of it.
+  A patch never changes the version name — that is the point of it. **Prefer
+  this route whenever the change is patchable** (owner, 2026-12-20) and do not
+  release a new APK just to ship a Dart/UI fix.
 * **Notes are mandatory on both channels**, and they have a fixed shape: a **lead
   line** written fresh for that version, the bullets, and **the closing du'a,
   verbatim, every time**: «نسأل الله أن يجعل «خطوة» عوناً لك على وردك، وأن يتقبّل
