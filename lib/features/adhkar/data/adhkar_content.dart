@@ -33,19 +33,27 @@ class AdhkarContent {
   ///
   /// Pure, so a test can feed it small fixtures without the asset bundle.
   factory AdhkarContent.fromJson(Map<String, String> raw) {
-    List<AdhkarItem> read(String file) {
+    List<AdhkarItem> read(String file, {String? period}) {
       final text = raw[file];
       if (text == null) throw StateError('missing content: $file');
       final doc = jsonDecode(text) as Map<String, dynamic>;
-      return (doc['items'] as List<dynamic>)
-          .map((e) => _JsonItem.from(e as Map<String, dynamic>).toItem())
-          .toList();
+      final items = <AdhkarItem>[];
+      for (final entry in doc['items'] as List<dynamic>) {
+        final item = _JsonItem.from(entry as Map<String, dynamic>);
+        if (period != null &&
+            item.periods != null &&
+            !item.periods!.contains(period)) {
+          continue;
+        }
+        final override = period == 'evening' ? item.eveningText : null;
+        items.add(item.toItem(textOverride: override));
+      }
+      return items;
     }
 
-    final morningEvening = read('morning_evening.json');
     return AdhkarContent._(<String, List<AdhkarItem>>{
-      'morning': morningEvening,
-      'evening': morningEvening,
+      'morning': read('morning_evening.json', period: 'morning'),
+      'evening': read('morning_evening.json', period: 'evening'),
       'sleep': read('sleep.json'),
       'after_prayer': read('prayer.json'),
       'waking': read('waking.json'),
@@ -89,6 +97,8 @@ class _JsonItem {
     required this.reference,
     required this.grading,
     required this.verified,
+    this.eveningText,
+    this.periods,
   });
 
   factory _JsonItem.from(Map<String, dynamic> json) => _JsonItem(
@@ -99,6 +109,8 @@ class _JsonItem {
     reference: json['reference'] as String?,
     grading: json['grading'] as String?,
     verified: (json['verified'] as bool?) ?? false,
+    eveningText: json['eveningText'] as String?,
+    periods: (json['periods'] as List<dynamic>?)?.cast<String>().toSet(),
   );
 
   final String id;
@@ -109,9 +121,16 @@ class _JsonItem {
   final String? grading;
   final bool verified;
 
-  AdhkarItem toItem() => AdhkarItem(
+  /// Optional evening wording for an item whose morning form differs.
+  final String? eveningText;
+
+  /// Optional period names this item belongs to (morning/evening); null means
+  /// both.
+  final Set<String>? periods;
+
+  AdhkarItem toItem({String? textOverride}) => AdhkarItem(
     id: id,
-    text: text,
+    text: textOverride ?? text,
     // A missing repeat floors at one; stated counts are extracted into the
     // record by the content cleanup.
     repeat: repeat ?? 1,
