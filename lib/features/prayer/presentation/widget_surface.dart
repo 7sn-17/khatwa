@@ -31,8 +31,9 @@ abstract final class PrayerWidgetSurface {
     final r = radius.clamp(0.0, u / 2);
     final rr = RRect.fromRectAndRadius(rect, Radius.circular(r));
 
-    canvas.save();
-    canvas.clipRRect(rr);
+    canvas
+      ..save()
+      ..clipRRect(rr);
 
     var edgeTop = 0;
     var edgeMid = 0;
@@ -48,7 +49,7 @@ abstract final class PrayerWidgetSurface {
         _linear(
           canvas,
           rect,
-          Offset(0, 0),
+          const Offset(0, 0),
           Offset(0, h),
           const [Color(0x8CFFFFFF), Color(0x4DF0FAF6), Color(0x33122922)],
           const [0, 0.34, 1],
@@ -68,12 +69,12 @@ abstract final class PrayerWidgetSurface {
         _linear(
           canvas,
           rect,
-          Offset(0, 0),
+          const Offset(0, 0),
           Offset(w * 0.72, h),
           const [Color(0x4DFFFFFF), Color(0x0DFFFFFF), Color(0x14FFFFFF)],
           const [0, 0.48, 1],
         );
-        _linear(canvas, rect, Offset(0, 0), Offset(0, h * 0.36), const [
+        _linear(canvas, rect, const Offset(0, 0), Offset(0, h * 0.36), const [
           Color(0x38FFFFFF),
           Color(0x00FFFFFF),
         ]);
@@ -91,7 +92,7 @@ abstract final class PrayerWidgetSurface {
         _linear(
           canvas,
           rect,
-          Offset(0, 0),
+          const Offset(0, 0),
           Offset(0, h),
           const [Color(0xF2FBF9F5), Color(0xE8F5FAF7), Color(0xDDEBF3EE)],
           const [0, 0.45, 1],
@@ -111,12 +112,12 @@ abstract final class PrayerWidgetSurface {
         _linear(
           canvas,
           rect,
-          Offset(0, 0),
+          const Offset(0, 0),
           Offset(w * 0.72, h),
           const [Color(0x33FFFFFF), Color(0x00FFFFFF), Color(0x1AFFFFFF)],
           const [0, 0.5, 1],
         );
-        _linear(canvas, rect, Offset(0, 0), Offset(0, h * 0.34), const [
+        _linear(canvas, rect, const Offset(0, 0), Offset(0, h * 0.34), const [
           Color(0x40FFFFFF),
           Color(0x00FFFFFF),
         ]);
@@ -134,7 +135,7 @@ abstract final class PrayerWidgetSurface {
         _linear(
           canvas,
           rect,
-          Offset(0, 0),
+          const Offset(0, 0),
           Offset(0, h),
           const [Color(0xFF192E28), Color(0xFF142520), Color(0xFF11201B)],
           const [0, 0.45, 1],
@@ -143,7 +144,7 @@ abstract final class PrayerWidgetSurface {
           Color(0x1F2FB59A),
           Color(0x002FB59A),
         ]);
-        _linear(canvas, rect, Offset(0, 0), Offset(0, h * 0.42), const [
+        _linear(canvas, rect, const Offset(0, 0), Offset(0, h * 0.42), const [
           Color(0x331B332B),
           Color(0x00142520),
         ]);
@@ -161,12 +162,12 @@ abstract final class PrayerWidgetSurface {
         _linear(
           canvas,
           rect,
-          Offset(0, 0),
+          const Offset(0, 0),
           Offset(0, h),
           const [Color(0xFFFFFFFF), Color(0xFFFFFFFF), Color(0xFFF3F7F5)],
           const [0, 0.56, 1],
         );
-        _linear(canvas, rect, Offset(0, 0), Offset(0, h * 0.30), const [
+        _linear(canvas, rect, const Offset(0, 0), Offset(0, h * 0.30), const [
           Color(0xFFFFFFFF),
           Color(0x00F5FAF8),
         ]);
@@ -183,7 +184,7 @@ abstract final class PrayerWidgetSurface {
         _linear(
           canvas,
           rect,
-          Offset(0, 0),
+          const Offset(0, 0),
           Offset(0, h),
           const [
             Color(0xFFF9EDD1),
@@ -204,7 +205,7 @@ abstract final class PrayerWidgetSurface {
         _linear(
           canvas,
           rect,
-          Offset(0, 0),
+          const Offset(0, 0),
           Offset(w, h),
           const [Color(0x4DFFFFFF), Color(0x00FFFFFF), Color(0x267A5214)],
           const [0, 0.42, 1],
@@ -223,7 +224,7 @@ abstract final class PrayerWidgetSurface {
         _linear(
           canvas,
           rect,
-          Offset(0, 0),
+          const Offset(0, 0),
           Offset(w, h),
           const [
             Color(0xFF0D5A50),
@@ -269,12 +270,12 @@ abstract final class PrayerWidgetSurface {
           0.66,
           0.06,
           0x55F0D089,
-          math.max(1.0, u * 0.006),
+          math.max<double>(1, u * 0.006),
         );
         _linear(
           canvas,
           rect,
-          Offset(0, 0),
+          const Offset(0, 0),
           Offset(w * 0.95, h * 0.62),
           const [Color(0x38FFFFFF), Color(0x00FFFFFF)],
           const [0, 0.58],
@@ -292,7 +293,7 @@ abstract final class PrayerWidgetSurface {
         _linear(
           canvas,
           rect,
-          Offset(0, 0),
+          const Offset(0, 0),
           Offset(0, h),
           const [Color(0xFF12332B), Color(0xFF0A1F1A), Color(0xFF040E0C)],
           const [0, 0.42, 1],
@@ -305,7 +306,7 @@ abstract final class PrayerWidgetSurface {
           Color(0x1F0E6B5C),
           Color(0x000E6B5C),
         ]);
-        _linear(canvas, rect, Offset(0, 0), Offset(0, h * 0.35), const [
+        _linear(canvas, rect, const Offset(0, 0), Offset(0, h * 0.35), const [
           Color(0x1F8FD6C4),
           Color(0x008FD6C4),
         ]);
@@ -323,7 +324,7 @@ abstract final class PrayerWidgetSurface {
         _linear(
           canvas,
           rect,
-          Offset(0, 0),
+          const Offset(0, 0),
           Offset(0, h),
           const [Color(0xFF114A40), Color(0xFF0B352F), Color(0xFF07241F)],
           const [0, 0.5, 1],
@@ -352,9 +353,9 @@ abstract final class PrayerWidgetSurface {
           0.50,
           0.095,
           0x66E9C780,
-          math.max(1.0, u * 0.0065),
+          math.max<double>(1, u * 0.0065),
         );
-        _linear(canvas, rect, Offset(0, 0), Offset(0, h * 0.32), const [
+        _linear(canvas, rect, const Offset(0, 0), Offset(0, h * 0.32), const [
           Color(0x2EFFFFFF),
           Color(0x00FFFFFF),
         ]);
@@ -369,8 +370,8 @@ abstract final class PrayerWidgetSurface {
     }
 
     if (highlight != 0) {
-      final lineY = math.max(1.0, u * 0.010);
-      final lineWidth = math.max(1.0, u * 0.0065);
+      final lineY = math.max<double>(1, u * 0.010);
+      final lineWidth = math.max<double>(1, u * 0.0065);
       final hi = Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = lineWidth
@@ -379,16 +380,16 @@ abstract final class PrayerWidgetSurface {
         ..shader = ui.Gradient.linear(
           Offset(w * 0.18, 0),
           Offset(w * 0.82, 0),
-          [Color(0x00FFFFFF), Color(highlight), Color(0x00FFFFFF)],
+          [const Color(0x00FFFFFF), Color(highlight), const Color(0x00FFFFFF)],
           const [0, 0.5, 1],
         );
       canvas.drawLine(Offset(w * 0.18, lineY), Offset(w * 0.82, lineY), hi);
     }
     canvas.restore();
 
-    final stroke = math.max(1.0, u * 0.0075);
+    final stroke = math.max<double>(1, u * 0.0075);
     final inset = stroke / 2;
-    final borderR = math.max(0.0, r - inset);
+    final borderR = math.max<double>(0, r - inset);
     final edgeRect = RRect.fromRectAndRadius(
       Rect.fromLTWH(inset, inset, w - stroke, h - stroke),
       Radius.circular(borderR),
@@ -398,7 +399,7 @@ abstract final class PrayerWidgetSurface {
       ..strokeWidth = stroke
       ..isAntiAlias = true
       ..shader = ui.Gradient.linear(
-        Offset(0, 0),
+        const Offset(0, 0),
         Offset(0, h),
         [Color(edgeTop), Color(edgeMid), Color(edgeBottom)],
         const [0, 0.48, 1],
@@ -501,7 +502,7 @@ abstract final class PrayerWidgetSurface {
       ..strokeCap = StrokeCap.round
       ..isAntiAlias = true
       ..shader = ui.Gradient.linear(
-        Offset(0, 0),
+        const Offset(0, 0),
         Offset(w, 0),
         [color.withValues(alpha: 0), color, color.withValues(alpha: 0)],
         const [0, 0.5, 1],
