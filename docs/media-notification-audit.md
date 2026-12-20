@@ -115,3 +115,13 @@ swiped away and the Flutter engine is gone; only a surah-edge move falls back
 to a Dart custom command. `RecitationController` serialises navigation with a
 generation token, so rapid taps can never resolve out of order or move
 backwards.
+
+
+## 1.3.0 (+31) — back to surah transport
+
+The owner clarified the notification buttons should move whole **surahs**,
+not ayahs. The replacement 1.3.0 build restores the surah-level custom commands (handled in
+`RecitationController.skipSurah`) and keeps the reliability fixes: the target
+is committed synchronously, a generation token discards stale in-flight opens,
+and `_playWanted` preserves play/pause across rapid taps. The native ayah-timing
+path added in 1.3.0 is removed.

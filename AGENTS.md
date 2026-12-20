@@ -529,14 +529,14 @@ Strict downward dependency: **ui → logic → data**. Do not skip layers.
   `download.quranicaudio.com` / `cdn.mp3quran.net` (**BunnyCDN / MP3Quran**, no
   `github.com` anywhere in the path, and it answers HTTP `206` — measured), so
   nothing in recitation depends on a host Syria blocks. **Media notification:**
-  previous/next move one **ayah** and are handled natively with the timings Dart
-  passes at load (custom Media3 commands, never ExoPlayer's own seek-next which
-  restarted verse one), so they keep working when the Flutter engine is gone;
-  crossing a surah edge falls back to Dart, and navigation is generation-guarded
-  so rapid taps never land on an older surah or reverse direction; each reciter
-  carries a free portrait URL (`Reciter.photoUrl`, QuranCDN / Way2Quran) used
-  as notification artwork, with a painted emerald/gold name card when no photo
-  exists. **A member may also
+  previous/next move a whole **surah** (custom Media3 commands handled by Dart,
+  never ExoPlayer's own seek-next which restarted verse one); the controller
+  commits the target before the network read, generation-guards navigation
+  (`_navigation`) and keeps the intended play/pause state (`_playWanted`), so
+  rapid taps cannot resolve out of order, pause playback or reverse direction;
+  each reciter carries a free portrait URL (`Reciter.photoUrl`, QuranCDN /
+  Way2Quran) used as notification artwork, with a painted emerald/gold name card
+  when no photo exists. **A member may also
   download a reciter whole**
   (`data/recitation_audio_store.dart` + «تحميل القراء» in Settings → القراءة):
   one reciter at a time, surah by surah, sizes from the source's own catalog,
@@ -574,9 +574,8 @@ Strict downward dependency: **ui → logic → data**. Do not skip layers.
   `khatwa_media_playback` channel at IMPORTANCE_DEFAULT + VISIBILITY_PUBLIC
   (never LOW, which One UI hides, and never the shared `default_channel_id`,
   whose importance may already be frozen at LOW on a member's phone), and
-  exposes previous-ayah / play-pause / next-ayah / stop (native ayah skips use
-  the verse timings passed with `load`; a surah-edge move travels back to Dart
-  as a custom command);
+  exposes previous-surah / play-pause / next-surah / stop (the custom commands
+  cross to Dart, which knows the reciter and surah catalog);
   `onTaskRemoved` keeps a playing recitation (card and stop stay reachable)
   and stops a paused one. The manifest also declares Media3's
   `MediaButtonReceiver`.

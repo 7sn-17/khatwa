@@ -44,35 +44,29 @@ void main() {
     expect(kotlin, contains('CommandButton.ICON_STOP'));
   });
 
-  test('previous/next move one ayah natively and fall back at surah edges', () {
+  test('previous/next move one whole surah with guarded navigation', () {
     final controller = File(
       'lib/features/mushaf/application/recitation_controller.dart',
     ).readAsStringSync();
     final playback = File('lib/core/media/audio_playback.dart')
         .readAsStringSync();
-    expect(kotlin, contains('"الآية السابقة"'));
-    expect(kotlin, contains('"الآية التالية"'));
-    expect(
-      kotlin,
-      contains('ACTION_NEXT -> mainHandler.post { skipVerse(1) }'),
-    );
-    expect(
-      kotlin,
-      contains('ACTION_PREVIOUS -> mainHandler.post { skipVerse(-1) }'),
-    );
-    expect(kotlin, contains('private fun skipVerse(delta: Int)'));
-    expect(
-      kotlin,
-      contains('emitSurahCommand(if (delta > 0) "next" else "previous")'),
-    );
-    expect(kotlin, contains('verseStartsMs'));
-    expect(kotlin, contains('verseLabels'));
-    expect(playback, contains("'verseStartsMs': verseStartsMs"));
-    expect(playback, contains("'verseLabels': verseLabels"));
-    expect(controller, contains('verseStartsMs: <int>['));
-    expect(controller, contains('verseLabels: <String>['));
+    expect(kotlin, contains('"السورة السابقة"'));
+    expect(kotlin, contains('"السورة التالية"'));
+    expect(kotlin, contains('"command" to "next"'));
+    expect(kotlin, contains('"command" to "previous"'));
+    expect(kotlin, isNot(contains('skipVerse(')));
+    expect(kotlin, isNot(contains('verseStartsMs')));
+    expect(playback, isNot(contains('verseStartsMs')));
+    expect(controller, contains('Future<void> skipSurah(int delta) async'));
+    expect(controller, contains('Future<void> _openChapter('));
+    expect(controller, contains('bool _playWanted = true;'));
     expect(controller, contains('token != _navigation'));
-    expect(controller, contains('await skipSurah(delta, atEnd: delta < 0);'));
+    expect(
+      controller,
+      contains(
+        'await _openChapter(target, atEnd: false, autoPlay: _playWanted);',
+      ),
+    );
   });
 
   test('manifest declares the media service and media-button receiver', () {
