@@ -33,12 +33,12 @@ import 'package:khatwa/logic/providers/wird_provider.dart';
 import 'package:khatwa/ui/models/adhkar_category_view.dart';
 import 'package:khatwa/ui/models/ui_mappers.dart';
 import 'package:khatwa/ui/models/ui_models.dart';
+import 'package:khatwa/ui/screens/adhkar/open_adhkar_category.dart';
 // The bell badge's unread count is still the demo store (notifications are a
 // separate B.1 item); the import is prefixed so the presentation models come
 // from `ui_models.dart`, not its re-export.
 import 'package:khatwa/ui/screens/create_group/create_group_screen.dart';
 import 'package:khatwa/ui/screens/group/group_screen.dart';
-import 'package:khatwa/ui/screens/adhkar/open_adhkar_category.dart';
 import 'package:khatwa/ui/screens/groups/groups_screen.dart';
 import 'package:khatwa/ui/widgets/adhkar_today_card.dart';
 import 'package:khatwa/ui/widgets/code_input.dart';

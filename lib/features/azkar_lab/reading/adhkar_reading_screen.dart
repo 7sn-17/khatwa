@@ -80,7 +80,12 @@ class _AdhkarReadingScreenState extends State<AdhkarReadingScreen> {
       );
       for (var i = 0; i < widget.items.length; i++) {
         final item = widget.items[i];
-        _counts[i] = (saved.counts[item.id] ?? 0).clamp(0, item.repeat).toInt();
+        final value = saved.counts[item.id] ?? 0;
+        _counts[i] = value <= 0
+            ? 0
+            : value >= item.repeat
+            ? item.repeat
+            : value;
       }
     }
   }

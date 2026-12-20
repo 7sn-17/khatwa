@@ -18,7 +18,7 @@ class AdhkarCategoryProgress {
     totalCount: 0,
   );
 
-  /// The per-dhikr tap count, keyed by [AdhkarItem.id].
+  /// The per-dhikr tap count, keyed by the dhikr id.
   final Map<String, int> counts;
 
   /// How many adhkar in the category reached their required repeat.

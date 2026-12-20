@@ -185,7 +185,6 @@ class AdhkarTodayCard extends StatelessWidget {
       // and the InkWell ripple/highlight — to the rounded corners.
       child: ClipRRect(
         borderRadius: radius,
-        clipBehavior: Clip.antiAlias,
         child: Material(
           color: Colors.transparent,
           child: InkWell(

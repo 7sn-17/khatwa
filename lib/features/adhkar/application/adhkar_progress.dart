@@ -7,10 +7,10 @@ part 'adhkar_progress.g.dart';
 
 /// The Adhkar progress service shared by the reading screen and the Today card.
 ///
-/// Reads are synchronous off the app's already-loaded [SharedPreferences];
+/// Reads are synchronous off the app's already-loaded SharedPreferences;
 /// every save notifies listeners so the Today card updates at once.
 class AdhkarProgressService extends ChangeNotifier {
-  /// Creates the service over [store].
+  /// Creates the service over an [AdhkarProgressStore].
   AdhkarProgressService(this._store);
 
   final AdhkarProgressStore _store;
