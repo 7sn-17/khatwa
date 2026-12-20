@@ -15,6 +15,7 @@ import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RadialGradient
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
@@ -952,6 +953,109 @@ object KhatwaWidgetUpdater {
         override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
     }
 
+    private fun surfacePaint(): Paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        setDither(true)
+    }
+
+    private fun drawGradientRect(
+        canvas: Canvas,
+        rect: RectF,
+        x0: Float,
+        y0: Float,
+        x1: Float,
+        y1: Float,
+        colors: IntArray,
+        stops: FloatArray? = null,
+    ) {
+        val paint = surfacePaint()
+        paint.shader = LinearGradient(
+            x0, y0, x1, y1, colors, stops, Shader.TileMode.CLAMP,
+        )
+        canvas.drawRect(rect, paint)
+    }
+
+    private fun drawBlob(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        radius: Float,
+        colors: IntArray,
+    ) {
+        val r = max(1f, radius)
+        val paint = surfacePaint()
+        paint.shader = RadialGradient(
+            cx, cy, r, colors, null, Shader.TileMode.CLAMP,
+        )
+        canvas.drawCircle(cx, cy, r, paint)
+    }
+
+    private fun wavePath(
+        w: Float,
+        h: Float,
+        yStart: Float,
+        yEnd: Float,
+        dip: Float,
+        close: Boolean,
+    ): Path {
+        val path = Path()
+        path.moveTo(0f, h * yStart)
+        path.cubicTo(
+            w * 0.28f, h * (yStart - dip),
+            w * 0.48f, h * (yEnd + dip),
+            w * 0.72f, h * yEnd,
+        )
+        path.cubicTo(
+            w * 0.86f, h * (yEnd - dip * 0.6f),
+            w * 0.94f, h * (yEnd + dip * 0.3f),
+            w, h * yEnd,
+        )
+        if (close) {
+            path.lineTo(w, h)
+            path.lineTo(0f, h)
+            path.close()
+        }
+        return path
+    }
+
+    private fun drawWaveFill(
+        canvas: Canvas,
+        w: Float,
+        h: Float,
+        yStart: Float,
+        yEnd: Float,
+        dip: Float,
+        colors: IntArray,
+    ) {
+        val paint = surfacePaint()
+        paint.shader = LinearGradient(
+            0f, h * 0.45f, 0f, h, colors, null, Shader.TileMode.CLAMP,
+        )
+        canvas.drawPath(wavePath(w, h, yStart, yEnd, dip, true), paint)
+    }
+
+    private fun drawWaveCrest(
+        canvas: Canvas,
+        w: Float,
+        h: Float,
+        yStart: Float,
+        yEnd: Float,
+        dip: Float,
+        color: Int,
+        width: Float,
+    ) {
+        val paint = surfacePaint()
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = width
+        paint.strokeCap = Paint.Cap.ROUND
+        paint.shader = LinearGradient(
+            0f, 0f, w, 0f,
+            intArrayOf(withAlpha(color, 0f), color, withAlpha(color, 0f)),
+            floatArrayOf(0f, 0.5f, 1f),
+            Shader.TileMode.CLAMP,
+        )
+        canvas.drawPath(wavePath(w, h, yStart, yEnd, dip, false), paint)
+    }
+
     private fun backgroundBitmap(
         family: String,
         background: String,
@@ -965,76 +1069,360 @@ object KhatwaWidgetUpdater {
         val ph = (hDp * scale).toInt().coerceIn(100, 1100)
         val bitmap = Bitmap.createBitmap(pw, ph, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
-        val rect = RectF(0f, 0f, pw.toFloat(), ph.toFloat())
+        val w = pw.toFloat()
+        val h = ph.toFloat()
+        val rect = RectF(0f, 0f, w, h)
+        val u = min(pw, ph).toFloat()
         val radius = when (family) {
-            "glassBar" -> ph / 2f
-            "circular", "timeDate" -> min(pw, ph) / 2f
-            else -> min(wDp, hDp) * 0.16f * scale
+            "glassBar" -> h / 2f
+            "circular", "timeDate" -> u / 2f
+            else -> u * 0.16f
         }
-        val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.FILL
+        val clip = Path().apply {
+            addRoundRect(rect, radius, radius, Path.Direction.CW)
         }
-        var edge = 0
+        canvas.save()
+        canvas.clipPath(clip)
+        var edgeTop = 0
+        var edgeMid = 0
+        var edgeBottom = 0
+        var highlight = 0
         when (background) {
             "glass" -> {
-                fillPaint.shader = LinearGradient(
-                    0f, 0f, 0f, ph.toFloat(),
-                    intArrayOf(0xCC2A3E37.toInt(), 0xB3142420.toInt()),
-                    null,
-                    Shader.TileMode.CLAMP,
+                drawGradientRect(
+                    canvas, rect, 0f, 0f, 0f, h,
+                    intArrayOf(
+                        0x8CFFFFFF.toInt(), 0x4DF0FAF6.toInt(),
+                        0x33122922.toInt(),
+                    ),
+                    floatArrayOf(0f, 0.34f, 1f),
                 )
-                canvas.drawRoundRect(rect, radius, radius, fillPaint)
-                canvas.save()
-                val clip = Path().apply {
-                    addRoundRect(rect, radius, radius, Path.Direction.CW)
-                }
-                canvas.clipPath(clip)
-                val sheen = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    shader = LinearGradient(
-                        0f, 0f, 0f, ph * 0.5f,
-                        intArrayOf(0x2EFFFFFF, 0x00FFFFFF),
-                        null,
-                        Shader.TileMode.CLAMP,
-                    )
-                }
-                canvas.drawRect(0f, 0f, pw.toFloat(), ph * 0.5f, sheen)
-                canvas.restore()
-                edge = 0x47FFFFFF
+                drawBlob(
+                    canvas, w * 0.18f, h * 0.10f, u * 0.86f,
+                    intArrayOf(0x59FFFFFF.toInt(), 0x00FFFFFF.toInt()),
+                )
+                drawBlob(
+                    canvas, w * 0.86f, h * 0.90f, u * 0.78f,
+                    intArrayOf(0x4037B79A.toInt(), 0x0037B79A.toInt()),
+                )
+                drawBlob(
+                    canvas, w * 0.50f, h * 0.42f, u * 0.95f,
+                    intArrayOf(0x1FFFFFFF.toInt(), 0x00FFFFFF.toInt()),
+                )
+                drawGradientRect(
+                    canvas, rect, 0f, 0f, w * 0.72f, h,
+                    intArrayOf(
+                        0x4DFFFFFF.toInt(), 0x0DFFFFFF.toInt(),
+                        0x14FFFFFF.toInt(),
+                    ),
+                    floatArrayOf(0f, 0.48f, 1f),
+                )
+                drawGradientRect(
+                    canvas, rect, 0f, 0f, 0f, h * 0.36f,
+                    intArrayOf(0x38FFFFFF.toInt(), 0x00FFFFFF.toInt()),
+                )
+                drawGradientRect(
+                    canvas, rect, 0f, h * 0.52f, 0f, h,
+                    intArrayOf(0x00000000, 0x52071F19.toInt()),
+                )
+                edgeTop = 0xB3FFFFFF.toInt()
+                edgeMid = 0x59FFFFFF.toInt()
+                edgeBottom = 0x3D061C16.toInt()
+                highlight = 0xCCFFFFFF.toInt()
+            }
+            "mist" -> {
+                drawGradientRect(
+                    canvas, rect, 0f, 0f, 0f, h,
+                    intArrayOf(
+                        0xF2FBF9F5.toInt(), 0xE8F5FAF7.toInt(),
+                        0xDDEBF3EE.toInt(),
+                    ),
+                    floatArrayOf(0f, 0.45f, 1f),
+                )
+                drawBlob(
+                    canvas, w * 0.20f, h * 0.20f, u * 0.95f,
+                    intArrayOf(0x66D3ECE1.toInt(), 0x00D3ECE1.toInt()),
+                )
+                drawBlob(
+                    canvas, w * 0.86f, h * 0.78f, u * 0.85f,
+                    intArrayOf(0x55D9E9F3.toInt(), 0x00D9E9F3.toInt()),
+                )
+                drawBlob(
+                    canvas, w * 0.55f, h * 0.05f, u * 0.85f,
+                    intArrayOf(0x99FFFFFF.toInt(), 0x00FFFFFF.toInt()),
+                )
+                drawGradientRect(
+                    canvas, rect, 0f, 0f, w * 0.72f, h,
+                    intArrayOf(
+                        0x33FFFFFF, 0x00FFFFFF, 0x1AFFFFFF.toInt(),
+                    ),
+                    floatArrayOf(0f, 0.50f, 1f),
+                )
+                drawGradientRect(
+                    canvas, rect, 0f, 0f, 0f, h * 0.34f,
+                    intArrayOf(0x40FFFFFF.toInt(), 0x00FFFFFF.toInt()),
+                )
+                drawGradientRect(
+                    canvas, rect, 0f, h * 0.55f, 0f, h,
+                    intArrayOf(0x00000000, 0x242B4C42.toInt()),
+                )
+                edgeTop = 0xE6FFFFFF.toInt()
+                edgeMid = 0xA6FFFFFF.toInt()
+                edgeBottom = 0x7A4D665D.toInt()
+                highlight = 0xE6FFFFFF.toInt()
             }
             "dark" -> {
-                fillPaint.color = 0xFF142520.toInt()
-                canvas.drawRoundRect(rect, radius, radius, fillPaint)
-                edge = 0x29FFFFFF
+                drawGradientRect(
+                    canvas, rect, 0f, 0f, 0f, h,
+                    intArrayOf(
+                        0xFF192E28.toInt(), 0xFF142520.toInt(),
+                        0xFF11201B.toInt(),
+                    ),
+                    floatArrayOf(0f, 0.45f, 1f),
+                )
+                drawBlob(
+                    canvas, w * 0.82f, h * 0.08f, u * 0.95f,
+                    intArrayOf(0x1F2FB59A.toInt(), 0x002FB59A.toInt()),
+                )
+                drawGradientRect(
+                    canvas, rect, 0f, 0f, 0f, h * 0.42f,
+                    intArrayOf(0x331B332B.toInt(), 0x00142520.toInt()),
+                )
+                drawGradientRect(
+                    canvas, rect, 0f, h * 0.50f, 0f, h,
+                    intArrayOf(0x00000000, 0x52091310.toInt()),
+                )
+                edgeTop = 0x4D9BC7B8.toInt()
+                edgeMid = 0x2E22372F.toInt()
+                edgeBottom = 0x520B1513.toInt()
+                highlight = 0x4DFFFFFF.toInt()
             }
             "light" -> {
-                fillPaint.color = 0xFFFFFFFF.toInt()
-                canvas.drawRoundRect(rect, radius, radius, fillPaint)
-                edge = 0xFFE0E8E4.toInt()
+                drawGradientRect(
+                    canvas, rect, 0f, 0f, 0f, h,
+                    intArrayOf(
+                        0xFFFFFFFF.toInt(), 0xFFFFFFFF.toInt(),
+                        0xFFF3F7F5.toInt(),
+                    ),
+                    floatArrayOf(0f, 0.56f, 1f),
+                )
+                drawGradientRect(
+                    canvas, rect, 0f, 0f, 0f, h * 0.30f,
+                    intArrayOf(0xFFFFFFFF.toInt(), 0x00F5FAF8.toInt()),
+                )
+                drawGradientRect(
+                    canvas, rect, 0f, h * 0.55f, 0f, h,
+                    intArrayOf(0x00000000, 0x1FBDD3CB.toInt()),
+                )
+                edgeTop = 0xFFEDF4F1.toInt()
+                edgeMid = 0xFFE0E8E4.toInt()
+                edgeBottom = 0xFFC9D9D2.toInt()
+                highlight = 0xCCFFFFFF.toInt()
+            }
+            "golden" -> {
+                drawGradientRect(
+                    canvas, rect, 0f, 0f, 0f, h,
+                    intArrayOf(
+                        0xFFF9EDD1.toInt(), 0xFFEFD395.toInt(),
+                        0xFFDDB566.toInt(), 0xFFC4933F.toInt(),
+                    ),
+                    floatArrayOf(0f, 0.30f, 0.68f, 1f),
+                )
+                drawBlob(
+                    canvas, w * 0.22f, h * 0.10f, u * 1.0f,
+                    intArrayOf(0x99FFF9E8.toInt(), 0x00FFF9E8.toInt()),
+                )
+                drawBlob(
+                    canvas, w * 0.88f, h * 0.90f, u * 0.85f,
+                    intArrayOf(0x55A86B1C.toInt(), 0x00A86B1C.toInt()),
+                )
+                drawGradientRect(
+                    canvas, rect, 0f, 0f, w, h,
+                    intArrayOf(
+                        0x4DFFFFFF.toInt(), 0x00FFFFFF.toInt(),
+                        0x267A5214.toInt(),
+                    ),
+                    floatArrayOf(0f, 0.42f, 1f),
+                )
+                drawGradientRect(
+                    canvas, rect, 0f, h * 0.48f, 0f, h,
+                    intArrayOf(0x00000000, 0x594A2C08.toInt()),
+                )
+                edgeTop = 0xCCFFF9E6.toInt()
+                edgeMid = 0x80F4E2B2.toInt()
+                edgeBottom = 0x805A3A0D.toInt()
+                highlight = 0xCCFFFFFF.toInt()
             }
             "liquid" -> {
-                fillPaint.shader = LinearGradient(
-                    0f, 0f, pw.toFloat(), ph.toFloat(),
-                    intArrayOf(0xFF155F53.toInt(), 0xFF0A3A33.toInt()),
-                    null,
-                    Shader.TileMode.CLAMP,
+                drawGradientRect(
+                    canvas, rect, 0f, 0f, w, h,
+                    intArrayOf(
+                        0xFF0D5A50.toInt(), 0xFF0A3D38.toInt(),
+                        0xFF0B625B.toInt(), 0xFF072D29.toInt(),
+                    ),
+                    floatArrayOf(0f, 0.35f, 0.72f, 1f),
                 )
-                canvas.drawRoundRect(rect, radius, radius, fillPaint)
-                edge = 0x24FFFFFF
+                drawBlob(
+                    canvas, w * 0.78f, h * 0.18f, u * 0.85f,
+                    intArrayOf(0x8C4FD2BE.toInt(), 0x004FD2BE.toInt()),
+                )
+                drawBlob(
+                    canvas, w * 0.12f, h * 0.58f, u * 0.80f,
+                    intArrayOf(0x7A0FA488.toInt(), 0x000FA488.toInt()),
+                )
+                drawBlob(
+                    canvas, w * 0.86f, h * 0.86f, u * 0.70f,
+                    intArrayOf(0x6625B9A7.toInt(), 0x0025B9A7.toInt()),
+                )
+                drawBlob(
+                    canvas, w * 0.22f, h * 0.84f, u * 0.55f,
+                    intArrayOf(0x66E8C57A.toInt(), 0x00E8C57A.toInt()),
+                )
+                drawWaveFill(
+                    canvas, w, h, 0.60f, 0.54f, 0.08f,
+                    intArrayOf(0x552CC2AC.toInt(), 0x14072E29.toInt()),
+                )
+                drawWaveFill(
+                    canvas, w, h, 0.72f, 0.66f, 0.06f,
+                    intArrayOf(0x4D0B6B5D.toInt(), 0x14051C19.toInt()),
+                )
+                drawWaveFill(
+                    canvas, w, h, 0.84f, 0.79f, 0.045f,
+                    intArrayOf(0x400C8373.toInt(), 0x1A031512.toInt()),
+                )
+                drawWaveCrest(
+                    canvas, w, h, 0.72f, 0.66f, 0.06f,
+                    0x55F0D089.toInt(), max(2f, u * 0.006f),
+                )
+                drawGradientRect(
+                    canvas, rect, 0f, 0f, w * 0.95f, h * 0.62f,
+                    intArrayOf(0x38FFFFFF.toInt(), 0x00FFFFFF.toInt()),
+                    floatArrayOf(0f, 0.58f),
+                )
+                drawGradientRect(
+                    canvas, rect, 0f, h * 0.55f, 0f, h,
+                    intArrayOf(0x00000000, 0x66031A16.toInt()),
+                )
+                edgeTop = 0x66D6F5EC.toInt()
+                edgeMid = 0x33FFFFFF.toInt()
+                edgeBottom = 0x26031612.toInt()
+                highlight = 0x80FFFFFF.toInt()
+            }
+            "night" -> {
+                drawGradientRect(
+                    canvas, rect, 0f, 0f, 0f, h,
+                    intArrayOf(
+                        0xFF12332B.toInt(), 0xFF0A1F1A.toInt(),
+                        0xFF040E0C.toInt(),
+                    ),
+                    floatArrayOf(0f, 0.42f, 1f),
+                )
+                drawBlob(
+                    canvas, w * 0.76f, h * 0.14f, u * 0.90f,
+                    intArrayOf(0x4D2CAE94.toInt(), 0x002CAE94.toInt()),
+                )
+                drawBlob(
+                    canvas, w * 0.12f, h * 0.82f, u * 0.55f,
+                    intArrayOf(0x1F0E6B5C.toInt(), 0x000E6B5C.toInt()),
+                )
+                drawGradientRect(
+                    canvas, rect, 0f, 0f, 0f, h * 0.35f,
+                    intArrayOf(0x1F8FD6C4.toInt(), 0x008FD6C4.toInt()),
+                )
+                drawGradientRect(
+                    canvas, rect, 0f, h * 0.50f, 0f, h,
+                    intArrayOf(0x00000000, 0x66020806.toInt()),
+                )
+                edgeTop = 0x4D8CC4B4.toInt()
+                edgeMid = 0x262C4A41.toInt()
+                edgeBottom = 0x33040B09.toInt()
+                highlight = 0x66D6F1E9.toInt()
+            }
+            "waves" -> {
+                drawGradientRect(
+                    canvas, rect, 0f, 0f, 0f, h,
+                    intArrayOf(
+                        0xFF114A40.toInt(), 0xFF0B352F.toInt(),
+                        0xFF07241F.toInt(),
+                    ),
+                    floatArrayOf(0f, 0.50f, 1f),
+                )
+                drawBlob(
+                    canvas, w * 0.18f, h * 0.16f, u * 0.85f,
+                    intArrayOf(0x332CB8A0.toInt(), 0x002CB8A0.toInt()),
+                )
+                drawWaveFill(
+                    canvas, w, h, 0.58f, 0.50f, 0.095f,
+                    intArrayOf(0x3D2FB8A2.toInt(), 0x141A5A4F.toInt()),
+                )
+                drawWaveFill(
+                    canvas, w, h, 0.72f, 0.64f, 0.075f,
+                    intArrayOf(0x4D12836F.toInt(), 0x140B3B34.toInt()),
+                )
+                drawWaveFill(
+                    canvas, w, h, 0.86f, 0.78f, 0.055f,
+                    intArrayOf(0x520E6558.toInt(), 0x1F051C18.toInt()),
+                )
+                drawWaveCrest(
+                    canvas, w, h, 0.58f, 0.50f, 0.095f,
+                    0x66E9C780.toInt(), max(2f, u * 0.0065f),
+                )
+                drawGradientRect(
+                    canvas, rect, 0f, 0f, 0f, h * 0.32f,
+                    intArrayOf(0x2EFFFFFF.toInt(), 0x00FFFFFF.toInt()),
+                )
+                drawGradientRect(
+                    canvas, rect, 0f, h * 0.55f, 0f, h,
+                    intArrayOf(0x00000000, 0x59030F0D.toInt()),
+                )
+                edgeTop = 0x59D9F3EA.toInt()
+                edgeMid = 0x33FFFFFF.toInt()
+                edgeBottom = 0x26031512.toInt()
+                highlight = 0x73FFFFFF.toInt()
             }
             else -> {
-                fillPaint.color = 0x00000000
-                canvas.drawRoundRect(rect, radius, radius, fillPaint)
+                // Transparent has no panel; applySurface keeps it hidden.
             }
         }
-        if (edge != 0) {
-            val edgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        if (highlight != 0) {
+            val lineY = max(2f, u * 0.010f)
+            val lineWidth = max(2f, u * 0.0065f)
+            val hi = surfacePaint().apply {
                 style = Paint.Style.STROKE
-                strokeWidth = 1f * scale
-                color = edge
+                strokeWidth = lineWidth
+                strokeCap = Paint.Cap.ROUND
+                shader = LinearGradient(
+                    w * 0.18f, 0f, w * 0.82f, 0f,
+                    intArrayOf(0x00FFFFFF, highlight, 0x00FFFFFF),
+                    floatArrayOf(0f, 0.5f, 1f),
+                    Shader.TileMode.CLAMP,
+                )
             }
-            val inset = edgePaint.strokeWidth / 2f
-            val edgeRect = RectF(inset, inset, pw - inset, ph - inset)
-            canvas.drawRoundRect(edgeRect, radius, radius, edgePaint)
+            canvas.drawLine(w * 0.18f, lineY, w * 0.82f, lineY, hi)
+        }
+        canvas.restore()
+        if (edgeTop != 0) {
+            val stroke = max(2f, u * 0.0075f)
+            val inset = stroke / 2f
+            val edgePath = Path().apply {
+                addRoundRect(
+                    RectF(inset, inset, w - inset, h - inset),
+                    max(0f, radius - inset),
+                    max(0f, radius - inset),
+                    Path.Direction.CW,
+                )
+            }
+            val edgePaint = surfacePaint().apply {
+                style = Paint.Style.STROKE
+                strokeWidth = stroke
+                shader = LinearGradient(
+                    0f, 0f, 0f, h,
+                    intArrayOf(edgeTop, edgeMid, edgeBottom),
+                    floatArrayOf(0f, 0.48f, 1f),
+                    Shader.TileMode.CLAMP,
+                )
+            }
+            canvas.drawPath(edgePath, edgePaint)
         }
         surfaceCache.put(key, bitmap)
         return bitmap

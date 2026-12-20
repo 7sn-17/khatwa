@@ -325,6 +325,45 @@ void main() {
     c.dispose();
   });
 
+  testWidgets('every material background saves per placed instance', (
+    tester,
+  ) async {
+    final c = PrayerController();
+    await c.init();
+    final calls = await pumpGallery(
+      tester,
+      c,
+      instances: <Object?>[
+        <String, Object?>{
+          'id': 77,
+          'family': 'grid',
+          'config': jsonEncode(
+            PrayerWidgetConfig.defaultsFor(PrayerWidgetFamily.grid).toJson(),
+          ),
+        },
+      ],
+    );
+    await tester.tap(find.byKey(const ValueKey('widget_instance_77')));
+    await tester.pumpAndSettle();
+    for (final background in kPrayerWidgetBackgrounds) {
+      await scrollTo(
+        tester,
+        find.byKey(ValueKey('background_${background.key}')),
+      );
+      await tester.tap(find.byKey(ValueKey('background_${background.key}')));
+      await tester.pumpAndSettle();
+      final saved = calls.where((call) => call.method == 'setWidgetConfig');
+      expect(saved, isNotEmpty, reason: background.key);
+      final args = saved.last.arguments as Map;
+      expect(args['widgetId'], 77);
+      final config = PrayerWidgetConfig.fromJson(
+        Map<String, dynamic>.from(jsonDecode(args['config'] as String) as Map),
+      );
+      expect(config.background, background);
+    }
+    c.dispose();
+  });
+
   testWidgets('gallery and customisation survive a large system font', (
     tester,
   ) async {

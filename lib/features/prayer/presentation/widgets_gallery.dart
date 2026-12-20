@@ -7,6 +7,7 @@ import 'package:khatwa/features/prayer/application/prayer_controller.dart';
 import 'package:khatwa/features/prayer/data/prayer_device.dart';
 import 'package:khatwa/features/prayer/data/widget_snapshot.dart';
 import 'package:khatwa/features/prayer/presentation/widget_preview.dart';
+import 'package:khatwa/features/prayer/presentation/widget_surface.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
@@ -1108,37 +1109,6 @@ class _BackgroundChoice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tok = KhatwaTokens.of(context);
-    final (
-      List<Color>? gradient,
-      Color? fill,
-      Color border,
-    ) = switch (background) {
-      PrayerWidgetBackground.transparent => (
-        null,
-        Colors.transparent,
-        tok.line,
-      ),
-      PrayerWidgetBackground.glass => (
-        const [Color(0xCC2A3E37), Color(0xB3142420)],
-        null,
-        const Color(0x47FFFFFF),
-      ),
-      PrayerWidgetBackground.dark => (
-        null,
-        const Color(0xFF142520),
-        const Color(0x29FFFFFF),
-      ),
-      PrayerWidgetBackground.light => (
-        null,
-        const Color(0xFFFFFFFF),
-        const Color(0xFFE0E8E4),
-      ),
-      PrayerWidgetBackground.liquid => (
-        const [Color(0xFF155F53), Color(0xFF0A3A33)],
-        null,
-        const Color(0x24FFFFFF),
-      ),
-    };
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(14),
@@ -1156,19 +1126,21 @@ class _BackgroundChoice extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 22,
-              height: 22,
+              width: 24,
+              height: 24,
+              clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(
-                color: fill,
-                gradient: gradient == null
-                    ? null
-                    : LinearGradient(colors: gradient),
                 shape: BoxShape.circle,
-                border: Border.all(color: border),
+                border: Border.all(color: tok.line),
               ),
               child: background == PrayerWidgetBackground.transparent
-                  ? Icon(LucideIcons.ban, size: 12, color: tok.muted)
-                  : null,
+                  ? Icon(LucideIcons.ban, size: 13, color: tok.muted)
+                  : CustomPaint(
+                      painter: PrayerWidgetSurfacePainter(
+                        background: background,
+                        radius: 12,
+                      ),
+                    ),
             ),
             const SizedBox(width: 7),
             Text(

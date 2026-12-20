@@ -4,6 +4,7 @@ import 'package:flutter/services.dart' show FontLoader, rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/features/prayer/prayer.dart';
+import 'package:khatwa/features/prayer/presentation/widget_surface.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -240,6 +241,37 @@ void main() {
           isNull,
           reason: '${family.key}/${background.key} overflowed',
         );
+      }
+    }
+  });
+
+  testWidgets('every non-transparent background paints the real surface', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(900, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    for (final background in PrayerWidgetBackground.values) {
+      await tester.pumpWidget(
+        _host(
+          PrayerWidgetPreview(
+            config: PrayerWidgetConfig.defaultsFor(PrayerWidgetFamily.grid)
+                .withBackground(background),
+            data: _data(),
+          ),
+        ),
+      );
+      await tester.pump();
+      final surface = find.byWidgetPredicate(
+        (w) =>
+            w is CustomPaint &&
+            w.painter is PrayerWidgetSurfacePainter &&
+            (w.painter! as PrayerWidgetSurfacePainter).background == background,
+      );
+      if (background == PrayerWidgetBackground.transparent) {
+        expect(surface, findsNothing);
+      } else {
+        expect(surface, findsOneWidget, reason: background.key);
       }
     }
   });

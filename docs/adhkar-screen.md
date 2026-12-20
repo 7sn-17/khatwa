@@ -152,9 +152,9 @@ tokens and the removed ornament.
 * **Font:** default is the smallest step (`minFontSize = 20`). The control is a
   single pill with a clear `Aa` centre and disabled ends at min/max.
 * **Share as image:** `AdhkarCardShare` paints a 1080 px-wide PNG of the card
-  (active light/dark tokens, artwork, dhikr text, reference, and a small app
-  icon + «خطوة» plate in the bottom-right), verifies the PNG and shares it;
-  the dhikr text is the caption only.
+  (active light/dark tokens, artwork, dhikr text, reference, and the app icon
+  with the collection/repetition footer), verifies the PNG and shares **the
+  image alone** — no caption or subject text is attached.
 * **Landing void:** the 122 px bottom padding after the grid is gone; the
   reminder strip sits in a `SliverFillRemaining` aligned to the bottom with
   safe-area padding, so tall screens have no dead area under it.
@@ -169,3 +169,10 @@ tokens and the removed ornament.
 * **تذييل جديد:** تذييل الصورة يعرض اسم مجموعة الذكر (مثل «أذكار الصباح»)
   وعدد التكرار («تُقال ٣ مرات» / «تُقال مرة واحدة») بدل «خطوة» وحدها، مع
   بقاء أيقونة التطبيق كعلامة؛ شريط الصورة السفلي بقي هادئاً خلف التذييل.
+
+## 1.3.11 — مشاركة الصورة بلا نص (2026-12-20)
+
+* **الصورة وحدها:** `AdhkarCardShare.shareParamsFor` يرسل ملف PNG فقط؛ أُزيل
+  `text` (نص الذكر) ولم يُضف `subject` أو أي نص بديل. المشاركة النصية المنفصلة
+  إن وُجدت لم تتغيّر. تصميم الصورة وتذييلها (الأيقونة واسم المجموعة وعدد
+  التكرار) كما هو.

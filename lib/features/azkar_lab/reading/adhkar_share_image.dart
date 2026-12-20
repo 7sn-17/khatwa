@@ -300,8 +300,13 @@ abstract final class AdhkarCardShare {
     }
   }
 
-  /// Opens the system share sheet with the rendered card image; the dhikr text
-  /// travels as the caption only (the image is the primary payload).
+  /// The share payload: the rendered PNG alone. No caption, no subject and no
+  /// text field — the receiver sees the image, never the dhikr repeated under
+  /// it. Share targets that require a text field receive it empty.
+  static ShareParams shareParamsFor(File file) =>
+      ShareParams(files: <XFile>[XFile(file.path, mimeType: 'image/png')]);
+
+  /// Opens the system share sheet with the rendered card image only.
   static Future<bool> share({
     required AdhkarItem item,
     required AdhkarPalette palette,
@@ -317,12 +322,7 @@ abstract final class AdhkarCardShare {
       title: title,
     );
     if (file == null) return false;
-    await SharePlus.instance.share(
-      ShareParams(
-        files: <XFile>[XFile(file.path, mimeType: 'image/png')],
-        text: item.text,
-      ),
-    );
+    await SharePlus.instance.share(shareParamsFor(file));
     return true;
   }
 

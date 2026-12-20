@@ -164,4 +164,16 @@ void main() {
     expect(bytes.sublist(0, 8), [137, 80, 78, 71, 13, 10, 26, 10]);
     expect(bytes.sublist(bytes.length - 8), [73, 69, 78, 68, 174, 66, 96, 130]);
   });
+
+  test('image share payload is the PNG alone with no caption or subject', () {
+    final file = File('/tmp/khatwa_adhkar_test.png');
+    final params = AdhkarCardShare.shareParamsFor(file);
+    expect(params.files, isNotNull);
+    expect(params.files, hasLength(1));
+    expect(params.files!.single.path, file.path);
+    expect(params.files!.single.mimeType, 'image/png');
+    expect(params.text, isNull);
+    expect(params.subject, isNull);
+    expect(params.title, isNull);
+  });
 }

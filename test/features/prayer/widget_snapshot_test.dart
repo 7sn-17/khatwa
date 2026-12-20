@@ -334,6 +334,60 @@ void main() {
     expect(legacy.background, PrayerWidgetBackground.dark);
   });
 
+  test('every material background persists and keeps harmonious defaults', () {
+    expect(
+      PrayerWidgetBackground.values.map((b) => b.key),
+      containsAll(<String>[
+        'transparent',
+        'glass',
+        'dark',
+        'light',
+        'liquid',
+        'night',
+        'golden',
+        'mist',
+        'waves',
+      ]),
+    );
+    for (final background in PrayerWidgetBackground.values) {
+      final fresh = PrayerWidgetConfig.defaultsFor(PrayerWidgetFamily.grid)
+          .withBackground(background);
+      expect(fresh.background, background);
+      final expectedInk =
+          background == PrayerWidgetBackground.light ||
+              background == PrayerWidgetBackground.mist ||
+              background == PrayerWidgetBackground.golden
+          ? 0xFF000000
+          : 0xFFFFFFFF;
+      expect(
+        fresh.elementColors.every((c) => c == expectedInk),
+        isTrue,
+        reason: '${background.key} defaults to its harmonious ink',
+      );
+      final round = PrayerWidgetConfig.fromJson(
+        Map<String, dynamic>.from(fresh.toJson()),
+      );
+      expect(round.background, background);
+      expect(round.toJson()['background'], background.key);
+      // Custom colours survive every later background switch and round-trip.
+      final custom = fresh.copyWith(
+        ringColor: 0xFF123456,
+        dateColor: 0xFF654321,
+        remainingColor: 0xFFABCDEF,
+      );
+      final next = background == PrayerWidgetBackground.golden
+          ? PrayerWidgetBackground.waves
+          : PrayerWidgetBackground.golden;
+      final moved = PrayerWidgetConfig.fromJson(
+        Map<String, dynamic>.from(custom.withBackground(next).toJson()),
+      );
+      expect(moved.background, next);
+      expect(moved.ringColor, 0xFF123456);
+      expect(moved.dateColor, 0xFF654321);
+      expect(moved.remainingColor, 0xFFABCDEF);
+    }
+  });
+
   test('time/date circle formatting: Hijri line, remaining, iqama clamp', () {
     expect(
       formatCompactRemaining(const Duration(hours: 5, minutes: 29)),

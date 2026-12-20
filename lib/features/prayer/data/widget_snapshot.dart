@@ -86,10 +86,14 @@ extension PrayerWidgetFamilyKey on PrayerWidgetFamily {
 /// one family whose background is the photo and never offers this choice.
 enum PrayerWidgetBackground {
   transparent('transparent', 'شفافة', 'بلا خلفية — على ورق الشاشة'),
-  glass('glass', 'زجاجية', 'لوح زجاجي شفاف ناعم'),
+  glass('glass', 'زجاجية', 'زجاج مثلّج شفاف بحافة لامعة'),
   dark('dark', 'صلبة داكنة', 'سطح داكن من هوية خطوة'),
   light('light', 'صلبة فاتحة', 'سطح فاتح من هوية خطوة'),
-  liquid('liquid', 'سائلة', 'تدرّج زمردي هادئ');
+  liquid('liquid', 'سائلة', 'سائل زمردي متدفق بلمسة ذهب'),
+  night('night', 'ليلية متدرجة', 'تدرّج أخضر داكن مع توهّج ناعم'),
+  golden('golden', 'ذهبية', 'تدرّج ذهبي دافئ بلمعة ناعمة'),
+  mist('mist', 'ضبابية', 'ضباب فاتح أنعم من الزجاج'),
+  waves('waves', 'مموّجة', 'موجات زمردية هادئة في الأسفل');
 
   PrayerWidgetBackground(this.key, this.arabic, this.hint);
   final String key;
@@ -299,9 +303,20 @@ class PrayerWidgetConfig {
   };
 
   /// The harmonious default text family for a background: white on
-  /// transparent/dark/glass/liquid, black on the solid light surface.
+  /// transparent/dark/glass/liquid/night/waves, black on the light-family
+  /// surfaces (light, mist, golden).
   static int defaultColorFor(PrayerWidgetBackground background) =>
-      background == PrayerWidgetBackground.light ? 0xFF000000 : 0xFFFFFFFF;
+      switch (background) {
+        PrayerWidgetBackground.light ||
+        PrayerWidgetBackground.mist ||
+        PrayerWidgetBackground.golden => 0xFF000000,
+        PrayerWidgetBackground.transparent ||
+        PrayerWidgetBackground.glass ||
+        PrayerWidgetBackground.dark ||
+        PrayerWidgetBackground.liquid ||
+        PrayerWidgetBackground.night ||
+        PrayerWidgetBackground.waves => 0xFFFFFFFF,
+      };
 
   final PrayerWidgetFamily family;
   final PrayerWidgetBackground background;

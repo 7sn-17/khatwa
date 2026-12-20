@@ -783,12 +783,20 @@ design sign-off.
   timeDate) — in `tool/android_assets/`, driven by Dart's 32-day snapshot
   (`PrayerWidgetService`). **There is no size picker:** each design owns its
   canonical footprint (the provider's default cell size matches its shape); the
-  member resizes on the home screen. Every design except gridImage offers five
-  per-instance backgrounds — transparent / glass / solid dark / solid light /
-  liquid — with defaults preserving the previous fixed looks (transparent
-  circular/minimal/timeDate, glass glassBar, dark grid/arc/list/date; gridImage
-  keeps its photo). The chosen surface is pre-rendered and cached per
-  family/background/size (`surfaceCache`), never per second. Every element has
+  member resizes on the home screen. Every design except gridImage offers nine
+  per-instance material backgrounds — transparent / glass / solid dark / solid
+  light / liquid / night gradient / golden / mist / waves — with defaults
+  preserving the previous fixed looks (transparent circular/minimal/timeDate,
+  glass glassBar, dark grid/arc/list/date; gridImage keeps its photo). The
+  materials are real painted surfaces, not flat fills: frosted glass with a
+  bright edge and inner shadow, flowing emerald/teal/gold liquid with waves and
+  blooms, deep green-black night with a glow, satin gold, pale mist, layered
+  emerald waves, and finished dark/light cards. `widget_surface.dart` and
+  `KhatwaWidgets.kt` mirror the same layers for gallery preview and home screen
+  bitmap. The chosen surface is pre-rendered with dithering and cached per
+  family/background/size (`surfaceCache`), never per second and only
+  regenerated on resize/type change. Transparent has no panel, only a subtle
+  text shadow on the text for legibility. Every element has
   its own colour in `PrayerWidgetConfig` (ring/highlight, countdown, prayer
   name, prayer time, title, plus timeDate's date, clock, prayer line,
   remaining), changed by a preset palette and a full colour wheel with lightness
@@ -1052,8 +1060,10 @@ design sign-off.
   surface), the font starts at the smallest step, and every counter starts at
   **0**: a tap increments, the required count completes, one more tap resets to
   0, and overall progress follows the real completed count. Share renders the
-  dhikr card as a high-resolution PNG (same design, app icon + «خطوة» in the
-  bottom-right; text is only the caption). The landing's reminder sits at the
+  dhikr card as a high-resolution PNG with the app mark and collection/count
+  footer; the share payload is the **image alone** — no caption, no subject
+  and no dhikr text field (share targets that need text get it empty). The
+  landing's reminder sits at the
   bottom of the viewport — no 122px dead strip after the grid.
   Nothing says adhkar is «قريباً». The eight owner-created images in
   `assets/adhkar/` are addressed only through `kAdhkarImageAssets` and the

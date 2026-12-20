@@ -4,6 +4,7 @@ import 'package:khatwa/features/prayer/application/prayer_controller.dart';
 import 'package:khatwa/features/prayer/data/calc.dart';
 import 'package:khatwa/features/prayer/data/widget_snapshot.dart';
 import 'package:khatwa/features/prayer/presentation/prayer_theme.dart';
+import 'package:khatwa/features/prayer/presentation/widget_surface.dart';
 import 'package:material_ui/material_ui.dart';
 
 const String _sans = 'IBM Plex Sans Arabic';
@@ -320,6 +321,31 @@ class _Design extends StatelessWidget {
   static Color on(Color c) =>
       c.computeLuminance() > 0.55 ? const Color(0xFF14181A) : Colors.white;
 
+  /// Only a transparent surface defaults to a shadow on every text line, so
+  /// white text remains legible on a bright wallpaper without any panel.
+  static const List<Shadow> _transparentShadows = [
+    Shadow(color: Color(0x80000000), offset: Offset(0, 1), blurRadius: 3),
+  ];
+
+  /// On light-family surfaces (light, mist, golden) dark ink gets at most a
+  /// faint hint of shadow, never a heavy dark halo.
+  static const List<Shadow> _lightInkShadows = [
+    Shadow(color: Color(0x24000000), offset: Offset(0, 1), blurRadius: 1.5),
+  ];
+
+  List<Shadow>? get _autoShadows =>
+      config.background == PrayerWidgetBackground.transparent
+      ? _transparentShadows
+      : null;
+
+  List<Shadow> get _shadows => switch (config.background) {
+    PrayerWidgetBackground.transparent => _transparentShadows,
+    PrayerWidgetBackground.light ||
+    PrayerWidgetBackground.mist ||
+    PrayerWidgetBackground.golden => _lightInkShadows,
+    _ => _widgetShadows,
+  };
+
   /// Simulation clock: 3:04, no zero-padded hour.
   static String _short(DateTime t) {
     var h = t.hour % 12;
@@ -351,7 +377,7 @@ class _Design extends StatelessWidget {
           height: 1.15,
           fontWeight: weight,
           color: color,
-          shadows: shadows,
+          shadows: shadows ?? _autoShadows,
           fontFeatures: const [FontFeature.tabularFigures()],
         ),
       ),
@@ -385,63 +411,30 @@ class _Design extends StatelessWidget {
           height: 1.15,
           fontWeight: weight,
           color: color,
-          shadows: shadows,
+          shadows: shadows ?? _autoShadows,
           fontFeatures: const [FontFeature.tabularFigures()],
         ),
       ),
     );
   }
 
-  /// The chosen surface behind a design. Transparent leaves the content on
-  /// the wallpaper; glass is a frosted translucent panel, liquid a subtle
-  /// two-tone emerald gradient, and the solid surfaces are Khatwa's own dark
-  /// and light cards. The native widget paints the same geometry and colours.
+  /// The chosen material behind a design, painted by the same renderer the
+  /// native widget mirrors (`widget_surface.dart`). Transparent leaves the
+  /// content on the wallpaper with only a subtle text shadow for legibility.
   Widget _shell(Widget child, {double? radius}) {
     final background = config.background;
     if (background == PrayerWidgetBackground.transparent) return child;
-    final r = radius ?? math.min(width, height) * 0.16;
+    final r = (radius ?? math.min(width, height) * 0.16).clamp(
+      0.0,
+      math.min(width, height) / 2,
+    );
     final border = BorderRadius.circular(r);
-    final List<Color>? gradient;
-    final Color? fill;
-    final Color edge;
-    switch (background) {
-      case PrayerWidgetBackground.glass:
-        gradient = const [Color(0xCC2A3E37), Color(0xB3142420)];
-        fill = null;
-        edge = Colors.white.withValues(alpha: 0.28);
-      case PrayerWidgetBackground.dark:
-        gradient = null;
-        fill = const Color(0xFF142520);
-        edge = Colors.white.withValues(alpha: 0.16);
-      case PrayerWidgetBackground.light:
-        gradient = null;
-        fill = const Color(0xFFFFFFFF);
-        edge = const Color(0xFFE0E8E4);
-      case PrayerWidgetBackground.liquid:
-        gradient = const [Color(0xFF155F53), Color(0xFF0A3A33)];
-        fill = null;
-        edge = Colors.white.withValues(alpha: 0.14);
-      case PrayerWidgetBackground.transparent:
-        return child;
-    }
-    return Container(
-      decoration: BoxDecoration(
-        color: fill,
-        gradient: gradient == null
-            ? null
-            : LinearGradient(
-                begin: background == PrayerWidgetBackground.glass
-                    ? Alignment.topCenter
-                    : Alignment.topLeft,
-                end: background == PrayerWidgetBackground.glass
-                    ? Alignment.bottomCenter
-                    : Alignment.bottomRight,
-                colors: gradient,
-              ),
-        borderRadius: border,
-        border: Border.all(color: edge),
+    return ClipRRect(
+      borderRadius: border,
+      child: CustomPaint(
+        painter: PrayerWidgetSurfacePainter(background: background, radius: r),
+        child: child,
       ),
-      child: ClipRRect(borderRadius: border, child: child),
     );
   }
 
@@ -538,22 +531,17 @@ class _Design extends StatelessWidget {
           side * 0.105,
           count,
           weight: FontWeight.w800,
-          shadows: _widgetShadows,
+          shadows: _shadows,
         ),
-        _text(
-          data.countdownLabel,
-          side * 0.052,
-          dim(count),
-          shadows: _widgetShadows,
-        ),
+        _text(data.countdownLabel, side * 0.052, dim(count), shadows: _shadows),
         _text(
           data.prayer.arabic,
           side * 0.185,
           name,
           family: _amiri,
-          shadows: _widgetShadows,
+          shadows: _shadows,
         ),
-        _timeText(data.time, side * 0.115, time, shadows: _widgetShadows),
+        _timeText(data.time, side * 0.115, time, shadows: _shadows),
       ],
     );
     return Center(
@@ -795,7 +783,12 @@ class _Design extends StatelessWidget {
               fontSize: width * 0.046,
             ),
             Expanded(
-              child: _Arc(data: data, ring: ring, name: name),
+              child: _Arc(
+                data: data,
+                ring: ring,
+                name: name,
+                labelShadows: _autoShadows,
+              ),
             ),
           ],
         ),
@@ -921,7 +914,7 @@ class _Design extends StatelessWidget {
                 nameSize,
                 name,
                 family: _amiri,
-                shadows: _widgetShadows,
+                shadows: _shadows,
               ),
               FittedBox(
                 fit: BoxFit.scaleDown,
@@ -946,7 +939,7 @@ class _Design extends StatelessWidget {
                     height: 1.2,
                     fontWeight: FontWeight.w800,
                     color: time,
-                    shadows: _widgetShadows,
+                    shadows: _shadows,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
@@ -992,14 +985,14 @@ class _Design extends StatelessWidget {
                           side * 0.135,
                           date,
                           weight: FontWeight.w800,
-                          shadows: _widgetShadows,
+                          shadows: _shadows,
                         ),
                         _text(
                           hm.month,
                           side * 0.06,
                           dim(date),
                           weight: FontWeight.w600,
-                          shadows: _widgetShadows,
+                          shadows: _shadows,
                         ),
                         SizedBox(height: side * 0.012),
                         _timeText(
@@ -1007,21 +1000,21 @@ class _Design extends StatelessWidget {
                           side * 0.175,
                           clock,
                           weight: FontWeight.w400,
-                          shadows: _widgetShadows,
+                          shadows: _shadows,
                         ),
                         SizedBox(height: side * 0.01),
                         _text(
                           '${data.prayer.arabic} ${_short(data.time)}',
                           side * 0.072,
                           prayerLine,
-                          shadows: _widgetShadows,
+                          shadows: _shadows,
                         ),
                         SizedBox(height: side * 0.008),
                         _text(
                           data.compactRemaining,
                           side * 0.064,
                           remaining,
-                          shadows: _widgetShadows,
+                          shadows: _shadows,
                         ),
                       ],
                     ),
@@ -1068,11 +1061,17 @@ class _Design extends StatelessWidget {
 /// ringed, upcoming prayers are hollow, and the filled part of the arc grows
 /// from prayer to prayer as the day moves on.
 class _Arc extends StatelessWidget {
-  const _Arc({required this.data, required this.ring, required this.name});
+  const _Arc({
+    required this.data,
+    required this.ring,
+    required this.name,
+    required this.labelShadows,
+  });
 
   final PrayerWidgetPreviewData data;
   final Color ring;
   final Color name;
+  final List<Shadow>? labelShadows;
 
   static const List<Prayer> _prayers = [
     Prayer.fajr,
@@ -1172,6 +1171,7 @@ class _Arc extends StatelessWidget {
                             : data.isDone(_prayers[i])
                             ? ring.withValues(alpha: 0.9)
                             : name.withValues(alpha: 0.68),
+                        shadows: labelShadows,
                       ),
                     ),
                   ),
