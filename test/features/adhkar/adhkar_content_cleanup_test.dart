@@ -168,6 +168,50 @@ void main() {
     expect((broken['text']! as String).contains('الم'), isTrue);
   });
 
+  test('no corrupted presentation-form glyphs remain in any text', () {
+    final files = load();
+    final corrupted = RegExp(r'[\uFB50-\uFDFF\uFE70-\uFEFF]');
+    for (final entry in files.entries) {
+      for (final item in entry.value) {
+        final id = item['id']! as String;
+        final text = item['text']! as String;
+        expect(
+          corrupted.hasMatch(text),
+          isFalse,
+          reason: '${entry.key}:$id has corrupted glyphs',
+        );
+      }
+    }
+  });
+
+  test('the Muawwidhat carry the vocalised Basmala and clean Quran text', () {
+    final files = load();
+    const targets = <String, String>{
+      'morning_evening.json': 'hisn-076',
+      'sleep.json': 'hisn-099',
+      'prayer.json': 'hisn-070',
+    };
+    const basmala = 'بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيمِ';
+    for (final entry in targets.entries) {
+      final item = files[entry.key]!.firstWhere(
+        (item) => item['id'] == entry.value,
+      );
+      final text = item['text']! as String;
+      expect(
+        RegExp(basmala).allMatches(text).length,
+        3,
+        reason: '${entry.key}:${entry.value} Basmala count',
+      );
+      expect(text.startsWith('$basmala قُلْ'), isTrue);
+      expect(text, contains('قُلْ هُوَ اللَّهُ أَحَدٌ'));
+      expect(text, contains('قُلْ أَعُوذُ بِرَبِّ الْفَلَقِ'));
+      expect(text, contains('قُلْ أَعُوذُ بِرَبِّ النَّاسِ'));
+      expect(text, contains('مِنَ الْجِنَّةِ وَالنَّاسِ'));
+      expect(text, isNot(contains('وَ النَّاسِ')));
+      expect(text, isNot(contains('ﭑ')));
+    }
+  });
+
   test('category counts match the files and the landing mapping', () {
     final files = load();
     final raw = <String, String>{
