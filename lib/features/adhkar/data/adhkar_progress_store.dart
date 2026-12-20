@@ -1,0 +1,130 @@
+import 'dart:convert';
+
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// One category's saved progress for one local day.
+class AdhkarCategoryProgress {
+  /// Creates a saved progress snapshot.
+  const AdhkarCategoryProgress({
+    required this.counts,
+    required this.completedCount,
+    required this.totalCount,
+  });
+
+  /// No saved progress yet today.
+  static const AdhkarCategoryProgress empty = AdhkarCategoryProgress(
+    counts: <String, int>{},
+    completedCount: 0,
+    totalCount: 0,
+  );
+
+  /// The per-dhikr tap count, keyed by the dhikr id.
+  final Map<String, int> counts;
+
+  /// How many adhkar in the category reached their required repeat.
+  final int completedCount;
+
+  /// How many adhkar the category contains.
+  final int totalCount;
+
+  /// Whether the whole category is done today.
+  bool get isCompleted => totalCount > 0 && completedCount >= totalCount;
+}
+
+/// Local, date-keyed Adhkar progress over the app's SharedPreferences.
+///
+/// One key per local day stores every category's progress; a save prunes old
+/// days so the store stays bounded. Nothing leaves the device.
+class AdhkarProgressStore {
+  /// Creates a store over the app's preferences.
+  AdhkarProgressStore(this._prefs);
+
+  final SharedPreferences _prefs;
+
+  static const String _prefix = 'khatwa.adhkar.progress.v1';
+  static const int maxDays = 14;
+
+  /// The date key used for a local day (`yyyy-MM-dd`).
+  static String dayKey(DateTime date) =>
+      '${date.year}-${date.month.toString().padLeft(2, '0')}-'
+      '${date.day.toString().padLeft(2, '0')}';
+
+  String _keyFor(String day) => '$_prefix.$day';
+
+  /// Loads [category]'s progress for [day], or [AdhkarCategoryProgress.empty].
+  AdhkarCategoryProgress load(DateTime day, String category) {
+    final raw = _prefs.getString(_keyFor(dayKey(day)));
+    if (raw == null) return AdhkarCategoryProgress.empty;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map<String, dynamic>) {
+        return AdhkarCategoryProgress.empty;
+      }
+      final entry = decoded[category];
+      if (entry is! Map<String, dynamic>) {
+        return AdhkarCategoryProgress.empty;
+      }
+      final counts = <String, int>{};
+      final rawCounts = entry['counts'];
+      if (rawCounts is Map<String, dynamic>) {
+        rawCounts.forEach((id, value) {
+          if (value is num) {
+            final count = value.toInt();
+            if (count > 0) counts[id] = count;
+          }
+        });
+      }
+      final completed = entry['completed'];
+      final total = entry['total'];
+      return AdhkarCategoryProgress(
+        counts: counts,
+        completedCount: completed is num ? completed.toInt() : 0,
+        totalCount: total is num ? total.toInt() : 0,
+      );
+    } on Object {
+      return AdhkarCategoryProgress.empty;
+    }
+  }
+
+  /// Saves [counts] for [category] on [day] and records the real totals.
+  Future<void> save({
+    required DateTime day,
+    required String category,
+    required Map<String, int> counts,
+    required int completedCount,
+    required int totalCount,
+  }) async {
+    final key = _keyFor(dayKey(day));
+    var doc = <String, dynamic>{};
+    final raw = _prefs.getString(key);
+    if (raw != null) {
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map<String, dynamic>) doc = decoded;
+      } on Object {
+        doc = <String, dynamic>{};
+      }
+    }
+    final clean = <String, int>{
+      for (final entry in counts.entries)
+        if (entry.value > 0) entry.key: entry.value,
+    };
+    doc[category] = <String, dynamic>{
+      'counts': clean,
+      'completed': completedCount,
+      'total': totalCount,
+    };
+    await _prefs.setString(key, jsonEncode(doc));
+    await _prune();
+  }
+
+  Future<void> _prune() async {
+    final keys =
+        _prefs.getKeys().where((key) => key.startsWith('$_prefix.')).toList()
+          ..sort();
+    if (keys.length <= maxDays) return;
+    for (final key in keys.take(keys.length - maxDays)) {
+      await _prefs.remove(key);
+    }
+  }
+}

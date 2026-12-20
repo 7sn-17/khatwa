@@ -111,3 +111,13 @@ The reading footer is now a floating bar; counters start at 0 and cycle
 0 → required count → 0; the default font is the smallest step; share sends a
 rendered card PNG with the app mark (not plain text). See
 `docs/adhkar-screen.md` → *1.2.1 reading polish*.
+
+
+## 1.3.2 OTA — حفظ التقدّم اليومي
+
+`AdhkarReadingScreen` يقبل الآن `progressService` و`progressCategory` و
+`progressDay` اختيارياً. عند تمريرها يستعيد عدّادات كل ذكر من
+`AdhkarProgressStore` (مفتاح يوم محلي + فئة) ويحفظ بعد كل ضغطة مع أعداد
+الإتمام والإجمالي الحقيقية، فيتحدّث `AdhkarTodayCard` فوراً عبر
+`AdhkarProgressService` وينتهي التقدّم اليومي تلقائياً في اليوم التالي.
+بدون تمرير الخدمة (اختبارات القراءة القديمة) يبقى السلوك المحلي كما هو.

@@ -18,6 +18,10 @@ prompt *or* a silent patch, never both.
 The consequences:
 
 - A Dart/UI/asset fix goes out as a **patch** (small, silent, no reinstall).
+- **Prefer a patch when one is possible (owner, 2026-12-20).** Do not cut a new
+  APK version for a change the patch channel can carry; build the patch against
+  the exact installed build and keep the APK for native/plugin/lockfile/removed-
+  asset changes or when a new host is genuinely required.
 - Native changes, a new plugin, or a version bump go out as a **release** (the
   dialog, because only a new APK can carry them).
 - A patch targets one exact build (`baseVersionCode` == the installed Android

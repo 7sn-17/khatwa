@@ -778,7 +778,6 @@
   "supervision": "الإشراف",
   "surah": "السورة",
   "surahs": "السور",
-  "thisWeek": "هذا الأسبوع",
   "timeLeft": "المتبقي حتى نهاية اليوم",
   "today": "اليوم",
   "todaysBidders": "مزايدو اليوم",
@@ -800,8 +799,6 @@
   "wirdToday": "ورد اليوم",
   "countdownPrefix": "يتبقى على نهاية اليوم",
   "damascusTime": "(توقيت دمشق)",
-  "weekNotDone": "لم تُنهِ بعد",
-  "wellDone": "أحسنت!",
   "showAll": "عرض الكل",
   "pagesPerDayShort": "{count} صفحات يومياً",
   "@pagesPerDayShort": {
@@ -2581,7 +2578,7 @@
       }
     }
   },
-  "chooseGroupSub": "تتغيّر البطاقة وسلسلة المجموعة وهذا الأسبوع والمزايدة بحسب المجموعة، وسلسلتك أنت ثابتة.",
+  "chooseGroupSub": "تتغيّر البطاقة وسلسلة المجموعة والمزايدة بحسب المجموعة، وسلسلتك أنت ثابتة.",
   "freezeBoldPoints10": "10 نقاط",
   "freezeBoldPrice": "100 نقطة",
   "freezeBoldOneFreeze": "تجميد واحد",

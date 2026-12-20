@@ -34,7 +34,7 @@ quotes its geometry:
 
 | Skeleton | Mirrors | Geometry it keeps |
 |---|---|---|
-| `_TodaySkeleton` | the Today card, stats row and week card | card radius 24; the stats cards' 80 px height, radius 16 and 8 px gaps; the week card's radius 18 and 9 px paddings |
+| `_TodaySkeleton` | the Today card, stats row and emerald Adhkar card | card radius 24; the stats cards' 80 px height, radius 16 and 8 px gaps; the Adhkar card's radius 26 and compact height |
 | `_GroupListSkeleton` | `_PublicGroupCard` | 16 px padding, radius 20, the 56×56 tile with radius 17 |
 | `_RankingSkeleton` | `_Podium` and `_RankRow` | podium block radius 24; rows `14/12` padding with a 32 px rank circle and a 44 px avatar |
 | `_StatsSkeleton` | `_QuickStats` | radius 18, `11/4` padding, four cells split by 1 px hairlines |

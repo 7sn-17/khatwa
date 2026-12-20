@@ -263,6 +263,12 @@ Behaviour:
 
 ## 6. OTA patches (silent background updates)
 
+**Prefer an OTA patch over a new APK for any patchable (Dart/UI/asset-only)
+change** against the exact installed build — the APK route is for native,
+plugin, lockfile or removed-asset changes, or when no eligible host exists.
+The owner approves the short `release_notes/patch_ar.txt` after the device
+test before `patch.yml` publishes anything.
+
 On top of the APK updater, Khatwa ships signed **over-the-air patches** via
 `flutter_patcher`: Dart/UI/asset fixes downloaded in the background and applied
 on the next launch, with automatic rollback and a "what's new" card. The two
