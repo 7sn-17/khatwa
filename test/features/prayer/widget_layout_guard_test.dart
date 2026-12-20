@@ -96,7 +96,7 @@ void main() {
     expect(kotlin, isNot(contains('KhatwaWidgetDate')));
   });
 
-  test('countdown chips stay rounded when tinted on every API level', () {
+  test('countdown chips keep their rounded XML shape when tinted', () {
     for (final name in <String>[
       'glass_bar',
       'grid',
@@ -108,21 +108,21 @@ void main() {
           .readAsStringSync();
       expect(
         xml,
-        contains('<ImageView android:id="@+id/widget_chip_bg"'),
+        contains('<LinearLayout android:id="@+id/widget_chip_bg"'),
         reason: name,
       );
       expect(
         xml,
-        isNot(contains('<LinearLayout android:id="@+id/widget_chip_bg"')),
+        contains('android:background="@drawable/widget_'),
         reason: name,
       );
     }
     final kotlin = File('tool/android_assets/kotlin/KhatwaWidgets.kt')
         .readAsStringSync();
-    expect(kotlin, contains('private fun tintShape('));
-    expect(kotlin, contains('"setColorFilter"'));
-    expect(kotlin, contains('"setImageAlpha"'));
-    expect(kotlin, isNot(contains('"setBackgroundColor"')));
+    expect(kotlin, contains('private fun tintBackground('));
+    expect(kotlin, contains('"setBackgroundTintList"'));
+    expect(kotlin, contains('ColorStateList.valueOf(color)'));
+    expect(kotlin, contains('Build.VERSION_CODES.S'));
   });
 
   test(

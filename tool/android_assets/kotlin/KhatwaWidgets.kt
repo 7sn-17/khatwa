@@ -8,6 +8,7 @@ import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -1585,9 +1586,8 @@ object KhatwaWidgetUpdater {
             withAlpha(theme.time, 0.68f), 0.36f * h * scale * 0.55f, fontDivisor,
         )
         // Solid capsule: the countdown colour is its fill, ink contrasts it.
-        tintShape(
-            views, R.id.widget_chip_bg, theme.countdown,
-            Color.alpha(theme.countdown),
+        tintBackground(
+            views, R.id.widget_chip_bg, theme.countdown, 0xFFFFFFFF.toInt(),
         )
         val ink = contrastInk(theme.countdown)
         text(
@@ -1628,9 +1628,9 @@ object KhatwaWidgetUpdater {
         chipSize: Float,
         fontDivisor: Float,
     ) {
-        tintShape(
-            views, R.id.widget_chip_bg, theme.title,
-            (Color.alpha(theme.title) * 0.16f).toInt(),
+        tintBackground(
+            views, R.id.widget_chip_bg,
+            withAlpha(theme.title, 0.16f), withAlpha(0xFFFFFFFF.toInt(), 0.16f),
         )
         text(
             views, R.id.widget_chip_label,
@@ -1644,20 +1644,25 @@ object KhatwaWidgetUpdater {
     }
 
     /**
-     * Tints an ImageView shape (rounded `android:src` drawable) with a solid
-     * colour and alpha. Image-backed shapes keep their rounded corners on every
-     * API level, unlike `setBackgroundColor`, which replaces the drawable with
-     * a square colour.
+     * Tints a rounded shape background without replacing it. Android 12+
+     * supports the remote `setBackgroundTintList` ColorStateList call, which
+     * keeps the XML corners; older launchers fall back to a solid colour.
+     * Default colours keep the XML shape untouched.
      */
-    private fun tintShape(
+    private fun tintBackground(
         views: RemoteViews,
         viewId: Int,
         color: Int,
-        alpha: Int,
+        defaultColor: Int,
     ) {
-        if (viewId == 0) return
-        views.setInt(viewId, "setColorFilter", color)
-        views.setInt(viewId, "setImageAlpha", alpha.coerceIn(0, 255))
+        if (viewId == 0 || color == defaultColor) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            views.setColorStateList(
+                viewId, "setBackgroundTintList", ColorStateList.valueOf(color),
+            )
+        } else {
+            views.setInt(viewId, "setBackgroundColor", color)
+        }
     }
 
     private fun renderGrid(

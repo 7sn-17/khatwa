@@ -812,10 +812,13 @@ design sign-off.
   clamped at zero); the date card was removed in 1.3.1 instead. Circular and
   timeDate ring stroke is ~double (`0.05` vs `0.026`) in preview and native.
   The native `theme` accepts all nine background keys and mirrors the Dart
-  default ink (black on light/mist/golden, white on the rest). Rounded shapes,
-  chips and highlights are ImageView `android:src` drawables tinted with
-  `setColorFilter`/`setImageAlpha`, never `setBackgroundColor` (which replaces
-  the drawable with a square). **Widget layouts may use only
+  default ink (black on light/mist/golden, white on the rest). Rounded chips
+  keep their XML shape background and are tinted with the remote
+  `setBackgroundTintList` ColorStateList call on Android 12+ (older launchers
+  fall back to a solid colour), never by replacing the layout with a wrapper
+  that breaks RemoteViews measurement; highlights are ImageView `android:src`
+  drawables tinted with `setColorFilter`/`setImageAlpha`. **Widget layouts may
+  use only
   RemoteViews-allowed classes** (FrameLayout / LinearLayout / ImageView /
   TextView / Chronometer) — never `Space` or plain `View`, which the launcher
   refuses to inflate and turns into «couldn't add widget»;
