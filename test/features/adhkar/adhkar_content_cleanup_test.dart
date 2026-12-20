@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:khatwa/features/adhkar/data/adhkar_content.dart';
+import 'package:khatwa/features/azkar_lab/reading/adhkar_item.dart';
 import 'package:khatwa/ui/models/adhkar_category_view.dart';
 
 /// Guards the bundled Adhkar corpus against the raw-import defects that were
@@ -71,6 +72,12 @@ void main() {
         );
         if (item.containsKey('sourceNote')) {
           expect(item['sourceNote'], isA<String>(), reason: reason);
+        }
+        if (item.containsKey('eveningText')) {
+          expect(item['eveningText'], isA<String>(), reason: reason);
+        }
+        if (item.containsKey('periods')) {
+          expect(item['periods'], isA<List<dynamic>>(), reason: reason);
         }
       }
     }
@@ -244,13 +251,57 @@ void main() {
     expect(total, greaterThanOrEqualTo(372));
     expect(total, 377);
 
+    const categoryCounts = <AdhkarCategoryId, int>{
+      AdhkarCategoryId.morning: 23,
+      AdhkarCategoryId.evening: 21,
+      AdhkarCategoryId.sleep: 20,
+      AdhkarCategoryId.afterPrayer: 8,
+      AdhkarCategoryId.misc: 4,
+      AdhkarCategoryId.duas: 105,
+    };
     for (final entry in categoryFiles.entries) {
       expect(
         content.forCategory(entry.key).length,
-        fileCounts[entry.value],
+        categoryCounts[entry.key],
         reason: entry.key.name,
       );
     }
+  });
+
+  test('morning and evening carry their own wording and period items', () {
+    final files = load();
+    final raw = <String, String>{
+      for (final file in _files)
+        file: File('${folder.path}/$file').readAsStringSync(),
+    };
+    final content = AdhkarContent.fromJson(raw);
+    final morning = content.forCategory(AdhkarCategoryId.morning);
+    final evening = content.forCategory(AdhkarCategoryId.evening);
+
+    expect(morning, hasLength(23));
+    expect(evening, hasLength(21));
+    final morningIds = morning.map((item) => item.id).toSet();
+    final eveningIds = evening.map((item) => item.id).toSet();
+    // Morning-only items never appear in the evening, and vice versa.
+    for (final id in <String>['hisn-093', 'hisn-094', 'hisn-095']) {
+      expect(morningIds, contains(id));
+      expect(eveningIds, isNot(contains(id)));
+    }
+    expect(eveningIds, contains('hisn-097'));
+    expect(morningIds, isNot(contains('hisn-097')));
+
+    AdhkarItem itemOf(List<AdhkarItem> items, String id) =>
+        items.firstWhere((item) => item.id == id);
+    expect(itemOf(morning, 'hisn-077').text, startsWith('أَصْبَحْنَا'));
+    expect(itemOf(evening, 'hisn-077').text, startsWith('أَمْسَيْنَا'));
+    expect(itemOf(evening, 'hisn-077').text, contains('اللَّيْلَةِ'));
+    expect(itemOf(morning, 'hisn-078').text, contains('النُّشُورُ'));
+    expect(itemOf(evening, 'hisn-078').text, contains('الْمَصِيرُ'));
+    expect(itemOf(evening, 'hisn-080').text, contains('أَمْسَيْتُ'));
+    expect(itemOf(evening, 'hisn-081').text, contains('مَا أَمْسَى بِي'));
+    expect(itemOf(evening, 'hisn-089').text, startsWith('أَمْسَيْنَا'));
+    expect(itemOf(evening, 'hisn-090').text, startsWith('أَمْسَيْنَا'));
+    expect(files['morning_evening.json'], hasLength(24));
   });
 }
 
