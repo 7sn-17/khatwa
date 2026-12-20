@@ -529,10 +529,14 @@ Strict downward dependency: **ui → logic → data**. Do not skip layers.
   `download.quranicaudio.com` / `cdn.mp3quran.net` (**BunnyCDN / MP3Quran**, no
   `github.com` anywhere in the path, and it answers HTTP `206` — measured), so
   nothing in recitation depends on a host Syria blocks. **Media notification:**
-  previous/next move a whole **surah** (custom Media3 commands, never ExoPlayer's
-  own seek-next which restarted verse one); each reciter carries a free portrait
-  URL (`Reciter.photoUrl`, QuranCDN / Way2Quran) used as notification artwork,
-  with a painted emerald/gold name card when no photo exists. **A member may also
+  previous/next move one **ayah** and are handled natively with the timings Dart
+  passes at load (custom Media3 commands, never ExoPlayer's own seek-next which
+  restarted verse one), so they keep working when the Flutter engine is gone;
+  crossing a surah edge falls back to Dart, and navigation is generation-guarded
+  so rapid taps never land on an older surah or reverse direction; each reciter
+  carries a free portrait URL (`Reciter.photoUrl`, QuranCDN / Way2Quran) used
+  as notification artwork, with a painted emerald/gold name card when no photo
+  exists. **A member may also
   download a reciter whole**
   (`data/recitation_audio_store.dart` + «تحميل القراء» in Settings → القراءة):
   one reciter at a time, surah by surah, sizes from the source's own catalog,
@@ -570,8 +574,9 @@ Strict downward dependency: **ui → logic → data**. Do not skip layers.
   `khatwa_media_playback` channel at IMPORTANCE_DEFAULT + VISIBILITY_PUBLIC
   (never LOW, which One UI hides, and never the shared `default_channel_id`,
   whose importance may already be frozen at LOW on a member's phone), and
-  exposes previous-ayah / play-pause / next-ayah / stop (ayah skips travel
-  back to Dart as custom commands, since only Dart knows the timings);
+  exposes previous-ayah / play-pause / next-ayah / stop (native ayah skips use
+  the verse timings passed with `load`; a surah-edge move travels back to Dart
+  as a custom command);
   `onTaskRemoved` keeps a playing recitation (card and stop stay reachable)
   and stops a paused one. The manifest also declares Media3's
   `MediaButtonReceiver`.
@@ -778,16 +783,16 @@ design sign-off.
   route), and the city list shows all bundled cities, grouped and scrollable.
   **No adhan audio or voices:** prayer notifications are ordinary local
   notifications with the regular system notification tone. **Prayer widgets:**
-  **nine** native AppWidgetProviders — one resizable provider per design
-  (circular / glassBar / gridImage / grid / arc / list / minimal / date /
-  timeDate) — in `tool/android_assets/`, driven by Dart's 32-day snapshot
+  **eight** native AppWidgetProviders — one resizable provider per design
+  (circular / glassBar / gridImage / grid / arc / list / minimal / date) — in
+  `tool/android_assets/`, driven by Dart's 32-day snapshot
   (`PrayerWidgetService`). **There is no size picker:** each design owns its
   canonical footprint (the provider's default cell size matches its shape); the
   member resizes on the home screen. Every design except gridImage offers nine
   per-instance material backgrounds — transparent / glass / solid dark / solid
   light / liquid / night gradient / golden / mist / waves — with defaults
-  preserving the previous fixed looks (transparent circular/minimal/timeDate,
-  glass glassBar, dark grid/arc/list/date; gridImage keeps its photo). The
+  preserving the previous fixed looks (transparent circular/minimal, glass
+  glassBar, dark grid/arc/list/date; gridImage keeps its photo). The
   materials are real painted surfaces, not flat fills: frosted glass with a
   bright edge and inner shadow, flowing emerald/teal/gold liquid with waves and
   blooms, deep green-black night with a glow, satin gold, pale mist, layered
@@ -798,15 +803,14 @@ design sign-off.
   regenerated on resize/type change. Transparent has no panel, only a subtle
   text shadow on the text for legibility. Every element has
   its own colour in `PrayerWidgetConfig` (ring/highlight, countdown, prayer
-  name, prayer time, title, plus timeDate's date, clock, prayer line,
-  remaining), changed by a preset palette and a full colour wheel with lightness
-  and hex preview; `withBackground` only follows white/black defaults while all
-  colours are still default, never overwriting custom choices. The ninth design
-  «الوقت والتاريخ» is a 2×2 circle: thick top-start clockwise arc with rounded
-  ends over a faint track, Umm al-Qura Hijri day+month, thin 12-hour clock with
-  ص/م, next prayer+time, compact remaining («5س 29د», «الإقامة …» during iqama,
-  clamped at zero). Circular and timeDate ring stroke is ~double (`0.05` vs
-  `0.026`) in preview and native. **Widget layouts may use only
+  name, prayer time, title), changed by a preset palette and a full colour wheel
+  with lightness and hex preview; `withBackground` only follows white/black
+  defaults while all colours are still default, never overwriting custom
+  choices. Circular ring stroke is ~double (`0.05` vs `0.026`) in preview and
+  native. The native `theme` accepts all nine background keys and mirrors the
+  Dart default ink (black on light/mist/golden, white on the rest); the
+  «الوقت والتاريخ» design was removed at the owner's request in the final 1.3.0
+  release, leaving eight designs. **Widget layouts may use only
   RemoteViews-allowed classes** (FrameLayout / LinearLayout / ImageView /
   TextView / Chronometer) — never `Space` or plain `View`, which the launcher
   refuses to inflate and turns into «couldn't add widget»;
@@ -814,9 +818,8 @@ design sign-off.
   `widget_preview.dart` mirrors the native composition for the gallery's live
   preview. Native updates use Chronometer + boundary AlarmManager ticks +
   boot/package/timezone/date receivers; the next alarm sleeps to the next real
-  change (only a placed timeDate adds a minute tick), and removing the last
-  widget cancels it. Per-widget-id config is saved natively
-  (`widget_config_<id>`) so editing one placed widget never changes another; a
+  change, and removing the last widget cancels it. Per-widget-id config is
+  saved natively (`widget_config_<id>`) so editing one placed widget never changes another; a
   placed widget's gallery edits save immediately. **A quiet in-app widget
   reminder** (`widget_reminder.dart`) appears on the times countdown after
   1.2s, at least 3 days apart and at most 3 times, never when any Khatwa widget

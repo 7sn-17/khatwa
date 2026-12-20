@@ -39,7 +39,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * The native home-screen prayer widgets: nine designs, one resizable provider
+ * The native home-screen prayer widgets: eight designs, one resizable provider
  * each. Every design paints the same background choice and the same relative
  * proportions as the in-app preview, so the home-screen widget matches what
  * the member saw in the gallery.
@@ -99,7 +99,6 @@ class KhatwaWidgetArc : KhatwaWidgetProvider()
 class KhatwaWidgetList : KhatwaWidgetProvider()
 class KhatwaWidgetMinimal : KhatwaWidgetProvider()
 class KhatwaWidgetDate : KhatwaWidgetProvider()
-class KhatwaWidgetTimeDate : KhatwaWidgetProvider()
 
 class KhatwaWidgetTickReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
@@ -147,7 +146,7 @@ object KhatwaWidgetUpdater {
         "الخَمِيس", "الجُمُعَة", "السَّبْت",
     )
 
-    // The nine families, one resizable provider each. The member resizes a
+    // The eight families, one resizable provider each. The member resizes a
     // placed widget on the home screen; there is no size picker.
     private val providers: Map<String, Class<*>> = linkedMapOf(
         "circular" to KhatwaWidgetCircular::class.java,
@@ -158,7 +157,6 @@ object KhatwaWidgetUpdater {
         "list" to KhatwaWidgetList::class.java,
         "minimal" to KhatwaWidgetMinimal::class.java,
         "date" to KhatwaWidgetDate::class.java,
-        "timeDate" to KhatwaWidgetTimeDate::class.java,
     )
 
     data class PrayerEntry(
@@ -178,10 +176,6 @@ object KhatwaWidgetUpdater {
         val name: Int,
         val time: Int,
         val title: Int,
-        val date: Int,
-        val clock: Int,
-        val prayerLine: Int,
-        val remaining: Int,
         val background: String,
         val showIqama: Boolean,
     ) {
@@ -353,10 +347,9 @@ object KhatwaWidgetUpdater {
 
     /**
      * One alarm at the next moment anything can change: a prayer, an iqama,
-     * midnight (date widget, hero image, a fresh day of times), or the next
-     * minute while a time/date clock is placed. The chronometers tick by
-     * themselves, so nothing wakes per second, and an ordinary widget sleeps
-     * until its next real change instead of a 15-minute watchdog.
+     * midnight (date widget, hero image, a fresh day of times). The chronometers
+     * tick by themselves, so nothing wakes per second, and an ordinary widget
+     * sleeps until its next real change instead of a 15-minute watchdog.
      */
     fun scheduleNext(context: Context) {
         try {
@@ -376,13 +369,6 @@ object KhatwaWidgetUpdater {
                         next = entry.iqamaMs
                     }
                 }
-            }
-            if (hasTimeDateWidgets(context)) {
-                val cal = Calendar.getInstance()
-                val sec = cal.get(Calendar.SECOND)
-                val millis = cal.get(Calendar.MILLISECOND)
-                val nextMinute = now + (60 - sec) * 1000L - millis + 120L
-                if (nextMinute < next) next = nextMinute
             }
             scheduleAt(context, next, ALARM_REQUEST, exact = true)
         } catch (_: Exception) {
@@ -425,17 +411,6 @@ object KhatwaWidgetUpdater {
                     false
                 }
             }
-        } catch (_: Exception) {
-            false
-        }
-    }
-
-    private fun hasTimeDateWidgets(context: Context): Boolean {
-        return try {
-            val manager = AppWidgetManager.getInstance(context)
-            manager.getAppWidgetIds(
-                ComponentName(context, KhatwaWidgetTimeDate::class.java),
-            ).isNotEmpty()
         } catch (_: Exception) {
             false
         }
@@ -564,48 +539,6 @@ object KhatwaWidgetUpdater {
         else "${gregorianLabel(ms)} · $hijri"
     }
 
-    private fun arabicDigits(value: Int): String = value.toString()
-        .map { ch ->
-            if (ch in '0'..'9') ('٠'.code + (ch - '0')).toChar() else ch
-        }
-        .joinToString("")
-
-    /** Umm al-Qura day (Arabic-Indic) and Arabic month name for the circle. */
-    private fun hijriDayMonth(ms: Long): Pair<String, String> {
-        return try {
-            val cal = IslamicCalendar()
-            cal.calculationType = IslamicCalendar.CalculationType.ISLAMIC_UMALQURA
-            cal.timeInMillis = ms
-            val day = cal.get(android.icu.util.Calendar.DAY_OF_MONTH)
-            val month = cal.get(android.icu.util.Calendar.MONTH)
-            val monthName = HIJRI_MONTHS.getOrNull(month)
-            if (monthName != null) arabicDigits(day) to monthName
-            else fallbackHijriDayMonth(ms)
-        } catch (_: Exception) {
-            fallbackHijriDayMonth(ms)
-        }
-    }
-
-    private fun fallbackHijriDayMonth(ms: Long): Pair<String, String> {
-        val cal = Calendar.getInstance()
-        cal.timeInMillis = ms
-        return arabicDigits(cal.get(Calendar.DAY_OF_MONTH)) to
-            GREGORIAN_MONTHS[cal.get(Calendar.MONTH)]
-    }
-
-    /** Compact remaining form: «5س 29د», clamped at zero, never negative. */
-    private fun compactRemaining(ms: Long): String {
-        val minutes = ms.coerceAtLeast(0L) / 60_000L
-        if (minutes <= 0L) return "0د"
-        val hours = minutes / 60L
-        val mins = minutes % 60L
-        return when {
-            hours > 0L && mins > 0L -> "${hours}س ${mins}د"
-            hours > 0L -> "${hours}س"
-            else -> "${mins}د"
-        }
-    }
-
     /** «3:04» plus «م» — the clock face and its half-day marker, separately. */
     private fun clockParts(ms: Long): Pair<String, String> {
         if (ms <= 0L) return "--:--" to ""
@@ -627,12 +560,17 @@ object KhatwaWidgetUpdater {
     }
 
     private fun defaultColor(background: String): Int =
-        if (background == "light") 0xFF000000.toInt() else 0xFFFFFFFF.toInt()
+        if (background == "light" || background == "mist" || background == "golden") {
+            0xFF000000.toInt()
+        } else {
+            0xFFFFFFFF.toInt()
+        }
 
     private fun theme(config: JSONObject, family: String): Theme {
         val storedBackground = config.optString("background", "")
         val background = when (storedBackground) {
-            "transparent", "glass", "dark", "light", "liquid" -> storedBackground
+            "transparent", "glass", "dark", "light", "liquid",
+            "night", "golden", "mist", "waves" -> storedBackground
             else -> defaultBackground(family)
         }
         val base = defaultColor(background)
@@ -643,10 +581,6 @@ object KhatwaWidgetUpdater {
             name = config.optInt("nameColor", ring),
             time = config.optInt("timeColor", ring),
             title = config.optInt("titleColor", base),
-            date = config.optInt("dateColor", ring),
-            clock = config.optInt("clockColor", ring),
-            prayerLine = config.optInt("prayerLineColor", ring),
-            remaining = config.optInt("remainingColor", ring),
             background = background,
             showIqama = config.optBoolean("showIqama", true),
         )
@@ -687,7 +621,6 @@ object KhatwaWidgetUpdater {
             "list" -> 320f to 255f
             "minimal" -> 190f to 175f
             "date" -> 320f to 170f
-            "timeDate" -> 160f to 160f
             else -> 280f to 170f
         }
         val options = try {
@@ -744,7 +677,6 @@ object KhatwaWidgetUpdater {
         val resourceFamily = when (family) {
             "gridImage" -> "grid_image"
             "glassBar" -> "glass_bar"
-            "timeDate" -> "time_date"
             else -> family
         }
         val layoutId = context.resources.getIdentifier(
@@ -788,9 +720,6 @@ object KhatwaWidgetUpdater {
             "list" -> renderList(context, views, theme, state, w, h, fontDivisor)
             "minimal" -> renderMinimal(views, theme, state, w, h, fontDivisor)
             "date" -> renderDate(views, theme, w, h, fontDivisor)
-            "timeDate" -> renderTimeDate(
-                context, views, theme, state, w, h, fontDivisor,
-            )
         }
         manager.updateAppWidget(widgetId, views)
     }
@@ -1075,7 +1004,7 @@ object KhatwaWidgetUpdater {
         val u = min(pw, ph).toFloat()
         val radius = when (family) {
             "glassBar" -> h / 2f
-            "circular", "timeDate" -> u / 2f
+            "circular" -> u / 2f
             else -> u * 0.16f
         }
         val clip = Path().apply {
@@ -1883,52 +1812,6 @@ object KhatwaWidgetUpdater {
         val tailVisibility = if (state.countdownVisible) View.VISIBLE else View.GONE
         views.setViewVisibility(R.id.widget_separator, tailVisibility)
         views.setViewVisibility(R.id.widget_next_label, tailVisibility)
-    }
-
-    private fun renderTimeDate(
-        context: Context,
-        views: RemoteViews,
-        theme: Theme,
-        state: State,
-        w: Float,
-        h: Float,
-        fontDivisor: Float,
-    ) {
-        val side = min(w, h)
-        views.setImageViewBitmap(
-            R.id.widget_ring, ringBitmap(theme.ring, state.progress, side),
-        )
-        val now = System.currentTimeMillis()
-        val (hijriDay, hijriMonth) = hijriDayMonth(now)
-        text(
-            views, R.id.widget_hijri_day, hijriDay,
-            theme.date, 0.135f * side, fontDivisor,
-        )
-        text(
-            views, R.id.widget_hijri_month, hijriMonth,
-            withAlpha(theme.date, 0.72f), 0.06f * side, fontDivisor,
-        )
-        val (nowFace, nowAmpm) = clockParts(now)
-        text(
-            views, R.id.widget_clock_face, nowFace,
-            theme.clock, 0.175f * side, fontDivisor,
-        )
-        text(
-            views, R.id.widget_clock_ampm, nowAmpm,
-            withAlpha(theme.clock, 0.72f), 0.175f * side * 0.42f, fontDivisor,
-        )
-        val (prayerFace, _) = clockParts(state.displayMs)
-        text(
-            views, R.id.widget_next_line,
-            "${state.displayName} ${prayerFace}",
-            theme.prayerLine, 0.072f * side, fontDivisor,
-        )
-        val remaining = compactRemaining(state.targetMs - now)
-        val remainingText = if (state.iqamaPhase) "الإقامة $remaining" else remaining
-        text(
-            views, R.id.widget_remaining, remainingText,
-            theme.remaining, 0.064f * side, fontDivisor,
-        )
     }
 
     private fun renderDate(

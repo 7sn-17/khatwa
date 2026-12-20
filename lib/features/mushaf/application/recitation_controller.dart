@@ -123,6 +123,7 @@ class RecitationController extends _$RecitationController {
   RecitationTimings? _timings;
   int? _loadedChapter;
   bool _advancing = false;
+  int _navigation = 0;
   Duration? _pendingSeek;
   Reciter _reciter = reciterById(null);
   String Function(int surah)? _nameOf;
@@ -135,10 +136,11 @@ class RecitationController extends _$RecitationController {
   RecitationState build() {
     final pb = _playback;
     _stateSub = pb.states.listen(_onSnapshot);
-    // Previous/next on the shade/lock-screen media card move one **surah**,
-    // not one ayah: the whole surah is one audio item, so the system's own
-    // next/previous would restart at verse one. The native card sends custom
-    // commands that arrive here.
+    // Previous/next on the shade/lock-screen media card move one **ayah**
+    // inside the surah natively; when the edge of a surah is reached the
+    // native card asks Dart to cross into the neighbouring surah. Keeping the
+    // in-surah move native means the buttons still work after the app task
+    // is swiped away and the Flutter engine is gone.
     _commandSub = pb.commands.listen((command) {
       if (!state.active) return;
       if (command == 'next') {
@@ -197,37 +199,48 @@ class RecitationController extends _$RecitationController {
   }
 
   /// Moves one whole surah forward ([delta] 1) or back (-1), preserving
-  /// whether the recitation is playing or paused. The notification's
-  /// previous/next buttons use this; at the ends of the mushaf it stays put.
-  Future<void> skipSurah(int delta) async {
+  /// whether the recitation is playing or paused. Used when the notification
+  /// crosses a surah boundary and by the end-of-surah auto-advance. At the
+  /// ends of the mushaf it stays put.
+  Future<void> skipSurah(int delta, {bool? atEnd}) async {
     final chapter = state.chapter;
     if (chapter == null) return;
     final target = chapter + delta;
     if (target < 1 || target > kMushafSurahs.length) return;
     final wasPlaying = state.status == RecitationStatus.playing;
+    final openAtEnd = atEnd ?? delta < 0;
+    final ayah = openAtEnd ? kMushafSurahs[target - 1].ayahCount : 1;
+    final location = '$target:$ayah';
     _pendingSeek = null;
     state = state.copyWith(
       chapter: target,
-      location: '$target:1',
+      location: location,
       status: RecitationStatus.preparing,
     );
-    await _open(chapter: target, location: '$target:1', autoPlay: wasPlaying);
+    await _open(
+      chapter: target,
+      location: location,
+      autoPlay: wasPlaying,
+      atEnd: openAtEnd,
+    );
   }
 
-  /// Moves one ayah forward ([delta] 1) or back (-1).
+  /// Moves one ayah forward ([delta] 1) or back (-1), crossing into the next
+  /// or previous surah at the edge. A tap always moves exactly one ayah, even
+  /// when tapped twice quickly: the target is updated before the seek awaits.
   Future<void> skipVerse(int delta) async {
+    if (delta == 0) return;
     final timings = _timings;
     final location = state.location;
     if (timings == null || location == null) return;
-    if (delta < 0 &&
-        state.position - state.ayahStart > const Duration(seconds: 3)) {
-      await _seekTo(timings.verse(location));
+    final index = timings.indexOf(location);
+    if (index < 0) return;
+    final targetIndex = index + delta;
+    if (targetIndex >= 0 && targetIndex < timings.verses.length) {
+      await _seekTo(timings.verses[targetIndex]);
       return;
     }
-    final index = timings.indexOf(location);
-    final target = timings.at(index + delta);
-    if (target == null) return;
-    await _seekTo(target);
+    await skipSurah(delta, atEnd: delta < 0);
   }
 
   /// Switches reciter without losing where the member is.
@@ -263,10 +276,11 @@ class RecitationController extends _$RecitationController {
 
   Future<void> _seekTo(VerseTiming? verse) async {
     if (verse == null) return;
+    final token = ++_navigation;
     _pendingSeek = verse.start;
-    await _playback.seek(verse.start);
     final chapter = state.chapter ?? int.parse(verse.location.split(':').first);
-    await _playback.updateMetadata(_mediaMetadata(chapter, verse.location));
+    // Commit the new location before awaiting the platform, so a second quick
+    // tap advances from this ayah instead of repeating the same target.
     state = state.copyWith(
       location: verse.location,
       ayahStart: verse.start,
@@ -274,25 +288,34 @@ class RecitationController extends _$RecitationController {
       position: verse.start,
     );
     cursor.value = RecitationCursor(location: verse.location);
+    await _playback.seek(verse.start);
+    if (!ref.mounted || token != _navigation) return;
+    await _playback.updateMetadata(_mediaMetadata(chapter, verse.location));
   }
 
   Future<void> _open({
     required int chapter,
     required String location,
     bool autoPlay = true,
+    bool atEnd = false,
   }) async {
+    final token = ++_navigation;
     _timings = null;
     _advancing = false;
     try {
       final timings = await ref
           .read(recitationStoreProvider)
           .timings(reciter: _reciter.id, chapter: chapter);
-      final verse = timings.verse(location) ?? timings.verses.first;
+      if (!ref.mounted || token != _navigation) return;
+      final verse = atEnd
+          ? timings.verses.last
+          : timings.verse(location) ?? timings.verses.first;
       final needsLoad = _loadedChapter != chapter;
       if (needsLoad) {
         final stored = await ref
             .read(recitationAudioStoreProvider)
             .file(reciter: _reciter.id, chapter: chapter);
+        if (!ref.mounted || token != _navigation) return;
         final uri = stored?.path ?? timings.audioUrl;
         final ok = await _playback.load(
           uri: uri,
@@ -300,17 +323,28 @@ class RecitationController extends _$RecitationController {
           owner: 'recitation',
           start: verse.start,
           autoPlay: autoPlay,
+          surahTitle: _title(chapter),
+          verseStartsMs: <int>[
+            for (final v in timings.verses) v.start.inMilliseconds,
+          ],
+          verseLabels: <String>[
+            for (final v in timings.verses) _arabicDigits('${v.ayah}'),
+          ],
         );
+        if (!ref.mounted || token != _navigation) return;
         if (!ok) throw StateError('media_load_failed');
         _loadedChapter = chapter;
       } else {
         await _playback.seek(verse.start);
+        if (!ref.mounted || token != _navigation) return;
         await _playback.updateMetadata(_mediaMetadata(chapter, verse.location));
+        if (!ref.mounted || token != _navigation) return;
         if (!autoPlay) await _playback.pause();
+        if (!ref.mounted || token != _navigation) return;
       }
       _timings = timings;
       _pendingSeek = null;
-      if (!ref.mounted) return;
+      if (!ref.mounted || token != _navigation) return;
       state = state.copyWith(
         location: verse.location,
         chapter: chapter,
@@ -321,10 +355,10 @@ class RecitationController extends _$RecitationController {
       );
       cursor.value = RecitationCursor(location: verse.location);
     } on RecitationUnavailable {
-      if (!ref.mounted) return;
+      if (!ref.mounted || token != _navigation) return;
       state = state.copyWith(status: RecitationStatus.failed);
     } on Object {
-      if (!ref.mounted) return;
+      if (!ref.mounted || token != _navigation) return;
       state = state.copyWith(status: RecitationStatus.failed);
     }
   }

@@ -63,7 +63,7 @@ void main() {
   PrayerWidgetPreview livePreview(WidgetTester tester) => tester
       .widget<PrayerWidgetPreview>(find.byType(PrayerWidgetPreview).first);
 
-  testWidgets('step 1 is a visual grid of the nine designs, no toggles', (
+  testWidgets('step 1 is a visual grid of the eight designs, no toggles', (
     tester,
   ) async {
     final c = PrayerController();
@@ -73,7 +73,7 @@ void main() {
     // Eight true previews, one per design card (the grid builds lazily, so
     // count the cards by scrolling through them).
     final seen = <String>{};
-    for (var i = 0; i < 9; i++) {
+    for (var i = 0; i < 8; i++) {
       for (final family in PrayerWidgetFamily.values) {
         if (find
             .byKey(ValueKey('widget_family_${family.key}'))
@@ -85,8 +85,8 @@ void main() {
       await tester.drag(find.byType(ListView), const Offset(0, -320));
       await tester.pumpAndSettle();
     }
-    expect(seen.length, 9);
-    expect(seen, contains('timeDate'));
+    expect(seen.length, 8);
+    expect(seen, isNot(contains('timeDate')));
     expect(find.byType(PrayerWidgetPreview), findsWidgets);
     // The useless light/dark preview toggles are gone.
     expect(find.byKey(const ValueKey('preview_wallpaper_dark')), findsNothing);

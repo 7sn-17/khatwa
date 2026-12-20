@@ -44,6 +44,37 @@ void main() {
     expect(kotlin, contains('CommandButton.ICON_STOP'));
   });
 
+  test('previous/next move one ayah natively and fall back at surah edges', () {
+    final controller = File(
+      'lib/features/mushaf/application/recitation_controller.dart',
+    ).readAsStringSync();
+    final playback = File('lib/core/media/audio_playback.dart')
+        .readAsStringSync();
+    expect(kotlin, contains('"الآية السابقة"'));
+    expect(kotlin, contains('"الآية التالية"'));
+    expect(
+      kotlin,
+      contains('ACTION_NEXT -> mainHandler.post { skipVerse(1) }'),
+    );
+    expect(
+      kotlin,
+      contains('ACTION_PREVIOUS -> mainHandler.post { skipVerse(-1) }'),
+    );
+    expect(kotlin, contains('private fun skipVerse(delta: Int)'));
+    expect(
+      kotlin,
+      contains('emitSurahCommand(if (delta > 0) "next" else "previous")'),
+    );
+    expect(kotlin, contains('verseStartsMs'));
+    expect(kotlin, contains('verseLabels'));
+    expect(playback, contains("'verseStartsMs': verseStartsMs"));
+    expect(playback, contains("'verseLabels': verseLabels"));
+    expect(controller, contains('verseStartsMs: <int>['));
+    expect(controller, contains('verseLabels: <String>['));
+    expect(controller, contains('token != _navigation'));
+    expect(controller, contains('await skipSurah(delta, atEnd: delta < 0);'));
+  });
+
   test('manifest declares the media service and media-button receiver', () {
     expect(patcher, contains('foregroundServiceType="mediaPlayback"'));
     expect(patcher, contains('androidx.media3.session.MediaSessionService'));

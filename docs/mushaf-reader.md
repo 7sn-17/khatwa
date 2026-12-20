@@ -341,8 +341,8 @@ flows with no gap.
   through the native Media3 `MediaSessionService` + ExoPlayer
   (`KhatwaPlayback.kt`), not `just_audio`. `MainActivity` is the standard
   `FlutterActivity` (its display-fix reader untouched); the service posts the
-  `khatwa_media_playback` channel card with **surah** previous/next, play/pause
-  and stop, and shows the reciter's free portrait (or a painted name card).
+  `khatwa_media_playback` channel card with **ayah** previous/next (native, using the verse timings
+  passed at load, with a Dart fallback at surah edges), play/pause and stop, and shows the reciter's free portrait (or a painted name card).
   The position ticker runs only while audio is playing.
 - One typed failure (`RecitationUnavailable`) becomes one clean sentence
   («تعذّر تشغيل التلاوة الآن.») with «إعادة المحاولة» — never a host, a code or a
@@ -640,3 +640,15 @@ any page beyond the daily portion:
   القارئ أو بطاقة اسم مرسومة عند غيابها. شريط القارئ العلوي يقيس التقدم داخل
   **الجزء الحالي** بدل 604 صفحات (كان نصف بكسل تقريباً عند الصفحة 3)، وشريط
   تقدّم الآية في بطاقة التلاوة أصبح 3px بعرض كامل.
+
+
+## 1.3.0 — إصلاح أزرار الإشعار (2026-12-20)
+
+* **السابق/التالي آيةً آية:** بطاقة الإشعار تنقل الآن آية واحدة إلى الأمام أو
+  الخلف. تُرسل مواقيت الآيات مع تحميل السورة إلى خدمة Media3 فتنفّذ الخدمة
+  الانتقال أصلياً وتحدّث العنوان والصورة، فيبقى الزرّان يعملان حتى لو أُغلقت
+  نافذة Flutter؛ وعند آخر آية أو أولها تُرسل الحركة إلى Dart للانتقال إلى
+  السورة التالية/السابقة. أُضيف حارس جيل في `RecitationController` يلغي
+  الطلبات القديمة عند الضغط السريع، وأُزيلت إعادة تشغيل الآية الحالية عند
+  زر السابق، فلا تنعكس الوجهة ولا تضيع الضغطة. بطاقة التلاوة العائمة تتبع
+  القواعد نفسها وتنتقل عبر حدود السور أيضاً.

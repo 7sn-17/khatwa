@@ -153,6 +153,15 @@ object KhatwaPlaybackBridge {
                 val volume = (call.argument<Number>("volume") ?: 1.0).toFloat()
                 val artworkUrl = call.argument<String>("artworkUrl") ?: ""
                 val owner = call.argument<String>("owner") ?: "recitation"
+                val surahTitle = call.argument<String>("surahTitle") ?: ""
+                val rawStarts =
+                    call.argument<List<*>>("verseStartsMs") ?: emptyList<Any?>()
+                val verseStartsMs = LongArray(rawStarts.size) { i ->
+                    (rawStarts[i] as? Number)?.toLong() ?: 0L
+                }
+                val rawLabels =
+                    call.argument<List<*>>("verseLabels") ?: emptyList<Any?>()
+                val verseLabels = rawLabels.map { it?.toString() ?: "" }
                 if (uri.isEmpty()) {
                     result.success(false)
                     return
@@ -170,6 +179,9 @@ object KhatwaPlaybackBridge {
                             volume = volume,
                             artworkUrl = artworkUrl,
                             owner = owner,
+                            surahTitle = surahTitle,
+                            verseStartsMs = verseStartsMs,
+                            verseLabels = verseLabels,
                         ),
                     )
                 }
@@ -266,8 +278,10 @@ class KhatwaPlaybackService : MediaSessionService() {
 
         /**
          * The one ordered action set for both the notification and Android's
-         * media panel. Previous/next are **surah** moves, handled by Dart;
-         * they are custom session commands, never the player's own next/prev
+         * media panel. Previous/next move one **ayah** inside the surah, which
+         * the service handles itself with the timings Dart passes at load; at
+         * a surah edge it asks Dart to cross into the neighbouring surah.
+         * They are custom session commands, never the player's own next/prev
          * (which on a single-surah file would restart at verse one).
          */
         fun mediaButtons(showPauseButton: Boolean): ImmutableList<CommandButton> {
@@ -290,7 +304,7 @@ class KhatwaPlaybackService : MediaSessionService() {
             val previous = custom(
                 CommandButton.ICON_PREVIOUS,
                 ACTION_PREVIOUS,
-                "السورة السابقة",
+                "الآية السابقة",
                 0,
             )
             val toggle = CommandButton.Builder(
@@ -308,7 +322,7 @@ class KhatwaPlaybackService : MediaSessionService() {
             val next = custom(
                 CommandButton.ICON_NEXT,
                 ACTION_NEXT,
-                "السورة التالية",
+                "الآية التالية",
                 2,
             )
             val stop = custom(
@@ -325,6 +339,13 @@ class KhatwaPlaybackService : MediaSessionService() {
     private lateinit var session: MediaSession
     private val mainHandler = Handler(Looper.getMainLooper())
     private var owner: String? = null
+    private var surahTitle: String = ""
+    private var verseStarts: LongArray = LongArray(0)
+    private var verseLabels: List<String> = emptyList()
+    private var currentTitle: String = ""
+    private var currentArtist: String = ""
+    private var currentAlbum: String = "خطوة"
+    private var currentArtworkUrl: String = ""
 
     // Only runs while audio is actually playing: a paused card does not need
     // four state pushes a second, and that wake-up was pure battery/CPU cost.
@@ -383,7 +404,7 @@ class KhatwaPlaybackService : MediaSessionService() {
                 // A single media item is a whole surah, so the player's own
                 // next/previous must never be offered: it would restart the
                 // current surah at verse one. The custom buttons above replace
-                // them with surah navigation.
+                // them with ayah navigation (surah edges fall back to Dart).
                 val playerCommands = MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS
                     .buildUpon()
                     .remove(Player.COMMAND_SEEK_TO_NEXT)
@@ -406,16 +427,8 @@ class KhatwaPlaybackService : MediaSessionService() {
             ): ListenableFuture<SessionResult> {
                 when (customCommand.customAction) {
                     ACTION_STOP -> mainHandler.post { stopAndFinish() }
-                    ACTION_NEXT -> KhatwaPlaybackBridge.emit(
-                        mapOf("type" to "command", "command" to "next", "owner" to owner),
-                    )
-                    ACTION_PREVIOUS -> KhatwaPlaybackBridge.emit(
-                        mapOf(
-                            "type" to "command",
-                            "command" to "previous",
-                            "owner" to owner,
-                        ),
-                    )
+                    ACTION_NEXT -> mainHandler.post { skipVerse(1) }
+                    ACTION_PREVIOUS -> mainHandler.post { skipVerse(-1) }
                 }
                 return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
             }
@@ -512,9 +525,19 @@ class KhatwaPlaybackService : MediaSessionService() {
         volume: Float,
         artworkUrl: String,
         owner: String,
+        surahTitle: String = "",
+        verseStartsMs: LongArray = LongArray(0),
+        verseLabels: List<String> = emptyList(),
     ): Boolean {
         return try {
             this.owner = owner
+            this.surahTitle = surahTitle
+            this.verseStarts = verseStartsMs
+            this.verseLabels = verseLabels
+            this.currentTitle = title
+            this.currentArtist = artist
+            this.currentAlbum = album
+            this.currentArtworkUrl = artworkUrl
             // stopAndFinish() removes the session so the card comes down;
             // if a bound system controller kept this service instance
             // alive, the next load must re-add it or the card never returns.
@@ -575,6 +598,10 @@ class KhatwaPlaybackService : MediaSessionService() {
         artworkUrl: String = "",
     ) {
         try {
+            currentTitle = title
+            currentArtist = artist
+            currentAlbum = album
+            currentArtworkUrl = artworkUrl
             val current = player.currentMediaItem ?: return
             val updated = current.buildUpon()
                 .setMediaMetadata(mediaMetadata(title, artist, album, artworkUrl))
@@ -586,6 +613,45 @@ class KhatwaPlaybackService : MediaSessionService() {
     fun stop(requestedOwner: String?) {
         if (requestedOwner != null && owner != null && requestedOwner != owner) return
         stopAndFinish()
+    }
+
+    /**
+     * Moves one ayah inside the loaded surah. Timings arrive with the load,
+     * so the notification buttons keep working even if the Flutter engine
+     * is gone. At a surah edge the move is handed to Dart, which can fetch
+     * the neighbouring surah; with no engine it is simply a no-op.
+     */
+    private fun skipVerse(delta: Int) {
+        val starts = verseStarts
+        if (starts.isEmpty()) {
+            emitSurahCommand(if (delta > 0) "next" else "previous")
+            return
+        }
+        val position = player.currentPosition.coerceAtLeast(0L)
+        var index = 0
+        for (i in starts.indices) {
+            if (starts[i] <= position) index = i else break
+        }
+        val target = index + delta
+        if (target < 0 || target >= starts.size) {
+            emitSurahCommand(if (delta > 0) "next" else "previous")
+            return
+        }
+        player.seekTo(starts[target])
+        val label = verseLabels.getOrNull(target) ?: (target + 1).toString()
+        val title = if (surahTitle.isNotEmpty()) {
+            "$surahTitle · آية $label"
+        } else {
+            currentTitle
+        }
+        updateMetadata(title, currentArtist, currentAlbum, currentArtworkUrl)
+        emitState()
+    }
+
+    private fun emitSurahCommand(command: String) {
+        KhatwaPlaybackBridge.emit(
+            mapOf("type" to "command", "command" to command, "owner" to owner),
+        )
     }
 
     private var fallbackArtist: String? = null

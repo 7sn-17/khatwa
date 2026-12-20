@@ -85,7 +85,7 @@ void main() {
 
       // A placed widget suppresses the reminder regardless of elapsed time.
       instances = <Object?>[
-        <String, Object?>{'id': 7, 'family': 'timeDate', 'config': ''},
+        <String, Object?>{'id': 7, 'family': 'date', 'config': ''},
       ];
       expect(
         await PrayerWidgetReminder.shouldShowNow(

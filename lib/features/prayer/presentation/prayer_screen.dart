@@ -589,7 +589,7 @@ class _WidgetReminderSlotState extends State<_WidgetReminderSlot> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'الوقت والتاريخ أو الصلاة القادمة أمامك دائماً.',
+                          'مواقيت الصلاة وورد اليوم أمامك دائماً.',
                           style: TextStyle(
                             fontSize: 12,
                             height: 1.4,

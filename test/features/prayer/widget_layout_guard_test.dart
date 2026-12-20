@@ -17,7 +17,7 @@ void main() {
         .whereType<File>()
         .where((f) => f.uri.pathSegments.last.startsWith('widget_'))
         .toList();
-    expect(files.length, 9);
+    expect(files.length, 8);
     for (final file in files) {
       final xml = file.readAsStringSync();
       final tags = RegExp('<([A-Za-z][A-Za-z0-9_.-]*)')
@@ -37,13 +37,13 @@ void main() {
     }
   });
 
-  test('exactly nine resizable widget providers exist', () {
+  test('exactly eight resizable widget providers exist', () {
     final info = Directory('tool/android_assets/res/xml')
         .listSync()
         .whereType<File>()
         .where((f) => f.uri.pathSegments.last.startsWith('widget_info_'))
         .toList();
-    expect(info.length, 9);
+    expect(info.length, 8);
     for (final file in info) {
       final xml = file.readAsStringSync();
       expect(xml.contains('android:resizeMode="horizontal|vertical"'), isTrue);
@@ -51,7 +51,7 @@ void main() {
     }
     final manifest = File('tool/android_assets/manifest_widget_receivers.xml')
         .readAsStringSync();
-    expect(RegExp('APPWIDGET_UPDATE').allMatches(manifest).length, 9);
+    expect(RegExp('APPWIDGET_UPDATE').allMatches(manifest).length, 8);
     final strings = File('tool/android_assets/res/values/strings_widget.xml')
         .readAsStringSync();
     for (final file in info) {
@@ -77,4 +77,30 @@ void main() {
       );
     }
   });
+  test(
+    'native backgrounds accept every material and keep their default ink',
+    () {
+      final kotlin = File('tool/android_assets/kotlin/KhatwaWidgets.kt')
+          .readAsStringSync();
+      for (final key in <String>[
+        'transparent',
+        'glass',
+        'dark',
+        'light',
+        'liquid',
+        'night',
+        'golden',
+        'mist',
+        'waves',
+      ]) {
+        expect(
+          kotlin.contains('"$key"'),
+          isTrue,
+          reason: 'native must accept the $key background',
+        );
+      }
+      expect(kotlin, contains('background == "light" || background == "mist"'));
+      expect(kotlin, contains('background == "golden"'));
+    },
+  );
 }

@@ -104,3 +104,14 @@ notification/session engine and channel, not a missing manifest permission.
 * **طاقة:** مؤقّت الإشعارات (250ms) يعمل أثناء التشغيل فقط؛ عند الإيقاف
   المؤقت/الجاهز يتوقف ولا يُرسل حالات مكرّرة، ويستأنف عند `onIsPlayingChanged`
   أو `play()`. كما يوقف `pause()` المؤقّت فوراً.
+
+
+## 1.3.0 — native ayah transport
+
+The card's previous/next buttons now move one ayah and are executed inside
+`KhatwaPlaybackService` from the verse timings sent with `load`
+(`verseStartsMs` / `verseLabels`). That keeps them alive after the app task is
+swiped away and the Flutter engine is gone; only a surah-edge move falls back
+to a Dart custom command. `RecitationController` serialises navigation with a
+generation token, so rapid taps can never resolve out of order or move
+backwards.
