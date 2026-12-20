@@ -291,10 +291,6 @@ class _TimesTab extends StatelessWidget {
     final total = next.time.difference(next.periodStart).inSeconds;
     final elapsed = c.now.difference(next.periodStart).inSeconds;
     final progress = total <= 0 ? 0.0 : (elapsed / total).clamp(0.0, 1.0);
-    final nextIqamaMinutes = c.iqamaMinutesFor(next.prayer);
-    final nextIqamaLabel = formatTimeAr(
-      next.time.add(Duration(minutes: nextIqamaMinutes)),
-    );
 
     return ListView(
       padding: EdgeInsets.zero,
@@ -377,17 +373,6 @@ class _TimesTab extends StatelessWidget {
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
-                if (nextIqamaMinutes > 0) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    'الإقامة $nextIqamaLabel',
-                    style: TextStyle(
-                      color: onPhoto.withValues(alpha: 0.85),
-                      fontSize: 14,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                ],
                 const SizedBox(height: 14),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 64),
@@ -401,7 +386,7 @@ class _TimesTab extends StatelessWidget {
                     ),
                   ),
                 ),
-                SizedBox(height: nextIqamaMinutes > 0 ? 34 : 54),
+                const SizedBox(height: 54),
               ],
             ),
           ],
