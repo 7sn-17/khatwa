@@ -123,6 +123,7 @@ class RecitationController extends _$RecitationController {
   RecitationTimings? _timings;
   int? _loadedChapter;
   bool _advancing = false;
+  bool _playWanted = true;
   int _navigation = 0;
   Duration? _pendingSeek;
   Reciter _reciter = reciterById(null);
@@ -136,11 +137,10 @@ class RecitationController extends _$RecitationController {
   RecitationState build() {
     final pb = _playback;
     _stateSub = pb.states.listen(_onSnapshot);
-    // Previous/next on the shade/lock-screen media card move one **ayah**
-    // inside the surah natively; when the edge of a surah is reached the
-    // native card asks Dart to cross into the neighbouring surah. Keeping the
-    // in-surah move native means the buttons still work after the app task
-    // is swiped away and the Flutter engine is gone.
+    // Previous/next on the shade/lock-screen media card move one whole
+    // **surah**: the whole surah is one audio item, so the system's own
+    // next/previous would restart at verse one. The native card forwards the
+    // custom commands here.
     _commandSub = pb.commands.listen((command) {
       if (!state.active) return;
       if (command == 'next') {
@@ -179,6 +179,7 @@ class RecitationController extends _$RecitationController {
     if (nameOf != null) _nameOf = nameOf;
     final chosen = reciter ?? _reciter;
     _reciter = chosen;
+    _playWanted = true;
     final chapter = int.parse(location.split(':').first);
     state = RecitationState(
       reciter: chosen,
@@ -192,24 +193,34 @@ class RecitationController extends _$RecitationController {
   /// Plays, or holds, what is open.
   Future<void> toggle() async {
     if (state.status == RecitationStatus.playing) {
+      _playWanted = false;
       await _playback.pause();
     } else if (state.status == RecitationStatus.paused) {
+      _playWanted = true;
       await _playback.play();
     }
   }
 
   /// Moves one whole surah forward ([delta] 1) or back (-1), preserving
-  /// whether the recitation is playing or paused. Used when the notification
-  /// crosses a surah boundary and by the end-of-surah auto-advance. At the
-  /// ends of the mushaf it stays put.
-  Future<void> skipSurah(int delta, {bool? atEnd}) async {
+  /// whether the recitation is playing or paused. Used by the notification's
+  /// previous/next buttons and the end-of-surah auto-advance. At the ends of
+  /// the mushaf it stays put. The target is committed before the network
+  /// read, and a generation token discards any older in-flight move, so rapid
+  /// taps cannot resolve out of order or reverse direction.
+  Future<void> skipSurah(int delta) async {
     final chapter = state.chapter;
     if (chapter == null) return;
     final target = chapter + delta;
     if (target < 1 || target > kMushafSurahs.length) return;
-    final wasPlaying = state.status == RecitationStatus.playing;
-    final openAtEnd = atEnd ?? delta < 0;
-    final ayah = openAtEnd ? kMushafSurahs[target - 1].ayahCount : 1;
+    await _openChapter(target, atEnd: false, autoPlay: _playWanted);
+  }
+
+  Future<void> _openChapter(
+    int target, {
+    required bool atEnd,
+    required bool autoPlay,
+  }) async {
+    final ayah = atEnd ? kMushafSurahs[target - 1].ayahCount : 1;
     final location = '$target:$ayah';
     _pendingSeek = null;
     state = state.copyWith(
@@ -220,8 +231,8 @@ class RecitationController extends _$RecitationController {
     await _open(
       chapter: target,
       location: location,
-      autoPlay: wasPlaying,
-      atEnd: openAtEnd,
+      autoPlay: autoPlay,
+      atEnd: atEnd,
     );
   }
 
@@ -240,7 +251,11 @@ class RecitationController extends _$RecitationController {
       await _seekTo(timings.verses[targetIndex]);
       return;
     }
-    await skipSurah(delta, atEnd: delta < 0);
+    final chapter = state.chapter;
+    if (chapter == null) return;
+    final target = chapter + delta;
+    if (target < 1 || target > kMushafSurahs.length) return;
+    await _openChapter(target, atEnd: delta < 0, autoPlay: _playWanted);
   }
 
   /// Switches reciter without losing where the member is.
@@ -259,6 +274,7 @@ class RecitationController extends _$RecitationController {
     await _open(
       chapter: int.parse(location.split(':').first),
       location: location,
+      autoPlay: _playWanted,
     );
   }
 
@@ -267,6 +283,7 @@ class RecitationController extends _$RecitationController {
     _timings = null;
     _loadedChapter = null;
     _advancing = false;
+    _playWanted = true;
     cursor.value = null;
     if (_playback.owner == 'recitation' || _playback.owner == null) {
       await _playback.stop(owner: 'recitation');
@@ -323,13 +340,6 @@ class RecitationController extends _$RecitationController {
           owner: 'recitation',
           start: verse.start,
           autoPlay: autoPlay,
-          surahTitle: _title(chapter),
-          verseStartsMs: <int>[
-            for (final v in timings.verses) v.start.inMilliseconds,
-          ],
-          verseLabels: <String>[
-            for (final v in timings.verses) _arabicDigits('${v.ayah}'),
-          ],
         );
         if (!ref.mounted || token != _navigation) return;
         if (!ok) throw StateError('media_load_failed');
@@ -344,6 +354,7 @@ class RecitationController extends _$RecitationController {
       }
       _timings = timings;
       _pendingSeek = null;
+      _playWanted = autoPlay;
       if (!ref.mounted || token != _navigation) return;
       state = state.copyWith(
         location: verse.location,
@@ -398,6 +409,7 @@ class RecitationController extends _$RecitationController {
       return;
     }
     final playing = snapshot.playing;
+    _playWanted = playing;
     final next = playing ? RecitationStatus.playing : RecitationStatus.paused;
     if (next != state.status) state = state.copyWith(status: next);
   }
@@ -443,7 +455,7 @@ class RecitationController extends _$RecitationController {
         location: '$next:1',
         status: RecitationStatus.preparing,
       );
-      await _open(chapter: next, location: '$next:1');
+      await _open(chapter: next, location: '$next:1', autoPlay: _playWanted);
     } finally {
       _advancing = false;
     }

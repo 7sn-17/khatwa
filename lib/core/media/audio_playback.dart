@@ -73,10 +73,9 @@ class KhatwaPlayback {
   Stream<KhatwaPlaybackSnapshot> get states => _states.stream;
   Stream<String> get errors => _errors.stream;
 
-  /// Surah-boundary commands from the system media card (`next` /
-  /// `previous`). Ayah moves inside the current surah are handled natively
-  /// with the timings passed at load, so they keep working even when the
-  /// Flutter engine is gone; only crossing into another surah comes here.
+  /// Surah-skip commands from the system media card (`next` / `previous`).
+  /// The whole surah is one audio item, so the system's own next/previous
+  /// cannot be used; Dart moves to the neighbouring surah.
   Stream<String> get commands => _mediaCommands.stream;
 
   /// Starts listening to the native service's state stream. Safe to call more
@@ -149,9 +148,6 @@ class KhatwaPlayback {
     Duration start = Duration.zero,
     double volume = 1.0,
     bool autoPlay = true,
-    String surahTitle = '',
-    List<int> verseStartsMs = const <int>[],
-    List<String> verseLabels = const <String>[],
   }) async {
     final ok = await _invoke<bool>('load', <String, Object>{
       'uri': uri,
@@ -164,9 +160,6 @@ class KhatwaPlayback {
       'autoPlay': autoPlay,
       'volume': volume.clamp(0.0, 1.0),
       'owner': owner,
-      'surahTitle': surahTitle,
-      'verseStartsMs': verseStartsMs,
-      'verseLabels': verseLabels,
     });
     return ok ?? false;
   }
