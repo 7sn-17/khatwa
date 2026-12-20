@@ -20,7 +20,7 @@ enum PrayerWidgetFamily {
   arc,
   list,
   minimal,
-  date,
+  timeDate,
 }
 
 extension PrayerWidgetFamilyKey on PrayerWidgetFamily {
@@ -32,7 +32,7 @@ extension PrayerWidgetFamilyKey on PrayerWidgetFamily {
     PrayerWidgetFamily.arc => 'arc',
     PrayerWidgetFamily.list => 'list',
     PrayerWidgetFamily.minimal => 'minimal',
-    PrayerWidgetFamily.date => 'date',
+    PrayerWidgetFamily.timeDate => 'timeDate',
   };
   String get arabic => switch (this) {
     PrayerWidgetFamily.circular => 'الدائرة الشفافة',
@@ -42,7 +42,7 @@ extension PrayerWidgetFamilyKey on PrayerWidgetFamily {
     PrayerWidgetFamily.arc => 'قوس النهار',
     PrayerWidgetFamily.list => 'قائمة اليوم',
     PrayerWidgetFamily.minimal => 'المصغّر الشفاف',
-    PrayerWidgetFamily.date => 'التاريخ بخط عربي',
+    PrayerWidgetFamily.timeDate => 'الوقت والتاريخ',
   };
   String get hint => switch (this) {
     PrayerWidgetFamily.circular =>
@@ -66,9 +66,9 @@ extension PrayerWidgetFamilyKey on PrayerWidgetFamily {
     PrayerWidgetFamily.minimal =>
       'بلا صندوق وبلا حلقة: اسم الصلاة بخط عربي '
           'كبير، والوقت والعدّاد تحته.',
-    PrayerWidgetFamily.date =>
-      'اليوم بخط عربي كبير، والتاريخان الميلادي '
-          'والهجري تحته.',
+    PrayerWidgetFamily.timeDate =>
+      'دائرة كبيرة: التاريخ الهجري، والساعة، والصلاة '
+          'القادمة، والوقت المتبقي حتى الأذان.',
   };
 
   /// Home-screen hint shown under the design in the gallery. The member
@@ -97,6 +97,76 @@ enum PrayerWidgetBackground {
 
 const List<PrayerWidgetBackground> kPrayerWidgetBackgrounds =
     PrayerWidgetBackground.values;
+
+/// The compact remaining-time wording for the time/date circle, e.g. «5س 29د».
+/// Negative durations are clamped at zero, so the widget can never show a
+/// value below zero.
+String formatCompactRemaining(Duration remaining) {
+  final safe = remaining.isNegative ? Duration.zero : remaining;
+  final totalMinutes = safe.inMinutes;
+  if (totalMinutes <= 0) return '0د';
+  final h = totalMinutes ~/ 60;
+  final m = totalMinutes % 60;
+  if (h > 0) return m > 0 ? '$hس $mد' : '$hس';
+  return '$mد';
+}
+
+/// The remaining line for the time/date circle: «الإقامة 12د» during iqama.
+String formatWidgetRemaining(Duration remaining, {bool iqama = false}) {
+  final compact = formatCompactRemaining(remaining);
+  return iqama ? 'الإقامة $compact' : compact;
+}
+
+const List<String> _arabicIndicDigits = <String>[
+  '٠',
+  '١',
+  '٢',
+  '٣',
+  '٤',
+  '٥',
+  '٦',
+  '٧',
+  '٨',
+  '٩',
+];
+
+String arabicIndicNumber(int value) => value
+    .toString()
+    .split('')
+    .map((ch) => _arabicIndicDigits[int.parse(ch)])
+    .join();
+
+int? _parseDayNumber(String raw) {
+  final normalized = raw.replaceAllMapped(RegExp('[٠-٩]'), (m) {
+    return '${m.group(0)!.codeUnitAt(0) - 0x0660}';
+  });
+  return int.tryParse(normalized);
+}
+
+/// The Hijri day number (Arabic-Indic) and Arabic month name for the
+/// time/date circle. [ummAlQuraLabel] is the native Umm al-Qura label already
+/// used everywhere else; when it is absent (or unreadable) the app's tabular
+/// fallback is the only other source. Never a second native calculation.
+({String day, String month}) hijriDayMonth(
+  DateTime date, {
+  String? ummAlQuraLabel,
+}) {
+  int? day;
+  var month = '';
+  final label = ummAlQuraLabel?.trim();
+  if (label != null && label.isNotEmpty) {
+    final monthIndex = hijriMonthNames.indexWhere(label.contains);
+    if (monthIndex >= 0) month = hijriMonthNames[monthIndex];
+    final match = RegExp('[0-9٠-٩]+').firstMatch(label);
+    if (match != null) day = _parseDayNumber(match.group(0)!);
+  }
+  if (day == null || month.isEmpty) {
+    final fallback = hijriFromGregorian(date);
+    day ??= fallback.day;
+    if (month.isEmpty) month = hijriMonthNames[fallback.month - 1];
+  }
+  return (day: arabicIndicNumber(day), month: month);
+}
 
 /// One curated colour in the gallery's palette. White and black are first so
 /// the plain choices are always one tap away.
@@ -135,7 +205,8 @@ String prayerWidgetSwatchName(int argb) {
 }
 
 /// Member-tunable appearance for the widgets. Every element has its own
-/// colour — ring/highlight, countdown, prayer name, prayer time, title — and
+/// colour — ring/highlight, countdown, prayer name, prayer time, title, plus
+/// the time/date circle's date, clock, prayer line and remaining line — and
 /// the background type and colours are saved per placed widget instance. The
 /// surface is one of the nine materials; the image card keeps its photo.
 class PrayerWidgetConfig {
@@ -147,6 +218,10 @@ class PrayerWidgetConfig {
     this.nameColor = 0xFFFFFFFF,
     this.timeColor = 0xFFFFFFFF,
     this.titleColor = 0xFFFFFFFF,
+    this.dateColor = 0xFFFFFFFF,
+    this.clockColor = 0xFFFFFFFF,
+    this.prayerLineColor = 0xFFFFFFFF,
+    this.remainingColor = 0xFFFFFFFF,
     this.showIqama = true,
   });
 
@@ -162,6 +237,10 @@ class PrayerWidgetConfig {
       nameColor: color,
       timeColor: color,
       titleColor: color,
+      dateColor: color,
+      clockColor: color,
+      prayerLineColor: color,
+      remainingColor: color,
     );
   }
 
@@ -191,6 +270,10 @@ class PrayerWidgetConfig {
       nameColor: read('nameColor', ring),
       timeColor: read('timeColor', ring),
       titleColor: read('titleColor', defaultColor),
+      dateColor: read('dateColor', ring),
+      clockColor: read('clockColor', ring),
+      prayerLineColor: read('prayerLineColor', ring),
+      remainingColor: read('remainingColor', ring),
       showIqama: map['showIqama'] is! bool || map['showIqama'] as bool,
     );
   }
@@ -203,12 +286,12 @@ class PrayerWidgetConfig {
   ) => switch (family) {
     PrayerWidgetFamily.circular ||
     PrayerWidgetFamily.minimal ||
-    PrayerWidgetFamily.gridImage => PrayerWidgetBackground.transparent,
+    PrayerWidgetFamily.gridImage ||
+    PrayerWidgetFamily.timeDate => PrayerWidgetBackground.transparent,
     PrayerWidgetFamily.glassBar => PrayerWidgetBackground.glass,
     PrayerWidgetFamily.grid ||
     PrayerWidgetFamily.arc ||
-    PrayerWidgetFamily.list ||
-    PrayerWidgetFamily.date => PrayerWidgetBackground.dark,
+    PrayerWidgetFamily.list => PrayerWidgetBackground.dark,
   };
 
   /// The harmonious default text family for a background: white on
@@ -234,6 +317,10 @@ class PrayerWidgetConfig {
   final int nameColor;
   final int timeColor;
   final int titleColor;
+  final int dateColor;
+  final int clockColor;
+  final int prayerLineColor;
+  final int remainingColor;
 
   /// Whether the widget switches to the iqama countdown after the adhan.
   /// The iqama duration itself is app-determined (prayer settings), never
@@ -247,6 +334,10 @@ class PrayerWidgetConfig {
     nameColor,
     timeColor,
     titleColor,
+    dateColor,
+    clockColor,
+    prayerLineColor,
+    remainingColor,
   ];
 
   /// The base-colour choice: one colour for every element at once.
@@ -256,6 +347,10 @@ class PrayerWidgetConfig {
     nameColor: argb,
     timeColor: argb,
     titleColor: argb,
+    dateColor: argb,
+    clockColor: argb,
+    prayerLineColor: argb,
+    remainingColor: argb,
   );
 
   /// Changes the surface without silently overriding the member's own
@@ -278,6 +373,10 @@ class PrayerWidgetConfig {
     int? nameColor,
     int? timeColor,
     int? titleColor,
+    int? dateColor,
+    int? clockColor,
+    int? prayerLineColor,
+    int? remainingColor,
     bool? showIqama,
   }) => PrayerWidgetConfig(
     family: family ?? this.family,
@@ -287,6 +386,10 @@ class PrayerWidgetConfig {
     nameColor: nameColor ?? this.nameColor,
     timeColor: timeColor ?? this.timeColor,
     titleColor: titleColor ?? this.titleColor,
+    dateColor: dateColor ?? this.dateColor,
+    clockColor: clockColor ?? this.clockColor,
+    prayerLineColor: prayerLineColor ?? this.prayerLineColor,
+    remainingColor: remainingColor ?? this.remainingColor,
     showIqama: showIqama ?? this.showIqama,
   );
 
@@ -298,6 +401,10 @@ class PrayerWidgetConfig {
     'nameColor': nameColor,
     'timeColor': timeColor,
     'titleColor': titleColor,
+    'dateColor': dateColor,
+    'clockColor': clockColor,
+    'prayerLineColor': prayerLineColor,
+    'remainingColor': remainingColor,
     'showIqama': showIqama,
   };
 }

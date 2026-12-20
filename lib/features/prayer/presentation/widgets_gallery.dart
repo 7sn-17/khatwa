@@ -14,7 +14,7 @@ import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The widgets gallery in two steps: a visual grid of the eight designs,
+/// The widgets gallery in two steps: a visual grid of the nine designs,
 /// each shown as a true preview on a dark wallpaper, then one customisation
 /// screen (live preview, background choice, base and per-element colours with
 /// full colour wheel, iqama toggle, one save/add button). A placed widget
@@ -562,6 +562,40 @@ class _Element {
 }
 
 List<_Element> _elementsFor(PrayerWidgetFamily family) {
+  if (family == PrayerWidgetFamily.timeDate) {
+    return [
+      _Element(
+        'ring',
+        'القوس',
+        (c) => c.ringColor,
+        (c, v) => c.copyWith(ringColor: v),
+      ),
+      _Element(
+        'date',
+        'التاريخ',
+        (c) => c.dateColor,
+        (c, v) => c.copyWith(dateColor: v),
+      ),
+      _Element(
+        'clock',
+        'الساعة',
+        (c) => c.clockColor,
+        (c, v) => c.copyWith(clockColor: v),
+      ),
+      _Element(
+        'prayer_line',
+        'سطر الصلاة',
+        (c) => c.prayerLineColor,
+        (c, v) => c.copyWith(prayerLineColor: v),
+      ),
+      _Element(
+        'remaining',
+        'الوقت المتبقي',
+        (c) => c.remainingColor,
+        (c, v) => c.copyWith(remainingColor: v),
+      ),
+    ];
+  }
   return [
     _Element(
       'ring',

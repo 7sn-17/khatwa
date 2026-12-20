@@ -192,6 +192,17 @@ class PrayerWidgetPreviewData {
         );
 
   String get dateLine => '$gregorianLabel · $hijriLabel';
+
+  /// The two-line Hijri date of the time/date circle: Arabic-Indic day number
+  /// and the Arabic month name, from the same Umm al-Qura source as
+  /// [hijriLabel].
+  ({String day, String month}) get hijriDayMonthParts =>
+      hijriDayMonth(now, ummAlQuraLabel: hijriOverride);
+
+  /// Compact remaining time for the time/date circle, clamped at zero and
+  /// labelled «الإقامة» during the iqama phase.
+  String get compactRemaining =>
+      formatWidgetRemaining(countdown, iqama: iqamaPhase);
 }
 
 /// Renders the true visual design of a home-screen widget inside the app so
@@ -232,7 +243,7 @@ class PrayerWidgetPreview extends StatelessWidget {
       PrayerWidgetFamily.arc => const Size(340, 185),
       PrayerWidgetFamily.list => const Size(340, 255),
       PrayerWidgetFamily.minimal => const Size(190, 175),
-      PrayerWidgetFamily.date => const Size(340, 170),
+      PrayerWidgetFamily.timeDate => const Size(160, 160),
     };
   }
 
@@ -300,6 +311,10 @@ class _Design extends StatelessWidget {
   Color get name => Color(config.nameColor);
   Color get time => Color(config.timeColor);
   Color get title => Color(config.titleColor);
+  Color get date => Color(config.dateColor);
+  Color get clock => Color(config.clockColor);
+  Color get prayerLine => Color(config.prayerLineColor);
+  Color get remaining => Color(config.remainingColor);
 
   static Color dim(Color c) => c.withValues(alpha: 0.68);
   static Color on(Color c) =>
@@ -500,7 +515,7 @@ class _Design extends StatelessWidget {
       PrayerWidgetFamily.arc => _arcCard(),
       PrayerWidgetFamily.list => _listCard(),
       PrayerWidgetFamily.minimal => _minimal(),
-      PrayerWidgetFamily.date => _dateCard(),
+      PrayerWidgetFamily.timeDate => _timeDate(),
     };
   }
 
@@ -934,27 +949,79 @@ class _Design extends StatelessWidget {
     );
   }
 
-  Widget _dateCard() {
-    return _shell(
-      Center(
-        child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: width * 0.06),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
+  /// الوقت والتاريخ: a large ring around the Hijri date, the live clock, the
+  /// next prayer line and the compact remaining time.
+  Widget _timeDate() {
+    final side = math.min(width, height);
+    final hm = data.hijriDayMonthParts;
+    return Center(
+      child: SizedBox(
+        width: side,
+        height: side,
+        child: _shell(
+          Stack(
+            alignment: Alignment.center,
             children: [
-              _text(
-                data.weekdayLabel,
-                math.min(width * 0.135, height * 0.42),
-                name,
-                family: _amiri,
+              Positioned.fill(
+                child: CustomPaint(
+                  painter: _CircleProgressPainter(
+                    color: ring,
+                    progress: data.progress,
+                  ),
+                ),
               ),
-              _text(
-                data.dateLine,
-                math.min(width * 0.042, height * 0.14),
-                title.withValues(alpha: 0.85),
+              Padding(
+                padding: EdgeInsets.all(side * 0.21),
+                child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _text(
+                          hm.day,
+                          side * 0.135,
+                          date,
+                          weight: FontWeight.w800,
+                          shadows: _shadows,
+                        ),
+                        _text(
+                          hm.month,
+                          side * 0.06,
+                          dim(date),
+                          weight: FontWeight.w600,
+                          shadows: _shadows,
+                        ),
+                        SizedBox(height: side * 0.012),
+                        _timeText(
+                          data.now,
+                          side * 0.175,
+                          clock,
+                          weight: FontWeight.w400,
+                          shadows: _shadows,
+                        ),
+                        SizedBox(height: side * 0.01),
+                        _text(
+                          '${data.prayer.arabic} ${_short(data.time)}',
+                          side * 0.072,
+                          prayerLine,
+                          shadows: _shadows,
+                        ),
+                        SizedBox(height: side * 0.008),
+                        _text(
+                          data.compactRemaining,
+                          side * 0.064,
+                          remaining,
+                          shadows: _shadows,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
             ],
           ),
+          radius: side / 2,
         ),
       ),
     );

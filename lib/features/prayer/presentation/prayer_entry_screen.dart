@@ -57,9 +57,10 @@ class _PrayerEntryScreenState extends ConsumerState<PrayerEntryScreen> {
     );
   }
 
-  /// First entry: one combined flow for notifications, exact alarms and
-  /// location. Notifications are ordinary system notifications with the regular
-  /// notification tone.
+  /// First entry: ask for location permission immediately, then show the
+  /// combined permissions card with exactly what is granted and what still
+  /// needs action. Notifications are ordinary system notifications with the
+  /// regular notification tone.
   Future<void> _maybePromptPermissions(PrayerController controller) async {
     if (!mounted) return;
     var firstRun = false;
@@ -73,6 +74,14 @@ class _PrayerEntryScreenState extends ConsumerState<PrayerEntryScreen> {
         await controller.markPermissionsPromptSeen();
       } on Object {
         // A store that cannot answer must not block the screen.
+      }
+      if (!mounted) return;
+      // The system location prompt comes first; a refusal simply leaves the
+      // location row in the card below with its city-picker action.
+      try {
+        await controller.useGps();
+      } on Object {
+        // The card below reports the real permission state.
       }
       if (!mounted) return;
       final choice = await showKhatwaDialog<String>(
