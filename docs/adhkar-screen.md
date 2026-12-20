@@ -120,7 +120,7 @@ was substituted. The earlier temporary placeholder was removed.
 ## Content
 
 `AdhkarContent` reads `assets/adhkar_content/*.json` (bundled, offline):
-`morning_evening.json` 24 (shared by الصباح and المساء), `sleep.json` 20,
+`morning_evening.json` 24 (الصباح 23 والمساء 21 بعد `periods` و`eveningText`), `sleep.json` 20,
 `prayer.json` 8, `waking.json` 4 (متنوعة), `duas.json` 105, `daily.json` 216 —
 377 items in the six files. The content was cleaned of raw-import artifacts and
 split merged cards documented in `docs/adhkar-content-audit.md` (ids, counts and
