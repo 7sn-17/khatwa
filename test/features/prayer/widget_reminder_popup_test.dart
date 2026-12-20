@@ -53,10 +53,7 @@ void main() {
     final reminder = find.byKey(const ValueKey('widget_reminder'));
     expect(reminder, findsOneWidget);
     expect(find.byType(KhatwaDialogCard), findsOneWidget);
-    expect(
-      find.ancestor(of: reminder, matching: find.byType(KhatwaDialogCard)),
-      findsOneWidget,
-    );
+    expect(tester.widget<KhatwaDialogCard>(reminder), isA<KhatwaDialogCard>());
     expect(
       find.descendant(of: find.byType(ListView), matching: reminder),
       findsNothing,

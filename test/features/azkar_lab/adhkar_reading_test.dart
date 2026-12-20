@@ -31,6 +31,7 @@ Future<void> _pump(
   addTearDown(t.view.reset);
   await t.pumpWidget(
     MaterialApp(
+      key: UniqueKey(),
       theme: AppTheme.light,
       home: AdhkarReadingScreen(
         title: 'أذكار الصباح',
