@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:http/http.dart' as http;
+import 'package:khatwa/features/mushaf/data/recitation_reciters.dart';
 import 'package:khatwa/features/mushaf/data/recitation_store.dart';
 import 'package:khatwa/features/mushaf/data/recitation_timings.dart';
 import 'package:path_provider/path_provider.dart';
@@ -35,6 +36,20 @@ class RecitationAudioStore {
   Future<List<ChapterAudio>> catalog(int reciter) async {
     final cached = _catalogs[reciter];
     if (cached != null) return cached;
+    final info = reciterById(reciter);
+    if (info.source == ReciterSource.mp3quran) {
+      final chapters = <ChapterAudio>[
+        for (final chapter in info.chapters)
+          ChapterAudio(
+            chapter: chapter,
+            url: info.audioUrlFor(chapter),
+            bytes: 0,
+            duration: Duration.zero,
+          ),
+      ];
+      _catalogs[reciter] = chapters;
+      return chapters;
+    }
     final http.Response response;
     try {
       response = await _client

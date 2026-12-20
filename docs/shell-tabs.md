@@ -1,12 +1,18 @@
 # The shell and its four tabs
 
 The app's home is one shell (`AppShell`, `lib/core/router/app_router.dart`) with
-four bottom tabs — اليوم، المصحف، مجموعات، الترتيب — that can be **tapped** and
+four bottom tabs — اليوم، عُدّة، مجموعات، الترتيب — that can be **tapped** and
 **swiped**. Everything about the swipe lives in one place:
 `lib/ui/widgets/tab_pager.dart` (`KhatwaTabPager` + `KhatwaTabController`), and
 everything about the bar's own motion stays in `KhatwaBottomNav`
 (`lib/ui/widgets/navigation_and_feedback.dart`). The profile is not a tab: it
 opens from the top-bar avatar.
+
+The second tab is the «عُدّة» gateway (three cards: المصحف عريضاً، ومواقيت الصلاة
+والأذكار تحته) — see `docs/udda-gateway.md`. The Mushaf screen is **pushed above
+it** on `KhatwaSubRoute` with its own `ScrollController`, so back returns to the
+gateway and the gateway keeps its own scroll position. Every other mushaf entry
+(wird, group, the reader's own entries) still opens the reader directly.
 
 ## Structure
 

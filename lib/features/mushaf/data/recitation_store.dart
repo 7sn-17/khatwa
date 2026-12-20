@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:http/http.dart' as http;
+import 'package:khatwa/features/mushaf/data/recitation_reciters.dart';
 import 'package:khatwa/features/mushaf/data/recitation_timings.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -83,9 +84,14 @@ class RecitationStore {
     final fromDisk = await _readCache(key);
     final raw =
         fromDisk ?? await _fetch(reciter: reciter, chapter: chapter, key: key);
-    final timings = RecitationTimings.fromJson(
-      jsonDecode(raw) as Map<String, Object?>,
-    );
+    final decoded = jsonDecode(raw) as Map<String, Object?>;
+    final info = reciterById(reciter);
+    final timings = info.source == ReciterSource.mp3quran
+        ? RecitationTimings.fromMp3QuranJson(
+            decoded,
+            audioUrl: info.audioUrlFor(chapter),
+          )
+        : RecitationTimings.fromJson(decoded);
     if (timings == null) {
       throw const RecitationUnavailable('no-audio');
     }

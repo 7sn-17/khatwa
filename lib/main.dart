@@ -1,9 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:just_audio_background/just_audio_background.dart';
 import 'package:khatwa/core/bootstrap/app_bootstrap.dart';
 import 'package:khatwa/core/bootstrap/startup_crash_screen.dart';
+import 'package:khatwa/core/media/audio_playback.dart';
 import 'package:khatwa/core/storage/shared_preferences_provider.dart';
 import 'package:khatwa/features/updates/application/patch_bootstrap.dart';
 import 'package:material_ui/material_ui.dart';
@@ -23,17 +23,13 @@ void main() {
         // failure here never delays or blocks launch (see PatchBootstrap).
         await PatchBootstrap.initialize();
 
-        // The recitation's media notification and lock-screen controls. Also
-        // best-effort: a device where the service cannot start still plays the
-        // Quran in the app, it simply has no notification to show.
+        // The native Media3 media session/foreground service for Quran
+        // recitation. It owns the actual player, so recitation can never play
+        // invisibly on a separate in-app player.
         try {
-          await JustAudioBackground.init(
-            androidNotificationChannelId: 'com.hasan.khatwa.recitation',
-            androidNotificationChannelName: 'التلاوة',
-            androidNotificationOngoing: true,
-          );
+          await initKhatwaPlayback();
         } on Object catch (error) {
-          debugPrint('Recitation background unavailable: $error');
+          debugPrint('Media session unavailable: $error');
         }
 
         FlutterError.onError = (details) {

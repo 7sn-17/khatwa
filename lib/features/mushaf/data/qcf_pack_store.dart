@@ -163,7 +163,12 @@ class QcfPackStore implements QcfChunkSource {
     if (!hasPage(page)) return null;
     try {
       final packed = await fileFor(page).readAsBytes();
-      return brotliDecode(packed);
+      // Inflating ~0.33 MB of TTF is milliseconds of pure CPU. On the UI
+      // isolate it landed inside whatever frame asked for the font — for a
+      // neighbour page, that was the middle of the member's swipe, which is
+      // exactly the first-turn stutter. Decode beside the frame pipeline,
+      // the way [_store] already encodes.
+      return await Isolate.run(() => brotliDecode(packed));
     } on Object {
       discard(page);
       return null;

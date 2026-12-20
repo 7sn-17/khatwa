@@ -1,5 +1,6 @@
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:khatwa/core/constants/app_constants.dart';
+import 'package:khatwa/logic/services/app_notification_bus.dart';
 import 'package:khatwa/logic/services/reminder_plan.dart';
 import 'package:khatwa/logic/services/reminder_prefs_store.dart';
 import 'package:timezone/data/latest.dart' as tz;
@@ -53,6 +54,7 @@ class ReminderService {
   );
 
   bool _ready = false;
+  bool _handlerRegistered = false;
   bool _exactAllowed = true;
   bool _lastClamped = false;
 
@@ -83,19 +85,18 @@ class ReminderService {
     if (_ready) return;
     try {
       tz.initializeTimeZones();
-      await _plugin.initialize(
-        settings: const InitializationSettings(
-          android: AndroidInitializationSettings('ic_notification'),
-        ),
-        // A tap travels the same value road a tapped push does. The payload is
-        // the group the reminder named; an empty one is the user-level set, and
-        // means «just open Today». Null is the test, which routes nowhere.
-        onDidReceiveNotificationResponse: (response) {
+      // The prayer feature initialises the same plugin for its own alarms, so
+      // one shared bus owns the single response callback and every feature
+      // filters its own payloads. A prayer payload is never a group id.
+      if (!_handlerRegistered) {
+        AppNotificationBus.addHandler((response) {
           final payload = response.payload;
-          if (payload == null) return;
+          if (payload == null || isPrayerPayload(payload)) return;
           onReminderTapped?.call(payload.isEmpty ? null : payload);
-        },
-      );
+        });
+        _handlerRegistered = true;
+      }
+      await AppNotificationBus.ensureInitialized(_plugin);
       await _createChannel();
       _ready = true;
       // A cold start from a tapped reminder: the tap happened before the shell
@@ -103,7 +104,9 @@ class ReminderService {
       // moment it is up.
       final launch = await _plugin.getNotificationAppLaunchDetails();
       final launched = launch?.notificationResponse?.payload;
-      if ((launch?.didNotificationLaunchApp ?? false) && launched != null) {
+      if ((launch?.didNotificationLaunchApp ?? false) &&
+          launched != null &&
+          !isPrayerPayload(launched)) {
         onReminderTapped?.call(launched.isEmpty ? null : launched);
       }
     } on Object {
@@ -192,6 +195,7 @@ class ReminderService {
       if (!_store.isMasterEnabled()) {
         await _cancelGroups(_store.knownGroupIds());
         await _cancelGroup(kUserReminderKey);
+        await _cancelGroup(kDeviceEveningKey);
         await _plugin.cancel(id: testNotificationId);
         return;
       }
@@ -204,6 +208,7 @@ class ReminderService {
       for (final key in keys) {
         await _applyGroup(key, exact: exact, force: true);
       }
+      await _applyDeviceEvening(exact: exact, groupIds: live);
       // Cancel what is no longer the member's: a group they left, and the
       // user-level set once a real group is known — otherwise both would fire
       // and the member would be told twice.
@@ -227,6 +232,7 @@ class ReminderService {
       }
       final exact = await exactAlarmsAllowed();
       await _applyGroup(groupId, exact: exact, force: true);
+      await _applyDeviceEvening(exact: exact);
     } on Object {
       // Fail-soft, as above.
     }
@@ -251,6 +257,7 @@ class ReminderService {
       }
       final exact = await exactAlarmsAllowed();
       await _applyGroup(groupId, exact: exact, completedToday: todayCompleted);
+      await _applyDeviceEvening(exact: exact);
     } on Object {
       // Fail-soft: a reminder is never worth a visible failure.
     }
@@ -265,6 +272,7 @@ class ReminderService {
     try {
       await _cancelGroups(_store.knownGroupIds());
       await _cancelGroup(kUserReminderKey);
+      await _cancelGroup(kDeviceEveningKey);
       await _plugin.cancel(id: testNotificationId);
       _applied.clear();
     } on Object {
@@ -288,6 +296,7 @@ class ReminderService {
         completedToday: true,
         force: true,
       );
+      await _applyDeviceEvening(exact: exact);
     } on Object {
       // Fail-soft.
     }
@@ -308,6 +317,7 @@ class ReminderService {
         completedToday: false,
         force: true,
       );
+      await _applyDeviceEvening(exact: exact);
     } on Object {
       // Fail-soft.
     }
@@ -389,7 +399,9 @@ class ReminderService {
       now: now,
       completedToday: completed,
       enabled: (slot) =>
-          _store.isGroupEnabled(groupId) && _store.isSlotEnabled(groupId, slot),
+          (groupId == kUserReminderKey || slot != ReminderSlot.evening) &&
+          _store.isGroupEnabled(groupId) &&
+          _store.isSlotEnabled(groupId, slot),
       timeOf: (slot) => _effectiveTime(groupId, slot),
     );
     // Everything that shapes the alarm set, so "unchanged" is safe to trust.
@@ -428,6 +440,40 @@ class ReminderService {
     }
   }
 
+  /// Arms the one device-wide day-end warning from the still-unfinished groups.
+  ///
+  /// Called after every group reconcile. The occurrence's id is not group
+  /// scoped, so two groups can never produce two 10 PM alerts. When every
+  /// group is finished, the warning is cancelled.
+  Future<void> _applyDeviceEvening({
+    required bool exact,
+    List<String>? groupIds,
+  }) async {
+    final now = _now();
+    final today = reminderDayKey(now);
+    final candidates = <String, String>{};
+    final ids = groupIds ?? _store.knownGroupIds();
+    for (final groupId in ids) {
+      if (groupId.isEmpty) continue;
+      if (!_store.isGroupEnabled(groupId)) continue;
+      if (!_store.isSlotEnabled(groupId, ReminderSlot.evening)) continue;
+      if (_store.completedOn(groupId) == today) continue;
+      candidates[groupId] = _effectiveTime(groupId, ReminderSlot.evening);
+    }
+    final planned = planDeviceEvening(now: now, unfinishedGroups: candidates);
+    final plannedIds = <int>{
+      for (final occurrence in planned)
+        notificationId(occurrence.groupId, occurrence.slot, occurrence.day),
+    };
+    for (final occurrence in planned) {
+      await _scheduleOccurrence(occurrence, exact: exact);
+    }
+    for (final day in _managedDays(now)) {
+      final id = notificationId(kDeviceEveningKey, ReminderSlot.evening, day);
+      if (!plannedIds.contains(id)) await _plugin.cancel(id: id);
+    }
+  }
+
   Future<void> _scheduleOccurrence(
     ReminderOccurrence occurrence, {
     required bool exact,
@@ -439,7 +485,7 @@ class ReminderService {
     notificationDetails: _details,
     // The group travels with the tap, so the shell opens **that** group's wird
     // rather than whichever one happened to be selected.
-    payload: occurrence.groupId,
+    payload: occurrence.groupId == kDeviceEveningKey ? '' : occurrence.groupId,
     androidScheduleMode: exact
         ? AndroidScheduleMode.exactAllowWhileIdle
         : AndroidScheduleMode.inexactAllowWhileIdle,

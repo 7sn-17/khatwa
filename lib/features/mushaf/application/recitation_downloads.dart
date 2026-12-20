@@ -1,6 +1,5 @@
 import 'package:flutter/foundation.dart';
 import 'package:khatwa/features/mushaf/application/recitation_controller.dart';
-import 'package:khatwa/features/mushaf/data/mushaf_metadata.dart';
 import 'package:khatwa/features/mushaf/data/recitation_reciters.dart';
 import 'package:khatwa/features/mushaf/data/recitation_timings.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -90,7 +89,7 @@ class ReciterDownload {
   }
 
   /// Whether the whole reciter is here.
-  bool get complete => chapters >= kMushafSurahs.length;
+  bool get complete => chapters >= reciter.totalChapters;
 
   /// This state with the named fields replaced.
   ReciterDownload copyWith({
@@ -149,7 +148,7 @@ class RecitationDownloads extends _$RecitationDownloads {
                 existing?.status == ReciterDownloadStatus.running ||
                     existing?.status == ReciterDownloadStatus.preparing
                 ? existing!.status
-                : (chapters >= kMushafSurahs.length
+                : (chapters >= reciter.totalChapters
                       ? ReciterDownloadStatus.done
                       : ReciterDownloadStatus.idle),
           );
@@ -170,8 +169,10 @@ class RecitationDownloads extends _$RecitationDownloads {
       }
       _update(
         reciter,
-        (current) =>
-            current.copyWith(totalBytes: total, chaptersTotal: catalog.length),
+        (current) => current.copyWith(
+          totalBytes: total > 0 ? total : null,
+          chaptersTotal: catalog.length,
+        ),
       );
     } on Object {
       // The size is a courtesy; a member offline still sees what is stored.
@@ -210,7 +211,7 @@ class RecitationDownloads extends _$RecitationDownloads {
       reciter,
       (current) => current.copyWith(
         status: ReciterDownloadStatus.running,
-        totalBytes: total,
+        totalBytes: total > 0 ? total : null,
         chaptersTotal: catalog.length,
         chapterFraction: 0,
       ),

@@ -289,9 +289,7 @@ class _ReciterDownloadRow extends ConsumerWidget {
     return switch (download.status) {
       ReciterDownloadStatus.preparing => l10n.listenPreparing,
       ReciterDownloadStatus.running =>
-        total == null
-            ? l10n.recitationDownloading
-            : '${l10n.recitationDownloading} · $chapters',
+        '${l10n.recitationDownloading} · $chapters',
       ReciterDownloadStatus.paused =>
         '${l10n.recitationDownloadPausedLabel} · $chapters',
       ReciterDownloadStatus.failed => l10n.recitationDownloadFailed,

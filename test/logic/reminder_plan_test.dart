@@ -200,6 +200,35 @@ void main() {
   });
 
   test(
+    'two groups share one device-wide 10 PM warning at the earliest time',
+    () {
+      final now = at(2026, 3, 10, 20, 0);
+      final plan = planDeviceEvening(
+        now: now,
+        unfinishedGroups: const <String, String>{'g1': '22:00', 'g2': '21:30'},
+      );
+      expect(plan, isNotEmpty);
+      expect(plan.every((o) => o.groupId == kDeviceEveningKey), isTrue);
+      expect(plan.every((o) => o.slot == ReminderSlot.evening), isTrue);
+      expect(plan.first.at.hour, 21);
+      expect(plan.first.at.minute, 30);
+      // One occurrence per day; the two groups do not double it.
+      expect(plan.where((o) => o.day == '2026-03-10').length, 1);
+    },
+  );
+
+  test(
+    'the device-wide warning disappears when no group remains unfinished',
+    () {
+      final plan = planDeviceEvening(
+        now: at(2026, 3, 10, 21, 0),
+        unfinishedGroups: const <String, String>{},
+      );
+      expect(plan, isEmpty);
+    },
+  );
+
+  test(
     'a notification id is stable per (group, slot, day) and date-scoped',
     () {
       final today = ReminderService.notificationId(

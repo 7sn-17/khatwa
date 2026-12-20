@@ -5,28 +5,18 @@
 /// only when it is the one after the page already read. [isComplete] is true
 /// when the run has covered every page of the wird.
 ///
-/// **A jump is not reading.** Jumping straight to page 200 cannot complete a
-/// 16–20 wird, and it cannot raise the card either: the run did not pass
-/// through 16–20, and turning past the end only counts once the wird is
-/// complete. The reader is told (`jumpDetected`) so it can say so gently
-/// instead of congratulating (owner's report, 2026-12-15).
+/// **Skipped pages do not count.** A jump inside the wird reads nothing, so it
+/// cannot make [isComplete] true. But **reaching any page beyond the portion**
+/// (the next page or a deliberate jump past it) is the moment the member has
+/// gone past today's wird: that sets [passedTheEnd] and raises the completion
+/// card ([completionDue]) — «إنهاء الورد» or «مزايدة» — even if the run was not
+/// read in full. The card's copy distinguishes the two cases.
 ///
-/// **A resume is not reading either.** The run's origin comes from the
-/// **server** (`wirdStart`, which is the assignment's recorded `start_pointer`
-/// plus one) — so a new device knows exactly where the wird begins, and the fix
-/// does not depend on anything this phone remembers. This device may also hold
-/// its own high-water mark for the run (`resumeHint`); that is a **hint** that
-/// lets a genuine resume continue where it stopped, and it can never do more
-/// than that: it is ignored outside the wird, and a run that was only *seeded*
-/// cannot raise the card at all ([completionDue] additionally requires this
-/// session to have advanced the run). Owner's ruling, 2026-12-15, after the
-/// premature-completion report.
-///
-/// **The completion card is due only when the member turns the page *past* the
-/// wird** — and only after the whole wird has really been read (`saw(lastPage +
-/// 1)` on a complete, *advanced* run) — never by landing on the last page
-/// itself (owner, 2026-12-13). While they sit on the last page, the ordinary
-/// «أنهيت وردي» button is the way to finish it.
+/// **A resume is kept, but only inside the wird.** A device-local resume hint
+/// seeds the run from the server's start through that page; opening outside
+/// the wird seeds nothing, and the reader opens at the wird's own start. The
+/// card is due when the member turns **past** the wird's last page, never by
+/// landing on the last page itself (owner, 2026-12-13).
 class WirdReading {
   /// Creates a tracker for a wird of [pages].
   ///
@@ -55,10 +45,6 @@ class WirdReading {
   /// The last page of the run that has really been read, or null before the run
   /// starts.
   int? _lastShown;
-
-  /// Whether the run moved off itself — set until the reader shows the gentle
-  /// notice, then cleared.
-  bool _jumped = false;
 
   /// Whether the member has gone beyond the wird's last page.
   bool _passedEnd = false;
@@ -90,36 +76,31 @@ class WirdReading {
   /// Whether the member turned the page **past** the wird's last page.
   bool get passedTheEnd => _passedEnd;
 
-  /// Whether the congratulation card is due: the wird is fully read, **this
-  /// session advanced it**, and the member turned past it. One getter so the
-  /// reader cannot drift.
-  bool get completionDue =>
-      pages.isNotEmpty && isComplete && _passedEnd && _advanced;
+  /// Whether the completion card is due: the member has gone past the
+  /// portion's last page. One getter so the reader cannot drift; [isComplete]
+  /// says whether it was read in full (the card chooses its copy from that).
+  bool get completionDue => pages.isNotEmpty && _passedEnd;
 
   /// The page the run has reached, or null before it starts.
   int? get reachedPage => _lastShown;
 
-  /// Whether a jump happened since the last [takeJumpNotice].
-  bool get jumpDetected => _jumped;
-
-  /// Reads and clears the jump flag, so the notice is shown once per jump.
-  bool takeJumpNotice() {
-    final had = _jumped;
-    _jumped = false;
-    return had;
-  }
-
-  /// Records that [page] was put on screen. Only the page after the run counts;
-  /// a forward jump marks the reading as jumped and counts nothing.
+  /// Records that [page] was put on screen.
+  ///
+  /// Any page beyond the portion sets [passedTheEnd] — that is the member
+  /// crossing the allotted portion, wherever they landed. Inside the portion
+  /// only the next page after the run is credited; a jump or a re-read reads
+  /// nothing new.
   void saw(int page) {
     if (pages.isEmpty) return;
+    if (page > lastPage) {
+      _passedEnd = true;
+      return;
+    }
     if (_lastShown == null) {
       if (page == firstPage) {
         _lastShown = page;
         _seen.add(page);
         _advanced = true;
-      } else if (page > firstPage) {
-        _jumped = true;
       }
       return;
     }
@@ -128,23 +109,7 @@ class WirdReading {
       _lastShown = page;
       _seen.add(page);
       _advanced = true;
-      return;
     }
-    if (page == lastPage + 1) {
-      // Turning past the end counts only once the run is really complete **and
-      // this session read part of it**; a seeded run doing it is a skip, and
-      // the reader says so rather than congratulating.
-      if (isComplete && _advanced) {
-        _passedEnd = true;
-      } else {
-        _jumped = true;
-      }
-      return;
-    }
-    // Anything else — a leap forward, a leap to another place, a page already
-    // behind the run — reads nothing. Only a forward leap is worth telling the
-    // member about; re-reading an earlier page is ordinary.
-    if (page > next) _jumped = true;
   }
 
   /// The pages a **recorded resume** can justify: from the wird's own start

@@ -317,18 +317,19 @@ If the 32-bit build fails — Maven Central answers `429` while fetching
 `io.flutter:armeabi_v7a_release` often enough on a shared runner — the release
 **still ships**: the arm64 APK and the catalog are published, `apkUrls` simply
 carries no `armeabi-v7a` entry, and a 32-bit device is answered *up to date*
-rather than sent to a file that is not there. The job retries the fetch six
-times with a growing wait (60s → 240s cap) first, and says so in its run
-summary; the arm64 host build retries five times the same way, because a host
-lost to a throttle costs the release its whole OTA channel. The next release
-carries the 32-bit build.
+rather than sent to a file that is not there. The job retries the fetch three
+times (30s, then 60s; twelve minutes per attempt at most) first, and says so
+in its run summary; the arm64 host build retries five times the same way,
+because a host lost to a throttle costs the release its whole OTA channel.
+The next release carries the 32-bit build.
 
 > The Gradle cache deserves its own note, because it hid this for two releases:
 > the cache key is written **once** and then only read, and the first key was
 > created before the 32-bit build existed. Every later run restored a cache with
 > no `armeabi_v7a_release` in it and could never save a better one, so the arm32
 > build went to Maven Central — and met its `429` — every single time. The key
-> now carries a `v3` epoch with the old keys as a `restore-keys` fallback, so a
+> now carries a `v5` epoch (each job its own key, so each can save its
+> warmed cache) with the old keys as a `restore-keys` fallback, so a
 > warm start still happens and the improved cache (both ABIs) is actually
 > written. Bump the epoch if the set of architectures ever changes again.
 >
@@ -351,6 +352,23 @@ carries the 32-bit build.
 > When the 32-bit build cannot reach the engine at all, the release still ships
 > arm64 only: `apkUrls` then carries no `armeabi-v7a` entry and a 32-bit device is
 > answered *up to date*, never a 404.
+
+> **2026-12-19 — the bucket alone was never the fix.** The engine came from
+> Flutter's bucket, but every other artifact still resolved from Maven
+> Central itself, whose `429` on a shared runner IP hung the 32-bit build
+> for 18 minutes (six full-build retries × eight internal Gradle retries)
+> until the owner cancelled it; the arm64 warm-up failed the same way.
+> `tool/patch_android_release.py` now also pins **Google's mirror of Maven
+> Central** (`maven-central.storage-download.googleapis.com/maven2`, identical
+> artifacts, no shared-IP throttle) ahead of `mavenCentral()` in the project
+> repositories **and** `pluginManagement`, with `io.flutter` excluded so the
+> engine's source — bucket for the plain build, the patcher's path for the
+> host — is unchanged. The bucket declaration is content-filtered to
+> `io.flutter` only. Retries are bounded everywhere (3 attempts, 12-minute
+> cap, 3 internal Gradle retries, HTTP timeouts), a preflight step proves
+> the `armeabi_v7a_release` jar is reachable before Gradle starts, and each
+> job saves its own `v5` Gradle cache.
+
 
 ### One update row, and it is silent (owner, 2026-12-13)
 
@@ -687,3 +705,4 @@ That runs the `ota_gate_self_test` job, which feeds the gate a catalog with
 `ota: false` and **requires it to refuse**, then a patchable one and requires it
 to pass. The release job is skipped outright during a drill, so a drill can never
 publish anything.
+

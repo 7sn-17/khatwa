@@ -1,5 +1,17 @@
 import 'package:flutter/foundation.dart';
 
+/// Where a reciter's audio and timings come from.
+enum ReciterSource {
+  /// Quran.com's QDC API: one document per surah carrying the audio URL and
+  /// word/ayah timings.
+  quranCdn,
+
+  /// MP3Quran's v4 API: ayah and word timings per surah plus the reciter's own
+  /// audio server. Its document carries timings only, so [Reciter] holds the
+  /// audio base and file pattern.
+  mp3quran,
+}
+
 /// One reciter the app can play.
 ///
 /// The list is **bundled**, not fetched: a recitation must be reachable even
@@ -23,9 +35,16 @@ class Reciter {
     required this.name,
     this.style,
     this.wordTimings = true,
+    this.photoUrl,
+    this.source = ReciterSource.quranCdn,
+    this.sourceId,
+    this.audioBase,
+    this.audioPattern = '{surah:03d}.mp3',
+    this.chapterList,
   });
 
-  /// The recitation id the source addresses this reciter by.
+  /// The recitation id the app stores and keys its cache by. Always unique
+  /// across every source.
   final int id;
 
   /// The reciter's name, in Arabic, as it is spoken.
@@ -36,6 +55,56 @@ class Reciter {
 
   /// Whether the source carries word-by-word timings for this reciter.
   final bool wordTimings;
+
+  /// The reciter's portrait on the source's own free CDN, when one exists.
+  /// Used as the media notification artwork; null falls back to a painted
+  /// emerald/gold card with the reciter's name.
+  final String? photoUrl;
+
+  /// Which source serves this reciter.
+  final ReciterSource source;
+
+  /// The id that source uses, when it differs from [id].
+  final int? sourceId;
+
+  /// MP3Quran audio server base (`…/`), used to build a surah's audio URL.
+  final String? audioBase;
+
+  /// MP3Quran audio file name pattern, with `{surah:03d}` or `{surah}`.
+  final String audioPattern;
+
+  /// Surahs this reciter actually published, when the source is partial;
+  /// null means every surah (1..114).
+  final List<int>? chapterList;
+
+  /// The id the upstream source addresses this reciter by.
+  int get sourceReciterId => sourceId ?? id;
+
+  /// How many surahs this reciter has.
+  int get totalChapters => chapterList?.length ?? 114;
+
+  /// The surahs this reciter has, in order.
+  List<int> get chapters =>
+      chapterList ?? List<int>.generate(114, (index) => index + 1);
+
+  /// The audio URL for [chapter] on this reciter's source.
+  String audioUrlFor(int chapter) {
+    final base = audioBase;
+    if (base == null) {
+      throw StateError('No MP3Quran audio base for ${this.name}');
+    }
+    final file = audioPattern.replaceAllMapped(
+      RegExp(r'\{surah(?::0?(\d+)d)?\}'),
+      (match) {
+        final width = int.tryParse(match[1] ?? '') ?? 0;
+        return chapter.toString().padLeft(width, '0');
+      },
+    );
+    final name = file.isEmpty
+        ? '${chapter.toString().padLeft(3, '0')}.mp3'
+        : file;
+    return '$base$name';
+  }
 
   /// The name with its style, for a list or a bar.
   String get label => style == null ? name : '$name · $style';
@@ -51,24 +120,259 @@ class Reciter {
 /// The reciters whose recitation the source timestamps **word by word**.
 ///
 /// The best experience the app can offer: the page's mark moves with the
-/// spoken word. Fifteen of them, measured — every one carries a window for
+/// spoken word. Nineteen of them, measured — every one carries a window for
 /// every word of every surah.
 const List<Reciter> kWordReciters = <Reciter>[
-  Reciter(id: 7, name: 'مشاري راشد العفاسي'),
-  Reciter(id: 3, name: 'عبد الرحمن السديس'),
-  Reciter(id: 2, name: 'عبد الباسط عبد الصمد', style: 'مرتل'),
-  Reciter(id: 1, name: 'عبد الباسط عبد الصمد', style: 'مجوّد'),
-  Reciter(id: 4, name: 'أبو بكر الشاطري'),
-  Reciter(id: 5, name: 'هاني الرفاعي'),
-  Reciter(id: 6, name: 'محمود خليل الحصري', style: 'مرتل'),
-  Reciter(id: 12, name: 'محمود خليل الحصري', style: 'المعلّم'),
-  Reciter(id: 9, name: 'محمد صديق المنشاوي', style: 'مرتل'),
-  Reciter(id: 10, name: 'سعود الشريم'),
-  Reciter(id: 97, name: 'ياسر الدوسري'),
-  Reciter(id: 161, name: 'خليفة الطنيجي'),
+  Reciter(
+    id: 7,
+    name: 'مشاري راشد العفاسي',
+    photoUrl:
+        'https://static.qurancdn.com/images/reciters/6/'
+        'mishary-rashid-alafasy-profile.jpeg',
+  ),
+  Reciter(
+    id: 3,
+    name: 'عبد الرحمن السديس',
+    photoUrl:
+        'https://static.qurancdn.com/images/reciters/2/'
+        'abdul-rahman-al-sudais-profile.jpeg',
+  ),
+  Reciter(
+    id: 2,
+    name: 'عبد الباسط عبد الصمد',
+    style: 'مرتل',
+    photoUrl:
+        'https://static.qurancdn.com/images/reciters/1/'
+        'abdelbasset-profile.jpeg',
+  ),
+  Reciter(
+    id: 1,
+    name: 'عبد الباسط عبد الصمد',
+    style: 'مجوّد',
+    photoUrl:
+        'https://static.qurancdn.com/images/reciters/1/'
+        'abdelbasset-profile.jpeg',
+  ),
+  Reciter(
+    id: 4,
+    name: 'أبو بكر الشاطري',
+    photoUrl:
+        'https://static.qurancdn.com/images/reciters/3/'
+        'abu-bakr-al-shatri-pofile.jpeg',
+  ),
+  Reciter(
+    id: 5,
+    name: 'هاني الرفاعي',
+    photoUrl:
+        'https://static.qurancdn.com/images/reciters/4/'
+        'hani-ar-rifai-profile.jpeg',
+  ),
+  Reciter(
+    id: 6,
+    name: 'محمود خليل الحصري',
+    style: 'مرتل',
+    photoUrl:
+        'https://static.qurancdn.com/images/reciters/5/'
+        'mahmoud-khalil-al-hussary-profile.png',
+  ),
+  Reciter(
+    id: 12,
+    name: 'محمود خليل الحصري',
+    style: 'المعلّم',
+    photoUrl:
+        'https://static.qurancdn.com/images/reciters/5/'
+        'mahmoud-khalil-al-hussary-profile.png',
+  ),
+  Reciter(
+    id: 9,
+    name: 'محمد صديق المنشاوي',
+    style: 'مرتل',
+    photoUrl:
+        'https://static.qurancdn.com/images/reciters/7/'
+        'mohamed-siddiq-el-minshawi-profile.jpeg',
+  ),
+  Reciter(
+    id: 10,
+    name: 'سعود الشريم',
+    photoUrl:
+        'https://static.qurancdn.com/images/reciters/8/'
+        'saoud-shuraim-profile.jpeg',
+  ),
+  Reciter(
+    id: 97,
+    name: 'ياسر الدوسري',
+    photoUrl:
+        'https://static.qurancdn.com/images/reciters/20/'
+        'yasser-profile.png',
+  ),
+  Reciter(
+    id: 161,
+    name: 'خليفة الطنيجي',
+    photoUrl:
+        'https://static.qurancdn.com/images/reciters/11/'
+        'khalifa-al-tunaiji-profile.jpeg',
+  ),
   Reciter(id: 170, name: 'خالد الجليل'),
   Reciter(id: 172, name: 'هادي توري'),
-  Reciter(id: 168, name: 'محمد صديق المنشاوي', style: 'تعليم الأطفال'),
+  Reciter(
+    id: 168,
+    name: 'محمد صديق المنشاوي',
+    style: 'تعليم الأطفال',
+    photoUrl:
+        'https://static.qurancdn.com/images/reciters/7/'
+        'mohamed-siddiq-el-minshawi-profile.jpeg',
+  ),
+  Reciter(
+    id: 1001,
+    name: 'إسلام صبحي',
+    source: ReciterSource.mp3quran,
+    sourceId: 206,
+    audioBase: 'https://server14.mp3quran.net/islam/Rewayat-Hafs-A-n-Assem/',
+    photoUrl:
+        'https://media.way2quran.com/imgs/'
+        'islam-sobhi.jpg?v=1780520860886',
+    chapterList: <int>[
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      38,
+      41,
+      42,
+      43,
+      44,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57,
+      58,
+      59,
+      60,
+      61,
+      62,
+      63,
+      64,
+      66,
+      67,
+      68,
+      69,
+      70,
+      71,
+      72,
+      73,
+      74,
+      75,
+      76,
+      77,
+      78,
+      79,
+      80,
+      81,
+      82,
+      83,
+      84,
+      85,
+      86,
+      87,
+      88,
+      89,
+      90,
+      91,
+      92,
+      93,
+      94,
+      95,
+      96,
+      97,
+      98,
+      99,
+      100,
+      101,
+      102,
+      103,
+      104,
+      105,
+      106,
+      107,
+      108,
+      109,
+      110,
+      111,
+      112,
+      113,
+      114,
+    ],
+  ),
+  Reciter(
+    id: 1002,
+    name: 'منصور السالمي',
+    source: ReciterSource.mp3quran,
+    sourceId: 199,
+    audioBase: 'https://server14.mp3quran.net/mansor/',
+    photoUrl:
+        'https://media.way2quran.com/imgs/'
+        'mansour-al-salmi.jpg?v=1780521415377',
+  ),
+  Reciter(
+    id: 1003,
+    name: 'محمد اللحيدان',
+    source: ReciterSource.mp3quran,
+    sourceId: 102,
+    audioBase: 'https://server8.mp3quran.net/lhdan/',
+    photoUrl:
+        'https://media.way2quran.com/imgs/'
+        'mohamed-ellhidan.jpg?v=1782626270292',
+  ),
+  Reciter(
+    id: 1004,
+    name: 'محمد أيوب',
+    source: ReciterSource.mp3quran,
+    sourceId: 104,
+    audioBase: 'https://server8.mp3quran.net/ayyub/',
+    photoUrl:
+        'https://media.way2quran.com/imgs/'
+        'mohamed-ayoub.jpg?v=1778816324619',
+  ),
 ];
 
 /// The reciters the source timestamps **ayah by ayah**.
@@ -78,11 +382,25 @@ const List<Reciter> kWordReciters = <Reciter>[
 /// carries the ayah's own window for every surah.
 const List<Reciter> kAyahReciters = <Reciter>[
   Reciter(id: 11, name: 'عبد المحسن القاسم', wordTimings: false),
-  Reciter(id: 13, name: 'سعد الغامدي', wordTimings: false),
+  Reciter(
+    id: 13,
+    name: 'سعد الغامدي',
+    wordTimings: false,
+    photoUrl:
+        'https://static.qurancdn.com/images/reciters/16/'
+        'saad-al-ghamdi-profile.png',
+  ),
   Reciter(id: 14, name: 'فارس عباد', wordTimings: false),
   Reciter(id: 17, name: 'سهل ياسين', wordTimings: false),
   Reciter(id: 18, name: 'صلاح بوخاطر', wordTimings: false),
-  Reciter(id: 19, name: 'أحمد بن علي العجمي', wordTimings: false),
+  Reciter(
+    id: 19,
+    name: 'أحمد بن علي العجمي',
+    wordTimings: false,
+    photoUrl:
+        'https://static.qurancdn.com/images/reciters/22/'
+        'Ahmed-ibn-Ali-al-Ajmy-profile.png',
+  ),
   Reciter(id: 43, name: 'صلاح البدير', wordTimings: false),
   Reciter(id: 44, name: 'عزيز عليلى', wordTimings: false),
   Reciter(id: 88, name: 'مصطفى إسماعيل', wordTimings: false),
@@ -93,9 +411,30 @@ const List<Reciter> kAyahReciters = <Reciter>[
   Reciter(id: 127, name: 'أكرم العلاقمي', wordTimings: false),
   Reciter(id: 128, name: 'علي حجاج السويسي', wordTimings: false),
   Reciter(id: 129, name: 'محمود علي البنا', wordTimings: false),
-  Reciter(id: 158, name: 'عبد الله علي جابر', wordTimings: false),
-  Reciter(id: 159, name: 'ماهر المعيقلي', wordTimings: false),
-  Reciter(id: 160, name: 'بندر بليلة', wordTimings: false),
+  Reciter(
+    id: 158,
+    name: 'عبد الله علي جابر',
+    wordTimings: false,
+    photoUrl:
+        'https://static.qurancdn.com/images/reciters/23/'
+        'Abdullah-Ali-Jabir-profile.png',
+  ),
+  Reciter(
+    id: 159,
+    name: 'ماهر المعيقلي',
+    wordTimings: false,
+    photoUrl:
+        'https://static.qurancdn.com/images/reciters/25/'
+        'Maher-al-Muaiqly-profile.png',
+  ),
+  Reciter(
+    id: 160,
+    name: 'بندر بليلة',
+    wordTimings: false,
+    photoUrl:
+        'https://static.qurancdn.com/images/reciters/24/'
+        'Bandar-Baleela-profile.png',
+  ),
   Reciter(id: 162, name: 'عبد الله عواد الجهني', wordTimings: false),
   Reciter(id: 163, name: 'عبد الله بصفر', wordTimings: false),
   Reciter(id: 169, name: 'محمد جبريل', wordTimings: false),

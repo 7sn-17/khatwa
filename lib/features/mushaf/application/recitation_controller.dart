@@ -1,8 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:just_audio/just_audio.dart';
-import 'package:just_audio_background/just_audio_background.dart';
+import 'package:khatwa/core/media/audio_playback.dart';
 import 'package:khatwa/features/mushaf/data/mushaf_metadata.dart';
 import 'package:khatwa/features/mushaf/data/recitation_audio_store.dart';
 import 'package:khatwa/features/mushaf/data/recitation_reciters.dart';
@@ -40,20 +39,11 @@ enum RecitationStatus {
 }
 
 /// The word (or ayah) being recited right now, for the page to mark.
-///
-/// Deliberately a **separate value from the player's state**: it changes with
-/// every word — several times a second — while only the page's highlight needs
-/// to know, so nothing else in the reader rebuilds for it.
 @immutable
 class RecitationCursor {
-  /// Creates a cursor.
   const RecitationCursor({required this.location, this.word});
 
-  /// The ayah being recited.
   final String location;
-
-  /// The word's index inside that ayah, or null when the whole ayah is marked
-  /// (a reciter the source carries no word timings for).
   final int? word;
 
   @override
@@ -69,7 +59,6 @@ class RecitationCursor {
 /// Everything the player's own bar needs, and nothing about position ticks.
 @immutable
 class RecitationState {
-  /// Creates a state.
   const RecitationState({
     this.reciter,
     this.location,
@@ -80,40 +69,19 @@ class RecitationState {
     this.ayahEnd = Duration.zero,
   });
 
-  /// The reciter being listened to.
   final Reciter? reciter;
-
-  /// The ayah being recited.
   final String? location;
-
-  /// The surah being recited (1..114).
   final int? chapter;
-
-  /// What the player is doing.
   final RecitationStatus status;
-
-  /// Where playback is, inside the surah's audio.
   final Duration position;
-
-  /// Where the current ayah begins.
   final Duration ayahStart;
-
-  /// Where it ends.
   final Duration ayahEnd;
 
-  /// Whether a recitation is open (so the reader shows its bar).
   bool get active => status != RecitationStatus.idle;
-
-  /// Whether it is reciting.
   bool get playing => status == RecitationStatus.playing;
-
-  /// Whether it is being opened.
   bool get preparing => status == RecitationStatus.preparing;
-
-  /// Whether it failed to open.
   bool get failed => status == RecitationStatus.failed;
 
-  /// How far through the current ayah playback is (0..1).
   double get ayahProgress {
     final total = ayahEnd - ayahStart;
     if (total <= Duration.zero) return 0;
@@ -123,7 +91,6 @@ class RecitationState {
     );
   }
 
-  /// The same state with the named fields replaced.
   RecitationState copyWith({
     Reciter? reciter,
     String? location,
@@ -143,58 +110,72 @@ class RecitationState {
   );
 }
 
-/// The one recitation player of the app.
-///
-/// It plays a surah as **one continuous file**, seeked to the ayah the member
-/// asked for. That is what makes the highlight exact — the timings and the
-/// audio are the same recording — and what makes ayah after ayah flow without a
-/// gap. Background playback, the media notification and the lock-screen
-/// controls come from `just_audio_background`; nothing here manages a service.
+/// The one recitation player of the app, driven by the native Media3
+/// `MediaSessionService` (`KhatwaPlayback`). The native service owns the
+/// ExoPlayer and the foreground media notification, so the audio the member
+/// hears and the controls in the shade/lock screen are always the same player.
 @Riverpod(keepAlive: true)
 class RecitationController extends _$RecitationController {
-  late final AudioPlayer _player;
-  StreamSubscription<Duration>? _positions;
-  StreamSubscription<ProcessingState>? _processing;
-  StreamSubscription<PlayerState>? _playerState;
+  KhatwaPlayback get _playback => playback;
+  StreamSubscription<KhatwaPlaybackSnapshot>? _stateSub;
+  StreamSubscription<String>? _errorSub;
+  StreamSubscription<String>? _commandSub;
   RecitationTimings? _timings;
   int? _loadedChapter;
+  bool _advancing = false;
+  int _navigation = 0;
+  Duration? _pendingSeek;
   Reciter _reciter = reciterById(null);
   String Function(int surah)? _nameOf;
 
   /// The word being recited, for the page's own highlight.
-  ///
-  /// A `ValueNotifier` on purpose: a page listens to it directly, so five word
-  /// changes a second redraw one wash and never the reader around it.
   final ValueNotifier<RecitationCursor?> cursor =
       ValueNotifier<RecitationCursor?>(null);
 
   @override
   RecitationState build() {
-    _player = AudioPlayer();
-    _positions = _player.positionStream.listen(_onPosition);
-    _processing = _player.processingStateStream.listen(_onProcessing);
-    _playerState = _player.playerStateStream.listen(_onPlayerState);
+    final pb = _playback;
+    _stateSub = pb.states.listen(_onSnapshot);
+    // Previous/next on the shade/lock-screen media card move one **ayah**
+    // inside the surah natively; when the edge of a surah is reached the
+    // native card asks Dart to cross into the neighbouring surah. Keeping the
+    // in-surah move native means the buttons still work after the app task
+    // is swiped away and the Flutter engine is gone.
+    _commandSub = pb.commands.listen((command) {
+      if (!state.active) return;
+      if (command == 'next') {
+        unawaited(skipSurah(1));
+      } else if (command == 'previous') {
+        unawaited(skipSurah(-1));
+      }
+    });
+    _errorSub = pb.errors.listen((_) {
+      if (pb.owner == 'recitation' &&
+          state.active &&
+          !state.failed &&
+          state.status != RecitationStatus.preparing) {
+        state = state.copyWith(status: RecitationStatus.failed);
+      }
+    });
     ref.onDispose(() {
-      unawaited(_positions?.cancel());
-      unawaited(_processing?.cancel());
-      unawaited(_playerState?.cancel());
-      unawaited(_player.dispose());
+      unawaited(_stateSub?.cancel());
+      unawaited(_errorSub?.cancel());
+      unawaited(_commandSub?.cancel());
+      if (_playback.owner == 'recitation') {
+        unawaited(_playback.stop(owner: 'recitation'));
+      }
       cursor.dispose();
     });
     return const RecitationState();
   }
 
   /// Opens [location] and starts reciting it.
-  ///
-  /// [nameOf] lets the reader hand over the surah names it already holds, so
-  /// the media notification reads «سورة البقرة» rather than a number. It is
-  /// kept for the rest of the session, which is what the next surah needs when
-  /// the recitation carries on past the end of this one.
   Future<void> start({
     required String location,
     String Function(int surah)? nameOf,
     Reciter? reciter,
   }) async {
+    await _playback.ensureNotificationPermission();
     if (nameOf != null) _nameOf = nameOf;
     final chosen = reciter ?? _reciter;
     _reciter = chosen;
@@ -211,29 +192,55 @@ class RecitationController extends _$RecitationController {
   /// Plays, or holds, what is open.
   Future<void> toggle() async {
     if (state.status == RecitationStatus.playing) {
-      await _player.pause();
+      await _playback.pause();
     } else if (state.status == RecitationStatus.paused) {
-      unawaited(_player.play());
+      await _playback.play();
     }
   }
 
-  /// Moves one ayah forward ([delta] 1) or back (-1).
-  ///
-  /// Going back from well into an ayah restarts that ayah first, the way every
-  /// player behaves, so a mis-tap never skips something unread.
+  /// Moves one whole surah forward ([delta] 1) or back (-1), preserving
+  /// whether the recitation is playing or paused. Used when the notification
+  /// crosses a surah boundary and by the end-of-surah auto-advance. At the
+  /// ends of the mushaf it stays put.
+  Future<void> skipSurah(int delta, {bool? atEnd}) async {
+    final chapter = state.chapter;
+    if (chapter == null) return;
+    final target = chapter + delta;
+    if (target < 1 || target > kMushafSurahs.length) return;
+    final wasPlaying = state.status == RecitationStatus.playing;
+    final openAtEnd = atEnd ?? delta < 0;
+    final ayah = openAtEnd ? kMushafSurahs[target - 1].ayahCount : 1;
+    final location = '$target:$ayah';
+    _pendingSeek = null;
+    state = state.copyWith(
+      chapter: target,
+      location: location,
+      status: RecitationStatus.preparing,
+    );
+    await _open(
+      chapter: target,
+      location: location,
+      autoPlay: wasPlaying,
+      atEnd: openAtEnd,
+    );
+  }
+
+  /// Moves one ayah forward ([delta] 1) or back (-1), crossing into the next
+  /// or previous surah at the edge. A tap always moves exactly one ayah, even
+  /// when tapped twice quickly: the target is updated before the seek awaits.
   Future<void> skipVerse(int delta) async {
+    if (delta == 0) return;
     final timings = _timings;
     final location = state.location;
     if (timings == null || location == null) return;
-    if (delta < 0 &&
-        state.position - state.ayahStart > const Duration(seconds: 3)) {
-      await _seekTo(timings.verse(location));
+    final index = timings.indexOf(location);
+    if (index < 0) return;
+    final targetIndex = index + delta;
+    if (targetIndex >= 0 && targetIndex < timings.verses.length) {
+      await _seekTo(timings.verses[targetIndex]);
       return;
     }
-    final index = timings.indexOf(location);
-    final target = timings.at(index + delta);
-    if (target == null) return;
-    await _seekTo(target);
+    await skipSurah(delta, atEnd: delta < 0);
   }
 
   /// Switches reciter without losing where the member is.
@@ -244,8 +251,6 @@ class RecitationController extends _$RecitationController {
       state = state.copyWith(reciter: reciter);
       return;
     }
-    // A different reciter is a different recording: the file on the player is
-    // simply not the one to seek in.
     _loadedChapter = null;
     state = state.copyWith(
       reciter: reciter,
@@ -257,18 +262,25 @@ class RecitationController extends _$RecitationController {
     );
   }
 
-  /// Closes the player and takes the bar away.
+  /// Closes the player and takes the bar/notification away.
   Future<void> stop() async {
     _timings = null;
     _loadedChapter = null;
+    _advancing = false;
     cursor.value = null;
-    await _player.stop();
+    if (_playback.owner == 'recitation' || _playback.owner == null) {
+      await _playback.stop(owner: 'recitation');
+    }
     state = RecitationState(reciter: _reciter);
   }
 
   Future<void> _seekTo(VerseTiming? verse) async {
     if (verse == null) return;
-    await _player.seek(verse.start);
+    final token = ++_navigation;
+    _pendingSeek = verse.start;
+    final chapter = state.chapter ?? int.parse(verse.location.split(':').first);
+    // Commit the new location before awaiting the platform, so a second quick
+    // tap advances from this ayah instead of repeating the same target.
     state = state.copyWith(
       location: verse.location,
       ayahStart: verse.start,
@@ -276,113 +288,181 @@ class RecitationController extends _$RecitationController {
       position: verse.start,
     );
     cursor.value = RecitationCursor(location: verse.location);
+    await _playback.seek(verse.start);
+    if (!ref.mounted || token != _navigation) return;
+    await _playback.updateMetadata(_mediaMetadata(chapter, verse.location));
   }
 
-  Future<void> _open({required int chapter, required String location}) async {
-    // Nothing to mark while the next recording is being opened: a stale set of
-    // timings against a new file would highlight the wrong ayah for a moment.
+  Future<void> _open({
+    required int chapter,
+    required String location,
+    bool autoPlay = true,
+    bool atEnd = false,
+  }) async {
+    final token = ++_navigation;
     _timings = null;
+    _advancing = false;
     try {
       final timings = await ref
           .read(recitationStoreProvider)
           .timings(reciter: _reciter.id, chapter: chapter);
-      if (_loadedChapter != chapter) {
-        // A reciter the member downloaded plays from the phone, not from the
-        // network: that is what makes a download worth its bytes.
+      if (!ref.mounted || token != _navigation) return;
+      final verse = atEnd
+          ? timings.verses.last
+          : timings.verse(location) ?? timings.verses.first;
+      final needsLoad = _loadedChapter != chapter;
+      if (needsLoad) {
         final stored = await ref
             .read(recitationAudioStoreProvider)
             .file(reciter: _reciter.id, chapter: chapter);
-        final tag = MediaItem(
-          id: '${_reciter.id}:$chapter',
-          title: _title(chapter),
-          artist: _reciter.label,
-          album: 'خطوة',
+        if (!ref.mounted || token != _navigation) return;
+        final uri = stored?.path ?? timings.audioUrl;
+        final ok = await _playback.load(
+          uri: uri,
+          metadata: _mediaMetadata(chapter, verse.location),
+          owner: 'recitation',
+          start: verse.start,
+          autoPlay: autoPlay,
+          surahTitle: _title(chapter),
+          verseStartsMs: <int>[
+            for (final v in timings.verses) v.start.inMilliseconds,
+          ],
+          verseLabels: <String>[
+            for (final v in timings.verses) _arabicDigits('${v.ayah}'),
+          ],
         );
-        await _player.setAudioSource(
-          stored == null
-              ? AudioSource.uri(Uri.parse(timings.audioUrl), tag: tag)
-              : AudioSource.file(stored.path, tag: tag),
-        );
+        if (!ref.mounted || token != _navigation) return;
+        if (!ok) throw StateError('media_load_failed');
         _loadedChapter = chapter;
+      } else {
+        await _playback.seek(verse.start);
+        if (!ref.mounted || token != _navigation) return;
+        await _playback.updateMetadata(_mediaMetadata(chapter, verse.location));
+        if (!ref.mounted || token != _navigation) return;
+        if (!autoPlay) await _playback.pause();
+        if (!ref.mounted || token != _navigation) return;
       }
       _timings = timings;
-      final verse = timings.verse(location) ?? timings.verses.first;
-      await _player.seek(verse.start);
-      unawaited(_player.play());
-      if (!ref.mounted) return;
+      _pendingSeek = null;
+      if (!ref.mounted || token != _navigation) return;
       state = state.copyWith(
         location: verse.location,
         chapter: chapter,
-        status: RecitationStatus.playing,
+        status: autoPlay ? RecitationStatus.playing : RecitationStatus.paused,
         position: verse.start,
         ayahStart: verse.start,
         ayahEnd: verse.end,
       );
       cursor.value = RecitationCursor(location: verse.location);
     } on RecitationUnavailable {
-      if (!ref.mounted) return;
+      if (!ref.mounted || token != _navigation) return;
+      state = state.copyWith(status: RecitationStatus.failed);
+    } on Object {
+      if (!ref.mounted || token != _navigation) return;
       state = state.copyWith(status: RecitationStatus.failed);
     }
   }
 
-  void _onPosition(Duration position) {
-    final timings = _timings;
-    final current = state;
-    if (timings == null) return;
-    if (current.status == RecitationStatus.idle ||
-        current.status == RecitationStatus.preparing ||
-        current.status == RecitationStatus.failed) {
+  void _onSnapshot(KhatwaPlaybackSnapshot snapshot) {
+    if (snapshot.owner == null && snapshot.idle && state.active) {
+      // Stopped from the notification/lock screen (or probably freed): close
+      // the recitation UI to match the gone media card.
+      _timings = null;
+      _loadedChapter = null;
+      _advancing = false;
+      cursor.value = null;
+      state = RecitationState(reciter: _reciter);
       return;
     }
-    final verse = timings.verseAt(position);
-    if (verse == null) return;
-    final word = _reciter.wordTimings ? verse.wordAt(position) : null;
-    final value = RecitationCursor(location: verse.location, word: word);
-    if (cursor.value != value) cursor.value = value;
-    state = current.copyWith(
-      position: position,
-      // The ayah only changes once every few seconds; the reader watches that
-      // alone, so a moving highlight never rebuilds a page.
-      location: verse.location == current.location ? null : verse.location,
-      ayahStart: verse.start,
-      ayahEnd: verse.end,
-    );
-  }
-
-  void _onProcessing(ProcessingState processing) {
-    if (processing == ProcessingState.completed) unawaited(_advanceChapter());
-  }
-
-  void _onPlayerState(PlayerState playerState) {
+    if (snapshot.owner != 'recitation') return;
     final current = state;
     if (!current.active ||
         current.status == RecitationStatus.preparing ||
         current.status == RecitationStatus.failed) {
       return;
     }
-    final playing =
-        playerState.playing &&
-        playerState.processingState != ProcessingState.completed;
+    if (snapshot.idle) return;
+    final pending = _pendingSeek;
+    if (pending != null) {
+      final diff = (snapshot.position - pending).abs();
+      if (diff > const Duration(seconds: 2)) {
+        // A tick from before the seek landed; do not pull the highlight or
+        // progress back into the verse that was just left.
+        return;
+      }
+      _pendingSeek = null;
+    }
+    _updatePosition(snapshot.position);
+    if (snapshot.ended) {
+      if (!_advancing) unawaited(_advanceChapter());
+      return;
+    }
+    final playing = snapshot.playing;
     final next = playing ? RecitationStatus.playing : RecitationStatus.paused;
-    if (next != current.status) state = current.copyWith(status: next);
+    if (next != state.status) state = state.copyWith(status: next);
+  }
+
+  void _updatePosition(Duration position) {
+    final timings = _timings;
+    final current = state;
+    if (timings == null) return;
+    final verse = timings.verseAt(position);
+    if (verse == null) return;
+    final word = _reciter.wordTimings ? verse.wordAt(position) : null;
+    final value = RecitationCursor(location: verse.location, word: word);
+    if (cursor.value != value) cursor.value = value;
+    if (verse.location != current.location && current.chapter != null) {
+      unawaited(
+        _playback.updateMetadata(
+          _mediaMetadata(current.chapter!, verse.location),
+        ),
+      );
+    }
+    state = current.copyWith(
+      position: position,
+      location: verse.location == current.location ? null : verse.location,
+      ayahStart: verse.start,
+      ayahEnd: verse.end,
+    );
   }
 
   /// The surah ended: carry on into the next one, or stop at the last.
   Future<void> _advanceChapter() async {
-    final chapter = state.chapter;
-    if (chapter == null) return;
-    if (chapter >= kMushafSurahs.length) {
-      await stop();
-      return;
+    if (_advancing) return;
+    _advancing = true;
+    try {
+      final chapter = state.chapter;
+      if (chapter == null) return;
+      if (chapter >= kMushafSurahs.length) {
+        await stop();
+        return;
+      }
+      final next = chapter + 1;
+      state = state.copyWith(
+        chapter: next,
+        location: '$next:1',
+        status: RecitationStatus.preparing,
+      );
+      await _open(chapter: next, location: '$next:1');
+    } finally {
+      _advancing = false;
     }
-    final next = chapter + 1;
-    state = state.copyWith(
-      chapter: next,
-      location: '$next:1',
-      status: RecitationStatus.preparing,
-    );
-    await _open(chapter: next, location: '$next:1');
   }
+
+  KhatwaMediaMetadata _mediaMetadata(int chapter, String location) {
+    final ayah = location.split(':').last;
+    return KhatwaMediaMetadata(
+      id: '${_reciter.id}:$chapter',
+      title: '${_title(chapter)} · آية ${_arabicDigits(ayah)}',
+      artist: _reciter.label,
+      artworkUrl: _reciter.photoUrl,
+    );
+  }
+
+  static String _arabicDigits(String value) => value.replaceAllMapped(
+    RegExp('[0-9]'),
+    (m) => '٠١٢٣٤٥٦٧٨٩'[int.parse(m[0]!)],
+  );
 
   String _title(int chapter) {
     final name = _nameOf?.call(chapter);

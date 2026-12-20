@@ -257,9 +257,20 @@ class _MushafScreenState extends ConsumerState<MushafScreen>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Text(
-                    l10n.mushaf,
-                    style: Theme.of(context).textTheme.titleLarge,
+                  Row(
+                    children: <Widget>[
+                      IconButton(
+                        key: const ValueKey('mushaf_back'),
+                        tooltip: l10n.back,
+                        icon: const Icon(LucideIcons.arrowRight),
+                        onPressed: () => Navigator.of(context).maybePop(),
+                      ),
+                      const SizedBox(width: 2),
+                      Text(
+                        l10n.mushaf,
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 12),
                   // The three browsing sections. All of them are navigation

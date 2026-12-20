@@ -249,16 +249,20 @@ ayah the member asked for, and the highlight is read from that same document's
 word timings — so the mark and the voice cannot drift apart, and ayah after ayah
 flows with no gap.
 
-- **Thirty-seven reciters**, bundled as a list
+- **Forty-one reciters**, bundled as a list
   (`data/recitation_reciters.dart`), never fetched — and **verified per reciter**
   against the source itself, chapter by chapter, because the owner asked for «as
   many as the source properly supports» (2026-12-16c). The picker groups them by
   what the highlight will do and carries a search field.
-- **Word timings, with an honest fallback.** `kWordReciters` (fifteen) carry a
+- **Word timings, with an honest fallback.** `kWordReciters` (nineteen) carry a
   window for **every word** of every surah, so the mark moves with the spoken
   word: العفاسي · السديس · عبد الباسط (مرتل، مجوّد) · الشاطري · الرفاعي · الحصري
   (مرتل، المعلّم) · المنشاوي (مرتل، تعليم الأطفال) · الشريم · الدوسري · الطنيجي ·
-  خالد الجليل · هادي توري. `kAyahReciters` (twenty-two) carry the ayah's window
+  خالد الجليل · هادي توري · إسلام صبحي (١٠٩ سور) · منصور السالمي ·
+  محمد اللحيدان · محمد أيوب. The last four come from MP3Quran v4
+  (`ReciterSource.mp3quran`), which carries word timings per surah; عبد الرحمن
+  مسعد is not offered because no free source carries verified timings for him.
+  `kAyahReciters` (twenty-two) carry the ayah's window
   only — القاسم · الغامدي · فارس عباد · سهل ياسين · بوخاطر · العجمي · البدير ·
   عزيز عليلى · مصطفى إسماعيل · الطبلاوي · القطامي · المطرود · نعينع · العلاقمي ·
   السويسي · البنا · عبد الله علي جابر · المعيقلي · بندر بليلة · الجهني · بصفر ·
@@ -334,11 +338,12 @@ flows with no gap.
   counts from the **ayah's** first word, not the page's (`QcfPageView` resolves
   the offset from the pack).
 - **Background playback** with a media notification and lock-screen controls
-  (`just_audio_background`). The generated manifest gains the media service, the
-  media-button receiver and `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, and
-  `MainActivity` extends `AudioServiceActivity` (its display-fix reader
-  untouched). `main.dart` arms the background layer **best-effort**: a device
-  where the service cannot start still plays the Quran in the app.
+  through the native Media3 `MediaSessionService` + ExoPlayer
+  (`KhatwaPlayback.kt`), not `just_audio`. `MainActivity` is the standard
+  `FlutterActivity` (its display-fix reader untouched); the service posts the
+  `khatwa_media_playback` channel card with **ayah** previous/next (native, using the verse timings
+  passed at load, with a Dart fallback at surah edges), play/pause and stop, and shows the reciter's free portrait (or a painted name card).
+  The position ticker runs only while audio is playing.
 - One typed failure (`RecitationUnavailable`) becomes one clean sentence
   («تعذّر تشغيل التلاوة الآن.») with «إعادة المحاولة» — never a host, a code or a
   tier. Attribution lives in About → «المصادر والتراخيص».
@@ -508,7 +513,7 @@ lib/features/mushaf/
   data/qcf_text_index.dart         the whole Quran's plain text, for search
   data/tafsir_source.dart          the tafsir registry (books, publishers, editions)
   data/tafsir_store.dart           the bundled books, read a surah at a time
-  data/recitation_reciters.dart    the twelve reciters, and which read word by word
+  data/recitation_reciters.dart    the verified reciters (41), and which read word by word
   data/recitation_timings.dart     one surah's audio, its ayahs and their words
   data/recitation_store.dart       the timings document, fetched once and kept
   data/mushaf_metadata.dart        the 114 surahs + 30 ajza' (numbers only)
@@ -594,13 +599,56 @@ the one reader everywhere, and it takes effect the next time the reader opens.
 13. **The tab's four sections** (سور / أجزاء / صفحات / بحث) all open the right
     page, and nothing in them loads a page font.
 
-## Sequential reading, and what a jump does (2026-12-15)
+## Sequential reading and the completion card (updated 2026-12-19)
 
-`WirdReading` enforces the rule its own doc comment always claimed:
+`WirdReading` keeps the sequential rule but restores the completion card on
+any page beyond the daily portion:
 
-* a page counts only when it is the one after the page already read;
-* `completionDue` requires **every** wird page read *and* a turn past the end;
-* opening past the wird no longer seeds `passedTheEnd`; a wird session opens at
-  the wird's own first page when the saved (account-wide, freely movable)
-  position is outside it;
-* a jump shows one gentle line, `mushafJumpNotReading`, and never congratulates.
+* the reader counts its own opening page (when it opens at the wird's first
+  page), so the very first page turn advances the run instead of being read as
+  a jump;
+* a page inside the portion counts only when it is the one after the page
+  already read; skipped pages are never credited and cannot make
+  `isComplete` true;
+* **reaching any page beyond the portion's last page** sets `passedTheEnd` and
+  raises the same two-action card — «إنهاء الورد» or «مزايدة» — even if the run
+  was not read in full;
+* the card chooses its copy honestly: «أتممت وردك اليومي» when `isComplete`,
+  and «وصلت إلى ما بعد ورد اليوم» otherwise, with the same two answers;
+* the old `mushafJumpNotReading` toast is gone. It had been added with the
+  sequential rule and, because the opening page was never counted, appeared on
+  the first ordinary turn and replaced the card;
+* opening outside the wird still clamps the session to the wird's own first
+  page; the saved account position is never evidence for the run.
+
+## 1.3.10 — قرّاء جدد، صور، أزرار السورة، وشريط التقدم (2026-12-20)
+
+* **القائمة الآن ٤١ قارئاً:** ١٩ بكلمة بكلمة و٢٢ بآية بآية. أُضيف من
+  MP3Quran v4 (بمواقيت كلمة بكلمة موثّقة): **إسلام صبحي** (١٠٩ سور متاحة،
+  القائمة تعرض المتاح فقط)، **منصور السالمي**، **محمد اللحيدان**،
+  **محمد أيوب**. عبد الرحمن مسعد لم يُضف: لا يتوفّر له مصدر مجاني موثوق
+  بمواقيت آيات/كلمات (Way2Quran يوفّر الصوت فقط)، والقائمة لا تعرض قارئاً
+  بلا مواقيت لأن التتبّع والانتقال للآية يصيران تخميناً. صور القرّاء من
+  QuranCDN وWay2Quran.
+* **مصدر ثانٍ:** `ReciterSource.mp3quran` في `Reciter` يحمل `sourceId` وقاعدة
+  الصوت وقالب الملف وقائمة السور؛ `RecitationStore` يقرأ وثيقة
+  `word-timings` من `api.mp3quran.net/v4` ويحوّلها إلى `RecitationTimings`
+  (آية وآية + كلمات) بنفس الكاش والتخزين، و`RecitationAudioStore` يبني كتالوج
+  التحميل من بيانات القارئ. التحميل يعتبر القارئ مكتملاً عند عدد سوره المتاح
+  (١٠٩ لإسلام صبحي)، وحجم غير المعروف يظهر «حجم غير معروف» بدل 0 MB.
+* **الإشعار:** السابق/التالي ينتقلان سورة كاملة، وبطاقة الإشعار تعرض صورة
+  القارئ أو بطاقة اسم مرسومة عند غيابها. شريط القارئ العلوي يقيس التقدم داخل
+  **الجزء الحالي** بدل 604 صفحات (كان نصف بكسل تقريباً عند الصفحة 3)، وشريط
+  تقدّم الآية في بطاقة التلاوة أصبح 3px بعرض كامل.
+
+
+## 1.3.0 — إصلاح أزرار الإشعار (2026-12-20)
+
+* **السابق/التالي آيةً آية:** بطاقة الإشعار تنقل الآن آية واحدة إلى الأمام أو
+  الخلف. تُرسل مواقيت الآيات مع تحميل السورة إلى خدمة Media3 فتنفّذ الخدمة
+  الانتقال أصلياً وتحدّث العنوان والصورة، فيبقى الزرّان يعملان حتى لو أُغلقت
+  نافذة Flutter؛ وعند آخر آية أو أولها تُرسل الحركة إلى Dart للانتقال إلى
+  السورة التالية/السابقة. أُضيف حارس جيل في `RecitationController` يلغي
+  الطلبات القديمة عند الضغط السريع، وأُزيلت إعادة تشغيل الآية الحالية عند
+  زر السابق، فلا تنعكس الوجهة ولا تضيع الضغطة. بطاقة التلاوة العائمة تتبع
+  القواعد نفسها وتنتقل عبر حدود السور أيضاً.

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_info_circular_description">العدّاد والصلاة القادمة داخل حلقة شفافة</string>
+    <string name="widget_info_circular_label">خطوة — الدائرة الشفافة</string>
+    <string name="widget_info_glass_bar_description">الصلاة القادمة وعدّادها في شريط زجاجي واحد</string>
+    <string name="widget_info_glass_bar_label">خطوة — الشريط الزجاجي</string>
+    <string name="widget_info_grid_image_description">مواقيت اليوم على صورة تتبدّل مع الوقت</string>
+    <string name="widget_info_grid_image_label">خطوة — بطاقة الصورة</string>
+    <string name="widget_info_grid_description">مواقيت الصلوات الخمس في بطاقة واحدة</string>
+    <string name="widget_info_grid_label">خطوة — شبكة اليوم</string>
+    <string name="widget_info_arc_description">الصلوات نقاط على مسار الشمس من الفجر إلى العشاء</string>
+    <string name="widget_info_arc_label">خطوة — قوس النهار</string>
+    <string name="widget_info_list_description">قائمة اليوم كاملة: كل صلاة في سطر والقادمة مميّزة</string>
+    <string name="widget_info_list_label">خطوة — قائمة اليوم</string>
+    <string name="widget_info_minimal_description">اسم الصلاة ووقتها والعدّاد بلا صندوق</string>
+    <string name="widget_info_minimal_label">خطوة — المصغّر الشفاف</string>
+    <string name="widget_info_date_description">اليوم بخط عربي والتاريخان الميلادي والهجري</string>
+    <string name="widget_info_date_label">خطوة — التاريخ بخط عربي</string>
+</resources>
