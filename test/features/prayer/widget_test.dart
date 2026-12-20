@@ -37,9 +37,10 @@ void main() {
     expect(find.text('صلاتي'), findsOneWidget);
     expect(find.text('تدبّر'), findsNothing);
     expect(find.text('الفجر'), findsWidgets);
-    // Method/madhab must never appear on the main screen.
+    // Method/madhab and the iqama line must never appear on the main screen.
     expect(find.textContaining('رابطة العالم'), findsNothing);
     expect(find.textContaining('الجمهور'), findsNothing);
+    expect(find.textContaining('الإقامة'), findsNothing);
 
     await tester.tap(find.text('صلاتي'));
     await tester.pump(const Duration(milliseconds: 450));
