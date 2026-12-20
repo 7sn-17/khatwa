@@ -86,7 +86,8 @@ void main() {
       await tester.pumpAndSettle();
     }
     expect(seen.length, 8);
-    expect(seen, isNot(contains('timeDate')));
+    expect(seen, isNot(contains('date')));
+    expect(seen, contains('timeDate'));
     expect(find.byType(PrayerWidgetPreview), findsWidgets);
     // The useless light/dark preview toggles are gone.
     expect(find.byKey(const ValueKey('preview_wallpaper_dark')), findsNothing);

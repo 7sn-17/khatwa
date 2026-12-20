@@ -14,6 +14,10 @@ void main() {
         nameColor: 0xFF000000,
         timeColor: 0xFF2B7A78,
         titleColor: 0xFFD8C3A5,
+        dateColor: 0xFFC08A2E,
+        clockColor: 0xFF2B7A78,
+        prayerLineColor: 0xFFD8C3A5,
+        remainingColor: 0xFF000000,
       );
       final round = PrayerWidgetConfig.fromJson(
         Map<String, dynamic>.from(config.toJson()),
@@ -25,6 +29,10 @@ void main() {
       expect(round.nameColor, 0xFF000000);
       expect(round.timeColor, 0xFF2B7A78);
       expect(round.titleColor, 0xFFD8C3A5);
+      expect(round.dateColor, 0xFFC08A2E);
+      expect(round.clockColor, 0xFF2B7A78);
+      expect(round.prayerLineColor, 0xFFD8C3A5);
+      expect(round.remainingColor, 0xFF000000);
       expect(PrayerWidgetFamily.minimal.arabic, 'المصغّر الشفاف');
       expect(kPrayerWidgetPalette.first.argb, 0xFFFFFFFF);
       expect(kPrayerWidgetPalette[1].argb, 0xFF000000);
@@ -50,6 +58,10 @@ void main() {
       expect(legacy.nameColor, 0xFF2F6B5E);
       expect(legacy.timeColor, 0xFF2F6B5E);
       expect(legacy.countdownColor, 0xFF2F6B5E);
+      expect(legacy.dateColor, 0xFF2F6B5E);
+      expect(legacy.clockColor, 0xFF2F6B5E);
+      expect(legacy.prayerLineColor, 0xFF2F6B5E);
+      expect(legacy.remainingColor, 0xFF2F6B5E);
       final fresh = PrayerWidgetConfig.fromJson(const <String, dynamic>{});
       expect(fresh.family, PrayerWidgetFamily.circular);
       expect(fresh.ringColor, 0xFFFFFFFF);
@@ -221,7 +233,7 @@ void main() {
       PrayerWidgetFamily.arc: ('arc', 'قوس النهار'),
       PrayerWidgetFamily.list: ('list', 'قائمة اليوم'),
       PrayerWidgetFamily.minimal: ('minimal', 'المصغّر الشفاف'),
-      PrayerWidgetFamily.date: ('date', 'التاريخ بخط عربي'),
+      PrayerWidgetFamily.timeDate: ('timeDate', 'الوقت والتاريخ'),
     };
     for (final entry in expected.entries) {
       expect(entry.key.key, entry.value.$1);
@@ -275,10 +287,10 @@ void main() {
     expect(legacy.family, PrayerWidgetFamily.glassBar);
     expect(legacy.showIqama, isTrue);
     final bogus = PrayerWidgetConfig.fromJson(<String, dynamic>{
-      'family': 'date',
+      'family': 'timeDate',
       'showIqama': 'yes',
     });
-    expect(bogus.family, PrayerWidgetFamily.date);
+    expect(bogus.family, PrayerWidgetFamily.timeDate);
     expect(bogus.showIqama, isTrue);
   });
 
@@ -293,7 +305,7 @@ void main() {
 
   test('background persists per instance and chooses harmonious defaults', () {
     const custom = PrayerWidgetConfig(
-      family: PrayerWidgetFamily.date,
+      family: PrayerWidgetFamily.timeDate,
       ringColor: 0xFF123456,
       nameColor: 0xFF123456,
     );
@@ -359,8 +371,8 @@ void main() {
       // Custom colours survive every later background switch and round-trip.
       final custom = fresh.copyWith(
         ringColor: 0xFF123456,
-        titleColor: 0xFF654321,
-        countdownColor: 0xFFABCDEF,
+        dateColor: 0xFF654321,
+        remainingColor: 0xFFABCDEF,
       );
       final next = background == PrayerWidgetBackground.golden
           ? PrayerWidgetBackground.waves
@@ -370,8 +382,37 @@ void main() {
       );
       expect(moved.background, next);
       expect(moved.ringColor, 0xFF123456);
-      expect(moved.titleColor, 0xFF654321);
-      expect(moved.countdownColor, 0xFFABCDEF);
+      expect(moved.dateColor, 0xFF654321);
+      expect(moved.remainingColor, 0xFFABCDEF);
     }
+  });
+
+  test('time/date circle formatting: Hijri line, remaining, iqama clamp', () {
+    expect(
+      formatCompactRemaining(const Duration(hours: 5, minutes: 29)),
+      '5س 29د',
+    );
+    expect(formatCompactRemaining(const Duration(hours: 2)), '2س');
+    expect(formatCompactRemaining(const Duration(minutes: 45)), '45د');
+    expect(formatCompactRemaining(Duration.zero), '0د');
+    expect(formatCompactRemaining(const Duration(minutes: -5)), '0د');
+    expect(
+      formatWidgetRemaining(const Duration(minutes: 12), iqama: true),
+      'الإقامة 12د',
+    );
+    expect(
+      formatWidgetRemaining(const Duration(seconds: -30), iqama: true),
+      'الإقامة 0د',
+    );
+    final hm = hijriDayMonth(
+      DateTime(2026, 12, 19),
+      ummAlQuraLabel: '10 رجب 1448 هـ',
+    );
+    expect(hm.day, '١٠');
+    expect(hm.month, 'رجب');
+    final fallback = hijriDayMonth(DateTime(2026, 12, 19));
+    expect(fallback.day, isNot(isEmpty));
+    expect(fallback.month, isNotEmpty);
+    expect(arabicIndicNumber(11), '١١');
   });
 }

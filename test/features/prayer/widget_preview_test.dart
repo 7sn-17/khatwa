@@ -144,10 +144,15 @@ void main() {
     expect(find.byIcon(LucideIcons.check), findsNothing);
     expect(find.text('القادمة'), findsOneWidget);
 
-    await pump(PrayerWidgetFamily.date);
-    expect(find.text('السَّبْت'), findsOneWidget);
-    expect(find.textContaining('19 ديسمبر 2026'), findsOneWidget);
-    expect(find.textContaining('هـ'), findsOneWidget);
+    await pump(PrayerWidgetFamily.timeDate);
+    final hm = hijriDayMonth(_data().now);
+    expect(find.text(hm.day), findsOneWidget);
+    expect(find.text(hm.month), findsOneWidget);
+    expect(find.text('العصر 3:04'), findsOneWidget);
+    expect(find.text('2س 11د'), findsOneWidget);
+
+    await pump(PrayerWidgetFamily.timeDate, iqama: true);
+    expect(find.text('الإقامة 12د'), findsOneWidget);
   });
 
   testWidgets('every design renders at small and large boxes', (tester) async {
@@ -211,7 +216,7 @@ void main() {
     addTearDown(tester.view.reset);
     for (final family in [
       PrayerWidgetFamily.circular,
-      PrayerWidgetFamily.date,
+      PrayerWidgetFamily.timeDate,
       PrayerWidgetFamily.grid,
       PrayerWidgetFamily.glassBar,
     ]) {

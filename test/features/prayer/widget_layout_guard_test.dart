@@ -77,6 +77,54 @@ void main() {
       );
     }
   });
+  test('the nine position is the time-date circle, not the date card', () {
+    expect(
+      File('tool/android_assets/res/layout/widget_time_date.xml').existsSync(),
+      isTrue,
+    );
+    expect(
+      File('tool/android_assets/res/layout/widget_date.xml').existsSync(),
+      isFalse,
+    );
+    final manifest = File('tool/android_assets/manifest_widget_receivers.xml')
+        .readAsStringSync();
+    expect(manifest, contains('.KhatwaWidgetTimeDate'));
+    expect(manifest, isNot(contains('.KhatwaWidgetDate')));
+    final kotlin = File('tool/android_assets/kotlin/KhatwaWidgets.kt')
+        .readAsStringSync();
+    expect(kotlin, contains('"timeDate" to KhatwaWidgetTimeDate::class.java'));
+    expect(kotlin, isNot(contains('KhatwaWidgetDate')));
+  });
+
+  test('countdown chips stay rounded when tinted on every API level', () {
+    for (final name in <String>[
+      'glass_bar',
+      'grid',
+      'grid_image',
+      'list',
+      'arc',
+    ]) {
+      final xml = File('tool/android_assets/res/layout/widget_$name.xml')
+          .readAsStringSync();
+      expect(
+        xml,
+        contains('<ImageView android:id="@+id/widget_chip_bg"'),
+        reason: name,
+      );
+      expect(
+        xml,
+        isNot(contains('<LinearLayout android:id="@+id/widget_chip_bg"')),
+        reason: name,
+      );
+    }
+    final kotlin = File('tool/android_assets/kotlin/KhatwaWidgets.kt')
+        .readAsStringSync();
+    expect(kotlin, contains('private fun tintShape('));
+    expect(kotlin, contains('"setColorFilter"'));
+    expect(kotlin, contains('"setImageAlpha"'));
+    expect(kotlin, isNot(contains('"setBackgroundColor"')));
+  });
+
   test(
     'native backgrounds accept every material and keep their default ink',
     () {

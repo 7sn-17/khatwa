@@ -783,15 +783,15 @@ design sign-off.
   **No adhan audio or voices:** prayer notifications are ordinary local
   notifications with the regular system notification tone. **Prayer widgets:**
   **eight** native AppWidgetProviders — one resizable provider per design
-  (circular / glassBar / gridImage / grid / arc / list / minimal / date) — in
-  `tool/android_assets/`, driven by Dart's 32-day snapshot
+  (circular / glassBar / gridImage / grid / arc / list / minimal / timeDate) —
+  in `tool/android_assets/`, driven by Dart's 32-day snapshot
   (`PrayerWidgetService`). **There is no size picker:** each design owns its
   canonical footprint (the provider's default cell size matches its shape); the
   member resizes on the home screen. Every design except gridImage offers nine
   per-instance material backgrounds — transparent / glass / solid dark / solid
   light / liquid / night gradient / golden / mist / waves — with defaults
-  preserving the previous fixed looks (transparent circular/minimal, glass
-  glassBar, dark grid/arc/list/date; gridImage keeps its photo). The
+  preserving the previous fixed looks (transparent circular/minimal/timeDate,
+  glass glassBar, dark grid/arc/list; gridImage keeps its photo). The
   materials are real painted surfaces, not flat fills: frosted glass with a
   bright edge and inner shadow, flowing emerald/teal/gold liquid with waves and
   blooms, deep green-black night with a glow, satin gold, pale mist, layered
@@ -802,14 +802,20 @@ design sign-off.
   regenerated on resize/type change. Transparent has no panel, only a subtle
   text shadow on the text for legibility. Every element has
   its own colour in `PrayerWidgetConfig` (ring/highlight, countdown, prayer
-  name, prayer time, title), changed by a preset palette and a full colour wheel
-  with lightness and hex preview; `withBackground` only follows white/black
-  defaults while all colours are still default, never overwriting custom
-  choices. Circular ring stroke is ~double (`0.05` vs `0.026`) in preview and
-  native. The native `theme` accepts all nine background keys and mirrors the
-  Dart default ink (black on light/mist/golden, white on the rest); the
-  «الوقت والتاريخ» design was removed at the owner's request in the final 1.3.0
-  release, leaving eight designs. **Widget layouts may use only
+  name, prayer time, title, plus timeDate's date, clock, prayer line,
+  remaining), changed by a preset palette and a full colour wheel with lightness
+  and hex preview; `withBackground` only follows white/black defaults while all
+  colours are still default, never overwriting custom choices. The ninth design
+  «الوقت والتاريخ» is a 2×2 circle: thick top-start clockwise arc with rounded
+  ends over a faint track, Umm al-Qura Hijri day+month, thin 12-hour clock with
+  ص/م, next prayer+time, compact remaining («5س 29د», «الإقامة …» during iqama,
+  clamped at zero); the date card was removed in 1.3.1 instead. Circular and
+  timeDate ring stroke is ~double (`0.05` vs `0.026`) in preview and native.
+  The native `theme` accepts all nine background keys and mirrors the Dart
+  default ink (black on light/mist/golden, white on the rest). Rounded shapes,
+  chips and highlights are ImageView `android:src` drawables tinted with
+  `setColorFilter`/`setImageAlpha`, never `setBackgroundColor` (which replaces
+  the drawable with a square). **Widget layouts may use only
   RemoteViews-allowed classes** (FrameLayout / LinearLayout / ImageView /
   TextView / Chronometer) — never `Space` or plain `View`, which the launcher
   refuses to inflate and turns into «couldn't add widget»;
@@ -817,14 +823,16 @@ design sign-off.
   `widget_preview.dart` mirrors the native composition for the gallery's live
   preview. Native updates use Chronometer + boundary AlarmManager ticks +
   boot/package/timezone/date receivers; the next alarm sleeps to the next real
-  change, and removing the last widget cancels it. Per-widget-id config is
-  saved natively (`widget_config_<id>`) so editing one placed widget never changes another; a
+  change (only a placed timeDate adds a minute tick), and removing the last
+  widget cancels it. Per-widget-id config is saved natively
+  (`widget_config_<id>`) so editing one placed widget never changes another; a
   placed widget's gallery edits save immediately. **A quiet in-app widget
   reminder** (`widget_reminder.dart`) appears on the times countdown after
   1.2s, at least 3 days apart and at most 3 times, never when any Khatwa widget
   is placed; «لاحقاً» defers it and «إضافة أداة» opens the gallery. On the
-  **first prayer entry** the combined
-  permissions card asks notifications, exact alarms and location; there is no
+  **first prayer entry** the system location permission is requested
+  immediately, then the combined permissions card reports what is granted and
+  what still needs action (notifications, exact alarms, location); there is no
   full-screen permission row any more. Native extras are copied by
   `tool/patch_android_release.py` (never hand-edit generated android/).
 - **The bottom bar's second destination is «عُدّة», a gateway — not the mushaf

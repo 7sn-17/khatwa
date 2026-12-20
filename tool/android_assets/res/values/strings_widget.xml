@@ -14,6 +14,6 @@
     <string name="widget_info_list_label">خطوة — قائمة اليوم</string>
     <string name="widget_info_minimal_description">اسم الصلاة ووقتها والعدّاد بلا صندوق</string>
     <string name="widget_info_minimal_label">خطوة — المصغّر الشفاف</string>
-    <string name="widget_info_date_description">اليوم بخط عربي والتاريخان الميلادي والهجري</string>
-    <string name="widget_info_date_label">خطوة — التاريخ بخط عربي</string>
+    <string name="widget_info_time_date_description">دائرة للوقت والتاريخ الهجري والصلاة القادمة والوقت المتبقي</string>
+    <string name="widget_info_time_date_label">خطوة — الوقت والتاريخ</string>
 </resources>
