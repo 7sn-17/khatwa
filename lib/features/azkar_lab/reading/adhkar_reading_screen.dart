@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
+import 'package:khatwa/features/adhkar/application/adhkar_progress.dart';
+import 'package:khatwa/features/adhkar/data/adhkar_content.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_assets.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_card.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_colors.dart';
@@ -12,6 +14,7 @@ import 'package:khatwa/features/azkar_lab/reading/adhkar_styles.dart';
 import 'package:khatwa/features/azkar_lab/reading/font_size_controls.dart';
 import 'package:khatwa/features/azkar_lab/reading/overall_progress.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
+import 'package:khatwa/ui/models/adhkar_category_view.dart';
 import 'package:material_ui/material_ui.dart';
 
 typedef AdhkarShareHandler = Future<void> Function(AdhkarItem item);
@@ -30,6 +33,9 @@ class AdhkarReadingScreen extends StatefulWidget {
     this.variant = AdhkarVariant.day,
     this.headerImageAsset = 'assets/adhkar/adhkar_image_01.jpg',
     this.onShareImage,
+    this.progressService,
+    this.progressCategory,
+    this.progressDay,
   });
 
   final String title;
@@ -41,12 +47,22 @@ class AdhkarReadingScreen extends StatefulWidget {
   /// Production uses the card-image renderer; tests can inject a handler.
   final AdhkarShareHandler? onShareImage;
 
+  /// Optional persistent progress service (production passes the shared one).
+  final AdhkarProgressService? progressService;
+
+  /// Which category this screen records progress for.
+  final AdhkarCategoryId? progressCategory;
+
+  /// The local day progress is saved under; null uses today at open.
+  final DateTime? progressDay;
+
   @override
   State<AdhkarReadingScreen> createState() => _AdhkarReadingScreenState();
 }
 
 class _AdhkarReadingScreenState extends State<AdhkarReadingScreen> {
   late List<int> _counts;
+  late final DateTime _progressDay;
   double _fontSize = AdhkarStyles.defaultFontSize;
   bool _precached = false;
 
@@ -54,6 +70,19 @@ class _AdhkarReadingScreenState extends State<AdhkarReadingScreen> {
   void initState() {
     super.initState();
     _counts = List<int>.filled(widget.items.length, 0);
+    _progressDay = widget.progressDay ?? DateTime.now();
+    final service = widget.progressService;
+    final category = widget.progressCategory;
+    if (service != null && category != null) {
+      final saved = service.progressFor(
+        _progressDay,
+        kCategoryKey[category] ?? category.name,
+      );
+      for (var i = 0; i < widget.items.length; i++) {
+        final item = widget.items[i];
+        _counts[i] = (saved.counts[item.id] ?? 0).clamp(0, item.repeat).toInt();
+      }
+    }
   }
 
   @override
@@ -96,6 +125,26 @@ class _AdhkarReadingScreenState extends State<AdhkarReadingScreen> {
       final required = widget.items[i].repeat;
       _counts[i] = _counts[i] >= required ? 0 : _counts[i] + 1;
     });
+    _persistProgress();
+  }
+
+  void _persistProgress() {
+    final service = widget.progressService;
+    final category = widget.progressCategory;
+    if (service == null || category == null) return;
+    final counts = <String, int>{};
+    for (var i = 0; i < widget.items.length; i++) {
+      if (_counts[i] > 0) counts[widget.items[i].id] = _counts[i];
+    }
+    unawaited(
+      service.saveProgress(
+        day: _progressDay,
+        category: kCategoryKey[category] ?? category.name,
+        counts: counts,
+        completedCount: _completed,
+        totalCount: widget.items.length,
+      ),
+    );
   }
 
   Future<void> _share(int i) async {

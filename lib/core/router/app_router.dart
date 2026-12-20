@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:khatwa/core/storage/shared_preferences_provider.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
+import 'package:khatwa/features/adhkar/application/adhkar_progress.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_reader_screen.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_tab_screen.dart';
 import 'package:khatwa/features/prayer/presentation/prayer_entry_screen.dart';
@@ -465,9 +466,13 @@ class _AppShellState extends ConsumerState<AppShell> {
       onOpenPrayer: () => Navigator.of(
         context,
       ).push(KhatwaSubRoute<void>(builder: (_) => const PrayerEntryScreen())),
-      onOpenAdhkar: () => Navigator.of(
-        context,
-      ).push(KhatwaSubRoute<void>(builder: (_) => const AdhkarLandingScreen())),
+      onOpenAdhkar: () => Navigator.of(context).push(
+        KhatwaSubRoute<void>(
+          builder: (_) => AdhkarLandingScreen(
+            progressService: ref.read(adhkarProgressProvider),
+          ),
+        ),
+      ),
     ),
     GroupsScreen(scrollController: _scrollControllers[2]),
     RankingScreen(scrollController: _scrollControllers[3]),

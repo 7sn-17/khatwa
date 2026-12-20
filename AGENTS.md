@@ -338,6 +338,13 @@ after changing models or `@riverpod` providers. CI =
   few MB, so it continues while the app is alive in the background and resumes
   after a kill. Publish a hotfix by committing to `main` (no version bump) and
   running `.github/workflows/patch.yml`. See `docs/OTA.md`.
+- **Default to OTA for patchable changes (owner, 2026-12-20).** A Dart/UI/
+  asset-only change that is eligible against the exact installed build ships as
+  an OTA patch (`patch.yml`), not a new APK version — avoid APK releases for
+  things the patch channel can carry. Bump `pubspec.yaml` only when the change
+  cannot be patched (native code, a plugin or lockfile change, a removed asset,
+  or another non-patchable change). Patches still require owner-approved short
+  notes in `release_notes/patch_ar.txt`.
 - Versioning *is* the release trigger: a commit without a version bump does not
   produce a newer APK; it is delivered as an OTA patch instead.
 - **Update load is bounded on purpose** — a growing user base must not hammer the
@@ -830,9 +837,11 @@ design sign-off.
   widget cancels it. Per-widget-id config is saved natively
   (`widget_config_<id>`) so editing one placed widget never changes another; a
   placed widget's gallery edits save immediately. **A quiet in-app widget
-  reminder** (`widget_reminder.dart`) appears on the times countdown after
-  1.2s, at least 3 days apart and at most 3 times, never when any Khatwa widget
-  is placed; «لاحقاً» defers it and «إضافة أداة» opens the gallery. On the
+  reminder** (`widget_reminder.dart`) appears after 1.2s as a centred pop-up
+  window (`KhatwaDialogCard` via `showKhatwaDialog`), never an in-list card
+  hidden by the navigation bar; it shows at least 3 days apart and at most 3
+  times, never when any Khatwa widget is placed; «لاحقاً» defers it and «إضافة
+  أداة» opens the gallery. On the
   **first prayer entry** the system location permission is requested
   immediately, then the combined permissions card reports what is granted and
   what still needs action (notifications, exact alarms, location); there is no
@@ -1087,6 +1096,20 @@ design sign-off.
   scrim for legibility, never a second palette. No diamond/square/line
   decorative motifs. See `docs/adhkar-screen.md` and
   `docs/azkar-reading-screen.md`.
+- **The Today screen carries the emerald Adhkar card, not a week strip.**
+  `lib/ui/widgets/adhkar_today_card.dart` (`AdhkarTodayCard`) replaces the old
+  «هذا الأسبوع» week container in its exact slot (below the three stat cards,
+  above «مجموعاتي»). It shows morning after Fajr, evening after Asr, sleep at
+  night (fixed-hour fallback when prayer times are unavailable), with **no
+  timing label**, calm emerald gradients in light and dark, and the approved
+  rounded/ClipRRect press containment with **no drop shadow**. Tapping opens the
+  existing `AdhkarReadingScreen` for that category through
+  `openAdhkarCategory`. Progress is saved per local day and category by
+  `AdhkarProgressStore`/`AdhkarProgressService` over `SharedPreferences`;
+  completed stays in place (gold check badge, «أتممتها اليوم، تقبل الله») and
+  remains tappable, in-progress shows real «أكملت X من Y» with the gold line,
+  and the next period starts fresh on its own category. The card refreshes on
+  prayer-time/location changes and app resume.
 - **Caching is hybrid, and the split is a rule.** Dynamic reads — today's wird
   and the group day view, the leaderboards, the member's groups — are
   **network-first and are never painted stale**; Realtime and `KhatwaInvalidation`

@@ -3,12 +3,16 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
+import 'package:khatwa/features/adhkar/application/adhkar_progress.dart';
+import 'package:khatwa/features/adhkar/data/adhkar_progress_store.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_colors.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_item.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_reading_screen.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_share_image.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_styles.dart';
+import 'package:khatwa/ui/models/adhkar_category_view.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 const _items = [
   AdhkarItem(id: 'a', text: 'سُبْحَانَ اللَّهِ', repeat: 2),
@@ -18,6 +22,9 @@ const _items = [
 Future<void> _pump(
   WidgetTester t, {
   Future<void> Function(AdhkarItem)? onShareImage,
+  AdhkarProgressService? progressService,
+  AdhkarCategoryId? progressCategory,
+  DateTime? progressDay,
 }) async {
   t.view.physicalSize = const Size(1080, 2200);
   t.view.devicePixelRatio = 3;
@@ -29,6 +36,9 @@ Future<void> _pump(
         title: 'أذكار الصباح',
         items: _items,
         onShareImage: onShareImage,
+        progressService: progressService,
+        progressCategory: progressCategory,
+        progressDay: progressDay,
       ),
     ),
   );
@@ -175,5 +185,62 @@ void main() {
     expect(params.text, isNull);
     expect(params.subject, isNull);
     expect(params.title, isNull);
+  });
+
+  testWidgets('progress persists per day and restores when reopened', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final prefs = await SharedPreferences.getInstance();
+    final service = AdhkarProgressService(AdhkarProgressStore(prefs));
+    final day = DateTime(2026, 12, 20);
+    await _pump(
+      tester,
+      progressService: service,
+      progressCategory: AdhkarCategoryId.morning,
+      progressDay: day,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('repeat_a')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('repeat_a')));
+    await tester.pump();
+    await tester.ensureVisible(find.byKey(const ValueKey('repeat_b')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('repeat_b')));
+    await tester.pump();
+    await tester.pump();
+
+    final saved = service.progressFor(day, 'morning');
+    expect(saved.counts, <String, int>{'a': 2, 'b': 1});
+    expect(saved.completedCount, 2);
+    expect(saved.totalCount, 2);
+    expect(saved.isCompleted, isTrue);
+
+    // Reopening the same day restores the real counts.
+    await _pump(
+      tester,
+      progressService: service,
+      progressCategory: AdhkarCategoryId.morning,
+      progressDay: day,
+    );
+    expect(find.text('تم إنجاز 2 من 2'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('repeat_a')),
+        matching: find.text('2'),
+      ),
+      findsOneWidget,
+    );
+
+    // The next day starts from zero.
+    await _pump(
+      tester,
+      progressService: service,
+      progressCategory: AdhkarCategoryId.morning,
+      progressDay: day.add(const Duration(days: 1)),
+    );
+    expect(find.text('تم إنجاز 0 من 2'), findsOneWidget);
+    service.dispose();
   });
 }
