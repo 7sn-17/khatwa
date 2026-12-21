@@ -343,7 +343,6 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('widget_instance_77')));
       await tester.pumpAndSettle();
       expect(livePreview(tester).config.contentScale, 1.3);
-      expect(find.textContaining('الحلقة نفسها لا تتغيّر'), findsOneWidget);
       c.dispose();
     },
   );

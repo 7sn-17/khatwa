@@ -141,9 +141,12 @@ class PrayerSettingsScreen extends StatelessWidget {
 
   /// The app-determined iqama offsets, e.g.
   /// «الفجر 20د · الظهر 15د · العصر 15د · المغرب 10د · العشاء 15د».
-  String _iqamaSummary(PrayerSettings s) => [
-    for (final p in obligatoryPrayers) '${p.arabic} ${s.iqamaMinutesFor(p)}د',
-  ].join(' · ');
+  String _iqamaSummary(PrayerSettings s) {
+    final offsets = [
+      for (final p in obligatoryPrayers) '${p.arabic} ${s.iqamaMinutesFor(p)}د',
+    ].join(' · ');
+    return s.iqamaAlertsEnabled ? offsets : '$offsets · التنبيهات متوقفة';
+  }
 
   String _adjustmentsSummary(PrayerSettings s) {
     final parts = <String>[];
@@ -965,11 +968,29 @@ class _IqamaScreen extends StatelessWidget {
         ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
           children: [
+            Card(
+              elevation: 0,
+              margin: const EdgeInsets.only(bottom: 8),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: SwitchListTile(
+                key: const ValueKey('iqama_alerts_switch'),
+                secondary: const Icon(LucideIcons.bellRing, size: 21),
+                title: const Text(
+                  'تنبيهات الإقامة',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
+                subtitle: const Text('إشعار عند دخول وقت الإقامة'),
+                value: c.settings.iqamaAlertsEnabled,
+                onChanged: (v) => unawaited(c.setIqamaAlertsEnabled(v)),
+              ),
+            ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(6, 0, 6, 10),
+              padding: const EdgeInsets.fromLTRB(6, 4, 6, 10),
               child: Text(
                 'مواعيد الإقامة محدّدة في التطبيق بعد دخول وقت كل صلاة، '
-                'وتظهر في تنبيهات الصلاة وأدواتها.',
+                'وتظهر في أدوات الشاشة الرئيسية.',
                 style: TextStyle(fontSize: 13, color: tok.muted),
               ),
             ),

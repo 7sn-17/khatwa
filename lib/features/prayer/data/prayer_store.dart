@@ -134,6 +134,7 @@ class RepoPrayerStore implements PrayerStore {
     'iqamaMinutes': {
       for (final e in s.iqamaMinutes.entries) e.key.name: e.value,
     },
+    'iqamaAlertsEnabled': s.iqamaAlertsEnabled,
     'fridayReminder': s.fridayReminder,
     'silentDuringPrayer': s.silentDuringPrayer,
     'silentDurationMinutes': s.silentDurationMinutes,
@@ -180,6 +181,7 @@ class RepoPrayerStore implements PrayerStore {
       iqamaMinutes: m['iqamaMinutes'] is Map
           ? _intMap(m['iqamaMinutes'])
           : null,
+      iqamaAlertsEnabled: _bool(m['iqamaAlertsEnabled'], true),
       fridayReminder: _bool(m['fridayReminder'], true),
       silentDuringPrayer: _bool(m['silentDuringPrayer'], false),
       silentDurationMinutes: _int(m['silentDurationMinutes'], 30),
