@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/features/prayer/prayer.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -187,6 +188,164 @@ void main() {
     expect(savedConfig.showIqama, isTrue);
     c.dispose();
   });
+
+  testWidgets(
+    'content size slider and steps scale preview and save per instance',
+    (tester) async {
+      final c = PrayerController();
+      await c.init();
+      final calls = await pumpGallery(
+        tester,
+        c,
+        instances: <Object?>[
+          <String, Object?>{
+            'id': 42,
+            'family': 'minimal',
+            // An old config with no contentScale: must start at 100%.
+            'config': jsonEncode(<String, Object?>{
+              'family': 'minimal',
+              'ringColor': 0xFFFFFFFF,
+            }),
+          },
+          <String, Object?>{
+            'id': 77,
+            'family': 'circular',
+            'config': jsonEncode(
+              PrayerWidgetConfig.defaultsFor(PrayerWidgetFamily.circular)
+                  .copyWith(contentScale: 1.3)
+                  .toJson(),
+            ),
+          },
+        ],
+      );
+      await tester.tap(find.byKey(const ValueKey('widget_instance_42')));
+      await tester.pumpAndSettle();
+      expect(livePreview(tester).config.contentScale, 1.0);
+      expect(find.text('حجم المحتوى'), findsWidgets);
+      expect(
+        tester
+            .widget<Text>(find.byKey(const ValueKey('content_scale_percent')))
+            .data,
+        '100%',
+      );
+
+      // Quick +10% step updates the live preview and saves this instance only.
+      await scrollTo(
+        tester,
+        find.byKey(const ValueKey('content_scale_step_up')),
+      );
+      await tester.tap(find.byKey(const ValueKey('content_scale_step_up')));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<Text>(find.byKey(const ValueKey('content_scale_percent')))
+            .data,
+        '110%',
+      );
+      final afterStep = calls.where((call) => call.method == 'setWidgetConfig');
+      expect(afterStep, isNotEmpty);
+      expect((afterStep.last.arguments as Map)['widgetId'], 42);
+      final stepped = PrayerWidgetConfig.fromJson(
+        Map<String, dynamic>.from(
+          jsonDecode((afterStep.last.arguments as Map)['config'] as String)
+              as Map,
+        ),
+      );
+      expect(stepped.contentScale, 1.1);
+
+      Future<void> backToPreview() async {
+        for (
+          var i = 0;
+          i < 12 && find.byType(PrayerWidgetPreview).evaluate().isEmpty;
+          i++
+        ) {
+          await tester.drag(find.byType(ListView), const Offset(0, 350));
+          await tester.pumpAndSettle();
+        }
+        expect(find.byType(PrayerWidgetPreview), findsWidgets);
+      }
+
+      await backToPreview();
+      expect(livePreview(tester).config.contentScale, 1.1);
+      await scrollTo(
+        tester,
+        find.byKey(const ValueKey('content_scale_slider')),
+      );
+
+      // The slider drives the same config live and commits on release.
+      final slider = tester.widget<Slider>(
+        find.byKey(const ValueKey('content_scale_slider')),
+      );
+      slider.onChanged!(130);
+      slider.onChangeEnd!(130);
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<Text>(find.byKey(const ValueKey('content_scale_percent')))
+            .data,
+        '130%',
+      );
+      final afterSlider = calls
+          .where((call) => call.method == 'setWidgetConfig')
+          .last;
+      expect((afterSlider.arguments as Map)['widgetId'], 42);
+      final slid = PrayerWidgetConfig.fromJson(
+        Map<String, dynamic>.from(
+          jsonDecode((afterSlider.arguments as Map)['config'] as String) as Map,
+        ),
+      );
+      expect(slid.contentScale, 1.3);
+      await backToPreview();
+      expect(livePreview(tester).config.contentScale, 1.3);
+      await scrollTo(tester, find.byKey(const ValueKey('content_scale_reset')));
+
+      // Reset returns to 100% and disables itself at the default.
+      await tester.tap(find.byKey(const ValueKey('content_scale_reset')));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<Text>(find.byKey(const ValueKey('content_scale_percent')))
+            .data,
+        '100%',
+      );
+      final reset = calls
+          .where((call) => call.method == 'setWidgetConfig')
+          .last;
+      expect(
+        PrayerWidgetConfig.fromJson(
+          Map<String, dynamic>.from(
+            jsonDecode((reset.arguments as Map)['config'] as String) as Map,
+          ),
+        ).contentScale,
+        1.0,
+      );
+      expect(
+        tester
+            .widget<OutlinedButton>(
+              find.byKey(const ValueKey('content_scale_reset')),
+            )
+            .onPressed,
+        isNull,
+      );
+      await backToPreview();
+      expect(livePreview(tester).config.contentScale, 1.0);
+      await scrollTo(tester, find.byKey(const ValueKey('content_scale_reset')));
+
+      // Every save touched widget 42; the other instance kept its own 130%.
+      expect(
+        calls
+            .where((call) => call.method == 'setWidgetConfig')
+            .every((call) => (call.arguments as Map)['widgetId'] == 42),
+        isTrue,
+      );
+      await tester.tap(find.byIcon(LucideIcons.arrowRight));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('widget_instance_77')));
+      await tester.pumpAndSettle();
+      expect(livePreview(tester).config.contentScale, 1.3);
+      c.dispose();
+    },
+  );
 
   testWidgets('new design: backgrounds, base colour, iqama, no size pickers', (
     tester,

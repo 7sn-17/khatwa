@@ -326,6 +326,13 @@ class PrayerController extends ChangeNotifier {
     await _changed();
   }
 
+  /// Turns the separate iqama-time notification on or off, rescheduling the
+  /// alarm window so existing scheduled iqama alerts are cancelled.
+  Future<void> setIqamaAlertsEnabled(bool enabled) async {
+    settings.iqamaAlertsEnabled = enabled;
+    await _changed();
+  }
+
   /// The app-determined iqama delay for [prayer] (fixed offsets, not a user
   /// setting; 0 for sunrise).
   int iqamaMinutesFor(Prayer prayer) => settings.iqamaMinutesFor(prayer);

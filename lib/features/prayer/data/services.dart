@@ -47,6 +47,7 @@ class PrayerSettings {
     this.preAdhanReminderMinutes = 0,
     this.iqamaReminderMinutes = 0,
     Map<Prayer, int>? iqamaMinutes,
+    this.iqamaAlertsEnabled = true,
     this.fridayReminder = true,
     this.silentDuringPrayer = false,
     this.silentDurationMinutes = 30,
@@ -89,6 +90,11 @@ class PrayerSettings {
   /// app now (see [appIqamaMinutes]); these no longer drive any behaviour.
   int iqamaReminderMinutes;
   Map<Prayer, int> iqamaMinutes;
+
+  /// Whether the separate notification at the iqama time is scheduled.
+  /// Turning it off cancels only iqama-time occurrences; adhan, pre-prayer and
+  /// Friday alerts, and the widgets' own iqama counters, are unaffected.
+  bool iqamaAlertsEnabled;
 
   /// The app-determined iqama delay after the adhan, in minutes, per prayer.
   /// Fixed for every member — not a user setting. Sunrise has no iqama.

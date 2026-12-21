@@ -79,20 +79,19 @@ extension PrayerWidgetFamilyKey on PrayerWidgetFamily {
 /// The surface a placed widget draws behind its content. The image card is the
 /// one family whose background is the photo and never offers this choice.
 enum PrayerWidgetBackground {
-  transparent('transparent', 'شفافة', 'بلا خلفية — على ورق الشاشة'),
-  glass('glass', 'زجاجية', 'زجاج مثلّج شفاف بحافة لامعة'),
-  dark('dark', 'صلبة داكنة', 'سطح داكن من هوية خطوة'),
-  light('light', 'صلبة فاتحة', 'سطح فاتح من هوية خطوة'),
-  liquid('liquid', 'سائلة', 'سائل زمردي متدفق بلمسة ذهب'),
-  night('night', 'ليلية متدرجة', 'تدرّج أخضر داكن مع توهّج ناعم'),
-  golden('golden', 'ذهبية', 'تدرّج ذهبي دافئ بلمعة ناعمة'),
-  mist('mist', 'ضبابية', 'ضباب فاتح أنعم من الزجاج'),
-  waves('waves', 'مموّجة', 'موجات زمردية هادئة في الأسفل');
+  transparent('transparent', 'شفافة'),
+  glass('glass', 'زجاجية'),
+  dark('dark', 'صلبة داكنة'),
+  light('light', 'صلبة فاتحة'),
+  liquid('liquid', 'سائلة'),
+  night('night', 'ليلية متدرجة'),
+  golden('golden', 'ذهبية'),
+  mist('mist', 'ضبابية'),
+  waves('waves', 'مموّجة');
 
-  PrayerWidgetBackground(this.key, this.arabic, this.hint);
+  PrayerWidgetBackground(this.key, this.arabic);
   final String key;
   final String arabic;
-  final String hint;
 }
 
 const List<PrayerWidgetBackground> kPrayerWidgetBackgrounds =
@@ -204,11 +203,29 @@ String prayerWidgetSwatchName(int argb) {
   return '#${(argb & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}';
 }
 
+/// The range of the per-instance inner-content size control. It scales the
+/// widget's own text, ring, icons and spacing inside its placed bounds; it
+/// never changes the widget's footprint or follows the phone's font size.
+const double kPrayerWidgetContentScaleMin = 0.7;
+const double kPrayerWidgetContentScaleMax = 1.6;
+const double kPrayerWidgetContentScaleDefault = 1;
+
+double normalizePrayerWidgetContentScale(Object? raw) {
+  if (raw is num && raw.isFinite) {
+    return raw.toDouble().clamp(
+      kPrayerWidgetContentScaleMin,
+      kPrayerWidgetContentScaleMax,
+    );
+  }
+  return kPrayerWidgetContentScaleDefault;
+}
+
 /// Member-tunable appearance for the widgets. Every element has its own
 /// colour — ring/highlight, countdown, prayer name, prayer time, title, plus
 /// the time/date circle's date, clock, prayer line and remaining line — and
-/// the background type and colours are saved per placed widget instance. The
-/// surface is one of the nine materials; the image card keeps its photo.
+/// the background type, colours and [contentScale] are saved per placed
+/// widget instance. The surface is one of the nine materials; the image card
+/// keeps its photo.
 class PrayerWidgetConfig {
   const PrayerWidgetConfig({
     this.family = PrayerWidgetFamily.circular,
@@ -223,6 +240,7 @@ class PrayerWidgetConfig {
     this.prayerLineColor = 0xFFFFFFFF,
     this.remainingColor = 0xFFFFFFFF,
     this.showIqama = true,
+    this.contentScale = kPrayerWidgetContentScaleDefault,
   });
 
   /// The harmonious starting point for a fresh instance of [family].
@@ -275,6 +293,8 @@ class PrayerWidgetConfig {
       prayerLineColor: read('prayerLineColor', ring),
       remainingColor: read('remainingColor', ring),
       showIqama: map['showIqama'] is! bool || map['showIqama'] as bool,
+      // Old configs carry no value; they keep the familiar 100% look.
+      contentScale: normalizePrayerWidgetContentScale(map['contentScale']),
     );
   }
 
@@ -327,6 +347,14 @@ class PrayerWidgetConfig {
   /// chosen per widget.
   final bool showIqama;
 
+  /// Inner-content multiplier, 0.70–1.60, default 1.00. Scales the text,
+  /// countdown and spacing inside the placed widget bounds. The rings of the
+  /// two circular designs stay fixed as part of their frame.
+  final double contentScale;
+
+  /// The percentage shown beside the slider (e.g. 100).
+  int get contentScalePercent => (contentScale * 100).round();
+
   /// Every element colour, for checks like "are they all still white?".
   List<int> get elementColors => [
     ringColor,
@@ -378,6 +406,7 @@ class PrayerWidgetConfig {
     int? prayerLineColor,
     int? remainingColor,
     bool? showIqama,
+    double? contentScale,
   }) => PrayerWidgetConfig(
     family: family ?? this.family,
     background: background ?? this.background,
@@ -391,6 +420,9 @@ class PrayerWidgetConfig {
     prayerLineColor: prayerLineColor ?? this.prayerLineColor,
     remainingColor: remainingColor ?? this.remainingColor,
     showIqama: showIqama ?? this.showIqama,
+    contentScale: normalizePrayerWidgetContentScale(
+      contentScale ?? this.contentScale,
+    ),
   );
 
   Map<String, Object?> toJson() => <String, Object?>{
@@ -406,6 +438,7 @@ class PrayerWidgetConfig {
     'prayerLineColor': prayerLineColor,
     'remainingColor': remainingColor,
     'showIqama': showIqama,
+    'contentScale': contentScale,
   };
 }
 

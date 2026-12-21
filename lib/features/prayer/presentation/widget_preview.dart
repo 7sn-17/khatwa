@@ -316,6 +316,12 @@ class _Design extends StatelessWidget {
   Color get prayerLine => Color(config.prayerLineColor);
   Color get remaining => Color(config.remainingColor);
 
+  /// Inner-content multiplier (0.70–1.60). Every size below is written at
+  /// 100% and multiplied by this once; the frame/background never scales.
+  double get _scale => config.contentScale;
+
+  double _s(double base) => base * _scale;
+
   static Color dim(Color c) => c.withValues(alpha: 0.68);
   static Color on(Color c) =>
       c.computeLuminance() > 0.55 ? const Color(0xFF14181A) : Colors.white;
@@ -437,8 +443,10 @@ class _Design extends StatelessWidget {
     );
   }
 
-  EdgeInsets get _pad =>
-      EdgeInsets.symmetric(horizontal: width * 0.055, vertical: height * 0.09);
+  EdgeInsets get _pad => EdgeInsets.symmetric(
+    horizontal: width * 0.055 * _scale,
+    vertical: height * 0.09 * _scale,
+  );
 
   Widget _chip(double fontSize) {
     return Container(
@@ -494,11 +502,15 @@ class _Design extends StatelessWidget {
             ],
           ),
         ),
-        SizedBox(width: width * 0.03),
+        SizedBox(width: width * 0.03 * _scale),
         Flexible(
           child: Align(
             alignment: AlignmentDirectional.centerEnd,
-            child: _chip(fontSize * 0.82),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerEnd,
+              child: _chip(fontSize * 0.82),
+            ),
           ),
         ),
       ],
@@ -526,20 +538,25 @@ class _Design extends StatelessWidget {
       children: [
         _text(
           data.countdownText,
-          side * 0.105,
+          _s(side * 0.105),
           count,
           weight: FontWeight.w800,
           shadows: _shadows,
         ),
-        _text(data.countdownLabel, side * 0.052, dim(count), shadows: _shadows),
+        _text(
+          data.countdownLabel,
+          _s(side * 0.052),
+          dim(count),
+          shadows: _shadows,
+        ),
         _text(
           data.prayer.arabic,
-          side * 0.185,
+          _s(side * 0.185),
           name,
           family: _amiri,
           shadows: _shadows,
         ),
-        _timeText(data.time, side * 0.115, time, shadows: _shadows),
+        _timeText(data.time, _s(side * 0.115), time, shadows: _shadows),
       ],
     );
     return Center(
@@ -558,10 +575,17 @@ class _Design extends StatelessWidget {
                   ),
                 ),
               ),
-              // Central safe area: nothing touches the smaller ring.
+              // Central safe area: horizontal protection for the ring sides,
+              // more vertical room so raising the content size can grow the
+              // column before FittedBox scales it down as a last resort.
               Padding(
-                padding: EdgeInsets.all(side * 0.21),
-                child: Center(child: inner),
+                padding: EdgeInsets.symmetric(
+                  horizontal: side * 0.21,
+                  vertical: side * 0.09,
+                ),
+                child: Center(
+                  child: FittedBox(fit: BoxFit.scaleDown, child: inner),
+                ),
               ),
             ],
           ),
@@ -579,65 +603,72 @@ class _Design extends StatelessWidget {
     return _shell(
       Padding(
         padding: EdgeInsetsDirectional.only(
-          start: width * 0.053,
-          end: width * 0.035,
+          start: width * 0.053 * _scale,
+          end: width * 0.035 * _scale,
         ),
         child: Row(
           children: [
             Expanded(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: _text(label, h * 0.2, dim(title)),
-                  ),
-                  Row(
-                    children: [
-                      Flexible(
-                        child: _text(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerStart,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: _text(label, _s(h * 0.2), dim(title)),
+                    ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _text(
                           data.prayer.arabic,
-                          h * 0.4,
+                          _s(h * 0.4),
                           name,
                           weight: FontWeight.w900,
                         ),
-                      ),
-                      SizedBox(width: width * 0.03),
-                      Flexible(child: _timeText(data.time, h * 0.36, time)),
-                    ],
-                  ),
-                ],
+                        SizedBox(width: width * 0.03 * _scale),
+                        _timeText(data.time, _s(h * 0.36), time),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
-            SizedBox(width: width * 0.055),
+            SizedBox(width: width * 0.055 * _scale),
             Flexible(
               child: Align(
                 alignment: AlignmentDirectional.centerEnd,
-                child: Container(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: h * 0.22,
-                    vertical: h * 0.12,
-                  ),
-                  decoration: BoxDecoration(
-                    color: count,
-                    borderRadius: BorderRadius.circular(h),
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _text(
-                        data.chipLabel,
-                        h * 0.18,
-                        on(count).withValues(alpha: 0.75),
-                      ),
-                      _text(
-                        data.countdownText,
-                        h * 0.34,
-                        on(count),
-                        weight: FontWeight.w900,
-                      ),
-                    ],
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: Container(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: h * 0.22 * _scale,
+                      vertical: h * 0.12 * _scale,
+                    ),
+                    decoration: BoxDecoration(
+                      color: count,
+                      borderRadius: BorderRadius.circular(h * _scale),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _text(
+                          data.chipLabel,
+                          _s(h * 0.18),
+                          on(count).withValues(alpha: 0.75),
+                        ),
+                        _text(
+                          data.countdownText,
+                          _s(h * 0.34),
+                          on(count),
+                          weight: FontWeight.w900,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -650,38 +681,45 @@ class _Design extends StatelessWidget {
   }
 
   Widget _columns() {
-    final nameSize = width * 0.039;
-    final timeSize = width * 0.047;
+    final nameSize = _s(width * 0.039);
+    final timeSize = _s(width * 0.047);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final p in obligatoryPrayers)
           Expanded(
             child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: width * 0.006),
+              padding: EdgeInsets.symmetric(horizontal: width * 0.006 * _scale),
               child: Opacity(
                 opacity: data.isDone(p) ? 0.45 : 1,
                 child: Container(
                   decoration: p == data.highlighted
                       ? BoxDecoration(
                           color: ring,
-                          borderRadius: BorderRadius.circular(width * 0.04),
+                          borderRadius: BorderRadius.circular(
+                            width * 0.04 * _scale,
+                          ),
                         )
                       : null,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      _text(
-                        p.arabic,
-                        nameSize,
-                        p == data.highlighted ? dim(on(ring)) : dim(name),
+                  child: Center(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _text(
+                            p.arabic,
+                            nameSize,
+                            p == data.highlighted ? dim(on(ring)) : dim(name),
+                          ),
+                          _timeText(
+                            data.times[p] ?? data.time,
+                            timeSize,
+                            p == data.highlighted ? on(ring) : time,
+                          ),
+                        ],
                       ),
-                      _timeText(
-                        data.times[p] ?? data.time,
-                        timeSize,
-                        p == data.highlighted ? on(ring) : time,
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),
@@ -700,9 +738,9 @@ class _Design extends StatelessWidget {
             _header(
               heading: 'مواقيت اليوم',
               sub: '${data.weekdayLabel} ${data.dateLine}',
-              fontSize: width * 0.046,
+              fontSize: _s(width * 0.046),
             ),
-            SizedBox(height: height * 0.06),
+            SizedBox(height: height * 0.06 * _scale),
             Expanded(child: _columns()),
           ],
         ),
@@ -754,10 +792,22 @@ class _Design extends StatelessWidget {
                   sub: data.iqamaPhase
                       ? 'إقامة ${data.prayer.arabic}'
                       : 'الصلاة القادمة ${data.prayer.arabic}',
-                  fontSize: width * 0.046,
+                  fontSize: _s(width * 0.046),
                 ),
-                const Spacer(),
-                SizedBox(height: height * 0.42, child: _columns()),
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final colH = math.min(
+                        height * 0.42,
+                        constraints.maxHeight,
+                      );
+                      return Align(
+                        alignment: Alignment.bottomCenter,
+                        child: SizedBox(height: colH, child: _columns()),
+                      );
+                    },
+                  ),
+                ),
               ],
             ),
           ),
@@ -778,7 +828,7 @@ class _Design extends StatelessWidget {
             _header(
               heading: heading,
               sub: data.iqamaPhase ? 'عدّاد الإقامة' : 'الصلاة القادمة',
-              fontSize: width * 0.046,
+              fontSize: _s(width * 0.046),
             ),
             Expanded(
               child: _Arc(
@@ -786,6 +836,7 @@ class _Design extends StatelessWidget {
                 ring: ring,
                 name: name,
                 labelShadows: _autoShadows,
+                contentScale: _scale,
               ),
             ),
           ],
@@ -810,9 +861,9 @@ class _Design extends StatelessWidget {
             _header(
               heading: 'اليوم',
               sub: data.location,
-              fontSize: width * 0.05,
+              fontSize: _s(width * 0.05),
             ),
-            SizedBox(height: height * 0.04),
+            SizedBox(height: height * 0.04 * _scale),
             Expanded(child: Column(children: rows)),
           ],
         ),
@@ -823,16 +874,16 @@ class _Design extends StatelessWidget {
   Widget _listRow(Prayer p) {
     final next = p == data.highlighted;
     final rowH = height / 7;
-    final fontSize = math.min(width * 0.058, rowH * 0.54);
+    final fontSize = math.min(width * 0.058, rowH * 0.54) * _scale;
     return Opacity(
       opacity: data.isDone(p) ? 0.42 : 1,
       child: Container(
-        margin: EdgeInsets.symmetric(vertical: height * 0.004),
-        padding: EdgeInsets.symmetric(horizontal: width * 0.05),
+        margin: EdgeInsets.symmetric(vertical: height * 0.004 * _scale),
+        padding: EdgeInsets.symmetric(horizontal: width * 0.05 * _scale),
         decoration: next
             ? BoxDecoration(
                 color: ring.withValues(alpha: 0.16),
-                borderRadius: BorderRadius.circular(width * 0.045),
+                borderRadius: BorderRadius.circular(width * 0.045 * _scale),
               )
             : null,
         child: Row(
@@ -850,10 +901,20 @@ class _Design extends StatelessWidget {
               ),
             ),
             if (next) ...[
-              _text('القادمة', fontSize * 0.66, dim(count)),
-              SizedBox(width: width * 0.035),
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: width * 0.14),
+                child: _text('القادمة', fontSize * 0.66, dim(count)),
+              ),
+              SizedBox(width: width * 0.035 * _scale),
             ],
-            _timeText(data.times[p] ?? data.time, fontSize * 1.08, time),
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: width * 0.34),
+              child: _timeText(
+                data.times[p] ?? data.time,
+                fontSize * 1.08,
+                time,
+              ),
+            ),
           ],
         ),
       ),
@@ -862,13 +923,13 @@ class _Design extends StatelessWidget {
 
   Widget _iqamaRow() {
     final rowH = height / 7;
-    final fontSize = math.min(width * 0.055, rowH * 0.52);
+    final fontSize = math.min(width * 0.055, rowH * 0.52) * _scale;
     return Container(
-      margin: EdgeInsets.symmetric(vertical: height * 0.006),
-      padding: EdgeInsets.symmetric(horizontal: width * 0.045),
+      margin: EdgeInsets.symmetric(vertical: height * 0.006 * _scale),
+      padding: EdgeInsets.symmetric(horizontal: width * 0.045 * _scale),
       decoration: BoxDecoration(
         color: ring.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(width * 0.045),
+        borderRadius: BorderRadius.circular(width * 0.045 * _scale),
       ),
       child: Row(
         children: [
@@ -884,7 +945,8 @@ class _Design extends StatelessWidget {
               ),
             ),
           ),
-          Flexible(
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: width * 0.46),
             child: _text(
               data.countdownText,
               fontSize * 1.05,
@@ -898,51 +960,54 @@ class _Design extends StatelessWidget {
   }
 
   Widget _minimal() {
-    final nameSize = math.min(width * 0.24, height * 0.52);
-    final subSize = math.min(width * 0.075, height * 0.17);
+    final nameSize = math.min(width * 0.24, height * 0.52) * _scale;
+    final subSize = math.min(width * 0.075, height * 0.17) * _scale;
     return _shell(
       Center(
         child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: width * 0.05),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _text(
-                data.prayer.arabic,
-                nameSize,
-                name,
-                family: _amiri,
-                shadows: _shadows,
-              ),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text.rich(
-                  TextSpan(
-                    text: '$_timeShort $_ampm',
-                    children: [
-                      TextSpan(
-                        text: ' · ${data.chipLabel} ',
-                        style: TextStyle(color: dim(time)),
-                      ),
-                      TextSpan(
-                        text: data.countdownText,
-                        style: TextStyle(color: count),
-                      ),
-                    ],
-                  ),
-                  maxLines: 1,
-                  style: TextStyle(
-                    fontFamily: _sans,
-                    fontSize: subSize,
-                    height: 1.2,
-                    fontWeight: FontWeight.w800,
-                    color: time,
-                    shadows: _shadows,
-                    fontFeatures: const [FontFeature.tabularFigures()],
+          padding: EdgeInsets.symmetric(horizontal: width * 0.05 * _scale),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _text(
+                  data.prayer.arabic,
+                  nameSize,
+                  name,
+                  family: _amiri,
+                  shadows: _shadows,
+                ),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text.rich(
+                    TextSpan(
+                      text: '$_timeShort $_ampm',
+                      children: [
+                        TextSpan(
+                          text: ' · ${data.chipLabel} ',
+                          style: TextStyle(color: dim(time)),
+                        ),
+                        TextSpan(
+                          text: data.countdownText,
+                          style: TextStyle(color: count),
+                        ),
+                      ],
+                    ),
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontFamily: _sans,
+                      fontSize: subSize,
+                      height: 1.2,
+                      fontWeight: FontWeight.w800,
+                      color: time,
+                      shadows: _shadows,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -971,7 +1036,10 @@ class _Design extends StatelessWidget {
                 ),
               ),
               Padding(
-                padding: EdgeInsets.all(side * 0.21),
+                padding: EdgeInsets.symmetric(
+                  horizontal: side * 0.21,
+                  vertical: side * 0.09,
+                ),
                 child: Center(
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
@@ -980,37 +1048,37 @@ class _Design extends StatelessWidget {
                       children: [
                         _text(
                           hm.day,
-                          side * 0.135,
+                          _s(side * 0.135),
                           date,
                           weight: FontWeight.w800,
                           shadows: _shadows,
                         ),
                         _text(
                           hm.month,
-                          side * 0.06,
+                          _s(side * 0.06),
                           dim(date),
                           weight: FontWeight.w600,
                           shadows: _shadows,
                         ),
-                        SizedBox(height: side * 0.012),
+                        SizedBox(height: side * 0.012 * _scale),
                         _timeText(
                           data.now,
-                          side * 0.175,
+                          _s(side * 0.175),
                           clock,
                           weight: FontWeight.w400,
                           shadows: _shadows,
                         ),
-                        SizedBox(height: side * 0.01),
+                        SizedBox(height: side * 0.01 * _scale),
                         _text(
                           '${data.prayer.arabic} ${_short(data.time)}',
-                          side * 0.072,
+                          _s(side * 0.072),
                           prayerLine,
                           shadows: _shadows,
                         ),
-                        SizedBox(height: side * 0.008),
+                        SizedBox(height: side * 0.008 * _scale),
                         _text(
                           data.compactRemaining,
-                          side * 0.064,
+                          _s(side * 0.064),
                           remaining,
                           shadows: _shadows,
                         ),
@@ -1038,12 +1106,14 @@ class _Arc extends StatelessWidget {
     required this.ring,
     required this.name,
     required this.labelShadows,
+    required this.contentScale,
   });
 
   final PrayerWidgetPreviewData data;
   final Color ring;
   final Color name;
   final List<Shadow>? labelShadows;
+  final double contentScale;
 
   static const List<Prayer> _prayers = [
     Prayer.fajr,
@@ -1077,11 +1147,24 @@ class _Arc extends StatelessWidget {
       builder: (context, constraints) {
         final w = constraints.maxWidth;
         final h = constraints.maxHeight;
-        final labelSize = math.min(w * 0.036, h * 0.15);
+        final labelSize = math.min(w * 0.036, h * 0.15) * contentScale;
         final labelH = labelSize * 1.4;
         final labelTop = h - labelH - h * 0.01;
-        final baseline = labelTop - h * 0.05;
-        final top = h * 0.06;
+        final baseDotR = math.max(4.5, math.min(w * 0.022, h * 0.065));
+        final dotR = math.max(3.2, baseDotR * contentScale);
+        final outer = dotR * 2.05;
+        // Outside 100%, give the highlighted ring headroom above the arc
+        // and above the labels so nothing is clipped by the canvas.
+        final baseline =
+            labelTop -
+            (contentScale == 1 ? h * 0.05 : math.max(h * 0.05, outer + 1));
+        var top = h * 0.06;
+        if (contentScale != 1) {
+          top = math.min(
+            math.max(top, outer + 2),
+            math.max(h * 0.06, baseline - 4),
+          );
+        }
         final centre = Offset(w / 2, baseline);
         final radiusX = w * 0.4;
         final radiusY = math.max<double>(4, baseline - top);
@@ -1115,6 +1198,7 @@ class _Arc extends StatelessWidget {
                   ring: ring,
                   dim: name.withValues(alpha: 0.55),
                   ink: ink,
+                  contentScale: contentScale,
                 ),
               ),
             ),
@@ -1169,6 +1253,7 @@ class _ArcPainter extends CustomPainter {
     required this.ring,
     required this.dim,
     required this.ink,
+    required this.contentScale,
   });
 
   final Offset centre;
@@ -1179,6 +1264,7 @@ class _ArcPainter extends CustomPainter {
   final Color ring;
   final Color dim;
   final Color ink;
+  final double contentScale;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1187,11 +1273,15 @@ class _ArcPainter extends CustomPainter {
       width: radiusX * 2,
       height: radiusY * 2,
     );
-    final dotR = math.max(
+    final baseDotR = math.max(
       4.5,
       math.min(size.width * 0.022, size.height * 0.065),
     );
-    final stroke = math.max(2.5, dotR * 0.45);
+    final dotR = math.max(3.2, baseDotR * contentScale);
+    final stroke = math.max<double>(
+      2,
+      math.max<double>(2.5, baseDotR * 0.45) * contentScale,
+    );
     final track = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = stroke
@@ -1274,7 +1364,8 @@ class _ArcPainter extends CustomPainter {
       old.ink != ink ||
       old.centre != centre ||
       old.radiusX != radiusX ||
-      old.radiusY != radiusY;
+      old.radiusY != radiusY ||
+      old.contentScale != contentScale;
 }
 
 class _CircleProgressPainter extends CustomPainter {
@@ -1286,16 +1377,18 @@ class _CircleProgressPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final centre = size.center(Offset.zero);
     final side = size.shortestSide;
+    // The ring belongs to the frame, not the content: it keeps its size and
+    // thickness at every content scale; only the content inside it changes.
+    final strokeWidth = side * 0.05;
     final radius = side * 0.41;
-    final stroke = side * 0.05;
     final track = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = stroke
+      ..strokeWidth = strokeWidth
       ..strokeCap = StrokeCap.round
       ..color = color.withValues(alpha: 0.34);
     final arc = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = stroke
+      ..strokeWidth = strokeWidth
       ..strokeCap = StrokeCap.round
       ..color = color;
     canvas.drawCircle(centre, radius, track);

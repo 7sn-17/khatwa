@@ -183,6 +183,90 @@ void main() {
     }
   });
 
+  testWidgets(
+    'content scale extremes fit every family, especially circle and time-date',
+    (tester) async {
+      tester.view.physicalSize = const Size(1200, 1200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      for (final family in PrayerWidgetFamily.values) {
+        final boxes =
+            family == PrayerWidgetFamily.circular ||
+                family == PrayerWidgetFamily.timeDate
+            ? const [Size(90, 90), Size(320, 320)]
+            : const [Size(150, 90), Size(420, 280)];
+        for (final scale in const [0.7, 1.6]) {
+          for (final box in boxes) {
+            await tester.pumpWidget(
+              _host(
+                SizedBox.fromSize(
+                  size: box,
+                  child: PrayerWidgetPreview(
+                    config: PrayerWidgetConfig.defaultsFor(family)
+                        .copyWith(contentScale: scale),
+                    data: _data(iqama: family == PrayerWidgetFamily.list),
+                  ),
+                ),
+                textScale: 1.6,
+              ),
+            );
+            await tester.pump();
+            expect(
+              tester.takeException(),
+              isNull,
+              reason: '${family.key} scale=$scale box=$box',
+            );
+          }
+        }
+      }
+    },
+  );
+
+  testWidgets('content scale grows circle and time-date content', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(900, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    Future<double> sizeOf(
+      PrayerWidgetFamily family,
+      double scale,
+      String label,
+    ) async {
+      await tester.pumpWidget(
+        _host(
+          SizedBox(
+            width: 300,
+            height: 300,
+            child: PrayerWidgetPreview(
+              config: PrayerWidgetConfig.defaultsFor(family)
+                  .copyWith(contentScale: scale),
+              data: _data(),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      final text = tester
+          .widgetList<Text>(find.byType(Text))
+          .firstWhere((t) => t.data == label);
+      return text.style!.fontSize!;
+    }
+
+    final normalCircle = await sizeOf(PrayerWidgetFamily.circular, 1, 'العصر');
+    final bigCircle = await sizeOf(PrayerWidgetFamily.circular, 1.6, 'العصر');
+    final smallCircle = await sizeOf(PrayerWidgetFamily.circular, 0.7, 'العصر');
+    expect(bigCircle, greaterThan(normalCircle * 1.5));
+    expect(smallCircle, lessThan(normalCircle * 0.8));
+
+    final hm = hijriDayMonth(_data().now);
+    final normalDate = await sizeOf(PrayerWidgetFamily.timeDate, 1, hm.day);
+    final bigDate = await sizeOf(PrayerWidgetFamily.timeDate, 1.6, hm.day);
+    final smallDate = await sizeOf(PrayerWidgetFamily.timeDate, 0.7, hm.day);
+    expect(bigDate, greaterThan(normalDate * 1.5));
+    expect(smallDate, lessThan(normalDate * 0.8));
+  });
+
   testWidgets('preview shows white/black and per-element colours applied', (
     tester,
   ) async {

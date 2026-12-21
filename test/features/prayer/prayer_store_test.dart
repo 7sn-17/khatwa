@@ -37,6 +37,7 @@ void main() {
       },
       preAdhanReminderMinutes: 15,
       iqamaReminderMinutes: 10,
+      iqamaAlertsEnabled: false,
       fridayReminder: false,
       silentDuringPrayer: true,
       silentDurationMinutes: 20,
@@ -60,6 +61,7 @@ void main() {
     expect(back.notifyModes[Prayer.asr], PrayerNotifyMode.silent);
     expect(back.bellEnabled[Prayer.fajr], isFalse);
     expect(back.preAdhanReminderMinutes, 15);
+    expect(back.iqamaAlertsEnabled, isFalse);
     expect(back.fridayReminder, isFalse);
     expect(back.silentDuringPrayer, isTrue);
     expect(back.silentDurationMinutes, 20);
@@ -114,5 +116,7 @@ void main() {
     expect(back.iqamaMinutesFor(Prayer.isha), 15);
     expect(back.iqamaMinutesFor(Prayer.maghrib), 10);
     expect(back.iqamaMinutesFor(Prayer.sunrise), 0);
+    // Older settings never stored the switch; iqama alerts stay on by default.
+    expect(back.iqamaAlertsEnabled, isTrue);
   });
 }

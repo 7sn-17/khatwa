@@ -788,13 +788,31 @@ design sign-off.
   and tests). Prayer notification settings expand «الأذونات» inline (no second
   route), and the city list shows all bundled cities, grouped and scrollable.
   **No adhan audio or voices:** prayer notifications are ordinary local
-  notifications with the regular system notification tone. **Prayer widgets:**
+  notifications with the regular system notification tone. The **«الإقامة»**
+  settings screen has a persisted **«تنبيهات الإقامة»** switch (default on):
+  turning it off removes only the separate iqama-time notification from the
+  plan and reschedules, cancelling any already-scheduled ones; the adhan,
+  pre-prayer and Friday alerts and each widget's own «إظهار عدّاد الإقامة»
+  switch stay independent. **Prayer widgets:**
   **eight** native AppWidgetProviders — one resizable provider per design
   (circular / glassBar / gridImage / grid / arc / list / minimal / timeDate) —
   in `tool/android_assets/`, driven by Dart's 32-day snapshot
   (`PrayerWidgetService`). **There is no size picker:** each design owns its
   canonical footprint (the provider's default cell size matches its shape); the
-  member resizes on the home screen. Every design except gridImage offers nine
+  member resizes on the home screen. Every design customisation screen also has
+  a **«حجم المحتوى»** instrument card (70%–160%, default 100%, with −10 / 100 /
+  +10 quick steps) that scales the widget's inner content — text, countdown and
+  spacing — from the per-instance config (`contentScale`), with a live gallery
+  preview and immediate save. Existing placed widgets default to 100%. **The
+  rings of the two circular designs (transparent circle and time/date) never
+  scale**: they belong to the frame, and only the content inside them changes;
+  the day-arc marks still scale with the content. The native renderer uses dp
+  (`TypedValue.COMPLEX_UNIT_DIP`), never sp or `fontScale`, so content size is
+  independent of the phone's font setting; it shrinks-to-fit only as a last
+  resort at the extremes so nothing clips. Saving a widget or pinning one shows
+  the app's branded top toast (`KhatwaToast`), never a raw white bottom
+  `SnackBar`.
+  Every design except gridImage offers nine
   per-instance material backgrounds — transparent / glass / solid dark / solid
   light / liquid / night gradient / golden / mist / waves — with defaults
   preserving the previous fixed looks (transparent circular/minimal/timeDate,

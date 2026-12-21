@@ -131,7 +131,9 @@ void main() {
     await controller.setMadhab(AsrMadhab.hanafi);
     await controller.setAdjustment(Prayer.asr, 4);
     await controller.update((s) => s.iqamaReminderMinutes = 10);
-    expect(scheduler.reschedules, before + 3);
+    await controller.setIqamaAlertsEnabled(false);
+    expect(scheduler.reschedules, before + 4);
+    expect(scheduler.last!.iqamaAlertsEnabled, isFalse);
     controller.dispose();
   });
 
