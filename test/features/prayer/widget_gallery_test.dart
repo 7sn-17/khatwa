@@ -276,8 +276,8 @@ void main() {
       final slider = tester.widget<Slider>(
         find.byKey(const ValueKey('content_scale_slider')),
       );
-      slider.onChanged!(130.0);
-      slider.onChangeEnd!(130.0);
+      slider.onChanged!(130);
+      slider.onChangeEnd!(130);
       await tester.pumpAndSettle();
       expect(
         tester

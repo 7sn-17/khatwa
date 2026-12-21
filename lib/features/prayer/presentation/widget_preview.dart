@@ -1152,15 +1152,18 @@ class _Arc extends StatelessWidget {
         final labelSize = math.min(w * 0.036, h * 0.15) * contentScale;
         final labelH = labelSize * 1.4;
         final labelTop = h - labelH - h * 0.01;
-        final baseline = labelTop - h * 0.05;
         final baseDotR = math.max(4.5, math.min(w * 0.022, h * 0.065));
         final dotR = math.max(3.2, baseDotR * contentScale);
+        final outer = dotR * 2.05;
+        // Outside 100%, give the highlighted ring headroom above the arc
+        // and above the labels so nothing is clipped by the canvas.
+        final baseline =
+            labelTop -
+            (contentScale == 1 ? h * 0.05 : math.max(h * 0.05, outer + 1));
         var top = h * 0.06;
         if (contentScale != 1) {
-          // The highlighted next node draws a ring 2.05× the dot radius;
-          // give it headroom instead of letting the canvas clip it.
           top = math.min(
-            math.max(top, dotR * 2.05 + 2),
+            math.max(top, outer + 2),
             math.max(h * 0.06, baseline - 4),
           );
         }
@@ -1277,7 +1280,10 @@ class _ArcPainter extends CustomPainter {
       math.min(size.width * 0.022, size.height * 0.065),
     );
     final dotR = math.max(3.2, baseDotR * contentScale);
-    final stroke = math.max(2, math.max(2.5, baseDotR * 0.45) * contentScale);
+    final stroke = math.max<double>(
+      2,
+      math.max<double>(2.5, baseDotR * 0.45) * contentScale,
+    );
     final track = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = stroke
