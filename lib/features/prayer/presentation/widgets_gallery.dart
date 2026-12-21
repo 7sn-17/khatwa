@@ -391,9 +391,6 @@ class _PrayerWidgetGalleryScreenState extends State<PrayerWidgetGalleryScreen> {
         ),
         const SizedBox(height: 20),
         _ContentScaleControl(
-          keepsRing:
-              family == PrayerWidgetFamily.circular ||
-              family == PrayerWidgetFamily.timeDate,
           percent: _config.contentScalePercent,
           onChanged: (percent) => _update(
             _config.copyWith(contentScale: percent / 100),
@@ -431,11 +428,6 @@ class _PrayerWidgetGalleryScreenState extends State<PrayerWidgetGalleryScreen> {
                             _update(_config.withBackground(background)),
                       ),
                   ],
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  _config.background.hint,
-                  style: TextStyle(fontSize: 12, height: 1.4, color: tok.muted),
                 ),
               ],
             ),
@@ -706,14 +698,11 @@ class _SectionCard extends StatelessWidget {
 }
 
 /// Per-instance inner-content size: a dedicated 70–160% instrument card with
-/// a live percentage, inset slider, endpoint labels, −10 / 100 / +10 quick
-/// steps and a clear note about what changes. Arabic RTL, large-font safe.
-/// For the two circular designs ([keepsRing]) the ring is explicitly protected
-/// and only the content inside it is scaled.
+/// a live percentage, inset slider, endpoint labels and −10 / 100 / +10 quick
+/// steps. Arabic RTL, large-font safe.
 class _ContentScaleControl extends StatelessWidget {
   const _ContentScaleControl({
     required this.percent,
-    required this.keepsRing,
     required this.onChanged,
     required this.onChangeEnd,
     required this.onStep,
@@ -721,7 +710,6 @@ class _ContentScaleControl extends StatelessWidget {
   });
 
   final int percent;
-  final bool keepsRing;
   final ValueChanged<int> onChanged;
   final ValueChanged<int> onChangeEnd;
   final ValueChanged<int> onStep;
@@ -945,32 +933,6 @@ class _ContentScaleControl extends StatelessWidget {
                 child: const Directionality(
                   textDirection: TextDirection.ltr,
                   child: Text('+10%'),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(top: 1),
-                child: Icon(LucideIcons.info, size: 14, color: tok.muted),
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  keepsRing
-                      ? 'يكبّر النصوص والعدّاد والمسافات داخل الحلقة؛ '
-                            'الحلقة نفسها لا تتغيّر، ولا يتأثّر بحجم خط الهاتف.'
-                      : 'يكبّر النصوص والعدّاد والمسافات داخل الأداة، '
-                            'ولا يتأثّر بحجم خط هاتفك '
-                            'ولا يغيّر حجمها على الشاشة.',
-                  style: TextStyle(
-                    fontSize: 12,
-                    height: 1.45,
-                    color: tok.muted,
-                  ),
                 ),
               ),
             ],

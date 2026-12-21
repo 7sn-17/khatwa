@@ -788,7 +788,12 @@ design sign-off.
   and tests). Prayer notification settings expand «الأذونات» inline (no second
   route), and the city list shows all bundled cities, grouped and scrollable.
   **No adhan audio or voices:** prayer notifications are ordinary local
-  notifications with the regular system notification tone. **Prayer widgets:**
+  notifications with the regular system notification tone. The **«الإقامة»**
+  settings screen has a persisted **«تنبيهات الإقامة»** switch (default on):
+  turning it off removes only the separate iqama-time notification from the
+  plan and reschedules, cancelling any already-scheduled ones; the adhan,
+  pre-prayer and Friday alerts and each widget's own «إظهار عدّاد الإقامة»
+  switch stay independent. **Prayer widgets:**
   **eight** native AppWidgetProviders — one resizable provider per design
   (circular / glassBar / gridImage / grid / arc / list / minimal / timeDate) —
   in `tool/android_assets/`, driven by Dart's 32-day snapshot

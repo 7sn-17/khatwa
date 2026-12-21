@@ -104,8 +104,9 @@ int adhanNotificationId(AdhanEventKind kind, Prayer prayer, String dayKey) {
 ///   * a prayer whose bell is off, or whose mode is «بدون», schedules nothing;
 ///   * a prayer in «تنبيه» mode schedules a regular notification;
 ///   * the pre-prayer reminder is scheduled only when its minutes are
-///     non-zero; the iqama notification always fires at the app-determined
-///     fixed offset after the adhan;
+///     non-zero;
+///   * the iqama notification fires at the app-determined fixed offset after
+///     the adhan unless [PrayerSettings.iqamaAlertsEnabled] is false;
 ///   * the Friday reminder is one regular notification on Fridays;
 ///   * past instants are never scheduled.
 List<AdhanOccurrence> planAdhanNotifications(
@@ -169,7 +170,7 @@ List<AdhanOccurrence> planAdhanNotifications(
           );
         }
       }
-      if (!iqamaAt.isBefore(now)) {
+      if (settings.iqamaAlertsEnabled && !iqamaAt.isBefore(now)) {
         plan.add(
           AdhanOccurrence(
             id: adhanNotificationId(AdhanEventKind.iqama, prayer, day),

@@ -97,6 +97,34 @@ void main() {
     );
   });
 
+  test('iqama alerts can be disabled without affecting other alerts', () {
+    final settings = PrayerSettings(
+      iqamaAlertsEnabled: false,
+      preAdhanReminderMinutes: 15,
+    );
+    final plan = planAdhanNotifications(settings, now);
+    expect(plan.where((o) => o.kind == AdhanEventKind.iqama), isEmpty);
+    expect(
+      plan.where((o) => o.kind == AdhanEventKind.adhan).map((o) => o.prayer),
+      containsAll(obligatoryPrayers),
+    );
+    expect(plan.where((o) => o.kind == AdhanEventKind.preReminder), isNotEmpty);
+    expect(plan.where((o) => o.kind == AdhanEventKind.friday), isNotEmpty);
+    // Existing scheduled iqama notifications are in the stale set so the
+    // scheduler cancels them on the next reschedule.
+    final stale = staleAdhanIds(plan, now);
+    expect(
+      stale,
+      contains(
+        adhanNotificationId(
+          AdhanEventKind.iqama,
+          Prayer.fajr,
+          adhanDayKey(DateTime(2026, 12, 18)),
+        ),
+      ),
+    );
+  });
+
   test('iqama fires at the app-fixed offset for every obligatory prayer', () {
     final plan = planAdhanNotifications(PrayerSettings(), now);
     const expected = {

@@ -143,6 +143,33 @@ void main() {
     c.dispose();
   });
 
+  testWidgets('iqama settings can disable iqama alerts', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final c = PrayerController();
+    await c.init();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        builder: (context, child) =>
+            Directionality(textDirection: TextDirection.rtl, child: child!),
+        home: PrayerSettingsScreen(controller: c),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.text('الإقامة'));
+    await tester.pumpAndSettle();
+    expect(find.text('تنبيهات الإقامة'), findsOneWidget);
+    final toggle = find.byKey(const ValueKey('iqama_alerts_switch'));
+    expect(toggle, findsOneWidget);
+    expect(c.settings.iqamaAlertsEnabled, isTrue);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(c.settings.iqamaAlertsEnabled, isFalse);
+    c.dispose();
+  });
+
   testWidgets('the city list shows and scrolls all cities', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;

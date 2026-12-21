@@ -79,20 +79,19 @@ extension PrayerWidgetFamilyKey on PrayerWidgetFamily {
 /// The surface a placed widget draws behind its content. The image card is the
 /// one family whose background is the photo and never offers this choice.
 enum PrayerWidgetBackground {
-  transparent('transparent', 'شفافة', 'بلا خلفية — على ورق الشاشة'),
-  glass('glass', 'زجاجية', 'زجاج مثلّج شفاف بحافة لامعة'),
-  dark('dark', 'صلبة داكنة', 'سطح داكن من هوية خطوة'),
-  light('light', 'صلبة فاتحة', 'سطح فاتح من هوية خطوة'),
-  liquid('liquid', 'سائلة', 'سائل زمردي متدفق بلمسة ذهب'),
-  night('night', 'ليلية متدرجة', 'تدرّج أخضر داكن مع توهّج ناعم'),
-  golden('golden', 'ذهبية', 'تدرّج ذهبي دافئ بلمعة ناعمة'),
-  mist('mist', 'ضبابية', 'ضباب فاتح أنعم من الزجاج'),
-  waves('waves', 'مموّجة', 'موجات زمردية هادئة في الأسفل');
+  transparent('transparent', 'شفافة'),
+  glass('glass', 'زجاجية'),
+  dark('dark', 'صلبة داكنة'),
+  light('light', 'صلبة فاتحة'),
+  liquid('liquid', 'سائلة'),
+  night('night', 'ليلية متدرجة'),
+  golden('golden', 'ذهبية'),
+  mist('mist', 'ضبابية'),
+  waves('waves', 'مموّجة');
 
-  PrayerWidgetBackground(this.key, this.arabic, this.hint);
+  PrayerWidgetBackground(this.key, this.arabic);
   final String key;
   final String arabic;
-  final String hint;
 }
 
 const List<PrayerWidgetBackground> kPrayerWidgetBackgrounds =
