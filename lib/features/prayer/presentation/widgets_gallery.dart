@@ -711,7 +711,7 @@ class _SectionCard extends StatelessWidget {
 
 /// Per-instance inner-content size: a 70–160% slider with −10 / 100 / +10
 /// quick steps, Arabic RTL layout, large-font safe. Every movement updates
-/// the preview immediately and saves to the placed widget through [_update].
+/// the preview immediately and saves through the customisation callbacks.
 class _ContentScaleControl extends StatelessWidget {
   const _ContentScaleControl({
     required this.percent,
@@ -784,14 +784,16 @@ class _ContentScaleControl extends StatelessWidget {
           spacing: 8,
           runSpacing: 8,
           children: [
-            OutlinedButton.icon(
+            OutlinedButton(
               key: const ValueKey('content_scale_step_down'),
               onPressed: clamped <= _min ? null : () => onStep(-10),
-              icon: const Icon(LucideIcons.minus, size: 16),
-              label: const Text('10%'),
               style: OutlinedButton.styleFrom(
                 minimumSize: const Size(72, 44),
                 padding: const EdgeInsets.symmetric(horizontal: 10),
+              ),
+              child: const Directionality(
+                textDirection: TextDirection.ltr,
+                child: Text('−10%'),
               ),
             ),
             OutlinedButton(
@@ -801,19 +803,21 @@ class _ContentScaleControl extends StatelessWidget {
                 minimumSize: const Size(64, 44),
                 padding: const EdgeInsets.symmetric(horizontal: 10),
               ),
-              child: Directionality(
+              child: const Directionality(
                 textDirection: TextDirection.ltr,
-                child: const Text('100%'),
+                child: Text('100%'),
               ),
             ),
-            OutlinedButton.icon(
+            OutlinedButton(
               key: const ValueKey('content_scale_step_up'),
               onPressed: clamped >= _max ? null : () => onStep(10),
-              icon: const Icon(LucideIcons.plus, size: 16),
-              label: const Text('10%'),
               style: OutlinedButton.styleFrom(
                 minimumSize: const Size(72, 44),
                 padding: const EdgeInsets.symmetric(horizontal: 10),
+              ),
+              child: const Directionality(
+                textDirection: TextDirection.ltr,
+                child: Text('+10%'),
               ),
             ),
           ],

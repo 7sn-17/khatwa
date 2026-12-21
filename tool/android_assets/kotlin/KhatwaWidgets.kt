@@ -1644,12 +1644,16 @@ object KhatwaWidgetUpdater {
         val wideCountdown = "23:59:59"
         val availW = 0.58f * w
         val availH = 0.82f * side
-        val baseW = maxOf(
-            textWidth(context, wideCountdown, baseCount),
-            textWidth(context, label, baseLabel),
-            textWidth(context, state.displayName, baseName, "amiri"),
-            textWidth(context, face, baseTime) +
-                textWidth(context, ampm, baseTime * 0.55f) + 3f,
+        val baseW = max(
+            max(
+                textWidth(context, wideCountdown, baseCount),
+                textWidth(context, label, baseLabel),
+            ),
+            max(
+                textWidth(context, state.displayName, baseName, "amiri"),
+                textWidth(context, face, baseTime) +
+                    textWidth(context, ampm, baseTime * 0.55f) + 3f,
+            ),
         )
         val baseH = lineHeight(baseCount, 1.22f) +
             lineHeight(baseLabel, 1.25f) +
@@ -2393,13 +2397,19 @@ object KhatwaWidgetUpdater {
         val remainingText = if (state.iqamaPhase) "الإقامة $remaining" else remaining
         val availW = 0.58f * w
         val availH = 0.82f * side
-        val baseW = maxOf(
-            textWidth(context, hijriDay, baseDay),
-            textWidth(context, hijriMonth, baseMonth),
-            textWidth(context, nowFace, baseClock, "regular") +
-                textWidth(context, nowAmpm, baseClock * 0.42f) + 3f,
-            textWidth(context, nextText, baseNext),
-            textWidth(context, remainingText, baseRemaining),
+        val baseW = max(
+            max(
+                textWidth(context, hijriDay, baseDay),
+                textWidth(context, hijriMonth, baseMonth),
+            ),
+            max(
+                max(
+                    textWidth(context, nowFace, baseClock, "regular") +
+                        textWidth(context, nowAmpm, baseClock * 0.42f) + 3f,
+                    textWidth(context, nextText, baseNext),
+                ),
+                textWidth(context, remainingText, baseRemaining),
+            ),
         )
         val baseH = side * 0.6271f
         val effective = contentCap(

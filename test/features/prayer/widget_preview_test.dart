@@ -253,18 +253,14 @@ void main() {
       return text.style!.fontSize!;
     }
 
-    final normalCircle = await sizeOf(
-      PrayerWidgetFamily.circular,
-      1.0,
-      'العصر',
-    );
+    final normalCircle = await sizeOf(PrayerWidgetFamily.circular, 1, 'العصر');
     final bigCircle = await sizeOf(PrayerWidgetFamily.circular, 1.6, 'العصر');
     final smallCircle = await sizeOf(PrayerWidgetFamily.circular, 0.7, 'العصر');
     expect(bigCircle, greaterThan(normalCircle * 1.5));
     expect(smallCircle, lessThan(normalCircle * 0.8));
 
     final hm = hijriDayMonth(_data().now);
-    final normalDate = await sizeOf(PrayerWidgetFamily.timeDate, 1.0, hm.day);
+    final normalDate = await sizeOf(PrayerWidgetFamily.timeDate, 1, hm.day);
     final bigDate = await sizeOf(PrayerWidgetFamily.timeDate, 1.6, hm.day);
     final smallDate = await sizeOf(PrayerWidgetFamily.timeDate, 0.7, hm.day);
     expect(bigDate, greaterThan(normalDate * 1.5));

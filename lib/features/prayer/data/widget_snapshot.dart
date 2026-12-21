@@ -209,14 +209,14 @@ String prayerWidgetSwatchName(int argb) {
 /// never changes the widget's footprint or follows the phone's font size.
 const double kPrayerWidgetContentScaleMin = 0.7;
 const double kPrayerWidgetContentScaleMax = 1.6;
-const double kPrayerWidgetContentScaleDefault = 1.0;
+const double kPrayerWidgetContentScaleDefault = 1;
 
 double normalizePrayerWidgetContentScale(Object? raw) {
   if (raw is num && raw.isFinite) {
-    return raw
-        .toDouble()
-        .clamp(kPrayerWidgetContentScaleMin, kPrayerWidgetContentScaleMax)
-        .toDouble();
+    return raw.toDouble().clamp(
+      kPrayerWidgetContentScaleMin,
+      kPrayerWidgetContentScaleMax,
+    );
   }
   return kPrayerWidgetContentScaleDefault;
 }

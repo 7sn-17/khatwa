@@ -1277,7 +1277,7 @@ class _ArcPainter extends CustomPainter {
       math.min(size.width * 0.022, size.height * 0.065),
     );
     final dotR = math.max(3.2, baseDotR * contentScale);
-    final stroke = math.max(2.0, math.max(2.5, baseDotR * 0.45) * contentScale);
+    final stroke = math.max(2, math.max(2.5, baseDotR * 0.45) * contentScale);
     final track = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = stroke

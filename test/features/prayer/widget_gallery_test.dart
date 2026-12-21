@@ -253,12 +253,31 @@ void main() {
       );
       expect(stepped.contentScale, 1.1);
 
+      Future<void> backToPreview() async {
+        for (
+          var i = 0;
+          i < 12 && find.byType(PrayerWidgetPreview).evaluate().isEmpty;
+          i++
+        ) {
+          await tester.drag(find.byType(ListView), const Offset(0, 350));
+          await tester.pumpAndSettle();
+        }
+        expect(find.byType(PrayerWidgetPreview), findsWidgets);
+      }
+
+      await backToPreview();
+      expect(livePreview(tester).config.contentScale, 1.1);
+      await scrollTo(
+        tester,
+        find.byKey(const ValueKey('content_scale_slider')),
+      );
+
       // The slider drives the same config live and commits on release.
       final slider = tester.widget<Slider>(
         find.byKey(const ValueKey('content_scale_slider')),
       );
-      slider.onChanged!(130);
-      slider.onChangeEnd!(130);
+      slider.onChanged!(130.0);
+      slider.onChangeEnd!(130.0);
       await tester.pumpAndSettle();
       expect(
         tester
@@ -276,6 +295,9 @@ void main() {
         ),
       );
       expect(slid.contentScale, 1.3);
+      await backToPreview();
+      expect(livePreview(tester).config.contentScale, 1.3);
+      await scrollTo(tester, find.byKey(const ValueKey('content_scale_reset')));
 
       // Reset returns to 100% and disables itself at the default.
       await tester.tap(find.byKey(const ValueKey('content_scale_reset')));
@@ -305,6 +327,9 @@ void main() {
             .onPressed,
         isNull,
       );
+      await backToPreview();
+      expect(livePreview(tester).config.contentScale, 1.0);
+      await scrollTo(tester, find.byKey(const ValueKey('content_scale_reset')));
 
       // Every save touched widget 42; the other instance kept its own 130%.
       expect(
