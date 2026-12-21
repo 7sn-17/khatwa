@@ -794,7 +794,15 @@ design sign-off.
   in `tool/android_assets/`, driven by Dart's 32-day snapshot
   (`PrayerWidgetService`). **There is no size picker:** each design owns its
   canonical footprint (the provider's default cell size matches its shape); the
-  member resizes on the home screen. Every design except gridImage offers nine
+  member resizes on the home screen. Every design customisation screen also has
+  a **«حجم المحتوى»** slider (70%–160%, default 100%, with −10 / 100 / +10 quick
+  steps) that scales the widget's inner content — text, countdown, paddings and
+  ring/arc stroke — from the per-instance config (`contentScale`), with a live
+  gallery preview and immediate save. Existing placed widgets default to 100%.
+  The native renderer uses dp (`TypedValue.COMPLEX_UNIT_DIP`), never sp or
+  `fontScale`, so content size is independent of the phone's font setting; it
+  shrinks-to-fit only as a last resort at the extremes so nothing clips.
+  Every design except gridImage offers nine
   per-instance material backgrounds — transparent / glass / solid dark / solid
   light / liquid / night gradient / golden / mist / waves — with defaults
   preserving the previous fixed looks (transparent circular/minimal/timeDate,

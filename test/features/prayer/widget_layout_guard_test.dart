@@ -126,6 +126,58 @@ void main() {
   });
 
   test(
+    'native inner content scales in dp, independent of system font scale',
+    () {
+      final kotlin = File('tool/android_assets/kotlin/KhatwaWidgets.kt')
+          .readAsStringSync();
+      // Per-instance factor parsed from the gallery config and clamped.
+      expect(kotlin, contains('config.opt("contentScale")'));
+      expect(kotlin, contains('CONTENT_SCALE_MIN = 0.7f'));
+      expect(kotlin, contains('CONTENT_SCALE_MAX = 1.6f'));
+      // Text sizes use density-independent units, never SP / fontScale.
+      expect(kotlin, contains('TypedValue.COMPLEX_UNIT_DIP'));
+      expect(kotlin, isNot(contains('TypedValue.COMPLEX_UNIT_SP')));
+      expect(kotlin, isNot(contains('fontDivisor')));
+      expect(kotlin, isNot(contains('configuration.fontScale')));
+      // Padding and ring/arc geometry also scale.
+      expect(kotlin, contains('private fun setPaddingDp('));
+      expect(kotlin, contains('strokeScale: Float = 1f'));
+      expect(
+        kotlin,
+        contains('ringBitmap(theme.ring, state.progress, side, effective)'),
+      );
+      expect(kotlin, contains('arcBitmap(context, theme, state, effective)'));
+      // The background bitmap cache still keys on family/background/size only,
+      // so a countdown tick or content-scale change never repaints it.
+      expect(
+        kotlin,
+        contains(
+          r'val key = "$family|$background|${wDp.toInt()}x${hDp.toInt()}"',
+        ),
+      );
+      for (final name in <String>[
+        'circular',
+        'glass_bar',
+        'grid',
+        'grid_image',
+        'arc',
+        'list',
+        'minimal',
+        'time_date',
+      ]) {
+        final xml = File('tool/android_assets/res/layout/widget_$name.xml')
+            .readAsStringSync();
+        if (name == 'circular' || name == 'time_date') continue;
+        expect(xml, contains('android:id="@+id/widget_content"'), reason: name);
+        if (name == 'list') {
+          expect(xml, contains('widget_row_content_fajr'));
+          expect(xml, contains('widget_iqama_content_isha'));
+        }
+      }
+    },
+  );
+
+  test(
     'native backgrounds accept every material and keep their default ink',
     () {
       final kotlin = File('tool/android_assets/kotlin/KhatwaWidgets.kt')

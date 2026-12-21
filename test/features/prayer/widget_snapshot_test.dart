@@ -71,6 +71,68 @@ void main() {
     },
   );
 
+  test('content scale defaults to 100%, round-trips and clamps to 70–160%', () {
+    final fresh = PrayerWidgetConfig.defaultsFor(PrayerWidgetFamily.circular);
+    expect(fresh.contentScale, 1.0);
+    expect(fresh.contentScalePercent, 100);
+    expect(fresh.toJson()['contentScale'], 1.0);
+    expect(fresh.toJson().containsKey('contentScale'), isTrue);
+
+    // Existing configs written before the control carry no value and stay at
+    // 100%, so placed widgets do not change look on upgrade.
+    final legacy = PrayerWidgetConfig.fromJson(<String, dynamic>{
+      'family': 'minimal',
+      'ringColor': 0xFFFFFFFF,
+    });
+    expect(legacy.contentScale, 1.0);
+    expect(legacy.contentScalePercent, 100);
+
+    for (final percent in <int>[70, 85, 100, 125, 160]) {
+      final custom = fresh.copyWith(contentScale: percent / 100);
+      final round = PrayerWidgetConfig.fromJson(
+        Map<String, dynamic>.from(custom.toJson()),
+      );
+      expect(round.contentScale, percent / 100);
+      expect(round.contentScalePercent, percent);
+      expect(round.toJson()['contentScale'], percent / 100);
+    }
+
+    expect(
+      PrayerWidgetConfig.fromJson(<String, dynamic>{'contentScale': 0.1})
+          .contentScale,
+      0.7,
+    );
+    expect(
+      PrayerWidgetConfig.fromJson(<String, dynamic>{'contentScale': 9.0})
+          .contentScale,
+      1.6,
+    );
+    expect(
+      PrayerWidgetConfig.fromJson(<String, dynamic>{'contentScale': 'huge'})
+          .contentScale,
+      1.0,
+    );
+    expect(
+      PrayerWidgetConfig.fromJson(<String, dynamic>{'contentScale': double.nan})
+          .contentScale,
+      1.0,
+    );
+    expect(fresh.copyWith(contentScale: 2.5).contentScale, 1.6);
+    expect(fresh.copyWith(contentScale: 0.2).contentScale, 0.7);
+    expect(
+      normalizePrayerWidgetContentScale(kPrayerWidgetContentScaleMin),
+      0.7,
+    );
+    expect(
+      normalizePrayerWidgetContentScale(kPrayerWidgetContentScaleMax),
+      1.6,
+    );
+    expect(
+      normalizePrayerWidgetContentScale(kPrayerWidgetContentScaleDefault),
+      1.0,
+    );
+  });
+
   test(
     'per-widget config and pin config travel over the device channel',
     () async {
@@ -256,6 +318,7 @@ void main() {
       expect(json.containsKey('backgroundColor'), isFalse);
       expect(json.containsKey('opacity'), isFalse);
       expect(json.containsKey('size'), isFalse);
+      expect(json['contentScale'], 1.0);
     }
     expect(
       PrayerWidgetConfig.defaultBackgroundFor(PrayerWidgetFamily.grid),

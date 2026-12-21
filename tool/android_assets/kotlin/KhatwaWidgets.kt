@@ -36,6 +36,7 @@ import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
+import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -125,6 +126,10 @@ object KhatwaWidgetUpdater {
     private const val TICK_ACTION = "khatwa.widget.TICK"
     private const val ALARM_REQUEST = 0x5701
     private const val SOON_REQUEST = 0x5702
+    private const val CONTENT_SCALE_MIN = 0.7f
+    private const val CONTENT_SCALE_MAX = 1.6f
+    private const val MIN_TEXT_DP = 7f
+    private const val FIT_TEXT_DP = 5.5f
     private val PRAYER_KEYS = listOf("fajr", "dhuhr", "asr", "maghrib", "isha")
     private val PRAYER_LABELS = mapOf(
         "fajr" to "الفجر",
@@ -183,6 +188,7 @@ object KhatwaWidgetUpdater {
         val remaining: Int,
         val background: String,
         val showIqama: Boolean,
+        val contentScale: Float,
     ) {
         val dimTitle: Int get() = withAlpha(title, 0.68f)
         val dimName: Int get() = withAlpha(name, 0.68f)
@@ -641,6 +647,18 @@ object KhatwaWidgetUpdater {
         }
         val base = defaultColor(background)
         val ring = config.optInt("ringColor", base)
+        val rawScale = when (val raw = config.opt("contentScale")) {
+            is Number -> raw.toDouble()
+            else -> 1.0
+        }
+        val contentScale = if (!rawScale.isFinite() || rawScale <= 0.0) {
+            1f
+        } else {
+            rawScale.coerceIn(
+                CONTENT_SCALE_MIN.toDouble(),
+                CONTENT_SCALE_MAX.toDouble(),
+            ).toFloat()
+        }
         return Theme(
             ring = ring,
             countdown = config.optInt("countdownColor", ring),
@@ -653,6 +671,7 @@ object KhatwaWidgetUpdater {
             remaining = config.optInt("remainingColor", ring),
             background = background,
             showIqama = config.optBoolean("showIqama", true),
+            contentScale = contentScale,
         )
     }
 
@@ -779,20 +798,20 @@ object KhatwaWidgetUpdater {
         val config = resolveConfig(context, widgetId, family, snapshot)
         val theme = theme(config, family)
         val state = buildState(snapshot, theme)
-        val fontDivisor = fontDivisor(context)
         applySurface(context, views, family, theme, state, w, h)
 
+        // Every inner size below is in dp (never sp), so the phone's system
+        // font scale can no longer shrink or stretch the content; only the
+        // member's per-instance contentScale does.
         when (family) {
-            "circular" -> renderCircular(views, theme, state, w, h, fontDivisor)
-            "glassBar" -> renderGlassBar(views, theme, state, w, h, fontDivisor)
+            "circular" -> renderCircular(context, views, theme, state, w, h)
+            "glassBar" -> renderGlassBar(context, views, theme, state, w, h)
             "gridImage", "grid" ->
-                renderGrid(context, views, family, theme, state, w, h, fontDivisor)
-            "arc" -> renderArc(context, views, theme, state, w, h, fontDivisor)
-            "list" -> renderList(context, views, theme, state, w, h, fontDivisor)
-            "minimal" -> renderMinimal(views, theme, state, w, h, fontDivisor)
-            "timeDate" -> renderTimeDate(
-                context, views, theme, state, w, h, fontDivisor,
-            )
+                renderGrid(context, views, family, theme, state, w, h)
+            "arc" -> renderArc(context, views, theme, state, w, h)
+            "list" -> renderList(context, views, theme, state, w, h)
+            "minimal" -> renderMinimal(context, views, theme, state, w, h)
+            "timeDate" -> renderTimeDate(context, views, theme, state, w, h)
         }
         manager.updateAppWidget(widgetId, views)
     }
@@ -866,28 +885,29 @@ object KhatwaWidgetUpdater {
         )
     }
 
-    /** Cap the system font scale so large fonts cannot clip the design. */
-    private fun fontDivisor(context: Context): Float {
-        val scale = context.resources.configuration.fontScale
-        return if (scale > 1.15f) scale / 1.15f else 1f
-    }
-
     private fun id(context: Context, name: String): Int =
         context.resources.getIdentifier(name, "id", context.packageName)
 
+    /**
+     * Inner text size in density-independent pixels, independent of the
+     * phone's fontScale. RemoteViews applies the DIP value without scaled
+     * density, so contentScale is the only multiplier that changes type size.
+     */
     private fun text(
         views: RemoteViews,
         viewId: Int,
         value: String,
         color: Int,
-        sizeSp: Float,
-        fontDivisor: Float,
+        sizeDp: Float,
+        minDp: Float = MIN_TEXT_DP,
     ) {
         if (viewId == 0) return
         views.setTextViewText(viewId, value)
         views.setTextColor(viewId, color)
         views.setTextViewTextSize(
-            viewId, TypedValue.COMPLEX_UNIT_SP, max(7f, sizeSp) / fontDivisor,
+            viewId,
+            TypedValue.COMPLEX_UNIT_DIP,
+            max(minDp, sizeDp),
         )
     }
 
@@ -896,13 +916,15 @@ object KhatwaWidgetUpdater {
         viewId: Int,
         state: State,
         color: Int,
-        sizeSp: Float,
-        fontDivisor: Float,
+        sizeDp: Float,
+        minDp: Float = MIN_TEXT_DP,
     ) {
         if (viewId == 0) return
         views.setTextColor(viewId, color)
         views.setTextViewTextSize(
-            viewId, TypedValue.COMPLEX_UNIT_SP, max(7f, sizeSp) / fontDivisor,
+            viewId,
+            TypedValue.COMPLEX_UNIT_DIP,
+            max(minDp, sizeDp),
         )
         if (!state.countdownVisible) {
             views.setViewVisibility(viewId, View.GONE)
@@ -917,6 +939,107 @@ object KhatwaWidgetUpdater {
         views.setChronometer(viewId, base, "%s", true)
         views.setChronometerCountDown(viewId, true)
     }
+
+    private fun density(context: Context): Float =
+        context.resources.displayMetrics.density
+
+    /** Physical px padding from dp, accounting for the layouts' RTL. */
+    private fun setPaddingDp(
+        views: RemoteViews,
+        context: Context,
+        viewId: Int,
+        startDp: Float,
+        topDp: Float,
+        endDp: Float,
+        bottomDp: Float,
+    ) {
+        if (viewId == 0) return
+        val d = density(context)
+        val left = (endDp.coerceAtLeast(0f) * d).roundToInt()
+        val right = (startDp.coerceAtLeast(0f) * d).roundToInt()
+        val top = (topDp.coerceAtLeast(0f) * d).roundToInt()
+        val bottom = (bottomDp.coerceAtLeast(0f) * d).roundToInt()
+        views.setViewPadding(viewId, left, top, right, bottom)
+    }
+
+    private val measureTypefaces = HashMap<String, Typeface>()
+
+    private fun measureTypeface(context: Context, style: String): Typeface {
+        measureTypefaces[style]?.let { return it }
+        val path = when (style) {
+            "amiri" -> "flutter_assets/assets/fonts/amiri/Amiri-Bold.ttf"
+            "regular" ->
+                "flutter_assets/assets/fonts/ibm_plex_sans_arabic/" +
+                    "IBMPlexSansArabic-Regular.ttf"
+            else ->
+                "flutter_assets/assets/fonts/ibm_plex_sans_arabic/" +
+                    "IBMPlexSansArabic-Bold.ttf"
+        }
+        val loaded = try {
+            Typeface.createFromAsset(context.assets, path)
+        } catch (_: Exception) {
+            if (style == "regular") Typeface.DEFAULT else Typeface.DEFAULT_BOLD
+        }
+        measureTypefaces[style] = loaded
+        return loaded
+    }
+
+    /**
+     * Width of [value] when drawn at [size] in the same unit (dp in the
+     * renderers, px in a bitmap). Linear, so it is used to shrink a line to
+     * its available width only when the requested content size would clip.
+     */
+    private fun textWidth(
+        context: Context,
+        value: String,
+        size: Float,
+        style: String = "bold",
+    ): Float {
+        if (value.isEmpty() || size <= 0f) return 0f
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        paint.typeface = measureTypeface(context, style)
+        paint.textSize = size
+        return paint.measureText(value)
+    }
+
+    /**
+     * Shrink-to-fit helper: returns [desiredSize] when the line fits, else
+     * the largest size that fits [maxWidth], never going below [minDp] unless
+     * the caller passes a smaller floor. Shrinking is the last resort; the
+     * requested content scale is applied first everywhere else.
+     */
+    private fun fitTextSize(
+        context: Context,
+        value: String,
+        desiredSize: Float,
+        maxWidth: Float,
+        scale: Float = 1f,
+        style: String = "bold",
+        minDp: Float = FIT_TEXT_DP,
+    ): Float {
+        // At or below 100% keep the existing sizing untouched; only growth is
+        // allowed to shrink-to-fit so the default look never changes.
+        if (scale <= 1f || value.isEmpty() || maxWidth <= 0f) {
+            return desiredSize
+        }
+        val reference = 100f
+        val unitWidth = textWidth(context, value, reference, style)
+        if (unitWidth <= 0.01f) return desiredSize
+        val fit = (maxWidth / unitWidth) * reference * 0.96f
+        return if (fit >= desiredSize) desiredSize else max(minDp, fit)
+    }
+
+    private fun floorDp(scale: Float): Float =
+        if (scale > 1f) FIT_TEXT_DP else MIN_TEXT_DP
+
+    private fun contentCap(desired: Float, fitMax: Float): Float {
+        // Never shrink the default 100% look; only clamp growth to what fits.
+        val cap = max(1f, fitMax)
+        return desired.coerceIn(CONTENT_SCALE_MIN, cap)
+    }
+
+    private fun lineHeight(size: Float, factor: Float = 1.18f): Float =
+        size * factor
 
     // ------------------------------------------------------------- surfaces
 
@@ -1503,55 +1626,112 @@ object KhatwaWidgetUpdater {
     // --------------------------------------------------------- the designs
 
     private fun renderCircular(
+        context: Context,
         views: RemoteViews,
         theme: Theme,
         state: State,
         w: Float,
         h: Float,
-        fontDivisor: Float,
     ) {
         val side = min(w, h)
+        val desired = theme.contentScale
+        val baseCount = 0.105f * side
+        val baseLabel = 0.052f * side
+        val baseName = 0.185f * side
+        val baseTime = 0.115f * side
+        val label = if (state.iqamaPhase) "متبقٍّ على الإقامة" else "متبقٍّ على الأذان"
+        val (face, ampm) = clockParts(state.displayMs)
+        val wideCountdown = "23:59:59"
+        val availW = 0.58f * w
+        val availH = 0.82f * side
+        val baseW = maxOf(
+            textWidth(context, wideCountdown, baseCount),
+            textWidth(context, label, baseLabel),
+            textWidth(context, state.displayName, baseName, "amiri"),
+            textWidth(context, face, baseTime) +
+                textWidth(context, ampm, baseTime * 0.55f) + 3f,
+        )
+        val baseH = lineHeight(baseCount, 1.22f) +
+            lineHeight(baseLabel, 1.25f) +
+            lineHeight(baseName, 1.38f) +
+            lineHeight(baseTime, 1.22f)
+        val effective = contentCap(
+            desired,
+            min(availW / max(1f, baseW), availH / max(1f, baseH)),
+        )
         views.setImageViewBitmap(
-            R.id.widget_ring, ringBitmap(theme.ring, state.progress, side),
+            R.id.widget_ring,
+            ringBitmap(theme.ring, state.progress, side, effective),
+        )
+        val floor = floorDp(effective)
+        val countSize = fitTextSize(
+            context, wideCountdown, baseCount * effective, availW,
+            effective, minDp = FIT_TEXT_DP,
         )
         countdown(
             views, R.id.widget_countdown, state,
-            theme.countdown, 0.105f * side, fontDivisor,
+            theme.countdown, countSize, floor,
+        )
+        val labelSize = fitTextSize(
+            context, label, baseLabel * effective, availW,
+            effective, minDp = FIT_TEXT_DP,
         )
         text(
-            views, R.id.widget_countdown_label,
-            if (state.iqamaPhase) "متبقٍّ على الإقامة" else "متبقٍّ على الأذان",
-            withAlpha(theme.countdown, 0.68f), 0.052f * side, fontDivisor,
+            views, R.id.widget_countdown_label, label,
+            withAlpha(theme.countdown, 0.68f), labelSize, floor,
         )
         views.setViewVisibility(
             R.id.widget_countdown_label,
             if (state.countdownVisible) View.VISIBLE else View.GONE,
         )
+        val nameSize = fitTextSize(
+            context, state.displayName, baseName * effective, availW,
+            effective, style = "amiri", minDp = FIT_TEXT_DP,
+        )
         text(
             views, R.id.widget_next_name,
-            state.displayName, theme.name, 0.185f * side, fontDivisor,
+            state.displayName, theme.name, nameSize, floor,
         )
-        val (face, ampm) = clockParts(state.displayMs)
+        var timeSize = baseTime * effective
+        var ampmSize = timeSize * 0.55f
+        if (effective > 1f) {
+            val rowW = textWidth(context, face, timeSize) +
+                textWidth(context, ampm, ampmSize) + 3f
+            if (rowW > availW && rowW > 0f) {
+                val f = (availW / rowW).coerceIn(0.5f, 1f)
+                timeSize *= f
+                ampmSize *= f
+            }
+        }
         text(
             views, R.id.widget_next_time,
-            face, theme.time, 0.115f * side, fontDivisor,
+            face, theme.time, timeSize, floor,
         )
         text(
             views, R.id.widget_next_ampm, ampm,
-            withAlpha(theme.time, 0.68f), 0.115f * side * 0.55f, fontDivisor,
+            withAlpha(theme.time, 0.68f), ampmSize, floor,
         )
     }
 
     private fun renderGlassBar(
+        context: Context,
         views: RemoteViews,
         theme: Theme,
         state: State,
         w: Float,
         h: Float,
-        fontDivisor: Float,
     ) {
-        // The bar is 76dp tall at its natural size; shrink if the member
-        // makes it shorter or narrow enough that the row meets the capsule.
+        val desired = theme.contentScale
+        val label = if (state.iqamaPhase) {
+            "إقامة ${state.displayName}"
+        } else {
+            "الصلاة القادمة"
+        }
+        val (face, ampm) = clockParts(state.displayMs)
+        val chipLabel = if (state.iqamaPhase) "الإقامة بعد" else "بعد"
+        val wideCountdown = "23:59:59"
+        // Keep the existing geometry fit at 100%: the bar shrinks its type
+        // when the member makes it shorter or narrow enough to meet the chip.
         val heightScale = min(
             1f,
             (h - 10f).coerceAtLeast(24f) / (0.72f * h).coerceAtLeast(1f),
@@ -1562,28 +1742,86 @@ object KhatwaWidgetUpdater {
         val colW = (w - innerPad - gap - chipEstimate).coerceAtLeast(40f)
         val rowNeed = 2.0f * h + 0.03f * w
         val fit = (colW / rowNeed).coerceIn(0.45f, 1f)
-        val scale = min(heightScale, fit)
-        val label = if (state.iqamaPhase) {
-            "إقامة ${state.displayName}"
+        val geom = min(heightScale, fit)
+        val gapW = 20f
+        val baseLeftH = lineHeight(0.2f * h * geom, 1.22f) +
+            lineHeight(0.4f * h * geom, 1.25f)
+        val baseChipH = lineHeight(0.18f * h * geom, 1.22f) +
+            lineHeight(0.34f * h * geom, 1.22f) + 8f
+        val baseNeedH = max(baseLeftH, baseChipH) + 8f
+        val effective = contentCap(desired, h / max(1f, baseNeedH))
+        val pStart = 18f * effective
+        val pEnd = 12f * effective
+        val pV = 4f * effective
+        val cPadH = 16f * effective
+        val cPadV = 4f * effective
+        setPaddingDp(
+            views, context, id(context, "widget_content"),
+            pStart, pV, pEnd, pV,
+        )
+        setPaddingDp(
+            views, context, R.id.widget_chip_bg,
+            cPadH, cPadV, cPadH, cPadV,
+        )
+        val innerW = (w - pStart - pEnd).coerceAtLeast(24f)
+        val maxChipW = max(24f, (innerW - gapW * effective) * 0.46f)
+        val chipTextMax = max(12f, maxChipW - cPadH * 2f)
+        val chipLabelSize = fitTextSize(
+            context, chipLabel, 0.18f * h * geom * effective,
+            chipTextMax, effective, minDp = FIT_TEXT_DP,
+        )
+        val chipCountSize = fitTextSize(
+            context, wideCountdown, 0.34f * h * geom * effective,
+            chipTextMax, effective, minDp = FIT_TEXT_DP,
+        )
+        val chipW = max(
+            textWidth(context, chipLabel, chipLabelSize),
+            textWidth(context, wideCountdown, chipCountSize),
+        ) + cPadH * 2f
+        val leftMaxW = max(20f, innerW - gapW * effective - chipW)
+        val labelSize = fitTextSize(
+            context, label, 0.2f * h * geom * effective,
+            leftMaxW, effective, minDp = FIT_TEXT_DP,
+        )
+        val nameBase = 0.4f * h * geom * effective
+        val timeBase = 0.36f * h * geom * effective
+        val ampmBase = timeBase * 0.55f
+        val rowNatural = textWidth(context, state.displayName, nameBase) +
+            textWidth(context, face, timeBase) +
+            textWidth(context, ampm, ampmBase) + 13f
+        val rowFit = if (effective > 1f && rowNatural > leftMaxW) {
+            (leftMaxW / rowNatural).coerceIn(0.45f, 1f)
         } else {
-            "الصلاة القادمة"
+            1f
         }
+        val nameSize = fitTextSize(
+            context, state.displayName, nameBase * rowFit,
+            leftMaxW, effective, minDp = FIT_TEXT_DP,
+        )
+        val timeSize = fitTextSize(
+            context, face, timeBase * rowFit,
+            leftMaxW, effective, minDp = FIT_TEXT_DP,
+        )
+        val ampmSize = fitTextSize(
+            context, ampm, ampmBase * rowFit,
+            leftMaxW, effective, minDp = FIT_TEXT_DP,
+        )
+        val floor = floorDp(effective)
         text(
             views, R.id.widget_next_label, label,
-            withAlpha(theme.title, 0.68f), 0.2f * h * scale, fontDivisor,
+            withAlpha(theme.title, 0.68f), labelSize, floor,
         )
         text(
             views, R.id.widget_next_name,
-            state.displayName, theme.name, 0.4f * h * scale, fontDivisor,
+            state.displayName, theme.name, nameSize, floor,
         )
-        val (face, ampm) = clockParts(state.displayMs)
         text(
             views, R.id.widget_next_time,
-            face, theme.time, 0.36f * h * scale, fontDivisor,
+            face, theme.time, timeSize, floor,
         )
         text(
             views, R.id.widget_next_ampm, ampm,
-            withAlpha(theme.time, 0.68f), 0.36f * h * scale * 0.55f, fontDivisor,
+            withAlpha(theme.time, 0.68f), ampmSize, floor,
         )
         // Solid capsule: the countdown colour is its fill, ink contrasts it.
         tintBackground(
@@ -1591,56 +1829,111 @@ object KhatwaWidgetUpdater {
         )
         val ink = contrastInk(theme.countdown)
         text(
-            views, R.id.widget_chip_label,
-            if (state.iqamaPhase) "الإقامة بعد" else "بعد",
-            withAlpha(ink, 0.75f), 0.18f * h * scale, fontDivisor,
+            views, R.id.widget_chip_label, chipLabel,
+            withAlpha(ink, 0.75f), chipLabelSize, floor,
         )
         countdown(
             views, R.id.widget_countdown, state,
-            ink, 0.34f * h * scale, fontDivisor,
+            ink, chipCountSize, floor,
         )
     }
 
-    /** Header title + subtitle (both start-aligned) and countdown pill. */
-    private fun header(
-        views: RemoteViews,
-        theme: Theme,
-        title: String,
-        subtitle: String,
-        titleSize: Float,
-        fontDivisor: Float,
-    ) {
-        text(views, R.id.widget_location, title, theme.title, titleSize, fontDivisor)
-        text(
-            views, R.id.widget_subtitle, subtitle,
-            withAlpha(theme.title, 0.68f), titleSize * 0.72f, fontDivisor,
-        )
-        views.setViewVisibility(
-            R.id.widget_subtitle, if (subtitle.isEmpty()) View.GONE else View.VISIBLE,
-        )
-    }
-
-    /** Translucent countdown capsule used by the card headers. */
-    private fun headerChip(
+    /**
+     * Header title + subtitle (start-aligned) and the countdown pill. Returns
+     * the measured header height in dp so the rows below can shrink-to-fit
+     * inside the exact remaining height.
+     */
+    private fun renderHeader(
+        context: Context,
         views: RemoteViews,
         theme: Theme,
         state: State,
-        chipSize: Float,
-        fontDivisor: Float,
-    ) {
+        title: String,
+        subtitle: String,
+        baseTitleSize: Float,
+        innerWidth: Float,
+        scale: Float,
+    ): Float {
+        val chipLabel = if (state.iqamaPhase) "الإقامة بعد" else "بعد"
+        val wideCount = "23:59:59"
+        val chipFont = baseTitleSize * 0.82f * scale
+        var padH = 11f * scale
+        var padV = 5f * scale
+        val gap = 5f
+        val maxChipW = max(18f, innerWidth * 0.48f)
+        var textMax = max(4f, maxChipW - padH * 2f - gap)
+        var chipLabelSize = fitTextSize(
+            context, chipLabel, chipFont, textMax, scale, minDp = FIT_TEXT_DP,
+        )
+        var chipCountSize = fitTextSize(
+            context, wideCount, chipFont, textMax, scale, minDp = FIT_TEXT_DP,
+        )
+        var chipW = padH * 2f + gap + max(
+            textWidth(context, chipLabel, chipLabelSize),
+            textWidth(context, wideCount, chipCountSize),
+        )
+        if (chipW > maxChipW && chipW > 0f) {
+            val f = (maxChipW / chipW).coerceIn(0.4f, 1f)
+            padH = max(2f, padH * f)
+            padV = max(1.5f, padV * f)
+            val fittedFont = chipFont * f
+            textMax = max(4f, maxChipW - padH * 2f - gap)
+            chipLabelSize = fitTextSize(
+                context, chipLabel, fittedFont, textMax, scale,
+                minDp = FIT_TEXT_DP,
+            )
+            chipCountSize = fitTextSize(
+                context, wideCount, fittedFont, textMax, scale,
+                minDp = FIT_TEXT_DP,
+            )
+            chipW = padH * 2f + gap + max(
+                textWidth(context, chipLabel, chipLabelSize),
+                textWidth(context, wideCount, chipCountSize),
+            )
+        }
+        val leftAvail = max(10f, innerWidth - 10f - chipW)
+        val titleSize = fitTextSize(
+            context, title, baseTitleSize * scale, leftAvail, scale,
+            minDp = 6.5f,
+        )
+        val subSize = if (subtitle.isEmpty()) {
+            0f
+        } else {
+            fitTextSize(
+                context, subtitle, baseTitleSize * scale * 0.72f, leftAvail,
+                scale, style = "regular", minDp = 6f,
+            )
+        }
+        val floor = floorDp(scale)
+        text(
+            views, R.id.widget_location, title, theme.title,
+            titleSize, floor,
+        )
+        text(
+            views, R.id.widget_subtitle, subtitle,
+            withAlpha(theme.title, 0.68f), subSize, floor,
+        )
+        views.setViewVisibility(
+            R.id.widget_subtitle,
+            if (subtitle.isEmpty()) View.GONE else View.VISIBLE,
+        )
+        setPaddingDp(views, context, R.id.widget_chip_bg, padH, padV, padH, padV)
         tintBackground(
             views, R.id.widget_chip_bg,
             withAlpha(theme.title, 0.16f), withAlpha(0xFFFFFFFF.toInt(), 0.16f),
         )
         text(
-            views, R.id.widget_chip_label,
-            if (state.iqamaPhase) "الإقامة بعد" else "بعد",
-            theme.countdown, chipSize, fontDivisor,
+            views, R.id.widget_chip_label, chipLabel, theme.countdown,
+            chipLabelSize, floor,
         )
         countdown(
-            views, R.id.widget_countdown, state,
-            theme.countdown, chipSize, fontDivisor,
+            views, R.id.widget_countdown, state, theme.countdown,
+            chipCountSize, floor,
         )
+        val leftH = lineHeight(titleSize, 1.18f) +
+            if (subtitle.isEmpty()) 0f else lineHeight(subSize, 1.18f)
+        val chipH = max(chipLabelSize, chipCountSize) * 1.2f + padV * 2f
+        return max(leftH, chipH)
     }
 
     /**
@@ -1673,30 +1966,78 @@ object KhatwaWidgetUpdater {
         state: State,
         w: Float,
         h: Float,
-        fontDivisor: Float,
     ) {
-        val scale = min(1f, h / (0.34f * w).coerceAtLeast(1f))
-        val headerSize = 0.046f * w * scale
+        val geom = min(1f, h / (0.34f * w).coerceAtLeast(1f))
+        val baseHeader = 0.046f * w * geom
+        val baseName = 0.039f * w * geom
+        val baseTime = 0.047f * w * geom
+        val basePadH = 18f
+        val basePadV = 15f
+        val baseHeaderH = max(
+            lineHeight(baseHeader, 1.18f) +
+                lineHeight(baseHeader * 0.72f, 1.18f),
+            baseHeader * 0.82f * 1.2f + 10f,
+        )
+        val baseColH = lineHeight(baseName, 1.18f) +
+            lineHeight(baseTime, 1.18f)
+        val baseNeedH = basePadV * 2f + baseHeaderH + baseColH
+        val effective = contentCap(theme.contentScale, h / max(1f, baseNeedH))
+        setPaddingDp(
+            views, context, id(context, "widget_content"),
+            basePadH * effective, basePadV * effective,
+            basePadH * effective, basePadV * effective,
+        )
+        val innerW = (w - basePadH * 2f * effective).coerceAtLeast(20f)
+        val innerH = (h - basePadV * 2f * effective).coerceAtLeast(20f)
+        val now = System.currentTimeMillis()
+        val heading: String
+        val subtitle: String
         if (family == "gridImage") {
-            header(
-                views, theme,
-                state.location.ifEmpty { "خطوة" },
-                if (state.iqamaPhase) "إقامة ${state.displayName}"
-                else "الصلاة القادمة ${state.displayName}",
-                headerSize, fontDivisor,
-            )
+            heading = state.location.ifEmpty { "خطوة" }
+            subtitle = if (state.iqamaPhase) "إقامة ${state.displayName}"
+            else "الصلاة القادمة ${state.displayName}"
         } else {
-            val now = System.currentTimeMillis()
-            header(
-                views, theme, "مواقيت اليوم",
-                "${weekdayLabel(now)} ${dateLine(now)}",
-                headerSize, fontDivisor,
-            )
+            heading = "مواقيت اليوم"
+            subtitle = "${weekdayLabel(now)} ${dateLine(now)}"
         }
-        headerChip(views, theme, state, headerSize * 0.82f, fontDivisor)
+        val headerH = renderHeader(
+            context, views, theme, state, heading, subtitle,
+            baseHeader, innerW, effective,
+        )
+        val remaining = max(4f, innerH - headerH)
+        val colSpace = if (family == "gridImage") remaining / 1.5f else remaining / 1.1f
+        val cellW = max(8f, innerW / 5f - 4f)
+        var nameSize = baseName * effective
+        var timeSize = baseTime * effective
         val byKey = state.entries.filter { it.dayIndex == state.shownDay }
             .associateBy { it.key }
-        val now = System.currentTimeMillis()
+        if (effective > 1f) {
+            var maxNameW = 0f
+            var maxTimeW = 0f
+            for (key in PRAYER_KEYS) {
+                val entry = byKey[key]
+                val label = entry?.label ?: PRAYER_LABELS[key] ?: key
+                maxNameW = max(maxNameW, textWidth(context, label, nameSize))
+                val (face, ampm) = clockParts(entry?.ms ?: 0L)
+                maxTimeW = max(
+                    maxTimeW,
+                    textWidth(context, face, timeSize) +
+                        textWidth(context, ampm, timeSize * 0.55f) + 2f,
+                )
+            }
+            val maxCellW = cellW * 0.94f
+            val fitW = min(
+                maxCellW / max(1f, maxNameW),
+                maxCellW / max(1f, maxTimeW),
+            )
+            val needH = lineHeight(nameSize, 1.18f) +
+                lineHeight(timeSize, 1.18f)
+            val fitColH = (colSpace * 0.92f) / max(1f, needH)
+            val f = min(1f, min(fitW, fitColH)).coerceAtLeast(0.35f)
+            nameSize *= f
+            timeSize *= f
+        }
+        val floor = floorDp(effective)
         for (key in PRAYER_KEYS) {
             val entry = byKey[key]
             val highlighted = state.highlightedKey == key
@@ -1719,20 +2060,34 @@ object KhatwaWidgetUpdater {
                 past -> withAlpha(theme.time, 0.45f)
                 else -> theme.time
             }
+            val label = entry?.label ?: PRAYER_LABELS[key] ?: key
+            val fittedName = fitTextSize(
+                context, label, nameSize, cellW * 0.94f, effective,
+                minDp = FIT_TEXT_DP,
+            )
             text(
                 views, id(context, "widget_name_$key"),
-                entry?.label ?: PRAYER_LABELS[key] ?: key,
-                nameColor, 0.039f * w * scale, fontDivisor,
+                label, nameColor, fittedName, floor,
             )
             val (face, ampm) = clockParts(entry?.ms ?: 0L)
-            val timeSize = 0.047f * w * scale
+            var faceSize = timeSize
+            var ampmSize = faceSize * 0.55f
+            if (effective > 1f) {
+                val natural = textWidth(context, face, faceSize) +
+                    textWidth(context, ampm, ampmSize) + 2f
+                if (natural > cellW * 0.94f && natural > 0f) {
+                    val f = (cellW * 0.94f / natural).coerceIn(0.4f, 1f)
+                    faceSize *= f
+                    ampmSize *= f
+                }
+            }
             text(
                 views, id(context, "widget_time_$key"), face,
-                timeColor, timeSize, fontDivisor,
+                timeColor, faceSize, floor,
             )
             text(
                 views, id(context, "widget_ampm_$key"), ampm,
-                withAlpha(timeColor, 0.68f), timeSize * 0.55f, fontDivisor,
+                withAlpha(timeColor, 0.68f), ampmSize, floor,
             )
         }
     }
@@ -1744,25 +2099,42 @@ object KhatwaWidgetUpdater {
         state: State,
         w: Float,
         h: Float,
-        fontDivisor: Float,
     ) {
-        val scale = min(1f, h / (0.42f * w).coerceAtLeast(1f))
-        val headerSize = 0.046f * w * scale
+        val geom = min(1f, h / (0.42f * w).coerceAtLeast(1f))
+        val baseHeader = 0.046f * w * geom
+        val baseHeaderH = max(
+            lineHeight(baseHeader, 1.18f) +
+                lineHeight(baseHeader * 0.72f, 1.18f),
+            baseHeader * 0.82f * 1.2f + 10f,
+        )
+        val basePadH = 18f
+        val basePadTop = 15f
+        val basePadBottom = 10f
+        val fitH = (h - 12f) / max(
+            1f,
+            basePadTop + basePadBottom + baseHeaderH,
+        )
+        val effective = contentCap(theme.contentScale, fitH)
+        setPaddingDp(
+            views, context, id(context, "widget_content"),
+            basePadH * effective, basePadTop * effective,
+            basePadH * effective, basePadBottom * effective,
+        )
+        val innerW = (w - basePadH * 2f * effective).coerceAtLeast(20f)
         val (face, ampm) = clockParts(state.displayMs)
         val heading = if (state.iqamaPhase) {
             "إقامة ${state.displayName} $face $ampm".trim()
         } else {
             "${state.displayName} $face $ampm".trim()
         }
-        header(
-            views, theme, heading,
+        renderHeader(
+            context, views, theme, state, heading,
             if (state.iqamaPhase) "عدّاد الإقامة" else "الصلاة القادمة",
-            headerSize, fontDivisor,
+            baseHeader, innerW, effective,
         )
-        headerChip(views, theme, state, headerSize * 0.82f, fontDivisor)
         views.setImageViewBitmap(
             R.id.widget_arc,
-            arcBitmap(context, theme, state),
+            arcBitmap(context, theme, state, effective),
         )
     }
 
@@ -1773,25 +2145,83 @@ object KhatwaWidgetUpdater {
         state: State,
         w: Float,
         h: Float,
-        fontDivisor: Float,
     ) {
-        val headerSize = 0.05f * w
-        header(
-            views, theme, "اليوم", state.location, headerSize, fontDivisor,
+        val baseHeader = 0.05f * w
+        val basePadH = 18f
+        val basePadV = 15f
+        val baseRowPadH = 16f
+        val baseGap = 8f
+        val rowH = h / 7f
+        val baseFont = min(0.058f * w, rowH * 0.54f)
+        val baseIqamaFont = min(0.055f * w, rowH * 0.52f)
+        val rows = if (state.iqamaPhase) 6 else 5
+        val baseHeaderH = max(
+            lineHeight(baseHeader, 1.18f) +
+                lineHeight(baseHeader * 0.72f, 1.18f),
+            baseHeader * 0.82f * 1.2f + 10f,
         )
-        headerChip(views, theme, state, headerSize * 0.82f, fontDivisor)
+        val baseRowTextH = lineHeight(max(baseFont, baseIqamaFont), 1.22f)
+        val baseNeedH = basePadV * 2f + baseHeaderH + baseGap +
+            rows * baseRowTextH
+        val effective = contentCap(theme.contentScale, h / max(1f, baseNeedH))
+        setPaddingDp(
+            views, context, id(context, "widget_content"),
+            basePadH * effective, basePadV * effective,
+            basePadH * effective, basePadV * effective,
+        )
+        val innerW = (w - basePadH * 2f * effective).coerceAtLeast(20f)
+        val innerH = (h - basePadV * 2f * effective).coerceAtLeast(20f)
+        val headerH = renderHeader(
+            context, views, theme, state, "اليوم", state.location,
+            baseHeader, innerW, effective,
+        )
+        val rowAvailH = max(
+            6f,
+            (innerH - headerH - baseGap) / max(1, rows),
+        )
+        val rowPadH = baseRowPadH * effective
+        val rowContentW = max(12f, innerW - rowPadH * 2f)
+        var fontSize = baseFont * effective
+        var iqamaFont = baseIqamaFont * effective
         val byKey = state.entries.filter { it.dayIndex == state.shownDay }
             .associateBy { it.key }
+        if (effective > 1f) {
+            var maxNatural = 0f
+            for (key in PRAYER_KEYS) {
+                val entry = byKey[key]
+                val label = entry?.label ?: PRAYER_LABELS[key] ?: key
+                val (face, ampm) = clockParts(entry?.ms ?: 0L)
+                val timeSize = fontSize * 1.08f
+                val tagW = if (state.highlightedKey == key) {
+                    textWidth(context, "القادمة", fontSize * 0.66f) + 8f
+                } else {
+                    0f
+                }
+                val natural = textWidth(context, label, fontSize) +
+                    tagW +
+                    textWidth(context, face, timeSize) +
+                    textWidth(context, ampm, timeSize * 0.55f) + 2f
+                maxNatural = max(maxNatural, natural)
+            }
+            val iqamaNatural = textWidth(context, "الإقامة", iqamaFont) +
+                textWidth(context, "23:59:59", iqamaFont * 1.05f)
+            val fitW = (rowContentW * 0.96f) / max(1f, max(maxNatural, iqamaNatural))
+            val fitH = (rowAvailH * 0.92f) /
+                max(1f, lineHeight(max(fontSize, iqamaFont), 1.22f))
+            val f = min(1f, min(fitW, fitH)).coerceAtLeast(0.35f)
+            fontSize *= f
+            iqamaFont *= f
+        }
+        val floor = floorDp(effective)
         val now = System.currentTimeMillis()
-        // Same ratios as the preview: the day is seven slots tall, so five
-        // rows (or six with the iqama row) always fit the card.
-        val rowH = h / 7f
-        val fontSize = min(0.058f * w, rowH * 0.54f)
-        val iqamaFont = min(0.055f * w, rowH * 0.52f)
         for (key in PRAYER_KEYS) {
             val entry = byKey[key]
             val highlighted = state.highlightedKey == key
             val done = entry != null && entry.ms <= now && !highlighted
+            setPaddingDp(
+                views, context, id(context, "widget_row_content_$key"),
+                rowPadH, 0f, rowPadH, 0f,
+            )
             val bgId = id(context, "widget_row_bg_$key")
             if (bgId != 0) {
                 views.setViewVisibility(bgId, if (highlighted) View.VISIBLE else View.GONE)
@@ -1802,10 +2232,14 @@ object KhatwaWidgetUpdater {
             }
             val nameColor = if (done) withAlpha(theme.name, 0.42f) else theme.name
             val timeColor = if (done) withAlpha(theme.time, 0.42f) else theme.time
+            val label = entry?.label ?: PRAYER_LABELS[key] ?: key
+            val fittedName = fitTextSize(
+                context, label, fontSize, rowContentW * 0.98f, effective,
+                minDp = FIT_TEXT_DP,
+            )
             text(
                 views, id(context, "widget_name_$key"),
-                entry?.label ?: PRAYER_LABELS[key] ?: key,
-                nameColor, fontSize, fontDivisor,
+                label, nameColor, fittedName, floor,
             )
             val tagId = id(context, "widget_next_tag_$key")
             if (tagId != 0) {
@@ -1814,7 +2248,7 @@ object KhatwaWidgetUpdater {
                     text(
                         views, tagId, "القادمة",
                         withAlpha(theme.countdown, 0.68f),
-                        fontSize * 0.66f, fontDivisor,
+                        fontSize * 0.66f, floor,
                     )
                 }
             }
@@ -1822,11 +2256,11 @@ object KhatwaWidgetUpdater {
             val timeSize = fontSize * 1.08f
             text(
                 views, id(context, "widget_time_$key"), face,
-                timeColor, timeSize, fontDivisor,
+                timeColor, timeSize, floor,
             )
             text(
                 views, id(context, "widget_ampm_$key"), ampm,
-                withAlpha(timeColor, 0.68f), timeSize * 0.55f, fontDivisor,
+                withAlpha(timeColor, 0.68f), timeSize * 0.55f, floor,
             )
             // The iqama row is its own row under its own prayer, exactly as
             // the preview inserts it; GONE rows take no weight.
@@ -1835,6 +2269,10 @@ object KhatwaWidgetUpdater {
             if (iqamaRow != 0) {
                 views.setViewVisibility(iqamaRow, if (showRow) View.VISIBLE else View.GONE)
             }
+            setPaddingDp(
+                views, context, id(context, "widget_iqama_content_$key"),
+                rowPadH, 0f, rowPadH, 0f,
+            )
             if (showRow) {
                 val iqamaBg = id(context, "widget_iqama_bg_$key")
                 if (iqamaBg != 0) {
@@ -1843,51 +2281,88 @@ object KhatwaWidgetUpdater {
                 }
                 text(
                     views, id(context, "widget_iqama_label_$key"), "الإقامة",
-                    theme.name, iqamaFont, fontDivisor,
+                    theme.name, iqamaFont, floor,
                 )
                 countdown(
                     views, id(context, "widget_iqama_countdown_$key"), state,
-                    theme.countdown, iqamaFont * 1.05f, fontDivisor,
+                    theme.countdown, iqamaFont * 1.05f, floor,
                 )
             }
         }
     }
 
     private fun renderMinimal(
+        context: Context,
         views: RemoteViews,
         theme: Theme,
         state: State,
         w: Float,
         h: Float,
-        fontDivisor: Float,
     ) {
-        val nameSize = min(0.24f * w, 0.52f * h)
-        val subSize = min(0.075f * w, 0.17f * h)
+        val baseName = min(0.24f * w, 0.52f * h)
+        val baseSub = min(0.075f * w, 0.17f * h)
+        val (face, ampm) = clockParts(state.displayMs)
+        val chipLabel = if (state.iqamaPhase) "الإقامة بعد" else "بعد"
+        val wideCount = "23:59:59"
+        val baseRowW = textWidth(context, face, baseSub) +
+            textWidth(context, ampm, baseSub) +
+            textWidth(context, "·", baseSub) +
+            textWidth(context, chipLabel, baseSub) +
+            textWidth(context, wideCount, baseSub) + 21f
+        val baseW = max(textWidth(context, state.displayName, baseName, "amiri"), baseRowW)
+        val baseH = lineHeight(baseName, 1.38f) + lineHeight(baseSub, 1.22f)
+        val basePad = 8f
+        val effective = contentCap(
+            theme.contentScale,
+            min(
+                w / max(1f, baseW + basePad * 2f),
+                (h * 0.92f) / max(1f, baseH),
+            ),
+        )
+        setPaddingDp(
+            views, context, id(context, "widget_content"),
+            basePad * effective, 0f, basePad * effective, 0f,
+        )
+        val innerW = (w - basePad * 2f * effective).coerceAtLeast(12f)
+        val nameSize = fitTextSize(
+            context, state.displayName, baseName * effective, innerW,
+            effective, style = "amiri", minDp = FIT_TEXT_DP,
+        )
+        var subSize = baseSub * effective
+        if (effective > 1f) {
+            val natural = textWidth(context, face, subSize) +
+                textWidth(context, ampm, subSize) +
+                textWidth(context, "·", subSize) +
+                textWidth(context, chipLabel, subSize) +
+                textWidth(context, wideCount, subSize) + 21f
+            if (natural > innerW * 0.96f && natural > 0f) {
+                subSize *= (innerW * 0.96f / natural).coerceIn(0.4f, 1f)
+            }
+        }
+        val floor = floorDp(effective)
         text(
             views, R.id.widget_next_name,
-            state.displayName, theme.name, nameSize, fontDivisor,
+            state.displayName, theme.name, nameSize, floor,
         )
-        val (face, ampm) = clockParts(state.displayMs)
         text(
             views, R.id.widget_next_time,
-            face, theme.time, subSize, fontDivisor,
+            face, theme.time, subSize, floor,
         )
         text(
             views, R.id.widget_next_ampm, ampm,
-            theme.time, subSize, fontDivisor,
+            theme.time, subSize, floor,
         )
         text(
             views, R.id.widget_separator, "·",
-            withAlpha(theme.time, 0.68f), subSize, fontDivisor,
+            withAlpha(theme.time, 0.68f), subSize, floor,
         )
         text(
-            views, R.id.widget_next_label,
-            if (state.iqamaPhase) "الإقامة بعد" else "بعد",
-            withAlpha(theme.time, 0.68f), subSize, fontDivisor,
+            views, R.id.widget_next_label, chipLabel,
+            withAlpha(theme.time, 0.68f), subSize, floor,
         )
         countdown(
             views, R.id.widget_countdown, state,
-            theme.countdown, subSize, fontDivisor,
+            theme.countdown, subSize, floor,
         )
         val tailVisibility = if (state.countdownVisible) View.VISIBLE else View.GONE
         views.setViewVisibility(R.id.widget_separator, tailVisibility)
@@ -1901,54 +2376,109 @@ object KhatwaWidgetUpdater {
         state: State,
         w: Float,
         h: Float,
-        fontDivisor: Float,
     ) {
         val side = min(w, h)
-        views.setImageViewBitmap(
-            R.id.widget_ring, ringBitmap(theme.ring, state.progress, side),
-        )
+        val desired = theme.contentScale
+        val baseDay = 0.135f * side
+        val baseMonth = 0.06f * side
+        val baseClock = 0.175f * side
+        val baseNext = 0.072f * side
+        val baseRemaining = 0.064f * side
         val now = System.currentTimeMillis()
         val (hijriDay, hijriMonth) = hijriDayMonth(now)
+        val (nowFace, nowAmpm) = clockParts(now)
+        val (prayerFace, _) = clockParts(state.displayMs)
+        val nextText = "${state.displayName} $prayerFace"
+        val remaining = compactRemaining(state.targetMs - now)
+        val remainingText = if (state.iqamaPhase) "الإقامة $remaining" else remaining
+        val availW = 0.58f * w
+        val availH = 0.82f * side
+        val baseW = maxOf(
+            textWidth(context, hijriDay, baseDay),
+            textWidth(context, hijriMonth, baseMonth),
+            textWidth(context, nowFace, baseClock, "regular") +
+                textWidth(context, nowAmpm, baseClock * 0.42f) + 3f,
+            textWidth(context, nextText, baseNext),
+            textWidth(context, remainingText, baseRemaining),
+        )
+        val baseH = side * 0.6271f
+        val effective = contentCap(
+            desired,
+            min(availW / max(1f, baseW), availH / max(1f, baseH)),
+        )
+        views.setImageViewBitmap(
+            R.id.widget_ring,
+            ringBitmap(theme.ring, state.progress, side, effective),
+        )
+        val daySize = fitTextSize(
+            context, hijriDay, baseDay * effective, availW, effective,
+            minDp = FIT_TEXT_DP,
+        )
+        val monthSize = fitTextSize(
+            context, hijriMonth, baseMonth * effective, availW, effective,
+            minDp = FIT_TEXT_DP,
+        )
+        var clockSize = baseClock * effective
+        var ampmSize = clockSize * 0.42f
+        if (effective > 1f) {
+            val natural = textWidth(context, nowFace, clockSize, "regular") +
+                textWidth(context, nowAmpm, ampmSize) + 3f
+            if (natural > availW && natural > 0f) {
+                val f = (availW / natural).coerceIn(0.4f, 1f)
+                clockSize *= f
+                ampmSize *= f
+            }
+        }
+        val nextSize = fitTextSize(
+            context, nextText, baseNext * effective, availW, effective,
+            minDp = FIT_TEXT_DP,
+        )
+        val remainingSize = fitTextSize(
+            context, remainingText, baseRemaining * effective, availW, effective,
+            minDp = FIT_TEXT_DP,
+        )
+        val floor = floorDp(effective)
         text(
             views, R.id.widget_hijri_day, hijriDay,
-            theme.date, 0.135f * side, fontDivisor,
+            theme.date, daySize, floor,
         )
         text(
             views, R.id.widget_hijri_month, hijriMonth,
-            withAlpha(theme.date, 0.72f), 0.06f * side, fontDivisor,
+            withAlpha(theme.date, 0.72f), monthSize, floor,
         )
-        val (nowFace, nowAmpm) = clockParts(now)
         text(
             views, R.id.widget_clock_face, nowFace,
-            theme.clock, 0.175f * side, fontDivisor,
+            theme.clock, clockSize, floor,
         )
         text(
             views, R.id.widget_clock_ampm, nowAmpm,
-            withAlpha(theme.clock, 0.72f), 0.175f * side * 0.42f, fontDivisor,
+            withAlpha(theme.clock, 0.72f), ampmSize, floor,
         )
-        val (prayerFace, _) = clockParts(state.displayMs)
         text(
-            views, R.id.widget_next_line,
-            "${state.displayName} ${prayerFace}",
-            theme.prayerLine, 0.072f * side, fontDivisor,
+            views, R.id.widget_next_line, nextText,
+            theme.prayerLine, nextSize, floor,
         )
-        val remaining = compactRemaining(state.targetMs - now)
-        val remainingText = if (state.iqamaPhase) "الإقامة $remaining" else remaining
         text(
             views, R.id.widget_remaining, remainingText,
-            theme.remaining, 0.064f * side, fontDivisor,
+            theme.remaining, remainingSize, floor,
         )
     }
 
     // -------------------------------------------------------------- bitmaps
 
-    private fun ringBitmap(ringColor: Int, progress: Float, sideDp: Float): Bitmap {
+    private fun ringBitmap(
+        ringColor: Int,
+        progress: Float,
+        sideDp: Float,
+        strokeScale: Float = 1f,
+    ): Bitmap {
         val size = (sideDp * 3f).toInt().coerceIn(384, 900)
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val centre = size / 2f
-        val stroke = size * 0.05f
-        val radius = size * 0.41f
+        val stroke = size * 0.05f *
+            strokeScale.coerceIn(CONTENT_SCALE_MIN, CONTENT_SCALE_MAX)
+        val radius = min(size * 0.41f, size * 0.47f - stroke / 2f)
         val track = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = stroke
@@ -1992,18 +2522,50 @@ object KhatwaWidgetUpdater {
      * upcoming prayers are hollow, and the filled arc grows from node to node.
      * Mirrors the Dart _ArcPainter geometry exactly.
      */
-    private fun arcBitmap(context: Context, theme: Theme, state: State): Bitmap {
+    private fun arcBitmap(
+        context: Context,
+        theme: Theme,
+        state: State,
+        requestedScale: Float = theme.contentScale,
+    ): Bitmap {
         val width = 1080
         val height = 420
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val cw = width.toFloat()
         val ch = height.toFloat()
-        val labelSize = min(cw * 0.036f, ch * 0.15f)
+        val baseLabel = min(cw * 0.036f, ch * 0.15f)
+        val cellW = cw / PRAYER_KEYS.size
+        val maxUnitW = PRAYER_KEYS.maxOf { key ->
+            textWidth(context, PRAYER_LABELS[key] ?: key, baseLabel)
+        }
+        val labelWCap = (cellW * 0.94f) / max(1f, maxUnitW)
+        val labelHCap = (ch * 0.24f / 1.4f) / max(1f, baseLabel)
+        val effective = requestedScale.coerceIn(
+            CONTENT_SCALE_MIN,
+            max(1f, min(labelWCap, labelHCap)),
+        )
+        val labelSize = baseLabel * effective
         val labelH = labelSize * 1.4f
         val labelTop = ch - labelH - ch * 0.01f
-        val baselineY = labelTop - ch * 0.05f
-        val top = ch * 0.06f
+
+        val baseDotR = max(4.5f, min(cw * 0.022f, ch * 0.065f))
+        val dotR = max(3.2f, baseDotR * effective)
+        val baseStroke = max(2.5f, baseDotR * 0.45f)
+        val stroke = max(2f, baseStroke * effective)
+        val outer = dotR * 2.05f
+        val baselineY: Float
+        var top = ch * 0.06f
+        if (effective > 1f) {
+            val margin = max(ch * 0.05f, outer + 1f)
+            baselineY = labelTop - margin
+            top = min(
+                max(top, outer + 1f),
+                max(ch * 0.06f, baselineY - 4f),
+            )
+        } else {
+            baselineY = labelTop - ch * 0.05f
+        }
         val cx = cw / 2f
         val radiusX = cw * 0.40f
         val radiusY = max(4f, baselineY - top)
@@ -2036,8 +2598,6 @@ object KhatwaWidgetUpdater {
             cx - radiusX, baselineY - radiusY,
             cx + radiusX, baselineY + radiusY,
         )
-        val dotR = max(4.5f, min(cw * 0.022f, ch * 0.065f))
-        val stroke = max(2.5f, dotR * 0.45f)
         val track = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = stroke

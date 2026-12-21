@@ -392,6 +392,28 @@ class _PrayerWidgetGalleryScreenState extends State<PrayerWidgetGalleryScreen> {
             hijriLabel: _hijriLabel,
           ),
         ),
+        const SizedBox(height: 20),
+        const _SectionLabel('حجم المحتوى'),
+        const SizedBox(height: 10),
+        _SectionCard(
+          child: _ContentScaleControl(
+            percent: _config.contentScalePercent,
+            onChanged: (percent) => _update(
+              _config.copyWith(contentScale: percent / 100),
+              live: true,
+            ),
+            onChangeEnd: (percent) =>
+                _update(_config.copyWith(contentScale: percent / 100)),
+            onStep: (delta) => _update(
+              _config.copyWith(
+                contentScale: (_config.contentScalePercent + delta) / 100,
+              ),
+            ),
+            onReset: () => _update(
+              _config.copyWith(contentScale: kPrayerWidgetContentScaleDefault),
+            ),
+          ),
+        ),
         if (family != PrayerWidgetFamily.gridImage) ...[
           const SizedBox(height: 20),
           const _SectionLabel('الخلفية'),
@@ -683,6 +705,126 @@ class _SectionCard extends StatelessWidget {
         border: Border.all(color: tok.line),
       ),
       child: child,
+    );
+  }
+}
+
+/// Per-instance inner-content size: a 70–160% slider with −10 / 100 / +10
+/// quick steps, Arabic RTL layout, large-font safe. Every movement updates
+/// the preview immediately and saves to the placed widget through [_update].
+class _ContentScaleControl extends StatelessWidget {
+  const _ContentScaleControl({
+    required this.percent,
+    required this.onChanged,
+    required this.onChangeEnd,
+    required this.onStep,
+    required this.onReset,
+  });
+
+  final int percent;
+  final ValueChanged<int> onChanged;
+  final ValueChanged<int> onChangeEnd;
+  final ValueChanged<int> onStep;
+  final VoidCallback onReset;
+
+  static const int _min = 70;
+  static const int _max = 160;
+
+  @override
+  Widget build(BuildContext context) {
+    final tok = KhatwaTokens.of(context);
+    final clamped = percent.clamp(_min, _max);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'نسبة حجم المحتوى داخل الأداة',
+                style: TextStyle(fontSize: 13, height: 1.4, color: tok.muted),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: tok.soft,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Directionality(
+                textDirection: TextDirection.ltr,
+                child: Text(
+                  '$clamped%',
+                  key: const ValueKey('content_scale_percent'),
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: tok.pri,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        Slider(
+          key: const ValueKey('content_scale_slider'),
+          min: _min.toDouble(),
+          max: _max.toDouble(),
+          divisions: _max - _min,
+          value: clamped.toDouble(),
+          label: '$clamped%',
+          onChanged: (v) => onChanged(v.round()),
+          onChangeEnd: (v) => onChangeEnd(v.round()),
+        ),
+        Wrap(
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            OutlinedButton.icon(
+              key: const ValueKey('content_scale_step_down'),
+              onPressed: clamped <= _min ? null : () => onStep(-10),
+              icon: const Icon(LucideIcons.minus, size: 16),
+              label: const Text('10%'),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(72, 44),
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+              ),
+            ),
+            OutlinedButton(
+              key: const ValueKey('content_scale_reset'),
+              onPressed: clamped == 100 ? null : onReset,
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(64, 44),
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+              ),
+              child: Directionality(
+                textDirection: TextDirection.ltr,
+                child: const Text('100%'),
+              ),
+            ),
+            OutlinedButton.icon(
+              key: const ValueKey('content_scale_step_up'),
+              onPressed: clamped >= _max ? null : () => onStep(10),
+              icon: const Icon(LucideIcons.plus, size: 16),
+              label: const Text('10%'),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(72, 44),
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Text(
+          'يكبّر النصوص والعدّاد والحلقة والمسافات داخل الأداة، '
+          'ولا يتأثّر بحجم خط هاتفك ولا يغيّر حجم الأداة على الشاشة.',
+          style: TextStyle(fontSize: 12, height: 1.45, color: tok.muted),
+        ),
+      ],
     );
   }
 }
