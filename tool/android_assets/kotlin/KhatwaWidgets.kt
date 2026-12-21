@@ -1665,7 +1665,7 @@ object KhatwaWidgetUpdater {
         )
         views.setImageViewBitmap(
             R.id.widget_ring,
-            ringBitmap(theme.ring, state.progress, side, effective),
+            ringBitmap(theme.ring, state.progress, side),
         )
         val floor = floorDp(effective)
         val countSize = fitTextSize(
@@ -2418,7 +2418,7 @@ object KhatwaWidgetUpdater {
         )
         views.setImageViewBitmap(
             R.id.widget_ring,
-            ringBitmap(theme.ring, state.progress, side, effective),
+            ringBitmap(theme.ring, state.progress, side),
         )
         val daySize = fitTextSize(
             context, hijriDay, baseDay * effective, availW, effective,
@@ -2480,15 +2480,15 @@ object KhatwaWidgetUpdater {
         ringColor: Int,
         progress: Float,
         sideDp: Float,
-        strokeScale: Float = 1f,
     ): Bitmap {
         val size = (sideDp * 3f).toInt().coerceIn(384, 900)
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val centre = size / 2f
-        val stroke = size * 0.05f *
-            strokeScale.coerceIn(CONTENT_SCALE_MIN, CONTENT_SCALE_MAX)
-        val radius = min(size * 0.41f, size * 0.47f - stroke / 2f)
+        // The ring is part of the frame: the content-size control scales the
+        // text and countdown inside it, never the ring's size or thickness.
+        val stroke = size * 0.05f
+        val radius = size * 0.41f
         val track = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = stroke

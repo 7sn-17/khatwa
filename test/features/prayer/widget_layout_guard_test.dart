@@ -139,14 +139,33 @@ void main() {
       expect(kotlin, isNot(contains('TypedValue.COMPLEX_UNIT_SP')));
       expect(kotlin, isNot(contains('fontDivisor')));
       expect(kotlin, isNot(contains('configuration.fontScale')));
-      // Padding and ring/arc geometry also scale.
+      // Padding scales; the two circles' ring is part of the frame and never
+      // takes the content scale, while the day-arc marks still follow it.
       expect(kotlin, contains('private fun setPaddingDp('));
-      expect(kotlin, contains('strokeScale: Float = 1f'));
+      expect(kotlin, isNot(contains('strokeScale')));
+      expect(
+        RegExp(r'ringBitmap\(theme\.ring, state\.progress, side\)')
+            .allMatches(kotlin)
+            .length,
+        2,
+      );
       expect(
         kotlin,
-        contains('ringBitmap(theme.ring, state.progress, side, effective)'),
+        isNot(
+          contains('ringBitmap(theme.ring, state.progress, side, effective)'),
+        ),
       );
       expect(kotlin, contains('arcBitmap(context, theme, state, effective)'));
+      final preview = File(
+        'lib/features/prayer/presentation/widget_preview.dart',
+      ).readAsStringSync();
+      expect(preview, isNot(contains('strokeScale')));
+      expect(preview, contains('The ring belongs to the frame'));
+      final gallery = File(
+        'lib/features/prayer/presentation/widgets_gallery.dart',
+      ).readAsStringSync();
+      expect(gallery, isNot(contains('SnackBar(')));
+      expect(gallery, contains('KhatwaToast.show('));
       // The background bitmap cache still keys on family/background/size only,
       // so a countdown tick or content-scale change never repaints it.
       expect(

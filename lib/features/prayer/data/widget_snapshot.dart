@@ -348,9 +348,9 @@ class PrayerWidgetConfig {
   /// chosen per widget.
   final bool showIqama;
 
-  /// Inner-content multiplier, 0.70–1.60, default 1.00. Scales text,
-  /// countdown, ring/arc stroke, icons and paddings inside the placed
-  /// widget bounds.
+  /// Inner-content multiplier, 0.70–1.60, default 1.00. Scales the text,
+  /// countdown and spacing inside the placed widget bounds. The rings of the
+  /// two circular designs stay fixed as part of their frame.
   final double contentScale;
 
   /// The percentage shown beside the slider (e.g. 100).
