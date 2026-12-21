@@ -208,12 +208,10 @@ class _PrayerWidgetGalleryScreenState extends State<PrayerWidgetGalleryScreen> {
           _config,
         );
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              ok ? 'حُفظت تغييرات الأداة.' : 'تعذّر حفظ التغييرات.',
-            ),
-          ),
+        KhatwaToast.show(
+          context,
+          title: ok ? 'حُفظت تغييرات الأداة.' : 'تعذّر حفظ التغييرات.',
+          type: ok ? ToastType.success : ToastType.error,
         );
         if (ok) setState(() => _step = 0);
         unawaited(_refreshInstances());
@@ -256,14 +254,13 @@ class _PrayerWidgetGalleryScreenState extends State<PrayerWidgetGalleryScreen> {
         configJson: jsonEncode(_config.toJson()),
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            pinned
-                ? 'اختر مكان الأداة على شاشتك الرئيسية.'
-                : 'تعذّر فتح نافذة التثبيت — أضف الأداة من قائمة الأدوات.',
-          ),
-        ),
+      KhatwaToast.show(
+        context,
+        title: pinned
+            ? 'اختر مكان الأداة على شاشتك الرئيسية.'
+            : 'تعذّر فتح نافذة التثبيت — أضف الأداة من قائمة الأدوات.',
+        type: pinned ? ToastType.info : ToastType.error,
+        icon: pinned ? LucideIcons.layoutGrid : null,
       );
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -393,25 +390,24 @@ class _PrayerWidgetGalleryScreenState extends State<PrayerWidgetGalleryScreen> {
           ),
         ),
         const SizedBox(height: 20),
-        const _SectionLabel('حجم المحتوى'),
-        const SizedBox(height: 10),
-        _SectionCard(
-          child: _ContentScaleControl(
-            percent: _config.contentScalePercent,
-            onChanged: (percent) => _update(
-              _config.copyWith(contentScale: percent / 100),
-              live: true,
+        _ContentScaleControl(
+          keepsRing:
+              family == PrayerWidgetFamily.circular ||
+              family == PrayerWidgetFamily.timeDate,
+          percent: _config.contentScalePercent,
+          onChanged: (percent) => _update(
+            _config.copyWith(contentScale: percent / 100),
+            live: true,
+          ),
+          onChangeEnd: (percent) =>
+              _update(_config.copyWith(contentScale: percent / 100)),
+          onStep: (delta) => _update(
+            _config.copyWith(
+              contentScale: (_config.contentScalePercent + delta) / 100,
             ),
-            onChangeEnd: (percent) =>
-                _update(_config.copyWith(contentScale: percent / 100)),
-            onStep: (delta) => _update(
-              _config.copyWith(
-                contentScale: (_config.contentScalePercent + delta) / 100,
-              ),
-            ),
-            onReset: () => _update(
-              _config.copyWith(contentScale: kPrayerWidgetContentScaleDefault),
-            ),
+          ),
+          onReset: () => _update(
+            _config.copyWith(contentScale: kPrayerWidgetContentScaleDefault),
           ),
         ),
         if (family != PrayerWidgetFamily.gridImage) ...[
@@ -709,12 +705,15 @@ class _SectionCard extends StatelessWidget {
   }
 }
 
-/// Per-instance inner-content size: a 70–160% slider with −10 / 100 / +10
-/// quick steps, Arabic RTL layout, large-font safe. Every movement updates
-/// the preview immediately and saves through the customisation callbacks.
+/// Per-instance inner-content size: a dedicated 70–160% instrument card with
+/// a live percentage, inset slider, endpoint labels, −10 / 100 / +10 quick
+/// steps and a clear note about what changes. Arabic RTL, large-font safe.
+/// For the two circular designs ([keepsRing]) the ring is explicitly protected
+/// and only the content inside it is scaled.
 class _ContentScaleControl extends StatelessWidget {
   const _ContentScaleControl({
     required this.percent,
+    required this.keepsRing,
     required this.onChanged,
     required this.onChangeEnd,
     required this.onStep,
@@ -722,6 +721,7 @@ class _ContentScaleControl extends StatelessWidget {
   });
 
   final int percent;
+  final bool keepsRing;
   final ValueChanged<int> onChanged;
   final ValueChanged<int> onChangeEnd;
   final ValueChanged<int> onStep;
@@ -734,101 +734,249 @@ class _ContentScaleControl extends StatelessWidget {
   Widget build(BuildContext context) {
     final tok = KhatwaTokens.of(context);
     final clamped = percent.clamp(_min, _max);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                'نسبة حجم المحتوى داخل الأداة',
-                style: TextStyle(fontSize: 13, height: 1.4, color: tok.muted),
+    final onPri = tok.pri.computeLuminance() > 0.5
+        ? KhatwaTokens.dark.bg
+        : KhatwaTokens.light.card;
+    final stepStyle = OutlinedButton.styleFrom(
+      minimumSize: const Size(72, 46),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      foregroundColor: tok.pri,
+      disabledForegroundColor: tok.muted.withValues(alpha: 0.45),
+      backgroundColor: tok.bg.withValues(alpha: 0.55),
+      disabledBackgroundColor: tok.bg.withValues(alpha: 0.28),
+      side: BorderSide(color: tok.line),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+    );
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+      decoration: BoxDecoration(
+        color: tok.card,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: tok.pri.withValues(alpha: 0.22)),
+        boxShadow: [
+          BoxShadow(
+            color: tok.shadowSoft,
+            blurRadius: 18,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: tok.soft,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(
+                  LucideIcons.slidersHorizontal,
+                  size: 20,
+                  color: tok.pri,
+                ),
               ),
-            ),
-            const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: tok.soft,
-                borderRadius: BorderRadius.circular(20),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'حجم المحتوى',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        height: 1.3,
+                        color: tok.ink,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'داخل الأداة فقط',
+                      style: TextStyle(
+                        fontSize: 12,
+                        height: 1.35,
+                        color: tok.muted,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              child: Directionality(
-                textDirection: TextDirection.ltr,
-                child: Text(
-                  '$clamped%',
-                  key: const ValueKey('content_scale_percent'),
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                    color: tok.pri,
-                    fontFeatures: const [FontFeature.tabularFigures()],
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 7,
+                ),
+                decoration: BoxDecoration(
+                  color: tok.soft,
+                  borderRadius: BorderRadius.circular(15),
+                  border: Border.all(color: tok.pri.withValues(alpha: 0.18)),
+                ),
+                child: Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Text(
+                    '$clamped%',
+                    key: const ValueKey('content_scale_percent'),
+                    style: TextStyle(
+                      fontSize: 19,
+                      fontWeight: FontWeight.w800,
+                      height: 1.05,
+                      color: tok.pri,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
                   ),
                 ),
               ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.fromLTRB(8, 8, 8, 5),
+            decoration: BoxDecoration(
+              color: tok.bg.withValues(alpha: 0.55),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: tok.line.withValues(alpha: 0.72)),
             ),
-          ],
-        ),
-        Slider(
-          key: const ValueKey('content_scale_slider'),
-          min: _min.toDouble(),
-          max: _max.toDouble(),
-          divisions: _max - _min,
-          value: clamped.toDouble(),
-          label: '$clamped%',
-          onChanged: (v) => onChanged(v.round()),
-          onChangeEnd: (v) => onChangeEnd(v.round()),
-        ),
-        Wrap(
-          alignment: WrapAlignment.center,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            OutlinedButton(
-              key: const ValueKey('content_scale_step_down'),
-              onPressed: clamped <= _min ? null : () => onStep(-10),
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size(72, 44),
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-              ),
-              child: const Directionality(
-                textDirection: TextDirection.ltr,
-                child: Text('−10%'),
-              ),
+            child: Column(
+              children: [
+                SliderTheme(
+                  data: SliderTheme.of(context).copyWith(
+                    trackHeight: 6,
+                    activeTrackColor: tok.pri,
+                    inactiveTrackColor: tok.line,
+                    thumbColor: tok.pri,
+                    overlayColor: tok.pri.withValues(alpha: 0.14),
+                    thumbShape: const RoundSliderThumbShape(
+                      enabledThumbRadius: 10,
+                      elevation: 2,
+                      pressedElevation: 4,
+                    ),
+                    overlayShape: const RoundSliderOverlayShape(
+                      overlayRadius: 20,
+                    ),
+                    tickMarkShape: SliderTickMarkShape.noTickMark,
+                    valueIndicatorColor: tok.pri,
+                    valueIndicatorTextStyle: TextStyle(
+                      color: onPri,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  child: Slider(
+                    key: const ValueKey('content_scale_slider'),
+                    min: _min.toDouble(),
+                    max: _max.toDouble(),
+                    divisions: _max - _min,
+                    value: clamped.toDouble(),
+                    label: '$clamped%',
+                    onChanged: (v) => onChanged(v.round()),
+                    onChangeEnd: (v) => onChangeEnd(v.round()),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Directionality(
+                        textDirection: TextDirection.ltr,
+                        child: Text(
+                          '$_min%',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: tok.muted,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                      Directionality(
+                        textDirection: TextDirection.ltr,
+                        child: Text(
+                          '$_max%',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: tok.muted,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-            OutlinedButton(
-              key: const ValueKey('content_scale_reset'),
-              onPressed: clamped == 100 ? null : onReset,
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size(64, 44),
-                padding: const EdgeInsets.symmetric(horizontal: 10),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton(
+                key: const ValueKey('content_scale_step_down'),
+                onPressed: clamped <= _min ? null : () => onStep(-10),
+                style: stepStyle,
+                child: const Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Text('−10%'),
+                ),
               ),
-              child: const Directionality(
-                textDirection: TextDirection.ltr,
-                child: Text('100%'),
+              OutlinedButton(
+                key: const ValueKey('content_scale_reset'),
+                onPressed: clamped == 100 ? null : onReset,
+                style: stepStyle,
+                child: const Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Text('100%'),
+                ),
               ),
-            ),
-            OutlinedButton(
-              key: const ValueKey('content_scale_step_up'),
-              onPressed: clamped >= _max ? null : () => onStep(10),
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size(72, 44),
-                padding: const EdgeInsets.symmetric(horizontal: 10),
+              OutlinedButton(
+                key: const ValueKey('content_scale_step_up'),
+                onPressed: clamped >= _max ? null : () => onStep(10),
+                style: stepStyle,
+                child: const Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Text('+10%'),
+                ),
               ),
-              child: const Directionality(
-                textDirection: TextDirection.ltr,
-                child: Text('+10%'),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 1),
+                child: Icon(LucideIcons.info, size: 14, color: tok.muted),
               ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Text(
-          'يكبّر النصوص والعدّاد والحلقة والمسافات داخل الأداة، '
-          'ولا يتأثّر بحجم خط هاتفك ولا يغيّر حجم الأداة على الشاشة.',
-          style: TextStyle(fontSize: 12, height: 1.45, color: tok.muted),
-        ),
-      ],
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  keepsRing
+                      ? 'يكبّر النصوص والعدّاد والمسافات داخل الحلقة؛ '
+                            'الحلقة نفسها لا تتغيّر، ولا يتأثّر بحجم خط الهاتف.'
+                      : 'يكبّر النصوص والعدّاد والمسافات داخل الأداة، '
+                            'ولا يتأثّر بحجم خط هاتفك '
+                            'ولا يغيّر حجمها على الشاشة.',
+                  style: TextStyle(
+                    fontSize: 12,
+                    height: 1.45,
+                    color: tok.muted,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

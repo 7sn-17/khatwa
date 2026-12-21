@@ -572,7 +572,6 @@ class _Design extends StatelessWidget {
                   painter: _CircleProgressPainter(
                     color: ring,
                     progress: data.progress,
-                    strokeScale: _scale,
                   ),
                 ),
               ),
@@ -1033,7 +1032,6 @@ class _Design extends StatelessWidget {
                   painter: _CircleProgressPainter(
                     color: ring,
                     progress: data.progress,
-                    strokeScale: _scale,
                   ),
                 ),
               ),
@@ -1371,21 +1369,18 @@ class _ArcPainter extends CustomPainter {
 }
 
 class _CircleProgressPainter extends CustomPainter {
-  const _CircleProgressPainter({
-    required this.color,
-    required this.progress,
-    this.strokeScale = 1,
-  });
+  const _CircleProgressPainter({required this.color, required this.progress});
   final Color color;
   final double progress;
-  final double strokeScale;
 
   @override
   void paint(Canvas canvas, Size size) {
     final centre = size.center(Offset.zero);
     final side = size.shortestSide;
-    final strokeWidth = side * 0.05 * strokeScale.clamp(0.7, 1.6);
-    final radius = math.min(side * 0.41, side * 0.47 - strokeWidth / 2);
+    // The ring belongs to the frame, not the content: it keeps its size and
+    // thickness at every content scale; only the content inside it changes.
+    final strokeWidth = side * 0.05;
+    final radius = side * 0.41;
     final track = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = strokeWidth
@@ -1410,7 +1405,5 @@ class _CircleProgressPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _CircleProgressPainter old) =>
-      old.color != color ||
-      old.progress != progress ||
-      old.strokeScale != strokeScale;
+      old.color != color || old.progress != progress;
 }
