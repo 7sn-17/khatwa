@@ -62,7 +62,7 @@ jobs:
 
       # The Edge Function render test is TypeScript and uses
       # `module.stripTypeScriptTypes`, which needs Node ≥ 22.13.
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
 
