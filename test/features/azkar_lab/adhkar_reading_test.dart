@@ -273,6 +273,8 @@ void main() {
     await tester.pump();
     expect(find.text('أنهيته لليوم'), findsOneWidget);
     expect(tester.takeException(), isNull);
+    KhatwaCelebration.dismiss();
+    await tester.pump();
   });
 
   testWidgets('the bottom bar floats inside the screen margins', (
@@ -341,6 +343,8 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('repeat_b')));
     await tester.pump();
+    await tester.pump();
+    KhatwaCelebration.dismiss();
     await tester.pump();
 
     final saved = service.progressFor(day, 'morning');
