@@ -1018,7 +1018,7 @@ jobs:
       # already run two Gradle builds of this project. Read it if it is there.
       - name: Download the 32-bit APK
         continue-on-error: true
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: arm32-apk
           path: build/release-input
