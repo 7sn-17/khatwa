@@ -76,22 +76,22 @@ class KhatwaFitName extends StatelessWidget {
         }
 
         final single = largestFit(1);
-        if (single != null) return _text(single, 1);
+        if (single != null) return _text(baseStyle, single, 1);
         for (var lines = 2; lines <= maxLines; lines++) {
           final fit = largestFit(lines);
-          if (fit != null) return _text(fit, lines);
+          if (fit != null) return _text(baseStyle, fit, lines);
         }
-        return _text(minSize, maxLines);
+        return _text(baseStyle, minSize, maxLines);
       },
     );
   }
 
-  Widget _text(double size, int lines) => Text(
+  Widget _text(TextStyle baseStyle, double size, int lines) => Text(
     text,
     textAlign: textAlign,
     maxLines: lines,
     softWrap: true,
     overflow: TextOverflow.ellipsis,
-    style: style.copyWith(fontSize: size),
+    style: baseStyle.copyWith(fontSize: size),
   );
 }
