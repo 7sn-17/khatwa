@@ -122,6 +122,26 @@ Still open: the non-repeating 2–3-day planner, user-level (not
 known-groups) scheduling, the permission/exact-alarm status rows, the settings
 screen, and the tests.
 
+## 2026-12-25 — group picker, battery prompt and afternoon check
+
+* **The group picker is a row of group cards, not bare chips.** Each card shows
+  the group's real avatar (picture / cover + icon, via `KhatwaGroupAvatar` and
+  `GroupLook`), its name on up to two lines, and a gold check when selected;
+  the selected card wears the soft emerald surface and gold hairline. The
+  selector keeps the swipe guard so it never turns the tab pager.
+* **«توفير الطاقة» disappears once the exemption is granted.** The screen reads
+  Android's real `isIgnoringBatteryOptimizations` answer on open and again on
+  every resume (`BatteryOptimization` over the shared `khatwa/prayer_device`
+  channel). Tapping the button still opens the system dialog; when the member
+  returns with the exemption granted, the card is gone instead of lingering as
+  a dead prompt. A dismissal still sticks for later opens.
+* **The afternoon nudge is guarded explicitly.** `planReminders` keeps the
+  afternoon slot for every enabled group and every planned day; the merged
+  device-wide day-end warning never replaces it. `reminder_plan_test.dart`
+  pins three afternoon occurrences for an unfinished day and proves the evening
+  merge is evening-only. The battery-exemption fix is what lets that alarm run
+  on time on ROMs that otherwise delay background work.
+
 ## Built in 1.2.1 — one 10 PM warning
 
 The day-end warning is now **one notification per device**, not one per group:
