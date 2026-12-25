@@ -1670,7 +1670,7 @@ ship, and CI is expected to refuse it.
     a dhikr counts on item completion (`record_adhkar_item`), fast taps refused,
     idempotent; both write through `ReadingActivitySync`.
   - **Seasons/ranking:** fixed Saturday–Friday week, calendar month, all-time;
-    five classifications Pages (default), Points, Khatmahs, Streak, Invitations
+    five classifications Pages, Points (default), Khatmahs, Streak, Invitations
     («النشاط الدوري» gone); `get_ranking_board`/`my_ranking_position`/
     `ranking_season_clock`; movement from `ranking_places` snapshots; ties by
     metric then active days then pages, shared `rank()`. My-rank card is in-flow

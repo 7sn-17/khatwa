@@ -393,7 +393,7 @@ a completed bid. Pages a member owes from earlier days (their backlog) are
 - In the future points will have another benefit, to be decided later. Now their benefit is ranking and freeze only.
 
 ### 11.2 Ranking — Fixed Seasons and Five Classifications
-- **Classifications, in order:** الصفحات (default), النقاط, الختمات, السلسلة,
+- **Classifications, in order:** الصفحات, النقاط (default), الختمات, السلسلة,
   الدعوات.
 - **Periods:** أسبوعي (Saturday–Friday, Asia/Damascus), شهري (calendar month),
   كل الأوقات; السلسلة has no period. Seasons are fixed, not rolling windows.

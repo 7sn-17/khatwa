@@ -7,8 +7,8 @@
 - **One app-wide tab**, title «الترتيب» in IBM Plex Sans Arabic, help «؟» with
   two tabs: «النقاط» and «التصنيفات». No bottom-nav change; day/night follows
   the app settings.
-- **Classifications, in order:** الصفحات (default), النقاط, الختمات, السلسلة,
-  الدعوات. «النشاط الدوري» is gone.
+- **Classifications, in order:** الصفحات, النقاط (default), الختمات, السلسلة,
+  الدعوات. The tab opens on «النقاط»; «النشاط الدوري» is gone.
 - **Fixed seasons:** أسبوعي = Saturday–Friday (Asia/Damascus), شهري = calendar
   month, كل الأوقات = lifetime. السلسلة has no period. Sliding pill ~380ms and
   reduce-motion aware; the selected pill is flat (a subtle border, no blur
