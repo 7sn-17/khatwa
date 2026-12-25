@@ -165,6 +165,8 @@ void main() {
       (l10n.streak, l10n.rankEmptyStreak),
       (l10n.globalSortInvitations, l10n.rankEmptyInvitations),
     ]) {
+      await tester.ensureVisible(find.text(label));
+      await tester.pumpAndSettle();
       await tester.tap(find.text(label));
       await tester.pumpAndSettle();
       expect(find.text(detail), findsOneWidget, reason: label);
@@ -262,6 +264,8 @@ void main() {
       findsOneWidget,
     );
 
+    await tester.ensureVisible(find.text(l10n.rankPoints));
+    await tester.pumpAndSettle();
     await tester.tap(find.text(l10n.rankPoints));
     await tester.pumpAndSettle();
     expect(myRankValue(tester), '120');
@@ -273,6 +277,8 @@ void main() {
       findsOneWidget,
     );
 
+    await tester.ensureVisible(find.text(l10n.streak));
+    await tester.pumpAndSettle();
     await tester.tap(find.text(l10n.streak));
     await tester.pumpAndSettle();
     expect(myRankValue(tester), '7');
