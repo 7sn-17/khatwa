@@ -44,6 +44,7 @@ void main() {
   Widget app({
     required ThemeData theme,
     TextScaler textScaler = TextScaler.noScaling,
+    bool showOwnCode = true,
   }) {
     final container = ProviderContainer(
       overrides: [
@@ -82,7 +83,7 @@ void main() {
             data: MediaQuery.of(context).copyWith(textScaler: textScaler),
             child: child!,
           ),
-          home: const _Opener(),
+          home: _Opener(showOwnCode: showOwnCode),
         ),
       ),
     );
@@ -234,6 +235,23 @@ void main() {
     );
   });
 
+  testWidgets('the own-code link can be hidden for the first-run prompt', (
+    tester,
+  ) async {
+    await tester.pumpWidget(app(theme: AppTheme.light, showOwnCode: false));
+    await tester.pumpAndSettle();
+    final l10n = l10nOf(tester);
+    expect(find.text(l10n.redeemInviteShowMine), findsNothing);
+    expect(
+      find.byKey(const ValueKey<String>('redeemInviteField')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey<String>('redeemInviteAction')),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('it draws in dark mode on a small screen without overflowing', (
     tester,
   ) async {
@@ -255,7 +273,9 @@ void main() {
 
 /// A screen with one button that opens the modal — the real entry point.
 class _Opener extends StatefulWidget {
-  const _Opener();
+  const _Opener({this.showOwnCode = true});
+
+  final bool showOwnCode;
 
   @override
   State<_Opener> createState() => _OpenerState();
@@ -270,7 +290,7 @@ class _OpenerState extends State<_Opener> {
 
   Future<void> _open() async {
     if (!mounted) return;
-    await showRedeemInviteDialog(context);
+    await showRedeemInviteDialog(context, showOwnCode: widget.showOwnCode);
   }
 
   @override

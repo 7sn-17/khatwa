@@ -995,7 +995,9 @@ design sign-off.
   the same tokens as everything else. Emerald is the **emphasis** (medallion,
   link, primary button), never the ground. `RedeemInviteDialog` is the one
   invitation surface — opened by the first-run question **and** the Settings
-  gift, with three faces (enter a code, your own code, the celebration) — and
+  gift, with three faces (enter a code, your own code, the celebration); the
+  first-run question passes `showOwnCode: false`, so «اعرض كودك وشاركه» appears
+  only from Settings, never to a new member entering a friend's code — and
   `RankingHelpDialog` explains the five boards on the same card. Never
   re-implement either inline in a screen.
 - **The ranking screen's own controls live in its header.** The «؟» that
@@ -1360,10 +1362,10 @@ ship, and CI is expected to refuse it.
   stamped by a trigger on
   `completions` — which is what keeps a farm of empty accounts off it. One
   modal redeems a code everywhere (`RedeemInviteDialog`: the first-run question
-  comes **after** the two permission prompts, its «تخطي» is final, and the
-  Settings gift opens the same widget), and **one message is shared**
-  (`AppConstants.referralShareAr`, used by «مشاركة التطبيق» too).
-  See `docs/referrals.md`.
+  comes **after** the two permission prompts, its «تخطي» is final, it hides the
+  own-code link, and the Settings gift opens the same widget with that link),
+  and **one message is shared** (`AppConstants.referralShareAr`, used by
+  «مشاركة التطبيق» too). See `docs/referrals.md`.
 - **Free tier by design:** cache aggressively, no polling, batch jobs, no
   `SELECT *`, paginate lists, precomputed leaderboards. Alerts at 70%/90% usage
   — **one per metric per day**, carrying the measurement itself (the metric in
