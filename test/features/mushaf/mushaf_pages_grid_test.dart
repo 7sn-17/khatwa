@@ -17,10 +17,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  Future<SliverGridDelegateWithFixedCrossAxisCount> pumpPages(
-    WidgetTester tester, {
-    TextScaler textScaler = TextScaler.noScaling,
-  }) async {
+  Future<
+    ({
+      ValueNotifier<TextScaler> scaler,
+      SliverGridDelegateWithFixedCrossAxisCount delegate,
+    })
+  >
+  pumpPages(WidgetTester tester) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     final preferences = await SharedPreferences.getInstance();
     final container = ProviderContainer(
@@ -31,6 +34,8 @@ void main() {
       ],
     );
     addTearDown(container.dispose);
+    final scaler = ValueNotifier<TextScaler>(TextScaler.noScaling);
+    addTearDown(scaler.dispose);
     tester.view
       ..physicalSize = const Size(392.73, 800.73)
       ..devicePixelRatio = 1;
@@ -51,9 +56,12 @@ void main() {
               GlobalWidgetsLocalizations.delegate,
               GlobalCupertinoLocalizations.delegate,
             ],
-            builder: (context, child) => MediaQuery(
-              data: MediaQuery.of(context).copyWith(textScaler: textScaler),
-              child: child!,
+            builder: (context, child) => ValueListenableBuilder<TextScaler>(
+              valueListenable: scaler,
+              builder: (context, value, _) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(textScaler: value),
+                child: child!,
+              ),
             ),
             home: MushafScreen(scrollController: ScrollController()),
           ),
@@ -65,23 +73,30 @@ void main() {
     await tester.tap(find.text(l10n.mushafPages));
     await tester.pumpAndSettle();
     final grid = tester.widget<GridView>(find.byType(GridView));
-    return grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount;
+    return (
+      scaler: scaler,
+      delegate: grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount,
+    );
   }
 
   testWidgets(
     'page tiles keep a uniform two-line label slot and grow with text',
     (tester) async {
-      final normal = await pumpPages(tester);
-      expect(normal.crossAxisCount, 3);
-      expect(normal.mainAxisSpacing, 8);
-      expect(normal.crossAxisSpacing, 8);
-      expect(normal.mainAxisExtent, greaterThanOrEqualTo(78));
+      final first = await pumpPages(tester);
+      expect(first.delegate.crossAxisCount, 3);
+      expect(first.delegate.mainAxisSpacing, 8);
+      expect(first.delegate.crossAxisSpacing, 8);
+      expect(first.delegate.mainAxisExtent, greaterThanOrEqualTo(78));
 
-      final scaled = await pumpPages(
-        tester,
-        textScaler: const TextScaler.linear(1.6),
+      first.scaler.value = const TextScaler.linear(1.6);
+      await tester.pumpAndSettle();
+      final scaledGrid = tester.widget<GridView>(find.byType(GridView));
+      final scaled =
+          scaledGrid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount;
+      expect(
+        scaled.mainAxisExtent,
+        greaterThan(first.delegate.mainAxisExtent!),
       );
-      expect(scaled.mainAxisExtent, greaterThan(normal.mainAxisExtent!));
       expect(tester.takeException(), isNull);
     },
   );
