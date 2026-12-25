@@ -27,7 +27,8 @@
 > `feature/ranking-badges-v8`: badge celebration settles still after entrance;
 > podium/list gap; my-rank value + icon; podium unit word + icon; staggered
 > step rise + golden stars; classification-specific empty copy; podium for
-> 1–3 people; auto-shrink/2-line names on podium, rows and my-rank. Awaiting
+> 1–3 people; auto-shrink/2-line names on podium, rows and my-rank. Flutter CI
+> is green (686 tests, analyze clean) and SQL suites pass (272 checks). Awaiting
 > owner device retest + explicit approval; nothing is merged or released.
 >
 > **Already done (do not redo):**
