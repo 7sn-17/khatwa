@@ -269,8 +269,9 @@ This section is the most important change in this document, based on the product
 
 ### 9.2 Getting It — Not Easy
 - The freeze is not given free every month. It must be earned with points, so users do not always depend on it.
-- Every day a member finishes gives them the points of §10.4 — between 10 and 28, usually about 25.
-- Freeze price: **100 points**, about four full days of reading.
+- Every day a member finishes gives them the points of §10.4 (Ranking V2).
+- Freeze price: **100 points** — kept for now while the Ranking V2 scale is
+  reviewed; a recommendation to raise it to 150 is pending owner approval.
 - Maximum storage: one freeze stored at the same time. Freezes cannot be accumulated.
 - When the freeze is used, 100 points are deducted from their points balance.
 
@@ -332,67 +333,50 @@ This section is the most important change in this document, based on the product
   counted, or the wird's own, can never be counted again. A measured session also
   shrinks an open pledge past what was read, and a retry (the same idempotency
   key) is the same session, never a second one.
-- **Every mazayada page is paid, without a cap** (owner, 2026-12-13): the
-  day's sessions are summed and paid 1 a page, however many pages they hold.
-  Only the *wird's own* pages carry a cap, and it is 20 (Section 10.4).
+- **A mazayada pays 1 a page, up to 15 pages a day** (Ranking V2, 2026-12-25);
+  pages beyond that are still recorded but earn no points. Only counted pages
+  (displayed at least 30 seconds, once per user/day/page across all groups) pay.
 - The wird still comes first (`finish_wird_first`), a session cannot cross
   midnight (Damascus), and undoing the wird cancels a measured session while
   returning a commitment to open. See `docs/mazayada-sessions.md`.
 
-### 10.4 The Day's Points — Showing Up First, Volume Second
-The winner is not the person who read the most pages, and not only the fastest.
-Three things earn points, in this order of weight:
+### 10.4 The Day's Points — Ranking V2 (2026-12-25)
+The Ranking V2 economy replaces the earlier attendance/early/first-three formula
+for days from 2026-12-25 forward. Past days are not re-scored.
 
-**The formula (owner, 2026-12-12):**
 ```
-Daily points = 10                          (you finished the day's wird)
-             + least(billable, 20)         (the wird's own pages, 1 a page, capped at 20)
-             + bid pages                   (every mazayada page, 1 a page, no cap)
-             + 5                           (your wird was finished before 12:00)
-             + 3 / 2 / 1                   (the day's first, second, third finisher)
+Daily points (per member, once per day across all groups):
+  Wird      2 points per counted page, up to 20 pages (+ 10 completion, cap 50)
+  Extra     1 point per counted page, up to 15 pages (mazayada)
+  Adhkar    morning 10 (Fajr–noon; half 5)
+            evening 10 (Asr–midnight; half 5)
+            sleep or prayer group 5, once daily (cap 25)
+  Streak    1–10 points on the wird-completion day
+  Rewards   +30 full week (7/7, Friday); +100 completed khatmah (604 pages)
+  Cap       absolute daily ceiling 100 (+ the two rewards)
+  Pages     counted wird + extra pages, capped at 60/day
 ```
 
-**Why the wird's page part is capped at 20 (owner, 2026-12-13).** A usual
-portion is paid in full — a 15-page wird is 15 points, a 20-page one is 20 — so
-reading more is always worth more. The cap is a ceiling for a *very heavy* daily
-load: a 25-page wird pays what a 20-page one pays, so one group's choice of a big
-portion cannot run away with the board on its own. (It applies to the billable
-pages, as it always has: a catch-up day still pays the flat 10 of showing up,
-but its owed pages earn nothing page by page.)
+- **Wird page points require completion:** an unfinished wird earns no page or
+  streak points; adhkar still count.
+- **A page counts only after 30 seconds on screen**, once per day per member
+  across all groups (`record_page_display`), with offline sync accepted within
+  48h.
+- **A dhikr counts on counter completion** (`record_adhkar_item`); half/full
+  state is derived server-side, inhumanly fast taps are refused, and replays are
+  idempotent.
+- **No before-noon bonus and no first-three bonus.** Only same-day completion
+  matters. Backlog pages still earn nothing page by page, and a freeze day earns
+  no daily points.
+- **Worked examples:** 5-page wird completed + morning/evening adhkar + streak
+  day 3 = 5×2 + 10 + 10 + 10 + 3 = **43**; 20-page wird completed, no adhkar,
+  streak day 10+ = 40 + 10 + 10 = **60**; 10-page wird + 15 extra + half morning
+  + sleep group + streak 1 = 20 + 10 + 15 + 5 + 5 + 1 = **56**; ceiling = 50 + 15
+  + 25 + 10 = **100** (+ weekly/khatmah rewards).
 
-**Why a mazayada is not capped (owner, 2026-12-13).** A mazayada is not the
-wird: it is reading the member chose to do *beyond* the day, page after page, and
-every one of those pages is recorded and paid 1. So a score can grow with extra
-reading — that is the part of the competition a member can push — while the day's
-own reading stays comparable between groups.
-
-**Why showing up is flat.** The one thing the app exists for is the daily wird.
-Finishing it pays 10 whether the group reads 5 pages or 20, and it is paid even
-on a catch-up day — a member who spends the day paying off owed pages still
-showed up, and that deserves the attendance reward. (Owed pages still earn
-nothing page by page, so missing a day never pays.)
-
-**Why a bid is not paid twice.** A completed bid's pages earn 1 each and
-nothing else. The old flat +50 on top of the page price is gone: it was the
-largest single line in the economy, and it made bidding the fastest way to the
-top.
-
-**Why the early bonus and the finish order belong to the wird.** They are read
-from the wird's own completion, never from a bid's. A bid is extra reading; it
-must not cost a member the place they earned at 10:00, and it must not let a
-late bidder steal the first place.
-
-**Examples:**
-- A 5-page wird, finished at 10:00, first in the group, with a +3 bid: 10 + 5 + 3 + 5 + 3 = **26**.
-- The same day finished in the evening, fourth: 10 + 5 = **15**.
-- A 20-page wird, before noon, first, no bid: 10 + 10 + 5 + 3 = **28**.
-- A pure catch-up day (all pages owed): 10 + 0 = **10** (plus any early/place bonus).
-
-**Billable pages (owner's decision, 2026-12-09):** the pages of the day's due
-portion, plus any extra pages of a completed bid. Pages a member owes from
-earlier days (their backlog) are **not** billable, because otherwise missing a
-day would pay. The number of pages actually read is still recorded for
-statistics and the certificate.
+**Billable pages:** the pages of the day's due portion, plus any extra pages of
+a completed bid. Pages a member owes from earlier days (their backlog) are
+**not** billable, because otherwise missing a day would pay.
 
 **Display:**
 - The winner appears first in the day's ranking, with how many pages they read today, when they finished, and how much they bid.
@@ -402,21 +386,28 @@ statistics and the certificate.
 ## 11. Points and Ranking
 
 ### 11.1 Points
-- The points of Section 10.4 (the due portion, a bid's extra pages, the early
-  bonus and the day's first three; an owed backlog earns nothing).
-- Points are used for ranking, and for buying a freeze (100 points).
+- The points of Section 10.4 (Ranking V2): wird, extra reading, adhkar, streak
+  and bonuses, capped at 100/day plus weekly and khatmah rewards.
+- Points are used for ranking, and for buying a freeze (100 points, under
+  review against the new scale).
 - In the future points will have another benefit, to be decided later. Now their benefit is ranking and freeze only.
 
-### 11.2 Ranking — Not the Lifetime Total
-- **Daily ranking:** By that day's points only, not by their total points. Whoever collects the most points on that day is first on that day.
-- **Weekly ranking:** The sum of that week's points only.
-- **Monthly ranking:** The sum of that month's points only.
-- The lifetime total is saved in the database for the future, but it is not used for ranking now.
-- **Ties are never decided by chance.** Two members on the same score are
-  ordered by the pages that earned it, then by who finished earlier. Equal on
-  all three, they share the place (`rank()`), so a UUID can never put one above
-  the other.
-- Weekly and monthly rankings are advanced phases.
+### 11.2 Ranking — Fixed Seasons and Five Classifications
+- **Classifications, in order:** الصفحات (default), النقاط, الختمات, السلسلة,
+  الدعوات.
+- **Periods:** أسبوعي (Saturday–Friday, Asia/Damascus), شهري (calendar month),
+  كل الأوقات; السلسلة has no period. Seasons are fixed, not rolling windows.
+- **Ties are never decided by chance.** Primary metric, then more active days,
+  then more pages; still equal, members share the place (`rank()`), never split
+  by a UUID.
+- **Movement arrows** compare the current place with the previous day's
+  snapshot (`ranking_places`); last-day countdowns use the server's clock.
+- **Badges (16, server-awarded):** repeatable season badges (champions,
+  top-three, top-ten, perfect week), the transferable all-time leader badge, and
+  one-time achievements (khatmahs, pages, extra pages, adhkar days, invitations,
+  streak milestones). Celebrations are queued and marked shown server-side.
+- **Invitations confirm after the invitee completes 3 distinct days**, not
+  after the first wird.
 
 ---
 
@@ -974,9 +965,10 @@ row. Each side is told in its own notification (`referral_joined`), the inviter'
 sentence naming the friend.
 
 **The invitations board counts readers, not codes.** A referral stays `pending`
-until the invitee **finishes their first wird** — a trigger on `completions`
-confirms it — and only confirmed referrals move `global_totals.invitations`, so a
-farm of empty Google accounts moves nothing.
+until the invitee **completes 3 distinct reading days** — a trigger on
+`completions` confirms it via `referral_qualifies` — and only confirmed referrals
+move `global_totals.invitations`, so a farm of empty Google accounts moves
+nothing.
 
 **Nothing new is scanned.** `streak` (the member's best current personal streak
 across their groups) and `invitations` are indexed columns on `global_totals`,

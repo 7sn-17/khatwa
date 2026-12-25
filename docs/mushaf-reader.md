@@ -661,3 +661,15 @@ any page beyond the daily portion:
   `_navigation` أي طلب قديم، فلا تضيع الضغطة السريعة ولا تنعكس الوجهة.
   بطاقة التلاوة العائمة ما زالت تنقل آيةً آية وتنتقل للسورة المجاورة عند
   الطرف.
+
+## Ranking V2 — a page counts after 30 seconds (2026-12-25)
+
+When a page settles in the reader (`_commitPage` and the opening page), a
+30-second timer starts for that page; turning away cancels it. When it fires,
+`ReadingActivitySync.recordPage` calls `record_page_display(page, shownAt,
+completedAt, groupId)`; offline events are queued and retried (server accepts up
+to 48h, idempotent per user/day/page). The server counts each page once per
+member/day across all groups and only credits it inside a completed wird's
+billable range or a completed mazayada range; the points/counters live in the
+Ranking V2 economy (`docs/points-economy.md`). A page simply opening and closing
+does not earn points.

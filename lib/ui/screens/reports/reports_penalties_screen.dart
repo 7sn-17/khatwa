@@ -13,6 +13,7 @@ import 'package:khatwa/ui/widgets/design/khatwa_load_gate.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_skeleton.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
 import 'package:khatwa/ui/widgets/design/lu_icons.dart';
+import 'package:khatwa/ui/widgets/horizontal_swipe_guard.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/member_reset_sheet.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
@@ -161,20 +162,24 @@ class _StatusFilter extends StatelessWidget {
       'dismissed' => l10n.reportsStatusDismissed,
       _ => l10n.reportsStatusAll,
     };
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: EdgeInsetsDirectional.fromSTEB(16.w, 0, 16.w, 6.h),
-      child: Row(
-        children: <Widget>[
-          for (final value in values) ...<Widget>[
-            if (value != values.first) SizedBox(width: 7.w),
-            KhatwaChip(
-              label: label(value),
-              selected: status == value,
-              onTap: () => onPick(value),
-            ),
+    return KhatwaHorizontalSwipeGuard(
+      padding: EdgeInsets.symmetric(vertical: 4.h),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsetsDirectional.fromSTEB(16.w, 0, 16.w, 6.h),
+        child: Row(
+          children: <Widget>[
+            for (final value in values) ...<Widget>[
+              if (value != values.first) SizedBox(width: 7.w),
+              KhatwaChip(
+                label: label(value),
+                selected: status == value,
+                onTap: () => onPick(value),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

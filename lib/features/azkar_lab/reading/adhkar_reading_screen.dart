@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
+import 'package:khatwa/data/repositories/reading_activity_repository.dart';
 import 'package:khatwa/features/adhkar/application/adhkar_progress.dart';
 import 'package:khatwa/features/adhkar/data/adhkar_content.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_assets.dart';
@@ -62,6 +63,7 @@ class AdhkarReadingScreen extends StatefulWidget {
 
 class _AdhkarReadingScreenState extends State<AdhkarReadingScreen> {
   late List<int> _counts;
+  late List<DateTime?> _startedAt;
   late final DateTime _progressDay;
   double _fontSize = AdhkarStyles.defaultFontSize;
   bool _precached = false;
@@ -70,6 +72,7 @@ class _AdhkarReadingScreenState extends State<AdhkarReadingScreen> {
   void initState() {
     super.initState();
     _counts = List<int>.filled(widget.items.length, 0);
+    _startedAt = List<DateTime?>.filled(widget.items.length, null);
     _progressDay = widget.progressDay ?? DateTime.now();
     final service = widget.progressService;
     final category = widget.progressCategory;
@@ -126,10 +129,39 @@ class _AdhkarReadingScreenState extends State<AdhkarReadingScreen> {
 
   void _repeat(int i) {
     unawaited(HapticFeedback.selectionClick());
+    final now = DateTime.now();
+    var completedNow = false;
+    var started = now;
     setState(() {
       final required = widget.items[i].repeat;
-      _counts[i] = _counts[i] >= required ? 0 : _counts[i] + 1;
+      if (_counts[i] >= required) {
+        _counts[i] = 0;
+        _startedAt[i] = null;
+      } else {
+        if (_counts[i] == 0) {
+          _startedAt[i] = now;
+        }
+        started = _startedAt[i] ?? now;
+        _counts[i] = _counts[i] + 1;
+        if (_counts[i] >= required) completedNow = true;
+      }
     });
+    if (completedNow) {
+      final service = widget.progressService;
+      final category = widget.progressCategory;
+      if (service != null && category != null) {
+        service.recordItemCompleted(
+          AdhkarItemEvent(
+            category: kCategoryKey[category] ?? category.name,
+            itemId: widget.items[i].id,
+            repeat: widget.items[i].repeat,
+            totalItems: widget.items.length,
+            startedAt: started,
+            completedAt: now,
+          ),
+        );
+      }
+    }
     _persistProgress();
   }
 

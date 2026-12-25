@@ -12,6 +12,34 @@
 > - Architecture (from `AGENTS.md`): strict layering `ui → logic → data`; `lib/ui/` never imports `data/` or `supabase_flutter`; all strings in `lib/l10n/*.arb`; Riverpod + freezed + build_runner.
 > - Full product rules are in `PRD.md`. The design spec is `design_reference/khatwa-design-handoff.md`. The project state as of 2026-12-10 is recorded in this repo's `docs/` — read it before starting Stage A.
 >
+> **Ranking V2 update — 2026-12-25 (later owner request, not an old Stage item):**
+> the ranking tab, points economy, 16 server badges + celebrations, Profile V2
+> and the Statistics sources/badges are implemented in
+> `supabase/migrations/2026122501/2/3…` and the Flutter files under
+> `lib/ui/screens/ranking`, `lib/ui/screens/member`, `lib/ui/screens/statistics`
+> and `lib/ui/widgets/design/{badges,badge_celebration,badge_stats_grid,points_sources_card}.dart`.
+> SQL suite `supabase/tests/ranking_v2.sql` and the full isolated harness pass
+> (272 checks), and the three migrations are applied to the remote project with
+> the live objects verified. Flutter CI is green (681 tests, analyze clean).
+> points/progress/eligibility rules are in `PRD.md` §10.4/§11 and
+> `docs/points-economy.md`. Delivery is planned as an **OTA patch** (Dart/UI
+> only) against the 1.3.3+34 host. Owner device-test fixes applied on
+> `feature/ranking-badges-v8`: badge celebration settles still after entrance;
+> podium/list gap; my-rank value + icon; podium unit word + icon; staggered
+> step rise + golden stars; classification-specific empty copy; podium for
+> 1–3 people; auto-shrink/2-line names on podium, rows and my-rank. Flutter CI
+> is green (686 tests, analyze clean) and SQL suites pass (272 checks). CI's
+> Gradle/patcher attempts are now capped at 12 minutes with live logs and
+> timeout fail-fast (3 network-fetch retries max). Preview build 36 was tested
+> on device; the owner's second round of fixes is implemented (About contact
+> order; daily/all-time points source selector; full-fit podium names; profile
+> avatar headroom; flat period switcher; subtle continuous podium stars;
+> guarded horizontal scrollers; newest-first expandable admin users rows;
+> admin statistics redesign) with `20261225040000_ranking_v2_device_fixes.sql`
+> applied remotely and the harness green (274 checks). Delivery is the OTA
+> patch against the current public `1.3.3+34` host, per the owner's direct
+> release request; no new preview build.
+>
 > **Already done (do not redo):**
 > - Core back end (database, auth, profiles, groups, daily wird, streaks, account deletion), bidding / points / freeze / encouragement, public groups / reports / bans / join approval, khatmah archive / certificate payload, daily backlog — all complete server-side, migrations applied to live Supabase, SQL tests passing.
 > - Notifications / Realtime / offline / backup infrastructure, ImageKit avatars, signed APK updater + OTA patches.

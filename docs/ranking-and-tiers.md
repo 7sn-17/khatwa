@@ -1,5 +1,83 @@
 # Ranking, points, and the push tiers
 
+## Ranking V2 — the current tab (2026-12-25)
+
+> This section supersedes the earlier five-board/filter description below.
+
+- **One app-wide tab**, title «الترتيب» in IBM Plex Sans Arabic, help «؟» with
+  two tabs: «النقاط» and «التصنيفات». No bottom-nav change; day/night follows
+  the app settings.
+- **Classifications, in order:** الصفحات (default), النقاط, الختمات, السلسلة,
+  الدعوات. «النشاط الدوري» is gone.
+- **Fixed seasons:** أسبوعي = Saturday–Friday (Asia/Damascus), شهري = calendar
+  month, كل الأوقات = lifetime. السلسلة has no period. Sliding pill ~380ms and
+  reduce-motion aware; the selected pill is flat (a subtle border, no blur
+  shadow) so all three segments render identically without clipping. Countdown
+  reads «باقي على نهاية الأسبوع/الشهر N أيام»; on the last day only «اليوم
+  الأخير» with a live HH:MM:SS in server time.
+- **Classification chips** are a guarded horizontal scroller with an enlarged
+  hit area and `AlwaysScrollableScrollPhysics`: a drag that starts on the chips
+  row (or its padding) scrolls chips and never changes the bottom tab. Other
+  horizontal scrollers in the app use the same `KhatwaHorizontalSwipeGuard`.
+- **Board data:** `get_ranking_board(classification, period)` from
+  `ranking_values` over `global_points_days`/`global_totals`/`referrals`/
+  `khatmah_members`; `my_ranking_position`; `ranking_season_clock`;
+  `snapshot_ranking_places` writes yesterday's places for the movement arrows.
+  Ties: metric, then active days, then pages, then shared `rank()`.
+- **Podium + rows + movement arrows** match the reference. The podium is used
+  for every non-empty board (1, 2 or 3 people too; missing steps are empty
+  spacers so first place stays centred), with a small 10px gap before the rows
+  card. Its entrance rises the steps in sequence (staggered ~950ms,
+  transform/opacity only); **seven small, subtle golden stars twinkle
+  continuously** (appear, fade, drift a couple of pixels, reappear — painted
+  opacity/offset only, one controller, no per-frame layout or saveLayer).
+  Reduce-motion shows the final state immediately with a few static subtle
+  stars. Each step shows the value, then the classification's unit word with
+  its icon («صفحة»، «نقطة»، «ختمة»، «يوماً»، «دعوة»). Names, row names and the
+  my-rank name use the shared `KhatwaFitName`: shrink until the **whole** name
+  fits one line at a 10px effective readable minimum, then allow up to two
+  centred lines at that minimum before ellipsis is ever a last resort. The
+  **my-rank card is in-flow at the end of the list**, emerald hero gradient,
+  radius 18, flat, avatar 44, «ترتيبك N من M» with gold «أنت», the user's own
+  value + icon on the left for the selected classification/period, then the
+  name and scope • period; no progress bar, no «ينقصك».
+- **Empty state copy follows the selected classification** (pages, points,
+  khatmahs, streak, invitations) and keeps the existing design; the scope-neutral
+  wording works for a group board too.
+- **Profile V2:** server sends real streak/join date on both general and group
+  reaches; join date numeric (`12 / 3 / 2026`); no role row on the general
+  board; no sanctions section; no «شجّعه» anywhere in profile; red report
+  button stays; shared groups are name-only rows with no hint/count; week strip
+  is labelled السبت…الجمعة (green check = done, x = missed, gold clock = today,
+  future days empty) with no summary sentence; badges section after rows shows
+  **earned badges only** with ×N/الآن/مكتسبة, never locked/progress.
+- **Statistics:** «مصدر النقاط» five-source card (الورد، الزيادة، الأذكار،
+  السلسلة، المكافآت) with a **«يومي» / «الكل»** selector. «يومي» (default)
+  reads `my_points_sources_today` — the caller's single `global_points_days`
+  row for the current Asia/Damascus day, with `total` equal to the exact sum
+  of the five rows; a day with no row shows a clean zero state. «الكل» keeps
+  `my_points_sources`. The card follows the ranking screens' spacing, donut
+  proportions and row rhythm, and wraps/scales rather than clipping at large
+  fonts. All 16 badges remain in three groups (المواسم، كل الأوقات، الإنجازات)
+  with locked state and progress from `my_badge_stats`; readings fit large
+  fonts without clipping.
+- **Badges/celebrations:** 16 badge artworks rendered from the approved
+  `medalArt` SVG (`assets` not needed — `flutter_svg`); `BadgeCelebration`
+  pops one at a time from `my_badge_celebrations`, plain dim + gold radial glow
+  (never `BackdropFilter`), slow ~1.4s transform/fade spring that **settles
+  completely still after the entrance** (no idle float/bob loop; the glow is
+  static), reduce-motion respected, dismissed by «الحمد لله» and marked shown
+  server-side via `mark_badge_celebration_shown`. Queued backfilled badges pop
+  on the next app open; in-session awards refresh the queue after
+  points/adhkar/pages. The member profile's avatar header keeps 28px of top
+  headroom inside its scroll view so the gold ring and its 22px glow are never
+  clipped at the viewport edge in light or dark.
+- **Engine of the tab:** `lib/logic/providers/ranking_provider.dart`,
+  `lib/data/repositories/ranking_repository.dart`,
+  `lib/ui/screens/ranking/ranking_screen.dart`.
+
+---
+
 This step closes Stage D: what a group's size costs, what a page is worth, and
 how the app-wide board is put together.
 

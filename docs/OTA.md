@@ -321,9 +321,12 @@ If the 32-bit build fails — Maven Central answers `429` while fetching
 `io.flutter:armeabi_v7a_release` often enough on a shared runner — the release
 **still ships**: the arm64 APK and the catalog are published, `apkUrls` simply
 carries no `armeabi-v7a` entry, and a 32-bit device is answered *up to date*
-rather than sent to a file that is not there. The job retries the fetch three
-times (30s, then 60s; twelve minutes per attempt at most) first, and says so
-in its run summary; the arm64 host build retries five times the same way,
+rather than sent to a file that is not there. The job retries a genuine
+network-failed fetch up to three times (30s, then 60s), and says so in its run
+summary. Every Gradle/patcher attempt is capped at **12 minutes** with live
+`tee`d output; a timed-out attempt stops instead of stacking more retries, so a
+stalled fetch cannot hold the release job for an hour (2026-12-25). The arm64
+host build and the OTA patch job use the same 3-attempt / 12-minute bound,
 because a host lost to a throttle costs the release its whole OTA channel.
 The next release carries the 32-bit build.
 
@@ -644,13 +647,16 @@ Both jobs now:
 - cache `~/.gradle/caches` and `~/.gradle/wrapper` (keyed on the Flutter version
   and `pubspec.lock`), so a warm runner needs no network for the common case;
 - raise Gradle's own retries
-  (`org.gradle.internal.repository.max.retries=8`, 2 s initial backoff) through
+  (`org.gradle.internal.repository.max.retries=3`, 2 s initial backoff) through
   `GRADLE_OPTS`;
 - retry the `flutter_patcher` command itself up to **three times**, and **only**
   when the failure names a network fetch (`downloading artifacts`, `could not
   resolve/get`, `timed out`, `429`). A `PATCH_NATIVE_CHANGE`, a bad key or a
   compile error still fails on the first attempt — those do not improve by
-  waiting.
+  waiting;
+- cap every `flutter_patcher` invocation at **12 minutes** (`timeout`, live
+  `tee`d output) and stop on a timeout instead of retrying the hung process, so
+  a stalled Maven fetch cannot consume the job budget (2026-12-25).
 
 So if a patch run fails again, read the JSON: `"phase":"apk"` with
 `Gradle threw an error while downloading artifacts` after three attempts is an

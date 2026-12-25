@@ -5,6 +5,8 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:khatwa/core/errors/group_exception.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
+import 'package:khatwa/core/time/clock_label.dart';
+import 'package:khatwa/core/time/damascus_time.dart';
 import 'package:khatwa/data/models/admin_dashboard.dart';
 import 'package:khatwa/data/models/admin_limit_request.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
@@ -14,6 +16,7 @@ import 'package:khatwa/logic/providers/reports_provider.dart';
 import 'package:khatwa/ui/models/group_look.dart';
 import 'package:khatwa/ui/screens/app_admin/admin_widgets.dart';
 import 'package:khatwa/ui/screens/member/member_profile_screen.dart';
+import 'package:khatwa/ui/widgets/design/fit_name.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_group_avatar.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
@@ -96,13 +99,27 @@ Future<T?> showAdminSheet<T>(
   ),
 );
 
-/// «الإحصائيات» — four numbers and, when there are any, the pending row.
+/// «الإحصائيات» — the headline numbers in a clear hierarchy, plus the pending
+/// requests row when there is one.
 class AdminStatsSection extends ConsumerWidget {
   /// Creates the section.
   const AdminStatsSection({required this.onOpenRequests, super.key});
 
   /// Switches the dashboard to the requests section.
   final VoidCallback onOpenRequests;
+
+  String _updatedLabel(
+    BuildContext context,
+    AppLocalizations l10n,
+    DateTime updatedAt,
+  ) {
+    final wall = DamascusTime.wall(updatedAt);
+    final hhmm =
+        '${wall.hour.toString().padLeft(2, '0')}:'
+        '${wall.minute.toString().padLeft(2, '0')}';
+    final date = MaterialLocalizations.of(context).formatShortDate(wall);
+    return l10n.adminDashUpdatedAt('$date • ${clockLabel(hhmm, l10n)}');
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -120,23 +137,57 @@ class AdminStatsSection extends ConsumerWidget {
       children: <Widget>[
         Row(
           children: <Widget>[
-            Text(
-              l10n.adminDashStats,
-              style: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-                color: t.ink,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    l10n.adminDashStats,
+                    style: TextStyle(
+                      fontFamily: AppTheme.fontFamily,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                      height: 1.25,
+                      color: t.ink,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    l10n.adminDashStatsSummary,
+                    softWrap: true,
+                    style: TextStyle(
+                      fontFamily: AppTheme.fontFamily,
+                      fontSize: 12.5,
+                      height: 1.4,
+                      color: t.muted,
+                    ),
+                  ),
+                ],
               ),
             ),
-            const Spacer(),
-            IconButton(
-              onPressed: () => ref.invalidate(appAdminStatsProvider),
-              tooltip: l10n.adminDashRefresh,
-              icon: Icon(LucideIcons.refreshCw, size: 18, color: t.muted),
+            const SizedBox(width: 12),
+            Tooltip(
+              message: l10n.adminDashRefresh,
+              child: Material(
+                color: t.card,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  side: BorderSide(color: t.line),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => ref.invalidate(appAdminStatsProvider),
+                  child: SizedBox(
+                    width: 44,
+                    height: 44,
+                    child: Icon(LucideIcons.refreshCw, size: 18, color: t.ink),
+                  ),
+                ),
+              ),
             ),
           ],
         ),
+        const SizedBox(height: 14),
         stats.when(
           loading: () => const AdminLoading(),
           error: (_, _) => AdminNotice(
@@ -161,30 +212,57 @@ class AdminStatsSection extends ConsumerWidget {
                   hero: true,
                 ),
                 const SizedBox(height: 12),
-                Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: AdminStatCard(
-                        label: l10n.adminDashUsers,
-                        value: '${value.totalUsers}',
-                        icon: LucideIcons.users,
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      Expanded(
+                        child: AdminStatCard(
+                          label: l10n.adminDashUsers,
+                          value: '${value.totalUsers}',
+                          icon: LucideIcons.users,
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: AdminStatCard(
-                        label: l10n.adminDashGroups,
-                        value: '${value.totalGroups}',
-                        icon: LucideIcons.usersRound,
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: AdminStatCard(
+                          label: l10n.adminDashGroups,
+                          value: '${value.totalGroups}',
+                          icon: LucideIcons.usersRound,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 12),
                 AdminStatCard(
                   label: l10n.adminDashPages,
                   value: '${value.totalPages}',
                   icon: LucideIcons.bookOpen,
+                  wide: true,
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Icon(LucideIcons.clock, size: 13, color: t.muted),
+                    ),
+                    const SizedBox(width: 5),
+                    Expanded(
+                      child: Text(
+                        _updatedLabel(context, l10n, value.updatedAt),
+                        softWrap: true,
+                        style: TextStyle(
+                          fontFamily: AppTheme.fontFamily,
+                          fontSize: 11.5,
+                          height: 1.4,
+                          color: t.muted,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             );
@@ -194,32 +272,46 @@ class AdminStatsSection extends ConsumerWidget {
           const SizedBox(height: 14),
           Material(
             color: t.goldSoft,
-            borderRadius: BorderRadius.circular(KhatwaRadii.button.r),
+            borderRadius: BorderRadius.circular(18),
+            clipBehavior: Clip.antiAlias,
             child: InkWell(
               onTap: onOpenRequests,
-              borderRadius: BorderRadius.circular(KhatwaRadii.button.r),
+              borderRadius: BorderRadius.circular(18),
               child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 13,
-                ),
+                padding: const EdgeInsets.all(13),
                 child: Row(
                   children: <Widget>[
-                    Icon(LucideIcons.circleAlert, size: 17, color: t.goldText),
-                    const SizedBox(width: 9),
+                    Container(
+                      width: 38,
+                      height: 38,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: t.gold.withValues(alpha: 0.16),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        LucideIcons.circleAlert,
+                        size: 18,
+                        color: t.goldText,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: Text(
                         l10n.adminDashPendingRow(pending),
+                        softWrap: true,
                         style: TextStyle(
                           fontFamily: AppTheme.fontFamily,
                           fontSize: 13,
+                          height: 1.45,
                           fontWeight: FontWeight.w600,
                           color: t.goldText,
                           fontFeatures: kAdminTabular,
                         ),
                       ),
                     ),
-                    Icon(LucideIcons.chevronLeft, size: 17, color: t.goldText),
+                    const SizedBox(width: 8),
+                    Icon(LucideIcons.chevronLeft, size: 18, color: t.goldText),
                   ],
                 ),
               ),
@@ -1047,7 +1139,8 @@ Future<void> _openAdminMemberProfile(
   ),
 );
 
-/// «المستخدمون» — search, list/grid, and the ban action on each card.
+/// «المستخدمون» — newest activity first, compact rows that expand actions on
+/// tap (one row at a time).
 class AdminUsersSection extends ConsumerStatefulWidget {
   /// Creates the section.
   const AdminUsersSection({super.key});
@@ -1058,8 +1151,8 @@ class AdminUsersSection extends ConsumerStatefulWidget {
 
 class _AdminUsersSectionState extends ConsumerState<AdminUsersSection> {
   final ScrollController _scroll = ScrollController();
-  AdminListMode _mode = AdminListMode.list;
   String? _busyId;
+  String? _expandedId;
 
   @override
   void initState() {
@@ -1219,7 +1312,10 @@ class _AdminUsersSectionState extends ConsumerState<AdminUsersSection> {
     }
     if (!mounted) return;
     ref.read(appAdminUsersProvider.notifier).markDeleted(user.id);
-    setState(() => _busyId = null);
+    setState(() {
+      _busyId = null;
+      if (_expandedId == user.id) _expandedId = null;
+    });
     KhatwaToast.show(
       context,
       title: l10n.adminDashDeleteUserDone,
@@ -1241,21 +1337,12 @@ class _AdminUsersSectionState extends ConsumerState<AdminUsersSection> {
             KhatwaSpace.page,
             10,
           ),
-          child: Row(
-            children: <Widget>[
-              Expanded(
-                child: AdminSearchField(
-                  hint: l10n.adminDashSearchUsers,
-                  onChanged: (value) =>
-                      ref.read(appAdminUsersProvider.notifier).search(value),
-                ),
-              ),
-              const SizedBox(width: 10),
-              AdminViewToggle(
-                mode: _mode,
-                onChanged: (mode) => setState(() => _mode = mode),
-              ),
-            ],
+          child: AdminSearchField(
+            hint: l10n.adminDashSearchUsers,
+            onChanged: (value) {
+              if (_expandedId != null) setState(() => _expandedId = null);
+              unawaited(ref.read(appAdminUsersProvider.notifier).search(value));
+            },
           ),
         ),
         Expanded(
@@ -1276,37 +1363,7 @@ class _AdminUsersSectionState extends ConsumerState<AdminUsersSection> {
                 );
               }
               final footer = AdminListFooter(loading: page.loadingMore);
-              if (_mode == AdminListMode.list) {
-                return ListView.separated(
-                  controller: _scroll,
-                  padding: const EdgeInsets.fromLTRB(
-                    KhatwaSpace.page,
-                    0,
-                    KhatwaSpace.page,
-                    KhatwaSpace.subBottom,
-                  ),
-                  itemCount: page.items.length + 1,
-                  separatorBuilder: (_, _) => const SizedBox(height: 10),
-                  itemBuilder: (context, index) {
-                    if (index == page.items.length) return footer;
-                    final user = page.items[index];
-                    return _UserCard(
-                      user: user,
-                      isMe: user.id == myId,
-                      busy: _busyId == user.id,
-                      onToggleBan: () => _toggleBan(user),
-                      onDelete: () => _deleteAccount(user),
-                      onViewProfile: () =>
-                          _viewProfile(user, isMe: user.id == myId),
-                      onWarn: user.id == myId || user.isAppAdmin
-                          ? null
-                          : () => _warn(user),
-                    );
-                  },
-                );
-              }
-              final columns = MediaQuery.sizeOf(context).width > 620 ? 3 : 2;
-              return GridView.builder(
+              return ListView.separated(
                 controller: _scroll,
                 padding: const EdgeInsets.fromLTRB(
                   KhatwaSpace.page,
@@ -1314,31 +1371,25 @@ class _AdminUsersSectionState extends ConsumerState<AdminUsersSection> {
                   KhatwaSpace.page,
                   KhatwaSpace.subBottom,
                 ),
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: columns,
-                  crossAxisSpacing: 10,
-                  mainAxisSpacing: 10,
-                  // Tall enough for the card's labelled action row: a narrow
-                  // grid card wraps «عرض الملف» / «إرسال تحذير» / الحظر /
-                  // «حذف الحساب» onto their own lines (four of them on a wide
-                  // phone) rather than clipping them.
-                  mainAxisExtent: 330,
-                ),
-                itemCount: page.items.length,
+                itemCount: page.items.length + 1,
+                separatorBuilder: (_, _) => const SizedBox(height: 8),
                 itemBuilder: (context, index) {
+                  if (index == page.items.length) return footer;
                   final user = page.items[index];
+                  final expanded = _expandedId == user.id;
+                  final isMe = user.id == myId;
                   return _UserCard(
+                    key: ValueKey<String>(user.id),
                     user: user,
-                    isMe: user.id == myId,
+                    isMe: isMe,
                     busy: _busyId == user.id,
-                    compact: true,
+                    expanded: expanded,
+                    onToggle: () =>
+                        setState(() => _expandedId = expanded ? null : user.id),
                     onToggleBan: () => _toggleBan(user),
                     onDelete: () => _deleteAccount(user),
-                    onViewProfile: () =>
-                        _viewProfile(user, isMe: user.id == myId),
-                    onWarn: user.id == myId || user.isAppAdmin
-                        ? null
-                        : () => _warn(user),
+                    onViewProfile: () => _viewProfile(user, isMe: isMe),
+                    onWarn: isMe || user.isAppAdmin ? null : () => _warn(user),
                   );
                 },
               );
@@ -1355,16 +1406,20 @@ class _UserCard extends StatelessWidget {
     required this.user,
     required this.isMe,
     required this.busy,
+    required this.expanded,
+    required this.onToggle,
     required this.onToggleBan,
     required this.onDelete,
     this.onViewProfile,
     this.onWarn,
-    this.compact = false,
+    super.key,
   });
 
   final AdminUserRow user;
   final bool isMe;
   final bool busy;
+  final bool expanded;
+  final VoidCallback onToggle;
   final VoidCallback onToggleBan;
 
   /// Deletes this account, permanently. Never offered for the caller or another
@@ -1379,138 +1434,177 @@ class _UserCard extends StatelessWidget {
   /// Warns this user. Null for the caller and for another app admin: the server
   /// refuses both, so the control is not drawn either.
   final VoidCallback? onWarn;
-  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final t = KhatwaTokens.of(context);
+    final reduce = MediaQuery.disableAnimationsOf(context);
     // Never offered for the caller or another app admin: the server refuses
     // both, so the control is not drawn either.
     final canToggle = !isMe && !user.isAppAdmin;
+    final actions = <Widget>[
+      if (onViewProfile != null)
+        AdminCardAction(
+          label: l10n.adminDashViewProfile,
+          icon: LucideIcons.user,
+          onPressed: onViewProfile,
+        ),
+      if (onWarn != null)
+        AdminCardAction(
+          label: l10n.adminDashSendWarning,
+          icon: LucideIcons.shield,
+          onPressed: onWarn,
+        ),
+      if (canToggle)
+        AdminCardAction(
+          label: user.isBanned ? l10n.adminDashUnban : l10n.adminDashBan,
+          icon: user.isBanned ? LucideIcons.undo2 : LucideIcons.ban,
+          danger: !user.isBanned,
+          busy: busy,
+          onPressed: onToggleBan,
+        ),
+      if (canToggle)
+        AdminCardAction(
+          label: l10n.adminDashDeleteUser,
+          icon: LucideIcons.trash2,
+          danger: true,
+          busy: busy,
+          onPressed: onDelete,
+        ),
+    ];
     return Container(
-      padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
         color: t.card,
-        border: Border.all(color: t.line),
+        border: Border.all(
+          color: expanded
+              ? t.pri.withValues(alpha: t.isDark ? 0.55 : 0.35)
+              : t.line,
+        ),
         borderRadius: BorderRadius.circular(KhatwaRadii.card.r),
       ),
+      clipBehavior: Clip.antiAlias,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Row(
-            children: <Widget>[
-              KhatwaAvatar(
-                name: user.displayName,
-                backgroundColor: t.soft,
-                foregroundColor: t.pri,
-                imageUrl: user.avatarUrl,
-                size: 38,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
+          Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: onToggle,
+              child: Padding(
+                padding: const EdgeInsets.all(13),
+                child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text(
-                      isMe
-                          ? '${user.displayName} · ${l10n.adminDashYou}'
-                          : user.displayName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontFamily: AppTheme.fontFamily,
-                        fontSize: compact ? 13 : 14,
-                        fontWeight: FontWeight.w700,
-                        color: t.ink,
+                    KhatwaAvatar(
+                      name: user.displayName,
+                      backgroundColor: t.soft,
+                      foregroundColor: t.pri,
+                      imageUrl: user.avatarUrl,
+                      size: 44,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          KhatwaFitName(
+                            isMe
+                                ? '${user.displayName} · ${l10n.adminDashYou}'
+                                : user.displayName,
+                            textAlign: TextAlign.start,
+                            minEffectiveFontSize: 11,
+                            style: TextStyle(
+                              fontFamily: AppTheme.fontFamily,
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w700,
+                              height: 1.3,
+                              color: t.ink,
+                            ),
+                          ),
+                          if (user.email != null &&
+                              user.email!.isNotEmpty) ...<Widget>[
+                            const SizedBox(height: 2),
+                            Text(
+                              user.email!,
+                              softWrap: true,
+                              style: TextStyle(
+                                fontFamily: AppTheme.fontFamily,
+                                fontSize: 11.5,
+                                height: 1.35,
+                                color: t.muted,
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: <Widget>[
+                              AdminBadge(
+                                label: l10n.adminDashGroupsCount(
+                                  user.groupsCount,
+                                ),
+                              ),
+                              AdminBadge(
+                                label: l10n.adminDashPagesCount(user.pagesRead),
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
                     ),
-                    if (user.email != null && user.email!.isNotEmpty)
-                      Text(
-                        user.email!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontFamily: AppTheme.fontFamily,
-                          fontSize: 11,
+                    const SizedBox(width: 8),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: AnimatedRotation(
+                        turns: expanded ? 0.5 : 0,
+                        duration: reduce ? Duration.zero : KhatwaMotion.control,
+                        curve: Curves.easeOutCubic,
+                        child: Icon(
+                          LucideIcons.chevronDown,
+                          size: 18,
                           color: t.muted,
                         ),
                       ),
+                    ),
                   ],
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 9),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: <Widget>[
-              AdminBadge(label: l10n.adminDashGroupsCount(user.groupsCount)),
-              AdminBadge(label: l10n.adminDashPagesCount(user.pagesRead)),
-              if (user.isAppAdmin)
-                AdminBadge(
-                  label: l10n.adminDashAppAdminBadge,
-                  tone: AdminBadgeTone.gold,
-                ),
-              if (user.isBanned)
-                AdminBadge(
-                  label: l10n.adminDashBannedBadge,
-                  tone: AdminBadgeTone.danger,
-                ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          // The card's actions, **named**: the app admin's own tooling should
-          // read like the ban button beside it, not like two mystery glyphs. It
-          // is a Wrap, so a narrow grid card wraps the labels onto their own
-          // line instead of clipping them.
-          if (canToggle || onWarn != null || onViewProfile != null)
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: <Widget>[
-                if (onViewProfile != null)
-                  AdminCardAction(
-                    label: l10n.adminDashViewProfile,
-                    icon: LucideIcons.user,
-                    onPressed: onViewProfile,
-                  ),
-                if (onWarn != null)
-                  AdminCardAction(
-                    label: l10n.adminDashSendWarning,
-                    icon: LucideIcons.shield,
-                    onPressed: onWarn,
-                  ),
-                if (canToggle)
-                  AdminCardAction(
-                    label: user.isBanned
-                        ? l10n.adminDashUnban
-                        : l10n.adminDashBan,
-                    icon: user.isBanned ? LucideIcons.undo2 : LucideIcons.ban,
-                    danger: !user.isBanned,
-                    busy: busy,
-                    onPressed: onToggleBan,
-                  ),
-                if (canToggle)
-                  AdminCardAction(
-                    label: l10n.adminDashDeleteUser,
-                    icon: LucideIcons.trash2,
-                    danger: true,
-                    busy: busy,
-                    onPressed: onDelete,
-                  ),
-              ],
-            )
-          else
-            Text(
-              user.isAppAdmin ? l10n.adminDashAppAdminBadge : l10n.adminDashYou,
-              style: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontSize: 11.5,
-                color: t.muted,
-              ),
             ),
+          ),
+          AnimatedSize(
+            duration: reduce ? Duration.zero : KhatwaMotion.view,
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: expanded
+                ? Padding(
+                    padding: const EdgeInsets.fromLTRB(13, 0, 13, 13),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        Divider(height: 1, color: t.line),
+                        const SizedBox(height: 12),
+                        if (isMe || user.isAppAdmin) ...<Widget>[
+                          Text(
+                            isMe
+                                ? l10n.adminDashYou
+                                : l10n.adminDashAppAdminBadge,
+                            softWrap: true,
+                            style: TextStyle(
+                              fontFamily: AppTheme.fontFamily,
+                              fontSize: 11.5,
+                              color: t.muted,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                        ],
+                        Wrap(spacing: 8, runSpacing: 8, children: actions),
+                      ],
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
         ],
       ),
     );

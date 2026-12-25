@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:khatwa/ui/widgets/horizontal_swipe_guard.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:khatwa/ui/widgets/tab_pager.dart';
 import 'package:material_ui/material_ui.dart';
@@ -234,6 +235,76 @@ void main() {
     );
     expect(again.controller!.offset, scrolled);
   });
+
+  testWidgets(
+    'a horizontal scroller inside a tab keeps its drag from paging tabs',
+    (tester) async {
+      final controller = KhatwaTabController();
+      final settled = <int>[];
+      final scroll = ScrollController();
+      addTearDown(scroll.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Directionality(
+            textDirection: TextDirection.rtl,
+            child: Scaffold(
+              body: KhatwaTabPager(
+                controller: controller,
+                onPageChanged: settled.add,
+                pages: <Widget>[
+                  Column(
+                    children: <Widget>[
+                      const SizedBox(height: 40, child: Text('outside')),
+                      KhatwaHorizontalSwipeGuard(
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        child: SizedBox(
+                          height: 44,
+                          child: SingleChildScrollView(
+                            key: const ValueKey<String>('chips'),
+                            controller: scroll,
+                            scrollDirection: Axis.horizontal,
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            child: Row(
+                              children: <Widget>[
+                                for (var i = 0; i < 12; i++)
+                                  SizedBox(width: 90, child: Text('chip $i')),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      const Expanded(
+                        child: Center(child: Text('outside body')),
+                      ),
+                    ],
+                  ),
+                  const _PlainPage(tag: 'other'),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(_physics(tester), isA<PageScrollPhysics>());
+
+      await tester.drag(
+        find.byKey(const ValueKey<String>('chips')),
+        const Offset(260, 0),
+      );
+      await tester.pumpAndSettle();
+      expect(settled, isEmpty);
+      expect(controller.pageController.page, 0);
+      expect(scroll.offset, greaterThan(0));
+
+      // A deliberate swipe outside the horizontal scroller still changes tab.
+      await tester.drag(find.text('outside body'), const Offset(600, 0));
+      await tester.pumpAndSettle();
+      expect(settled, <int>[1]);
+      expect(controller.pageController.page, 1);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('a blocking overlay takes the swipe away', (tester) async {
     final controller = KhatwaTabController();

@@ -310,9 +310,12 @@ after changing models or `@riverpod` providers. CI =
   any other ABI (`_isPatchHost`): the 32-bit build is updated by APK and nothing
   else. Never add a per-ABI patch catalog — there is only ever one patchable ABI.
   **A failed 32-bit build never sinks the release**: it retries the engine fetch
-  and then publishes arm64 only, with `apkUrls` carrying no `armeabi-v7a` entry
-  (so a 32-bit device reads "up to date", never a 404). **And neither does a
-  killed one** (owner, 2026-12-16d): the build has a **job of its own**
+  (bounded to three attempts, 12 minutes each) and then publishes arm64 only,
+  with `apkUrls` carrying no `armeabi-v7a` entry (so a 32-bit device reads "up to
+  date", never a 404). The arm64 host and OTA patch use the same 3-attempt /
+  12-minute cap with live `tee`d logs; a timed-out attempt stops rather than
+  stacking retries, so a stalled Gradle fetch can never hold the job for an hour.
+  **And neither does a killed one** (owner, 2026-12-16d): the build has a **job of its own**
   (`arm32`), on a clean runner with no leftover Gradle daemons, its own cache
   and its own budget; it is `continue-on-error`, its APK travels to the publish
   job as an artifact, and the publish job depends on it with `always()` — so a
@@ -999,9 +1002,20 @@ design sign-off.
   explains the boards sits beside the filter at the top — the question belongs to
   the screen, not to one board's chips — and the periodic board's metric reads
   «نشاط اليوم», never a bare «N نقاط» that looks like the member's lifetime total
-  (owner, 2026-12-13). A podium name is drawn **alone**, ellipsised; the
-  member's own marker is a small gold «أنت» pill underneath, never a bracket
-  inside the name, which ate the width the name needed and cut it in half.
+  (owner, 2026-12-13). A podium name is drawn **alone** through the shared
+  `KhatwaFitName` (auto-shrink to a 10px effective readable minimum, then up to
+  two centred lines, with ellipsis only for an extreme string); the member's own
+  marker is a small gold «أنت» pill underneath, never a bracket inside the name,
+  which ate the width the name needed and cut it in half. The new Ranking V2
+  podium always shows for any non-empty board (1–3 people), adds the unit word
+  + icon under each value, and has a finite staggered rise plus **few subtle
+  golden stars that twinkle continuously** (gentle appear/fade/drift, painted
+  opacity/offset only, reduce-motion → static subtle few). The period switch is
+  a flat selected pill with no blur shadow spilling past its edge. The my-rank
+  card shows the member's own value + icon on the left and uses the same
+  name-fitting care; its empty state copy follows the selected classification.
+  The chips row is a guarded horizontal scroller — a drag that starts there
+  never changes tabs (see the tab-pager rule below).
 - **Settings carries the invitation as an action, not as a card.** The gold
   **gift** beside the «حسابك ونشاطك» subtitle opens the redeem modal, and turns
   into a **checkmark for ever** once `has_redeemed_invite` is true (tapping it
@@ -1041,6 +1055,14 @@ design sign-off.
   in-between pages are not news and the circle must not be pulled back on the
   way. The check is `shellDriving` — not "did a finger do this" — because an
   accessibility scroll moves the pages too, and that one *is* news.
+  **A horizontal scroller inside a tab owns its own gesture.** Any horizontal
+  `SingleChildScrollView`/`ListView` inside a tab page is wrapped in
+  `KhatwaHorizontalSwipeGuard` with an enlarged opaque hit area and
+  `AlwaysScrollableScrollPhysics`, so a drag that starts on it (or its padding)
+  pauses the pager and cannot turn the tab — even when the content fits. Audit
+  every horizontal scroller (the ranking chips, report status chips, reminder
+  group chips); tab paging only moves from a deliberate swipe outside them.
+  `test/ui/tab_pager_test.dart` holds the guard down.
   RTL is left to the ambient `Directionality` (never pinned LTR, and never
   `reverse`): tab 0 sits at the right, exactly where the bar mirrors it, so a
   left swipe lands on the tab whose icon is on the right.
@@ -1631,25 +1653,60 @@ ship, and CI is expected to refuse it.
   answers each with one clean sentence — never a generic one. The button's settled
   state is the server's (`nudges_today`), and `can_nudge` says whether the member
   is taking encouragement at all.
-- **Points: showing up first, volume second** (`docs/points-economy.md`). A day
-  is `10` for finishing the wird **+ `least(billable,20)` + `bid_pages`** — the
-  *wird's* own pages 1 a page, paid in full up to **20** and clamped above it (a
-  25-page wird pays what a 20-page one pays, so one group's heavy daily load
-  cannot run away with the board), and **every** mazayada page 1 a page with **no
-  cap at all** (owner, 2026-12-13: extra reading is the member's own choice and
-  every page of it is recorded and paid) — **+ 5** before 12:00
-  Damascus **+ 3/2/1** for the day's first three. Backlog pages
-  earn 0 page by page — the flat 10 is still paid, because catching up is still
-  showing up. A bid is never paid twice, and the early bonus and the order come
-  from the **wird's** `completed_at`, never a bid's, so extra reading can never
-  cost or steal a place. There are **no milestone points**: an achievement stays a
-  badge, once per member. The freeze costs `public.freeze_price()` (100) — one
-  function, never a literal. A khatmah count is an achievement, not points.
-  Ranking uses period points, never lifetime total — and the app-wide board ranks
-  three separate things (all-time points, all-time khatmahs, a period's points)
-  from precomputed tables only. **Ties are never decided by a UUID**: points,
-  then pages, then the earlier finish, and equal members share the place
-  (`rank()`, not `row_number()`).
+- **Ranking V2 — the current points, ranking, badges and profile rules
+  (2026-12-25)** (`docs/points-economy.md`, `docs/ranking-and-tiers.md`,
+  `PRD.md` §10.4/§11). The older "10 + 1/page + before-noon + first-three" scale
+  below is historical; days from 2026-12-25 use:
+  - **Wird:** 2 points/counted page up to 20 + 10 completion (cap 50); an
+    unfinished wird earns no page/streak points (adhkar still count).
+    **Extra:** 1/counted page up to 15. **Adhkar:** morning 10 (Fajr–noon) /
+    evening 10 (Asr–midnight), half of either 5, sleep or prayer group 5 once
+    daily (cap 25). **Streak:** 1–10 on wird completion day. **Rewards:** +30
+    full week (7/7 Friday), +100 completed khatmah. **Daily ceiling 100**
+    (+rewards); **counted pages cap 60/day**; backlog still earns 0; freeze
+    day earns no daily points. No before-noon or first-three bonus.
+  - **Integrity:** a page counts only after **30s display**, once per
+    user/day/page across all groups (`record_page_display`, 48h offline sync);
+    a dhikr counts on item completion (`record_adhkar_item`), fast taps refused,
+    idempotent; both write through `ReadingActivitySync`.
+  - **Seasons/ranking:** fixed Saturday–Friday week, calendar month, all-time;
+    five classifications Pages (default), Points, Khatmahs, Streak, Invitations
+    («النشاط الدوري» gone); `get_ranking_board`/`my_ranking_position`/
+    `ranking_season_clock`; movement from `ranking_places` snapshots; ties by
+    metric then active days then pages, shared `rank()`. My-rank card is in-flow
+    at the end of the list, emerald hero radius 18, avatar 44, gold «أنت», no
+    progress bar or «ينقصك».
+  - **Badges (16, server-side):** repeatable season counter badges, current
+    `khatwa_leader` (transfers, never stays), one-time achievements; fixed
+    season closing in the midnight job; real-history backfill (never invents
+    past champions; no retroactive weekly bonus); `badge_celebrations` queue
+    marked shown server-side; celebrated one at a time with badge artwork,
+    plain dim + glow (never `BackdropFilter`), reduce-motion aware.
+  - **Profile V2:** real streak and join date on general + group reaches; join
+    date numeric `12 / 3 / 2026`; no role row on general; no sanctions section;
+    no «شجّعه» anywhere in profile; red report button; name-only shared groups;
+    Saturday–Friday labelled week strip (check/x/gold clock, no summary);
+    earned-badges-only grid (×N / الآن). Statistics: five-source «مصدر النقاط»
+    card with a **«يومي» / «الكل»** selector (daily from
+    `my_points_sources_today`, current Asia/Damascus day, summing exactly to
+    today's total; all-time from `my_points_sources`) + all 16 badges in three
+    groups with locked/progress (`my_badge_stats`). The member profile avatar
+    keeps top headroom so its gold ring and glow are never clipped.
+  - **Invitations:** confirm after invitee completes **3 distinct days**
+    (`referral_qualifies`); +5 link bonus and one-time paid once unchanged.
+  - **Freeze:** stays `public.freeze_price()` (100) for now; recommendation to
+    raise to 150 is pending owner approval — do not change it unasked.
+  - **Migration order:** `20261225010000` points/pages/adhkar/referrals,
+    `20261225020000` badges/seasons/ranking, `20261225030000` profile/badge
+    reads/celebrations, `20261225040000` daily points source + admin users
+    newest-first order. Tests: `supabase/tests/ranking_v2.sql` + full harness.
+  - **App-admin lists/stats:** «المستخدِمون» is newest activity first
+    (`coalesce(auth.users.last_sign_in_at, profiles.created_at)`), with compact
+    rows (avatar, name, email, groups/pages counts) whose four actions expand
+    under one tapped row at a time; search still runs on that sorted list.
+    «الإحصائيات» uses the same hierarchy/tokens: hero khatmahs, users/groups
+    pair, wide pages card, and the real `updated_at` footer; numbers scale down
+    rather than clip and labels wrap.
 - Completions carry an `idempotency_key`; offline syncs use real client time but
   server midnight still decides the day.
 - Admin leaves without a successor → **oldest member becomes admin**.

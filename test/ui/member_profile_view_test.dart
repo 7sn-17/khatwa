@@ -65,23 +65,55 @@ void main() {
     expect(memberProfileView(summary(personalStreak: 0)).streakText, '0');
   });
 
-  test('with no group named, the group-scoped facts are withheld', () {
-    final view = memberProfileView(
-      summary(inGroup: false, role: null, personalStreak: null),
-    );
+  test('the general board keeps the streak but never a role', () {
+    final view = memberProfileView(summary(inGroup: false, personalStreak: 12));
 
     expect(view.role, isNull);
-    expect(view.streak, isNull);
-    expect(view.streakText, '—');
-    expect(view.canNudge, isTrue); // whatever the server said
+    expect(view.streak, 12);
+    expect(view.streakText, '12');
   });
 
-  test('the join date reads as its own day, or «—»', () {
+  test('a streak the server did not send still reads «—»', () {
+    final view = memberProfileView(
+      summary(inGroup: false, personalStreak: null),
+    );
+    expect(view.streakText, '—');
+  });
+
+  test('the join date reads numerically, or «—»', () {
     expect(memberProfileView(summary()).joinedText, '—');
     expect(
       memberProfileView(summary(joinedAt: DateTime(2026, 3, 7))).joinedText,
-      '2026-03-07',
+      '7 / 3 / 2026',
     );
+    expect(
+      memberProfileView(summary(joinedAt: DateTime(2026, 12, 25))).joinedText,
+      '25 / 12 / 2026',
+    );
+  });
+
+  test('earned badges are passed through with their counters', () {
+    final summaryWithBadges = MemberProfileSummary.fromJson(<String, Object?>{
+      'user_id': 'u1',
+      'display_name': 'هو',
+      'is_self': false,
+      'points_total': 10,
+      'pages_total': 20,
+      'khatmahs_done': 1,
+      'rank': 4,
+      'badges': <Map<String, Object?>>[
+        {'badge_id': 'champion_week', 'count': 3, 'current': false},
+        {'badge_id': 'khatwa_leader', 'count': 1, 'current': true},
+      ],
+      'capabilities': <String, Object?>{'is_self': false},
+      'week': const <Map<String, Object?>>[],
+      'shared_groups': const <Map<String, Object?>>[],
+    });
+    final view = memberProfileView(summaryWithBadges);
+    expect(view.rank, 4);
+    expect(view.badges, hasLength(2));
+    expect(view.badges.first.count, 3);
+    expect(view.badges.last.current, isTrue);
   });
 
   test('the week keeps its order and reads the day of the month', () {

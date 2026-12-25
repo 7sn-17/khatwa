@@ -67,8 +67,8 @@ List<_AboutFeature> _features(AppLocalizations l10n) => <_AboutFeature>[
 /// Emerald gradient hero (footprints mark, "خطوة", gold tagline,
 /// description) with the partial-arc decoration drawn arc-only;
 /// the story card (two paragraphs); a 2×2 features grid (gold tiles
-/// on the 2nd and 3rd); then the contact note and WhatsApp /
-/// Telegram rows ONLY.
+/// on the 2nd and 3rd); then WhatsApp / Telegram rows ONLY, with the
+/// contact note beneath them.
 ///
 /// Deliberately absent, per the approved design: no share button
 /// (it lives in Settings), no "معلومات التطبيق" section, no
@@ -270,18 +270,6 @@ class AboutScreen extends ConsumerWidget {
                 ],
               ),
               _SectionLabel(label: l10n.aboutContactTitle),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
-                child: Text(
-                  l10n.aboutContactNote,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    height: 1.9,
-                    color: muted,
-                    fontFamily: AppTheme.fontFamily,
-                  ),
-                ),
-              ),
               Container(
                 decoration: BoxDecoration(
                   color: card,
@@ -307,6 +295,18 @@ class AboutScreen extends ConsumerWidget {
                       onTap: () => _openLink(AppConstants.telegramUrl),
                     ),
                   ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
+                child: Text(
+                  l10n.aboutContactNote,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    height: 1.9,
+                    color: muted,
+                    fontFamily: AppTheme.fontFamily,
+                  ),
                 ),
               ),
               _SectionLabel(label: l10n.aboutSourcesTitle),

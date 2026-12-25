@@ -1,3 +1,5 @@
+import 'package:khatwa/data/models/badge_models.dart';
+
 /// One member's public-safe profile, as `member_profile_summary` returns it.
 ///
 /// Plain JSON decoding on purpose, like the app's notification model: the shape
@@ -23,6 +25,8 @@ class MemberProfileSummary {
     required this.canReport,
     required this.week,
     required this.sharedGroups,
+    this.rank = 1,
+    this.badges = const <EarnedBadgeData>[],
     this.canViewPenalties = false,
     this.penalties = const <MemberPenalty>[],
     this.serverNow,
@@ -58,6 +62,8 @@ class MemberProfileSummary {
       pointsTotal: (json['points_total'] as num?)?.toInt() ?? 0,
       pagesTotal: (json['pages_total'] as num?)?.toInt() ?? 0,
       khatmahsDone: (json['khatmahs_done'] as num?)?.toInt() ?? 0,
+      rank: (json['rank'] as num?)?.toInt() ?? 1,
+      badges: _badges(json['badges']),
       canNudge: caps['can_nudge'] == true,
       canReport: caps['can_report'] == true,
       canViewPenalties: caps['can_view_penalties'] == true,
@@ -107,6 +113,12 @@ class MemberProfileSummary {
   /// All-time completed khatmahs.
   final int khatmahsDone;
 
+  /// The member's all-time points place (active days, then pages ties).
+  final int rank;
+
+  /// Earned badges only; locked/progress live in Statistics.
+  final List<EarnedBadgeData> badges;
+
   /// Whether the caller may encourage this member.
   final bool canNudge;
 
@@ -133,6 +145,12 @@ class MemberProfileSummary {
     if (value is List)
       for (final row in value)
         if (row is Map<String, Object?>) MemberWeekDay.fromJson(row),
+  ];
+
+  static List<EarnedBadgeData> _badges(Object? value) => <EarnedBadgeData>[
+    if (value is List)
+      for (final row in value)
+        if (row is Map<String, Object?>) EarnedBadgeData.fromJson(row),
   ];
 
   static List<MemberPenalty> _penalties(Object? value) => <MemberPenalty>[

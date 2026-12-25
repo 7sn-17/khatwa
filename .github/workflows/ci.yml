@@ -450,21 +450,34 @@ jobs:
         continue-on-error: true
         env:
           GRADLE_OPTS: >-
-            -Dorg.gradle.internal.repository.max.retries=8
+            -Dorg.gradle.internal.repository.max.retries=3
             -Dorg.gradle.internal.repository.initial.backoff=2000
+          ARM32_BUILD_TIMEOUT_SECONDS: "720"
         run: |
           set -uo pipefail
           built=false
+          timed_out=false
           attempt=1
+          max_attempts=3
           delay=60
-          while [ "$attempt" -le 6 ]; do
+          attempt_timeout="${ARM32_BUILD_TIMEOUT_SECONDS:-720}"
+          while [ "$attempt" -le "$max_attempts" ]; do
+            rm -f /tmp/arm32-build.log
             # `tee` so the build's own words reach the Actions log: a runner that
             # dies takes /tmp with it, and a log nobody can read is what made
-            # this step's two kills in a row undiagnosable. `pipefail` (set
-            # above) keeps the build's own exit status.
-            if flutter build apk --release --split-per-abi \
-                 --target-platform android-arm 2>&1 | tee /tmp/arm32-build.log; then
+            # this step's two kills in a row undiagnosable. A per-attempt timeout
+            # keeps a stalled Gradle fetch from holding the release job.
+            timeout --kill-after=30s "${attempt_timeout}s" \
+              flutter build apk --release --split-per-abi \
+                --target-platform android-arm 2>&1 | tee /tmp/arm32-build.log
+            code=${PIPESTATUS[0]}
+            if [ "$code" -eq 0 ]; then
               built=true
+              break
+            fi
+            if [ "$code" -eq 124 ] || [ "$code" -eq 137 ]; then
+              timed_out=true
+              echo "::warning::the 32-bit build exceeded the ${attempt_timeout}s cap on attempt $attempt of $max_attempts; stopping instead of stacking more attempts."
               break
             fi
             # The engine artifacts come from Maven Central, which rate-limits a
@@ -472,10 +485,10 @@ jobs:
             # outage on the mirror, not a fault in the build, so it is worth
             # waiting for — and on a release that promises this APK, it is worth
             # waiting a lot.
-            if [ "$attempt" -lt 6 ] && grep -qiE \
+            if [ "$attempt" -lt "$max_attempts" ] && grep -qiE \
               "downloading artifacts|could not (resolve|get)|timed out|429|network" \
               /tmp/arm32-build.log; then
-              echo "::warning::Gradle could not fetch the 32-bit engine (attempt $attempt of 6); retrying in ${delay}s."
+              echo "::warning::Gradle could not fetch the 32-bit engine (attempt $attempt of $max_attempts); retrying in ${delay}s."
               sleep "$delay"
               attempt=$((attempt + 1))
               delay=$(( delay * 2 > 240 ? 240 : delay * 2 ))
@@ -494,6 +507,11 @@ jobs:
             {
               echo "## 32-bit APK: NOT BUILT"
               echo ""
+              if [ "$timed_out" = true ]; then
+                echo "The \`armeabi-v7a\` build exceeded the ${attempt_timeout}s"
+                echo "per-attempt cap and was stopped (log above)."
+                echo ""
+              fi
               echo "The \`armeabi-v7a\` build failed, so this release ships"
               echo "**arm64 only**. \`update.json\` carries no \`armeabi-v7a\` URL"
               echo "and a 32-bit device is answered *up to date* — never a 404."
@@ -766,16 +784,26 @@ jobs:
         if: ${{ inputs.platforms != 'arm32-only' }}
         env:
           GRADLE_OPTS: >-
-            -Dorg.gradle.internal.repository.max.retries=8
+            -Dorg.gradle.internal.repository.max.retries=3
             -Dorg.gradle.internal.repository.initial.backoff=2000
+          WARM_UP_TIMEOUT_SECONDS: "720"
         run: |
           set -euo pipefail
-          flutter build apk --release --target-platform android-arm64 \
-            > /tmp/warm-up.log 2>&1 || {
-              tail -60 /tmp/warm-up.log
+          set +e
+          timeout --kill-after=30s "${WARM_UP_TIMEOUT_SECONDS:-720}s" \
+            flutter build apk --release --target-platform android-arm64 \
+            2>&1 | tee /tmp/warm-up.log
+          code=${PIPESTATUS[0]}
+          set -e
+          if [ "$code" -ne 0 ]; then
+            tail -60 /tmp/warm-up.log || true
+            if [ "$code" -eq 124 ] || [ "$code" -eq 137 ]; then
+              echo "::error::the warm-up build exceeded the ${WARM_UP_TIMEOUT_SECONDS:-720}s cap; the host would be unpatchable."
+            else
               echo "::error::the warm-up build failed; the host would be unpatchable."
-              exit 1
-            }
+            fi
+            exit 1
+          fi
           echo "Engine artifacts are in the Gradle cache."
 
       - name: Build the arm64 APK (an OTA host when possible)
@@ -785,27 +813,51 @@ jobs:
         if: ${{ inputs.platforms != 'arm32-only' }}
         env:
           GRADLE_OPTS: >-
-            -Dorg.gradle.internal.repository.max.retries=8
+            -Dorg.gradle.internal.repository.max.retries=3
             -Dorg.gradle.internal.repository.initial.backoff=2000
           # The patcher runs its own Gradle build in a scratch project. Pinning
           # the home explicitly is what lets it see the cache the warm-up filled
           # — otherwise it resolves the engine from Maven Central on every run
           # and meets the 429 (four releases lost their host that way).
           GRADLE_USER_HOME: /home/runner/.gradle
+          # One hung Gradle fetch must not hold the release job for an hour.
+          # The old 5-attempt loop + 8 internal Gradle retries had no per-attempt
+          # cap, so a single stalled fetch could burn ~50 minutes (2026-12-25).
+          FP_BUILD_TIMEOUT_SECONDS: "720"
         run: |
           set -euo pipefail
           mkdir -p .flutter_patcher/baselines build/app/outputs/flutter-apk
           out="$RUNNER_TEMP/fp-host"
           built=false
+          timed_out=false
           attempt=1
+          max_attempts=3
           delay=30
-          while [ "$attempt" -le 5 ]; do
-            if dart run flutter_patcher build android \
-                 --strategy so \
-                 --out "$out" \
-                 --baseline-store "file://$PWD/.flutter_patcher/baselines" \
-                 > /tmp/fp-build.json 2> /tmp/fp-build.err; then
+          attempt_timeout="${FP_BUILD_TIMEOUT_SECONDS:-720}"
+          while [ "$attempt" -le "$max_attempts" ]; do
+            echo "::group::flutter_patcher host attempt $attempt of $max_attempts"
+            rm -f /tmp/fp-build.json /tmp/fp-build.err
+            set +e
+            # Stream output live (`tee`) so a killed/timed-out runner leaves the
+            # reason in the Actions log, and cap each attempt so Gradle's own
+            # retry backoff can never stack into an hour-long hang.
+            timeout --kill-after=30s "${attempt_timeout}s" \
+              dart run flutter_patcher build android \
+                --strategy so \
+                --out "$out" \
+                --baseline-store "file://$PWD/.flutter_patcher/baselines" \
+                2> >(tee /tmp/fp-build.err >&2) \
+              | tee /tmp/fp-build.json
+            code=${PIPESTATUS[0]}
+            set -e
+            echo "::endgroup::"
+            if [ "$code" -eq 0 ]; then
               built=true
+              break
+            fi
+            if [ "$code" -eq 124 ] || [ "$code" -eq 137 ]; then
+              timed_out=true
+              echo "::warning::flutter_patcher host build exceeded the ${attempt_timeout}s cap on attempt $attempt of $max_attempts; stopping instead of stacking more attempts."
               break
             fi
             # Only a Gradle network fetch is worth another attempt; a real
@@ -813,19 +865,18 @@ jobs:
             # throttles a shared runner's IP (HTTP 429) for minutes at a time,
             # and a lost host costs the whole release its OTA channel — so the
             # waits grow instead of staying at 20s.
-            if [ "$attempt" -lt 5 ] && grep -qiE \
+            if [ "$attempt" -lt "$max_attempts" ] && grep -qiE \
               "downloading artifacts|could not (resolve|get)|timed out|429|network" \
               /tmp/fp-build.err /tmp/fp-build.json; then
-              echo "::warning::Gradle could not fetch the engine (attempt $attempt of 5); retrying in ${delay}s."
+              echo "::warning::Gradle could not fetch the engine (attempt $attempt of $max_attempts); retrying in ${delay}s."
               sleep "$delay"
               attempt=$((attempt + 1))
-              delay=$((delay * 2))
+              delay=$(( delay * 2 > 120 ? 120 : delay * 2 ))
               continue
             fi
             break
           done
           if [ "$built" = true ]; then
-            cat /tmp/fp-build.json
             app="$(jq -r '.app' /tmp/fp-build.json)"
             test -f "$app" || { echo "::error::flutter_patcher produced no APK"; exit 1; }
             cp "$app" build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
@@ -850,6 +901,12 @@ jobs:
             {
               echo "## Release aborted: this host is not OTA-patchable"
               echo ""
+              if [ "$timed_out" = true ]; then
+                echo "The \`flutter_patcher\` build exceeded the ${attempt_timeout}s"
+                echo "per-attempt cap on a Gradle fetch and was stopped; the log"
+                echo "above names the artifact it was waiting for."
+                echo ""
+              fi
               echo "\`flutter_patcher\` could not build a host, and a release must"
               echo "always be patchable — see **Strict Golden Rules** in \`AGENTS.md\`."
               echo "Nothing was signed, uploaded or published."
@@ -893,12 +950,22 @@ jobs:
           code="$(grep -m1 '^version:' pubspec.yaml | awk '{print $2}' |
             cut -d+ -f2)"
           out="$RUNNER_TEMP/fp-health"
-          dart run flutter_patcher patch android \
-            --version-code "$code" \
-            --baseline-store "file://$PWD/.flutter_patcher/baselines" \
-            --out "$out" > /tmp/fp-health.json 2> /tmp/fp-health.err || true
+          timeout --kill-after=30s 720s \
+            dart run flutter_patcher patch android \
+              --version-code "$code" \
+              --baseline-store "file://$PWD/.flutter_patcher/baselines" \
+              --out "$out" > /tmp/fp-health.json 2> /tmp/fp-health.err
+          health_code=$?
           cat /tmp/fp-health.json /tmp/fp-health.err 2>/dev/null || true
-          if grep -q 'PATCH_NATIVE_CHANGE' /tmp/fp-health.json \
+          if [ "$health_code" -eq 124 ] || [ "$health_code" -eq 137 ]; then
+            echo "::warning title=OTA health check timed out::The health check hit the 12-minute cap; the host was built, but the patchability health result is unknown."
+            {
+              echo "## OTA health: UNKNOWN (health check timed out)"
+              echo ""
+              echo "The host was built, but the 12-minute health-check cap was hit;"
+              echo "read the log above before assuming the host accepts patches."
+            } >> "$GITHUB_STEP_SUMMARY"
+          elif grep -q 'PATCH_NATIVE_CHANGE' /tmp/fp-health.json \
             /tmp/fp-health.err 2>/dev/null; then
             # The second half of the golden rule: a host that exists but refuses
             # a patch is not a patchable host, so the release is aborted here —

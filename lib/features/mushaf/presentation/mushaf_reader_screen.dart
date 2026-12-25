@@ -7,6 +7,7 @@ import 'package:khatwa/core/storage/shared_preferences_provider.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/core/time/damascus_time.dart';
+import 'package:khatwa/data/repositories/reading_activity_repository.dart';
 import 'package:khatwa/features/mushaf/application/mushaf_providers.dart';
 import 'package:khatwa/features/mushaf/application/qcf_providers.dart';
 import 'package:khatwa/features/mushaf/application/recitation_controller.dart';
@@ -24,6 +25,7 @@ import 'package:khatwa/features/mushaf/presentation/recitation_card.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/mazayada_provider.dart';
 import 'package:khatwa/logic/providers/mushaf_reader_provider.dart';
+import 'package:khatwa/logic/providers/reading_activity_provider.dart';
 import 'package:khatwa/logic/providers/wird_provider.dart';
 import 'package:khatwa/ui/widgets/design/lu_icons.dart';
 import 'package:khatwa/ui/widgets/design/wird_message.dart';
@@ -180,6 +182,8 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
   double _warmPixelRatio = 1;
 
   Timer? _hideTimer;
+  Timer? _pageDisplayTimer;
+  int? _pageDisplayPage;
   bool _chromeVisible = true;
   bool _zoomed = false;
 
@@ -261,6 +265,7 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
       _wirdReading.saw(_page);
     }
     _pages = PageController(initialPage: _page - 1);
+    _trackPageDisplay(_page);
     if (widget.resumeFromSaved && saved == null) {
       // Nothing on this device (a fresh install, cleared data): the account
       // may know the page, and it is the truth — follow it once it answers, so
@@ -300,6 +305,7 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
   @override
   void dispose() {
     _hideTimer?.cancel();
+    _pageDisplayTimer?.cancel();
     _warmTimer?.cancel();
     _transform
       ..removeListener(_onTransform)
@@ -515,9 +521,33 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
 
   /// Records the page the member has settled on: the account's reading
   /// position, and this session's own progress through the wird.
+  /// Starts the 30-second display timer for [page]. The server counts a page
+  /// only after this much continuous display; a turn cancels the timer.
+  void _trackPageDisplay(int page) {
+    _pageDisplayTimer?.cancel();
+    _pageDisplayPage = page;
+    final shown = DateTime.now();
+    _pageDisplayTimer = Timer(const Duration(seconds: 30), () {
+      if (!mounted || _pageDisplayPage != page || _page != page) return;
+      unawaited(
+        ref
+            .read(readingActivitySyncProvider)
+            .recordPage(
+              PageReadEvent(
+                page: page,
+                shownAt: shown,
+                completedAt: DateTime.now(),
+                groupId: widget.groupId,
+              ),
+            ),
+      );
+    });
+  }
+
   void _commitPage(int page) {
     if (page == _committedPage) return;
     _committedPage = page;
+    _trackPageDisplay(page);
     unawaited(_remember(page));
     _noteReading(page);
     // The member has settled and is reading: this is the idle moment the

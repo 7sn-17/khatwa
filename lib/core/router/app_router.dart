@@ -15,6 +15,8 @@ import 'package:khatwa/logic/providers/group_provider.dart';
 import 'package:khatwa/logic/providers/notifications_provider.dart';
 import 'package:khatwa/logic/providers/open_suggestion_provider.dart';
 import 'package:khatwa/logic/providers/open_today_provider.dart';
+import 'package:khatwa/logic/providers/ranking_provider.dart';
+import 'package:khatwa/logic/providers/reading_activity_provider.dart';
 import 'package:khatwa/logic/providers/selected_group_provider.dart';
 import 'package:khatwa/ui/screens/adhkar/adhkar_landing_screen.dart';
 import 'package:khatwa/ui/screens/groups/groups_screen.dart';
@@ -26,6 +28,7 @@ import 'package:khatwa/ui/screens/ranking/ranking_screen.dart';
 import 'package:khatwa/ui/screens/suggestions/suggestions_screen.dart';
 import 'package:khatwa/ui/screens/wird/wird_screen.dart';
 import 'package:khatwa/ui/widgets/announcement_popup.dart';
+import 'package:khatwa/ui/widgets/badge_celebration_host.dart';
 import 'package:khatwa/ui/widgets/connectivity_watch.dart';
 import 'package:khatwa/ui/widgets/first_run_prompts.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
@@ -294,9 +297,11 @@ class _AppShellState extends ConsumerState<AppShell> {
       // purpose: a code is asked for once the member is through the door, not
       // in the way of it. Then the waiting announcements, so two dialogs can
       // never fight over the same frame.
+      unawaited(ref.read(readingActivitySyncProvider).syncPending());
       await presentFirstRunPermissionPrompts(context, ref);
       if (mounted) await presentReferralPrompt(context, ref);
-      if (mounted) unawaited(presentWaitingAnnouncements(context, ref));
+      if (mounted) await presentWaitingAnnouncements(context, ref);
+      if (mounted) unawaited(presentBadgeCelebrations(context, ref));
     });
     // A tap can be handled before the shell exists (a cold start), so a request
     // that is already waiting is taken here as well as from the listener in
@@ -495,6 +500,15 @@ class _AppShellState extends ConsumerState<AppShell> {
       WidgetsBinding.instance.addPostFrameCallback(
         (_) => _showSuggestion(next),
       );
+    });
+    // A badge earned in-session (or queued while away) pops as soon as the
+    // server read is refreshed by a points/adhkar/page change.
+    ref.listen(badgeCelebrationsProvider, (_, next) {
+      final pending = next.value;
+      if (pending == null || pending.isEmpty) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) scheduleBadgeCelebrations(context, ref);
+      });
     });
     // The Today tab's red dot: true while any of the caller's groups still
     // has a member who has not finished today. This is the same

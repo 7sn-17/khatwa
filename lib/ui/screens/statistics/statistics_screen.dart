@@ -7,11 +7,13 @@ import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
 import 'package:khatwa/logic/providers/points_provider.dart';
+import 'package:khatwa/logic/providers/ranking_provider.dart';
 import 'package:khatwa/logic/providers/selected_group_provider.dart';
 import 'package:khatwa/ui/models/ui_mappers.dart';
 import 'package:khatwa/ui/models/ui_models.dart';
+import 'package:khatwa/ui/widgets/design/badge_stats_grid.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
-import 'package:khatwa/ui/widgets/design/points_breakdown.dart';
+import 'package:khatwa/ui/widgets/design/points_sources_card.dart';
 import 'package:khatwa/ui/widgets/hero_arc.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
@@ -113,6 +115,7 @@ class StatisticsScreen extends ConsumerStatefulWidget {
 
 class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
   _Period _period = _Period.week;
+  PointsSourcesPeriod _pointsPeriod = PointsSourcesPeriod.today;
 
   /// Re-reads every provider the screen draws from (the error state's retry).
   void _retry() {
@@ -121,7 +124,10 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
       ..invalidate(myFreezeProvider)
       ..invalidate(myStatsProvider(_statsDays))
       ..invalidate(myGroupsProvider)
-      ..invalidate(groupsTodayProvider);
+      ..invalidate(groupsTodayProvider)
+      ..invalidate(badgeStatsProvider)
+      ..invalidate(pointsSourcesProvider)
+      ..invalidate(pointsSourcesTodayProvider);
   }
 
   @override
@@ -142,25 +148,37 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
     final statsAsync = ref.watch(myStatsProvider(_statsDays));
     final groupsAsync = ref.watch(myGroupsProvider);
     final countsAsync = ref.watch(groupsTodayProvider);
+    final pointsSourcesAsync = ref.watch(pointsSourcesProvider);
+    final pointsSourcesTodayAsync = ref.watch(pointsSourcesTodayProvider);
+    final badgeStatsAsync = ref.watch(badgeStatsProvider);
 
     final totals = totalsAsync.value;
     final freeze = freezeAsync.value;
     final stats = statsAsync.value;
     final groups = groupsAsync.value;
     final counts = countsAsync.value;
+    final pointSources = pointsSourcesAsync.value;
+    final pointSourcesToday = pointsSourcesTodayAsync.value;
+    final badgeStats = badgeStatsAsync.value;
     final ready =
         totals != null &&
         freeze != null &&
         stats != null &&
         groups != null &&
-        counts != null;
+        counts != null &&
+        pointSources != null &&
+        pointSourcesToday != null &&
+        badgeStats != null;
     final failed =
         !ready &&
         (totalsAsync.hasError ||
             freezeAsync.hasError ||
             statsAsync.hasError ||
             groupsAsync.hasError ||
-            countsAsync.hasError);
+            countsAsync.hasError ||
+            pointsSourcesAsync.hasError ||
+            pointsSourcesTodayAsync.hasError ||
+            badgeStatsAsync.hasError);
 
     final rows = <Widget>[
       _Subhead(
@@ -192,6 +210,9 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
       final statList = stats;
       final groupList = groups;
       final countList = counts;
+      final sources = pointSources;
+      final todaySources = pointSourcesToday;
+      final badgesData = badgeStats;
       final hasData =
           statList.isNotEmpty &&
           (myTotals.pagesRead > 0 ||
@@ -336,35 +357,6 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
               doneCount: countsById[group.id]?.doneCount ?? 0,
             ),
         ];
-        // A badge is kept only when a real number can judge it: the streak, a
-        // group's khatmah progress, and the lifetime pages. The bid badge has
-        // no lifetime source, so it is dropped rather than guessed.
-        final badges = <_Badge>[
-          (
-            icon: LucideIcons.flame,
-            title: l10n.badgeStreakWeekTitle,
-            sub: l10n.badgeStreakWeekSub,
-            on: streak != null && streak >= 7,
-            gold: false,
-          ),
-          (
-            icon: LucideIcons.book,
-            title: l10n.badgeKhatmahSoonTitle,
-            sub: l10n.badgeKhatmahSoonSub,
-            on: mappedGroups.any((g) => g.khatmahPercent >= 0.9),
-            gold: true,
-          ),
-          (
-            icon: LucideIcons.target,
-            title: l10n.badge500Title,
-            sub: pagesRead >= 500
-                ? null
-                : l10n.statsSubBaqyLkSfha(500 - pagesRead),
-            on: pagesRead >= 500,
-            gold: false,
-          ),
-        ];
-
         rows
           ..add(
             _Hero(
@@ -388,11 +380,14 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
               inkColor: ink,
             ),
           )
-          // «تفصيل نقاط اليوم»: the read the screen already makes carries the
-          // parts of every day, and its last row is today — so the breakdown
-          // costs no request of its own.
           ..add(
-            PointsBreakdownCard(breakdown: uiPointsBreakdown(statList.last)),
+            PointsSourcesCard(
+              sources: _pointsPeriod == PointsSourcesPeriod.today
+                  ? todaySources
+                  : sources,
+              period: _pointsPeriod,
+              onPeriodChanged: (value) => setState(() => _pointsPeriod = value),
+            ),
           )
           ..add(const SizedBox(height: 12))
           ..add(
@@ -488,14 +483,7 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
             trailing: l10n.achievementsSoFar,
             priColor: pri,
             mutedColor: muted,
-            child: _BadgesGrid(
-              badges: badges,
-              softColor: soft,
-              cardColor: card,
-              priColor: pri,
-              mutedColor: muted,
-              inkColor: ink,
-            ),
+            child: BadgeStatsGroups(stats: badgesData),
           ),
         );
       }
@@ -1438,182 +1426,6 @@ class _GroupRow extends StatelessWidget {
       default:
         return LucideIcons.users;
     }
-  }
-}
-
-/// One badge card: its glyph, its title, an optional subtitle, and the two
-/// switches the design draws (earned / gold).
-typedef _Badge = ({
-  IconData icon,
-  String title,
-  String? sub,
-  bool on,
-  bool gold,
-});
-
-/// Badges grid (HTML `.badges`): 2 columns; gold cards for earned special
-/// badges; locked cards at 55% opacity. The list may be odd — a badge whose
-/// threshold real data cannot judge is dropped rather than guessed — so the
-/// last row may hold a single card.
-class _BadgesGrid extends StatelessWidget {
-  const _BadgesGrid({
-    required this.badges,
-    required this.softColor,
-    required this.cardColor,
-    required this.priColor,
-    required this.mutedColor,
-    required this.inkColor,
-  });
-
-  final List<_Badge> badges;
-  final Color softColor;
-  final Color cardColor;
-  final Color priColor;
-  final Color mutedColor;
-  final Color inkColor;
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    // HTML .badge-card.gold: gold-soft bg in light; in dark the
-    // palette rule switches it to a soft bg.
-    final goldSoft = isDark ? softColor : KhatwaColors.goldSoft;
-    final goldText = isDark ? KhatwaColors.goldTextDark : KhatwaColors.goldText;
-    // HTML `.badges` is a CSS grid with auto-height rows: each card sizes to
-    // its content (a 2-line subtitle must fit). A fixed childAspectRatio
-    // overflowed, so IntrinsicHeight rows pair the cards instead.
-    final rows = <Widget>[];
-    for (var i = 0; i < badges.length; i += 2) {
-      final left = badges[i];
-      final right = i + 1 < badges.length ? badges[i + 1] : null;
-      rows.add(
-        Padding(
-          padding: EdgeInsets.only(bottom: i + 2 < badges.length ? 9 : 0),
-          child: IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                Expanded(
-                  child: _BadgeCard(
-                    badge: left,
-                    softColor: softColor,
-                    cardColor: cardColor,
-                    priColor: priColor,
-                    mutedColor: mutedColor,
-                    inkColor: inkColor,
-                    goldSoft: goldSoft,
-                    goldText: goldText,
-                  ),
-                ),
-                const SizedBox(width: 9),
-                Expanded(
-                  child: right == null
-                      ? const SizedBox.shrink()
-                      : _BadgeCard(
-                          badge: right,
-                          softColor: softColor,
-                          cardColor: cardColor,
-                          priColor: priColor,
-                          mutedColor: mutedColor,
-                          inkColor: inkColor,
-                          goldSoft: goldSoft,
-                          goldText: goldText,
-                        ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-    return Column(children: rows);
-  }
-}
-
-/// One badge card (HTML `.badge-card`).
-class _BadgeCard extends StatelessWidget {
-  const _BadgeCard({
-    required this.badge,
-    required this.softColor,
-    required this.cardColor,
-    required this.priColor,
-    required this.mutedColor,
-    required this.inkColor,
-    required this.goldSoft,
-    required this.goldText,
-  });
-
-  final _Badge badge;
-  final Color softColor;
-  final Color cardColor;
-  final Color priColor;
-  final Color mutedColor;
-  final Color inkColor;
-  final Color goldSoft;
-  final Color goldText;
-
-  @override
-  Widget build(BuildContext context) {
-    return Opacity(
-      opacity: badge.on ? 1 : 0.55,
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: badge.gold ? goldSoft : softColor,
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                // HTML .badge-card .bic: card bg in light, soft bg
-                // in dark.
-                color: Theme.of(context).brightness == Brightness.dark
-                    ? softColor
-                    : cardColor,
-                borderRadius: BorderRadius.circular(11),
-              ),
-              child: Icon(
-                badge.icon,
-                size: 18,
-                color: badge.gold ? goldText : priColor,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    badge.title,
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      height: 1.5,
-                      fontWeight: FontWeight.w700,
-                      color: inkColor,
-                      fontFamily: AppTheme.fontFamily,
-                    ),
-                  ),
-                  if (badge.sub != null)
-                    Text(
-                      badge.sub!,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        height: 1.65,
-                        color: mutedColor,
-                        fontFamily: AppTheme.fontFamily,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
   }
 }
 

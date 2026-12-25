@@ -121,3 +121,14 @@ rendered card PNG with the app mark (not plain text). See
 الإتمام والإجمالي الحقيقية، فيتحدّث `AdhkarTodayCard` فوراً عبر
 `AdhkarProgressService` وينتهي التقدّم اليومي تلقائياً في اليوم التالي.
 بدون تمرير الخدمة (اختبارات القراءة القديمة) يبقى السلوك المحلي كما هو.
+
+## Ranking V2 — server completion facts (2026-12-25)
+
+When an item reaches its required count, the screen calls
+`AdhkarProgressService.recordItemCompleted` with the category, item id, repeat,
+category total, first-tap time and completion time. Production wires that to
+`ReadingActivitySync`, which calls `record_adhkar_item` and queues offline
+events (within 48h; idempotent; `too_fast`/`too_old` dropped). Widget tests
+still pass an `AdhkarProgressService` with no sink, so local progress behaves
+exactly as before. The server derives half/full category state and awards
+morning/evening/sleep-or-prayer points on the next day recompute.
