@@ -635,6 +635,47 @@ begin
     (j ->> 'role') is not null and (j ->> 'personal_streak') is not null,
     format('role=%s streak=%s', j ->> 'role', j ->> 'personal_streak'));
 
+  -- Today's points source breakdown: only the current Damascus day, from the
+  -- authoritative global_points_days row, and the five rows sum to the total.
+  insert into public.global_points_days (
+    user_id, day, points, pages, wird_points, extra_points, adhkar_points,
+    streak_points, reward_points, referral_points
+  )
+  values (ua, today, 75, 7, 20, 5, 15, 5, 10, 20)
+  on conflict (user_id, day) do update
+    set points = excluded.points,
+        pages = excluded.pages,
+        wird_points = excluded.wird_points,
+        extra_points = excluded.extra_points,
+        adhkar_points = excluded.adhkar_points,
+        streak_points = excluded.streak_points,
+        reward_points = excluded.reward_points,
+        referral_points = excluded.referral_points;
+  perform set_config('request.jwt.claims',
+                     json_build_object('sub', ua)::text, true);
+  execute 'set local role authenticated';
+  select * into fr from public.my_points_sources_today();
+  execute 'reset role';
+  insert into t_check (name, ok, detail)
+  values ('6.9 today''s points sources come from today''s ledger and sum to the total',
+    fr.wird = 20 and fr.extra = 5 and fr.adhkar = 15 and fr.streak = 5
+      and fr.rewards = 30 and fr.total = 75
+      and fr.total = fr.wird + fr.extra + fr.adhkar + fr.streak + fr.rewards,
+    format('wird=%s extra=%s adhkar=%s streak=%s rewards=%s total=%s',
+      fr.wird, fr.extra, fr.adhkar, fr.streak, fr.rewards, fr.total));
+
+  -- A member with no row today gets a clean row of zeroes, not an error.
+  perform set_config('request.jwt.claims',
+                     json_build_object('sub', gen_random_uuid())::text, true);
+  execute 'set local role authenticated';
+  select * into fr from public.my_points_sources_today();
+  execute 'reset role';
+  insert into t_check (name, ok, detail)
+  values ('6.10 a day with no points returns five zeroes and zero total',
+    fr.wird = 0 and fr.extra = 0 and fr.adhkar = 0 and fr.streak = 0
+      and fr.rewards = 0 and fr.total = 0,
+    format('total=%s', fr.total));
+
   -- Cleanup.
   delete from public.notifications_log
     where user_id in (ua, ub, uc, ud, ue, uf) or group_id = g;

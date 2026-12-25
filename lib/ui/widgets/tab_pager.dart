@@ -1,3 +1,4 @@
+import 'package:khatwa/ui/widgets/horizontal_swipe_guard.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// How long the pages take when the shell moves them itself — a tap on the
@@ -122,6 +123,16 @@ class _KhatwaTabPagerState extends State<KhatwaTabPager> {
   /// between two tabs.
   bool _fingerOwnsPages = false;
 
+  /// True while a finger is down inside a guarded horizontal scroller in the
+  /// current tab. The pages stay put for that whole gesture; the scroller
+  /// itself receives the drag.
+  bool _horizontalChildOwnsGesture = false;
+
+  void _onHorizontalChildBlock(bool blocked) {
+    if (!mounted || _horizontalChildOwnsGesture == blocked) return;
+    setState(() => _horizontalChildOwnsGesture = blocked);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -198,21 +209,25 @@ class _KhatwaTabPagerState extends State<KhatwaTabPager> {
       routeIsCurrent: routeIsCurrent,
       overlayBlocking: widget.blocking,
     );
-    return NotificationListener<ScrollNotification>(
-      onNotification: _onScroll,
-      child: PageView(
-        controller: widget.controller.pageController,
-        physics: allowed
-            ? const PageScrollPhysics()
-            : const NeverScrollableScrollPhysics(),
-        // Build the neighbouring tab too, so a swipe starts from a page that is
-        // already laid out instead of one that decodes its first frame during
-        // the gesture.
-        allowImplicitScrolling: true,
-        onPageChanged: _onPageChanged,
-        children: <Widget>[
-          for (final page in widget.pages) _KeptAlive(child: page),
-        ],
+    final pagesCanMove = allowed && !_horizontalChildOwnsGesture;
+    return KhatwaHorizontalSwipeScope(
+      onBlockChanged: _onHorizontalChildBlock,
+      child: NotificationListener<ScrollNotification>(
+        onNotification: _onScroll,
+        child: PageView(
+          controller: widget.controller.pageController,
+          physics: pagesCanMove
+              ? const PageScrollPhysics()
+              : const NeverScrollableScrollPhysics(),
+          // Build the neighbouring tab too, so a swipe starts from a page that
+          // is already laid out instead of one that decodes its first frame
+          // during the gesture.
+          allowImplicitScrolling: true,
+          onPageChanged: _onPageChanged,
+          children: <Widget>[
+            for (final page in widget.pages) _KeptAlive(child: page),
+          ],
+        ),
       ),
     );
   }

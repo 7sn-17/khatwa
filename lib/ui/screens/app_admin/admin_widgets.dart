@@ -244,7 +244,7 @@ class AdminBadge extends StatelessWidget {
       ),
       child: Text(
         label,
-        maxLines: 1,
+        softWrap: true,
         style: TextStyle(
           fontFamily: AppTheme.fontFamily,
           fontSize: 11,
@@ -273,6 +273,10 @@ enum AdminBadgeTone {
 }
 
 /// One headline number: label, value, and one quiet icon.
+///
+/// `hero` is the deep-green lead card; `wide` is a horizontal card for a
+/// full-width metric. Every variant grows with its label and scales its own
+/// number down rather than clipping or ellipsising it at large system fonts.
 class AdminStatCard extends StatelessWidget {
   /// Creates a card.
   const AdminStatCard({
@@ -280,6 +284,7 @@ class AdminStatCard extends StatelessWidget {
     required this.value,
     required this.icon,
     this.hero = false,
+    this.wide = false,
     super.key,
   });
 
@@ -295,60 +300,136 @@ class AdminStatCard extends StatelessWidget {
   /// Whether this is the deep-green hero (the completed khatmahs).
   final bool hero;
 
+  /// Whether this is the full-width horizontal card (total pages).
+  final bool wide;
+
   @override
   Widget build(BuildContext context) {
     final t = KhatwaTokens.of(context);
     final ink = hero ? const Color(0xFFF3FBF8) : t.ink;
     final sub = hero ? const Color(0xFFB9D8CE) : t.muted;
-    return Container(
-      padding: const EdgeInsets.all(16),
+    final iconColor = hero ? const Color(0xFFE7C26E) : t.pri;
+    final iconTile = Container(
+      width: wide ? 44 : 40,
+      height: wide ? 44 : 40,
+      alignment: Alignment.center,
       decoration: BoxDecoration(
-        gradient: hero
-            ? const LinearGradient(
-                begin: AlignmentDirectional.topStart,
-                end: AlignmentDirectional.bottomEnd,
-                colors: <Color>[Color(0xFF0E4F45), Color(0xFF0A3A33)],
-              )
+        color: hero ? Colors.white.withValues(alpha: 0.12) : t.soft,
+        borderRadius: BorderRadius.circular(14),
+        border: hero
+            ? Border.all(color: Colors.white.withValues(alpha: 0.12))
             : null,
-        color: hero ? null : t.card,
-        border: hero ? null : Border.all(color: t.line),
-        borderRadius: BorderRadius.circular(KhatwaRadii.card.r),
       ),
+      child: Icon(icon, size: wide ? 21 : 19, color: iconColor),
+    );
+    final cardDecoration = BoxDecoration(
+      gradient: hero
+          ? const LinearGradient(
+              begin: AlignmentDirectional.topStart,
+              end: AlignmentDirectional.bottomEnd,
+              colors: <Color>[Color(0xFF115E52), Color(0xFF0A3A33)],
+            )
+          : null,
+      color: hero ? null : t.card,
+      border: hero
+          ? Border.all(color: Colors.white.withValues(alpha: 0.08))
+          : Border.all(color: t.line),
+      borderRadius: BorderRadius.circular(22),
+      boxShadow: hero
+          ? <BoxShadow>[
+              BoxShadow(
+                color: KhatwaColors.hero.withValues(
+                  alpha: t.isDark ? 0.30 : 0.18,
+                ),
+                blurRadius: 22,
+                offset: const Offset(0, 10),
+                spreadRadius: -8,
+              ),
+            ]
+          : null,
+    );
+    if (wide) {
+      return Container(
+        padding: const EdgeInsets.all(16),
+        decoration: cardDecoration,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: <Widget>[
+            iconTile,
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                label,
+                softWrap: true,
+                style: TextStyle(
+                  fontFamily: AppTheme.fontFamily,
+                  fontSize: 13,
+                  height: 1.5,
+                  fontWeight: FontWeight.w600,
+                  color: t.ink,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Flexible(
+              fit: FlexFit.loose,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerEnd,
+                child: Text(
+                  value,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontFamily: AppTheme.fontFamily,
+                    fontSize: 30,
+                    height: 1.1,
+                    fontWeight: FontWeight.w800,
+                    color: t.ink,
+                    fontFeatures: kAdminTabular,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    return Container(
+      padding: EdgeInsets.all(hero ? 18 : 16),
+      decoration: cardDecoration,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Row(
-            children: <Widget>[
-              Icon(
-                icon,
-                size: 18,
-                color: hero ? const Color(0xFFE7C26E) : t.pri,
+          iconTile,
+          SizedBox(height: hero ? 18 : 14),
+          SizedBox(
+            width: double.infinity,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                value,
+                maxLines: 1,
+                style: TextStyle(
+                  fontFamily: AppTheme.fontFamily,
+                  fontSize: hero ? 38 : 29,
+                  height: 1.1,
+                  fontWeight: FontWeight.w800,
+                  color: ink,
+                  fontFeatures: kAdminTabular,
+                ),
               ),
-              const Spacer(),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontSize: hero ? 34 : 26,
-              height: 1.15,
-              fontWeight: FontWeight.w700,
-              color: ink,
-              fontFeatures: kAdminTabular,
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 5),
           Text(
             label,
-            maxLines: 2,
+            softWrap: true,
             style: TextStyle(
               fontFamily: AppTheme.fontFamily,
-              fontSize: 12.5,
-              height: 1.6,
+              fontSize: hero ? 13.5 : 12.5,
+              height: 1.55,
+              fontWeight: hero ? FontWeight.w600 : FontWeight.w500,
               color: sub,
             ),
           ),
@@ -594,32 +675,36 @@ class AdminCardAction extends StatelessWidget {
       child: InkWell(
         onTap: busy ? null : onPressed,
         borderRadius: BorderRadius.circular(KhatwaRadii.button.r),
-        child: Container(
-          height: 40,
-          padding: const EdgeInsetsDirectional.symmetric(horizontal: 12),
-          alignment: Alignment.center,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              if (busy)
-                KhatwaSpinner(color: fg, size: 15)
-              else if (icon != null)
-                Icon(icon, size: 15, color: fg),
-              if (busy || icon != null) const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: fg,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 40),
+          child: Padding(
+            padding: const EdgeInsetsDirectional.symmetric(
+              horizontal: 12,
+              vertical: 8,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                if (busy)
+                  KhatwaSpinner(color: fg, size: 15)
+                else if (icon != null)
+                  Icon(icon, size: 15, color: fg),
+                if (busy || icon != null) const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    label,
+                    softWrap: true,
+                    style: TextStyle(
+                      fontFamily: AppTheme.fontFamily,
+                      fontSize: 12.5,
+                      height: 1.25,
+                      fontWeight: FontWeight.w600,
+                      color: fg,
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

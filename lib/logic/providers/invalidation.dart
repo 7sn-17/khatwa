@@ -82,6 +82,7 @@ abstract final class KhatwaInvalidation {
     _inv(invalidate, rankingBoardProvider);
     _inv(invalidate, badgeStatsProvider);
     _inv(invalidate, pointsSourcesProvider);
+    _inv(invalidate, pointsSourcesTodayProvider);
     _inv(invalidate, badgeCelebrationsProvider);
     _inv(invalidate, memberProfileProvider);
     // **Not** the profile row. It carries no counter of its own —
@@ -211,6 +212,7 @@ abstract final class KhatwaInvalidation {
     _inv(invalidate, rankingBoardProvider);
     _inv(invalidate, badgeStatsProvider);
     _inv(invalidate, pointsSourcesProvider);
+    _inv(invalidate, pointsSourcesTodayProvider);
     _inv(invalidate, badgeCelebrationsProvider);
     _inv(invalidate, memberProfileProvider);
     _inv(invalidate, completedKhatmahsProvider);

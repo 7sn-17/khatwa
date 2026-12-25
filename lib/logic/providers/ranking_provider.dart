@@ -48,6 +48,11 @@ Future<List<BadgeProgressData>> badgeStats(Ref ref) =>
 Future<PointsSources> pointsSources(Ref ref) =>
     ref.watch(rankingRepositoryProvider).fetchPointsSources();
 
+/// The five-source points breakdown for today in Asia/Damascus (Statistics).
+@riverpod
+Future<PointsSources> pointsSourcesToday(Ref ref) =>
+    ref.watch(rankingRepositoryProvider).fetchTodayPointsSources();
+
 /// Pending server-queued badge celebrations; watched by the shell so a badge
 /// earned on device or backfilled for an existing member pops on the next open.
 @riverpod

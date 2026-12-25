@@ -50,6 +50,7 @@ declare
   pages_before int;
   detail text;
   ok_count int;
+  uuids uuid[];
 begin
   insert into auth.users (id, instance_id, aud, role, email, encrypted_password,
     email_confirmed_at, last_sign_in_at, raw_app_meta_data, raw_user_meta_data,
@@ -218,6 +219,27 @@ begin
   insert into t_check (name, ok, detail)
   values ('the user list searches by email and shows the banned flag',
           n = 1 and n2 >= 1, 'search=' || n || ' banned=' || n2);
+
+  -- Newest activity first: a later sign-in outranks an earlier one, and a
+  -- member with no sign-in falls back to registration time.
+  update auth.users set last_sign_in_at = now() - interval '3 days'
+    where id = ub;
+  update auth.users set last_sign_in_at = now() - interval '2 days'
+    where id = uc;
+  update auth.users set last_sign_in_at = now() - interval '1 day'
+    where id = ud;
+  update auth.users set last_sign_in_at = now() where id = ua;
+  select array_agg(id) into uuids from (
+    select id from public.admin_users_list('@khatwa.test', 50, 0)
+  ) sorted;
+  insert into t_check (name, ok, detail)
+  values ('the user list puts the latest sign-in first',
+    array_position(uuids, ua) < array_position(uuids, ud)
+      and array_position(uuids, ud) < array_position(uuids, uc)
+      and array_position(uuids, uc) < array_position(uuids, ub),
+    format('positions=%s,%s,%s,%s',
+      array_position(uuids, ua), array_position(uuids, ud),
+      array_position(uuids, uc), array_position(uuids, ub)));
 
   begin
     perform public.admin_ban_phone_ip(ua, 'x');

@@ -99,7 +99,8 @@ class BadgeCelebrationData {
   final DateTime earnedAt;
 }
 
-/// The five sources of a member's lifetime points (`my_points_sources`).
+/// The five sources of a member's points (`my_points_sources` all-time and
+/// `my_points_sources_today` for the current Damascus day).
 class PointsSources {
   /// Creates the breakdown.
   const PointsSources({

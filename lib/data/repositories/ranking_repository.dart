@@ -69,6 +69,18 @@ class RankingRepository {
   /// The caller's five-source lifetime points breakdown.
   Future<PointsSources> fetchPointsSources() async {
     final data = await SupabaseService.client.rpc<Object?>('my_points_sources');
+    return _pointsSourcesFrom(data);
+  }
+
+  /// The caller's five-source breakdown for today in Asia/Damascus.
+  Future<PointsSources> fetchTodayPointsSources() async {
+    final data = await SupabaseService.client.rpc<Object?>(
+      'my_points_sources_today',
+    );
+    return _pointsSourcesFrom(data);
+  }
+
+  PointsSources _pointsSourcesFrom(Object? data) {
     final row = data is List ? (data.isEmpty ? null : data.first) : data;
     if (row is! Map<String, Object?>) {
       return const PointsSources(

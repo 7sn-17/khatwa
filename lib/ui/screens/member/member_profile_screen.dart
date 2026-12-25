@@ -192,7 +192,9 @@ class _Content extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return SingleChildScrollView(
-      padding: const EdgeInsetsDirectional.fromSTEB(16, 6, 16, 24),
+      // The avatar frame's gold glow (22 px blur) needs room above the head;
+      // a 6 px inset clipped the top of the ring at the viewport edge.
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 28, 16, 24),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -7,13 +7,37 @@ import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// «مصدر النقاط» — the lifetime breakdown into the five economy sources.
+/// Which server period «مصدر النقاط» is showing.
+enum PointsSourcesPeriod {
+  /// The current Asia/Damascus day (`my_points_sources_today`).
+  today,
+
+  /// The member's lifetime totals (`my_points_sources`).
+  all,
+}
+
+/// «مصدر النقاط» — the five economy sources, for today or for all time.
+///
+/// [sources] is the server's own breakdown for [period]; nothing on this card
+/// recomputes a number. The selector only swaps which server read the parent
+/// hands in, so «يومي» and «الكل» can never disagree with their ledgers.
 class PointsSourcesCard extends StatelessWidget {
   /// Creates the card.
-  const PointsSourcesCard({required this.sources, super.key});
+  const PointsSourcesCard({
+    required this.sources,
+    this.period = PointsSourcesPeriod.all,
+    this.onPeriodChanged,
+    super.key,
+  });
 
-  /// The server's own five totals.
+  /// The server's five totals for [period].
   final PointsSources sources;
+
+  /// The period currently shown.
+  final PointsSourcesPeriod period;
+
+  /// Called when the member switches between «يومي» and «الكل».
+  final ValueChanged<PointsSourcesPeriod>? onPeriodChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -52,39 +76,47 @@ class PointsSourcesCard extends StatelessWidget {
         color: isDark ? KhatwaColors.successBright : KhatwaColors.success,
       ),
     ];
+    final emptyMessage = period == PointsSourcesPeriod.today
+        ? l10n.pointsEmpty
+        : l10n.pointsEmptyAll;
     return Container(
       margin: const EdgeInsets.only(top: 12),
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
       decoration: BoxDecoration(
         color: t.card,
         border: Border.all(color: t.line),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(22),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              Icon(LucideIcons.pieChart, size: 18, color: t.pri),
-              const SizedBox(width: 7),
+              Container(
+                width: 34,
+                height: 34,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: t.soft,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(LucideIcons.pieChart, size: 17, color: t.pri),
+              ),
+              const SizedBox(width: 10),
               Expanded(
                 child: Text(
                   l10n.pointsSourcesTitle,
-                  style: KhatwaText.rowTitle(t.ink),
+                  style: KhatwaText.rowTitle(t.ink)
+                      .copyWith(fontSize: 15.5, fontWeight: FontWeight.w800),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 12),
+          _PeriodToggle(period: period, onChanged: onPeriodChanged),
+          const SizedBox(height: 16),
           if (sources.total <= 0)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Text(
-                l10n.pointsEmpty,
-                textAlign: TextAlign.center,
-                style: KhatwaText.body(t.muted),
-              ),
-            )
+            _EmptySources(message: emptyMessage)
           else ...[
             Center(
               child: _SourcesDonut(
@@ -95,89 +127,96 @@ class PointsSourcesCard extends StatelessWidget {
                 soft: t.soft,
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
             for (final part in parts)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 5),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 32,
-                      height: 32,
-                      decoration: BoxDecoration(
-                        color: part.color.withValues(
-                          alpha: part.value <= 0 ? 0.08 : 0.14,
-                        ),
-                        shape: BoxShape.circle,
-                      ),
-                      alignment: Alignment.center,
-                      child: Icon(
-                        part.icon,
-                        size: 16,
-                        color: part.value <= 0 ? t.muted : part.color,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        part.label,
-                        style: KhatwaText.rowTitle(t.ink),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      l10n.pointsAmount(part.value),
-                      style: KhatwaText.rowTitle(
-                        part.value <= 0 ? t.muted : part.color,
-                      ),
-                    ),
-                  ],
+                child: _SourceRow(
+                  part: part,
+                  amount: l10n.pointsAmount(part.value),
+                  muted: t.muted,
                 ),
               ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             Divider(color: t.line, height: 1),
-            const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.centerRight,
-                  end: Alignment.centerLeft,
-                  colors: [
-                    t.soft,
-                    if (isDark)
-                      KhatwaColors.goldSoftDark
-                    else
-                      KhatwaColors.goldSoft,
-                  ],
-                ),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      l10n.pointsRowTotal,
-                      style: KhatwaText.rowTitle(t.pri)
-                          .copyWith(fontWeight: FontWeight.w700),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    l10n.pointsAmount(sources.total),
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      color: isDark
-                          ? KhatwaColors.goldTextDark
-                          : KhatwaColors.goldText,
-                      fontFamily: AppTheme.fontFamily,
-                    ),
-                  ),
-                ],
-              ),
+            const SizedBox(height: 12),
+            _TotalRow(
+              label: l10n.pointsRowTotal,
+              amount: l10n.pointsAmount(sources.total),
+              isDark: isDark,
+              ink: t.pri,
+              gold: isDark ? KhatwaColors.goldTextDark : KhatwaColors.goldText,
+              soft: t.soft,
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+class _PeriodToggle extends StatelessWidget {
+  const _PeriodToggle({required this.period, required this.onChanged});
+
+  final PointsSourcesPeriod period;
+  final ValueChanged<PointsSourcesPeriod>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final t = KhatwaTokens.of(context);
+    final reduce = MediaQuery.disableAnimationsOf(context);
+    final labels = <(PointsSourcesPeriod, String)>[
+      (PointsSourcesPeriod.today, l10n.pointsPeriodToday),
+      (PointsSourcesPeriod.all, l10n.pointsPeriodAll),
+    ];
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: t.soft,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        children: [
+          for (final (value, label) in labels)
+            Expanded(
+              child: Semantics(
+                button: true,
+                selected: value == period,
+                child: GestureDetector(
+                  key: ValueKey('points-period-${value.name}'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: onChanged == null ? null : () => onChanged!(value),
+                  child: AnimatedContainer(
+                    duration: reduce
+                        ? Duration.zero
+                        : const Duration(milliseconds: 180),
+                    curve: Curves.easeOutCubic,
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    decoration: BoxDecoration(
+                      color: value == period ? t.card : Colors.transparent,
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(
+                        color: value == period ? t.line : Colors.transparent,
+                      ),
+                    ),
+                    child: Text(
+                      label,
+                      textAlign: TextAlign.center,
+                      softWrap: true,
+                      style:
+                          KhatwaText.rowTitle(value == period ? t.pri : t.muted)
+                              .copyWith(
+                                fontSize: 12.5,
+                                fontWeight: value == period
+                                    ? FontWeight.w700
+                                    : FontWeight.w600,
+                              ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );
@@ -198,6 +237,154 @@ class _SourcePart {
   final Color color;
 }
 
+class _SourceRow extends StatelessWidget {
+  const _SourceRow({
+    required this.part,
+    required this.amount,
+    required this.muted,
+  });
+
+  final _SourcePart part;
+  final String amount;
+  final Color muted;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = KhatwaTokens.of(context);
+    final zero = part.value <= 0;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Container(
+          width: 34,
+          height: 34,
+          decoration: BoxDecoration(
+            color: part.color.withValues(alpha: zero ? 0.08 : 0.14),
+            shape: BoxShape.circle,
+          ),
+          alignment: Alignment.center,
+          child: Icon(part.icon, size: 16, color: zero ? muted : part.color),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            part.label,
+            softWrap: true,
+            style: KhatwaText.rowTitle(zero ? muted : t.ink),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Flexible(
+          fit: FlexFit.loose,
+          child: Text(
+            amount,
+            textAlign: TextAlign.end,
+            softWrap: true,
+            style: KhatwaText.rowTitle(zero ? muted : part.color),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _TotalRow extends StatelessWidget {
+  const _TotalRow({
+    required this.label,
+    required this.amount,
+    required this.isDark,
+    required this.ink,
+    required this.gold,
+    required this.soft,
+  });
+
+  final String label;
+  final String amount;
+  final bool isDark;
+  final Color ink;
+  final Color gold;
+  final Color soft;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.centerRight,
+          end: Alignment.centerLeft,
+          colors: [
+            soft,
+            if (isDark) KhatwaColors.goldSoftDark else KhatwaColors.goldSoft,
+          ],
+        ),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              softWrap: true,
+              style: KhatwaText.rowTitle(ink)
+                  .copyWith(fontWeight: FontWeight.w700),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Flexible(
+            fit: FlexFit.loose,
+            child: Text(
+              amount,
+              textAlign: TextAlign.end,
+              softWrap: true,
+              style: TextStyle(
+                fontSize: 17,
+                height: 1.25,
+                fontWeight: FontWeight.w700,
+                color: gold,
+                fontFamily: AppTheme.fontFamily,
+                fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EmptySources extends StatelessWidget {
+  const _EmptySources({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = KhatwaTokens.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 14),
+      child: Column(
+        children: [
+          Container(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(color: t.soft, shape: BoxShape.circle),
+            alignment: Alignment.center,
+            child: Icon(LucideIcons.pieChart, size: 21, color: t.pri),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            softWrap: true,
+            style: KhatwaText.body(t.muted),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _SourcesDonut extends StatelessWidget {
   const _SourcesDonut({
     required this.parts,
@@ -215,42 +402,56 @@ class _SourcesDonut extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final slices = <({double fraction, Color color})>[
       for (final p in parts)
         if (p.value > 0)
           (fraction: p.value / (total <= 0 ? 1 : total), color: p.color),
     ];
     return SizedBox(
-      width: 124,
-      height: 124,
+      width: 138,
+      height: 138,
       child: Stack(
         alignment: Alignment.center,
         children: [
           CustomPaint(
-            size: const Size.square(124),
+            size: const Size.square(138),
             painter: _SourcesDonutPainter(soft: soft, slices: slices),
           ),
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                '$total',
-                style: KhatwaText.rowTitle(ink)
-                    .copyWith(fontSize: 22, fontWeight: FontWeight.w700),
-              ),
-              Text(
-                l10nTotal(context),
-                style: KhatwaText.body(muted).copyWith(fontSize: 11),
-              ),
-            ],
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    '$total',
+                    style: KhatwaText.rowTitle(ink).copyWith(
+                      fontSize: 25,
+                      fontWeight: FontWeight.w800,
+                      height: 1.1,
+                      fontFeatures: const <FontFeature>[
+                        FontFeature.tabularFigures(),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    l10n.pointsRowTotal,
+                    style: KhatwaText.body(muted).copyWith(fontSize: 11),
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
     );
   }
-
-  String l10nTotal(BuildContext context) =>
-      AppLocalizations.of(context).pointsRowTotal;
 }
 
 class _SourcesDonutPainter extends CustomPainter {
@@ -261,7 +462,7 @@ class _SourcesDonutPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    const thickness = 13.0;
+    const thickness = 14.0;
     final rect = (Offset.zero & size).deflate(thickness / 2 + 1);
     canvas.drawArc(
       rect,
@@ -274,7 +475,7 @@ class _SourcesDonutPainter extends CustomPainter {
         ..color = soft,
     );
     if (slices.isEmpty) return;
-    const gap = 0.05;
+    const gap = 0.055;
     var start = -math.pi / 2;
     for (final slice in slices) {
       final sweep = 2 * math.pi * slice.fraction;

@@ -120,6 +120,87 @@ void main() {
     expect(find.text(l10n.pointsAmount(130)), findsOneWidget);
   });
 
+  testWidgets('points source card switches between daily and all-time', (
+    tester,
+  ) async {
+    var period = PointsSourcesPeriod.today;
+    await tester.pumpWidget(
+      app(
+        Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) => SingleChildScrollView(
+              child: PointsSourcesCard(
+                sources: period == PointsSourcesPeriod.today
+                    ? const PointsSources(
+                        wird: 10,
+                        extra: 5,
+                        adhkar: 5,
+                        streak: 2,
+                        rewards: 3,
+                        total: 25,
+                      )
+                    : const PointsSources(
+                        wird: 50,
+                        extra: 15,
+                        adhkar: 25,
+                        streak: 10,
+                        rewards: 30,
+                        total: 130,
+                      ),
+                period: period,
+                onPeriodChanged: (value) => setState(() => period = value),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(PointsSourcesCard)),
+    );
+    expect(find.text(l10n.pointsPeriodToday), findsOneWidget);
+    expect(find.text(l10n.pointsPeriodAll), findsOneWidget);
+    expect(find.text(l10n.pointsAmount(25)), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('points-period-all')));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.pointsAmount(130)), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('points-period-today')));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.pointsAmount(25)), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a zero-point day shows the gentle empty state', (tester) async {
+    await tester.pumpWidget(
+      app(
+        const Scaffold(
+          body: SingleChildScrollView(
+            child: PointsSourcesCard(
+              period: PointsSourcesPeriod.today,
+              sources: PointsSources(
+                wird: 0,
+                extra: 0,
+                adhkar: 0,
+                streak: 0,
+                rewards: 0,
+                total: 0,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(PointsSourcesCard)),
+    );
+    expect(find.text(l10n.pointsEmpty), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('statistics badge groups show locked state and progress', (
     tester,
   ) async {

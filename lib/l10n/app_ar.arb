@@ -2717,6 +2717,7 @@
   "adminConfirmDemote": "نعم، أنزله",
   "adminDashTitle": "لوحة تحكم المشرف",
   "adminDashStats": "الإحصائيات",
+  "adminDashStatsSummary": "ملخص نشاط التطبيق",
   "adminDashGroups": "المجموعات",
   "adminDashUsers": "المستخدمون",
   "adminDashRequests": "طلبات زيادة الأعضاء",
@@ -2724,6 +2725,14 @@
   "adminDashMenu": "القائمة",
   "adminDashClose": "إغلاق",
   "adminDashRefresh": "تحديث",
+  "adminDashUpdatedAt": "آخر تحديث: {time}",
+  "@adminDashUpdatedAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "adminDashPages": "الصفحات المقروءة",
   "adminDashKhatmahs": "الختمات المكتملة",
   "adminDashPendingRow": "طلبات بانتظار القرار: {count}",
@@ -3416,6 +3425,9 @@
   "pointsSourceAdhkar": "الأذكار",
   "pointsSourceStreak": "السلسلة",
   "pointsSourceRewards": "المكافآت",
+  "pointsPeriodToday": "يومي",
+  "pointsPeriodAll": "الكل",
+  "pointsEmptyAll": "لم تكسب أي نقاط بعد. ابدأ بقراءة وردك!",
   "statsBadgesSeasons": "شارات المواسم",
   "statsBadgesAllTime": "شارة كل الأوقات",
   "statsBadgesAchievements": "الإنجازات",

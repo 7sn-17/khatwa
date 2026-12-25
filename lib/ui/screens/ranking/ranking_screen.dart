@@ -14,6 +14,8 @@ import 'package:khatwa/logic/providers/ranking_provider.dart';
 import 'package:khatwa/logic/providers/reports_provider.dart';
 import 'package:khatwa/ui/models/group_look.dart';
 import 'package:khatwa/ui/screens/member/member_profile_screen.dart';
+import 'package:khatwa/ui/widgets/design/fit_name.dart';
+import 'package:khatwa/ui/widgets/horizontal_swipe_guard.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_skeleton.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
@@ -422,58 +424,66 @@ class _ClassificationChips extends StatelessWidget {
         LucideIcons.userPlus,
       ),
     ];
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: [
-          for (final chip in chips) ...[
-            Semantics(
-              button: true,
-              selected: chip.$1 == selected,
-              child: GestureDetector(
-                onTap: () => onChanged(chip.$1),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 13,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: chip.$1 == selected ? t.pri : t.card,
-                    borderRadius: BorderRadius.circular(30),
-                    border: Border.all(
-                      color: chip.$1 == selected ? t.pri : t.line,
+    return KhatwaHorizontalSwipeGuard(
+      // A few pixels of extra hit area above and below the chips; a drag
+      // starting here belongs to the chips row, never to the tab pager.
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        // Always claim horizontal drags even when the chips happen to fit,
+        // so the surrounding tab pager can never take the gesture.
+        physics: const AlwaysScrollableScrollPhysics(),
+        child: Row(
+          children: [
+            for (final chip in chips) ...[
+              Semantics(
+                button: true,
+                selected: chip.$1 == selected,
+                child: GestureDetector(
+                  onTap: () => onChanged(chip.$1),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 13,
+                      vertical: 8,
                     ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        chip.$3,
-                        size: 15,
-                        color: chip.$1 == selected ? Colors.white : t.muted,
+                    decoration: BoxDecoration(
+                      color: chip.$1 == selected ? t.pri : t.card,
+                      borderRadius: BorderRadius.circular(30),
+                      border: Border.all(
+                        color: chip.$1 == selected ? t.pri : t.line,
                       ),
-                      const SizedBox(width: 5),
-                      Text(
-                        chip.$2,
-                        maxLines: 1,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: chip.$1 == selected
-                              ? FontWeight.w700
-                              : FontWeight.w400,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          chip.$3,
+                          size: 15,
                           color: chip.$1 == selected ? Colors.white : t.muted,
-                          fontFamily: AppTheme.fontFamily,
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 5),
+                        Text(
+                          chip.$2,
+                          maxLines: 1,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: chip.$1 == selected
+                                ? FontWeight.w700
+                                : FontWeight.w400,
+                            color: chip.$1 == selected ? Colors.white : t.muted,
+                            fontFamily: AppTheme.fontFamily,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-            const SizedBox(width: 7),
+              const SizedBox(width: 7),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -503,6 +513,7 @@ class _SlidingPeriodSwitch extends StatelessWidget {
           final segment = constraints.maxWidth / 3;
           final right = segment * period.index;
           return Stack(
+            clipBehavior: Clip.none,
             children: [
               AnimatedPositioned(
                 duration: reduce
@@ -517,13 +528,9 @@ class _SlidingPeriodSwitch extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: t.card,
                     borderRadius: BorderRadius.circular(30),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.13),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
+                    // A flat selected pill: the old blur spilled past the
+                    // track padding and got clipped on the edge segment.
+                    border: Border.all(color: t.line.withValues(alpha: 0.55)),
                   ),
                 ),
               ),
@@ -538,19 +545,25 @@ class _SlidingPeriodSwitch extends StatelessWidget {
                           behavior: HitTestBehavior.opaque,
                           onTap: () => onChanged(RankingPeriod.values[i]),
                           child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 8),
-                            child: Text(
-                              label,
-                              textAlign: TextAlign.center,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: i == period.index
-                                    ? FontWeight.w700
-                                    : FontWeight.w400,
-                                color: i == period.index ? t.pri : t.ink,
-                                fontFamily: AppTheme.fontFamily,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 4,
+                              vertical: 8,
+                            ),
+                            child: Center(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  label,
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: i == period.index
+                                        ? FontWeight.w700
+                                        : FontWeight.w400,
+                                    color: i == period.index ? t.pri : t.ink,
+                                    fontFamily: AppTheme.fontFamily,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
@@ -655,10 +668,12 @@ class _Podium extends StatefulWidget {
   State<_Podium> createState() => _PodiumState();
 }
 
-class _PodiumState extends State<_Podium> with SingleTickerProviderStateMixin {
+class _PodiumState extends State<_Podium> with TickerProviderStateMixin {
   late final AnimationController _entrance;
+  late final AnimationController _twinkle;
   late final List<Animation<double>> _rises;
   var _started = false;
+  var _reduceMotion = false;
 
   @override
   void initState() {
@@ -666,6 +681,12 @@ class _PodiumState extends State<_Podium> with SingleTickerProviderStateMixin {
     _entrance = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 950),
+    );
+    // A slow, continuous ambient twinkle; only the few star glyphs repaint,
+    // and only their painted opacity/offset change.
+    _twinkle = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 6),
     );
     _rises = [
       for (var order = 0; order < 3; order++)
@@ -683,18 +704,28 @@ class _PodiumState extends State<_Podium> with SingleTickerProviderStateMixin {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_started) return;
-    _started = true;
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _entrance.value = 1;
-    } else {
-      _entrance.forward();
+    _reduceMotion = MediaQuery.disableAnimationsOf(context);
+    if (!_started) {
+      _started = true;
+      if (_reduceMotion) {
+        _entrance.value = 1;
+      } else {
+        _entrance.forward();
+      }
+    }
+    if (_reduceMotion) {
+      _twinkle
+        ..stop()
+        ..value = 0;
+    } else if (!_twinkle.isAnimating) {
+      _twinkle.repeat();
     }
   }
 
   @override
   void dispose() {
     _entrance.dispose();
+    _twinkle.dispose();
     super.dispose();
   }
 
@@ -760,7 +791,10 @@ class _PodiumState extends State<_Podium> with SingleTickerProviderStateMixin {
         children: [
           Positioned.fill(
             child: CustomPaint(
-              painter: _PodiumStarsPainter(animation: _entrance),
+              painter: _PodiumStarsPainter(
+                animation: _twinkle,
+                reduceMotion: _reduceMotion,
+              ),
             ),
           ),
           Column(
@@ -908,7 +942,7 @@ class _Pod extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 10),
-            _FitName(
+            KhatwaFitName(
               entry.displayName,
               style: const TextStyle(
                 fontSize: 16,
@@ -1022,138 +1056,87 @@ class _StarSpec {
 }
 
 class _PodiumStarsPainter extends CustomPainter {
-  _PodiumStarsPainter({required this.animation}) : super(repaint: animation);
+  _PodiumStarsPainter({required this.animation, required this.reduceMotion})
+    : super(repaint: animation);
 
   final Animation<double> animation;
+  final bool reduceMotion;
 
+  // A handful of small, quiet stars: enough to decorate the green field
+  // without competing with the names and numbers in front of them.
   static const _stars = <_StarSpec>[
-    _StarSpec(0.08, 0.16, 7, 0, 0.75),
-    _StarSpec(0.16, 0.42, 4, 0.08, 0.45),
-    _StarSpec(0.24, 0.12, 5, 0.16, 0.60),
-    _StarSpec(0.34, 0.28, 3.5, 0.04, 0.35),
-    _StarSpec(0.44, 0.10, 5, 0.12, 0.55),
-    _StarSpec(0.56, 0.22, 4, 0.20, 0.50),
-    _StarSpec(0.68, 0.10, 6, 0.06, 0.65),
-    _StarSpec(0.78, 0.30, 4, 0.18, 0.45),
-    _StarSpec(0.90, 0.16, 7, 0.02, 0.75),
-    _StarSpec(0.94, 0.48, 4, 0.22, 0.45),
-    _StarSpec(0.06, 0.58, 4, 0.14, 0.40),
-    _StarSpec(0.20, 0.72, 3.5, 0.24, 0.35),
-    _StarSpec(0.36, 0.52, 4.5, 0.10, 0.45),
-    _StarSpec(0.64, 0.58, 4, 0.18, 0.40),
-    _StarSpec(0.82, 0.70, 5, 0.26, 0.50),
-    _StarSpec(0.92, 0.62, 3.5, 0.12, 0.35),
-    _StarSpec(0.50, 0.44, 3.5, 0.28, 0.30),
+    _StarSpec(0.10, 0.18, 4.2, 0.04, 0.34),
+    _StarSpec(0.27, 0.43, 2.8, 0.31, 0.26),
+    _StarSpec(0.45, 0.14, 3.4, 0.55, 0.30),
+    _StarSpec(0.66, 0.26, 3.0, 0.18, 0.28),
+    _StarSpec(0.86, 0.14, 4.0, 0.72, 0.32),
+    _StarSpec(0.92, 0.50, 2.7, 0.44, 0.24),
+    _StarSpec(0.16, 0.66, 2.6, 0.82, 0.22),
   ];
+
+  void _drawStar(
+    Canvas canvas, {
+    required double x,
+    required double y,
+    required double radius,
+    required double alpha,
+  }) {
+    final inner = radius * 0.28;
+    final path = Path()
+      ..moveTo(x, y - radius)
+      ..lineTo(x + inner, y - inner)
+      ..lineTo(x + radius, y)
+      ..lineTo(x + inner, y + inner)
+      ..lineTo(x, y + radius)
+      ..lineTo(x - inner, y + inner)
+      ..lineTo(x - radius, y)
+      ..lineTo(x - inner, y - inner)
+      ..close();
+    canvas.drawPath(
+      path,
+      Paint()..color = const Color(0xFFFFD878).withValues(alpha: alpha),
+    );
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (reduceMotion) {
+      for (final star in _stars.take(5)) {
+        _drawStar(
+          canvas,
+          x: size.width * star.x,
+          y: size.height * star.y,
+          radius: star.size * 0.72,
+          alpha: star.alpha * 0.55,
+        );
+      }
+      return;
+    }
     final t = animation.value;
     for (final star in _stars) {
-      final local = ((t - star.delay) / 0.45).clamp(0.0, 1.0);
-      if (local <= 0) continue;
-      final pulse = local >= 1
-          ? 1.0
-          : local * (1 + 0.35 * math.sin(local * math.pi));
-      final radius = star.size * (0.65 + 0.35 * pulse);
-      final alpha = (star.alpha * pulse).clamp(0.0, 1.0);
-      final cx = size.width * star.x;
-      final cy = size.height * star.y;
-      final inner = radius * 0.28;
-      final path = Path()
-        ..moveTo(cx, cy - radius)
-        ..lineTo(cx + inner, cy - inner)
-        ..lineTo(cx + radius, cy)
-        ..lineTo(cx + inner, cy + inner)
-        ..lineTo(cx, cy + radius)
-        ..lineTo(cx - inner, cy + inner)
-        ..lineTo(cx - radius, cy)
-        ..lineTo(cx - inner, cy - inner)
-        ..close();
-      canvas.drawPath(
-        path,
-        Paint()..color = const Color(0xFFFFD878).withValues(alpha: alpha),
+      // Each star has its own phase: it fades in, drifts a couple of pixels,
+      // fades out, and reappears — never jumping or flashing.
+      final phase = (t + star.delay) % 1.0;
+      final appear = math.sin(phase * math.pi).clamp(0.0, 1.0);
+      final alpha = star.alpha * (0.22 + 0.78 * appear);
+      final radius = star.size * (0.58 + 0.42 * appear);
+      final angle = phase * 2 * math.pi;
+      final dx = math.sin(angle + star.delay * 6.0) * 2.2;
+      final dy = math.cos(angle + star.delay * 4.0) * 1.6;
+      _drawStar(
+        canvas,
+        x: size.width * star.x + dx,
+        y: size.height * star.y + dy,
+        radius: radius,
+        alpha: alpha,
       );
     }
   }
 
   @override
   bool shouldRepaint(_PodiumStarsPainter oldDelegate) =>
-      oldDelegate.animation != animation;
-}
-
-class _FitName extends StatelessWidget {
-  const _FitName(
-    this.text, {
-    required this.style,
-    this.textAlign = TextAlign.center,
-    this.minEffectiveFontSize = 11.5,
-  });
-
-  static const _maxLines = 2;
-
-  final String text;
-  final TextStyle style;
-  final TextAlign textAlign;
-  final double minEffectiveFontSize;
-
-  @override
-  Widget build(BuildContext context) {
-    final textScaler = MediaQuery.textScalerOf(context);
-    final direction = Directionality.of(context);
-    final locale = Localizations.maybeLocaleOf(context);
-    final baseSize = style.fontSize ?? 14;
-    final baseEffective = textScaler.scale(baseSize);
-    final scale = baseEffective <= 0 ? 1.0 : baseEffective / baseSize;
-    final minSize = (minEffectiveFontSize / scale).clamp(1.0, baseSize);
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final maxWidth = constraints.maxWidth;
-        if (!maxWidth.isFinite) return _text(baseSize, _maxLines);
-        bool fitsAt(double size, int lines) {
-          final painter = TextPainter(
-            text: TextSpan(
-              text: text,
-              style: style.copyWith(fontSize: size),
-            ),
-            maxLines: lines,
-            textDirection: direction,
-            textScaler: textScaler,
-            locale: locale,
-            ellipsis: '…',
-          )..layout(maxWidth: maxWidth);
-          return !painter.didExceedMaxLines;
-        }
-
-        double? largestFit(int lines) {
-          if (fitsAt(baseSize, lines)) return baseSize;
-          var size = baseSize;
-          while (size > minSize + 0.01) {
-            final next = (size - 0.5).clamp(minSize, baseSize);
-            if (next >= size) break;
-            size = next;
-            if (fitsAt(size, lines)) return size;
-          }
-          return null;
-        }
-
-        final single = largestFit(1);
-        if (single != null) return _text(single, 1);
-        final doubleFit = largestFit(_maxLines);
-        if (doubleFit != null) return _text(doubleFit, _maxLines);
-        return _text(minSize, _maxLines);
-      },
-    );
-  }
-
-  Widget _text(double size, int lines) => Text(
-    text,
-    textAlign: textAlign,
-    maxLines: lines,
-    softWrap: true,
-    overflow: TextOverflow.ellipsis,
-    style: style.copyWith(fontSize: size),
-  );
+      oldDelegate.animation != animation ||
+      oldDelegate.reduceMotion != reduceMotion;
 }
 
 class _RowsCard extends StatelessWidget {
@@ -1252,7 +1235,7 @@ class _RankRow extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _FitName(
+                    KhatwaFitName(
                       entry.displayName,
                       textAlign: TextAlign.start,
                       style: TextStyle(
@@ -1438,7 +1421,7 @@ class _MyRankCard extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 2),
-                  _FitName(
+                  KhatwaFitName(
                     name,
                     textAlign: TextAlign.start,
                     minEffectiveFontSize: 10.5,

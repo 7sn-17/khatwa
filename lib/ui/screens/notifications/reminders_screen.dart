@@ -12,6 +12,7 @@ import 'package:khatwa/logic/providers/reminder_provider.dart';
 import 'package:khatwa/logic/services/reminder_prefs_store.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
 import 'package:khatwa/ui/widgets/design/lu_icons.dart';
+import 'package:khatwa/ui/widgets/horizontal_swipe_guard.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:material_ui/material_ui.dart';
@@ -359,19 +360,23 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
 
     return <Widget>[
       SizedBox(height: 4.h),
-      SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: <Widget>[
-            for (var i = 0; i < rows.length; i++) ...<Widget>[
-              if (i > 0) SizedBox(width: 8.w),
-              KhatwaChip(
-                label: rows[i].name,
-                selected: rows[i].id == selectedId,
-                onTap: () => _selectGroup(rows[i].id),
-              ),
+      KhatwaHorizontalSwipeGuard(
+        padding: EdgeInsets.symmetric(vertical: 4.h),
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: Row(
+            children: <Widget>[
+              for (var i = 0; i < rows.length; i++) ...<Widget>[
+                if (i > 0) SizedBox(width: 8.w),
+                KhatwaChip(
+                  label: rows[i].name,
+                  selected: rows[i].id == selectedId,
+                  onTap: () => _selectGroup(rows[i].id),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
       SizedBox(height: 14.h),

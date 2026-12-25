@@ -115,6 +115,7 @@ class StatisticsScreen extends ConsumerStatefulWidget {
 
 class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
   _Period _period = _Period.week;
+  PointsSourcesPeriod _pointsPeriod = PointsSourcesPeriod.today;
 
   /// Re-reads every provider the screen draws from (the error state's retry).
   void _retry() {
@@ -125,7 +126,8 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
       ..invalidate(myGroupsProvider)
       ..invalidate(groupsTodayProvider)
       ..invalidate(badgeStatsProvider)
-      ..invalidate(pointsSourcesProvider);
+      ..invalidate(pointsSourcesProvider)
+      ..invalidate(pointsSourcesTodayProvider);
   }
 
   @override
@@ -147,6 +149,7 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
     final groupsAsync = ref.watch(myGroupsProvider);
     final countsAsync = ref.watch(groupsTodayProvider);
     final pointsSourcesAsync = ref.watch(pointsSourcesProvider);
+    final pointsSourcesTodayAsync = ref.watch(pointsSourcesTodayProvider);
     final badgeStatsAsync = ref.watch(badgeStatsProvider);
 
     final totals = totalsAsync.value;
@@ -155,6 +158,7 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
     final groups = groupsAsync.value;
     final counts = countsAsync.value;
     final pointSources = pointsSourcesAsync.value;
+    final pointSourcesToday = pointsSourcesTodayAsync.value;
     final badgeStats = badgeStatsAsync.value;
     final ready =
         totals != null &&
@@ -163,6 +167,7 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
         groups != null &&
         counts != null &&
         pointSources != null &&
+        pointSourcesToday != null &&
         badgeStats != null;
     final failed =
         !ready &&
@@ -172,6 +177,7 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
             groupsAsync.hasError ||
             countsAsync.hasError ||
             pointsSourcesAsync.hasError ||
+            pointsSourcesTodayAsync.hasError ||
             badgeStatsAsync.hasError);
 
     final rows = <Widget>[
@@ -205,6 +211,7 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
       final groupList = groups;
       final countList = counts;
       final sources = pointSources;
+      final todaySources = pointSourcesToday;
       final badgesData = badgeStats;
       final hasData =
           statList.isNotEmpty &&
@@ -373,7 +380,15 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
               inkColor: ink,
             ),
           )
-          ..add(PointsSourcesCard(sources: sources))
+          ..add(
+            PointsSourcesCard(
+              sources: _pointsPeriod == PointsSourcesPeriod.today
+                  ? todaySources
+                  : sources,
+              period: _pointsPeriod,
+              onPeriodChanged: (value) => setState(() => _pointsPeriod = value),
+            ),
+          )
           ..add(const SizedBox(height: 12))
           ..add(
             _PeriodSeg(
