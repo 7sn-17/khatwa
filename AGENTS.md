@@ -999,9 +999,16 @@ design sign-off.
   explains the boards sits beside the filter at the top — the question belongs to
   the screen, not to one board's chips — and the periodic board's metric reads
   «نشاط اليوم», never a bare «N نقاط» that looks like the member's lifetime total
-  (owner, 2026-12-13). A podium name is drawn **alone**, ellipsised; the
+  (owner, 2026-12-13). A podium name is drawn **alone**, auto-shrinking to a
+  readable minimum and allowed up to two centred lines before any ellipsis; the
   member's own marker is a small gold «أنت» pill underneath, never a bracket
-  inside the name, which ate the width the name needed and cut it in half.
+  inside the name, which ate the width the name needed and cut it in half. The
+  new Ranking V2 podium always shows for any non-empty board (1–3 people),
+  adds the unit word + icon under each value, and has a finite staggered rise
+  plus golden stars that settle still after entrance (reduce-motion shows the
+  final state immediately). The my-rank card shows the member's own value +
+  icon on the left and uses the same name-fitting care; its empty state copy
+  follows the selected classification.
 - **Settings carries the invitation as an action, not as a card.** The gold
   **gift** beside the «حسابك ونشاطك» subtitle opens the redeem modal, and turns
   into a **checkmark for ever** once `has_redeemed_invite` is true (tapping it
