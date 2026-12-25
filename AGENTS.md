@@ -310,9 +310,12 @@ after changing models or `@riverpod` providers. CI =
   any other ABI (`_isPatchHost`): the 32-bit build is updated by APK and nothing
   else. Never add a per-ABI patch catalog — there is only ever one patchable ABI.
   **A failed 32-bit build never sinks the release**: it retries the engine fetch
-  and then publishes arm64 only, with `apkUrls` carrying no `armeabi-v7a` entry
-  (so a 32-bit device reads "up to date", never a 404). **And neither does a
-  killed one** (owner, 2026-12-16d): the build has a **job of its own**
+  (bounded to three attempts, 12 minutes each) and then publishes arm64 only,
+  with `apkUrls` carrying no `armeabi-v7a` entry (so a 32-bit device reads "up to
+  date", never a 404). The arm64 host and OTA patch use the same 3-attempt /
+  12-minute cap with live `tee`d logs; a timed-out attempt stops rather than
+  stacking retries, so a stalled Gradle fetch can never hold the job for an hour.
+  **And neither does a killed one** (owner, 2026-12-16d): the build has a **job of its own**
   (`arm32`), on a clean runner with no leftover Gradle daemons, its own cache
   and its own budget; it is `continue-on-error`, its APK travels to the publish
   job as an artifact, and the publish job depends on it with `always()` — so a

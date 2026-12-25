@@ -202,7 +202,10 @@ Everything lives in the single workflow `.github/workflows/ci.yml`:
    (`armeabi-v7a`): a patch host is arm64-only, so this one is always a plain
    build and is updated by APK alone. A failed 32-bit build (a Maven `429`, say)
    is a warning, not a release failure: the arm64 APK still ships and
-   `apkUrls` then omits `armeabi-v7a` rather than naming a missing file,
+   `apkUrls` then omits `armeabi-v7a` rather than naming a missing file. Each
+   Gradle/patcher attempt is capped at 12 minutes with live logs; only a
+   network-failed fetch retries (up to three attempts), and a timed-out attempt
+   stops instead of hanging the release job,
 7. zipaligns and re-signs **both** APKs with `apksigner` using the upload
    keystore, then verifies each certificate fingerprint,
 8. writes `update.json` — `apkUrl` for the arm64 build, `apkUrls` for both, and

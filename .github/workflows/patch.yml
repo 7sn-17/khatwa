@@ -178,38 +178,50 @@ jobs:
           FLUTTER_PATCHER_KEYS: ${{ secrets.FLUTTER_PATCHER_KEYS }}
           VERSION_CODE: ${{ steps.target.outputs.version_code }}
           WITHDRAW: ${{ inputs.withdraw }}
-          # More retries, longer backoff: a transient Maven failure must not
-          # cost a hotfix.
           GRADLE_OPTS: >-
-            -Dorg.gradle.internal.repository.max.retries=8
+            -Dorg.gradle.internal.repository.max.retries=3
             -Dorg.gradle.internal.repository.initial.backoff=2000
+          # A Gradle fetch can hang instead of returning 429; cap every attempt
+          # so a patch job cannot sit until its 40-minute job timeout with no logs.
+          FP_PATCH_TIMEOUT_SECONDS: "720"
         run: |
           set -euo pipefail
           flags=""
           if [ "$WITHDRAW" = "true" ]; then flags="--withdraw"; fi
           out="$RUNNER_TEMP/fp-patch"
           attempt=1
-          while :; do
+          max_attempts=3
+          delay=30
+          attempt_timeout="${FP_PATCH_TIMEOUT_SECONDS:-720}"
+          while [ "$attempt" -le "$max_attempts" ]; do
+            echo "::group::flutter_patcher patch attempt $attempt of $max_attempts"
+            rm -f /tmp/fp-patch.json /tmp/fp-patch.err
             set +e
-            dart run flutter_patcher patch android \
-              --version-code "$VERSION_CODE" \
-              --baseline-store "file://$PWD/.flutter_patcher/baselines" \
-              $flags --out "$out" > /tmp/fp-patch.json 2> /tmp/fp-patch.err
-            code=$?
+            timeout --kill-after=30s "${attempt_timeout}s" \
+              dart run flutter_patcher patch android \
+                --version-code "$VERSION_CODE" \
+                --baseline-store "file://$PWD/.flutter_patcher/baselines" \
+                $flags --out "$out" \
+                2> >(tee /tmp/fp-patch.err >&2) \
+              | tee /tmp/fp-patch.json
+            code=${PIPESTATUS[0]}
             set -e
-            echo "--- attempt $attempt stdout ---"
-            cat /tmp/fp-patch.json || true
-            echo "--- attempt $attempt stderr ---"
-            cat /tmp/fp-patch.err || true
+            echo "::endgroup::"
             if [ "$code" -eq 0 ]; then break; fi
+            if [ "$code" -eq 124 ] || [ "$code" -eq 137 ]; then
+              echo "::warning::flutter_patcher patch exceeded the ${attempt_timeout}s cap on attempt $attempt of $max_attempts; stopping instead of retrying a hung build."
+              echo "::error::flutter_patcher patch timed out (exit $code)."
+              exit "$code"
+            fi
             # Only a network fetch is worth retrying. A native change, a bad
             # key or a broken build fails the same way every time.
-            if [ "$attempt" -lt 3 ] && grep -qiE \
+            if [ "$attempt" -lt "$max_attempts" ] && grep -qiE \
               "downloading artifacts|could not (resolve|get)|timed out|429|network" \
               /tmp/fp-patch.json /tmp/fp-patch.err; then
               attempt=$((attempt + 1))
-              echo "::warning::Gradle failed on a network fetch; retrying (attempt $attempt of 3) in 20s."
-              sleep 20
+              echo "::warning::Gradle failed on a network fetch; retrying (attempt $attempt of $max_attempts) in ${delay}s."
+              sleep "$delay"
+              delay=$(( delay * 2 > 120 ? 120 : delay * 2 ))
               continue
             fi
             echo "::error::flutter_patcher patch failed (exit $code)."
