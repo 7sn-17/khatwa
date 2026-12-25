@@ -203,7 +203,6 @@ class _AdhkarReadingScreenState extends State<AdhkarReadingScreen> {
       detail: l10n.adhkarGroupDoneDetail,
       icon: Lu.sparkles,
       tone: FxTone.gold,
-      confetti: true,
       duration: const Duration(milliseconds: 2200),
     );
   }

@@ -147,7 +147,6 @@ void main() {
   });
 
   test('sleep, prayer and waking preserve the Athkari counts and prefixes', () {
-    final files = load();
     final raw = <String, String>{
       for (final file in _files)
         file: File('${folder.path}/$file').readAsStringSync(),
@@ -202,7 +201,6 @@ void main() {
   });
 
   test('every existing dua lands in exactly one non-empty category', () {
-    final files = load();
     final raw = <String, String>{
       for (final file in _files)
         file: File('${folder.path}/$file').readAsStringSync(),

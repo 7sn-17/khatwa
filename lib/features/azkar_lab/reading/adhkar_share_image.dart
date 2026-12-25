@@ -145,7 +145,7 @@ abstract final class AdhkarCardShare {
 
     const topInset = 160.0;
     const footerGap = 28.0;
-    final landscapeHeight = width * AdhkarAssets.landscapeHeightRatio;
+    const landscapeHeight = width * AdhkarAssets.landscapeHeightRatio;
     final block =
         (prefixPainter == null ? 0 : prefixPainter.height + 18) +
         text.height +

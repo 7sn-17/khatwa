@@ -122,7 +122,7 @@ class AdhkarCard extends StatelessWidget {
         if (hasPrefix) {
           final maxPrefixWidth = w > 56 ? w - 56 : 0.0;
           final painter = TextPainter(
-            text: TextSpan(text: prefix!, style: AdhkarStyles.prefix(palette)),
+            text: TextSpan(text: prefix, style: AdhkarStyles.prefix(palette)),
             textDirection: TextDirection.rtl,
             textScaler: MediaQuery.textScalerOf(context),
           )..layout(maxWidth: maxPrefixWidth);
@@ -176,7 +176,7 @@ class AdhkarCard extends StatelessWidget {
                 left: 28,
                 right: 28,
                 child: Text(
-                  prefix!,
+                  prefix,
                   key: ValueKey('prefix_${item.id}'),
                   textAlign: TextAlign.center,
                   textDirection: TextDirection.rtl,
@@ -193,7 +193,6 @@ class AdhkarCard extends StatelessWidget {
                 child: Center(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: <Widget>[
                       Text(
                         item.text,
@@ -211,7 +210,7 @@ class AdhkarCard extends StatelessWidget {
                         const SizedBox(height: 12),
                         if (hasReference)
                           Text(
-                            reference!,
+                            reference,
                             key: ValueKey('reference_${item.id}'),
                             textAlign: TextAlign.center,
                             textDirection: TextDirection.rtl,
@@ -221,7 +220,7 @@ class AdhkarCard extends StatelessWidget {
                         if (hasReference && hasNote) const SizedBox(height: 4),
                         if (hasNote)
                           Text(
-                            note!,
+                            note,
                             key: ValueKey('note_${item.id}'),
                             textAlign: TextAlign.center,
                             textDirection: TextDirection.rtl,
