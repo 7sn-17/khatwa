@@ -1087,14 +1087,14 @@ class _FitName extends StatelessWidget {
     this.text, {
     required this.style,
     this.textAlign = TextAlign.center,
-    this.maxLines = 2,
     this.minEffectiveFontSize = 11.5,
   });
+
+  static const _maxLines = 2;
 
   final String text;
   final TextStyle style;
   final TextAlign textAlign;
-  final int maxLines;
   final double minEffectiveFontSize;
 
   @override
@@ -1109,7 +1109,7 @@ class _FitName extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final maxWidth = constraints.maxWidth;
-        if (!maxWidth.isFinite) return _text(baseSize, maxLines);
+        if (!maxWidth.isFinite) return _text(baseSize, _maxLines);
         bool fitsAt(double size, int lines) {
           final painter = TextPainter(
             text: TextSpan(
@@ -1139,9 +1139,9 @@ class _FitName extends StatelessWidget {
 
         final single = largestFit(1);
         if (single != null) return _text(single, 1);
-        final doubleFit = largestFit(maxLines);
-        if (doubleFit != null) return _text(doubleFit, maxLines);
-        return _text(minSize, maxLines);
+        final doubleFit = largestFit(_maxLines);
+        if (doubleFit != null) return _text(doubleFit, _maxLines);
+        return _text(minSize, _maxLines);
       },
     );
   }
