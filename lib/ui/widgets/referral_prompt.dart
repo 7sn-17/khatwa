@@ -32,5 +32,6 @@ Future<void> presentReferralPrompt(BuildContext context, WidgetRef ref) async {
     // must not leave it open-ended (the skip button is the way out).
     allowBack: false,
     barrierDismissible: false,
+    showOwnCode: false,
   );
 }
