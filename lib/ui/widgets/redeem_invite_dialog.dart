@@ -39,6 +39,7 @@ Future<bool> showRedeemInviteDialog(
   String? skipLabel,
   bool allowBack = true,
   bool barrierDismissible = true,
+  bool showOwnCode = true,
 }) async {
   final linked = await showKhatwaDialog<bool>(
     context,
@@ -49,6 +50,7 @@ Future<bool> showRedeemInviteDialog(
       subtitle: subtitle,
       skipLabel: skipLabel,
       allowBack: allowBack,
+      showOwnCode: showOwnCode,
     ),
   );
   return linked ?? false;
@@ -65,6 +67,7 @@ class RedeemInviteDialog extends ConsumerStatefulWidget {
     this.subtitle,
     this.skipLabel,
     this.allowBack = true,
+    this.showOwnCode = true,
     super.key,
   });
 
@@ -79,6 +82,12 @@ class RedeemInviteDialog extends ConsumerStatefulWidget {
 
   /// Whether the system back gesture may close the modal.
   final bool allowBack;
+
+  /// Whether the enter-code face offers «ليس معك كود؟ اعرض كودك وشاركه».
+  /// The first-run prompt turns this off: a new member is only being asked
+  /// whether a friend gave them a code, not shown their own code before they
+  /// have had a chance to enter Settings.
+  final bool showOwnCode;
 
   @override
   ConsumerState<RedeemInviteDialog> createState() => _RedeemInviteDialogState();
@@ -395,12 +404,15 @@ class _RedeemInviteDialogState extends ConsumerState<RedeemInviteDialog> {
           ),
         ],
         // «No code to enter?» — the way to the member's own code, right under
-        // the field they are looking at (owner, 2026-12-13).
-        _Link(
-          label: l10n.redeemInviteShowMine,
-          onTap: _busy ? null : () => setState(() => _stage = _Stage.mine),
-        ),
-        const SizedBox(height: 4),
+        // the field they are looking at (owner, 2026-12-13). The first-run
+        // question hides it: showing a new member their own code belongs in
+        // Settings, not in the prompt asking for a friend's code.
+        if (widget.showOwnCode)
+          _Link(
+            label: l10n.redeemInviteShowMine,
+            onTap: _busy ? null : () => setState(() => _stage = _Stage.mine),
+          ),
+        SizedBox(height: widget.showOwnCode ? 4 : 12),
         KhatwaButton(
           key: const ValueKey<String>('redeemInviteAction'),
           label: l10n.redeemInviteAction,
