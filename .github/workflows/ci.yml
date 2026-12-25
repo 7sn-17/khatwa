@@ -720,6 +720,14 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p .flutter_patcher/baselines
+          # A preview build of an already-released versionCode must not collide
+          # with the archived release baseline; keep its scratch baseline local.
+          if [ "${{ inputs.test_build }}" = "true" ]; then
+            rm -rf .flutter_patcher/baselines
+            mkdir -p .flutter_patcher/baselines
+            echo "Preview test build: using a clean local baseline store."
+            exit 0
+          fi
           url="https://github.com/${GITHUB_REPOSITORY}/releases/download/patches/baselines.tar.gz"
           if curl -fsSL "$url" -o /tmp/baselines.tar.gz; then
             tar -xzf /tmp/baselines.tar.gz -C .flutter_patcher/baselines
