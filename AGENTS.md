@@ -1400,7 +1400,13 @@ ship, and CI is expected to refuse it.
   warning, an announcement, a join/leave/kick/ban or an app-admin decision: those
   are not the member's to silence. Both helpers are deliberately executable by no
   client role.
-- **The device owns the reminders; the server owns the wird.** The member picks
+- **The device owns the reminders; the server owns the wird.** On «تذكيرات
+  الورد» the group picker is a row of group cards (real avatar + name, gold
+  check when selected), and the «توفير الطاقة» card disappears as soon as
+  Android reports the app exempt from battery optimisation (read on open and on
+  resume; tapping it still opens the system dialog). The afternoon nudge stays
+  per group and per planned day; the merged device-wide warning is evening-only.
+  The member picks
   three Damascus times per group and they are scheduled locally (`ReminderService`,
   `flutter_local_notifications` + `timezone`); the server sends **no** afternoon or
   evening reminder, and `groups.remind_afternoon` / `remind_evening` are gone. The

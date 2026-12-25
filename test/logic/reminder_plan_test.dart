@@ -80,6 +80,31 @@ void main() {
     expect(occurrences.every((occurrence) => occurrence.day != today), isTrue);
   });
 
+  test('the afternoon nudge is planned on every enabled day, per group', () {
+    final occurrences = plan(
+      now: at(2026, 3, 10, 12, 0),
+      completedToday: false,
+    );
+    final afternoon = occurrences
+        .where((occurrence) => occurrence.slot == ReminderSlot.afternoon)
+        .toList();
+
+    expect(afternoon, hasLength(3));
+    expect(keys(afternoon), [
+      '2026-03-10 afternoon',
+      '2026-03-11 afternoon',
+      '2026-03-12 afternoon',
+    ]);
+    expect(afternoon.every((occurrence) => occurrence.at.hour == 16), isTrue);
+    // A device-wide day-end warning must never swallow the afternoon slot.
+    final evening = planDeviceEvening(
+      now: at(2026, 3, 10, 12, 0),
+      unfinishedGroups: const <String, String>{'g1': '22:00'},
+    );
+    expect(evening.every((o) => o.slot == ReminderSlot.evening), isTrue);
+    expect(afternoon.first.groupId, 'g1');
+  });
+
   test('the day-end warning is dropped once its own time has passed', () {
     final occurrences = plan(
       now: at(2026, 3, 10, 22, 30),

@@ -2599,6 +2599,7 @@
   "remindersSubtitle": "أوقات تذكير الورد لكل مجموعة، بتوقيت دمشق.",
   "remindersEmpty": "لا توجد مجموعات بعد — انضم لمجموعة لتفعيل التذكيرات",
   "remindersGroupsFailed": "تعذّر تحميل مجموعاتك. حاول مرة أخرى.",
+  "remindersChooseGroup": "اختر المجموعة",
   "remindersGroupToggle": "تذكيرات هذه المجموعة",
   "reminderSlotMorning": "الصباح",
   "reminderSlotAfternoon": "بعد الظهر",

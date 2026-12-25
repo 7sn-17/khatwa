@@ -1,5 +1,6 @@
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:khatwa/core/constants/app_constants.dart';
+import 'package:khatwa/core/media/battery_optimization.dart';
 import 'package:khatwa/logic/services/app_notification_bus.dart';
 import 'package:khatwa/logic/services/reminder_plan.dart';
 import 'package:khatwa/logic/services/reminder_prefs_store.dart';
@@ -157,6 +158,13 @@ class ReminderService {
     }
     return _exactAllowed;
   }
+
+  /// Whether Android currently exempts Khatwa from battery optimisation.
+  ///
+  /// The reminder screen reads this on open and again on resume, so the
+  /// «توفير الطاقة» card disappears as soon as the member grants the
+  /// exemption in the system dialog instead of lingering as a dead prompt.
+  Future<bool> batteryOptimizationIgnored() => BatteryOptimization.isIgnoring();
 
   /// Opens the system screen where the member grants exact-alarm access.
   ///

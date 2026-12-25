@@ -10,6 +10,8 @@ import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
 import 'package:khatwa/logic/providers/reminder_provider.dart';
 import 'package:khatwa/logic/services/reminder_prefs_store.dart';
+import 'package:khatwa/ui/models/group_look.dart';
+import 'package:khatwa/ui/widgets/design/khatwa_group_avatar.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
 import 'package:khatwa/ui/widgets/design/lu_icons.dart';
 import 'package:khatwa/ui/widgets/horizontal_swipe_guard.dart';
@@ -40,7 +42,16 @@ class RemindersScreen extends ConsumerStatefulWidget {
   ConsumerState<RemindersScreen> createState() => _RemindersScreenState();
 }
 
-class _RemindersScreenState extends ConsumerState<RemindersScreen> {
+typedef _ReminderGroup = ({
+  String id,
+  String name,
+  String? iconName,
+  int? cover,
+  String? pictureUrl,
+});
+
+class _RemindersScreenState extends ConsumerState<RemindersScreen>
+    with WidgetsBindingObserver {
   /// The chip the member picked; null means "the first group", decided once
   /// the groups have loaded.
   String? _selectedGroupId;
@@ -59,6 +70,10 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
   /// is stored, never kept in memory.
   bool _batteryDismissed = false;
 
+  /// Whether Android already exempts Khatwa from battery optimisation. When
+  /// true the «توفير الطاقة» card is gone — the member has answered it.
+  bool _batteryIgnored = false;
+
   /// The last reschedule had to pull a stored time back into its band.
   bool _clamped = false;
 
@@ -75,6 +90,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _testTimer?.cancel();
     super.dispose();
   }
@@ -82,11 +98,21 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     // After the first frame, so a slow platform read never delays the route's
     // first build (and the setState it ends in has something to rebuild).
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => unawaited(_loadDeviceState()),
     );
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // The member may have just granted the battery exemption in the system
+    // dialog. Re-read the OS answer on return so the card can disappear.
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_loadDeviceState());
+    }
   }
 
   /// Reads the device's real permission state. The explanations and the
@@ -100,11 +126,13 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
     final store = ref.read(reminderPrefsStoreProvider);
     final granted = await service.notificationsAllowed();
     final exact = await service.exactAlarmsAllowed();
+    final batteryIgnored = await service.batteryOptimizationIgnored();
     if (!mounted) return;
     setState(() {
       _permissionGranted = granted;
       _exactAllowed = exact;
       _batteryDismissed = store.batteryNoteDismissed();
+      _batteryIgnored = batteryIgnored;
     });
   }
 
@@ -278,14 +306,19 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
     final store = ref.watch(reminderPrefsStoreProvider);
     final groups = groupsAsync.value;
 
-    // The only thing kept from each group is its id and name, so the data
-    // `Group` type is never named in this UI file (layering: ui never imports
-    // `data/`).
-    final rows = <({String id, String name})>[];
+    // The data `Group` type is never named in this UI file (layering: ui never
+    // imports `data/`); only the look fields the group tile needs travel on.
+    final rows = <_ReminderGroup>[];
     final loaded = groups;
     if (loaded != null) {
       for (final g in loaded) {
-        rows.add((id: g.id, name: g.name));
+        rows.add((
+          id: g.id,
+          name: g.name,
+          iconName: g.iconName,
+          cover: g.cover,
+          pictureUrl: g.pictureUrl,
+        ));
       }
     }
 
@@ -345,7 +378,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
     AppLocalizations l10n,
     KhatwaTokens t,
     ReminderPrefsStore store,
-    List<({String id, String name})> rows,
+    List<_ReminderGroup> rows,
     String selectedId,
   ) {
     var selectedName = '';
@@ -360,6 +393,13 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
 
     return <Widget>[
       SizedBox(height: 4.h),
+      Padding(
+        padding: EdgeInsetsDirectional.only(start: 4.w, bottom: 6.h),
+        child: Text(
+          l10n.remindersChooseGroup,
+          style: KhatwaText.sectionLabel(t.muted),
+        ),
+      ),
       KhatwaHorizontalSwipeGuard(
         padding: EdgeInsets.symmetric(vertical: 4.h),
         child: SingleChildScrollView(
@@ -369,8 +409,8 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
             children: <Widget>[
               for (var i = 0; i < rows.length; i++) ...<Widget>[
                 if (i > 0) SizedBox(width: 8.w),
-                KhatwaChip(
-                  label: rows[i].name,
+                _GroupReminderTile(
+                  group: rows[i],
                   selected: rows[i].id == selectedId,
                   onTap: () => _selectGroup(rows[i].id),
                 ),
@@ -430,7 +470,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
       // The two permissions that decide whether a reminder can arrive, each
       // reporting the OS's own answer rather than an assumption.
       _statusCard(l10n),
-      if (!_batteryDismissed)
+      if (!_batteryDismissed && !_batteryIgnored)
         _NoteCard(
           icon: Lu.clock,
           title: l10n.remindersBatteryTitle,
@@ -565,6 +605,81 @@ String _hhmm(int minutes) {
   final h = (minutes ~/ 60).toString().padLeft(2, '0');
   final m = (minutes % 60).toString().padLeft(2, '0');
   return '$h:$m';
+}
+
+/// One group in the reminders picker: its real avatar, its name, and a clear
+/// selected state — a card instead of a bare chip, so a member with several
+/// groups can tell them apart at a glance.
+class _GroupReminderTile extends StatelessWidget {
+  const _GroupReminderTile({
+    required this.group,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final _ReminderGroup group;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = KhatwaTokens.of(context);
+    final colors = GroupLook.colorsFor(group.cover, group.id);
+    final iconName = GroupLook.iconNameFor(group.iconName, group.id);
+    final icon = GroupLook.iconFor(iconName);
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: group.name,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(18),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOut,
+            width: 156.w,
+            padding: EdgeInsetsDirectional.fromSTEB(10.w, 10.h, 8.w, 10.h),
+            decoration: BoxDecoration(
+              color: selected ? t.soft : t.card,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: selected ? t.gold : t.line,
+                width: selected ? 1.4 : 1,
+              ),
+            ),
+            child: Row(
+              children: <Widget>[
+                KhatwaGroupAvatar(
+                  colors: colors,
+                  icon: icon,
+                  pictureUrl: group.pictureUrl,
+                  size: 38.w,
+                  radius: 12,
+                ),
+                SizedBox(width: 8.w),
+                Expanded(
+                  child: Text(
+                    group.name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: KhatwaText.rowTitle(
+                      selected ? t.ink : t.ink.withValues(alpha: 0.86),
+                    ),
+                  ),
+                ),
+                if (selected) ...<Widget>[
+                  SizedBox(width: 4.w),
+                  Icon(Lu.check, size: 16.w, color: t.goldText),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _QuietNote extends StatelessWidget {
