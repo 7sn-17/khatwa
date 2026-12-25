@@ -34,7 +34,7 @@ void main() {
     tester.view.physicalSize = const Size(800, 2000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final content = await AdhkarContent.load();
+    final content = (await tester.runAsync(AdhkarContent.load))!;
 
     await tester.pumpWidget(_app(AdhkarLandingScreen(content: content)));
     await tester.pumpAndSettle();
@@ -56,7 +56,7 @@ void main() {
     tester.view.physicalSize = const Size(800, 2000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final content = await AdhkarContent.load();
+    final content = (await tester.runAsync(AdhkarContent.load))!;
 
     await tester.pumpWidget(_app(DuaCategoriesScreen(content: content)));
     await tester.pumpAndSettle();
