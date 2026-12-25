@@ -31,30 +31,23 @@ class _FakeProfileRepository extends ProfileRepository {
 }
 
 class _FakeRankingRepository extends RankingRepository {
-  _FakeRankingRepository({
-    Map<(RankingClassification, RankingPeriod), List<RankingBoardRow>> rows =
-        const {},
-    Map<(RankingClassification, RankingPeriod), RankingPosition> positions =
-        const {},
-  }) : _rows = rows,
-       _positions = positions;
+  _FakeRankingRepository({this.rows = const {}, this.positions = const {}});
 
-  final Map<(RankingClassification, RankingPeriod), List<RankingBoardRow>>
-  _rows;
-  final Map<(RankingClassification, RankingPeriod), RankingPosition> _positions;
+  final Map<(RankingClassification, RankingPeriod), List<RankingBoardRow>> rows;
+  final Map<(RankingClassification, RankingPeriod), RankingPosition> positions;
 
   @override
   Future<List<RankingBoardRow>> fetchBoard({
     required RankingClassification classification,
     required RankingPeriod period,
     int limit = 100,
-  }) async => _rows[(classification, period)] ?? const <RankingBoardRow>[];
+  }) async => rows[(classification, period)] ?? const <RankingBoardRow>[];
 
   @override
   Future<RankingPosition?> fetchPosition({
     required RankingClassification classification,
     required RankingPeriod period,
-  }) async => _positions[(classification, period)];
+  }) async => positions[(classification, period)];
 
   @override
   Future<RankingClock?> fetchClock(RankingPeriod period) async => RankingClock(

@@ -673,7 +673,7 @@ class _PodiumState extends State<_Podium> with SingleTickerProviderStateMixin {
           parent: _entrance,
           curve: Interval(
             0.12 * order,
-            (0.70 + 0.12 * order).clamp(0.0, 1.0).toDouble(),
+            (0.70 + 0.12 * order).clamp(0.0, 1.0),
             curve: Curves.easeOutCubic,
           ),
         ),
@@ -917,8 +917,6 @@ class _Pod extends StatelessWidget {
                 fontFamily: AppTheme.fontFamily,
                 height: 1.25,
               ),
-              maxLines: 2,
-              textAlign: TextAlign.center,
             ),
             if (entry.isMe)
               Container(
@@ -1029,7 +1027,7 @@ class _PodiumStarsPainter extends CustomPainter {
   final Animation<double> animation;
 
   static const _stars = <_StarSpec>[
-    _StarSpec(0.08, 0.16, 7, 0.00, 0.75),
+    _StarSpec(0.08, 0.16, 7, 0, 0.75),
     _StarSpec(0.16, 0.42, 4, 0.08, 0.45),
     _StarSpec(0.24, 0.12, 5, 0.16, 0.60),
     _StarSpec(0.34, 0.28, 3.5, 0.04, 0.35),
@@ -1052,13 +1050,13 @@ class _PodiumStarsPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final t = animation.value;
     for (final star in _stars) {
-      final local = ((t - star.delay) / 0.45).clamp(0.0, 1.0).toDouble();
+      final local = ((t - star.delay) / 0.45).clamp(0.0, 1.0);
       if (local <= 0) continue;
       final pulse = local >= 1
           ? 1.0
           : local * (1 + 0.35 * math.sin(local * math.pi));
       final radius = star.size * (0.65 + 0.35 * pulse);
-      final alpha = (star.alpha * pulse).clamp(0.0, 1.0).toDouble();
+      final alpha = (star.alpha * pulse).clamp(0.0, 1.0);
       final cx = size.width * star.x;
       final cy = size.height * star.y;
       final inner = radius * 0.28;
@@ -1107,9 +1105,7 @@ class _FitName extends StatelessWidget {
     final baseSize = style.fontSize ?? 14;
     final baseEffective = textScaler.scale(baseSize);
     final scale = baseEffective <= 0 ? 1.0 : baseEffective / baseSize;
-    final minSize = (minEffectiveFontSize / scale)
-        .clamp(1.0, baseSize)
-        .toDouble();
+    final minSize = (minEffectiveFontSize / scale).clamp(1.0, baseSize);
     return LayoutBuilder(
       builder: (context, constraints) {
         final maxWidth = constraints.maxWidth;
@@ -1133,7 +1129,7 @@ class _FitName extends StatelessWidget {
           if (fitsAt(baseSize, lines)) return baseSize;
           var size = baseSize;
           while (size > minSize + 0.01) {
-            final next = (size - 0.5).clamp(minSize, baseSize).toDouble();
+            final next = (size - 0.5).clamp(minSize, baseSize);
             if (next >= size) break;
             size = next;
             if (fitsAt(size, lines)) return size;
@@ -1259,7 +1255,6 @@ class _RankRow extends StatelessWidget {
                     _FitName(
                       entry.displayName,
                       textAlign: TextAlign.start,
-                      maxLines: 2,
                       style: TextStyle(
                         fontSize: 15.5,
                         fontWeight: FontWeight.w700,
@@ -1446,7 +1441,6 @@ class _MyRankCard extends StatelessWidget {
                   _FitName(
                     name,
                     textAlign: TextAlign.start,
-                    maxLines: 2,
                     minEffectiveFontSize: 10.5,
                     style: const TextStyle(
                       fontSize: 12.5,
