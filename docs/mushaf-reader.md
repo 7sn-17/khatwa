@@ -408,6 +408,10 @@ surah (or surahs) printed on it, from `mushafSurahsOnPage` in
 `data/mushaf_metadata.dart`. **No thumbnail, no image, no font load** — a page's
 script means nothing outside its own page font, so a live preview would cost a
 download and a family load per cell to say what one line of text says exactly.
+The 604 tiles sit three across with one consistent layout: the page number and
+a reserved two-line surah-name slot, a tighter 8px gap, and a row height that
+grows with the user's text scale so one-name and three-name pages share the
+same rhythm without squeezing or empty-looking boxes.
 
 The bookmarks are **not** a fourth tab: they are one bottom sheet
 (`mushaf_sheets.dart`), opened from the quick tools row or from the reader. The

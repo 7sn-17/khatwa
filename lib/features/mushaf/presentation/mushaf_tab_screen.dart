@@ -1499,6 +1499,18 @@ class _PagesGridState extends State<_PagesGrid> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final tokens = KhatwaTokens.of(context);
+    // Every tile gets the same two-line label slot and the same padding, so a
+    // page with one surah never looks emptier than a page with three, and the
+    // tallest label never squeezes its box. The row height follows the user's
+    // text scale so large fonts grow the tile instead of clipping it.
+    final numberStyle = KhatwaText.rowTitle(tokens.ink);
+    final labelStyle = KhatwaText.meta(tokens.muted);
+    final textScaler = MediaQuery.textScalerOf(context);
+    double lineHeight(TextStyle style, double fallback) =>
+        textScaler.scale(style.fontSize ?? 12) * (style.height ?? fallback);
+    final labelSlot = lineHeight(labelStyle, 1.4) * 2;
+    final tileExtent = (20 + lineHeight(numberStyle, 1.25) + 6 + labelSlot + 4)
+        .ceilToDouble();
     return Column(
       children: <Widget>[
         Padding(
@@ -1562,20 +1574,19 @@ class _PagesGridState extends State<_PagesGrid> {
           child: GridView.builder(
             controller: widget.scrollController,
             padding: const EdgeInsets.fromLTRB(16, 6, 16, 96),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              // Three across, and **one fixed height for every tile** (owner,
-              // 2026-12-17: the grid read as compressed and inconsistent). An
-              // aspect ratio made a tile's height follow its width, so a tile
-              // carrying three surah names squeezed the same box a bare number
-              // had, and four columns left no width for a name at all.
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              // Three across, one fixed height for every tile, with a tighter
+              // gap so the grid reads as a sheet of pages rather than cards
+              // floating apart.
               crossAxisCount: 3,
-              mainAxisSpacing: 10,
-              crossAxisSpacing: 10,
-              mainAxisExtent: 78,
+              mainAxisSpacing: 8,
+              crossAxisSpacing: 8,
+              mainAxisExtent: tileExtent,
             ),
             itemCount: kMushafPageCount,
             itemBuilder: (context, index) => _PageTile(
               page: index + 1,
+              labelSlot: labelSlot,
               onTap: () => widget.onTap(index + 1),
             ),
           ),
@@ -1764,9 +1775,14 @@ class _AyahHitRow extends StatelessWidget {
 /// line of text says exactly. The names come from the page→surah table, so the
 /// grid costs nothing in RAM, download or APK size.
 class _PageTile extends StatelessWidget {
-  const _PageTile({required this.page, required this.onTap});
+  const _PageTile({
+    required this.page,
+    required this.labelSlot,
+    required this.onTap,
+  });
 
   final int page;
+  final double labelSlot;
   final VoidCallback onTap;
 
   @override
@@ -1785,24 +1801,36 @@ class _PageTile extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
         decoration: BoxDecoration(
           color: tokens.card,
           border: Border.all(color: tokens.line),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            Text('$page', style: KhatwaText.rowTitle(tokens.ink)),
-            const SizedBox(height: 5),
-            Flexible(
-              child: Text(
-                label,
-                textAlign: TextAlign.center,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: KhatwaText.meta(tokens.muted),
+            Text(
+              '$page',
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              style: KhatwaText.rowTitle(tokens.ink),
+            ),
+            const SizedBox(height: 6),
+            // Reserved two-line area: every tile numbers its page on the same
+            // row and starts its surah names at the same baseline, whether it
+            // carries one name or three.
+            SizedBox(
+              height: labelSlot,
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: KhatwaText.meta(tokens.muted),
+                ),
               ),
             ),
           ],
