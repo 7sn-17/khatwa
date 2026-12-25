@@ -124,6 +124,14 @@ begin
           'assignments=' || x);
 
   -- ===== 2. Points: the portion is billed, the backlog is not ===========
+  -- A page counts only after it was displayed for 30 seconds.
+  insert into public.page_reads (
+    user_id, day, page, group_id, first_shown_at, counted_at
+  )
+  select ua, (now() at time zone 'Asia/Damascus')::date, p, gA,
+    now() - interval '31 seconds', now() - interval '1 second'
+  from generate_series(61, 80) p;
+
   select id into a_id from public.daily_assignments
     where group_id = gA and user_id = ua;
   perform set_config('request.jwt.claims',
@@ -132,10 +140,13 @@ begin
   perform public.complete_wird(a_id, 'p6b-a-0001');
   execute 'reset role';
   select pages_read, pages_points into x, y from public.points_ledger
-    where group_id = gA and user_id = ua;
+    where user_id = ua and source = 'daily'
+      and day = (now() at time zone 'Asia/Damascus')::date;
   insert into t_check (name, ok, detail)
-  values ('2.1 a normal day: 20 pages, 200 points', x = 20 and y = 200,
-          'pages=' || x || ' points=' || y);
+  values ('2.1 a normal day: 20 counted pages, 2/page + 10 = 50 (+1 streak)',
+          x = 20 and y = 50,
+          'pages=' || coalesce(x::text, 'null')
+            || ' points=' || coalesce(y::text, 'null'));
 
   select id into a_id from public.daily_assignments
     where group_id = gB and user_id = ua;
@@ -145,12 +156,20 @@ begin
   perform public.complete_wird(a_id, 'p6b-b-0001');
   execute 'reset role';
   select pages_read, pages_points into x, y from public.points_ledger
-    where group_id = gB and user_id = ua;
+    where user_id = ua and source = 'daily'
+      and day = (now() at time zone 'Asia/Damascus')::date;
   insert into t_check (name, ok, detail)
-  values ('2.2 a catch-up day records 40 pages but bills only the portion',
-          x = 40 and y = 200, 'pages=' || x || ' points=' || y);
+  values ('2.2 a catch-up day counts unique pages once across groups',
+          x = 20 and y = 50, 'pages=' || x || ' points=' || y);
 
   -- ===== 3. A bid's extra pages are billed in full =====================
+  insert into public.page_reads (
+    user_id, day, page, group_id, first_shown_at, counted_at
+  )
+  select ua, (now() at time zone 'Asia/Damascus')::date, p, gC,
+    now() - interval '31 seconds', now() - interval '1 second'
+  from generate_series(101, 130) p;
+
   select id into a_id from public.daily_assignments
     where group_id = gC and user_id = ua;
   perform set_config('request.jwt.claims',
@@ -161,12 +180,13 @@ begin
   perform public.complete_bid(bid.id);
   execute 'reset role';
   select pages_read, pages_points into x, y from public.points_ledger
-    where group_id = gC and user_id = ua;
+    where user_id = ua and source = 'daily'
+      and day = (now() at time zone 'Asia/Damascus')::date;
   select personal_page_pointer into pr from public.group_members
     where group_id = gC and user_id = ua;
   insert into t_check (name, ok, detail)
-  values ('3.1 the bid''s ten extra pages are billed: 30 pages, 300 points',
-          x = 30 and y = 300 and pr = 130,
+  values ('3.1 the bid''s ten extra pages add 10 points and keep pointer 130',
+          x = 50 and y = 60 and pr = 130,
           'pages=' || x || ' points=' || y || ' pointer=' || pr);
 
   -- The next day's wird continues from the bid, not from the group.

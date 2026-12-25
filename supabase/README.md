@@ -1699,3 +1699,27 @@ would have credited 299 pages nobody read.
 
 A hand-run rollback lives in `supabase/rollbacks/`, deliberately outside
 `supabase/migrations/` so no replay can ever pick it up.
+
+## Ranking V2 — points, pages, adhkar, badges, seasons and profile (`2026-12-25`)
+
+Three additive migrations (no old migration edited):
+
+| Migration | What it adds |
+| --- | --- |
+| `20261225010000_ranking_v2_points_pages_adhkar.sql` | `page_reads` + `record_page_display` (30s display, once per user/day/page across groups, 48h offline); `adhkar_item_completions` + `record_adhkar_item` (item completion, `too_fast`, idempotent); new score columns on `global_points_days`/`points_ledger` (`wird_points`, `extra_pages`, `adhkar_points`, `streak_points`, `reward_points`, `referral_points`); `weekly_bonuses`/`khatmah_bonuses`; `recompute_user_day` and the new per-member day ceiling; `my_points_sources`, updated `my_stats`/`my_totals`; Damascus solar Fajr/Asr helpers; invitations confirm on **3 distinct completed days** via `referral_qualifies`; future khatmah +100 trigger; old-day breakdown backfill only (never rescores) |
+| `20261225020000_ranking_v2_badges_seasons_ranking.sql` | `badge_awards`, `badge_celebrations`, `badge_leaders`, `season_closures`, `ranking_places`; 16-badge `award_badge`/`evaluate_user_badges`/`evaluate_leader_badge`; fixed `season_bounds` (Sat–Fri week / calendar month / all-time); `close_season` (full-week +30, perfect week, champions/top3/top10, counters/celebrations); `ranking_values`, `get_ranking_board`, `my_ranking_position`, `ranking_season_clock`, `snapshot_ranking_places`; real-history badge/season backfill; `run_midnight_job` closes seasons and snapshots places |
+| `20261225030000_ranking_v2_profile_badges_reads.sql` | `member_earned_badges`, `member_week_strip`; V2 `member_profile_summary` (general streak + join date, no role on general, earned badges only; existing penalty/capability shape kept for admin/security contracts); `my_badge_stats` (all 16 with locked/progress); celebration reads/mark-shown RPCs; tie-break update on legacy leaderboard RPC |
+
+Notes:
+- All new tables have RLS enabled and no client grants; the app only uses the
+  narrow RPCs above.
+- `recompute_day_points(p_group, p_day)` now loops the affected members through
+  `recompute_user_day`; `recompute_user_day` is the single global per-member/day
+  writer (daily ceiling 100 + rewards, counted pages cap 60, per-page uniqueness
+  across groups).
+- The freeze price stays `public.freeze_price()` = 100; the documented
+  recommendation is 150 pending owner approval.
+- Tests: `supabase/tests/ranking_v2.sql` (points worked examples, anti-cheat,
+  3-day invitations, seasons/bonuses, ranking/movement, badges/backfill,
+  leader transfer, celebrations, profile, stats) plus the refreshed
+  `phase_6b_backlog.sql` and `referrals.sql`; full harness green (272+ checks).

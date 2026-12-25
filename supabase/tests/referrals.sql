@@ -78,8 +78,8 @@ begin
   -- ===== 1. Codes exist, are unique, and look right =======================
   insert into t_check (name, ok, detail)
   values (
-    'every account carries a unique six-character code',
-    (select count(*) from public.profiles where referral_code !~ '^[A-Z0-9]{6}$')
+    'every account carries a unique four-character code',
+    (select count(*) from public.profiles where referral_code !~ '^[A-Z0-9]{4}$')
       = 0
     and (
       select count(distinct referral_code) = count(*)
@@ -176,16 +176,14 @@ begin
   perform set_config('request.jwt.claims',
                      json_build_object('sub', invitee)::text, true);
   execute 'set local role authenticated';
-  begin
-    perform public.enter_referral_code(inviter_code);
-    state := 'no refusal';
-  exception when others then
-    state := sqlerrm;
-  end;
+  select * into res
+  from public.enter_referral_code(inviter_code);
+  state := 'ok';
   execute 'reset role';
   insert into t_check (name, ok, detail)
-  values ('a retry of the same code is refused', state = 'already_referred',
-          state);
+  values ('a retry of the same code is the same success',
+          state = 'ok' and res.inviter_name = 'الداعي' and res.points = 5,
+          format('name=%s points=%s', res.inviter_name, res.points));
 
   perform set_config('request.jwt.claims',
                      json_build_object('sub', invitee)::text, true);
@@ -248,7 +246,7 @@ begin
     'constraint referrals_not_self'
   );
 
-  -- ===== 5. Confirmation needs a real reader =============================
+  -- ===== 5. Confirmation needs three real reading days ====================
   insert into public.daily_assignments (
     id, group_id, user_id, assignment_date, start_page, end_page, status,
     completed_at
@@ -273,7 +271,32 @@ begin
 
   select r.status into state from public.referrals r where r.invitee_id = invitee;
   insert into t_check (name, ok, detail)
-  values ('the first wird they finish confirms the referral',
+  values ('one completed day is not enough to confirm',
+          state = 'pending', 'status=' || state);
+
+  -- Second and third distinct completed days.
+  insert into public.daily_assignments (
+    group_id, user_id, assignment_date, start_page, end_page, status,
+    completed_at
+  )
+  values
+    (grp, invitee, (now() at time zone 'Asia/Damascus')::date - 1,
+     6, 10, 'completed', now()),
+    (grp, invitee, (now() at time zone 'Asia/Damascus')::date - 2,
+     11, 15, 'completed', now());
+
+  insert into public.completions (
+    assignment_id, user_id, idempotency_key, completed_at_server
+  )
+  select a.id, invitee, 'ref-test-key-' || a.assignment_date,
+         now()
+  from public.daily_assignments a
+  where a.user_id = invitee and a.group_id = grp
+    and a.assignment_date = (now() at time zone 'Asia/Damascus')::date - 2;
+
+  select r.status into state from public.referrals r where r.invitee_id = invitee;
+  insert into t_check (name, ok, detail)
+  values ('the third completed day confirms the referral',
           state = 'confirmed', 'status=' || state);
 
   insert into t_check (name, ok, detail)
