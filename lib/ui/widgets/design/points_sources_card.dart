@@ -145,7 +145,10 @@ class PointsSourcesCard extends StatelessWidget {
                   end: Alignment.centerLeft,
                   colors: [
                     t.soft,
-                    isDark ? KhatwaColors.goldSoftDark : KhatwaColors.goldSoft,
+                    if (isDark)
+                      KhatwaColors.goldSoftDark
+                    else
+                      KhatwaColors.goldSoft,
                   ],
                 ),
                 borderRadius: BorderRadius.circular(14),

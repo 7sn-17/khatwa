@@ -17,7 +17,6 @@ import 'package:khatwa/ui/widgets/design/khatwa_load_gate.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_skeleton.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
 import 'package:khatwa/ui/widgets/design/lu_icons.dart';
-import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -736,7 +735,7 @@ class _WeekDayCell extends StatelessWidget {
         dot.state == MemberDayState.frozen;
     final showToday = isToday && !done;
     final showMissed = !done && !showToday && !isFuture;
-    final IconData? icon = done
+    final icon = done
         ? Lu.check
         : showToday
         ? Lu.clock
