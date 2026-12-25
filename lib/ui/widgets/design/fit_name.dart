@@ -39,19 +39,24 @@ class KhatwaFitName extends StatelessWidget {
     final textScaler = MediaQuery.textScalerOf(context);
     final direction = Directionality.of(context);
     final locale = Localizations.maybeLocaleOf(context);
-    final baseSize = style.fontSize ?? 14;
+    // The real `Text` merges with the ambient DefaultTextStyle (which can
+    // carry letterSpacing/height from the theme); measure the same style so
+    // the fitted size and the painted size can never disagree.
+    final inherited = DefaultTextStyle.of(context).style;
+    final baseStyle = style.inherit ? inherited.merge(style) : style;
+    final baseSize = baseStyle.fontSize ?? 14;
     final baseEffective = textScaler.scale(baseSize);
     final scale = baseEffective <= 0 ? 1.0 : baseEffective / baseSize;
     final minSize = (minEffectiveFontSize / scale).clamp(1.0, baseSize);
     return LayoutBuilder(
       builder: (context, constraints) {
         final maxWidth = constraints.maxWidth;
-        if (!maxWidth.isFinite) return _text(baseSize, maxLines);
+        if (!maxWidth.isFinite) return _text(baseStyle, baseSize, maxLines);
         bool fitsAt(double size, int lines) {
           final painter = TextPainter(
             text: TextSpan(
               text: text,
-              style: style.copyWith(fontSize: size),
+              style: baseStyle.copyWith(fontSize: size),
             ),
             maxLines: lines,
             textDirection: direction,
