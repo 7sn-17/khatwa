@@ -36,7 +36,7 @@ class DuaCategoriesScreen extends StatelessWidget {
     final t = KhatwaTokens.of(context);
     final counts = <DuaCategoryId, int>{
       for (final id in DuaCategoryId.values)
-        id: content.duaCategoryCount(id.name),
+        id: content.duaCategoryCount(id.key),
     };
     final categories = duaCategories(l10n, counts: counts);
     final textScale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.4);
@@ -141,7 +141,7 @@ class DuaCategoriesScreen extends StatelessWidget {
     AdhkarCategoryView category,
     DuaCategoryId id,
   ) async {
-    final items = content.forDuaCategory(id.name);
+    final items = content.forDuaCategory(id.key);
     final headerImage =
         kAdhkarImageAssets[category.slot] ??
         kAdhkarImageAssets[AdhkarImageSlot.image01]!;
@@ -156,7 +156,7 @@ class DuaCategoriesScreen extends StatelessWidget {
           headerImageAsset: headerImage,
           progressService: progress,
           progressCategory: AdhkarCategoryId.duas,
-          progressKey: 'duas_${id.name}',
+          progressKey: 'duas_${id.key}',
           progressDay: day,
         ),
       ),

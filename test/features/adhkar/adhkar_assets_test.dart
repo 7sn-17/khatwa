@@ -72,8 +72,8 @@ void main() {
     final content = await AdhkarContent.load();
     var total = 0;
     for (final id in DuaCategoryId.values) {
-      final count = content.forDuaCategory(id.name).length;
-      expect(count, greaterThan(0), reason: id.name);
+      final count = content.forDuaCategory(id.key).length;
+      expect(count, greaterThan(0), reason: id.key);
       total += count;
     }
     expect(total, 105);

@@ -226,7 +226,7 @@ void main() {
     };
     expect(expected.values.fold<int>(0, (a, b) => a + b), 105);
     expect(
-      DuaCategoryId.values.map((id) => id.name).toSet(),
+      DuaCategoryId.values.map((id) => id.key).toSet(),
       expected.keys.toSet(),
     );
     for (final entry in expected.entries) {

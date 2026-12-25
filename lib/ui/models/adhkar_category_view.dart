@@ -180,7 +180,10 @@ enum DuaCategoryId {
   general,
 
   /// أدعية الصباح والمساء.
-  morningEvening,
+  morningEvening;
+
+  /// The key stored in `duas.json`'s `category` field.
+  String get key => this == morningEvening ? 'morning_evening' : name;
 }
 
 /// The Dua category cards, built from the app's own l10n and artwork slots.
