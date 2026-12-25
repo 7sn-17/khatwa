@@ -4,10 +4,16 @@ import 'package:material_ui/material_ui.dart';
 abstract final class AdhkarStyles {
   const AdhkarStyles._();
 
-  /// No font is bundled. Fallbacks are Android system Arabic faces.
-  /// To use a bundled face (e.g. Amiri / Noto Naskh Arabic) set it here once.
-  static const String? arabicFontFamily = null;
+  /// The app's bundled Quranic naskh, used for the dhikr text and prefix.
+  /// Amiri is already bundled (OFL) and fits the light, selective tashkeel
+  /// better than a UI face; no new font is added here.
+  static const String arabicFontFamily = 'Amiri';
+
+  /// The app's one UI family, used for the small reference/note lines.
+  static const String uiFontFamily = 'IBM Plex Sans Arabic';
+
   static const List<String> arabicFallback = [
+    'IBM Plex Sans Arabic',
     'Noto Naskh Arabic',
     'Droid Arabic Naskh',
     'Roboto',
@@ -29,16 +35,48 @@ abstract final class AdhkarStyles {
     required double fontSize,
     required bool completed,
   }) => TextStyle(
+    fontFamily: arabicFontFamily,
     fontFamilyFallback: arabicFallback,
     fontSize: fontSize,
-    height: 1.95, // room for tashkeel
+    height: 1.7,
     fontWeight: FontWeight.w500,
     color: completed
-        ? p.textPrimary.withValues(alpha: 200 / 255)
+        ? p.textPrimary.withValues(alpha: 190 / 255)
         : p.textPrimary,
   );
 
+  /// The small, faded opening line raised toward the top of the card.
+  static TextStyle prefix(AdhkarPalette p) => TextStyle(
+    fontFamily: arabicFontFamily,
+    fontFamilyFallback: arabicFallback,
+    fontSize: 13.5,
+    height: 1.5,
+    fontWeight: FontWeight.w500,
+    color: p.textMuted.withValues(alpha: 0.72),
+  );
+
+  /// The reference under the dhikr (e.g. «آية الكرسى - البقرة 255»).
+  static TextStyle reference(AdhkarPalette p) => TextStyle(
+    fontFamily: uiFontFamily,
+    fontFamilyFallback: arabicFallback,
+    fontSize: 11.5,
+    height: 1.45,
+    fontWeight: FontWeight.w600,
+    color: p.softGold.withValues(alpha: 0.8),
+  );
+
+  /// The virtue/guidance note under the dhikr, smaller and faded.
+  static TextStyle note(AdhkarPalette p) => TextStyle(
+    fontFamily: uiFontFamily,
+    fontFamilyFallback: arabicFallback,
+    fontSize: 12,
+    height: 1.55,
+    fontWeight: FontWeight.w400,
+    color: p.textMuted.withValues(alpha: 0.86),
+  );
+
   static TextStyle title(AdhkarPalette p) => TextStyle(
+    fontFamily: uiFontFamily,
     fontFamilyFallback: arabicFallback,
     fontSize: 34,
     height: 1.3,
@@ -47,6 +85,7 @@ abstract final class AdhkarStyles {
   );
 
   static TextStyle subtitle(AdhkarPalette p) => TextStyle(
+    fontFamily: uiFontFamily,
     fontFamilyFallback: arabicFallback,
     fontSize: 15,
     height: 1.4,
@@ -54,6 +93,7 @@ abstract final class AdhkarStyles {
   );
 
   static TextStyle footerLabel(AdhkarPalette p) => TextStyle(
+    fontFamily: uiFontFamily,
     fontFamilyFallback: arabicFallback,
     fontSize: 15,
     fontWeight: FontWeight.w600,
@@ -61,6 +101,7 @@ abstract final class AdhkarStyles {
   );
 
   static TextStyle footerCount(AdhkarPalette p) => TextStyle(
+    fontFamily: uiFontFamily,
     fontFamilyFallback: arabicFallback,
     fontSize: 16,
     fontWeight: FontWeight.w700,
@@ -68,6 +109,7 @@ abstract final class AdhkarStyles {
   );
 
   static TextStyle footerTotal(AdhkarPalette p) => TextStyle(
+    fontFamily: uiFontFamily,
     fontFamilyFallback: arabicFallback,
     fontSize: 13,
     color: p.textMuted,

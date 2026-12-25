@@ -38,11 +38,11 @@ abstract final class AdhkarCardShare {
     Future<Directory> Function()? directoryProvider,
   }) async {
     final textStyle = TextStyle(
-      fontFamily: 'IBM Plex Sans Arabic',
+      fontFamily: AdhkarStyles.arabicFontFamily,
       fontFamilyFallback: AdhkarStyles.arabicFallback,
       fontSize: 46,
-      height: 1.65,
-      fontWeight: FontWeight.w600,
+      height: 1.7,
+      fontWeight: FontWeight.w500,
       color: palette.textPrimary,
     );
     final text = TextPainter(
@@ -51,20 +51,58 @@ abstract final class AdhkarCardShare {
       textAlign: TextAlign.center,
     )..layout(maxWidth: width - padding * 2);
 
-    final reference = item.reference;
-    final refPainter = reference == null || reference.trim().isEmpty
+    final prefix = item.prefix?.trim();
+    final prefixPainter = prefix == null || prefix.isEmpty
+        ? null
+        : (TextPainter(
+            text: TextSpan(
+              text: prefix,
+              style: TextStyle(
+                fontFamily: AdhkarStyles.arabicFontFamily,
+                fontFamilyFallback: AdhkarStyles.arabicFallback,
+                fontSize: 29,
+                height: 1.5,
+                color: palette.textMuted.withValues(alpha: 0.72),
+              ),
+            ),
+            textDirection: TextDirection.rtl,
+            textAlign: TextAlign.center,
+          )..layout(maxWidth: width - padding * 2));
+
+    final reference = item.reference?.trim();
+    final refPainter = reference == null || reference.isEmpty
         ? null
         : (TextPainter(
             text: TextSpan(
               text: reference,
               style: TextStyle(
-                fontFamily: 'IBM Plex Sans Arabic',
+                fontFamily: AdhkarStyles.uiFontFamily,
+                fontFamilyFallback: AdhkarStyles.arabicFallback,
                 fontSize: 27,
                 fontWeight: FontWeight.w600,
-                color: palette.softGold,
+                color: palette.softGold.withValues(alpha: 0.8),
               ),
             ),
             textDirection: TextDirection.rtl,
+            textAlign: TextAlign.center,
+          )..layout(maxWidth: width - padding * 2));
+
+    final note = item.note?.trim();
+    final notePainter = note == null || note.isEmpty
+        ? null
+        : (TextPainter(
+            text: TextSpan(
+              text: note,
+              style: TextStyle(
+                fontFamily: AdhkarStyles.uiFontFamily,
+                fontFamilyFallback: AdhkarStyles.arabicFallback,
+                fontSize: 25,
+                height: 1.55,
+                color: palette.textMuted.withValues(alpha: 0.86),
+              ),
+            ),
+            textDirection: TextDirection.rtl,
+            textAlign: TextAlign.center,
           )..layout(maxWidth: width - padding * 2));
 
     // The footer names the dhikr's collection (or, when a caller has no
@@ -107,9 +145,12 @@ abstract final class AdhkarCardShare {
 
     const topInset = 160.0;
     const footerGap = 28.0;
-    const landscapeHeight = width * AdhkarAssets.landscapeHeightRatio;
+    final landscapeHeight = width * AdhkarAssets.landscapeHeightRatio;
     final block =
-        text.height + (refPainter == null ? 0 : 24 + refPainter.height);
+        (prefixPainter == null ? 0 : prefixPainter.height + 18) +
+        text.height +
+        (refPainter == null ? 0 : 24 + refPainter.height) +
+        (notePainter == null ? 0 : 18 + notePainter.height);
     // Height follows the text: a short dhikr no longer sits inside a tall
     // empty card. The artwork remains a compact foot band, never a void.
     final height = math.max<double>(
@@ -200,11 +241,23 @@ abstract final class AdhkarCardShare {
       final bodyBottom = height - landscapeHeight - footerGap;
       final bodyHeight = math.max(block, bodyBottom - bodyTop);
       var y = bodyTop + (bodyHeight - block) / 2;
+      if (prefixPainter != null) {
+        prefixPainter.paint(
+          canvas,
+          Offset((width - prefixPainter.width) / 2, y),
+        );
+        y += prefixPainter.height + 18;
+      }
       text.paint(canvas, Offset((width - text.width) / 2, y));
       y += text.height;
       if (refPainter != null) {
         y += 24;
         refPainter.paint(canvas, Offset((width - refPainter.width) / 2, y));
+        y += refPainter.height;
+      }
+      if (notePainter != null) {
+        y += 18;
+        notePainter.paint(canvas, Offset((width - notePainter.width) / 2, y));
       }
 
       // The footer: app icon + the dhikr's collection name and repetition

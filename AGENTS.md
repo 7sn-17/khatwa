@@ -1114,14 +1114,22 @@ design sign-off.
   `lib/ui/screens/adhkar/adhkar_landing_screen.dart` loads the bundled content
   (`lib/features/adhkar/data/adhkar_content.dart`, from
   `assets/adhkar_content/`) and shows the six categories with their real item
-  counts; each opens `AdhkarReadingScreen`
-  (`lib/features/azkar_lab/reading/`) with that category's real items, header
-  image, repetition counter, progress and font-size control. Back from a
-  category returns to the landing; back from the landing returns to «عُدّة».
-  The reading screen's footer is a **floating** bar (margins, rounded, app
-  surface), the font starts at the smallest step, and every counter starts at
-  **0**: a tap increments, the required count completes, one more tap resets to
-  0, and overall progress follows the real completed count. Share renders the
+  counts — **411** items: morning 29, evening 30, sleep 15, after-prayer 13,
+  waking 3 (Athkari 4.0.10's Hisn al-Muslim selection: exact order, prefix,
+  count, notes/virtues, references and light selective tashkeel) and duas 105.
+  The five adhkar categories open `AdhkarReadingScreen`
+  (`lib/features/azkar_lab/reading/`) with their real items; **«الأدعية»** opens
+  `DuaCategoriesScreen` — thirteen image-card doors with real counts, each
+  opening its own supplications in the same reading screen. Back returns to the
+  landing, then to «عُدّة». The reading screen's footer is a **floating** bar
+  (margins, rounded, app surface), the font starts at the smallest step, and
+  the counter shows the **remaining** number in a floating pill under the card
+  (card or pill decrements; stored counts remain completed taps; one tap past
+  complete resets; no «تكرار» or bottom share button). The card keeps the
+  ornate artwork with a faded top prefix, centred Amiri dhikr, faded
+  reference/note under it, a small corner share icon, press scale, rolling
+  number, drawn completion check and a once-per-completion «أنهيته لليوم»
+  `KhatwaCelebration` (dismissible, reduce-motion aware). Share renders the
   dhikr card as a high-resolution PNG with the app mark and collection/count
   footer; the share payload is the **image alone** — no caption, no subject
   and no dhikr text field (share targets that need text get it empty). The

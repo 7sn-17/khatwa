@@ -5,6 +5,7 @@ import 'package:khatwa/features/azkar_lab/reading/adhkar_reading_screen.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/ui/models/adhkar_category_view.dart';
 import 'package:khatwa/ui/screens/adhkar/adhkar_image_slots.dart';
+import 'package:khatwa/ui/screens/adhkar/dua_categories_screen.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -21,6 +22,15 @@ Future<void> openAdhkarCategory(
 }) async {
   final l10n = AppLocalizations.of(context);
   final category = adhkarCategories(l10n).firstWhere((c) => c.id == id);
+  if (id == AdhkarCategoryId.duas) {
+    await Navigator.of(context).push(
+      KhatwaSubRoute<void>(
+        builder: (_) =>
+            DuaCategoriesScreen(content: content, progress: progress, day: day),
+      ),
+    );
+    return;
+  }
   final items = content.forCategory(id);
   final headerImage =
       kAdhkarImageAssets[category.slot] ??

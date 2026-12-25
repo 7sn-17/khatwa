@@ -15,7 +15,6 @@ verbatim into the isolated lab, with imports and icons adapted to this repo:
 | --- | --- |
 | `screens/adhkar_reading_screen.dart` | `lib/features/azkar_lab/reading/adhkar_reading_screen.dart` |
 | `widgets/adhkar_card.dart` | `…/reading/adhkar_card.dart` |
-| `widgets/adhkar_card_footer.dart` | `…/reading/adhkar_card_footer.dart` |
 | `widgets/adhkar_completion_mark.dart` | `…/reading/adhkar_completion_mark.dart` |
 | `widgets/adhkar_header.dart` | `…/reading/adhkar_header.dart` |
 | `widgets/overall_progress.dart` | `…/reading/overall_progress.dart` |
@@ -30,15 +29,26 @@ The production entry is `AdhkarLandingScreen`
 `AdhkarReadingScreen` with the real items, the category's artwork as the header,
 and the app's brightness mapped to `AdhkarVariant.day`/`.night`.
 
-The approved layout is preserved: the scrolling `CustomScrollView` header, the
-card stack (landscape PNG at the bottom, corner ornament at the physical
-top-left, real `Text`, completion badge), the per-card footer with
-`remaining / total`, the fixed bottom bar (progress on the right, `Aa −/+` on
-the left), and the original animations and `HapticFeedback.selectionClick`.
+The scrolling `CustomScrollView` header and the ornate card artwork are
+preserved. The card layout is the owner's agreed distribution (2026-12-25):
+
+* a small, faded, centred **prefix** raised toward the card top;
+* the **dhikr** prominent and perfectly centred, in the bundled Amiri face;
+* the **reference + note** small and faded under the dhikr;
+* a small **share** icon in the card corner (no bottom share button);
+* a floating **remaining-count pill** attached slightly under the card's bottom
+  edge, carrying the remaining number only (no «تكرار» label or total);
+* the fixed bottom bar (progress on the right, `Aa −/+` on the left).
+
+Tapping the card or the pill decrements the remaining count; the stored counter
+still counts completed taps (0 → repeat), so progress and server facts keep
+their meaning. At zero the card settles into its completed state and the gold
+check mark draws/pops in. Completing a whole group shows `KhatwaCelebration`
+(«أنهيته لليوم») once per completion, dismissible and reduce-motion aware.
 `AdhkarVariant` still selects the day/night **card artwork**, but
 `AdhkarPalette` is now `AdhkarPalette.fromTokens(KhatwaTokens.of(context))`:
-background, cards, footer, text, gold, progress and bar follow the same
-light/dark theme as the rest of Khatwa. Only the photo header keeps a
+background, cards, text, gold, progress and bar follow the same light/dark
+theme as the rest of Khatwa. Only the photo header keeps a
 `KhatwaTokens.dark` scrim so light type stays readable over the owner's
 photographs.
 
@@ -81,11 +91,12 @@ uses the category's real `assets/adhkar/adhkar_image_*.jpg` artwork through
 ## Content
 
 The preview dataset and its notice were removed. Production content is the
-bundled Hisn al-Muslim set under `assets/adhkar_content/` (377 items across the
-six categories after splitting merged cards; see `docs/adhkar-content-audit.md`);
-each item carries its own cleaned text, positive repeat count and reference as
-delivered. Wording was preserved; raw-import artifacts were cleaned and merged
-cards split exactly as documented in `docs/adhkar-content-audit.md`.
+bundled set under `assets/adhkar_content/` (411 items): the five Athkari groups
+from Athkari 4.0.10's Hisn al-Muslim selection (morning 29, evening 30, sleep
+15, after prayer 13, waking 3) with their prefixes, counts, notes and
+references, and the 105 supplications classified into thirteen doors. See
+`docs/adhkar-content-audit.md` for the current counts and the historical cleanup
+record.
 
 ## Run it
 
@@ -94,11 +105,14 @@ point and workflow were deleted in 1.2.0; production uses the normal app.
 
 ## Tests
 
-`test/features/azkar_lab/adhkar_reading_test.dart` is the delivery's own widget
-test: repeat stops at zero and marks completion, the text stays, share reports
-the text without changing a count, and the one global font control resizes
-every card. `test/ui/adhkar_landing_test.dart` proves the «عُدّة» card opens the
-landing, a real category opens its real items, and back returns as expected.
+`test/features/azkar_lab/adhkar_reading_test.dart` covers the remaining-count
+pill and card tap, completion mark, corner share without changing the count,
+prefix/reference/note rendering, large-font card layout, group celebration
+(including reduce motion), font control and per-day progress.
+`test/ui/adhkar_landing_test.dart` and
+`test/ui/dua_categories_screen_test.dart` prove the «عُدّة» card opens the
+landing, «الأدعية» opens the doors picker, a door opens its real supplications,
+and back returns as expected.
 
 ```bash
 flutter test test/features/azkar_lab
@@ -107,10 +121,11 @@ flutter test test/features/azkar_lab
 From this checkout (no Flutter SDK) only `./tool/preflight.sh` runs locally.
 ## 1.2.1 update
 
-The reading footer is now a floating bar; counters start at 0 and cycle
-0 → required count → 0; the default font is the smallest step; share sends a
-rendered card PNG with the app mark (not plain text). See
-`docs/adhkar-screen.md` → *1.2.1 reading polish*.
+The reading footer is now a floating bar; counters start at the required count
+and decrement to 0 (stored internally as completed taps); the default font is
+the smallest step; share sends a rendered card PNG with the app mark (not plain
+text). See `docs/adhkar-screen.md` → *1.2.1 reading polish* and the 2026-12-25
+card layout section.
 
 
 ## 1.3.2 OTA — حفظ التقدّم اليومي

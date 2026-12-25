@@ -197,11 +197,16 @@ class _KhatwaCelebrationState extends State<KhatwaCelebration>
         },
       );
 
+  bool _started = false;
+
   @override
-  void initState() {
-    super.initState();
-    final reduced = _effectsOff(context);
-    if (reduced) {
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    final reduceMotion =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    if (reduceMotion || _effectsOff(context)) {
       _controller.value = 1;
     } else {
       _controller.forward();

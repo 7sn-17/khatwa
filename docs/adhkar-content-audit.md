@@ -1,5 +1,17 @@
 # Adhkar content cleanup audit
 
+> **Current corpus — 2026-12-25.** The five Athkari groups now come from
+> Athkari 4.0.10's bundled Hisn al-Muslim database (`sbh_msa_zkrlr.db`,
+> categories الصباح 29، المساء 30، النوم 15، بعد الصلاة 13، الاستيقاظ 3), keeping
+> its exact order, `prefix`, `text`, `repeat`, `note`, Quran `reference`
+> (extracted from the bracketed labels) and light selective tashkeel. The 105
+> supplications in `duas.json` keep their original Khatwa ids/text and each has
+> one `category` among thirteen doors; `daily.json` remains 216. Current file
+> counts: `morning_evening.json` 59, `sleep.json` 15, `prayer.json` 13,
+> `waking.json` 3, `duas.json` 105, `daily.json` 216 — **411** items. The
+> sections below are the historical cleanup record (counts before this
+> selection change) and remain for provenance.
+
 Clean-up of the six bundled Hisn al-Muslim files under
 `assets/adhkar_content/` (schema `{id,text,repeat,type,reference,grading,verified}`,
 plus optional metadata `sourceNote` where guidance or an alternative count had

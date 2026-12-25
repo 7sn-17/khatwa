@@ -41,11 +41,16 @@ class AdhkarCategoryView {
     required this.subtitle,
     required this.slot,
     required this.badge,
+    this.crop,
     this.count,
   });
 
   /// Which category this is.
   final AdhkarCategoryId id;
+
+  /// Optional photo crop for a card that shares one of the six category ids
+  /// (the Dua category picker reuses the same card artwork slots).
+  final Alignment? crop;
 
   /// The category's name («أذكار الصباح»).
   final String title;
@@ -132,3 +137,124 @@ String? adhkarCountLabel(AppLocalizations l10n, AdhkarCategoryView category) {
   if (count == null) return null;
   return category.isDua ? l10n.adhkarDuaCount(count) : l10n.adhkarCount(count);
 }
+
+/// The doors of the supplications collection (الأدعية), in picker order.
+///
+/// Each existing dua belongs to exactly one door; the enum names match the
+/// `category` keys in `assets/adhkar_content/duas.json`.
+enum DuaCategoryId {
+  /// الهم والقلق والفرج.
+  distress,
+
+  /// الرزق والبركة.
+  provision,
+
+  /// العافية والشفاء.
+  healing,
+
+  /// العلم والدراسة والامتحانات.
+  study,
+
+  /// الاستغفار والتوبة.
+  forgiveness,
+
+  /// الصلاة والعبادة.
+  prayer,
+
+  /// النوم والاستيقاظ.
+  sleep,
+
+  /// الطعام واللباس والمنزل.
+  daily,
+
+  /// الحماية من الشرور.
+  protection,
+
+  /// المطر والرياح والأيام.
+  nature,
+
+  /// الآخرة والجنائز.
+  afterlife,
+
+  /// الأدعية الجامعة.
+  general,
+
+  /// أدعية الصباح والمساء.
+  morningEvening,
+}
+
+/// The Dua category cards, built from the app's own l10n and artwork slots.
+///
+/// [counts] maps each door to its real number of supplications; when omitted
+/// the count is hidden rather than invented.
+List<AdhkarCategoryView> duaCategories(
+  AppLocalizations l10n, {
+  Map<DuaCategoryId, int>? counts,
+}) => <AdhkarCategoryView>[
+  for (final id in DuaCategoryId.values)
+    AdhkarCategoryView(
+      id: AdhkarCategoryId.duas,
+      title: switch (id) {
+        DuaCategoryId.distress => l10n.duaCatDistress,
+        DuaCategoryId.provision => l10n.duaCatProvision,
+        DuaCategoryId.healing => l10n.duaCatHealing,
+        DuaCategoryId.study => l10n.duaCatStudy,
+        DuaCategoryId.forgiveness => l10n.duaCatForgiveness,
+        DuaCategoryId.prayer => l10n.duaCatPrayer,
+        DuaCategoryId.sleep => l10n.duaCatSleep,
+        DuaCategoryId.daily => l10n.duaCatDaily,
+        DuaCategoryId.protection => l10n.duaCatProtection,
+        DuaCategoryId.nature => l10n.duaCatNature,
+        DuaCategoryId.afterlife => l10n.duaCatAfterlife,
+        DuaCategoryId.general => l10n.duaCatGeneral,
+        DuaCategoryId.morningEvening => l10n.duaCatMorningEvening,
+      },
+      subtitle: switch (id) {
+        DuaCategoryId.distress => l10n.duaCatDistressSub,
+        DuaCategoryId.provision => l10n.duaCatProvisionSub,
+        DuaCategoryId.healing => l10n.duaCatHealingSub,
+        DuaCategoryId.study => l10n.duaCatStudySub,
+        DuaCategoryId.forgiveness => l10n.duaCatForgivenessSub,
+        DuaCategoryId.prayer => l10n.duaCatPrayerSub,
+        DuaCategoryId.sleep => l10n.duaCatSleepSub,
+        DuaCategoryId.daily => l10n.duaCatDailySub,
+        DuaCategoryId.protection => l10n.duaCatProtectionSub,
+        DuaCategoryId.nature => l10n.duaCatNatureSub,
+        DuaCategoryId.afterlife => l10n.duaCatAfterlifeSub,
+        DuaCategoryId.general => l10n.duaCatGeneralSub,
+        DuaCategoryId.morningEvening => l10n.duaCatMorningEveningSub,
+      },
+      slot: switch (id) {
+        DuaCategoryId.distress => AdhkarImageSlot.image06,
+        DuaCategoryId.provision => AdhkarImageSlot.image02,
+        DuaCategoryId.healing => AdhkarImageSlot.image07,
+        DuaCategoryId.study => AdhkarImageSlot.image07,
+        DuaCategoryId.forgiveness => AdhkarImageSlot.image03,
+        DuaCategoryId.prayer => AdhkarImageSlot.image04,
+        DuaCategoryId.sleep => AdhkarImageSlot.image05,
+        DuaCategoryId.daily => AdhkarImageSlot.image07,
+        DuaCategoryId.protection => AdhkarImageSlot.image03,
+        DuaCategoryId.nature => AdhkarImageSlot.image02,
+        DuaCategoryId.afterlife => AdhkarImageSlot.image08,
+        DuaCategoryId.general => AdhkarImageSlot.image06,
+        DuaCategoryId.morningEvening => AdhkarImageSlot.image02,
+      },
+      badge: switch (id) {
+        DuaCategoryId.distress => AdhkarIcons.misc,
+        DuaCategoryId.provision => AdhkarIcons.morning,
+        DuaCategoryId.healing => AdhkarIcons.reminder,
+        DuaCategoryId.study => AdhkarIcons.categories,
+        DuaCategoryId.forgiveness => AdhkarIcons.evening,
+        DuaCategoryId.prayer => AdhkarIcons.afterPrayer,
+        DuaCategoryId.sleep => AdhkarIcons.sleep,
+        DuaCategoryId.daily => AdhkarIcons.misc,
+        DuaCategoryId.protection => AdhkarIcons.reminder,
+        DuaCategoryId.nature => AdhkarIcons.morning,
+        DuaCategoryId.afterlife => AdhkarIcons.evening,
+        DuaCategoryId.general => AdhkarIcons.duas,
+        DuaCategoryId.morningEvening => AdhkarIcons.morning,
+      },
+      crop: Alignment.centerLeft,
+      count: counts?[id],
+    ),
+];
