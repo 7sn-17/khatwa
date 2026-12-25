@@ -365,10 +365,10 @@ packages:
     dependency: "direct main"
     description:
       name: firebase_analytics
-      sha256: "164920117bfad80b20f9578bd392585453ba760d7b2e67d3f09325bc566b1417"
+      sha256: "183829a0b387a488fec29c4911bf9a6682b093554361a496f8775750fcbec67f"
       url: "https://pub.dev"
     source: hosted
-    version: "13.1.0"
+    version: "13.2.0"
   firebase_analytics_platform_interface:
     dependency: transitive
     description:
