@@ -28,8 +28,11 @@
 > podium/list gap; my-rank value + icon; podium unit word + icon; staggered
 > step rise + golden stars; classification-specific empty copy; podium for
 > 1–3 people; auto-shrink/2-line names on podium, rows and my-rank. Flutter CI
-> is green (686 tests, analyze clean) and SQL suites pass (272 checks). Awaiting
-> owner device retest + explicit approval; nothing is merged or released.
+> is green (686 tests, analyze clean) and SQL suites pass (272 checks). CI's
+> Gradle/patcher attempts are now capped at 12 minutes with live logs and
+> timeout fail-fast (3 network-fetch retries max). Preview build 36 is ready
+> for owner device retest; awaiting explicit approval; nothing is merged or
+> released.
 >
 > **Already done (do not redo):**
 > - Core back end (database, auth, profiles, groups, daily wird, streaks, account deletion), bidding / points / freeze / encouragement, public groups / reports / bans / join approval, khatmah archive / certificate payload, daily backlog — all complete server-side, migrations applied to live Supabase, SQL tests passing.
