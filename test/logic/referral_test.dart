@@ -78,7 +78,7 @@ void main() {
       expect(text, contains('*HASA*'));
       expect(text, contains('تطبيق خطوة - رفيقك لقراءة القرآن'));
       expect(text, contains('انضم إليّ وابدأ رحلتك'));
-      expect(text, contains(AppConstants.directDownloadUrl));
+      expect(text, contains(AppConstants.downloadPageUrl));
     });
 
     test('is never built with an empty code', () {

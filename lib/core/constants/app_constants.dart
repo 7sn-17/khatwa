@@ -13,9 +13,12 @@ class AppConstants {
   static const String packageName = 'com.hasan.khatwa';
   static const String repoUrl = 'https://github.com/7sn-17/khatwa';
 
-  /// Direct APK download of the latest release.
-  static const String directDownloadUrl =
-      'https://github.com/7sn-17/khatwa/releases/latest/download/Khatwa.apk';
+  /// The download page shared with people who do not have the app yet.
+  ///
+  /// The website offers **both** architectures (64-bit and 32-bit), while the
+  /// GitHub release asset this used to name was the 64-bit APK only — a 32-bit
+  /// phone followed the shared link and got a build it could not install.
+  static const String downloadPageUrl = 'https://7sn-17.github.io';
 
   /// The Telegram channel every release is posted to.
   ///
@@ -43,7 +46,7 @@ class AppConstants {
       'في تطبيق *خطوة*. \n'
       'كود الدعوة: $inviteCode\n'
       'لتحميل التطبيق:\n'
-      '> $directDownloadUrl';
+      '> $downloadPageUrl';
 
   /// The **one** invitation message the app shares — from Settings' «مشاركة
   /// التطبيق», from the invitation card and from the first-run question alike
@@ -64,7 +67,7 @@ class AppConstants {
       'استخدم كود الدعوة الخاص بي: *$referralCode*\n'
       '\n'
       '📥 *حمل التطبيق الآن:*\n'
-      '$directDownloadUrl\n';
+      '$downloadPageUrl\n';
 
   /// Contact rows shown on the About screen (the only contact info).
   static const String whatsappNumber = '+963 984 623 461';
