@@ -52,9 +52,9 @@ refused by every RPC inside the dashboard whatever the screen shows.
 
 ```
 ☰  الإحصائيات                    (the panel slides aside to reveal:)
-     ├ الإحصائيات        four headline numbers, الختمات المكتملة first
+     ├ الإحصائيات        hero khatmahs, users/groups pair, wide pages card + updated_at
      ├ المجموعات         search + list/grid, one card per group
-     ├ المستخدمون        search + list/grid, one ban action per card
+     ├ المستخدمون        search + newest-first compact rows; actions expand on tap
      ├ طلبات زيادة الأعضاء  filter: الكل / قيد الانتظار / تم البتّ
      └ إرسال إشعار       one channel, one audience, one preview
 ```
@@ -107,7 +107,7 @@ these notifications are delivered, not merely queued — there is no blocker.
 | `admin_member_limit_requests(status, group, exclude)` | the pending badge (once per dashboard open) and the requests section | ≤100 rows, two joins, oldest first, carrying the group's **cached** member count so a card never counts |
 | `admin_stats_get()` | the statistics section | **one row** of `admin_stats`; no scan of the reading history |
 | `admin_groups_list(search, limit, offset)` | the groups section, once per search/page | ≤50 rows, one join, reading `groups.member_count` instead of a count per row |
-| `admin_users_list(search, limit, offset)` | the users section, once per search/page | ≤50 rows, with the group counts and page totals for that page only |
+| `admin_users_list(search, limit, offset)` | the users section, once per search/page | ≤50 rows, ordered by latest sign-in (`coalesce(auth.users.last_sign_in_at, profiles.created_at)`) descending, with the group counts and page totals for that page only |
 | `admin_group_members(group)` | only when a group is opened | one group's roster, ≤50 rows |
 | `admin_set_group_limit(group, limit)` | a limit override | one update + one audit row, returning the settled numbers so the card updates **in place** |
 
@@ -125,9 +125,14 @@ admin screen once showed initials where every other screen showed the photo.
 
 No Realtime, no polling, and no timer anywhere. The dashboard reads the pending
 count when it opens, a section reads its own data the first time it is shown and
-keeps it for the session, and the list/grid toggle plus the request filters cost
-**nothing** — they filter what is already loaded. A decision invalidates its own
-reads, which is what drops the answered card.
+keeps it for the session, and the groups list/grid toggle plus the request
+filters cost **nothing** — they filter what is already loaded. «المستخدمون» is a
+single compact-row list (no grid toggle): avatar, name, email and the two counts
+only; tapping a row smoothly reveals its four actions underneath (view profile,
+warning, phone/IP ban, account deletion) and tapping again — or opening another
+row — collapses it, so only one row is expanded at a time. Search still runs on
+the server's newest-first list. A decision invalidates its own reads, which is
+what drops the answered card.
 
 **Indexes:** three were dropped with Support (`support_tickets_owner_idx`,
 `support_replies_ticket_idx`, `support_tickets_status_idx`) and none was added.
@@ -239,13 +244,17 @@ dashboard with a *revealed* menu. How it behaves, in the app's own terms:
   it. With reduced-motion on it simply appears and disappears, and no animation
   ever delays the action behind it.
 - **Sections.** A crossfade with a slight rise (200 ms). Each section keeps its
-  scroll, search, filter and list/grid choice for the session, and one that has
-  never been opened is never built — so it never loads anything.
+  scroll, search, filter and (where offered) list/grid choice for the session,
+  and one that has never been opened is never built — so it never loads
+  anything.
 - **Lists.** Search waits for a 350 ms pause before it asks the server (never one
-  query per keystroke), the list/grid toggle reloads nothing and animates into its
-  new arrangement, and further pages append as the admin scrolls. Loading is a
-  small spinner inside the content area; empty and failed states are one quiet
-  line, the failure with «إعادة المحاولة». No skeletons, no invented numbers.
+  query per keystroke), the groups' list/grid toggle reloads nothing and animates
+  into its new arrangement, and further pages append as the admin scrolls. The
+  users list is newest-activity-first and compact: tapping a row expands its
+  actions one row at a time (smooth height/rotation, reduce-motion aware), with
+  the same confirmations as before. Loading is a small spinner inside the content
+  area; empty and failed states are one quiet line, the failure with «إعادة
+  المحاولة». No skeletons, no invented numbers.
 - **Confirmations** are the app's centred popup (`showKhatwaConfirm`), danger ones
   included; toasts are the app's top toast. Colour is never the only signal:
   «محظور», «عامة»/«خاصة», «تمت الموافقة»/«تم الرفض» and the fill bar all carry
@@ -274,10 +283,15 @@ Two signed-in accounts (the app admin's, and a normal one) and one group:
    for the app admin.
 2. The menu reveals behind the panel; dragging and tapping both settle it; the icon
    morphs; light and dark both read correctly.
-3. Statistics: the four numbers show with «الختمات المكتملة» first, and the pending
-   row appears only when a request is waiting and opens the requests section.
-4. Search waits for a typing pause, the list/grid toggle reloads nothing and keeps
-   the scroll position, and the list appends as it is scrolled.
+3. Statistics: the four real numbers show in the new hierarchy — «الختمات
+   المكتملة» hero first, users/groups pair, full-width pages card, and the
+   «آخر تحديث» footer — and the pending row appears only when a request is
+   waiting and opens the requests section. Light/dark and a large system font
+   both read without clipping.
+4. Search waits for a typing pause; the groups list/grid toggle reloads nothing
+   and keeps the scroll position; the users list is newest-first with compact
+   rows, tap reveals the four actions smoothly under only that row, tapping
+   again collapses, and search still works on the sorted list.
 5. A group's limit can be raised with the stepper (never below its member count)
    and the card's «الأعضاء N من M» updates with no reload; deleting a group asks by
    name and tells its members, and the pages they read stay in their totals.

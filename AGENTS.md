@@ -1002,16 +1002,20 @@ design sign-off.
   explains the boards sits beside the filter at the top — the question belongs to
   the screen, not to one board's chips — and the periodic board's metric reads
   «نشاط اليوم», never a bare «N نقاط» that looks like the member's lifetime total
-  (owner, 2026-12-13). A podium name is drawn **alone**, auto-shrinking to a
-  readable minimum and allowed up to two centred lines before any ellipsis; the
-  member's own marker is a small gold «أنت» pill underneath, never a bracket
-  inside the name, which ate the width the name needed and cut it in half. The
-  new Ranking V2 podium always shows for any non-empty board (1–3 people),
-  adds the unit word + icon under each value, and has a finite staggered rise
-  plus golden stars that settle still after entrance (reduce-motion shows the
-  final state immediately). The my-rank card shows the member's own value +
-  icon on the left and uses the same name-fitting care; its empty state copy
-  follows the selected classification.
+  (owner, 2026-12-13). A podium name is drawn **alone** through the shared
+  `KhatwaFitName` (auto-shrink to a 10px effective readable minimum, then up to
+  two centred lines, with ellipsis only for an extreme string); the member's own
+  marker is a small gold «أنت» pill underneath, never a bracket inside the name,
+  which ate the width the name needed and cut it in half. The new Ranking V2
+  podium always shows for any non-empty board (1–3 people), adds the unit word
+  + icon under each value, and has a finite staggered rise plus **few subtle
+  golden stars that twinkle continuously** (gentle appear/fade/drift, painted
+  opacity/offset only, reduce-motion → static subtle few). The period switch is
+  a flat selected pill with no blur shadow spilling past its edge. The my-rank
+  card shows the member's own value + icon on the left and uses the same
+  name-fitting care; its empty state copy follows the selected classification.
+  The chips row is a guarded horizontal scroller — a drag that starts there
+  never changes tabs (see the tab-pager rule below).
 - **Settings carries the invitation as an action, not as a card.** The gold
   **gift** beside the «حسابك ونشاطك» subtitle opens the redeem modal, and turns
   into a **checkmark for ever** once `has_redeemed_invite` is true (tapping it
@@ -1051,6 +1055,14 @@ design sign-off.
   in-between pages are not news and the circle must not be pulled back on the
   way. The check is `shellDriving` — not "did a finger do this" — because an
   accessibility scroll moves the pages too, and that one *is* news.
+  **A horizontal scroller inside a tab owns its own gesture.** Any horizontal
+  `SingleChildScrollView`/`ListView` inside a tab page is wrapped in
+  `KhatwaHorizontalSwipeGuard` with an enlarged opaque hit area and
+  `AlwaysScrollableScrollPhysics`, so a drag that starts on it (or its padding)
+  pauses the pager and cannot turn the tab — even when the content fits. Audit
+  every horizontal scroller (the ranking chips, report status chips, reminder
+  group chips); tab paging only moves from a deliberate swipe outside them.
+  `test/ui/tab_pager_test.dart` holds the guard down.
   RTL is left to the ambient `Directionality` (never pinned LTR, and never
   `reverse`): tab 0 sits at the right, exactly where the bar mirrors it, so a
   left swipe lands on the tab whose icon is on the right.
@@ -1675,14 +1687,26 @@ ship, and CI is expected to refuse it.
     no «شجّعه» anywhere in profile; red report button; name-only shared groups;
     Saturday–Friday labelled week strip (check/x/gold clock, no summary);
     earned-badges-only grid (×N / الآن). Statistics: five-source «مصدر النقاط»
-    card + all 16 badges in three groups with locked/progress (`my_badge_stats`).
+    card with a **«يومي» / «الكل»** selector (daily from
+    `my_points_sources_today`, current Asia/Damascus day, summing exactly to
+    today's total; all-time from `my_points_sources`) + all 16 badges in three
+    groups with locked/progress (`my_badge_stats`). The member profile avatar
+    keeps top headroom so its gold ring and glow are never clipped.
   - **Invitations:** confirm after invitee completes **3 distinct days**
     (`referral_qualifies`); +5 link bonus and one-time paid once unchanged.
   - **Freeze:** stays `public.freeze_price()` (100) for now; recommendation to
     raise to 150 is pending owner approval — do not change it unasked.
   - **Migration order:** `20261225010000` points/pages/adhkar/referrals,
     `20261225020000` badges/seasons/ranking, `20261225030000` profile/badge
-    reads/celebrations. Tests: `supabase/tests/ranking_v2.sql` + full harness.
+    reads/celebrations, `20261225040000` daily points source + admin users
+    newest-first order. Tests: `supabase/tests/ranking_v2.sql` + full harness.
+  - **App-admin lists/stats:** «المستخدِمون» is newest activity first
+    (`coalesce(auth.users.last_sign_in_at, profiles.created_at)`), with compact
+    rows (avatar, name, email, groups/pages counts) whose four actions expand
+    under one tapped row at a time; search still runs on that sorted list.
+    «الإحصائيات» uses the same hierarchy/tokens: hero khatmahs, users/groups
+    pair, wide pages card, and the real `updated_at` footer; numbers scale down
+    rather than clip and labels wrap.
 - Completions carry an `idempotency_key`; offline syncs use real client time but
   server midnight still decides the day.
 - Admin leaves without a successor → **oldest member becomes admin**.

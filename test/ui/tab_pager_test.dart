@@ -250,7 +250,7 @@ void main() {
             child: Scaffold(
               body: KhatwaTabPager(
                 controller: controller,
-                onChanged: settled.add,
+                onPageChanged: settled.add,
                 pages: <Widget>[
                   Column(
                     children: <Widget>[

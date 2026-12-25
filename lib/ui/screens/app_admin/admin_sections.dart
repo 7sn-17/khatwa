@@ -136,7 +136,6 @@ class AdminStatsSection extends ConsumerWidget {
       ),
       children: <Widget>[
         Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
           children: <Widget>[
             Expanded(
               child: Column(
@@ -281,7 +280,6 @@ class AdminStatsSection extends ConsumerWidget {
               child: Padding(
                 padding: const EdgeInsets.all(13),
                 child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: <Widget>[
                     Container(
                       width: 38,
@@ -1343,7 +1341,7 @@ class _AdminUsersSectionState extends ConsumerState<AdminUsersSection> {
             hint: l10n.adminDashSearchUsers,
             onChanged: (value) {
               if (_expandedId != null) setState(() => _expandedId = null);
-              ref.read(appAdminUsersProvider.notifier).search(value);
+              unawaited(ref.read(appAdminUsersProvider.notifier).search(value));
             },
           ),
         ),

@@ -353,7 +353,6 @@ class AdminStatCard extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         decoration: cardDecoration,
         child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
           children: <Widget>[
             iconTile,
             const SizedBox(width: 12),
@@ -372,7 +371,6 @@ class AdminStatCard extends StatelessWidget {
             ),
             const SizedBox(width: 12),
             Flexible(
-              fit: FlexFit.loose,
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: AlignmentDirectional.centerEnd,

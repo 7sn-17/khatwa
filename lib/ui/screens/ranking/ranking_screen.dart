@@ -15,9 +15,9 @@ import 'package:khatwa/logic/providers/reports_provider.dart';
 import 'package:khatwa/ui/models/group_look.dart';
 import 'package:khatwa/ui/screens/member/member_profile_screen.dart';
 import 'package:khatwa/ui/widgets/design/fit_name.dart';
-import 'package:khatwa/ui/widgets/horizontal_swipe_guard.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_skeleton.dart';
+import 'package:khatwa/ui/widgets/horizontal_swipe_guard.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:khatwa/ui/widgets/ranking_help_dialog.dart';
@@ -1068,8 +1068,8 @@ class _PodiumStarsPainter extends CustomPainter {
     _StarSpec(0.10, 0.18, 4.2, 0.04, 0.34),
     _StarSpec(0.27, 0.43, 2.8, 0.31, 0.26),
     _StarSpec(0.45, 0.14, 3.4, 0.55, 0.30),
-    _StarSpec(0.66, 0.26, 3.0, 0.18, 0.28),
-    _StarSpec(0.86, 0.14, 4.0, 0.72, 0.32),
+    _StarSpec(0.66, 0.26, 3, 0.18, 0.28),
+    _StarSpec(0.86, 0.14, 4, 0.72, 0.32),
     _StarSpec(0.92, 0.50, 2.7, 0.44, 0.24),
     _StarSpec(0.16, 0.66, 2.6, 0.82, 0.22),
   ];

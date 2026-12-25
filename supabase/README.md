@@ -1709,6 +1709,7 @@ Three additive migrations (no old migration edited):
 | `20261225010000_ranking_v2_points_pages_adhkar.sql` | `page_reads` + `record_page_display` (30s display, once per user/day/page across groups, 48h offline); `adhkar_item_completions` + `record_adhkar_item` (item completion, `too_fast`, idempotent); new score columns on `global_points_days`/`points_ledger` (`wird_points`, `extra_pages`, `adhkar_points`, `streak_points`, `reward_points`, `referral_points`); `weekly_bonuses`/`khatmah_bonuses`; `recompute_user_day` and the new per-member day ceiling; `my_points_sources`, updated `my_stats`/`my_totals`; Damascus solar Fajr/Asr helpers; invitations confirm on **3 distinct completed days** via `referral_qualifies`; future khatmah +100 trigger; old-day breakdown backfill only (never rescores) |
 | `20261225020000_ranking_v2_badges_seasons_ranking.sql` | `badge_awards`, `badge_celebrations`, `badge_leaders`, `season_closures`, `ranking_places`; 16-badge `award_badge`/`evaluate_user_badges`/`evaluate_leader_badge`; fixed `season_bounds` (Sat–Fri week / calendar month / all-time); `close_season` (full-week +30, perfect week, champions/top3/top10, counters/celebrations); `ranking_values`, `get_ranking_board`, `my_ranking_position`, `ranking_season_clock`, `snapshot_ranking_places`; real-history badge/season backfill; `run_midnight_job` closes seasons and snapshots places |
 | `20261225030000_ranking_v2_profile_badges_reads.sql` | `member_earned_badges`, `member_week_strip`; V2 `member_profile_summary` (general streak + join date, no role on general, earned badges only; existing penalty/capability shape kept for admin/security contracts); `my_badge_stats` (all 16 with locked/progress); celebration reads/mark-shown RPCs; tie-break update on legacy leaderboard RPC |
+| `20261225040000_ranking_v2_device_fixes.sql` | `my_points_sources_today()` reads the caller's authoritative `global_points_days` row for the current Asia/Damascus day (five sources, `total` = exact sum; no row returns zeroes); `admin_users_list` orders by `coalesce(auth.users.last_sign_in_at, profiles.created_at)` descending (newest activity first), preserving search, signature and grants |
 
 Notes:
 - All new tables have RLS enabled and no client grants; the app only uses the
@@ -1721,12 +1722,15 @@ Notes:
   recommendation is 150 pending owner approval.
 - Tests: `supabase/tests/ranking_v2.sql` (points worked examples, anti-cheat,
   3-day invitations, seasons/bonuses, ranking/movement, badges/backfill,
-  leader transfer, celebrations, profile, stats) plus the refreshed
-  `phase_6b_backlog.sql` and `referrals.sql`; full harness green (272 checks).
+  leader transfer, celebrations, profile, stats, today's points sources sum
+  and zero-day) plus `stage_d2_admin_dashboard.sql` (newest-sign-in order) and
+  the refreshed `phase_6b_backlog.sql` and `referrals.sql`; full harness green
+  (274 checks).
 - **Applied to the remote project `nauuumdjpdqnqgcdtwkb` on 2026-12-25** as
-  three recorded migrations (`ranking_v2_points_pages_adhkar`,
-  `ranking_v2_badges_seasons_ranking`, `ranking_v2_profile_badges_reads`).
-  Verified live: 7 new tables present with RLS enabled and zero client grants;
-  new columns/RPCs present; existing data untouched (89 profiles, 116
-  global-point days, 121 ledger rows); 15 badge awards/celebrations and one
-  historical season closure backfilled from real history.
+  four recorded migrations (`ranking_v2_points_pages_adhkar`,
+  `ranking_v2_badges_seasons_ranking`, `ranking_v2_profile_badges_reads`,
+  `ranking_v2_device_fixes`). Verified live: 7 new tables present with RLS
+  enabled and zero client grants; new columns/RPCs present; existing data
+  untouched (89 profiles, 116 global-point days, 121 ledger rows); 15 badge
+  awards/celebrations and one historical season closure backfilled from real
+  history.

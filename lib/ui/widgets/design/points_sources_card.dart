@@ -253,7 +253,6 @@ class _SourceRow extends StatelessWidget {
     final t = KhatwaTokens.of(context);
     final zero = part.value <= 0;
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Container(
           width: 34,
@@ -275,7 +274,6 @@ class _SourceRow extends StatelessWidget {
         ),
         const SizedBox(width: 8),
         Flexible(
-          fit: FlexFit.loose,
           child: Text(
             amount,
             textAlign: TextAlign.end,
@@ -332,7 +330,6 @@ class _TotalRow extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           Flexible(
-            fit: FlexFit.loose,
             child: Text(
               amount,
               textAlign: TextAlign.end,

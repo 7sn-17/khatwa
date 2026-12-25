@@ -45,7 +45,7 @@ void main() {
         expect(paragraph.didExceedMaxLines, isFalse, reason: name);
         final text = tester.widget<Text>(find.text(name));
         expect(text.maxLines, lessThanOrEqualTo(2), reason: name);
-        expect(text.style!.fontSize!, lessThan(16), reason: name);
+        expect(text.style!.fontSize, lessThan(16), reason: name);
       }
     },
   );
@@ -58,8 +58,8 @@ void main() {
     await tester.pump();
     final text = tester.widget<Text>(find.text(extreme));
     expect(text.maxLines, 2);
-    expect(text.style!.fontSize!, lessThanOrEqualTo(16));
+    expect(text.style!.fontSize, lessThanOrEqualTo(16));
     // The minimum effective size is 10 px at 1.6 scale: 6.25 logical px.
-    expect(text.style!.fontSize!, greaterThanOrEqualTo(6.2));
+    expect(text.style!.fontSize, greaterThanOrEqualTo(6.2));
   });
 }

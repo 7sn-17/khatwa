@@ -30,9 +30,15 @@
 > 1–3 people; auto-shrink/2-line names on podium, rows and my-rank. Flutter CI
 > is green (686 tests, analyze clean) and SQL suites pass (272 checks). CI's
 > Gradle/patcher attempts are now capped at 12 minutes with live logs and
-> timeout fail-fast (3 network-fetch retries max). Preview build 36 is ready
-> for owner device retest; awaiting explicit approval; nothing is merged or
-> released.
+> timeout fail-fast (3 network-fetch retries max). Preview build 36 was tested
+> on device; the owner's second round of fixes is implemented (About contact
+> order; daily/all-time points source selector; full-fit podium names; profile
+> avatar headroom; flat period switcher; subtle continuous podium stars;
+> guarded horizontal scrollers; newest-first expandable admin users rows;
+> admin statistics redesign) with `20261225040000_ranking_v2_device_fixes.sql`
+> applied remotely and the harness green (274 checks). Delivery is the OTA
+> patch against the current public `1.3.3+34` host, per the owner's direct
+> release request; no new preview build.
 >
 > **Already done (do not redo):**
 > - Core back end (database, auth, profiles, groups, daily wird, streaks, account deletion), bidding / points / freeze / encouragement, public groups / reports / bans / join approval, khatmah archive / certificate payload, daily backlog — all complete server-side, migrations applied to live Supabase, SQL tests passing.
