@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/ui/widgets/design/badges.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,8 +6,8 @@ import 'package:material_ui/material_ui.dart';
 ///
 /// The backdrop is a plain dark dim plus a soft golden radial glow — the app
 /// draws no `BackdropFilter` anywhere. The badge springs in slowly over ~1.4s
-/// using transform and fade only, then floats gently. Reduced motion shows it
-/// at rest immediately.
+/// using transform and fade only, then comes to a complete stop. Reduced motion
+/// shows it at rest immediately.
 class BadgeCelebration extends StatefulWidget {
   /// Creates the celebration.
   const BadgeCelebration({
@@ -55,9 +53,8 @@ class BadgeCelebration extends StatefulWidget {
 }
 
 class _BadgeCelebrationState extends State<BadgeCelebration>
-    with TickerProviderStateMixin {
+    with SingleTickerProviderStateMixin {
   late final AnimationController _entrance;
-  late final AnimationController _float;
   late final Animation<double> _spring;
 
   @override
@@ -66,10 +63,6 @@ class _BadgeCelebrationState extends State<BadgeCelebration>
     _entrance = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1400),
-    );
-    _float = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 2400),
     );
     _spring = CurvedAnimation(
       parent: _entrance,
@@ -81,25 +74,19 @@ class _BadgeCelebrationState extends State<BadgeCelebration>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final reduce = MediaQuery.disableAnimationsOf(context);
-    if (reduce) {
+    if (MediaQuery.disableAnimationsOf(context)) {
       _entrance.value = 1;
-      _float.stop();
-    } else if (!_float.isAnimating) {
-      _float.repeat(reverse: true);
     }
   }
 
   @override
   void dispose() {
     _entrance.dispose();
-    _float.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final reduce = MediaQuery.disableAnimationsOf(context);
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -124,14 +111,12 @@ class _BadgeCelebrationState extends State<BadgeCelebration>
               child: FadeTransition(
                 opacity: _spring,
                 child: AnimatedBuilder(
-                  animation: _float,
+                  animation: _entrance,
                   builder: (context, child) {
-                    final t = reduce ? 1.0 : _spring.value;
-                    final floatY = reduce
-                        ? 0.0
-                        : math.sin(_float.value * math.pi * 2) * 4;
+                    final t = _spring.value;
                     return Transform.translate(
-                      offset: Offset(0, 40 * (1 - t) + floatY),
+                      key: const ValueKey('badge-celebration-motion'),
+                      offset: Offset(0, 40 * (1 - t)),
                       child: Transform.scale(
                         scale: 0.6 + 0.4 * t,
                         child: child,

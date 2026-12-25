@@ -23,8 +23,13 @@
 > the live objects verified. Flutter CI is green (681 tests, analyze clean).
 > points/progress/eligibility rules are in `PRD.md` §10.4/§11 and
 > `docs/points-economy.md`. Delivery is planned as an **OTA patch** (Dart/UI
-> only) against the 1.3.3+34 host. Awaiting owner device test + explicit
-> approval; nothing is merged or released.
+> only) against the 1.3.3+34 host. Owner device-test fixes applied on
+> `feature/ranking-badges-v8`: badge celebration settles still after entrance;
+> podium/list gap; my-rank value + icon; podium unit word + icon; staggered
+> step rise + golden stars; classification-specific empty copy; podium for
+> 1–3 people; auto-shrink/2-line names on podium, rows and my-rank. Flutter CI
+> is green (686 tests, analyze clean) and SQL suites pass (272 checks). Awaiting
+> owner device retest + explicit approval; nothing is merged or released.
 >
 > **Already done (do not redo):**
 > - Core back end (database, auth, profiles, groups, daily wird, streaks, account deletion), bidding / points / freeze / encouragement, public groups / reports / bans / join approval, khatmah archive / certificate payload, daily backlog — all complete server-side, migrations applied to live Supabase, SQL tests passing.

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khatwa/core/errors/report_exception.dart';
@@ -21,6 +22,32 @@ import 'package:khatwa/ui/widgets/ranking_help_dialog.dart';
 import 'package:khatwa/ui/widgets/report_form_sheet.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
+
+extension on RankingClassification {
+  IconData get icon => switch (this) {
+    RankingClassification.pages => LucideIcons.fileText,
+    RankingClassification.points => LucideIcons.star,
+    RankingClassification.khatmahs => LucideIcons.bookOpenCheck,
+    RankingClassification.streak => LucideIcons.flame,
+    RankingClassification.invitations => LucideIcons.userPlus,
+  };
+
+  String unitLabel(AppLocalizations l10n) => switch (this) {
+    RankingClassification.pages => l10n.rankUnitPages,
+    RankingClassification.points => l10n.rankUnitPoints,
+    RankingClassification.khatmahs => l10n.rankUnitKhatmahs,
+    RankingClassification.streak => l10n.rankUnitStreak,
+    RankingClassification.invitations => l10n.rankUnitInvitations,
+  };
+
+  String emptyDetail(AppLocalizations l10n) => switch (this) {
+    RankingClassification.pages => l10n.rankEmptyPages,
+    RankingClassification.points => l10n.rankEmptyPoints,
+    RankingClassification.khatmahs => l10n.rankEmptyKhatmahs,
+    RankingClassification.streak => l10n.rankEmptyStreak,
+    RankingClassification.invitations => l10n.rankEmptyInvitations,
+  };
+}
 
 /// The new ranking tab: one app-wide board, five classifications, fixed
 /// seasons, a podium, movement arrows and the in-flow «ترتيبك» card at the end.
@@ -154,9 +181,9 @@ class _RankingScreenState extends ConsumerState<RankingScreen> {
                 Padding(
                   padding: const EdgeInsets.only(top: 20),
                   child: KhatwaEmptyState(
-                    icon: LucideIcons.trophy,
+                    icon: _classification.icon,
                     title: l10n.ranking,
-                    detail: l10n.globalRankingEmpty,
+                    detail: _classification.emptyDetail(l10n),
                   ),
                 )
               else
@@ -184,6 +211,8 @@ class _RankingScreenState extends ConsumerState<RankingScreen> {
                   })(),
                   scopeLabel: l10n.generalRanking,
                   periodLabel: _periodLabel(l10n, period),
+                  value: snapshot.position?.value ?? 0,
+                  valueIcon: _classification.icon,
                   onTap: () => _openMyProfile(
                     name: myName,
                     avatarUrl: myAvatar,
@@ -553,14 +582,6 @@ class _Board extends StatelessWidget {
   final DateTime serverNow;
   final ValueChanged<RankingBoardRow> onEntryTap;
 
-  IconData get _valueIcon => switch (classification) {
-    RankingClassification.pages => LucideIcons.fileText,
-    RankingClassification.points => LucideIcons.star,
-    RankingClassification.khatmahs => LucideIcons.bookOpenCheck,
-    RankingClassification.streak => LucideIcons.flame,
-    RankingClassification.invitations => LucideIcons.userPlus,
-  };
-
   String _topLine(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     if (classification == RankingClassification.streak) {
@@ -581,50 +602,142 @@ class _Board extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final rows = snapshot.rows;
-    final podium = rows.length >= 3
-        ? rows.take(3).toList()
-        : const <RankingBoardRow>[];
-    final rest = rows.length >= 3 ? rows.skip(3).toList() : rows;
+    final top = rows.take(3).toList();
+    final rest = rows.skip(3).toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (podium.length == 3)
+        if (top.isNotEmpty)
           _Podium(
-            first: podium[0],
-            second: podium[1],
-            third: podium[2],
+            first: top[0],
+            second: top.length > 1 ? top[1] : null,
+            third: top.length > 2 ? top[2] : null,
             topLine: _topLine(context),
-            valueIcon: _valueIcon,
+            valueIcon: classification.icon,
+            unitLabel: classification.unitLabel(l10n),
             onTap: onEntryTap,
           ),
-        if (rest.isNotEmpty)
-          _RowsCard(rows: rest, valueIcon: _valueIcon, onTap: onEntryTap),
+        if (rest.isNotEmpty) ...[
+          if (top.isNotEmpty) const SizedBox(height: 10),
+          _RowsCard(
+            rows: rest,
+            valueIcon: classification.icon,
+            onTap: onEntryTap,
+          ),
+        ],
       ],
     );
   }
 }
 
-class _Podium extends StatelessWidget {
+class _Podium extends StatefulWidget {
   const _Podium({
     required this.first,
     required this.second,
     required this.third,
     required this.topLine,
     required this.valueIcon,
+    required this.unitLabel,
     required this.onTap,
   });
 
   final RankingBoardRow first;
-  final RankingBoardRow second;
-  final RankingBoardRow third;
+  final RankingBoardRow? second;
+  final RankingBoardRow? third;
   final String topLine;
   final IconData valueIcon;
+  final String unitLabel;
   final ValueChanged<RankingBoardRow> onTap;
+
+  @override
+  State<_Podium> createState() => _PodiumState();
+}
+
+class _PodiumState extends State<_Podium> with SingleTickerProviderStateMixin {
+  late final AnimationController _entrance;
+  late final List<Animation<double>> _rises;
+  var _started = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _entrance = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 950),
+    );
+    _rises = [
+      for (var order = 0; order < 3; order++)
+        CurvedAnimation(
+          parent: _entrance,
+          curve: Interval(
+            0.12 * order,
+            (0.70 + 0.12 * order).clamp(0.0, 1.0),
+            curve: Curves.easeOutCubic,
+          ),
+        ),
+    ];
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _entrance.value = 1;
+    } else {
+      _entrance.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _entrance.dispose();
+    super.dispose();
+  }
+
+  Widget _slot({
+    required int order,
+    required double height,
+    required bool first,
+    required RankingBoardRow? entry,
+  }) {
+    final flex = first ? 115 : 100;
+    if (entry == null) {
+      return Expanded(
+        flex: flex,
+        child: SizedBox(height: height),
+      );
+    }
+    final rise = _rises[order];
+    return Expanded(
+      flex: flex,
+      child: FadeTransition(
+        opacity: rise,
+        child: SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(0, 0.20),
+            end: Offset.zero,
+          ).animate(rise),
+          child: _Pod(
+            entry: entry,
+            height: height,
+            valueIcon: widget.valueIcon,
+            unitLabel: widget.unitLabel,
+            first: first,
+            onTap: widget.onTap,
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     return Container(
+      clipBehavior: Clip.antiAlias,
       padding: const EdgeInsets.fromLTRB(10, 16, 10, 0),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(30),
@@ -643,56 +756,64 @@ class _Podium extends StatelessWidget {
           ),
         ],
       ),
-      child: Column(
+      child: Stack(
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(
-                LucideIcons.hourglass,
-                size: 14,
-                color: Color(0xFFCFE6DA),
-              ),
-              const SizedBox(width: 7),
-              Flexible(
-                child: Text(
-                  topLine,
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: Color(0xFFCFE6DA),
-                    fontFamily: AppTheme.fontFamily,
-                  ),
-                ),
-              ),
-            ],
+          Positioned.fill(
+            child: CustomPaint(
+              painter: _PodiumStarsPainter(animation: _entrance),
+            ),
           ),
-          const SizedBox(height: 8),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
+          Column(
             children: [
-              _Pod(
-                entry: second,
-                height: 96,
-                valueIcon: valueIcon,
-                onTap: onTap,
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(
+                    LucideIcons.hourglass,
+                    size: 14,
+                    color: Color(0xFFCFE6DA),
+                  ),
+                  const SizedBox(width: 7),
+                  Flexible(
+                    child: Text(
+                      widget.topLine,
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: Color(0xFFCFE6DA),
+                        fontFamily: AppTheme.fontFamily,
+                      ),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 6),
-              _Pod(
-                entry: first,
-                height: 118,
-                first: true,
-                valueIcon: valueIcon,
-                onTap: onTap,
-              ),
-              const SizedBox(width: 6),
-              _Pod(
-                entry: third,
-                height: 84,
-                valueIcon: valueIcon,
-                onTap: onTap,
+              const SizedBox(height: 8),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  _slot(
+                    order: 1,
+                    entry: widget.second,
+                    height: 96,
+                    first: false,
+                  ),
+                  const SizedBox(width: 6),
+                  _slot(
+                    order: 0,
+                    entry: widget.first,
+                    height: 118,
+                    first: true,
+                  ),
+                  const SizedBox(width: 6),
+                  _slot(
+                    order: 2,
+                    entry: widget.third,
+                    height: 84,
+                    first: false,
+                  ),
+                ],
               ),
             ],
           ),
@@ -707,6 +828,7 @@ class _Pod extends StatelessWidget {
     required this.entry,
     required this.height,
     required this.valueIcon,
+    required this.unitLabel,
     required this.onTap,
     this.first = false,
   });
@@ -714,6 +836,7 @@ class _Pod extends StatelessWidget {
   final RankingBoardRow entry;
   final double height;
   final IconData valueIcon;
+  final String unitLabel;
   final bool first;
   final ValueChanged<RankingBoardRow> onTap;
 
@@ -728,106 +851,100 @@ class _Pod extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final metal = _metals[entry.place] ?? _metals[3]!;
     final color = GroupLook.colorsFor(null, entry.userId).$1;
-    return Expanded(
-      flex: first ? 115 : 100,
-      child: Semantics(
-        button: true,
-        label: entry.displayName,
-        child: GestureDetector(
-          onTap: () => onTap(entry),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (first)
-                const Icon(
-                  LucideIcons.crown,
-                  size: 30,
-                  color: Color(0xFFFFD878),
+    return Semantics(
+      button: true,
+      label: entry.displayName,
+      child: GestureDetector(
+        onTap: () => onTap(entry),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (first)
+              const Icon(LucideIcons.crown, size: 30, color: Color(0xFFFFD878)),
+            Stack(
+              clipBehavior: Clip.none,
+              alignment: Alignment.center,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(3),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: LinearGradient(colors: metal),
+                  ),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: KhatwaColors.hero, width: 2),
+                    ),
+                    child: KhatwaAvatar(
+                      name: entry.displayName,
+                      backgroundColor: color,
+                      imageUrl: entry.avatarUrl,
+                      size: first ? 74 : 54,
+                    ),
+                  ),
                 ),
-              Stack(
-                clipBehavior: Clip.none,
-                alignment: Alignment.center,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(3),
+                Positioned(
+                  bottom: -9,
+                  child: Container(
+                    width: 22,
+                    height: 22,
+                    alignment: Alignment.center,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       gradient: LinearGradient(colors: metal),
                     ),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(color: KhatwaColors.hero, width: 2),
+                    child: Text(
+                      '${entry.place}',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF1D1503),
+                        fontFamily: AppTheme.fontFamily,
                       ),
-                      child: KhatwaAvatar(
-                        name: entry.displayName,
-                        backgroundColor: color,
-                        imageUrl: entry.avatarUrl,
-                        size: first ? 74 : 54,
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    bottom: -9,
-                    child: Container(
-                      width: 22,
-                      height: 22,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: LinearGradient(colors: metal),
-                      ),
-                      child: Text(
-                        '${entry.place}',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF1D1503),
-                          fontFamily: AppTheme.fontFamily,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Text(
-                entry.displayName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white,
-                  fontFamily: AppTheme.fontFamily,
-                ),
-              ),
-              if (entry.isMe)
-                Container(
-                  margin: const EdgeInsets.only(top: 3),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 7,
-                    vertical: 1,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFC08A2E),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    l10n.rankingYouBadge,
-                    style: const TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
-                      fontFamily: AppTheme.fontFamily,
                     ),
                   ),
                 ),
-              const SizedBox(height: 8),
+              ],
+            ),
+            const SizedBox(height: 10),
+            _FitName(
+              entry.displayName,
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+                fontFamily: AppTheme.fontFamily,
+                height: 1.25,
+              ),
+            ),
+            if (entry.isMe)
               Container(
+                margin: const EdgeInsets.only(top: 3),
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFC08A2E),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  l10n.rankingYouBadge,
+                  style: const TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                    fontFamily: AppTheme.fontFamily,
+                  ),
+                ),
+              ),
+            const SizedBox(height: 8),
+            ConstrainedBox(
+              constraints: BoxConstraints(minHeight: height),
+              child: Container(
                 width: double.infinity,
-                height: height,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 4,
+                  vertical: 10,
+                ),
                 decoration: BoxDecoration(
                   borderRadius: const BorderRadius.vertical(
                     top: Radius.circular(16),
@@ -843,6 +960,7 @@ class _Pod extends StatelessWidget {
                   border: Border(top: BorderSide(color: metal[0], width: 3)),
                 ),
                 child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     FittedBox(
@@ -852,21 +970,190 @@ class _Pod extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 26,
                           fontWeight: FontWeight.w700,
+                          height: 1.1,
                           color: metal[0],
                           fontFamily: AppTheme.fontFamily,
                         ),
                       ),
                     ),
-                    Icon(valueIcon, size: 12, color: const Color(0xFFD8EBE3)),
+                    const SizedBox(height: 2),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            unitLabel,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFFD8EBE3),
+                              fontFamily: AppTheme.fontFamily,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Icon(
+                            valueIcon,
+                            size: 11,
+                            color: const Color(0xFFD8EBE3),
+                          ),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
   }
+}
+
+class _StarSpec {
+  const _StarSpec(this.x, this.y, this.size, this.delay, this.alpha);
+
+  final double x;
+  final double y;
+  final double size;
+  final double delay;
+  final double alpha;
+}
+
+class _PodiumStarsPainter extends CustomPainter {
+  _PodiumStarsPainter({required this.animation}) : super(repaint: animation);
+
+  final Animation<double> animation;
+
+  static const _stars = <_StarSpec>[
+    _StarSpec(0.08, 0.16, 7, 0, 0.75),
+    _StarSpec(0.16, 0.42, 4, 0.08, 0.45),
+    _StarSpec(0.24, 0.12, 5, 0.16, 0.60),
+    _StarSpec(0.34, 0.28, 3.5, 0.04, 0.35),
+    _StarSpec(0.44, 0.10, 5, 0.12, 0.55),
+    _StarSpec(0.56, 0.22, 4, 0.20, 0.50),
+    _StarSpec(0.68, 0.10, 6, 0.06, 0.65),
+    _StarSpec(0.78, 0.30, 4, 0.18, 0.45),
+    _StarSpec(0.90, 0.16, 7, 0.02, 0.75),
+    _StarSpec(0.94, 0.48, 4, 0.22, 0.45),
+    _StarSpec(0.06, 0.58, 4, 0.14, 0.40),
+    _StarSpec(0.20, 0.72, 3.5, 0.24, 0.35),
+    _StarSpec(0.36, 0.52, 4.5, 0.10, 0.45),
+    _StarSpec(0.64, 0.58, 4, 0.18, 0.40),
+    _StarSpec(0.82, 0.70, 5, 0.26, 0.50),
+    _StarSpec(0.92, 0.62, 3.5, 0.12, 0.35),
+    _StarSpec(0.50, 0.44, 3.5, 0.28, 0.30),
+  ];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final t = animation.value;
+    for (final star in _stars) {
+      final local = ((t - star.delay) / 0.45).clamp(0.0, 1.0);
+      if (local <= 0) continue;
+      final pulse = local >= 1
+          ? 1.0
+          : local * (1 + 0.35 * math.sin(local * math.pi));
+      final radius = star.size * (0.65 + 0.35 * pulse);
+      final alpha = (star.alpha * pulse).clamp(0.0, 1.0);
+      final cx = size.width * star.x;
+      final cy = size.height * star.y;
+      final inner = radius * 0.28;
+      final path = Path()
+        ..moveTo(cx, cy - radius)
+        ..lineTo(cx + inner, cy - inner)
+        ..lineTo(cx + radius, cy)
+        ..lineTo(cx + inner, cy + inner)
+        ..lineTo(cx, cy + radius)
+        ..lineTo(cx - inner, cy + inner)
+        ..lineTo(cx - radius, cy)
+        ..lineTo(cx - inner, cy - inner)
+        ..close();
+      canvas.drawPath(
+        path,
+        Paint()..color = const Color(0xFFFFD878).withValues(alpha: alpha),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_PodiumStarsPainter oldDelegate) =>
+      oldDelegate.animation != animation;
+}
+
+class _FitName extends StatelessWidget {
+  const _FitName(
+    this.text, {
+    required this.style,
+    this.textAlign = TextAlign.center,
+    this.minEffectiveFontSize = 11.5,
+  });
+
+  static const _maxLines = 2;
+
+  final String text;
+  final TextStyle style;
+  final TextAlign textAlign;
+  final double minEffectiveFontSize;
+
+  @override
+  Widget build(BuildContext context) {
+    final textScaler = MediaQuery.textScalerOf(context);
+    final direction = Directionality.of(context);
+    final locale = Localizations.maybeLocaleOf(context);
+    final baseSize = style.fontSize ?? 14;
+    final baseEffective = textScaler.scale(baseSize);
+    final scale = baseEffective <= 0 ? 1.0 : baseEffective / baseSize;
+    final minSize = (minEffectiveFontSize / scale).clamp(1.0, baseSize);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final maxWidth = constraints.maxWidth;
+        if (!maxWidth.isFinite) return _text(baseSize, _maxLines);
+        bool fitsAt(double size, int lines) {
+          final painter = TextPainter(
+            text: TextSpan(
+              text: text,
+              style: style.copyWith(fontSize: size),
+            ),
+            maxLines: lines,
+            textDirection: direction,
+            textScaler: textScaler,
+            locale: locale,
+            ellipsis: '…',
+          )..layout(maxWidth: maxWidth);
+          return !painter.didExceedMaxLines;
+        }
+
+        double? largestFit(int lines) {
+          if (fitsAt(baseSize, lines)) return baseSize;
+          var size = baseSize;
+          while (size > minSize + 0.01) {
+            final next = (size - 0.5).clamp(minSize, baseSize);
+            if (next >= size) break;
+            size = next;
+            if (fitsAt(size, lines)) return size;
+          }
+          return null;
+        }
+
+        final single = largestFit(1);
+        if (single != null) return _text(single, 1);
+        final doubleFit = largestFit(_maxLines);
+        if (doubleFit != null) return _text(doubleFit, _maxLines);
+        return _text(minSize, _maxLines);
+      },
+    );
+  }
+
+  Widget _text(double size, int lines) => Text(
+    text,
+    textAlign: textAlign,
+    maxLines: lines,
+    softWrap: true,
+    overflow: TextOverflow.ellipsis,
+    style: style.copyWith(fontSize: size),
+  );
 }
 
 class _RowsCard extends StatelessWidget {
@@ -965,15 +1252,15 @@ class _RankRow extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    _FitName(
                       entry.displayName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.start,
                       style: TextStyle(
                         fontSize: 15.5,
                         fontWeight: FontWeight.w700,
                         color: t.ink,
                         fontFamily: AppTheme.fontFamily,
+                        height: 1.25,
                       ),
                     ),
                     const SizedBox(height: 1),
@@ -1007,16 +1294,11 @@ class _RankRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              Icon(valueIcon, size: 15, color: t.gold),
-              const SizedBox(width: 5),
-              Text(
-                '${entry.value}',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: t.pri,
-                  fontFamily: AppTheme.fontFamily,
-                ),
+              _MetricValue(
+                value: entry.value,
+                icon: valueIcon,
+                iconColor: t.gold,
+                valueColor: t.pri,
               ),
             ],
           ),
@@ -1024,6 +1306,39 @@ class _RankRow extends StatelessWidget {
       ),
     );
   }
+}
+
+class _MetricValue extends StatelessWidget {
+  const _MetricValue({
+    super.key,
+    required this.value,
+    required this.icon,
+    required this.iconColor,
+    required this.valueColor,
+  });
+
+  final int value;
+  final IconData icon;
+  final Color iconColor;
+  final Color valueColor;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Icon(icon, size: 15, color: iconColor),
+      const SizedBox(width: 5),
+      Text(
+        '$value',
+        style: TextStyle(
+          fontSize: 15,
+          fontWeight: FontWeight.w700,
+          color: valueColor,
+          fontFamily: AppTheme.fontFamily,
+        ),
+      ),
+    ],
+  );
 }
 
 class _MyRankCard extends StatelessWidget {
@@ -1035,6 +1350,8 @@ class _MyRankCard extends StatelessWidget {
     required this.total,
     required this.scopeLabel,
     required this.periodLabel,
+    required this.value,
+    required this.valueIcon,
     required this.onTap,
   });
 
@@ -1045,6 +1362,8 @@ class _MyRankCard extends StatelessWidget {
   final int total;
   final String scopeLabel;
   final String periodLabel;
+  final int value;
+  final IconData valueIcon;
   final VoidCallback onTap;
 
   @override
@@ -1119,17 +1438,44 @@ class _MyRankCard extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 2),
+                  _FitName(
+                    name,
+                    textAlign: TextAlign.start,
+                    minEffectiveFontSize: 10.5,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFFE8F5EE),
+                      fontFamily: AppTheme.fontFamily,
+                      height: 1.25,
+                    ),
+                  ),
+                  const SizedBox(height: 1),
                   Text(
-                    '$name • $scopeLabel • $periodLabel',
+                    '$scopeLabel • $periodLabel',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontSize: 11.5,
+                      fontSize: 11,
                       color: Color(0xFFCFE6DA),
                       fontFamily: AppTheme.fontFamily,
                     ),
                   ),
                 ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 96),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: _MetricValue(
+                  key: const ValueKey('my-rank-value'),
+                  value: value,
+                  icon: valueIcon,
+                  iconColor: const Color(0xFFF3D07A),
+                  valueColor: Colors.white,
+                ),
               ),
             ),
           ],

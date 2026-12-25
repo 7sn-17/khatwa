@@ -200,4 +200,52 @@ void main() {
     await tester.tap(find.text('الحمد لله'));
     expect(dismissed, isTrue);
   });
+
+  testWidgets('badge celebration stops completely after its entrance', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(360, 720)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      app(
+        BadgeCelebration(
+          badge: KhatwaBadges.byId('streak_30'),
+          reason: 'ثلاثون يوماً من الورد المتواصل',
+          onDismiss: () {},
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 220));
+    final moving = tester
+        .widget<Transform>(
+          find.byKey(const ValueKey('badge-celebration-motion')),
+        )
+        .transform
+        .getTranslation()
+        .y;
+    expect(moving, greaterThan(0));
+
+    await tester.pump(const Duration(milliseconds: 1500));
+    final settled = tester
+        .widget<Transform>(
+          find.byKey(const ValueKey('badge-celebration-motion')),
+        )
+        .transform
+        .getTranslation()
+        .y;
+    await tester.pump(const Duration(seconds: 2));
+    final later = tester
+        .widget<Transform>(
+          find.byKey(const ValueKey('badge-celebration-motion')),
+        )
+        .transform
+        .getTranslation()
+        .y;
+    expect(later, settled);
+    expect(settled, 0);
+    expect(tester.binding.hasScheduledFrame, isFalse);
+  });
 }

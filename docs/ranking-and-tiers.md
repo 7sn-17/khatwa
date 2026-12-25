@@ -18,10 +18,23 @@
   `khatmah_members`; `my_ranking_position`; `ranking_season_clock`;
   `snapshot_ranking_places` writes yesterday's places for the movement arrows.
   Ties: metric, then active days, then pages, then shared `rank()`.
-- **Podium + rows + movement arrows** match the reference. The **my-rank card is
-  in-flow at the end of the list**, emerald hero gradient, radius 18, flat,
-  avatar 44, «ترتيبك N من M» with gold «أنت», then name • scope • period; no
+- **Podium + rows + movement arrows** match the reference. The podium is used
+  for every non-empty board (1, 2 or 3 people too; missing steps are empty
+  spacers so first place stays centred), with a small 10px gap before the rows
+  card. Its entrance rises the steps in sequence (staggered ~950ms,
+  transform/opacity only) while small golden stars sparkle into the background;
+  reduce-motion shows the final state immediately, and the stars stay still
+  after the entrance. Each step shows the value, then the classification's unit
+  word with its icon («صفحة»، «نقطة»، «ختمة»، «يوماً»، «دعوة»). Names, row names
+  and the my-rank name auto-shrink to a readable minimum, then allow up to two
+  lines, with ellipsis only as a last resort. The **my-rank card is in-flow at
+  the end of the list**, emerald hero gradient, radius 18, flat, avatar 44,
+  «ترتيبك N من M» with gold «أنت», the user's own value + icon on the left for
+  the selected classification/period, then the name and scope • period; no
   progress bar, no «ينقصك».
+- **Empty state copy follows the selected classification** (pages, points,
+  khatmahs, streak, invitations) and keeps the existing design; the scope-neutral
+  wording works for a group board too.
 - **Profile V2:** server sends real streak/join date on both general and group
   reaches; join date numeric (`12 / 3 / 2026`); no role row on the general
   board; no sanctions section; no «شجّعه» anywhere in profile; red report
@@ -36,10 +49,12 @@
 - **Badges/celebrations:** 16 badge artworks rendered from the approved
   `medalArt` SVG (`assets` not needed — `flutter_svg`); `BadgeCelebration`
   pops one at a time from `my_badge_celebrations`, plain dim + gold radial glow
-  (never `BackdropFilter`), slow ~1.4s transform/fade spring, gentle float,
-  reduce-motion respected, dismissed by «الحمد لله» and marked shown server-side
-  via `mark_badge_celebration_shown`. Queued backfilled badges pop on the next
-  app open; in-session awards refresh the queue after points/adhkar/pages.
+  (never `BackdropFilter`), slow ~1.4s transform/fade spring that **settles
+  completely still after the entrance** (no idle float/bob loop; the glow is
+  static), reduce-motion respected, dismissed by «الحمد لله» and marked shown
+  server-side via `mark_badge_celebration_shown`. Queued backfilled badges pop
+  on the next app open; in-session awards refresh the queue after
+  points/adhkar/pages.
 - **Engine of the tab:** `lib/logic/providers/ranking_provider.dart`,
   `lib/data/repositories/ranking_repository.dart`,
   `lib/ui/screens/ranking/ranking_screen.dart`.
