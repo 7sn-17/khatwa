@@ -37,8 +37,9 @@ Future<void> presentBadgeCelebrations(
       try {
         await ref.read(rankingRepositoryProvider).markCelebrationShown(item.id);
       } on Object {
-        // Losing the mark repeats the popup once next time; losing the badge
-        // would be worse, so keep going.
+        // Losing the mark repeats the popup once next time; stop this loop so
+        // the same item cannot pop again and again while offline.
+        return;
       }
       ref
         ..invalidate(badgeCelebrationsProvider)
