@@ -302,6 +302,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          VERSION_CODE: ${{ steps.target.outputs.version_code }}
         run: |
           set -euo pipefail
           catalog=/tmp/patch.json
@@ -325,6 +326,39 @@ jobs:
             fi
             gh api -X PUT "$api" --input /tmp/gh-put.json > /dev/null
             echo "Mirrored ${gh_file} to main."
+          fi
+
+          # The leading CDN tier caches a `@branch` URL for hours. It leads the
+          # app's mirror order because it answers where github.com is blocked,
+          # so without purging it the first tier keeps returning the previous
+          # patch catalog and hides the newly published patch (2026-12-25:
+          # patch 34 was live on raw/GitHub/Supabase but invisible behind a
+          # stale jsDelivr copy). Best effort, like the release job's purge.
+          if curl -fsS --max-time 20 \
+               "https://purge.jsdelivr.net/gh/${GITHUB_REPOSITORY}@main/${gh_file}" \
+               > /dev/null 2>&1; then
+            echo "Purged the jsDelivr copy of ${gh_file}."
+          else
+            echo "::warning::The jsDelivr purge did not answer; its copy refreshes on its own."
+          fi
+
+          # Make sure the leading tier actually carries the build just
+          # published; CDN propagation can trail the purge by a few seconds.
+          verified=false
+          for attempt in 1 2 3 4 5; do
+            if curl -fsS --max-time 15 \
+                 "https://cdn.jsdelivr.net/gh/${GITHUB_REPOSITORY}@main/${gh_file}" \
+                 | jq -e --arg k "$VERSION_CODE" \
+                     '.patches[$k] != null' >/dev/null 2>&1; then
+              verified=true
+              break
+            fi
+            sleep 3
+          done
+          if [ "$verified" = true ]; then
+            echo "Verified jsDelivr carries patch for build ${VERSION_CODE}."
+          else
+            echo "::warning::jsDelivr does not yet show build ${VERSION_CODE}; the raw/GitHub/Supabase tiers already do."
           fi
 
           url="$(sed -n 's/^SUPABASE_URL=//p' .env | head -n1 | tr -d '\r')"
