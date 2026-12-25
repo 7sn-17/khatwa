@@ -18,10 +18,13 @@
 > `supabase/migrations/2026122501/2/3…` and the Flutter files under
 > `lib/ui/screens/ranking`, `lib/ui/screens/member`, `lib/ui/screens/statistics`
 > and `lib/ui/widgets/design/{badges,badge_celebration,badge_stats_grid,points_sources_card}.dart`.
-> SQL suite `supabase/tests/ranking_v2.sql` and the full isolated harness pass;
+> SQL suite `supabase/tests/ranking_v2.sql` and the full isolated harness pass
+> (272 checks), and the three migrations are applied to the remote project with
+> the live objects verified. Flutter CI is green (681 tests, analyze clean).
 > points/progress/eligibility rules are in `PRD.md` §10.4/§11 and
-> `docs/points-economy.md`. Awaiting owner device test + explicit approval;
-> nothing is merged or released.
+> `docs/points-economy.md`. Delivery is planned as an **OTA patch** (Dart/UI
+> only) against the 1.3.3+34 host. Awaiting owner device test + explicit
+> approval; nothing is merged or released.
 >
 > **Already done (do not redo):**
 > - Core back end (database, auth, profiles, groups, daily wird, streaks, account deletion), bidding / points / freeze / encouragement, public groups / reports / bans / join approval, khatmah archive / certificate payload, daily backlog — all complete server-side, migrations applied to live Supabase, SQL tests passing.

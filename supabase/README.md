@@ -1722,4 +1722,11 @@ Notes:
 - Tests: `supabase/tests/ranking_v2.sql` (points worked examples, anti-cheat,
   3-day invitations, seasons/bonuses, ranking/movement, badges/backfill,
   leader transfer, celebrations, profile, stats) plus the refreshed
-  `phase_6b_backlog.sql` and `referrals.sql`; full harness green (272+ checks).
+  `phase_6b_backlog.sql` and `referrals.sql`; full harness green (272 checks).
+- **Applied to the remote project `nauuumdjpdqnqgcdtwkb` on 2026-12-25** as
+  three recorded migrations (`ranking_v2_points_pages_adhkar`,
+  `ranking_v2_badges_seasons_ranking`, `ranking_v2_profile_badges_reads`).
+  Verified live: 7 new tables present with RLS enabled and zero client grants;
+  new columns/RPCs present; existing data untouched (89 profiles, 116
+  global-point days, 121 ledger rows); 15 badge awards/celebrations and one
+  historical season closure backfilled from real history.
