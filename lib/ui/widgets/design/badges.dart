@@ -1,3 +1,7 @@
+// SVG path and markup fragments are split across lines for readability; the
+// SVG itself is the approved artwork and must not gain spaces between pieces.
+// ignore_for_file: missing_whitespace_between_adjacent_strings
+
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
@@ -410,7 +414,7 @@ String _medalSvg(BadgeDef badge) {
     for (var k = 0; k < n * 2; k++)
       () {
         final a = k * math.pi / n - math.pi / 2;
-        final q = k % 2 == 1 ? rIn : rOut;
+        final q = k.isOdd ? rIn : rOut;
         return '${(60 + q * math.cos(a)).toStringAsFixed(1)},'
             '${(58 + q * math.sin(a)).toStringAsFixed(1)}';
       }(),

@@ -40,8 +40,9 @@ Future<void> presentBadgeCelebrations(
         // Losing the mark repeats the popup once next time; losing the badge
         // would be worse, so keep going.
       }
-      ref.invalidate(badgeCelebrationsProvider);
-      ref.invalidate(badgeStatsProvider);
+      ref
+        ..invalidate(badgeCelebrationsProvider)
+        ..invalidate(badgeStatsProvider);
     }
   } finally {
     _presentingBadges = false;

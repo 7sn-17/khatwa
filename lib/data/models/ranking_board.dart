@@ -15,7 +15,7 @@ enum RankingClassification {
   /// Confirmed invitations.
   invitations('invitations');
 
-  const RankingClassification(this.wire);
+  RankingClassification(this.wire);
 
   /// The server wire value.
   final String wire;
@@ -32,7 +32,7 @@ enum RankingPeriod {
   /// Lifetime.
   allTime('all_time');
 
-  const RankingPeriod(this.wire);
+  RankingPeriod(this.wire);
 
   /// The server wire value.
   final String wire;

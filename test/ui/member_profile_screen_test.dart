@@ -123,7 +123,6 @@ void main() {
         ),
         _Profiles({
           'g1': summary(
-            canReport: true,
             badges: const <Map<String, Object?>>[
               {'badge_id': 'champion_week', 'count': 3, 'current': false},
               {'badge_id': 'first_khatmah', 'count': 1, 'current': false},
@@ -269,7 +268,6 @@ void main() {
         ),
         _Profiles({
           'g1': summary(
-            canReport: true,
             badges: const <Map<String, Object?>>[
               {'badge_id': 'first_khatmah', 'count': 1, 'current': false},
               {'badge_id': 'five_khatmahs', 'count': 1, 'current': false},

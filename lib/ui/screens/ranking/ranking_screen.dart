@@ -624,7 +624,6 @@ class _Podium extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = KhatwaTokens.of(context);
     return Container(
       padding: const EdgeInsets.fromLTRB(10, 16, 10, 0),
       decoration: BoxDecoration(
@@ -708,8 +707,8 @@ class _Pod extends StatelessWidget {
     required this.entry,
     required this.height,
     required this.valueIcon,
-    this.first = false,
     required this.onTap,
+    this.first = false,
   });
 
   final RankingBoardRow entry;

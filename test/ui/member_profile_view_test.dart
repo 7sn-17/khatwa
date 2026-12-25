@@ -66,9 +66,7 @@ void main() {
   });
 
   test('the general board keeps the streak but never a role', () {
-    final view = memberProfileView(
-      summary(inGroup: false, role: 'member', personalStreak: 12),
-    );
+    final view = memberProfileView(summary(inGroup: false, personalStreak: 12));
 
     expect(view.role, isNull);
     expect(view.streak, 12);

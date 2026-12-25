@@ -144,7 +144,7 @@ class PointsSourcesCard extends StatelessWidget {
                   begin: Alignment.centerRight,
                   end: Alignment.centerLeft,
                   colors: [
-                    if (isDark) t.soft else t.soft,
+                    t.soft,
                     isDark ? KhatwaColors.goldSoftDark : KhatwaColors.goldSoft,
                   ],
                 ),

@@ -8,11 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// offline in a bounded queue (accepted by the server within 48 hours).
 class ReadingActivitySync {
   /// Creates the sync service.
-  ReadingActivitySync(
-    this._prefs,
-    this._repository, {
-    required void Function() onChanged,
-  }) : _onChanged = onChanged;
+  ReadingActivitySync(this._prefs, this._repository, this._onChanged);
 
   final SharedPreferences _prefs;
   final ReadingActivityRepository _repository;

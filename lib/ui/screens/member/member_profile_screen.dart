@@ -18,6 +18,7 @@ import 'package:khatwa/ui/widgets/design/khatwa_skeleton.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
 import 'package:khatwa/ui/widgets/design/lu_icons.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// What the encourage control may offer, kept for callers' compatibility.
@@ -169,10 +170,10 @@ class _Content extends StatelessWidget {
     required this.view,
     required this.groupId,
     required this.extras,
+    required this.onSelectGroup,
     this.onReport,
     this.onReportAnywhere,
     this.onReset,
-    required this.onSelectGroup,
   });
 
   final MemberProfileView view;

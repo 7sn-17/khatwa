@@ -131,7 +131,7 @@ class _AdhkarReadingScreenState extends State<AdhkarReadingScreen> {
     unawaited(HapticFeedback.selectionClick());
     final now = DateTime.now();
     var completedNow = false;
-    DateTime started = now;
+    var started = now;
     setState(() {
       final required = widget.items[i].repeat;
       if (_counts[i] >= required) {

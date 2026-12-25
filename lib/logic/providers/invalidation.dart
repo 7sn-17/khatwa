@@ -1,10 +1,10 @@
 import 'package:khatwa/logic/providers/admin_provider.dart';
 import 'package:khatwa/logic/providers/app_admin_provider.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
+import 'package:khatwa/logic/providers/member_profile_provider.dart';
 import 'package:khatwa/logic/providers/notification_prefs_provider.dart';
 import 'package:khatwa/logic/providers/notifications_provider.dart';
 import 'package:khatwa/logic/providers/points_provider.dart';
-import 'package:khatwa/logic/providers/member_profile_provider.dart';
 import 'package:khatwa/logic/providers/profile_provider.dart';
 import 'package:khatwa/logic/providers/ranking_provider.dart';
 import 'package:khatwa/logic/providers/wird_provider.dart';

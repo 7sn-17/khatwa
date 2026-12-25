@@ -36,7 +36,6 @@ class BadgeCelebration extends StatefulWidget {
   }) {
     return showGeneralDialog<void>(
       context: context,
-      barrierDismissible: false,
       barrierLabel: '',
       barrierColor: Colors.transparent,
       transitionDuration: const Duration(milliseconds: 180),
