@@ -42,7 +42,7 @@ class AdhkarLandingCard extends StatelessWidget {
         children: <Widget>[
           AdhkarImageSlotView(
             slot: category.slot,
-            alignment: _cropFor(category.id),
+            alignment: category.crop ?? _cropFor(category.id),
             cacheHeight: 480,
           ),
           const AdhkarLandingScrims(bottom: true),

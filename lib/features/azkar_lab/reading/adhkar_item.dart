@@ -5,6 +5,9 @@ class AdhkarItem {
     required this.id,
     required this.text,
     required this.repeat,
+    this.prefix,
+    this.note,
+    this.category,
     this.collectionId,
     this.source,
     this.reference,
@@ -14,6 +17,16 @@ class AdhkarItem {
 
   final String id;
   final String text;
+
+  /// A short opening line shown above the dhikr (e.g. «أعوذ بالله من الشيطان
+  /// الرجيم» or «بسم الله الرحمن الرحيم»), when the source gives one.
+  final String? prefix;
+
+  /// A virtue/guidance note shown under the dhikr, when the source gives one.
+  final String? note;
+
+  /// The supplication category key for items in the duas collection.
+  final String? category;
 
   /// How many taps complete this dhikr. The reading screen starts at **0**
   /// for every item; the counter is never seeded from this value.

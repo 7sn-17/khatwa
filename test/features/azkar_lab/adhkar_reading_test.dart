@@ -1,16 +1,23 @@
 import 'dart:io';
 
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show GlobalCupertinoLocalizations;
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/features/adhkar/application/adhkar_progress.dart';
 import 'package:khatwa/features/adhkar/data/adhkar_progress_store.dart';
+import 'package:khatwa/features/azkar_lab/reading/adhkar_card.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_colors.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_item.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_reading_screen.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_share_image.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_styles.dart';
+import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/ui/models/adhkar_category_view.dart';
+import 'package:khatwa/ui/widgets/design/khatwa_celebration.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -24,7 +31,10 @@ Future<void> _pump(
   Future<void> Function(AdhkarItem)? onShareImage,
   AdhkarProgressService? progressService,
   AdhkarCategoryId? progressCategory,
+  String? progressKey,
   DateTime? progressDay,
+  List<AdhkarItem> items = _items,
+  bool reduceMotion = false,
 }) async {
   t.view.physicalSize = const Size(1080, 2200);
   t.view.devicePixelRatio = 3;
@@ -33,12 +43,25 @@ Future<void> _pump(
     MaterialApp(
       key: UniqueKey(),
       theme: AppTheme.light,
+      locale: const Locale('ar'),
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(disableAnimations: reduceMotion),
+        child: child ?? const SizedBox.shrink(),
+      ),
       home: AdhkarReadingScreen(
         title: 'أذكار الصباح',
-        items: _items,
+        items: items,
         onShareImage: onShareImage,
         progressService: progressService,
         progressCategory: progressCategory,
+        progressKey: progressKey,
         progressDay: progressDay,
       ),
     ),
@@ -46,7 +69,7 @@ Future<void> _pump(
 }
 
 void main() {
-  testWidgets('counter starts at 0, increments to complete, then resets to 0', (
+  testWidgets('the floating pill shows the remaining count and decrements', (
     tester,
   ) async {
     await _pump(tester);
@@ -54,13 +77,13 @@ void main() {
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('repeat_a')),
-        matching: find.text('0'),
+        matching: find.text('2'),
       ),
       findsOneWidget,
     );
 
     await tester.tap(find.byKey(const ValueKey('repeat_a')));
-    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('repeat_a')),
@@ -70,24 +93,26 @@ void main() {
     );
     expect(find.text('تم إنجاز 0 من 2'), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('repeat_a')));
-    await tester.pump(const Duration(milliseconds: 400));
+    // Tapping the card itself also decrements.
+    await tester.tap(find.byKey(const ValueKey('text_a')));
+    await tester.pump(const Duration(milliseconds: 450));
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('repeat_a')),
-        matching: find.text('2'),
+        matching: find.text('0'),
       ),
       findsOneWidget,
     );
     expect(find.text('تم إنجاز 1 من 2'), findsOneWidget);
+    expect(find.byKey(const ValueKey('done')), findsOneWidget);
 
-    // One tap past complete resets the cycle to 0.
+    // One tap past complete resets the cycle to the full remaining count.
     await tester.tap(find.byKey(const ValueKey('repeat_a')));
     await tester.pump();
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('repeat_a')),
-        matching: find.text('0'),
+        matching: find.text('2'),
       ),
       findsOneWidget,
     );
@@ -104,16 +129,14 @@ void main() {
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('repeat_b')),
-        matching: find.text('1'),
+        matching: find.text('0'),
       ),
       findsOneWidget,
     );
     expect(find.text('تم إنجاز 1 من 2'), findsOneWidget);
   });
 
-  testWidgets('share sends the image handler and keeps the count', (
-    tester,
-  ) async {
+  testWidgets('share is a corner control that keeps the count', (tester) async {
     final shared = <String>[];
     await _pump(tester, onShareImage: (item) async => shared.add(item.id));
     await tester.tap(find.byKey(const ValueKey('share_a')));
@@ -122,7 +145,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('repeat_a')),
-        matching: find.text('0'),
+        matching: find.text('2'),
       ),
       findsOneWidget,
     );
@@ -142,6 +165,116 @@ void main() {
     await tester.pump();
     expect(size('a'), AdhkarStyles.minFontSize + AdhkarStyles.fontStep);
     expect(size('b'), AdhkarStyles.minFontSize + AdhkarStyles.fontStep);
+  });
+
+  testWidgets('prefix, reference and note render around the dhikr', (
+    tester,
+  ) async {
+    const rich = AdhkarItem(
+      id: 'rich',
+      prefix: 'أَعُوذُ بِاللهِ مِنْ الشَّيْطَانِ الرَّجِيمِ',
+      text: 'اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ',
+      repeat: 1,
+      reference: 'آية الكرسى - البقرة 255',
+      note: 'من قالها حين يصبح',
+    );
+    await _pump(tester, items: const <AdhkarItem>[rich]);
+    expect(find.byKey(const ValueKey('prefix_rich')), findsOneWidget);
+    expect(find.text('آية الكرسى - البقرة 255'), findsOneWidget);
+    expect(find.text('من قالها حين يصبح'), findsOneWidget);
+    expect(find.byKey(const ValueKey('text_rich')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a long card with a large text scale never clips or overflows', (
+    tester,
+  ) async {
+    const long = AdhkarItem(
+      id: 'long',
+      prefix: 'بِسْمِ اللهِ الرَّحْمنِ الرَّحِيم',
+      text:
+          'اللَّهُمَّ إِنِّي أَسْأَلُكَ الْعَفْوَ وَالْعَافِيَةَ '
+          'فِي الدُّنْيَا وَالْآخِرَةِ، اللَّهُمَّ إِنِّي أَسْأَلُكَ '
+          'الْعَفْوَ وَالْعَافِيَةَ فِي دِينِي وَدُنْيَايَ وَأَهْلِي '
+          'وَمَالِي.',
+      repeat: 3,
+      reference: 'سنن أبي داود',
+      note: 'كان النبي صلى الله عليه وسلم يدعو بها كل صباح ومساء.',
+    );
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: MediaQuery(
+          data: const MediaQueryData(
+            textScaler: TextScaler.linear(2),
+            size: Size(390, 844),
+          ),
+          child: Directionality(
+            textDirection: TextDirection.rtl,
+            child: Scaffold(
+              body: SingleChildScrollView(
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: AdhkarCard(
+                    item: long,
+                    count: 0,
+                    fontSize: AdhkarStyles.maxFontSize,
+                    palette: AdhkarPalette.fromTokens(KhatwaTokens.light),
+                    variant: AdhkarVariant.day,
+                    onRepeat: () {},
+                    onShare: () {},
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(find.byKey(const ValueKey('text_long')), findsOneWidget);
+  });
+
+  testWidgets('finishing the whole group shows the celebration once', (
+    tester,
+  ) async {
+    await _pump(tester);
+    await tester.tap(find.byKey(const ValueKey('repeat_a')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('repeat_a')));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.ensureVisible(find.byKey(const ValueKey('repeat_b')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('repeat_b')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byType(KhatwaCelebration), findsOneWidget);
+    expect(find.text('أنهيته لليوم'), findsOneWidget);
+    // Dismissible by tapping the overlay.
+    await tester.tap(find.byType(KhatwaCelebration));
+    await tester.pump();
+    expect(find.byType(KhatwaCelebration), findsNothing);
+  });
+
+  testWidgets('the celebration respects reduce motion', (tester) async {
+    await _pump(tester, reduceMotion: true);
+    await tester.tap(find.byKey(const ValueKey('repeat_a')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('repeat_a')));
+    await tester.pump();
+    await tester.ensureVisible(find.byKey(const ValueKey('repeat_b')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('repeat_b')));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('أنهيته لليوم'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    KhatwaCelebration.dismiss();
+    await tester.pump();
   });
 
   testWidgets('the bottom bar floats inside the screen margins', (
@@ -211,6 +344,8 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('repeat_b')));
     await tester.pump();
     await tester.pump();
+    KhatwaCelebration.dismiss();
+    await tester.pump();
 
     final saved = service.progressFor(day, 'morning');
     expect(saved.counts, <String, int>{'a': 2, 'b': 1});
@@ -229,12 +364,12 @@ void main() {
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('repeat_a')),
-        matching: find.text('2'),
+        matching: find.text('0'),
       ),
       findsOneWidget,
     );
 
-    // The next day starts from zero.
+    // The next day starts from zero remaining counts.
     await _pump(
       tester,
       progressService: service,
@@ -242,6 +377,13 @@ void main() {
       progressDay: day.add(const Duration(days: 1)),
     );
     expect(find.text('تم إنجاز 0 من 2'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('repeat_a')),
+        matching: find.text('2'),
+      ),
+      findsOneWidget,
+    );
     service.dispose();
   });
 }

@@ -16,15 +16,19 @@ import 'package:khatwa/features/azkar_lab/reading/font_size_controls.dart';
 import 'package:khatwa/features/azkar_lab/reading/overall_progress.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/ui/models/adhkar_category_view.dart';
+import 'package:khatwa/ui/widgets/design/khatwa_celebration.dart';
+import 'package:khatwa/ui/widgets/design/lu_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 typedef AdhkarShareHandler = Future<void> Function(AdhkarItem item);
 
 /// One category's reading page with a floating bottom bar.
 ///
-/// The counter of every dhikr starts at **0**. Each tap adds one; when it
-/// reaches the required count the card is complete; one more tap resets it to
-/// 0 and the overall progress follows the real completed-item count.
+/// The floating pill shows the **remaining** count (required → 0). A tap on the
+/// card or pill decrements it; internally the stored counter still counts
+/// completed taps (0 → required), so progress and server facts keep their
+/// meaning. At zero the card is complete; one more tap resets the cycle and
+/// overall progress follows the real completed-item count.
 class AdhkarReadingScreen extends StatefulWidget {
   const AdhkarReadingScreen({
     super.key,
@@ -36,6 +40,7 @@ class AdhkarReadingScreen extends StatefulWidget {
     this.onShareImage,
     this.progressService,
     this.progressCategory,
+    this.progressKey,
     this.progressDay,
   });
 
@@ -53,6 +58,10 @@ class AdhkarReadingScreen extends StatefulWidget {
 
   /// Which category this screen records progress for.
   final AdhkarCategoryId? progressCategory;
+
+  /// Optional local-storage key override (the Dua category picker keeps each
+  /// door's counts separate while server facts still use [progressCategory]).
+  final String? progressKey;
 
   /// The local day progress is saved under; null uses today at open.
   final DateTime? progressDay;
@@ -75,12 +84,9 @@ class _AdhkarReadingScreenState extends State<AdhkarReadingScreen> {
     _startedAt = List<DateTime?>.filled(widget.items.length, null);
     _progressDay = widget.progressDay ?? DateTime.now();
     final service = widget.progressService;
-    final category = widget.progressCategory;
-    if (service != null && category != null) {
-      final saved = service.progressFor(
-        _progressDay,
-        kCategoryKey[category] ?? category.name,
-      );
+    final key = _localCategoryKey;
+    if (service != null && key != null) {
+      final saved = service.progressFor(_progressDay, key);
       for (var i = 0; i < widget.items.length; i++) {
         final item = widget.items[i];
         final value = saved.counts[item.id] ?? 0;
@@ -91,6 +97,21 @@ class _AdhkarReadingScreenState extends State<AdhkarReadingScreen> {
             : value;
       }
     }
+  }
+
+  /// The key used for local progress: the Dua doors override it so each door
+  /// keeps its own counts without colliding with the other doors.
+  String? get _localCategoryKey {
+    final category = widget.progressCategory;
+    if (category == null) return null;
+    return widget.progressKey ?? kCategoryKey[category] ?? category.name;
+  }
+
+  /// The category sent to the server; Dua doors all use the server's `duas`.
+  String? get _eventCategory {
+    final category = widget.progressCategory;
+    if (category == null) return null;
+    return kCategoryKey[category] ?? category.name;
   }
 
   @override
@@ -130,6 +151,8 @@ class _AdhkarReadingScreenState extends State<AdhkarReadingScreen> {
   void _repeat(int i) {
     unawaited(HapticFeedback.selectionClick());
     final now = DateTime.now();
+    final wasGroupComplete =
+        widget.items.isNotEmpty && _completed == widget.items.length;
     var completedNow = false;
     var started = now;
     setState(() {
@@ -148,11 +171,11 @@ class _AdhkarReadingScreenState extends State<AdhkarReadingScreen> {
     });
     if (completedNow) {
       final service = widget.progressService;
-      final category = widget.progressCategory;
+      final category = _eventCategory;
       if (service != null && category != null) {
         service.recordItemCompleted(
           AdhkarItemEvent(
-            category: kCategoryKey[category] ?? category.name,
+            category: category,
             itemId: widget.items[i].id,
             repeat: widget.items[i].repeat,
             totalItems: widget.items.length,
@@ -162,13 +185,32 @@ class _AdhkarReadingScreenState extends State<AdhkarReadingScreen> {
         );
       }
     }
+    final nowGroupComplete =
+        widget.items.isNotEmpty && _completed == widget.items.length;
+    if (!wasGroupComplete && nowGroupComplete) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _celebrateGroup();
+      });
+    }
     _persistProgress();
+  }
+
+  void _celebrateGroup() {
+    final l10n = AppLocalizations.of(context);
+    KhatwaCelebration.show(
+      context,
+      title: l10n.adhkarGroupDoneTitle,
+      detail: l10n.adhkarGroupDoneDetail,
+      icon: Lu.sparkles,
+      tone: FxTone.gold,
+      duration: const Duration(milliseconds: 2200),
+    );
   }
 
   void _persistProgress() {
     final service = widget.progressService;
-    final category = widget.progressCategory;
-    if (service == null || category == null) return;
+    final key = _localCategoryKey;
+    if (service == null || key == null) return;
     final counts = <String, int>{};
     for (var i = 0; i < widget.items.length; i++) {
       if (_counts[i] > 0) counts[widget.items[i].id] = _counts[i];
@@ -176,7 +218,7 @@ class _AdhkarReadingScreenState extends State<AdhkarReadingScreen> {
     unawaited(
       service.saveProgress(
         day: _progressDay,
-        category: kCategoryKey[category] ?? category.name,
+        category: key,
         counts: counts,
         completedCount: _completed,
         totalCount: widget.items.length,

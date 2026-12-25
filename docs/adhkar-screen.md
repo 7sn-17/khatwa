@@ -19,16 +19,17 @@ lib/ui/screens/adhkar/
   adhkar_landing_content.dart                     // daily capsule model/excerpt
   adhkar_dhikr_sheet.dart                         // daily remembrance sheet
   adhkar_image_slots.dart                         // slot enum, asset map, slot view
+  dua_categories_screen.dart                      // الأدعية doors picker (13 image cards)
   adhkar_style.dart                               // shared old-screen geometry/overlay
   adhkar_screen.dart                              // earlier tab-body composition (legacy, unrouted)
   adhkar_hero_card.dart / adhkar_category_card.dart / adhkar_reminder_strip.dart
   adhkar_period.dart                              // Damascus 18:00–05:00 rule for the legacy hero
 lib/features/azkar_lab/reading/                    // reading screen (production)
 lib/features/azkar_lab/reading/adhkar_colors.dart  // AdhkarPalette.fromTokens
-lib/ui/models/adhkar_category_view.dart            // category presentation model
+lib/ui/models/adhkar_category_view.dart            // category + dua-door presentation model
 lib/ui/widgets/design/adhkar_icons.dart            // only Icon Monks importer
 assets/adhkar/adhkar_image_01..08.jpg              // eight owner-created images
-assets/adhkar_content/*.json                       // 377 bundled items (six files)
+assets/adhkar_content/*.json                       // 411 bundled items (six files)
 assets/adhkar_lab/cards/*.png                      // reading-card artwork (owner-supplied)
 ```
 
@@ -47,7 +48,10 @@ not routed; production uses `AdhkarLandingScreen`.
 2. **Grid** — two RTL columns, six category cards; each card is a live button
    showing its artwork, icon disc, title/subtitle and a capsule bar with the
    **real** count (`AdhkarContent.forCategory(id).length`) and a gold forward
-   button. «عرض الكل» stays hidden (no destination).
+   button. «عرض الكل» stays hidden (no destination). The five adhkar cards open
+   `AdhkarReadingScreen`; **«الأدعية»** opens `DuaCategoriesScreen` — thirteen
+   image-card doors, each with its real count, and each door opens its own
+   supplications in the same reading screen.
 3. **Reminder strip** — «تذكّر دائمًا .. ذكر الله هو سر السعادة والطمأنينة».
 4. **Back** — a circular back control at the physical top-left pops to «عُدّة».
    The list keeps 122 dp bottom clearance (the shell's bar sits above the root,
@@ -120,19 +124,27 @@ was substituted. The earlier temporary placeholder was removed.
 ## Content
 
 `AdhkarContent` reads `assets/adhkar_content/*.json` (bundled, offline):
-`morning_evening.json` 24 (الصباح 23 والمساء 21 بعد `periods` و`eveningText`), `sleep.json` 20,
-`prayer.json` 8, `waking.json` 4 (متنوعة), `duas.json` 105, `daily.json` 216 —
-377 items in the six files. The content was cleaned of raw-import artifacts and
-split merged cards documented in `docs/adhkar-content-audit.md` (ids, counts and
-source notes; the text still keeps the source's wording and vocalisation).
+`morning_evening.json` 59 (الصباح 29 والمساء 30, split by `periods`),
+`sleep.json` 15, `prayer.json` 13 (أذكار بعد الصلاة), `waking.json` 3
+(الاستيقاظ), `duas.json` 105 (the original Khatwa ids, each assigned to exactly
+one of thirteen `category` doors), `daily.json` 216 — **411 items** in the six
+files. The five Athkari groups are taken from **Athkari 4.0.10**'s bundled
+Hisn al-Muslim database (`sbh_msa_zkrlr.db`) in its exact selection and order,
+preserving its prefix (`prfx`), count (`count`), notes/virtues (`note`),
+bracketed Quran references (moved to `reference`), and its light selective
+tashkeel. The duas keep their existing text and notes and add a `category` key;
+the old `sourceNote` remains readable as the card's note. The earlier cleanup
+audit and its historical counts remain in `docs/adhkar-content-audit.md`.
+
 Every item has a positive integer `repeat` (the stated count, or 1 when none is
-stated); the reading screen's counter starts at each item's `repeat` and
-completes at zero. Card counts are real category lengths; the progress bar and
-font-size control act on the whole category. `Share` opens the system share
-sheet with the card's plain text and never changes the count. An optional
-`sourceNote` field keeps guidance or alternative-count context as metadata and
-is not rendered. Content is presented as delivered from Hisn al-Muslim; this
-integration does not alter or certify it.
+stated). The reading screen's **remaining** pill starts at the required count
+and decrements to zero on each tap (card or pill); the stored counter still
+records completed taps, so progress and server facts keep their meaning. Card
+counts are real category lengths; the progress bar and font-size control act on
+the whole category. `Share` is the small corner control and opens the system
+share sheet with the rendered card image alone; it never changes the count.
+`prefix` and `note` are optional fields; both are rendered on the card (prefix
+small and faded near the top, note/reference small and faded under the dhikr).
 
 ## Legacy `AdhkarScreen`
 
@@ -201,3 +213,29 @@ tokens and the removed ornament.
   تقبل الله» وقابلاً للضغط؛ وقيد التقدّم يعرض «أكملت X من Y» مع خط ذهبي؛
   والفترة التالية تبدأ فئتها الخاصة من صفر. الضغط يفتح شاشة القراءة الموجودة
   لنفس الفئة عبر `openAdhkarCategory`، وتُستعاد العدّادات عند إعادة الفتح.
+
+## 2026-12-25 — محتوى أذكاري، بطاقة جديدة، وحركات
+
+* **محتوى أذكاري:** أُخذت مجموعات الصباح (٢٩) والمساء (٣٠) والنوم (١٥) وبعد
+  الصلاة (١٣) والاستيقاظ (٣) من قاعدة بيانات تطبيق «أذكاري» 4.0.10
+  (`sbh_msa_zkrlr.db`) بنفس الاختيار والترتيب والبريفكس والعدد والملاحظات
+  والمراجع، مع تشكيلها الخفيف المنتقى. استُخرجت المراجع القرآنية بين الأقواس
+  إلى حقل `reference`، وحُفظت الفضائل في `note`.
+* **أبواب الأدعية:** الأدعية الـ١٠٥ الأصلية بقيت كما هي، وصُنّفت كلها في باب
+  واحد من ثلاثة عشر باباً (الهم والقلق، الرزق والبركة، الشفاء والعافية،
+  الدراسة والامتحانات، الاستغفار والتوبة، الصلاة والعبادة، النوم والاستيقاظ،
+  الطعام واللباس والمنزل، الحماية من الشرور، المطر والرياح، الآخرة والجنائز،
+  الأدعية الجامعة، أدعية الصباح والمساء). بطاقة «الأدعية» تفتح شاشة اختيار
+  الأبواب ببطاقات صور بعدّادات حقيقية، وكل باب يفتح أدعيته في نفس شاشة
+  القراءة.
+* **البطاقة:** البريفكس صغير باهت في أعلى البطاقة، والذكر في المنتصف تماماً،
+  والمرجع والملاحظة صغيران باهتان تحته، وأيقونة المشاركة صغيرة في الزاوية،
+  وحُذف تذييل «التكرار/مشاركة». زر العدّ حبّة عائمة تحت البطاقة مباشرة تحمل
+  العدد المتبقي فقط، والضغط على البطاقة أو الحبّة ينقصه؛ الحالة المكتملة
+  بشارة ذهبية متحركة. الخط المستعمل هو Amiri المضمّن للنص القرآني/الذكر
+  وIBM Plex Sans Arabic للواجهة والملاحظات — دون خط جديد.
+* **الحركات:** ضغط بنبض خفيف (transform فقط)، ورقم الحبّة يتدحرج عند النقص،
+  وعلامة الإتمام تُرسم وتنبثق، والبطاقة تهدأ عند الإتمام، وشريط التقدّم
+  يتحرك بسلاسة. إتمام المجموعة يعرض `KhatwaCelebration` («أنهيته لليوم»)
+  مرة واحدة لكل إتمام، قابلاً للإغلاق باللمس، ويحترم تقليل الحركة
+  (`MediaQuery.disableAnimations`) وإعداد «تقليل التأثيرات».

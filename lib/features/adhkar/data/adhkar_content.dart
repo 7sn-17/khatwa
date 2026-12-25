@@ -86,6 +86,18 @@ class AdhkarContent {
   /// The items one category of the Adhkar screen opens.
   List<AdhkarItem> forCategory(AdhkarCategoryId id) =>
       _items[kCategoryKey[id]] ?? const <AdhkarItem>[];
+
+  /// The supplications that belong to one Dua category, in their source order.
+  List<AdhkarItem> forDuaCategory(String category) => <AdhkarItem>[
+    for (final item in _items['duas'] ?? const <AdhkarItem>[])
+      if (item.category == category) item,
+  ];
+
+  /// How many supplications belong to [category].
+  int duaCategoryCount(String category) =>
+      (_items['duas'] ?? const <AdhkarItem>[])
+          .where((item) => item.category == category)
+          .length;
 }
 
 class _JsonItem {
@@ -97,6 +109,9 @@ class _JsonItem {
     required this.reference,
     required this.grading,
     required this.verified,
+    this.prefix,
+    this.note,
+    this.category,
     this.eveningText,
     this.periods,
   });
@@ -109,6 +124,9 @@ class _JsonItem {
     reference: json['reference'] as String?,
     grading: json['grading'] as String?,
     verified: (json['verified'] as bool?) ?? false,
+    prefix: json['prefix'] as String?,
+    note: (json['note'] ?? json['sourceNote']) as String?,
+    category: json['category'] as String?,
     eveningText: json['eveningText'] as String?,
     periods: (json['periods'] as List<dynamic>?)?.cast<String>().toSet(),
   );
@@ -120,6 +138,13 @@ class _JsonItem {
   final String? reference;
   final String? grading;
   final bool verified;
+
+  /// Optional opening line and note/virtue under the dhikr.
+  final String? prefix;
+  final String? note;
+
+  /// Optional Dua category key for the supplications collection.
+  final String? category;
 
   /// Optional evening wording for an item whose morning form differs.
   final String? eveningText;
@@ -134,6 +159,9 @@ class _JsonItem {
     // A missing repeat floors at one; stated counts are extracted into the
     // record by the content cleanup.
     repeat: repeat ?? 1,
+    prefix: prefix,
+    note: note,
+    category: category,
     reference: reference,
     grading: grading,
     verified: verified,
