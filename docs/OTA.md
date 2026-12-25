@@ -131,7 +131,11 @@ Releases and nowhere else:
 
 CI keeps the mirrors in step: the release job commits `updates/update.json` and
 upserts the `update` row; the `OTA patch` workflow does the same for
-`updates/patch.json` and the `patch` row. The Supabase write needs the optional
+`updates/patch.json` and the `patch` row. Both jobs also **purge jsDelivr's
+leading copy** immediately after committing their catalog — the patch workflow
+missed that purge once, which is why patch 34 (2026-12-25) was live on raw,
+GitHub Releases and Supabase but invisible to clients whose first mirror was a
+stale jsDelivr copy. The Supabase write needs the optional
 `SUPABASE_SERVICE_ROLE_KEY` secret and skips itself (with a warning) when it is
 absent; a stale row is harmless, because an older catalog simply never looks
 newer than the installed build.
