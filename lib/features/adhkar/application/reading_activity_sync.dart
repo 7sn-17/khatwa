@@ -1,0 +1,131 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:khatwa/data/repositories/reading_activity_repository.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// Sends adhkar and page-display facts to the server, keeping the ones made
+/// offline in a bounded queue (accepted by the server within 48 hours).
+class ReadingActivitySync {
+  /// Creates the sync service.
+  ReadingActivitySync(
+    this._prefs,
+    this._repository, {
+    required void Function() onChanged,
+  }) : _onChanged = onChanged;
+
+  final SharedPreferences _prefs;
+  final ReadingActivityRepository _repository;
+  final void Function() _onChanged;
+
+  static const String _adhkarKey = 'khatwa.reading.adhkar.pending.v1';
+  static const String _pagesKey = 'khatwa.reading.pages.pending.v1';
+  static const int _maxQueue = 200;
+
+  bool _syncing = false;
+
+  /// Records one completed dhikr item; queues it when offline.
+  Future<void> recordAdhkar(AdhkarItemEvent event) async {
+    try {
+      await _repository.recordAdhkarItem(event);
+      _onChanged();
+    } on ReadingActivityRejected {
+      // A permanent refusal (too fast / too old) is dropped.
+    } on Object {
+      await _append(_adhkarKey, event.toJson());
+    }
+  }
+
+  /// Records one 30-second page display; queues it when offline.
+  Future<void> recordPage(PageReadEvent event) async {
+    try {
+      await _repository.recordPageDisplay(event);
+      _onChanged();
+    } on ReadingActivityRejected {
+      // A permanent refusal is dropped.
+    } on Object {
+      await _append(_pagesKey, event.toJson());
+    }
+  }
+
+  /// Tries to send everything queued while offline. Fail-soft.
+  Future<void> syncPending() async {
+    if (_syncing) return;
+    _syncing = true;
+    try {
+      await _syncAdhkar();
+      await _syncPages();
+    } finally {
+      _syncing = false;
+    }
+  }
+
+  Future<void> _syncAdhkar() async {
+    final raw = _readList(_adhkarKey);
+    final waiting = <Map<String, Object?>>[];
+    var sent = false;
+    for (final item in raw) {
+      final event = AdhkarItemEvent.fromJson(item);
+      try {
+        await _repository.recordAdhkarItem(event);
+        sent = true;
+      } on ReadingActivityRejected {
+        // Drop permanently refused events.
+      } on Object {
+        waiting.add(item);
+      }
+    }
+    await _writeList(_adhkarKey, waiting);
+    if (sent) _onChanged();
+  }
+
+  Future<void> _syncPages() async {
+    final raw = _readList(_pagesKey);
+    final waiting = <Map<String, Object?>>[];
+    var sent = false;
+    for (final item in raw) {
+      final event = PageReadEvent.fromJson(item);
+      try {
+        await _repository.recordPageDisplay(event);
+        sent = true;
+      } on ReadingActivityRejected {
+        // Drop permanently refused events.
+      } on Object {
+        waiting.add(item);
+      }
+    }
+    await _writeList(_pagesKey, waiting);
+    if (sent) _onChanged();
+  }
+
+  List<Map<String, Object?>> _readList(String key) {
+    final raw = _prefs.getString(key);
+    if (raw == null) return <Map<String, Object?>>[];
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return <Map<String, Object?>>[];
+      return <Map<String, Object?>>[
+        for (final item in decoded)
+          if (item is Map<String, Object?>) item,
+      ];
+    } on Object {
+      return <Map<String, Object?>>[];
+    }
+  }
+
+  Future<void> _append(String key, Map<String, Object?> item) async {
+    final list = _readList(key)..add(item);
+    if (list.length > _maxQueue) {
+      list.removeRange(0, list.length - _maxQueue);
+    }
+    await _writeList(key, list);
+  }
+
+  Future<void> _writeList(String key, List<Map<String, Object?>> items) async {
+    if (items.isEmpty) {
+      await _prefs.remove(key);
+      return;
+    }
+    await _prefs.setString(key, jsonEncode(items));
+  }
+}

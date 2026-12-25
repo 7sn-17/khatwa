@@ -4,7 +4,9 @@ import 'package:khatwa/logic/providers/group_provider.dart';
 import 'package:khatwa/logic/providers/notification_prefs_provider.dart';
 import 'package:khatwa/logic/providers/notifications_provider.dart';
 import 'package:khatwa/logic/providers/points_provider.dart';
+import 'package:khatwa/logic/providers/member_profile_provider.dart';
 import 'package:khatwa/logic/providers/profile_provider.dart';
+import 'package:khatwa/logic/providers/ranking_provider.dart';
 import 'package:khatwa/logic/providers/wird_provider.dart';
 
 /// The `invalidate` of a `Ref` **or** a `WidgetRef`, taken as the tear-off
@@ -77,6 +79,11 @@ abstract final class KhatwaInvalidation {
     // period points, so a single wird moves them.
     _inv(invalidate, globalLeaderboardProvider);
     _inv(invalidate, myGlobalRankProvider);
+    _inv(invalidate, rankingBoardProvider);
+    _inv(invalidate, badgeStatsProvider);
+    _inv(invalidate, pointsSourcesProvider);
+    _inv(invalidate, badgeCelebrationsProvider);
+    _inv(invalidate, memberProfileProvider);
     // **Not** the profile row. It carries no counter of its own —
     // `total_points_lifetime` is never written, and every total is summed from
     // `points_ledger` by `my_totals` — so re-reading it here was one wasted
@@ -107,6 +114,8 @@ abstract final class KhatwaInvalidation {
     _inv(invalidate, groupsTodayProvider);
     _inv(invalidate, globalLeaderboardProvider);
     _inv(invalidate, myGlobalRankProvider);
+    _inv(invalidate, rankingBoardProvider);
+    _inv(invalidate, memberProfileProvider);
     _inv(invalidate, khatmahsProvider);
     _inv(invalidate, myNotificationsProvider);
     // The group admins' own surfaces: the roster and the join-request rows
@@ -199,6 +208,11 @@ abstract final class KhatwaInvalidation {
     _inv(invalidate, popupAnnouncementsProvider);
     _inv(invalidate, globalLeaderboardProvider);
     _inv(invalidate, myGlobalRankProvider);
+    _inv(invalidate, rankingBoardProvider);
+    _inv(invalidate, badgeStatsProvider);
+    _inv(invalidate, pointsSourcesProvider);
+    _inv(invalidate, badgeCelebrationsProvider);
+    _inv(invalidate, memberProfileProvider);
     _inv(invalidate, completedKhatmahsProvider);
     _inv(invalidate, appAdminStatsProvider);
     _inv(invalidate, appAdminUsersProvider);

@@ -1,3 +1,4 @@
+import 'package:khatwa/data/models/badge_models.dart';
 import 'package:khatwa/data/models/member_profile_summary.dart';
 
 /// How one of the member's last seven days ended.
@@ -11,7 +12,10 @@ enum MemberDayState {
   /// The day's wird was handed out and is still open.
   pending,
 
-  /// No wird existed that day (they had not joined yet, or it was frozen out).
+  /// The day passed without a completed wird.
+  missed,
+
+  /// No wird existed that day (or it is still in the future).
   none;
 
   /// The wire value, mapped — anything unrecognised reads as [none] rather than
@@ -20,6 +24,7 @@ enum MemberDayState {
     'completed' => MemberDayState.completed,
     'frozen' => MemberDayState.frozen,
     'pending' => MemberDayState.pending,
+    'missed' => MemberDayState.missed,
     _ => MemberDayState.none,
   };
 }
@@ -27,10 +32,17 @@ enum MemberDayState {
 /// One dot in the member's week strip.
 class MemberWeekDot {
   /// Creates a dot.
-  const MemberWeekDot({required this.dayNumber, required this.state});
+  const MemberWeekDot({
+    required this.dayNumber,
+    required this.state,
+    this.dayKey = '',
+  });
 
-  /// The Damascus day of the month, `1`–`31`, drawn inside the dot.
+  /// The Damascus day of the month, `1`–`31`.
   final int dayNumber;
+
+  /// The Damascus day as `yyyy-MM-dd`.
+  final String dayKey;
 
   /// How that day ended.
   final MemberDayState state;
@@ -82,6 +94,8 @@ class MemberProfileView {
     required this.points,
     required this.pages,
     required this.khatmahs,
+    this.rank = 1,
+    this.badges = const <EarnedBadgeData>[],
     required this.canNudge,
     required this.canReport,
     required this.week,
@@ -125,6 +139,12 @@ class MemberProfileView {
   /// All-time completed khatmahs.
   final int khatmahs;
 
+  /// All-time points place.
+  final int rank;
+
+  /// Earned badges only.
+  final List<EarnedBadgeData> badges;
+
   /// Whether the caller may encourage this member.
   final bool canNudge;
 
@@ -149,8 +169,18 @@ class MemberProfileView {
   /// The streak as one line, or «—» when no group was named.
   String get streakText => streak == null ? '—' : '$streak';
 
-  /// The join date as `yyyy-MM-dd`, or «—» when not known.
-  String get joinedText => joinedDay ?? '—';
+  /// The join date in numeric form `12 / 3 / 2026`, or «—» when not known.
+  String get joinedText {
+    final raw = joinedDay;
+    if (raw == null) return '—';
+    final parts = raw.split('-');
+    if (parts.length != 3) return raw;
+    final year = int.tryParse(parts[0]);
+    final month = int.tryParse(parts[1]);
+    final day = int.tryParse(parts[2]);
+    if (year == null || month == null || day == null) return raw;
+    return '$day / $month / $year';
+  }
 
   /// Whether the sheet offers «شجّعه» or «إبلاغ» at all.
   ///
@@ -178,7 +208,9 @@ MemberProfileView memberProfileView(MemberProfileSummary summary) {
     avatarUrl: summary.avatarUrl,
     isSelf: summary.isSelf,
     role: summary.inGroup ? summary.role : null,
-    streak: summary.inGroup ? summary.personalStreak : null,
+    // The server now sends the real streak on both reaches; a missing value
+    // still reads «—» rather than a fabricated zero.
+    streak: summary.personalStreak,
     joinedDay: joined == null
         ? null
         : '${joined.year.toString().padLeft(4, '0')}-'
@@ -187,6 +219,8 @@ MemberProfileView memberProfileView(MemberProfileSummary summary) {
     points: summary.pointsTotal,
     pages: summary.pagesTotal,
     khatmahs: summary.khatmahsDone,
+    rank: summary.rank,
+    badges: summary.badges,
     canNudge: summary.canNudge,
     canReport: summary.canReport,
     canViewPenalties: summary.canViewPenalties,
@@ -209,6 +243,7 @@ MemberProfileView memberProfileView(MemberProfileSummary summary) {
       for (final day in summary.week)
         MemberWeekDot(
           dayNumber: _dayOfMonth(day.day),
+          dayKey: day.day,
           state: MemberDayState.fromWire(day.status),
         ),
     ],

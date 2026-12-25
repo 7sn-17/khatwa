@@ -1,16 +1,12 @@
 import 'package:khatwa/core/theme/app_theme.dart';
+import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Opens «كيف يُحسب الترتيب؟» — the explanation of the points and the five
-/// boards (owner, 2026-12-13; expanded 2026-12-15).
-///
-/// One window for the whole ranking tab, opened from the «؟» beside the filter
-/// at the top: the boards' own meanings are a question about the *screen*, not
-/// about invitations.
+/// Opens «كيف يعمل الترتيب؟» — points and classifications explained.
 Future<void> showRankingHelpDialog(BuildContext context) =>
     showKhatwaDialog<void>(
       context,
@@ -18,89 +14,22 @@ Future<void> showRankingHelpDialog(BuildContext context) =>
       builder: (_) => const RankingHelpDialog(),
     );
 
-/// What a point is made of, then what each of the five boards ranks.
-///
-/// The first version answered "which board is which" and nothing else, so the
-/// question the screen actually raises — «من أين جاءت هذه النقاط؟» — was left
-/// open. It now opens with the economy itself, in the order a day happens:
-/// finishing, the pages read, finishing before noon, being one of the first
-/// three, then extra reading — and the two things that pay nothing, said
-/// plainly rather than left to be discovered.
-///
-/// Drawn on `KhatwaDialogCard` — the same card, medallion, ink and muted tones
-/// as every other window — so it follows day and night like the rest of the
-/// app. Sections are separated by their own headings and space, never by rules
-/// or boxes, and every tile is tinted the same way: the boards are peers.
-class RankingHelpDialog extends StatelessWidget {
+/// The ranking help window: two tabs, «النقاط» and «التصنيفات».
+class RankingHelpDialog extends StatefulWidget {
   /// Creates the window.
   const RankingHelpDialog({super.key});
 
   @override
+  State<RankingHelpDialog> createState() => _RankingHelpDialogState();
+}
+
+class _RankingHelpDialogState extends State<RankingHelpDialog> {
+  int _tab = 0;
+
+  @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final ink = isDark ? KhatwaColors.darkInk : KhatwaColors.lightInk;
-    final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
-    final soft = isDark ? KhatwaColors.darkSoft : KhatwaColors.lightSoft;
-    final emerald = isDark ? KhatwaColors.emeraldDark : KhatwaColors.emerald;
-    final goldText = isDark ? KhatwaColors.goldTextDark : KhatwaColors.goldText;
-    final goldSoft = isDark ? KhatwaColors.goldSoftDark : KhatwaColors.goldSoft;
-
-    final points = <({String label, String value})>[
-      (
-        label: l10n.rankingHelpPointFinish,
-        value: l10n.rankingHelpPointFinishValue,
-      ),
-      (
-        label: l10n.rankingHelpPointPages,
-        value: l10n.rankingHelpPointPagesValue,
-      ),
-      (
-        label: l10n.rankingHelpPointEarly,
-        value: l10n.rankingHelpPointEarlyValue,
-      ),
-      (
-        label: l10n.rankingHelpPointOrder,
-        value: l10n.rankingHelpPointOrderValue,
-      ),
-      (
-        label: l10n.rankingHelpPointMazayada,
-        value: l10n.rankingHelpPointMazayadaValue,
-      ),
-      (
-        label: l10n.rankingHelpPointBacklog,
-        value: l10n.rankingHelpPointBacklogValue,
-      ),
-    ];
-
-    final boards = <({IconData icon, String title, String detail})>[
-      (
-        icon: LucideIcons.star,
-        title: l10n.globalSortTotalPoints,
-        detail: l10n.rankingHelpTotalDetail,
-      ),
-      (
-        icon: LucideIcons.bookOpen,
-        title: l10n.globalSortKhatmahs,
-        detail: l10n.rankingHelpKhatmahsDetail,
-      ),
-      (
-        icon: LucideIcons.activity,
-        title: l10n.globalSortPeriodic,
-        detail: l10n.rankingHelpPeriodicDetail,
-      ),
-      (
-        icon: LucideIcons.flame,
-        title: l10n.streak,
-        detail: l10n.rankingHelpStreakDetail,
-      ),
-      (
-        icon: LucideIcons.gift,
-        title: l10n.globalSortInvitations,
-        detail: l10n.rankingHelpInvitesDetail,
-      ),
-    ];
-
+    final t = KhatwaTokens.of(context);
     return KhatwaDialogCard(
       icon: LucideIcons.trophy,
       title: l10n.rankingHelpTitle,
@@ -110,159 +39,33 @@ class RankingHelpDialog extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          _SectionTitle(l10n.rankingHelpPointsTitle, color: emerald),
-          const SizedBox(height: 6),
-          Text(
-            l10n.rankingHelpPointsIntro,
-            style: TextStyle(
-              fontSize: 11.5,
-              height: 1.7,
-              color: muted,
+        children: [
+          SegTabs(
+            labels: [l10n.rankingHelpTabPoints, l10n.rankingHelpTabBoards],
+            index: _tab,
+            onChanged: (i) => setState(() => _tab = i),
+            trackColor: t.soft,
+            trackRadius: 999,
+            thumbColor: t.card,
+            thumbRadius: 999,
+            thumbShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.10),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              ),
+            ],
+            selectedColor: t.pri,
+            unselectedColor: t.muted,
+            labelStyle: const TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w700,
               fontFamily: AppTheme.fontFamily,
             ),
+            minHeight: 40,
           ),
-          const SizedBox(height: 10),
-          // The six sources, in the order a day happens. One soft ground for
-          // all of them: they are one list, not six boxes.
-          Container(
-            padding: const EdgeInsets.fromLTRB(13, 12, 13, 13),
-            decoration: BoxDecoration(
-              color: soft,
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                for (var i = 0; i < points.length; i++) ...<Widget>[
-                  if (i > 0) const SizedBox(height: 11),
-                  Text(
-                    points[i].label,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      height: 1.5,
-                      fontWeight: FontWeight.w600,
-                      color: ink,
-                      fontFamily: AppTheme.fontFamily,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  // The number has its own line, so a long sentence never
-                  // squeezes it and a large font never clips either.
-                  Text(
-                    points[i].value,
-                    style: TextStyle(
-                      fontSize: 12,
-                      height: 1.5,
-                      fontWeight: FontWeight.w800,
-                      color: goldText,
-                      fontFamily: AppTheme.fontFamily,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(height: 9),
-          // The day's range, so a member can check their own arithmetic.
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              color: goldSoft,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Padding(
-                  padding: const EdgeInsets.only(top: 2),
-                  child: Icon(LucideIcons.coins, size: 15, color: goldText),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    l10n.rankingHelpPointsTotal,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      height: 1.7,
-                      fontWeight: FontWeight.w700,
-                      color: goldText,
-                      fontFamily: AppTheme.fontFamily,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 7),
-          Text(
-            l10n.rankingHelpPointsNote,
-            style: TextStyle(
-              fontSize: 11,
-              height: 1.7,
-              color: muted,
-              fontFamily: AppTheme.fontFamily,
-            ),
-          ),
-          const SizedBox(height: 20),
-          _SectionTitle(l10n.rankingHelpBoardsTitle, color: emerald),
-          const SizedBox(height: 10),
-          for (var i = 0; i < boards.length; i++) ...<Widget>[
-            if (i > 0) const SizedBox(height: 12),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: soft,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(boards[i].icon, size: 19, color: emerald),
-                ),
-                const SizedBox(width: 11),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(
-                        boards[i].title,
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w800,
-                          color: ink,
-                          fontFamily: AppTheme.fontFamily,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        boards[i].detail,
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          height: 1.7,
-                          color: muted,
-                          fontFamily: AppTheme.fontFamily,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ],
-          const SizedBox(height: 20),
-          _SectionTitle(l10n.rankingHelpTieTitle, color: emerald),
-          const SizedBox(height: 6),
-          Text(
-            l10n.rankingHelpFootnote,
-            style: TextStyle(
-              fontSize: 11.5,
-              height: 1.75,
-              color: muted,
-              fontFamily: AppTheme.fontFamily,
-            ),
-          ),
+          const SizedBox(height: 14),
+          if (_tab == 0) _PointsTab(l10n: l10n) else _BoardsTab(l10n: l10n),
           const SizedBox(height: 18),
           KhatwaButton(
             label: l10n.done,
@@ -275,25 +78,322 @@ class RankingHelpDialog extends StatelessWidget {
   }
 }
 
-/// A section's own heading inside the window.
-///
-/// Weight and colour, not a rule: the owner's register has no decorative lines,
-/// and a heading that shouts is enough to separate two lists.
-class _SectionTitle extends StatelessWidget {
-  const _SectionTitle(this.text, {required this.color});
+class _PointsTab extends StatelessWidget {
+  const _PointsTab({required this.l10n});
 
-  final String text;
-  final Color color;
+  final AppLocalizations l10n;
 
   @override
-  Widget build(BuildContext context) => Text(
-    text,
-    style: TextStyle(
-      fontSize: 12.5,
-      fontWeight: FontWeight.w800,
-      color: color,
-      letterSpacing: 0.1,
-      fontFamily: AppTheme.fontFamily,
-    ),
-  );
+  Widget build(BuildContext context) {
+    final t = KhatwaTokens.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+          decoration: BoxDecoration(
+            color: t.soft,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Column(
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    l10n.rankingHelpMaxDaily,
+                    style: TextStyle(
+                      fontSize: 30,
+                      fontWeight: FontWeight.w800,
+                      height: 1.1,
+                      color: t.ink,
+                      fontFamily: AppTheme.fontFamily,
+                    ),
+                  ),
+                  const SizedBox(width: 7),
+                  Flexible(
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Text(
+                        l10n.rankingHelpMaxDailyLabel,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: t.muted,
+                          fontFamily: AppTheme.fontFamily,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 9),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(99),
+                child: SizedBox(
+                  height: 8,
+                  child: Row(
+                    children: [
+                      Expanded(flex: 50, child: ColoredBox(color: t.pri)),
+                      Expanded(flex: 15, child: ColoredBox(color: t.gold)),
+                      Expanded(
+                        flex: 25,
+                        child: ColoredBox(
+                          color: isDark
+                              ? KhatwaColors.freezeBlue
+                              : KhatwaColors.info,
+                        ),
+                      ),
+                      Expanded(
+                        flex: 10,
+                        child: ColoredBox(
+                          color: isDark
+                              ? KhatwaColors.heartDark
+                              : KhatwaColors.heart,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        _SectionHeading(
+          title: l10n.rankingHelpWirdTitle,
+          trailing: l10n.rankingHelpWirdCap,
+        ),
+        _HelpRow(
+          icon: LucideIcons.fileText,
+          title: l10n.rankingHelpWirdPage,
+          value: l10n.rankingHelpWirdPageValue,
+        ),
+        _HelpRow(
+          icon: LucideIcons.circleCheck,
+          title: l10n.rankingHelpWirdFinish,
+          value: l10n.rankingHelpWirdFinishValue,
+        ),
+        const SizedBox(height: 14),
+        _SectionHeading(
+          title: l10n.rankingHelpExtraTitle,
+          trailing: l10n.rankingHelpExtraCap,
+        ),
+        _HelpRow(
+          icon: LucideIcons.bookPlus,
+          title: l10n.rankingHelpExtraPage,
+          value: l10n.rankingHelpExtraPageValue,
+        ),
+        const SizedBox(height: 14),
+        _SectionHeading(
+          title: l10n.rankingHelpAdhkarTitle,
+          trailing: l10n.rankingHelpAdhkarCap,
+        ),
+        _HelpRow(
+          icon: LucideIcons.sunrise,
+          title: l10n.rankingHelpAdhkarMorning,
+          value: l10n.rankingHelpAdhkarMorningValue,
+        ),
+        _HelpRow(
+          icon: LucideIcons.moon,
+          title: l10n.rankingHelpAdhkarEvening,
+          value: l10n.rankingHelpAdhkarEveningValue,
+        ),
+        _HelpRow(
+          icon: LucideIcons.sparkles,
+          title: l10n.rankingHelpAdhkarSleep,
+          value: l10n.rankingHelpAdhkarSleepValue,
+        ),
+        const SizedBox(height: 14),
+        _SectionHeading(
+          title: l10n.rankingHelpStreakPointsTitle,
+          trailing: l10n.rankingHelpStreakPointsCap,
+        ),
+        _HelpRow(
+          icon: LucideIcons.flame,
+          title: l10n.rankingHelpStreakPoint,
+          value: l10n.rankingHelpStreakPointValue,
+        ),
+        const SizedBox(height: 14),
+        _SectionHeading(title: l10n.rankingHelpRewardsTitle),
+        _HelpRow(
+          icon: LucideIcons.calendarCheck,
+          title: l10n.rankingHelpRewardWeek,
+          value: l10n.rankingHelpRewardWeekValue,
+        ),
+        _HelpRow(
+          icon: LucideIcons.bookOpenCheck,
+          title: l10n.rankingHelpRewardKhatmah,
+          value: l10n.rankingHelpRewardKhatmahValue,
+        ),
+        const SizedBox(height: 14),
+        _SectionHeading(title: l10n.rankingHelpFairnessTitle),
+        _HelpRow(
+          icon: LucideIcons.timer,
+          title: l10n.rankingHelpFairPage,
+          value: l10n.rankingHelpFairPageValue,
+        ),
+        _HelpRow(
+          icon: LucideIcons.copyCheck,
+          title: l10n.rankingHelpFairOnce,
+          value: l10n.rankingHelpFairOnceValue,
+        ),
+        _HelpRow(
+          icon: LucideIcons.snowflake,
+          title: l10n.rankingHelpFairFreeze,
+          value: l10n.rankingHelpFairFreezeValue,
+        ),
+        _HelpRow(
+          icon: LucideIcons.scale,
+          title: l10n.rankingHelpFairTie,
+          value: l10n.rankingHelpFairTieValue,
+        ),
+      ],
+    );
+  }
+}
+
+class _BoardsTab extends StatelessWidget {
+  const _BoardsTab({required this.l10n});
+
+  final AppLocalizations l10n;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _HelpRow(
+          icon: LucideIcons.fileText,
+          title: l10n.rankPages,
+          value: l10n.rankingHelpPagesDetail,
+        ),
+        _HelpRow(
+          icon: LucideIcons.star,
+          title: l10n.rankPoints,
+          value: l10n.rankingHelpPointsDetail,
+        ),
+        _HelpRow(
+          icon: LucideIcons.bookOpenCheck,
+          title: l10n.rankKhatmahs,
+          value: l10n.rankingHelpKhatmahsNewDetail,
+        ),
+        _HelpRow(
+          icon: LucideIcons.flame,
+          title: l10n.streak,
+          value: l10n.rankingHelpStreakNewDetail,
+        ),
+        _HelpRow(
+          icon: LucideIcons.userPlus,
+          title: l10n.globalSortInvitations,
+          value: l10n.rankingHelpInvitesNewDetail,
+        ),
+      ],
+    );
+  }
+}
+
+class _SectionHeading extends StatelessWidget {
+  const _SectionHeading({required this.title, this.trailing});
+
+  final String title;
+  final String? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = KhatwaTokens.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              title,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+                color: t.pri,
+                fontFamily: AppTheme.fontFamily,
+              ),
+            ),
+          ),
+          if (trailing != null)
+            Text(
+              trailing!,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: t.goldText,
+                fontFamily: AppTheme.fontFamily,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HelpRow extends StatelessWidget {
+  const _HelpRow({
+    required this.icon,
+    required this.title,
+    required this.value,
+  });
+
+  final IconData icon;
+  final String title;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = KhatwaTokens.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: t.soft,
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: Icon(icon, size: 17, color: t.pri),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    height: 1.45,
+                    color: t.ink,
+                    fontFamily: AppTheme.fontFamily,
+                  ),
+                ),
+                const SizedBox(height: 1),
+                Text(
+                  value,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    height: 1.55,
+                    color: t.muted,
+                    fontFamily: AppTheme.fontFamily,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
