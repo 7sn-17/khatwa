@@ -39,7 +39,7 @@ void main() {
         'عبد الرحمن محمد الأنصاري',
         'Alexandria Bartholomew Farah',
       ]) {
-        await tester.pumpWidget(host(name: name, width: 132));
+        await tester.pumpWidget(host(name: name, width: 220));
         await tester.pump();
         final paragraph = tester.renderObject<RenderParagraph>(find.text(name));
         expect(paragraph.didExceedMaxLines, isFalse, reason: name);

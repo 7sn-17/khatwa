@@ -290,7 +290,7 @@ void main() {
 
       await tester.drag(
         find.byKey(const ValueKey<String>('chips')),
-        const Offset(-260, 0),
+        const Offset(260, 0),
       );
       await tester.pumpAndSettle();
       expect(settled, isEmpty);
