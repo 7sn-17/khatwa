@@ -1,5 +1,51 @@
 # Ranking, points, and the push tiers
 
+## Ranking V2 — the current tab (2026-12-25)
+
+> This section supersedes the earlier five-board/filter description below.
+
+- **One app-wide tab**, title «الترتيب» in IBM Plex Sans Arabic, help «؟» with
+  two tabs: «النقاط» and «التصنيفات». No bottom-nav change; day/night follows
+  the app settings.
+- **Classifications, in order:** الصفحات (default), النقاط, الختمات, السلسلة,
+  الدعوات. «النشاط الدوري» is gone.
+- **Fixed seasons:** أسبوعي = Saturday–Friday (Asia/Damascus), شهري = calendar
+  month, كل الأوقات = lifetime. السلسلة has no period. Sliding pill ~380ms and
+  reduce-motion aware. Countdown reads «باقي على نهاية الأسبوع/الشهر N أيام»;
+  on the last day only «اليوم الأخير» with a live HH:MM:SS in server time.
+- **Board data:** `get_ranking_board(classification, period)` from
+  `ranking_values` over `global_points_days`/`global_totals`/`referrals`/
+  `khatmah_members`; `my_ranking_position`; `ranking_season_clock`;
+  `snapshot_ranking_places` writes yesterday's places for the movement arrows.
+  Ties: metric, then active days, then pages, then shared `rank()`.
+- **Podium + rows + movement arrows** match the reference. The **my-rank card is
+  in-flow at the end of the list**, emerald hero gradient, radius 18, flat,
+  avatar 44, «ترتيبك N من M» with gold «أنت», then name • scope • period; no
+  progress bar, no «ينقصك».
+- **Profile V2:** server sends real streak/join date on both general and group
+  reaches; join date numeric (`12 / 3 / 2026`); no role row on the general
+  board; no sanctions section; no «شجّعه» anywhere in profile; red report
+  button stays; shared groups are name-only rows with no hint/count; week strip
+  is labelled السبت…الجمعة (green check = done, x = missed, gold clock = today,
+  future days empty) with no summary sentence; badges section after rows shows
+  **earned badges only** with ×N/الآن/مكتسبة, never locked/progress.
+- **Statistics:** «مصدر النقاط» five-source card (الورد، الزيادة، الأذكار،
+  السلسلة، المكافآت) from `my_points_sources`; all 16 badges in three groups
+  (المواسم، كل الأوقات، الإنجازات) with locked state and progress from
+  `my_badge_stats`; readings fit large fonts without clipping.
+- **Badges/celebrations:** 16 badge artworks rendered from the approved
+  `medalArt` SVG (`assets` not needed — `flutter_svg`); `BadgeCelebration`
+  pops one at a time from `my_badge_celebrations`, plain dim + gold radial glow
+  (never `BackdropFilter`), slow ~1.4s transform/fade spring, gentle float,
+  reduce-motion respected, dismissed by «الحمد لله» and marked shown server-side
+  via `mark_badge_celebration_shown`. Queued backfilled badges pop on the next
+  app open; in-session awards refresh the queue after points/adhkar/pages.
+- **Engine of the tab:** `lib/logic/providers/ranking_provider.dart`,
+  `lib/data/repositories/ranking_repository.dart`,
+  `lib/ui/screens/ranking/ranking_screen.dart`.
+
+---
+
 This step closes Stage D: what a group's size costs, what a page is worth, and
 how the app-wide board is put together.
 

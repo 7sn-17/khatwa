@@ -1631,25 +1631,48 @@ ship, and CI is expected to refuse it.
   answers each with one clean sentence — never a generic one. The button's settled
   state is the server's (`nudges_today`), and `can_nudge` says whether the member
   is taking encouragement at all.
-- **Points: showing up first, volume second** (`docs/points-economy.md`). A day
-  is `10` for finishing the wird **+ `least(billable,20)` + `bid_pages`** — the
-  *wird's* own pages 1 a page, paid in full up to **20** and clamped above it (a
-  25-page wird pays what a 20-page one pays, so one group's heavy daily load
-  cannot run away with the board), and **every** mazayada page 1 a page with **no
-  cap at all** (owner, 2026-12-13: extra reading is the member's own choice and
-  every page of it is recorded and paid) — **+ 5** before 12:00
-  Damascus **+ 3/2/1** for the day's first three. Backlog pages
-  earn 0 page by page — the flat 10 is still paid, because catching up is still
-  showing up. A bid is never paid twice, and the early bonus and the order come
-  from the **wird's** `completed_at`, never a bid's, so extra reading can never
-  cost or steal a place. There are **no milestone points**: an achievement stays a
-  badge, once per member. The freeze costs `public.freeze_price()` (100) — one
-  function, never a literal. A khatmah count is an achievement, not points.
-  Ranking uses period points, never lifetime total — and the app-wide board ranks
-  three separate things (all-time points, all-time khatmahs, a period's points)
-  from precomputed tables only. **Ties are never decided by a UUID**: points,
-  then pages, then the earlier finish, and equal members share the place
-  (`rank()`, not `row_number()`).
+- **Ranking V2 — the current points, ranking, badges and profile rules
+  (2026-12-25)** (`docs/points-economy.md`, `docs/ranking-and-tiers.md`,
+  `PRD.md` §10.4/§11). The older "10 + 1/page + before-noon + first-three" scale
+  below is historical; days from 2026-12-25 use:
+  - **Wird:** 2 points/counted page up to 20 + 10 completion (cap 50); an
+    unfinished wird earns no page/streak points (adhkar still count).
+    **Extra:** 1/counted page up to 15. **Adhkar:** morning 10 (Fajr–noon) /
+    evening 10 (Asr–midnight), half of either 5, sleep or prayer group 5 once
+    daily (cap 25). **Streak:** 1–10 on wird completion day. **Rewards:** +30
+    full week (7/7 Friday), +100 completed khatmah. **Daily ceiling 100**
+    (+rewards); **counted pages cap 60/day**; backlog still earns 0; freeze
+    day earns no daily points. No before-noon or first-three bonus.
+  - **Integrity:** a page counts only after **30s display**, once per
+    user/day/page across all groups (`record_page_display`, 48h offline sync);
+    a dhikr counts on item completion (`record_adhkar_item`), fast taps refused,
+    idempotent; both write through `ReadingActivitySync`.
+  - **Seasons/ranking:** fixed Saturday–Friday week, calendar month, all-time;
+    five classifications Pages (default), Points, Khatmahs, Streak, Invitations
+    («النشاط الدوري» gone); `get_ranking_board`/`my_ranking_position`/
+    `ranking_season_clock`; movement from `ranking_places` snapshots; ties by
+    metric then active days then pages, shared `rank()`. My-rank card is in-flow
+    at the end of the list, emerald hero radius 18, avatar 44, gold «أنت», no
+    progress bar or «ينقصك».
+  - **Badges (16, server-side):** repeatable season counter badges, current
+    `khatwa_leader` (transfers, never stays), one-time achievements; fixed
+    season closing in the midnight job; real-history backfill (never invents
+    past champions; no retroactive weekly bonus); `badge_celebrations` queue
+    marked shown server-side; celebrated one at a time with badge artwork,
+    plain dim + glow (never `BackdropFilter`), reduce-motion aware.
+  - **Profile V2:** real streak and join date on general + group reaches; join
+    date numeric `12 / 3 / 2026`; no role row on general; no sanctions section;
+    no «شجّعه» anywhere in profile; red report button; name-only shared groups;
+    Saturday–Friday labelled week strip (check/x/gold clock, no summary);
+    earned-badges-only grid (×N / الآن). Statistics: five-source «مصدر النقاط»
+    card + all 16 badges in three groups with locked/progress (`my_badge_stats`).
+  - **Invitations:** confirm after invitee completes **3 distinct days**
+    (`referral_qualifies`); +5 link bonus and one-time paid once unchanged.
+  - **Freeze:** stays `public.freeze_price()` (100) for now; recommendation to
+    raise to 150 is pending owner approval — do not change it unasked.
+  - **Migration order:** `20261225010000` points/pages/adhkar/referrals,
+    `20261225020000` badges/seasons/ranking, `20261225030000` profile/badge
+    reads/celebrations. Tests: `supabase/tests/ranking_v2.sql` + full harness.
 - Completions carry an `idempotency_key`; offline syncs use real client time but
   server midnight still decides the day.
 - Admin leaves without a successor → **oldest member becomes admin**.

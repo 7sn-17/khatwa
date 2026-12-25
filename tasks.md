@@ -12,6 +12,17 @@
 > - Architecture (from `AGENTS.md`): strict layering `ui → logic → data`; `lib/ui/` never imports `data/` or `supabase_flutter`; all strings in `lib/l10n/*.arb`; Riverpod + freezed + build_runner.
 > - Full product rules are in `PRD.md`. The design spec is `design_reference/khatwa-design-handoff.md`. The project state as of 2026-12-10 is recorded in this repo's `docs/` — read it before starting Stage A.
 >
+> **Ranking V2 update — 2026-12-25 (later owner request, not an old Stage item):**
+> the ranking tab, points economy, 16 server badges + celebrations, Profile V2
+> and the Statistics sources/badges are implemented in
+> `supabase/migrations/2026122501/2/3…` and the Flutter files under
+> `lib/ui/screens/ranking`, `lib/ui/screens/member`, `lib/ui/screens/statistics`
+> and `lib/ui/widgets/design/{badges,badge_celebration,badge_stats_grid,points_sources_card}.dart`.
+> SQL suite `supabase/tests/ranking_v2.sql` and the full isolated harness pass;
+> points/progress/eligibility rules are in `PRD.md` §10.4/§11 and
+> `docs/points-economy.md`. Awaiting owner device test + explicit approval;
+> nothing is merged or released.
+>
 > **Already done (do not redo):**
 > - Core back end (database, auth, profiles, groups, daily wird, streaks, account deletion), bidding / points / freeze / encouragement, public groups / reports / bans / join approval, khatmah archive / certificate payload, daily backlog — all complete server-side, migrations applied to live Supabase, SQL tests passing.
 > - Notifications / Realtime / offline / backup infrastructure, ImageKit avatars, signed APK updater + OTA patches.

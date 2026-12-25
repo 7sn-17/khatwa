@@ -1,9 +1,62 @@
 # The points economy, rebalanced
 
+## Ranking V2 — the current economy (2026-12-25)
+
+**Migrations:** `20261225010000_ranking_v2_points_pages_adhkar.sql`,
+`20261225020000_ranking_v2_badges_seasons_ranking.sql`,
+`20261225030000_ranking_v2_profile_badges_reads.sql`.
+**History is never re-scored:** the earlier formula below describes days before
+this migration; days from 2026-12-25 forward use this one.
+
+```
+Daily points (per member, once per day across all groups):
+  Wird      2 points per counted page, up to 20 pages, + 10 completion
+            (cap 50); pages earn nothing until the wird is completed
+  Extra     1 point per counted page, up to 15 pages (mazayada)
+  Adhkar    morning 10 (Fajr–noon, half 5)
+            evening 10 (Asr–midnight, half 5)
+            sleep or prayer group 5, once daily (cap 25)
+  Streak    1–10 points on the wird-completion day
+  Rewards   +30 full week (7/7, Friday); +100 completed khatmah (604 pages)
+  Cap       absolute daily ceiling 100 (+ the two rewards)
+  Pages     counted wird + extra pages, capped at 60/day
+```
+
+- **No before-noon bonus and no first-three bonus.** Time of day never matters;
+  only same-day completion. Backlog pages still earn nothing page by page.
+- **Every page counts only after 30 seconds on screen**, once per member/day/page
+  across all groups (`record_page_display`). Offline sync is accepted within 48h.
+- **Adhkar are completed item by item** (`record_adhkar_item`), with half/full
+  group state derived on the server; inhumanly fast taps are refused (`too_fast`),
+  replays are idempotent, and offline sync is accepted within 48h. Damascus
+  Fajr/Asr windows are computed server-side with the same MWL/majority method.
+- **Invitations** confirm after the invitee completes **3 distinct days**
+  (`referral_qualifies`); both sides still receive the +5 link bonus once.
+- **Freeze:** the price stays at **100** for now. Recommendation for the owner:
+  raise it to **150** (~3 typical days at the new scale instead of ~2), pending
+  explicit approval — not changed in this migration.
+- **Worked examples (all verified by `supabase/tests/ranking_v2.sql`):** 5-page
+  wird + morning/evening + streak day 3 = 43; 20-page wird + streak day 10+ = 60;
+  10-page wird + 15 extra + half morning + sleep + streak 1 = 56; incomplete
+  wird earns no page/streak points but adhkar still count; freeze day = 0;
+  maximum day = 100.
+- **Ties:** primary metric, then more active days, then more pages; still equal
+  share the place (`rank()`, never a UUID).
+- **Badges and seasons:** 16 server-awarded badges, repeatable season counters,
+  one-time achievements, the transferable all-time leader badge, fixed
+  Saturday–Friday week / calendar-month seasons, and a server-backed celebration
+  queue (`badge_celebrations` marked shown by `mark_badge_celebration_shown`).
+  Past season champions are backfilled only from stored daily rows; full-week
+  bonuses are not applied retroactively.
+
+---
+
 **Date:** 2026-12-12 · **Status:** designed and applied · **Migration:**
 `supabase/migrations/20261212290000_points_economy.sql` · **Replaces** the
 formula in PRD §10.4 (which promised 40/30/20/10 speed points and a ×10 page
 price that the code never actually implemented).
+
+> **Historical — superseded for days from 2026-12-25 by Ranking V2 above.**
 
 ## Why it was changed
 

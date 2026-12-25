@@ -218,3 +218,12 @@ duplicate through) and passes on the new one. The other day comparisons in the
 schema were swept at the same time: `report_member` was the only one casting a
 timestamp column, because every other day is computed once as
 `(now() at time zone 'Asia/Damascus')::date`.
+
+## Profile V2 and the sanction history (2026-12-25)
+
+The V2 member profile screen no longer draws the sanctions/penalties section or
+the «شجّعه» control (owner's ranking-handoff rules), and shared-group rows are
+name-only. The server's `member_profile_summary` still carries the existing
+`penalties`/`capabilities` shape for the admin/security contracts and the
+existing SQL suites; the app simply does not render it in the profile. Reports
+still open from the profile's red «أبلغ عن هذا العضو» button.
