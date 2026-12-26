@@ -39,12 +39,18 @@ void main() {
           title: 'تعديل نقاط عضو',
           currentPoints: 20,
           currentPages: 10,
-          onSubmit: ({pagesTarget, pointsTarget, autoPoints, reason}) async {
-            sentPages = pagesTarget;
-            sentPoints = pointsTarget;
-            sentAuto = autoPoints;
-            return null;
-          },
+          onSubmit:
+              ({
+                required pagesTarget,
+                required pointsTarget,
+                required autoPoints,
+                required reason,
+              }) async {
+                sentPages = pagesTarget;
+                sentPoints = pointsTarget;
+                sentAuto = autoPoints;
+                return null;
+              },
         ),
       ),
     );
@@ -89,12 +95,18 @@ void main() {
           title: 'تعديل نقاط عضو',
           currentPoints: 20,
           currentPages: 10,
-          onSubmit: ({pagesTarget, pointsTarget, autoPoints, reason}) async {
-            sentPages = pagesTarget;
-            sentPoints = pointsTarget;
-            sentAuto = autoPoints;
-            return null;
-          },
+          onSubmit:
+              ({
+                required pagesTarget,
+                required pointsTarget,
+                required autoPoints,
+                required reason,
+              }) async {
+                sentPages = pagesTarget;
+                sentPoints = pointsTarget;
+                sentAuto = autoPoints;
+                return null;
+              },
         ),
       ),
     );
@@ -136,11 +148,17 @@ void main() {
           title: 'تعديل نقاط عضو',
           currentPoints: 20,
           currentPages: 10,
-          onSubmit: ({pagesTarget, pointsTarget, autoPoints, reason}) async {
-            sentPages = pagesTarget;
-            sentPoints = pointsTarget;
-            return null;
-          },
+          onSubmit:
+              ({
+                required pagesTarget,
+                required pointsTarget,
+                required autoPoints,
+                required reason,
+              }) async {
+                sentPages = pagesTarget;
+                sentPoints = pointsTarget;
+                return null;
+              },
         ),
       ),
     );
@@ -175,10 +193,16 @@ void main() {
           title: 'تعديل نقاط عضو',
           currentPoints: 20,
           currentPages: 10,
-          onSubmit: ({pagesTarget, pointsTarget, autoPoints, reason}) async {
-            calls++;
-            return null;
-          },
+          onSubmit:
+              ({
+                required pagesTarget,
+                required pointsTarget,
+                required autoPoints,
+                required reason,
+              }) async {
+                calls++;
+                return null;
+              },
         ),
       ),
     );
@@ -217,9 +241,15 @@ void main() {
           title: 'تعديل نقاط عضو',
           currentPoints: 20,
           currentPages: 10,
-          onSubmit: ({pagesTarget, pointsTarget, autoPoints, reason}) async {
-            return 'لا توجد صفحات كافية للخصم.';
-          },
+          onSubmit:
+              ({
+                required pagesTarget,
+                required pointsTarget,
+                required autoPoints,
+                required reason,
+              }) async {
+                return 'لا توجد صفحات كافية للخصم.';
+              },
         ),
       ),
     );

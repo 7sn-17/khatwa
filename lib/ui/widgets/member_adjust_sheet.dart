@@ -36,40 +36,49 @@ Future<void> adjustMember(
     title: l10n.adjustMemberTitle(memberName),
     currentPoints: currentPoints,
     currentPages: currentPages,
-    onSubmit: ({pagesTarget, pointsTarget, autoPoints, reason}) async {
-      try {
-        await write(
-          pagesTarget: pagesTarget,
-          pointsTarget: pointsTarget,
-          autoPoints: autoPoints,
-          reason: reason,
-        );
-        return null;
-      } on PostgrestException catch (error) {
-        return switch (error.message) {
-          final String message when message.contains('forbidden') =>
-            l10n.adjustNotAllowed,
-          final String message when message.contains('reason_required') =>
-            l10n.resetReasonTooShort,
-          final String message when message.contains('insufficient_pages') =>
-            l10n.adjustInsufficientPages,
-          final String message when message.contains('nothing_changed') =>
-            l10n.adjustNothingChanged,
-          final String message
-              when message.contains('auto_points_requires_page_reduction') =>
-            l10n.adjustAutoRequiresReduction,
-          final String message when message.contains('invalid_target') =>
-            l10n.adjustInvalidTarget,
-          final String message
-              when message.contains('invalid_adjustment') ||
-                  message.contains('negative_total') =>
-            l10n.adjustInvalidTarget,
-          _ => l10n.actionFailed,
-        };
-      } on Object {
-        return l10n.actionFailed;
-      }
-    },
+    onSubmit:
+        ({
+          required pagesTarget,
+          required pointsTarget,
+          required autoPoints,
+          required reason,
+        }) async {
+          try {
+            await write(
+              pagesTarget: pagesTarget,
+              pointsTarget: pointsTarget,
+              autoPoints: autoPoints,
+              reason: reason,
+            );
+            return null;
+          } on PostgrestException catch (error) {
+            return switch (error.message) {
+              final String message when message.contains('forbidden') =>
+                l10n.adjustNotAllowed,
+              final String message when message.contains('reason_required') =>
+                l10n.resetReasonTooShort,
+              final String message
+                  when message.contains('insufficient_pages') =>
+                l10n.adjustInsufficientPages,
+              final String message when message.contains('nothing_changed') =>
+                l10n.adjustNothingChanged,
+              final String message
+                  when message.contains(
+                    'auto_points_requires_page_reduction',
+                  ) =>
+                l10n.adjustAutoRequiresReduction,
+              final String message when message.contains('invalid_target') =>
+                l10n.adjustInvalidTarget,
+              final String message
+                  when message.contains('invalid_adjustment') ||
+                      message.contains('negative_total') =>
+                l10n.adjustInvalidTarget,
+              _ => l10n.actionFailed,
+            };
+          } on Object {
+            return l10n.actionFailed;
+          }
+        },
   );
   if (accepted != true || !context.mounted) return;
   onDone?.call();
