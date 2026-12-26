@@ -334,15 +334,18 @@ This section is the most important change in this document, based on the product
   shrinks an open pledge past what was read, and a retry (the same idempotency
   key) is the same session, never a second one.
 - **A mazayada pays 1 a page, up to 15 pages a day** (Ranking V2, 2026-12-25);
-  pages beyond that are still recorded but earn no points. Only counted pages
-  (displayed at least 30 seconds, once per user/day/page across all groups) pay.
+  pages beyond that are still recorded but earn no points. A page is counted
+  once per user/day across all groups and is credited the moment the wird or the
+  bid is completed — however the member read.
 - The wird still comes first (`finish_wird_first`), a session cannot cross
   midnight (Damascus), and undoing the wird cancels a measured session while
   returning a commitment to open. See `docs/mazayada-sessions.md`.
 
-### 10.4 The Day's Points — Ranking V2 (2026-12-25)
+### 10.4 The Day's Points — Ranking V2/V3 (2026-12-25/26)
 The Ranking V2 economy replaces the earlier attendance/early/first-three formula
-for days from 2026-12-25 forward. Past days are not re-scored.
+for days from 2026-12-25 forward. Ranking V3 (2026-12-26) removes the 30-second
+page-display rule and credits pages on completion; blocked past days are
+backfilled. Past days are not otherwise re-scored.
 
 ```
 Daily points (per member, once per day across all groups):
@@ -359,12 +362,14 @@ Daily points (per member, once per day across all groups):
 
 - **Wird page points require completion:** an unfinished wird earns no page or
   streak points; adhkar still count.
-- **A page counts only after 30 seconds on screen**, once per day per member
-  across all groups (`record_page_display`), with offline sync accepted within
-  48h.
+- **Finishing/marking the wird and completing a bid credit their pages
+  immediately**, however the member read (own mushaf or in-app). Pages are
+  counted once per day per member across all groups (max 60/day), with offline
+  completion accepted within the existing window. There is no page-display
+  timer; `record_page_display` is a legacy no-op.
 - **A dhikr counts on counter completion** (`record_adhkar_item`); half/full
-  state is derived server-side, inhumanly fast taps are refused, and replays are
-  idempotent.
+  state is derived server-side from canonical category totals, inhumanly fast
+  taps are refused, and replays are idempotent.
 - **No before-noon bonus and no first-three bonus.** Only same-day completion
   matters. Backlog pages still earn nothing page by page, and a freeze day earns
   no daily points.
@@ -393,7 +398,7 @@ a completed bid. Pages a member owes from earlier days (their backlog) are
 - In the future points will have another benefit, to be decided later. Now their benefit is ranking and freeze only.
 
 ### 11.2 Ranking — Fixed Seasons and Five Classifications
-- **Classifications, in order:** الصفحات (default), النقاط, الختمات, السلسلة,
+- **Classifications, in order:** الصفحات, النقاط (default), الختمات, السلسلة,
   الدعوات.
 - **Periods:** أسبوعي (Saturday–Friday, Asia/Damascus), شهري (calendar month),
   كل الأوقات; السلسلة has no period. Seasons are fixed, not rolling windows.

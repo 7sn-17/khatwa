@@ -341,34 +341,22 @@ begin
                      json_build_object('sub', ue)::text, true);
   execute 'set local role authenticated';
 
-  begin
-    perform public.record_page_display(
-      10, now() - interval '10 seconds', now() - interval '1 second'
-    );
-    raised := null;
-  exception when others then raised := sqlerrm;
-  end;
-  execute 'reset role';
-  insert into t_check (name, ok, detail)
-  values ('3.1 a page displayed under 30 seconds is refused',
-    raised = 'too_short', coalesce(raised, 'allowed'));
-
-  execute 'set local role authenticated';
+  -- A page-display call is a harmless no-op now: pages are credited by
+  -- finishing the wird or a bid, never by a display timer.
   select public.record_page_display(
-    10, now() - interval '31 seconds', now() - interval '1 second'
+    10, now() - interval '1 second', now()
   ) into b1;
-  select public.record_page_display(
-    10, now() - interval '31 seconds', now() - interval '1 second'
-  ) into b2;
   execute 'reset role';
+  select count(*)::int into x from public.page_reads
+    where user_id = ue and page = 10;
   insert into t_check (name, ok, detail)
-  values ('3.2 a 30-second page counts once per user/day/page',
-    b1 and not b2, format('first=%s second=%s', b1, b2));
+  values ('3.1 legacy page-display RPC no longer enforces 30 seconds or scores',
+    b1 is false and x = 0, format('returned=%s page_reads=%s', b1, x));
 
   execute 'set local role authenticated';
   begin
     perform public.record_adhkar_item(
-      'waking', 'fast-item', 33, 1, now() - interval '1 second', now()
+      'waking', 'fast-item', 33, 3, now() - interval '1 second', now()
     );
     raised := null;
   exception when others then raised := sqlerrm;
@@ -380,10 +368,10 @@ begin
 
   execute 'set local role authenticated';
   select public.record_adhkar_item(
-    'waking', 'w1', 1, 1, now() - interval '1 second', now()
+    'waking', 'w1', 1, 3, now() - interval '1 second', now()
   ) into b1;
   select public.record_adhkar_item(
-    'waking', 'w1', 1, 1, now() - interval '1 second', now()
+    'waking', 'w1', 1, 3, now() - interval '1 second', now()
   ) into b2;
   execute 'reset role';
   insert into t_check (name, ok, detail)

@@ -662,14 +662,13 @@ any page beyond the daily portion:
   بطاقة التلاوة العائمة ما زالت تنقل آيةً آية وتنتقل للسورة المجاورة عند
   الطرف.
 
-## Ranking V2 — a page counts after 30 seconds (2026-12-25)
+## Ranking V3 — pages credit on completion (2026-12-26)
 
-When a page settles in the reader (`_commitPage` and the opening page), a
-30-second timer starts for that page; turning away cancels it. When it fires,
-`ReadingActivitySync.recordPage` calls `record_page_display(page, shownAt,
-completedAt, groupId)`; offline events are queued and retried (server accepts up
-to 48h, idempotent per user/day/page). The server counts each page once per
-member/day across all groups and only credits it inside a completed wird's
-billable range or a completed mazayada range; the points/counters live in the
-Ranking V2 economy (`docs/points-economy.md`). A page simply opening and closing
-does not earn points.
+The reader keeps **no page-display timer** any more. Finishing/marking the wird
+and completing a bid credit their pages immediately on the server, however the
+member read (in-app or from their own mushaf). The server counts each page once
+per member/day across all groups inside the completed wird's billable range or
+a completed bid's pages, and the legacy `record_page_display` RPC is a harmless
+no-op for older installed clients. The points/counters live in the Ranking
+V2/V3 economy (`docs/points-economy.md`); past completions blocked by the old
+30-second rule were backfilled by migration `20261226010000`.

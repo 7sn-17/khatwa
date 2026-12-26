@@ -63,7 +63,7 @@ class RankingScreen extends ConsumerStatefulWidget {
 }
 
 class _RankingScreenState extends ConsumerState<RankingScreen> {
-  RankingClassification _classification = RankingClassification.pages;
+  RankingClassification _classification = RankingClassification.points;
   RankingPeriod _period = RankingPeriod.weekly;
   Timer? _ticker;
   Duration _serverOffset = Duration.zero;
