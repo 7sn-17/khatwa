@@ -17,6 +17,7 @@ import 'package:khatwa/ui/screens/member/member_profile_screen.dart';
 import 'package:khatwa/ui/widgets/design/fit_name.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_skeleton.dart';
+import 'package:khatwa/ui/widgets/design/verified_owner_badge.dart';
 import 'package:khatwa/ui/widgets/horizontal_swipe_guard.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
@@ -942,15 +943,23 @@ class _Pod extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 10),
-            KhatwaFitName(
-              entry.displayName,
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: Colors.white,
-                fontFamily: AppTheme.fontFamily,
-                height: 1.25,
-              ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Flexible(
+                  child: KhatwaFitName(
+                    entry.displayName,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                      fontFamily: AppTheme.fontFamily,
+                      height: 1.25,
+                    ),
+                  ),
+                ),
+                VerifiedOwnerBadge(userId: entry.userId, size: 16),
+              ],
             ),
             if (entry.isMe)
               Container(
@@ -1235,16 +1244,23 @@ class _RankRow extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    KhatwaFitName(
-                      entry.displayName,
-                      textAlign: TextAlign.start,
-                      style: TextStyle(
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.w700,
-                        color: t.ink,
-                        fontFamily: AppTheme.fontFamily,
-                        height: 1.25,
-                      ),
+                    Row(
+                      children: <Widget>[
+                        Flexible(
+                          child: KhatwaFitName(
+                            entry.displayName,
+                            textAlign: TextAlign.start,
+                            style: TextStyle(
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w700,
+                              color: t.ink,
+                              fontFamily: AppTheme.fontFamily,
+                              height: 1.25,
+                            ),
+                          ),
+                        ),
+                        VerifiedOwnerBadge(userId: entry.userId, size: 17),
+                      ],
                     ),
                     const SizedBox(height: 1),
                     Row(
@@ -1421,17 +1437,24 @@ class _MyRankCard extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 2),
-                  KhatwaFitName(
-                    name,
-                    textAlign: TextAlign.start,
-                    minEffectiveFontSize: 10.5,
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFFE8F5EE),
-                      fontFamily: AppTheme.fontFamily,
-                      height: 1.25,
-                    ),
+                  Row(
+                    children: <Widget>[
+                      Flexible(
+                        child: KhatwaFitName(
+                          name,
+                          textAlign: TextAlign.start,
+                          minEffectiveFontSize: 10.5,
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFFE8F5EE),
+                            fontFamily: AppTheme.fontFamily,
+                            height: 1.25,
+                          ),
+                        ),
+                      ),
+                      VerifiedOwnerBadge(userId: userId, size: 15),
+                    ],
                   ),
                   const SizedBox(height: 1),
                   Text(

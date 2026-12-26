@@ -14,6 +14,7 @@ import 'package:khatwa/ui/widgets/design/khatwa_load_gate.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_skeleton.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
 import 'package:khatwa/ui/widgets/design/lu_icons.dart';
+import 'package:khatwa/ui/widgets/design/verified_owner_badge.dart';
 import 'package:khatwa/ui/widgets/horizontal_swipe_guard.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/member_adjust_sheet.dart';
@@ -479,18 +480,39 @@ class _ReportCardState extends ConsumerState<_ReportCard> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      Text(
-                        l10n.reportAboutMember(report.reportedName),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: KhatwaText.rowTitle(t.ink),
+                      Row(
+                        children: <Widget>[
+                          Flexible(
+                            child: Text(
+                              l10n.reportAboutMember(report.reportedName),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: KhatwaText.rowTitle(t.ink),
+                            ),
+                          ),
+                          VerifiedOwnerBadge(
+                            userId: report.reportedId,
+                            size: 16,
+                          ),
+                        ],
                       ),
                       SizedBox(height: 2.h),
-                      Text(
-                        '${l10n.reportsReporterLabel}: ${report.reporterName}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: KhatwaText.meta(t.muted),
+                      Row(
+                        children: <Widget>[
+                          Flexible(
+                            child: Text(
+                              '${l10n.reportsReporterLabel}: '
+                              '${report.reporterName}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: KhatwaText.meta(t.muted),
+                            ),
+                          ),
+                          VerifiedOwnerBadge(
+                            userId: report.reporterId,
+                            size: 14,
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -726,11 +748,18 @@ class _PenaltyCardState extends ConsumerState<_PenaltyCard> {
               ),
               SizedBox(width: 10.w),
               Expanded(
-                child: Text(
-                  penalty.targetName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: KhatwaText.rowTitle(t.ink),
+                child: Row(
+                  children: <Widget>[
+                    Flexible(
+                      child: Text(
+                        penalty.targetName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: KhatwaText.rowTitle(t.ink),
+                      ),
+                    ),
+                    VerifiedOwnerBadge(userId: penalty.targetId, size: 16),
+                  ],
                 ),
               ),
               ValuePill(_penaltyLabel(l10n, penalty.type)),
