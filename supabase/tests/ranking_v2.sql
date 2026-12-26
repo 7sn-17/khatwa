@@ -143,8 +143,8 @@ begin
     into x, y, z, w, v1, v2, v3
   from public.global_points_days where user_id = ua and day = d1;
   insert into t_check (name, ok, detail)
-  values ('2.1 5-page wird + morning/evening + streak 3 = 43',
-    x = 43 and y = 5 and z = 20 and w = 0 and v1 = 20 and v2 = 3 and v3 = 0,
+  values ('2.1 5-page wird + morning/evening + streak 3 = 42 (ceil sqrt 3 = 2)',
+    x = 42 and y = 5 and z = 20 and w = 0 and v1 = 20 and v2 = 2 and v3 = 0,
     format('points=%s pages=%s wird=%s extra=%s adhkar=%s streak=%s',
       x, y, z, w, v1, v2, v3));
 
@@ -171,8 +171,8 @@ begin
     into x, y, z, w, v1
   from public.global_points_days where user_id = ub and day = d2;
   insert into t_check (name, ok, detail)
-  values ('2.2 20-page wird + streak 10+ = 60',
-    x = 60 and y = 50 and z = 0 and w = 0 and v1 = 10,
+  values ('2.2 20-page wird + streak 10 = 54 (ceil sqrt 10 = 4)',
+    x = 54 and y = 50 and z = 0 and w = 0 and v1 = 4,
     format('points=%s wird=%s extra=%s adhkar=%s streak=%s',
       x, y, z, w, v1));
 
@@ -280,7 +280,8 @@ begin
     coalesce(x, 0) = 0 and coalesce(y, 0) = 0,
     format('points=%s adhkar=%s', x, y));
 
-  -- Absolute ceiling 100 and counted pages capped at 60.
+  -- Component caps: 50 wird + 30 extra + 25 adhkar + unlimited streak
+  -- (ceil sqrt 12 = 4 here), counted pages capped at 60.
   insert into public.daily_assignments (
     id, group_id, user_id, assignment_date, start_page, end_page,
     due_start_page, due_end_page, status, completed_at
@@ -331,8 +332,8 @@ begin
     into x, y, z, w, v1, v2
   from public.global_points_days where user_id = ud and day = d6;
   insert into t_check (name, ok, detail)
-  values ('2.6 daily ceiling is 100 and counted pages cap at 60',
-    x = 100 and y = 60 and z = 50 and w = 15 and v1 = 25 and v2 = 10,
+  values ('2.6 component caps and counted pages cap at 60',
+    x = 109 and y = 60 and z = 50 and w = 30 and v1 = 25 and v2 = 4,
     format('points=%s pages=%s wird=%s extra=%s adhkar=%s streak=%s',
       x, y, z, w, v1, v2));
 
@@ -378,7 +379,7 @@ begin
   values ('3.4 a completed dhikr is idempotent',
     b1 and not b2, format('first=%s second=%s', b1, b2));
 
-  -- ===== 4. Invitations confirm after 3 completed days ==================
+  -- ===== 4. Invitations confirm after the first completed wird =========
   select referral_code into inviter_code from public.profiles where id = ue;
   perform set_config('request.jwt.claims',
                      json_build_object('sub', uf)::text, true);
@@ -386,14 +387,6 @@ begin
   perform public.enter_referral_code(inviter_code);
   execute 'reset role';
 
-  -- Two completed days are not enough.
-  insert into public.daily_assignments (
-    group_id, user_id, assignment_date, start_page, end_page,
-    due_start_page, due_end_page, status, completed_at
-  )
-  values
-    (g, uf, today - 30, 1, 20, 1, 20, 'completed', now()),
-    (g, uf, today - 29, 1, 20, 1, 20, 'completed', now());
   insert into public.daily_assignments (
     id, group_id, user_id, assignment_date, start_page, end_page,
     due_start_page, due_end_page, status
@@ -401,15 +394,20 @@ begin
   values (
     gen_random_uuid(), g, uf, today - 28, 1, 20, 1, 20, 'pending'
   );
+  select status into st from public.referrals where invitee_id = uf;
+  insert into t_check (name, ok, detail)
+  values ('4.0 the invitation is pending before the first wird',
+    st = 'pending', coalesce(st, 'null'));
+
   insert into public.completions (
     assignment_id, user_id, idempotency_key, completed_at_server
   )
-  select a.id, uf, 'rv-ref-third-day', now()
+  select a.id, uf, 'rv-ref-first-day', now()
   from public.daily_assignments a
   where a.user_id = uf and a.assignment_date = today - 28;
   select status into st from public.referrals where invitee_id = uf;
   insert into t_check (name, ok, detail)
-  values ('4.1 an invitation confirms on the invitee''s 3rd completed day',
+  values ('4.1 an invitation confirms on the invitee''s first completed wird',
     st = 'confirmed', coalesce(st, 'null'));
 
   select invitations into x from public.global_totals where user_id = ue;
@@ -438,7 +436,7 @@ begin
 
   perform public.close_season('week', week_end_date);
   select count(*)::int into x from public.weekly_bonuses
-    where user_id = ua and week_start_date = week_start_date and points = 30;
+    where user_id = ua and week_start_date = week_start_date and points = 15;
   select count(*)::int into y from public.badge_awards
     where user_id = ua and badge_id = 'perfect_week' and count = 1;
   select count(*)::int into z from public.badge_awards

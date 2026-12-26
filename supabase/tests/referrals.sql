@@ -271,8 +271,8 @@ begin
 
   select r.status into state from public.referrals r where r.invitee_id = invitee;
   insert into t_check (name, ok, detail)
-  values ('one completed day is not enough to confirm',
-          state = 'pending', 'status=' || state);
+  values ('the first completed wird confirms the referral',
+          state = 'confirmed', 'status=' || state);
 
   -- Second and third distinct completed days.
   insert into public.daily_assignments (
@@ -296,7 +296,7 @@ begin
 
   select r.status into state from public.referrals r where r.invitee_id = invitee;
   insert into t_check (name, ok, detail)
-  values ('the third completed day confirms the referral',
+  values ('it stays confirmed on later days too',
           state = 'confirmed', 'status=' || state);
 
   insert into t_check (name, ok, detail)

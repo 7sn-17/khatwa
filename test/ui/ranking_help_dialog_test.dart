@@ -59,6 +59,7 @@ void main() {
     }
     for (final value in <String>[
       l10n.rankingHelpWirdPageValue,
+      l10n.rankingHelpPointBacklogValue,
       l10n.rankingHelpWirdFinishValue,
       l10n.rankingHelpExtraPageValue,
       l10n.rankingHelpAdhkarMorningValue,
@@ -99,6 +100,7 @@ void main() {
       l10n.rankingHelpKhatmahsNewDetail,
       l10n.rankingHelpStreakNewDetail,
       l10n.rankingHelpInvitesNewDetail,
+      l10n.rankingHelpMovementDetail,
     ]) {
       expect(find.text(detail), findsOneWidget, reason: detail);
     }

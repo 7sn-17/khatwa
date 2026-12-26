@@ -1,7 +1,8 @@
 -- Backlog pages count on completion + movement always compares yesterday's
 -- real snapshot. Proves:
 --   * a catch-up assignment's full range (backlog + today's due portion) is
---     credited and counted on complete_wird — pages and points — with the
+--     credited and counted as pages on complete_wird, while page points use
+--     only the billable due range (backlog earns no page points), with the
 --     existing caps and once-per-day dedup unchanged;
 --   * backfill_completion_pages() repairs a completion whose backlog pages were
 --     missing and refreshes the day;
@@ -93,8 +94,8 @@ begin
     into x, y, z, w
   from public.global_points_days where user_id = ua and day = today;
   insert into t_check (name, ok, detail)
-  values ('1.3 the day counts 10 pages and 30 wird points (2x10 + 10)',
-          x = 10 and y = 10 and z = 30,
+  values ('1.3 pages count 10; points use only the 5 due pages (2x5 + 10 = 20)',
+          x = 10 and y = 10 and z = 20,
           format('pages=%s wird_pages=%s wird_points=%s streak=%s',
                  x, y, z, w));
 
@@ -120,7 +121,7 @@ begin
   from public.global_points_days where user_id = ua and day = today;
   insert into t_check (name, ok, detail)
   values ('2.1 backfill restores the 5 missing backlog pages and recomputes',
-          x = 10 and y = 10 and z = 30
+          x = 10 and y = 10 and z = 20
             and (j ->> 'assignments_backfilled')::int >= 1,
           format('pages=%s wird_pages=%s wird_points=%s summary=%s',
                  x, y, z, j));
