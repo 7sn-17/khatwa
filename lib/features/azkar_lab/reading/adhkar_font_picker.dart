@@ -3,7 +3,6 @@ import 'package:khatwa/features/azkar_lab/reading/adhkar_colors.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_fonts.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_styles.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
-import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
 import 'package:khatwa/ui/widgets/design/lu_icons.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:material_ui/material_ui.dart';

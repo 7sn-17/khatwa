@@ -62,7 +62,6 @@ class AdhkarCard extends StatelessWidget {
               children: <Widget>[
                 _Pressable(
                   onTap: onRepeat,
-                  pressedScale: 0.94,
                   child: Semantics(
                     button: true,
                     child: AnimatedContainer(
