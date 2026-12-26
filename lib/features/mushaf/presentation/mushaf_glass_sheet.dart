@@ -64,6 +64,7 @@ Future<T?> showMushafGlassSheet<T>({
                 child: ReaderGlass(
                   theme: resolved,
                   radius: 30,
+                  blurred: false,
                   child: builder(sheetContext),
                 ),
               ),

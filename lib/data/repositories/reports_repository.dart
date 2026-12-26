@@ -182,6 +182,25 @@ class ReportsRepository {
     'p_reason': reason,
   });
 
+  /// Adjusts a member's lifetime points and/or pages (app admin only, global).
+  ///
+  /// A null target leaves that dimension out of the request; the server
+  /// interprets a pages reduction with [autoPoints] as remove-newest-pages and
+  /// recompute, while explicit/additional values become durable adjustments.
+  Future<void> adjustMemberTotals({
+    required String userId,
+    required String reason,
+    int? pagesTarget,
+    int? pointsTarget,
+    bool autoPoints = false,
+  }) => _rpc('admin_adjust_user_totals', <String, Object?>{
+    'p_user': userId,
+    'p_reason': reason,
+    'p_pages_target': pagesTarget,
+    'p_points_target': pointsTarget,
+    'p_auto_points': autoPoints,
+  });
+
   Future<Object?> _rpc(String function, Map<String, Object?> params) =>
       SupabaseService.client.rpc(function, params: params);
 

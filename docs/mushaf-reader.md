@@ -79,12 +79,13 @@ acts, so the member lands with the ayah selected.
   `assets/images/basmala.png`, brought from the same repository as the page fonts,
   grey-and-alpha so the page's ink tints it (near-black by day, ivory at night,
   one file). It is never re-typed as app text.
-- **Nine reader-only themes** (2026-12-26): فاتح، كريمي، رملي، وردي هادئ، أخضر
-  ناعم، بني ورقي، داكن، أزرق ليلي، أسود نقي. Each recolours the page paper
-  gradient, ink, header/footer underlines and the chrome glass tint; the choice
-  persists in `mushaf_reader_theme_v1` and never changes the app-wide theme.
-  Until the member picks one, the reader follows the app's light/dark mode.
-  Switching needs no reload and never uses a colour filter.
+- **Twelve reader-only themes** (2026-12-26): فاتح، كريمي، رملي، وردي هادئ،
+  أخضر ناعم، زيتوني هادئ، بحري فاتح، بني ورقي، داكن، أزرق ليلي، أرجواني ليلي،
+  أسود نقي. Each recolours the page paper gradient, ink, header/footer
+  underlines and the chrome surface tint; the choice persists in
+  `mushaf_reader_theme_v1` and never changes the app-wide theme. Until the
+  member picks one, the reader follows the app's light/dark mode. Switching
+  needs no reload and never uses a colour filter.
 - **The page is never blank while it loads.** `_QcfPageLoading` shows a spinner
   and «جاري تحميل الصفحة» on the page's own paper, and a small weak-signal icon
   once the wait is slow — so an uncached page reads as "downloading", not
@@ -107,12 +108,13 @@ acts, so the member lands with the ayah selected.
 Chrome is a temporary overlay, one decision per control, following the approved
 option A (v3 handoff, 2026-12-26):
 
-- **Floating frosted glass** (`presentation/reader_chrome.dart`): stronger
-  `BackdropFilter` blur (sigma 46), **no drop shadow**, one thin luminous
-  border, a more translucent tinted gradient harmoniously from the reader
-  theme. Every mushaf overlay uses this same glass (`showMushafGlassSheet`:
-  bookmarks, go-to page, reciters, tafsir, reading settings and the recitation
-  card). Dialogs/barriers still draw none.
+- **Calm reader surfaces** (`presentation/reader_chrome.dart`): small chrome
+  elements carry a light `BackdropFilter` blur (sigma 18), **no drop shadow**,
+  one thin luminous border and a restrained theme-tinted gradient. Large
+  overlays (`showMushafGlassSheet`: bookmarks, go-to page, reciters, tafsir,
+  reading settings) and the floating recitation card use the same shape and
+  border on a flat theme-tinted surface with **no BackdropFilter**, keeping
+  opening and ticking smooth. Dialogs/barriers still draw none.
 - **Top row**: close circle, title capsule («سورة …» + «صفحة N من 604»), and a
   tools capsule (bookmark, share, three-dot) with exactly **6dp** between the
   title and tools capsules. The bookmark tap saves/clears the page and a long
@@ -133,7 +135,7 @@ option A (v3 handoff, 2026-12-26):
   ayahs), التلاوة (starts/stops the existing recitation player on this page),
   نسخ الصفحة (copies the page's plain Quran text with a confirmation), and
   إعدادات القراءة (existing reading settings). There is no «حجم خط الآيات» item.
-- **Theme picker glass panel**: nine preview circles with «ع» in each theme's
+- **Theme picker panel**: twelve preview circles with «ع» in each theme's
   ink, label «للمصحف فقط», selected circle carries a gold ring; taps persist
   immediately and keep the panel open to compare themes.
 - **Page-turn performance**: warm-up timers and any in-flight glyph rasterisation
@@ -259,7 +261,8 @@ connection at all — like the printed page itself.
   is a lookup on `surah:ayah`, so an ayah the printed mushaf splits across two
   pages still reads as one, complete explanation.
 - **The sheet** (`presentation/tafsir_sheet.dart`, approved v4 2026-12-26) is
-  a content-sized glass sheet (max 78% height) over the dimmed mushaf: ONE ayah
+  a content-sized reader sheet (flat theme surface, no blur; max 78% height)
+  over the dimmed mushaf: ONE ayah
   at a time in the Quranic face (Amiri) on a clean flat card with a small gold
   number medallion, and its tafsir typeset justified with comfortable line
   height and key phrases highlighted emerald (faith/action) and gold (mercy/
@@ -367,11 +370,16 @@ flows with no gap.
   chevron — because tapping a sheikh's name was a button nobody could guess. It
   is drawn above the mazayada strip and keeps the reader's bottom bar clear, so
   a freshly placed card never lands on the chrome.
-  The glass sheet behind it (`presentation/reciter_sheet.dart`) says beside each
-  name whether it reads word by word or ayah by ayah; the list is long enough to
-  have a search field, and every reciter has a portrait image link so no row
-  falls back to a blank placeholder. It sits outside the auto-hiding chrome: a
-  recitation is a state, not a menu.
+  The flat theme-tinted card (no backdrop blur) names the reference, the
+  reader and the style in one calm header, gives the reciter a full-width
+  named pill, and keeps a visible progress track at the bottom. The sheet
+  behind it (`presentation/reciter_sheet.dart`) is lazily built (only visible
+  rows and portraits are created), says beside each name whether it reads word
+  by word or ayah by ayah, and has a search field; every reciter has a portrait
+  image link so no row falls back to a blank placeholder. A first owner-less
+  idle snapshot from the native service starting up is ignored, so the card no
+  longer flashes and vanishes on the first tap. It sits outside the auto-hiding
+  chrome: a recitation is a state, not a menu.
 - **The page follows the voice.** `RecitationController.cursor` is a
   `ValueNotifier<RecitationCursor?>` — the ayah and the word — and the page's wash
   listens to it **alone**, so five word changes a second never rebuild a page.
@@ -650,10 +658,10 @@ the one reader everywhere, and it takes effect the next time the reader opens.
     three-dot panel and exercise all seven items (appearance, go-to page field/
     surah+juz/slider, bookmarks, tafsir, recitation toggle, copy page, reading
     settings). Copy page confirms with a toast.
-12. **Reader themes**: pick each of the nine themes — paper, ink, header/footer
-    underlines and chrome glass change only inside the reader, the selected
-    circle has a gold ring, and the choice survives closing/reopening. The app
-    theme stays unchanged.
+12. **Reader themes**: pick each of the twelve themes — paper, ink, header/
+    footer underlines and chrome surface change only inside the reader, the
+    selected circle has a gold ring, and the choice survives closing/reopening.
+    The app theme stays unchanged.
 13. **Tafsir sheet v4**: select an ayah and tap «تفسير» — content-sized sheet
     over dimmed mushaf, one ayah in Amiri with gold number medallion, source
     capsule الميسّر/المختصر beside copy/share, highlighted tafsir, numbered dots

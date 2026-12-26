@@ -2368,17 +2368,18 @@ Future<T?> showKhatwaDialog<T>(
 class KhatwaDialogCard extends StatelessWidget {
   /// Creates a dialog card.
   const KhatwaDialogCard({
-    required this.icon,
     required this.title,
     required this.child,
+    this.icon,
     this.subtitle,
     this.onClose,
     this.closeLabel,
     super.key,
   });
 
-  /// The glyph in the emerald medallion.
-  final IconData icon;
+  /// The optional glyph in the emerald medallion; null renders the title
+  /// directly without a top icon.
+  final IconData? icon;
 
   /// The window's title.
   final String title;
@@ -2431,18 +2432,20 @@ class KhatwaDialogCard extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  Center(
-                    child: Container(
-                      width: 50,
-                      height: 50,
-                      decoration: BoxDecoration(
-                        color: soft,
-                        shape: BoxShape.circle,
+                  if (icon != null) ...<Widget>[
+                    Center(
+                      child: Container(
+                        width: 50,
+                        height: 50,
+                        decoration: BoxDecoration(
+                          color: soft,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(icon, size: 22, color: emerald),
                       ),
-                      child: Icon(icon, size: 22, color: emerald),
                     ),
-                  ),
-                  const SizedBox(height: 10),
+                    const SizedBox(height: 10),
+                  ],
                   Text(
                     title,
                     textAlign: TextAlign.center,

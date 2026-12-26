@@ -37,17 +37,20 @@ void main() {
         ),
       );
 
-  test('the nine approved reader themes are in picker order', () {
-    expect(kReaderThemes, hasLength(9));
+  test('the twelve approved reader themes are in picker order', () {
+    expect(kReaderThemes, hasLength(12));
     expect(kReaderThemes.map((theme) => theme.id), <String>[
       'light',
       'cream',
       'sand',
       'rose',
       'green',
+      'olive',
+      'sea',
       'paper_brown',
       'dark',
       'night_blue',
+      'violet',
       'black',
     ]);
     expect(resolveReaderTheme(null, Brightness.light).id, 'light');
@@ -79,7 +82,7 @@ void main() {
   });
 
   testWidgets(
-    'theme picker shows nine preview circles and a gold selected ring',
+    'theme picker shows twelve preview circles and a gold selected ring',
     (tester) async {
       ReaderTheme? picked;
       await tester.pumpWidget(
@@ -91,9 +94,12 @@ void main() {
           ),
         ),
       );
-      expect(find.text('ع'), findsNWidgets(9));
+      expect(find.text('ع'), findsNWidgets(12));
       expect(find.text('للمصحف فقط'), findsOneWidget);
       expect(find.text('فاتح'), findsOneWidget);
+      expect(find.text('زيتوني هادئ'), findsOneWidget);
+      expect(find.text('بحري فاتح'), findsOneWidget);
+      expect(find.text('أرجواني ليلي'), findsOneWidget);
       expect(find.text('أسود نقي'), findsOneWidget);
       final goldRings = find.byWidgetPredicate(
         (widget) =>
@@ -145,6 +151,24 @@ void main() {
     expect(find.text('حجم خط الآيات'), findsNothing);
     await tester.tap(find.text('نسخ الصفحة'));
     expect(copied, 1);
+  });
+
+  testWidgets('a flat reader surface draws no backdrop blur', (tester) async {
+    await tester.pumpWidget(
+      app(
+        const SizedBox(
+          width: 200,
+          child: ReaderGlass(
+            theme: readerThemeDark,
+            radius: 24,
+            blurred: false,
+            child: SizedBox(height: 60),
+          ),
+        ),
+      ),
+    );
+    expect(find.byType(BackdropFilter), findsNothing);
+    expect(find.byType(ReaderGlass), findsOneWidget);
   });
 
   testWidgets('the go-to picker edits the page, shows surah/juz and confirms', (

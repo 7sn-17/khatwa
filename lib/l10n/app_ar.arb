@@ -3209,6 +3209,39 @@
   "profileSelfTitle": "ملفك الشخصي",
   "memberAdminActions": "إجراءات إدارية",
   "memberResetPointsAndPages": "تصفير النقاط والصفحات",
+  "memberAdjustPointsAndPages": "تعديل النقاط والصفحات",
+  "adjustMemberTitle": "تعديل نقاط {name} وصفحاته",
+  "@adjustMemberTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "adjustHint": "عدّل النقاط أو الصفحات أو كليهما. خفض الصفحات يحذف أحدث الصفحات ويعيد حساب النقاط عند اختيار الخصم التلقائي.",
+  "adjustCurrentTotals": "الحالي: {points} نقطة · {pages} صفحة",
+  "@adjustCurrentTotals": {
+    "placeholders": {
+      "points": {
+        "type": "int"
+      },
+      "pages": {
+        "type": "int"
+      }
+    }
+  },
+  "adjustPagesLabel": "إجمالي الصفحات الجديد",
+  "adjustPointsLabel": "إجمالي النقاط الجديد",
+  "adjustAutoPoints": "خصم النقاط المرتبطة بالصفحات تلقائياً",
+  "adjustAutoPointsHint": "عند خفض الصفحات تُحذف أحدث الصفحات وتُعاد النقاط تلقائياً؛ أطفئ الخيار لتعديل الصفحات فقط أو تحديد النقاط يدوياً.",
+  "adjustPointsAutoHint": "تُحسب النقاط تلقائياً بعد خصم الصفحات.",
+  "adjustReasonHint": "سبب التعديل (مطلوب)",
+  "adjustNotAllowed": "لا يمكنك تعديل هذا العضو.",
+  "adjustInvalidTarget": "أدخل أرقاماً صحيحة غير سالبة.",
+  "adjustInsufficientPages": "لا توجد صفحات كافية للخصم.",
+  "adjustNothingChanged": "لم يتغير شيء: عدّل الصفحات أو النقاط أولاً.",
+  "adjustAutoRequiresReduction": "الخصم التلقائي متاح فقط عند خفض الصفحات.",
+  "adjustSaved": "حُفظ التعديل.",
   "verifiedOwnerBadgeLabel": "حساب المالك الموثّق",
   "verifiedOwnerTitle": "مالك تطبيق «خطوة» ومطوّره",
   "verifiedOwnerNote": "هذه الشارة الفضية تظهر بجانب اسم مالك تطبيق «خطوة» ومطوّره فقط.",
@@ -3495,6 +3528,9 @@
   "readerThemeDark": "داكن",
   "readerThemeNightBlue": "أزرق ليلي",
   "readerThemeBlack": "أسود نقي",
+  "readerThemeOlive": "زيتوني هادئ",
+  "readerThemeSea": "بحري فاتح",
+  "readerThemeViolet": "أرجواني ليلي",
   "readerMenuRecitation": "التلاوة",
   "readerCopyPage": "نسخ الصفحة",
   "readerPageCopied": "نُسخت الصفحة",

@@ -12,6 +12,7 @@ import 'package:khatwa/data/models/admin_limit_request.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/app_admin_provider.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
+import 'package:khatwa/logic/providers/member_profile_provider.dart';
 import 'package:khatwa/logic/providers/reports_provider.dart';
 import 'package:khatwa/ui/models/group_look.dart';
 import 'package:khatwa/ui/screens/app_admin/admin_widgets.dart';
@@ -22,6 +23,7 @@ import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
 import 'package:khatwa/ui/widgets/design/verified_owner_badge.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
+import 'package:khatwa/ui/widgets/member_adjust_sheet.dart';
 import 'package:khatwa/ui/widgets/member_reset_sheet.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -1127,7 +1129,56 @@ void _runMemberReset(
   );
 }
 
-/// Opens a member's profile from an app-admin list, with the reset on it.
+/// Adjusts a member's lifetime points/pages (app admin only, global).
+void _runMemberAdjust(
+  BuildContext context,
+  WidgetRef ref, {
+  required String userId,
+  required String name,
+  required int currentPoints,
+  required int currentPages,
+  String? groupId,
+}) {
+  unawaited(
+    adjustMember(
+      context,
+      memberName: name,
+      currentPoints: currentPoints,
+      currentPages: currentPages,
+      write:
+          ({
+            required pagesTarget,
+            required pointsTarget,
+            required autoPoints,
+            required reason,
+          }) async {
+            await ref
+                .read(reportsRepositoryProvider)
+                .adjustMemberTotals(
+                  userId: userId,
+                  pagesTarget: pagesTarget,
+                  pointsTarget: pointsTarget,
+                  autoPoints: autoPoints,
+                  reason: reason,
+                );
+          },
+      onDone: () {
+        ref
+          ..invalidate(appAdminUsersProvider)
+          ..invalidate(appAdminStatsProvider)
+          ..invalidate(
+            memberProfileProvider((userId: userId, groupId: groupId)),
+          );
+        if (groupId != null) {
+          ref.invalidate(appAdminGroupMembersProvider(groupId));
+        }
+      },
+    ),
+  );
+}
+
+/// Opens a member's profile from an app-admin list, with the reset and
+/// adjustment actions on it.
 Future<void> _openAdminMemberProfile(
   BuildContext context,
   WidgetRef ref, {
@@ -1143,6 +1194,15 @@ Future<void> _openAdminMemberProfile(
     ref,
     userId: userId,
     name: name,
+    groupId: groupId,
+  ),
+  onAdjust: (points, pages) => _runMemberAdjust(
+    context,
+    ref,
+    userId: userId,
+    name: name,
+    currentPoints: points,
+    currentPages: pages,
     groupId: groupId,
   ),
 );
@@ -1243,8 +1303,8 @@ class _AdminUsersSectionState extends ConsumerState<AdminUsersSection> {
       openMemberProfile(
         context,
         userId: user.id,
-        // Resetting your own account is not offered: it is not a management
-        // action.
+        // Resetting/adjusting your own account is not offered: it is not a
+        // management action.
         onReset: isMe
             ? null
             : () => _runMemberReset(
@@ -1252,6 +1312,16 @@ class _AdminUsersSectionState extends ConsumerState<AdminUsersSection> {
                 ref,
                 userId: user.id,
                 name: user.displayName,
+              ),
+        onAdjust: isMe
+            ? null
+            : (points, pages) => _runMemberAdjust(
+                context,
+                ref,
+                userId: user.id,
+                name: user.displayName,
+                currentPoints: points,
+                currentPages: pages,
               ),
       );
 

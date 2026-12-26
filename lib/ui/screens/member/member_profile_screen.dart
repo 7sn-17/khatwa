@@ -87,6 +87,7 @@ Future<void> openMemberProfile(
   Future<void> Function(String groupId)? onReport,
   VoidCallback? onReportAnywhere,
   VoidCallback? onReset,
+  void Function(int points, int pages)? onAdjust,
 }) => Navigator.of(context).push(
   MaterialPageRoute<void>(
     builder: (_) => MemberProfileScreen(
@@ -97,6 +98,7 @@ Future<void> openMemberProfile(
       onReport: onReport,
       onReportAnywhere: onReportAnywhere,
       onReset: onReset,
+      onAdjust: onAdjust,
     ),
   ),
 );
@@ -112,6 +114,7 @@ class MemberProfileScreen extends ConsumerStatefulWidget {
     this.onReport,
     this.onReportAnywhere,
     this.onReset,
+    this.onAdjust,
     super.key,
   });
 
@@ -122,6 +125,7 @@ class MemberProfileScreen extends ConsumerStatefulWidget {
   final Future<void> Function(String groupId)? onReport;
   final VoidCallback? onReportAnywhere;
   final VoidCallback? onReset;
+  final void Function(int points, int pages)? onAdjust;
 
   @override
   ConsumerState<MemberProfileScreen> createState() =>
@@ -160,6 +164,7 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
           onReport: widget.onReport,
           onReportAnywhere: widget.onReportAnywhere,
           onReset: widget.onReset,
+          onAdjust: widget.onAdjust,
           onSelectGroup: (id) => setState(() => _groupId = id),
         ),
       ),
@@ -176,6 +181,7 @@ class _Content extends StatelessWidget {
     this.onReport,
     this.onReportAnywhere,
     this.onReset,
+    this.onAdjust,
   });
 
   final MemberProfileView view;
@@ -184,6 +190,7 @@ class _Content extends StatelessWidget {
   final Future<void> Function(String groupId)? onReport;
   final VoidCallback? onReportAnywhere;
   final VoidCallback? onReset;
+  final void Function(int points, int pages)? onAdjust;
   final void Function(String groupId)? onSelectGroup;
 
   @override
@@ -300,19 +307,27 @@ class _Content extends StatelessWidget {
               onPressed: onReportAnywhere,
             ),
           ],
-          if (onReset != null) ...[
+          if (onReset != null || onAdjust != null) ...[
             const SizedBox(height: 18),
             _SectionTitle(l10n.memberAdminActions, t: t),
             const SizedBox(height: 8),
             RowsCard(
               children: [
-                SettingRow(
-                  icon: Lu.history,
-                  title: l10n.memberResetPointsAndPages,
-                  danger: true,
-                  showChevron: true,
-                  onTap: onReset,
-                ),
+                if (onReset != null)
+                  SettingRow(
+                    icon: Lu.history,
+                    title: l10n.memberResetPointsAndPages,
+                    danger: true,
+                    showChevron: true,
+                    onTap: onReset,
+                  ),
+                if (onAdjust != null)
+                  SettingRow(
+                    icon: Lu.slidersHorizontal,
+                    title: l10n.memberAdjustPointsAndPages,
+                    showChevron: true,
+                    onTap: () => onAdjust!(view.points, view.pages),
+                  ),
               ],
             ),
           ],

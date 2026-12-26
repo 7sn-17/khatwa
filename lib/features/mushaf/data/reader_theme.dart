@@ -3,8 +3,8 @@ import 'package:material_ui/material_ui.dart';
 
 /// One reader-only mushaf theme.
 ///
-/// The nine approved themes recolour only the mushaf reader — its paper, ink,
-/// page header/footer and glass chrome. They never touch the app's own
+/// The twelve approved themes recolour only the mushaf reader — its paper, ink,
+/// page header/footer and chrome surface. They never touch the app's own
 /// light/dark theme. The colour values are the approved preview's own.
 @immutable
 class ReaderTheme {
@@ -45,9 +45,12 @@ class ReaderTheme {
     'sand' => l10n.readerThemeSand,
     'rose' => l10n.readerThemeRose,
     'green' => l10n.readerThemeGreen,
+    'olive' => l10n.readerThemeOlive,
+    'sea' => l10n.readerThemeSea,
     'paper_brown' => l10n.readerThemePaperBrown,
     'dark' => l10n.readerThemeDark,
     'night_blue' => l10n.readerThemeNightBlue,
+    'violet' => l10n.readerThemeViolet,
     'black' => l10n.readerThemeBlack,
     _ => l10n.readerThemeLight,
   };
@@ -102,6 +105,24 @@ const ReaderTheme readerThemeGreen = ReaderTheme(
   glassDark: false,
 );
 
+/// زيتوني هادئ.
+const ReaderTheme readerThemeOlive = ReaderTheme(
+  id: 'olive',
+  bg: <Color>[Color(0xFFF3F1E2), Color(0xFFE7E6CF)],
+  ink: Color(0xFF2E3324),
+  accent: Color(0xFF6B7A3A),
+  glassDark: false,
+);
+
+/// بحري فاتح.
+const ReaderTheme readerThemeSea = ReaderTheme(
+  id: 'sea',
+  bg: <Color>[Color(0xFFEAF4F4), Color(0xFFDAECEC)],
+  ink: Color(0xFF1B3035),
+  accent: Color(0xFF2A7F8A),
+  glassDark: false,
+);
+
 /// بني ورقي.
 const ReaderTheme readerThemePaperBrown = ReaderTheme(
   id: 'paper_brown',
@@ -129,6 +150,15 @@ const ReaderTheme readerThemeNightBlue = ReaderTheme(
   glassDark: true,
 );
 
+/// أرجواني ليلي.
+const ReaderTheme readerThemeViolet = ReaderTheme(
+  id: 'violet',
+  bg: <Color>[Color(0xFF1B1428), Color(0xFF120D1B)],
+  ink: Color(0xFFF1E7FA),
+  accent: Color(0xFFB79CFF),
+  glassDark: true,
+);
+
 /// أسود نقي.
 const ReaderTheme readerThemeBlack = ReaderTheme(
   id: 'black',
@@ -138,16 +168,19 @@ const ReaderTheme readerThemeBlack = ReaderTheme(
   glassDark: true,
 );
 
-/// The nine themes in picker order (owner-approved 2026-12-26).
+/// The twelve themes in picker order (owner-approved 2026-12-26).
 const List<ReaderTheme> kReaderThemes = <ReaderTheme>[
   readerThemeLight,
   readerThemeCream,
   readerThemeSand,
   readerThemeRose,
   readerThemeGreen,
+  readerThemeOlive,
+  readerThemeSea,
   readerThemePaperBrown,
   readerThemeDark,
   readerThemeNightBlue,
+  readerThemeViolet,
   readerThemeBlack,
 ];
 
