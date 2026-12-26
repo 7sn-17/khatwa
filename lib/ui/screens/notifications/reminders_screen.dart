@@ -898,50 +898,54 @@ class _TimePickerDialogState extends State<_TimePickerDialog> {
       backgroundColor: t.card,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
-      insetPadding: EdgeInsets.symmetric(horizontal: 24.w, vertical: 24.h),
+      insetPadding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 20.h),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(KhatwaRadii.panel.r),
         side: BorderSide(color: t.line),
       ),
-      child: Padding(
-        padding: EdgeInsetsDirectional.fromSTEB(20.w, 20.h, 20.w, 16.h),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            Text(
-              l10n.remindersPickTimeTitle,
-              textAlign: TextAlign.center,
-              style: KhatwaText.dialogTitle(t.ink),
-            ),
-            SizedBox(height: 4.h),
-            Text(
-              _slotLabel(l10n, widget.slot),
-              textAlign: TextAlign.center,
-              style: KhatwaText.screenSub(t.muted),
-            ),
-            SizedBox(height: 10.h),
-            SizedBox(height: 180.h, child: _wheel(t)),
-            SizedBox(height: 12.h),
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: KhatwaButton(
-                    label: l10n.cancel,
-                    kind: KhatwaButtonKind.ghost,
-                    onPressed: () => Navigator.of(context).pop(),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: 340.w),
+        child: Padding(
+          padding: EdgeInsetsDirectional.fromSTEB(18.w, 18.h, 18.w, 14.h),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Text(
+                l10n.remindersPickTimeTitle,
+                textAlign: TextAlign.center,
+                style: KhatwaText.dialogTitle(t.ink),
+              ),
+              SizedBox(height: 3.h),
+              Text(
+                _slotLabel(l10n, widget.slot),
+                textAlign: TextAlign.center,
+                style: KhatwaText.screenSub(t.muted),
+              ),
+              SizedBox(height: 8.h),
+              SizedBox(height: 164.h, child: _wheel(t)),
+              SizedBox(height: 10.h),
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: KhatwaButton(
+                      label: l10n.cancel,
+                      kind: KhatwaButtonKind.ghost,
+                      onPressed: () => Navigator.of(context).pop(),
+                    ),
                   ),
-                ),
-                SizedBox(width: 9.w),
-                Expanded(
-                  child: KhatwaButton(
-                    label: l10n.save,
-                    onPressed: () => Navigator.of(context).pop(_times[_index]),
+                  SizedBox(width: 9.w),
+                  Expanded(
+                    child: KhatwaButton(
+                      label: l10n.save,
+                      onPressed: () =>
+                          Navigator.of(context).pop(_times[_index]),
+                    ),
                   ),
-                ),
-              ],
-            ),
-          ],
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

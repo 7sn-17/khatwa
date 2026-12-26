@@ -34,10 +34,23 @@ class _AdhkarCompletionMarkState extends State<AdhkarCompletionMark>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (widget.visible &&
+        (MediaQuery.maybeOf(context)?.disableAnimations ?? false)) {
+      _controller.value = 1;
+    }
+  }
+
+  @override
   void didUpdateWidget(AdhkarCompletionMark oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.visible && !oldWidget.visible) {
-      _controller.forward(from: 0);
+      if (MediaQuery.maybeOf(context)?.disableAnimations ?? false) {
+        _controller.value = 1;
+      } else {
+        _controller.forward(from: 0);
+      }
     } else if (!widget.visible && oldWidget.visible) {
       _controller.value = 0;
     }
@@ -52,7 +65,7 @@ class _AdhkarCompletionMarkState extends State<AdhkarCompletionMark>
   @override
   Widget build(BuildContext context) {
     if (!widget.visible) {
-      return const SizedBox(key: ValueKey('pending'), width: 28, height: 28);
+      return const SizedBox(key: ValueKey('pending'), width: 32, height: 32);
     }
     return AnimatedBuilder(
       animation: _controller,
@@ -60,12 +73,12 @@ class _AdhkarCompletionMarkState extends State<AdhkarCompletionMark>
         final t = _controller.value;
         final pop = Curves.easeOutBack.transform(t);
         return Transform.scale(
-          scale: 0.55 + 0.45 * pop,
+          scale: 0.45 + 0.55 * pop,
           child: RepaintBoundary(
             child: SizedBox(
               key: const ValueKey('done'),
-              width: 28,
-              height: 28,
+              width: 32,
+              height: 32,
               child: CustomPaint(
                 painter: _CompletionMarkPainter(
                   progress: t,
@@ -90,13 +103,13 @@ class _CompletionMarkPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
     canvas
-      ..drawCircle(center, 14, Paint()..color = palette.checkFill)
+      ..drawCircle(center, 16, Paint()..color = palette.checkFill)
       ..drawCircle(
         center,
-        14,
+        16,
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 0.8
+          ..strokeWidth = 0.9
           ..color = palette.gold,
       );
 
@@ -114,7 +127,7 @@ class _CompletionMarkPainter extends CustomPainter {
       drawn,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.2
+        ..strokeWidth = 2.6
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round
         ..color = palette.checkIcon,

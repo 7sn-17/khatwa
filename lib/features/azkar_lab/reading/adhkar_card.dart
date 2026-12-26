@@ -23,6 +23,7 @@ class AdhkarCard extends StatelessWidget {
     required this.variant,
     required this.onRepeat,
     required this.onShare,
+    this.fontFamily = AdhkarStyles.arabicFontFamily,
   });
 
   final AdhkarItem item;
@@ -31,6 +32,9 @@ class AdhkarCard extends StatelessWidget {
   final int count;
 
   final double fontSize;
+
+  /// The font family chosen for the dhikr text (and its prefix).
+  final String fontFamily;
   final AdhkarPalette palette;
   final AdhkarVariant variant;
   final VoidCallback onRepeat;
@@ -43,60 +47,73 @@ class AdhkarCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final radius = BorderRadius.circular(AdhkarStyles.cardRadius);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        Stack(
-          clipBehavior: Clip.none,
+    final reduceMotion =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final pillWidth = constraints.hasBoundedWidth
+            ? (constraints.maxWidth * 0.48).clamp(140.0, 220.0)
+            : 160.0;
+        return Column(
+          mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            _Pressable(
-              onTap: onRepeat,
-              child: Semantics(
-                button: true,
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 260),
-                  curve: Curves.easeOut,
-                  decoration: BoxDecoration(
-                    color: completed ? palette.cardCompleted : palette.card,
-                    borderRadius: radius,
-                    border: Border.all(
-                      color: completed
-                          ? palette.gold
-                          : palette.goldHairline.withValues(alpha: 0.74),
-                      width: AdhkarStyles.cardBorderWidth,
+            Stack(
+              clipBehavior: Clip.none,
+              children: <Widget>[
+                _Pressable(
+                  onTap: onRepeat,
+                  pressedScale: 0.94,
+                  child: Semantics(
+                    button: true,
+                    child: AnimatedContainer(
+                      duration: reduceMotion
+                          ? Duration.zero
+                          : const Duration(milliseconds: 240),
+                      curve: Curves.easeOut,
+                      decoration: BoxDecoration(
+                        color: completed ? palette.cardCompleted : palette.card,
+                        borderRadius: radius,
+                        border: Border.all(
+                          color: completed
+                              ? palette.gold
+                              : palette.goldHairline.withValues(alpha: 0.74),
+                          width: AdhkarStyles.cardBorderWidth,
+                        ),
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(
+                          AdhkarStyles.cardRadius - 1,
+                        ),
+                        child: _body(context, completed),
+                      ),
                     ),
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(
-                      AdhkarStyles.cardRadius - 1,
-                    ),
-                    child: _body(context, completed),
                   ),
                 ),
-              ),
+                PositionedDirectional(
+                  top: 8,
+                  start: 8,
+                  child: _ShareButton(
+                    itemId: item.id,
+                    palette: palette,
+                    onShare: onShare,
+                  ),
+                ),
+              ],
             ),
-            PositionedDirectional(
-              top: 8,
-              start: 8,
-              child: _ShareButton(
-                itemId: item.id,
+            Transform.translate(
+              offset: const Offset(0, -10),
+              child: _CountPill(
+                key: ValueKey('repeat_${item.id}'),
+                width: pillWidth,
+                remaining: remaining,
+                completed: completed,
                 palette: palette,
-                onShare: onShare,
+                onTap: onRepeat,
               ),
             ),
           ],
-        ),
-        Transform.translate(
-          offset: const Offset(0, -10),
-          child: _CountPill(
-            key: ValueKey('repeat_${item.id}'),
-            remaining: remaining,
-            completed: completed,
-            palette: palette,
-            onTap: onRepeat,
-          ),
-        ),
-      ],
+        );
+      },
     );
   }
 
@@ -122,7 +139,10 @@ class AdhkarCard extends StatelessWidget {
         if (hasPrefix) {
           final maxPrefixWidth = w > 56 ? w - 56 : 0.0;
           final painter = TextPainter(
-            text: TextSpan(text: prefix, style: AdhkarStyles.prefix(palette)),
+            text: TextSpan(
+              text: prefix,
+              style: AdhkarStyles.prefix(palette, fontFamily: fontFamily),
+            ),
             textDirection: TextDirection.rtl,
             textScaler: MediaQuery.textScalerOf(context),
           )..layout(maxWidth: maxPrefixWidth);
@@ -181,7 +201,7 @@ class AdhkarCard extends StatelessWidget {
                   textAlign: TextAlign.center,
                   textDirection: TextDirection.rtl,
                   softWrap: true,
-                  style: AdhkarStyles.prefix(palette),
+                  style: AdhkarStyles.prefix(palette, fontFamily: fontFamily),
                 ),
               ),
             // Real Flutter text, perfectly centred in the body. The bottom
@@ -204,6 +224,7 @@ class AdhkarCard extends StatelessWidget {
                           palette,
                           fontSize: fontSize,
                           completed: completed,
+                          fontFamily: fontFamily,
                         ),
                       ),
                       if (hasMeta) ...<Widget>[
@@ -245,13 +266,20 @@ class AdhkarCard extends StatelessWidget {
   }
 }
 
-/// A subtle press scale shared by the card and its floating count pill.
-/// Only a transform animates, so the press stays cheap at 90 fps.
+/// A real press contraction shared by the card and its floating count pill.
+/// The scale starts on pointer-down (no gesture-arena wait), springs back on
+/// release, and only a transform animates — cheap at 90 fps. Reduce-motion
+/// keeps the scale still.
 class _Pressable extends StatefulWidget {
-  const _Pressable({required this.onTap, required this.child});
+  const _Pressable({
+    required this.onTap,
+    required this.child,
+    this.pressedScale = 0.94,
+  });
 
   final VoidCallback onTap;
   final Widget child;
+  final double pressedScale;
 
   @override
   State<_Pressable> createState() => _PressableState();
@@ -260,19 +288,30 @@ class _Pressable extends StatefulWidget {
 class _PressableState extends State<_Pressable> {
   bool _pressed = false;
 
+  void _setPressed(bool value) {
+    if (!mounted || _pressed == value) return;
+    setState(() => _pressed = value);
+  }
+
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTapDown: (_) => setState(() => _pressed = true),
-      onTapUp: (_) => setState(() => _pressed = false),
-      onTapCancel: () => setState(() => _pressed = false),
-      onTap: widget.onTap,
-      child: AnimatedScale(
-        scale: _pressed ? 0.975 : 1,
-        duration: const Duration(milliseconds: 150),
-        curve: _pressed ? Curves.easeOut : Curves.easeOutBack,
-        child: widget.child,
+    final reduceMotion =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    return Listener(
+      onPointerDown: (_) => _setPressed(true),
+      onPointerUp: (_) => _setPressed(false),
+      onPointerCancel: (_) => _setPressed(false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        child: AnimatedScale(
+          scale: _pressed && !reduceMotion ? widget.pressedScale : 1,
+          duration: reduceMotion
+              ? Duration.zero
+              : Duration(milliseconds: _pressed ? 90 : 240),
+          curve: _pressed ? Curves.easeOutCubic : Curves.easeOutBack,
+          child: widget.child,
+        ),
       ),
     );
   }
@@ -317,18 +356,20 @@ class _ShareButton extends StatelessWidget {
   }
 }
 
-/// The floating remaining-count pill, slightly attached to the card's bottom
-/// edge. It carries the remaining number alone — never a «تكرار» label or a
-/// total. The number rolls to its new value on every decrement.
+/// The floating remaining-count pill, attached under the card's bottom edge.
+/// It is deliberately wide and filled across the centre, with a large clear
+/// number and a soft shadow that never fights the progress bar below.
 class _CountPill extends StatelessWidget {
   const _CountPill({
     super.key,
+    required this.width,
     required this.remaining,
     required this.completed,
     required this.palette,
     required this.onTap,
   });
 
+  final double width;
   final int remaining;
   final bool completed;
   final AdhkarPalette palette;
@@ -336,64 +377,80 @@ class _CountPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final reduceMotion =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
     return _Pressable(
       onTap: onTap,
+      pressedScale: 0.90,
       child: Semantics(
         button: true,
         label: '$remaining',
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOut,
-          constraints: const BoxConstraints(minWidth: 58),
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 7),
-          decoration: BoxDecoration(
-            color: completed ? palette.gold : palette.card,
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(
-              color: completed
-                  ? palette.gold
-                  : palette.goldHairline.withValues(alpha: 0.82),
-              width: 0.9,
-            ),
-            // A small, soft shadow so it stays attached to the card without
-            // fighting the floating progress bar further down the screen.
-            boxShadow: <BoxShadow>[
-              BoxShadow(
-                color: palette.shadow.withValues(alpha: 0.10),
-                blurRadius: 10,
-                offset: const Offset(0, 3),
+        child: SizedBox(
+          width: width,
+          child: AnimatedContainer(
+            duration: reduceMotion
+                ? Duration.zero
+                : const Duration(milliseconds: 200),
+            curve: Curves.easeOut,
+            constraints: const BoxConstraints(minHeight: 52),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            decoration: BoxDecoration(
+              color: completed ? palette.gold : palette.card,
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(
+                color: completed
+                    ? palette.gold
+                    : palette.goldHairline.withValues(alpha: 0.82),
+                width: 0.9,
               ),
-            ],
-          ),
-          child: ClipRect(
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 190),
-              switchInCurve: Curves.easeOutCubic,
-              switchOutCurve: Curves.easeInCubic,
-              transitionBuilder: (child, animation) {
-                final slide = Tween<Offset>(
-                  begin: const Offset(0, -0.45),
-                  end: Offset.zero,
-                ).animate(animation);
-                final scale = Tween<double>(
-                  begin: 0.86,
-                  end: 1,
-                ).animate(animation);
-                return SlideTransition(
-                  position: slide,
-                  child: FadeTransition(
-                    opacity: animation,
-                    child: ScaleTransition(scale: scale, child: child),
+              // Subtle and tight so it reads as attached to the card and never
+              // collides with the floating progress bar.
+              boxShadow: <BoxShadow>[
+                BoxShadow(
+                  color: palette.shadow.withValues(alpha: 0.08),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
+            child: Center(
+              child: ClipRect(
+                child: AnimatedSwitcher(
+                  duration: reduceMotion
+                      ? Duration.zero
+                      : const Duration(milliseconds: 210),
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeInCubic,
+                  transitionBuilder: (child, animation) {
+                    final slide = Tween<Offset>(
+                      begin: const Offset(0, -0.55),
+                      end: Offset.zero,
+                    ).animate(animation);
+                    final scale = Tween<double>(
+                      begin: 0.72,
+                      end: 1,
+                    ).animate(animation);
+                    return SlideTransition(
+                      position: slide,
+                      child: FadeTransition(
+                        opacity: animation,
+                        child: ScaleTransition(scale: scale, child: child),
+                      ),
+                    );
+                  },
+                  child: Text(
+                    '$remaining',
+                    key: ValueKey<int>(remaining),
+                    textAlign: TextAlign.center,
+                    style: AdhkarStyles.footerCount(palette).copyWith(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w800,
+                      height: 1.1,
+                      color: completed
+                          ? palette.checkIcon
+                          : palette.textPrimary,
+                    ),
                   ),
-                );
-              },
-              child: Text(
-                '$remaining',
-                key: ValueKey<int>(remaining),
-                textAlign: TextAlign.center,
-                style: AdhkarStyles.footerCount(palette).copyWith(
-                  fontSize: 17,
-                  color: completed ? palette.checkIcon : palette.textPrimary,
                 ),
               ),
             ),

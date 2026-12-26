@@ -8,7 +8,6 @@ import 'package:khatwa/features/mushaf/data/recitation_reciters.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
 import 'package:khatwa/ui/widgets/design/lu_icons.dart';
-import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -317,29 +316,27 @@ class _ReciterDownloadRow extends ConsumerWidget {
         icon: Lu.trash2,
         title: l10n.recitationDownloadDeleteTitle(reciter.name),
         subtitle: l10n.recitationDownloadDeleteBody,
-        child: KhatwaDialogBody(
-          child: Row(
-            children: <Widget>[
-              Expanded(
-                child: KhatwaButton(
-                  label: l10n.commonCancel,
-                  kind: KhatwaButtonKind.ghost,
-                  height: 46,
-                  expand: true,
-                  onPressed: () => Navigator.of(dialogContext).pop(false),
-                ),
+        child: Row(
+          children: <Widget>[
+            Expanded(
+              child: KhatwaButton(
+                label: l10n.commonCancel,
+                kind: KhatwaButtonKind.ghost,
+                height: 46,
+                expand: true,
+                onPressed: () => Navigator.of(dialogContext).pop(false),
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: KhatwaButton(
-                  label: l10n.recitationDownloadDelete,
-                  height: 46,
-                  expand: true,
-                  onPressed: () => Navigator.of(dialogContext).pop(true),
-                ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: KhatwaButton(
+                label: l10n.recitationDownloadDelete,
+                height: 46,
+                expand: true,
+                onPressed: () => Navigator.of(dialogContext).pop(true),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

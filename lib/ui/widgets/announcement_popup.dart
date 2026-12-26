@@ -124,8 +124,9 @@ class _AnnouncementCard extends StatelessWidget {
     final t = KhatwaTokens.of(context);
     return Center(
       child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 26),
-        padding: const EdgeInsets.fromLTRB(22, 26, 22, 18),
+        margin: const EdgeInsets.symmetric(horizontal: 20),
+        constraints: const BoxConstraints(maxWidth: 340),
+        padding: const EdgeInsets.fromLTRB(20, 22, 20, 16),
         decoration: BoxDecoration(
           // The app's own hero surface, in both modes: an announcement is the
           // app talking, so it wears the brand's emerald rather than a plain
@@ -140,8 +141,8 @@ class _AnnouncementCard extends StatelessWidget {
           boxShadow: const <BoxShadow>[
             BoxShadow(
               color: Color(0x6605140F),
-              blurRadius: 60,
-              offset: Offset(0, 26),
+              blurRadius: 48,
+              offset: Offset(0, 20),
             ),
           ],
         ),
@@ -152,17 +153,17 @@ class _AnnouncementCard extends StatelessWidget {
             children: <Widget>[
               Center(
                 child: Container(
-                  width: 52,
-                  height: 52,
+                  width: 46,
+                  height: 46,
                   decoration: BoxDecoration(
                     color: Colors.white.withValues(alpha: 0.10),
                     shape: BoxShape.circle,
                     border: Border.all(color: t.gold.withValues(alpha: 0.55)),
                   ),
-                  child: Icon(LucideIcons.bell, size: 23, color: t.gold),
+                  child: Icon(LucideIcons.bell, size: 21, color: t.gold),
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
               Text(
                 title,
                 textAlign: TextAlign.center,
@@ -170,24 +171,24 @@ class _AnnouncementCard extends StatelessWidget {
                   fontFamily: AppTheme.fontFamily,
                   fontSize: 16,
                   fontWeight: FontWeight.w800,
-                  height: 1.6,
+                  height: 1.45,
                   color: KhatwaColors.darkInk,
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 7),
               Text(
                 body,
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontFamily: AppTheme.fontFamily,
                   fontSize: 13,
-                  height: 1.95,
+                  height: 1.75,
                   color: KhatwaColors.darkInk.withValues(alpha: 0.78),
                 ),
               ),
-              const SizedBox(height: 20),
-              SizedBox(
-                height: 48,
+              const SizedBox(height: 16),
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 46),
                 child: ElevatedButton(
                   onPressed: onClose,
                   style: ElevatedButton.styleFrom(
@@ -201,6 +202,8 @@ class _AnnouncementCard extends StatelessWidget {
                   ),
                   child: Text(
                     l10n.adminDashAnnouncementOk,
+                    maxLines: 2,
+                    textAlign: TextAlign.center,
                     style: const TextStyle(
                       fontFamily: AppTheme.fontFamily,
                       fontSize: 14,

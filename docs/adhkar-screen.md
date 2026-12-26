@@ -19,7 +19,7 @@ lib/ui/screens/adhkar/
   adhkar_landing_content.dart                     // daily capsule model/excerpt
   adhkar_dhikr_sheet.dart                         // daily remembrance sheet
   adhkar_image_slots.dart                         // slot enum, asset map, slot view
-  dua_categories_screen.dart                      // الأدعية doors picker (13 image cards)
+  dua_categories_screen.dart                      // الأدعية doors picker (13 pure-Dart cards)
   adhkar_style.dart                               // shared old-screen geometry/overlay
   adhkar_screen.dart                              // earlier tab-body composition (legacy, unrouted)
   adhkar_hero_card.dart / adhkar_category_card.dart / adhkar_reminder_strip.dart
@@ -50,8 +50,10 @@ not routed; production uses `AdhkarLandingScreen`.
    **real** count (`AdhkarContent.forCategory(id).length`) and a gold forward
    button. «عرض الكل» stays hidden (no destination). The five adhkar cards open
    `AdhkarReadingScreen`; **«الأدعية»** opens `DuaCategoriesScreen` — thirteen
-   image-card doors, each with its real count, and each door opens its own
-   supplications in the same reading screen.
+   pure-Dart library-icon doors with Khatwa token gradients, large type and
+   each door's real count (no adhkar photos are reused); each door opens its
+   own supplications in the same reading screen with a pure-Dart gradient
+   header (`AdhkarHeader(imageAsset: null)`).
 3. **Reminder strip** — «تذكّر دائمًا .. ذكر الله هو سر السعادة والطمأنينة».
 4. **Back** — a circular back control at the physical top-left pops to «عُدّة».
    The list keeps 122 dp bottom clearance (the shell's bar sits above the root,
@@ -213,6 +215,32 @@ tokens and the removed ornament.
   تقبل الله» وقابلاً للضغط؛ وقيد التقدّم يعرض «أكملت X من Y» مع خط ذهبي؛
   والفترة التالية تبدأ فئتها الخاصة من صفر. الضغط يفتح شاشة القراءة الموجودة
   لنفس الفئة عبر `openAdhkarCategory`، وتُستعاد العدّادات عند إعادة الفتح.
+
+## 2026-12-26 — أبواب أدعية بلا صور، حبّة عدّ أكبر، خطوط، ولمسات ضغط
+
+* **أبواب الأدعية (Dart خالص):** أُعيد بناء `DuaCategoriesScreen` بشبكة بطاقات
+  من أيقونات Lucide وتدرّجات من رموز Khatwa (زمردي/ذهبي/أزرق/وردي)، بلا أي
+  صورة من صور الأذكار: اسم الباب ووصفه وعدده الحقيقي بخط كبير، وترويسة تدرّج
+  زمردي (`AdhkarHeader` مع `imageAsset: null`). شاشة قراءة الدعاء تستعمل
+  الترويسة نفسها بلا صورة.
+* **حبّة العدّ:** صارت عريضة وممتلئة في منتصف أسفل البطاقة (نحو 48% من عرض
+  البطاقة، بحدّ أدنى 140px وأقصى 220px)، برقم 28px واضح وظل خفيف لا يصطدم
+  بشريط التقدّم، وتبقى قريبة من الحافة السفلية للبطاقة.
+* **الضغط:** البطاقة والحبّة تنقبضان فور لمس الشاشة وترتدّان عند الإفلات
+  (transform فقط، مناسب لـ90fps)، والرقم يتدحرج عند النقص، وعلامة الإتمام أكبر
+  تُرسم وتنبثق؛ كل ذلك يحترم `MediaQuery.disableAnimations`.
+* **اختيار الخط:** داخل الشريط العائم زرّ نوع الخط يعرض الخط الحالي ويفتح
+  `KhatwaDialogCard` بمعاينة كل خط من خطوط التطبيق المضمّنة (`kAdhkarFontOptions`
+  في `adhkar_fonts.dart`: أميري وخطوة). الاختيار يُطبَّق فوراً ويُحفظ في
+  `AdhkarProgressStore`/`AdhkarProgressService` (`khatwa.adhkar.font.v1`)،
+  ويُستعمل أيضاً في صورة المشاركة. إضافة خط مستقبلي = مدخل واحد في القائمة.
+* **أحجام النوافذ (إصلاح شامل):** صُغِّرت `KhatwaCelebration` لتلتفّ حول
+  محتواها (بلا عرض ثابت 300px، حلقة 78px وحشوات متوازنة)، و`KhatwaDialogCard`
+  (زر الإغلاق فوق المحتوى بدل صفّ فارغ، حلقة 50px، حد أقصى 360px)، ونوافذ
+  التأكيد والتنبيه والتحديث و«ما الجديد» وبطاقة إتمام الورد وتعديل الاسم
+  وتأكيد الأدمن ومنتقي الوقت وورقة الذكر: حشوات مضغوطة، أزرار `minHeight`
+  تنمو مع الخط الكبير، ولا `KhatwaDialogBody` متداخل. راجع قائمة الأسطح في
+  تقرير التغيير.
 
 ## 2026-12-25 — محتوى أذكاري، بطاقة جديدة، وحركات
 

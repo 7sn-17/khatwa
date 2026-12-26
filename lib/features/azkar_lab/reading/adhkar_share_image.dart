@@ -35,10 +35,11 @@ abstract final class AdhkarCardShare {
     required AdhkarVariant variant,
     required String appName,
     String? title,
+    String fontFamily = AdhkarStyles.arabicFontFamily,
     Future<Directory> Function()? directoryProvider,
   }) async {
     final textStyle = TextStyle(
-      fontFamily: AdhkarStyles.arabicFontFamily,
+      fontFamily: fontFamily,
       fontFamilyFallback: AdhkarStyles.arabicFallback,
       fontSize: 46,
       height: 1.7,
@@ -58,7 +59,7 @@ abstract final class AdhkarCardShare {
             text: TextSpan(
               text: prefix,
               style: TextStyle(
-                fontFamily: AdhkarStyles.arabicFontFamily,
+                fontFamily: fontFamily,
                 fontFamilyFallback: AdhkarStyles.arabicFallback,
                 fontSize: 29,
                 height: 1.5,
@@ -366,6 +367,7 @@ abstract final class AdhkarCardShare {
     required AdhkarVariant variant,
     required String appName,
     String? title,
+    String fontFamily = AdhkarStyles.arabicFontFamily,
   }) async {
     final file = await render(
       item: item,
@@ -373,6 +375,7 @@ abstract final class AdhkarCardShare {
       variant: variant,
       appName: appName,
       title: title,
+      fontFamily: fontFamily,
     );
     if (file == null) return false;
     await SharePlus.instance.share(shareParamsFor(file));

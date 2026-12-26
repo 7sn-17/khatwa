@@ -47,7 +47,9 @@ class OverallProgress extends StatelessWidget {
           borderRadius: BorderRadius.circular(6),
           child: TweenAnimationBuilder<double>(
             tween: Tween(begin: 0, end: value),
-            duration: const Duration(milliseconds: 300),
+            duration: (MediaQuery.maybeOf(context)?.disableAnimations ?? false)
+                ? Duration.zero
+                : const Duration(milliseconds: 300),
             curve: Curves.easeOut,
             builder: (context, value, child) => LinearProgressIndicator(
               value: value,

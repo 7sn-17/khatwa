@@ -42,6 +42,7 @@ class AdhkarProgressStore {
   final SharedPreferences _prefs;
 
   static const String _prefix = 'khatwa.adhkar.progress.v1';
+  static const String _fontKey = 'khatwa.adhkar.font.v1';
   static const int maxDays = 14;
 
   /// The date key used for a local day (`yyyy-MM-dd`).
@@ -117,6 +118,13 @@ class AdhkarProgressStore {
     await _prefs.setString(key, jsonEncode(doc));
     await _prune();
   }
+
+  /// The saved adhkar text font family, or null when none was chosen yet.
+  String? loadFontFamily() => _prefs.getString(_fontKey);
+
+  /// Saves the adhkar text font family.
+  Future<void> saveFontFamily(String family) =>
+      _prefs.setString(_fontKey, family);
 
   Future<void> _prune() async {
     final keys =

@@ -9,9 +9,11 @@ import 'package:khatwa/logic/providers/group_provider.dart';
 import 'package:khatwa/logic/providers/points_provider.dart';
 import 'package:khatwa/logic/providers/ranking_provider.dart';
 import 'package:khatwa/logic/providers/selected_group_provider.dart';
+import 'package:khatwa/ui/models/group_look.dart';
 import 'package:khatwa/ui/models/ui_mappers.dart';
 import 'package:khatwa/ui/models/ui_models.dart';
 import 'package:khatwa/ui/widgets/design/badge_stats_grid.dart';
+import 'package:khatwa/ui/widgets/design/khatwa_group_avatar.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
 import 'package:khatwa/ui/widgets/design/points_sources_card.dart';
 import 'package:khatwa/ui/widgets/hero_arc.dart';
@@ -1328,14 +1330,13 @@ class _GroupRow extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final Widget row = Row(
       children: <Widget>[
-        Container(
-          width: 38,
-          height: 38,
-          decoration: BoxDecoration(
-            color: group.color,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Icon(_iconFor(group.iconName), size: 19, color: Colors.white),
+        KhatwaGroupAvatar(
+          colors: (group.color, group.colorEnd),
+          icon: GroupLook.iconFor(group.iconName),
+          pictureUrl: group.pictureUrl,
+          size: 38,
+          radius: 12,
+          iconSize: 19,
         ),
         const SizedBox(width: 11),
         Expanded(
@@ -1415,17 +1416,6 @@ class _GroupRow extends StatelessWidget {
               ),
             ),
     );
-  }
-
-  static IconData _iconFor(String name) {
-    switch (name) {
-      case 'sunrise':
-        return LucideIcons.sunrise;
-      case 'house':
-        return LucideIcons.house;
-      default:
-        return LucideIcons.users;
-    }
   }
 }
 
