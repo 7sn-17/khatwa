@@ -50,9 +50,9 @@ void main() {
 
   Widget reader(_RecordingSync sync) => UncontrolledProviderScope(
     container: container(sync),
-    child: MaterialApp(
-      locale: const Locale('ar'),
-      localizationsDelegates: const [
+    child: const MaterialApp(
+      locale: Locale('ar'),
+      localizationsDelegates: [
         AppLocalizations.delegate,
         GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,
