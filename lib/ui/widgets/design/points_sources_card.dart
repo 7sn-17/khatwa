@@ -400,10 +400,17 @@ class _SourcesDonut extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final positiveTotal = parts.fold<int>(
+      0,
+      (sum, part) => sum + (part.value > 0 ? part.value : 0),
+    );
     final slices = <({double fraction, Color color})>[
       for (final p in parts)
         if (p.value > 0)
-          (fraction: p.value / (total <= 0 ? 1 : total), color: p.color),
+          (
+            fraction: p.value / (positiveTotal <= 0 ? 1 : positiveTotal),
+            color: p.color,
+          ),
     ];
     return SizedBox(
       width: 138,

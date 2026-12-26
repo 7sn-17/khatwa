@@ -1719,6 +1719,7 @@ Four additive migrations (no old migration edited), plus the V3 completion-credi
 | `20261226060000_adhkar_stats_all_dhikr.sql` | `my_adhkar_stats()` returns streaks and total completed Damascus days for every dhikr category except du'a: morning, evening, sleep, after_prayer and waking. Test: `adhkar_profile_stats.sql` |
 | `20261226070000_remove_wird_completion_bonus.sql` | Removes the +10 daily-wird completion bonus: `recompute_user_day` pays only 2 points per due page (up to 20 = 40), base daily cap 95, and recomputes existing rows from 2026-12-25. Test: `ranking_v2.sql` |
 | `20261226080000_live_reading_progress.sql` | Adds `page_reads.is_live` and `record_reading_page(assignment, page)` for the reader; live pages count on the pages board and earn due-page points before completion while undo keeps live pages. Test: `live_reading_progress.sql` |
+| `20261226100000_admin_adjust_user_totals.sql` | Adds `member_adjustments`, `adjusted_global_points_days`, `member_points_pages()`, `remove_latest_credited_pages()` and app-admin-only `admin_adjust_user_totals(user, reason, pages_target, points_target, auto_points)`; pages reductions delete newest credited pages and recompute, additions/points-only changes are durable adjustments included in totals, rankings, balance and points sources; global reset clears them. Test: `admin_adjust_user_totals.sql` |
 
 Notes:
 - All new tables have RLS enabled and no client grants; the app only uses the

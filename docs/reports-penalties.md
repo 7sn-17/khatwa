@@ -88,6 +88,26 @@ the permission matrix, the scoping (a group reset leaves the other group and the
 invitation bonus alone), the recompute guard, idempotency, midnight-safety, the
 pages pointer, the audit trail and the marker table's grants.
 
+## Admin totals adjustment (2026-12-26)
+
+A companion to reset for corrections that are not zero: `admin_adjust_user_totals`
+(app admin only, global, written reason required, audited as
+`user_totals_adjusted`). The admin chooses a new lifetime pages total and/or
+points total, in either direction:
+
+- **Pages reduction** removes the newest credited `page_reads` and recomputes
+  the touched days. With `auto_points` on, points follow that recompute; with
+  it off the member's points are preserved (or set explicitly by a points
+  target). Additions and points-only changes are durable `member_adjustments`
+  rows, folded into rankings by `adjusted_global_points_days`, `global_totals`,
+  `my_totals`, `user_points_balance`, `my_points_sources` and
+  `admin_users_list`.
+- Every call rolls back atomically on refusal (`insufficient_pages`,
+  `invalid_target`, `nothing_changed`, `auto_points_requires_page_reduction`,
+  `invalid_adjustment`), and a global reset clears the adjustments.
+- Migration `20261226100000_admin_adjust_user_totals.sql`; test
+  `supabase/tests/admin_adjust_user_totals.sql`.
+
 ## The sanction ladder — decided and built (owner, 2026-12-15)
 
 The ladder is no longer an open question. Each rule below is a decision, and

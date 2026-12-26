@@ -485,6 +485,7 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
   `created_at`/`completed_at` ordering only never displayed. Ten/day cap keyed
   `md5(member||Damascus day)` pruned on create; admin actions appended to
   `app_admin_actions`; panel/tools built only for app admin.
+- **Admin totals adjustment** (`docs/reports-penalties.md`): `admin_adjust_user_totals` (app admin only, global, reason + audit) adjusts lifetime pages/points up or down; page reductions delete newest credited pages and recompute (optional automatic points or preserve/explicit points), additions/points-only changes are durable `member_adjustments` rows folded into totals/rankings/balance/sources; reset clears them.
 - **Reports** (`docs/reports-penalties.md`): `report_member` → `group_reports`
   → `review_report` (`dismissed`/`reviewed`/`actioned`); no escalation/app-admin
   report queue; only member-limit requests reach app admin. `profiles.

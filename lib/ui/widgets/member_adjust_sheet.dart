@@ -73,11 +73,7 @@ Future<void> adjustMember(
   );
   if (accepted != true || !context.mounted) return;
   onDone?.call();
-  KhatwaToast.show(
-    context,
-    title: l10n.adjustSaved,
-    type: ToastType.success,
-  );
+  KhatwaToast.show(context, title: l10n.adjustSaved, type: ToastType.success);
 }
 
 /// Asks for the new lifetime points/pages targets and a written reason.
@@ -272,10 +268,7 @@ class _MemberAdjustSheetState extends State<MemberAdjustSheet> {
               ),
               SizedBox(height: 12.h),
               Container(
-                padding: EdgeInsets.symmetric(
-                  horizontal: 12.w,
-                  vertical: 10.h,
-                ),
+                padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
                 decoration: BoxDecoration(
                   color: t.soft,
                   borderRadius: BorderRadius.circular(14),
