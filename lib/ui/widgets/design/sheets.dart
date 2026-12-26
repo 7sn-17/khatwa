@@ -76,71 +76,78 @@ Future<bool> showKhatwaConfirm(
       backgroundColor: t.card,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
-      insetPadding: EdgeInsets.symmetric(horizontal: 22.w, vertical: 32.h),
+      insetPadding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 24.h),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(28.r),
+        borderRadius: BorderRadius.circular(26.r),
         side: BorderSide(color: t.line),
       ),
-      child: Padding(
-        padding: EdgeInsetsDirectional.fromSTEB(22.w, 26.h, 22.w, 20.h),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Container(
-              width: 58.w,
-              height: 58.w,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: primary ? t.soft : t.sicRoseBg,
-              ),
-              child: Icon(
-                icon ?? Lu.circleAlert,
-                size: 26.w,
-                color: primary ? t.pri : t.danger,
-              ),
-            ),
-            SizedBox(height: 14.h),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 19.sp,
-                fontWeight: FontWeight.w800,
-                color: t.ink,
-                height: 1.5,
-              ),
-            ),
-            SizedBox(height: 7.h),
-            Text(
-              body,
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13.5.sp, color: t.muted, height: 1.9),
-            ),
-            SizedBox(height: 20.h),
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: KhatwaButton(
-                    label: cancelLabel,
-                    kind: KhatwaButtonKind.ghost,
-                    height: 54,
-                    onPressed: () => Navigator.of(dialogContext).pop(false),
-                  ),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: 340.w),
+        child: Padding(
+          padding: EdgeInsetsDirectional.fromSTEB(20.w, 22.h, 20.w, 18.h),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Container(
+                width: 52.w,
+                height: 52.w,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: primary ? t.soft : t.sicRoseBg,
                 ),
-                SizedBox(width: 9.w),
-                Expanded(
-                  flex: 5,
-                  child: KhatwaButton(
-                    label: confirmLabel,
-                    height: 54,
-                    background: primary ? null : t.danger,
-                    foreground: primary ? null : Colors.white,
-                    onPressed: () => Navigator.of(dialogContext).pop(true),
-                  ),
+                child: Icon(
+                  icon ?? Lu.circleAlert,
+                  size: 24.w,
+                  color: primary ? t.pri : t.danger,
                 ),
-              ],
-            ),
-          ],
+              ),
+              SizedBox(height: 10.h),
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 18.5.sp,
+                  fontWeight: FontWeight.w800,
+                  color: t.ink,
+                  height: 1.4,
+                ),
+              ),
+              SizedBox(height: 6.h),
+              Text(
+                body,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 13.5.sp,
+                  color: t.muted,
+                  height: 1.75,
+                ),
+              ),
+              SizedBox(height: 16.h),
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: KhatwaButton(
+                      label: cancelLabel,
+                      kind: KhatwaButtonKind.ghost,
+                      height: 48,
+                      onPressed: () => Navigator.of(dialogContext).pop(false),
+                    ),
+                  ),
+                  SizedBox(width: 9.w),
+                  Expanded(
+                    flex: 5,
+                    child: KhatwaButton(
+                      label: confirmLabel,
+                      height: 48,
+                      background: primary ? null : t.danger,
+                      foreground: primary ? null : Colors.white,
+                      onPressed: () => Navigator.of(dialogContext).pop(true),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     ),

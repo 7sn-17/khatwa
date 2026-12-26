@@ -1,4 +1,6 @@
 import 'package:khatwa/core/theme/app_theme.dart';
+import 'package:khatwa/data/models/badge_models.dart';
+import 'package:khatwa/ui/widgets/badge_info_dialog.dart';
 import 'package:khatwa/ui/widgets/design/badges.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -93,8 +95,8 @@ class _BadgeCelebrationState extends State<BadgeCelebration>
         const ColoredBox(color: Color(0xD904120E)),
         Center(
           child: Container(
-            width: 430,
-            height: 430,
+            width: 380,
+            height: 380,
             decoration: const BoxDecoration(
               shape: BoxShape.circle,
               gradient: RadialGradient(
@@ -126,8 +128,19 @@ class _BadgeCelebrationState extends State<BadgeCelebration>
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      BadgeMedal(widget.badge, size: 180),
-                      const SizedBox(height: 10),
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => showBadgeInfoDialog(
+                          context,
+                          badge: widget.badge,
+                          earned: EarnedBadgeData(
+                            badgeId: widget.badge.id,
+                            count: 1,
+                          ),
+                        ),
+                        child: BadgeMedal(widget.badge, size: 164),
+                      ),
+                      const SizedBox(height: 8),
                       const Text(
                         'شارة جديدة',
                         textAlign: TextAlign.center,
@@ -145,24 +158,24 @@ class _BadgeCelebrationState extends State<BadgeCelebration>
                         textAlign: TextAlign.center,
                         style: const TextStyle(
                           fontFamily: AppTheme.fontFamily,
-                          fontSize: 30,
+                          fontSize: 28,
                           fontWeight: FontWeight.w700,
-                          height: 1.35,
+                          height: 1.3,
                           color: Colors.white,
                         ),
                       ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 4),
                       Text(
                         '${widget.reason}\nتقبل الله منك وثبّتك',
                         textAlign: TextAlign.center,
                         style: const TextStyle(
                           fontFamily: AppTheme.fontFamily,
                           fontSize: 16,
-                          height: 1.7,
+                          height: 1.6,
                           color: Color(0xFFCFE6DA),
                         ),
                       ),
-                      const SizedBox(height: 18),
+                      const SizedBox(height: 14),
                       ConstrainedBox(
                         constraints: const BoxConstraints(minHeight: 48),
                         child: FilledButton(

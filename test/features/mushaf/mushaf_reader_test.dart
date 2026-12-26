@@ -216,4 +216,56 @@ void main() {
       await settleOverlay(tester);
     },
   );
+
+  testWidgets('the three-dot menu opens and go-to page jumps to the page', (
+    tester,
+  ) async {
+    await tester.pumpWidget(reader());
+    await tester.pump();
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(MushafReaderScreen)),
+    );
+
+    await tester.tap(find.byTooltip(l10n.readerMore));
+    await tester.pump();
+    expect(find.text(l10n.readerAppearance), findsOneWidget);
+    expect(find.text(l10n.goToPage), findsOneWidget);
+    expect(find.text(l10n.mushafBookmarksTab), findsOneWidget);
+    expect(find.text(l10n.tafsirTitle), findsOneWidget);
+    expect(find.text(l10n.readerMenuRecitation), findsOneWidget);
+    expect(find.text(l10n.readerCopyPage), findsOneWidget);
+    expect(find.text(l10n.readerQuickSettings), findsOneWidget);
+
+    await tester.tap(find.text(l10n.goToPage));
+    await tester.pump();
+    expect(find.byType(TextField), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '5');
+    await tester.pump();
+    await tester.tap(find.text(l10n.readerGo));
+    await tester.pump();
+    expect(currentPage(tester), 5);
+
+    await settleOverlay(tester);
+  });
+
+  testWidgets('picking a reader theme persists it without changing the app', (
+    tester,
+  ) async {
+    await tester.pumpWidget(reader());
+    await tester.pump();
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(MushafReaderScreen)),
+    );
+
+    await tester.tap(find.byTooltip(l10n.readerMore));
+    await tester.pump();
+    await tester.tap(find.text(l10n.readerAppearance));
+    await tester.pump();
+    expect(find.text(l10n.readerThemesMushafOnly), findsOneWidget);
+    await tester.tap(find.text(l10n.readerThemeDark));
+    await tester.pump();
+    expect(preferences.getString('mushaf_reader_theme_v1'), 'dark');
+
+    await settleOverlay(tester);
+  });
 }

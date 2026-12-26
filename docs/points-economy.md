@@ -1,45 +1,70 @@
 # The points economy, rebalanced
 
-## Ranking V2 — the current economy (2026-12-25)
+## Ranking V2/V3 — the current economy (2026-12-25, completion credit 2026-12-26)
 
 **Migrations:** `20261225010000_ranking_v2_points_pages_adhkar.sql`,
 `20261225020000_ranking_v2_badges_seasons_ranking.sql`,
-`20261225030000_ranking_v2_profile_badges_reads.sql`.
-**History is never re-scored:** the earlier formula below describes days before
-this migration; days from 2026-12-25 forward use this one.
+`20261225030000_ranking_v2_profile_badges_reads.sql`,
+`20261226010000_ranking_v3_completion_pages.sql`,
+`20261226040000_backlog_pages_and_ranking_movement.sql`,
+`20261226050000_backlog_pages_no_extra_points.sql`.
+**History is never re-scored** except for the V3 repair that credits past
+completions whose pages were blocked by the old 30-second rule (see below). The
+earlier formula below describes days before 2026-12-25; days from 2026-12-25
+forward use this one.
 
 ```
 Daily points (per member, once per day across all groups):
-  Wird      2 points per counted page, up to 20 pages, + 10 completion
-            (cap 50); pages earn nothing until the wird is completed
-  Extra     1 point per counted page, up to 15 pages (mazayada)
+  Wird      2 points per due page, up to 20 pages, + 10 completion
+            (cap 50); backlog pages count for pages only, 0 points; pages earn
+            nothing until the wird is completed
+  Extra     1 point per counted page, up to 30 pages (mazayada)
   Adhkar    morning 10 (Fajr–noon, half 5)
             evening 10 (Asr–midnight, half 5)
             sleep or prayer group 5, once daily (cap 25)
-  Streak    1–10 points on the wird-completion day
-  Rewards   +30 full week (7/7, Friday); +100 completed khatmah (604 pages)
-  Cap       absolute daily ceiling 100 (+ the two rewards)
+  Streak    unlimited, sublinear: ceil(sqrt(streak days)) on wird-completion day
+  Rewards   +15 full week (7/7, Friday); +100 completed khatmah (604 pages)
+  Cap       base 105 (50 wird + 30 extra + 25 adhkar) + streak + rewards
   Pages     counted wird + extra pages, capped at 60/day
 ```
 
 - **No before-noon bonus and no first-three bonus.** Time of day never matters;
-  only same-day completion. Backlog pages still earn nothing page by page.
-- **Every page counts only after 30 seconds on screen**, once per member/day/page
-  across all groups (`record_page_display`). Offline sync is accepted within 48h.
+  only same-day completion. A completed assignment credits its full range for
+  the pages board (cap 60/day), but backlog pages earn 0 points; page points use
+  only today's due portion (2/page up to 20). Streak points are unlimited but
+  sublinear (`ceil(sqrt(days))`), and the full-week bonus is 15.
+- **Completing the wird or a bid credits its pages immediately**, however the
+  member read (own mushaf or in-app). A completed assignment credits every page
+  in its task range, backlog included. There is no page-display timer; pages are
+  counted once per member/day across all groups (`page_reads` is the server-side
+  credited-page ledger, cap 60/day). `record_page_display` is a legacy no-op.
 - **Adhkar are completed item by item** (`record_adhkar_item`), with half/full
-  group state derived on the server; inhumanly fast taps are refused (`too_fast`),
-  replays are idempotent, and offline sync is accepted within 48h. Damascus
-  Fajr/Asr windows are computed server-side with the same MWL/majority method.
-- **Invitations** confirm after the invitee completes **3 distinct days**
+  group state derived on the server from canonical category totals (morning 29,
+  evening 30, sleep 15, after_prayer 13); inhumanly fast taps are refused
+  (`too_fast`), a client start older than the 48h window is bounded, replays are
+  idempotent, and offline sync is accepted within 48h. Damascus Fajr/Asr windows
+  are computed server-side with the same MWL/majority method.
+- **V3 audit and repair:** only completed assignments/bids count (pending and
+  frozen days cannot leak pages), a frozen day cannot be completed, streak
+  counters stay live on the board whenever a day/streak is recomputed, and
+  `backfill_completion_pages()` credits past completions from 2026-12-25 onward
+  whose pages were blocked by the 30-second rule or by the old backlog exclusion. It recomputes affected days,
+  refreshes totals/badges/leader, reconciles affected closed-season badges where
+  still correctable, refreshes movement snapshots, and records counts in
+  `ranking_backfill_log` (also in `supabase/tests/ranking_v3_completion_pages.sql`).
+- **Invitations** confirm after the invitee completes their **first wird**
   (`referral_qualifies`); both sides still receive the +5 link bonus once.
 - **Freeze:** the price stays at **100** for now. Recommendation for the owner:
   raise it to **150** (~3 typical days at the new scale instead of ~2), pending
   explicit approval — not changed in this migration.
-- **Worked examples (all verified by `supabase/tests/ranking_v2.sql`):** 5-page
-  wird + morning/evening + streak day 3 = 43; 20-page wird + streak day 10+ = 60;
-  10-page wird + 15 extra + half morning + sleep + streak 1 = 56; incomplete
-  wird earns no page/streak points but adhkar still count; freeze day = 0;
-  maximum day = 100.
+- **Worked examples (all verified by `supabase/tests/ranking_v2.sql` and
+  `ranking_v3_completion_pages.sql`):** 5-page wird + morning/evening + streak
+  day 3 (2 points) = 42; 20-page wird + streak day 10 (4 points) = 54; 10-page
+  wird + 15 extra + half morning + sleep + streak 1 = 56; a fresh completed
+  5-page wird credits 5 pages and 21 points (10 page points + 10 completion + 1
+  streak) immediately; a completed 4-page bid adds 4 pages and 4 points; the
+  same page in two groups counts once; undo takes the pages/points back; frozen
+  day = 0; base daily max 105 + streak + rewards.
 - **Ties:** primary metric, then more active days, then more pages; still equal
   share the place (`rank()`, never a UUID).
 - **Badges and seasons:** 16 server-awarded badges, repeatable season counters,

@@ -111,6 +111,46 @@ List<ReminderOccurrence> planDeviceEvening({
   );
 }
 
+/// The words one device-wide evening warning carries.
+typedef ReminderCopy = ({String title, String body});
+
+/// The evening warning, made streak-aware when the member has a streak to
+/// protect. The same single device-wide notification is used (never one per
+/// group), so the member is warned once before midnight; if both streaks are
+/// live, the personal streak leads and the group streak is mentioned.
+ReminderCopy eveningWarningCopy({
+  required int personalStreak,
+  required int groupStreak,
+  String? groupName,
+}) {
+  String days(int n) => n == 1 ? 'يوم واحد' : '$n أيام';
+  if (personalStreak > 0) {
+    final extra = groupStreak > 0 ? '، وسلسلة المجموعة كذلك' : '';
+    return (
+      title: 'سلسلتك في خطر',
+      body:
+          'لم تُنهِ ورد اليوم بعد — أنهِه قبل منتصف الليل حتى لا تنكسر '
+          'سلسلتك (${days(personalStreak)})$extra.',
+    );
+  }
+  if (groupStreak > 0) {
+    final name = groupName?.trim();
+    final who = name == null || name.isEmpty
+        ? 'المجموعة'
+        : '«\u2068$name\u2069»';
+    return (
+      title: 'سلسلة المجموعة في خطر',
+      body:
+          'لم تُنهِ ورد اليوم بعد — أنهِه قبل منتصف الليل حتى لا تتأثر '
+          'سلسلة $who (${days(groupStreak)}).',
+    );
+  }
+  return (
+    title: 'أنهِ وردك قبل أن ينتهي اليوم',
+    body: 'بقي وقت قليل وينتهي اليوم، ولم تُتمّ وِردك بعد.',
+  );
+}
+
 int _minutes(String hhmm) {
   final parts = hhmm.split(':');
   if (parts.length != 2) return 0;

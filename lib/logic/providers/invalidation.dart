@@ -73,6 +73,7 @@ abstract final class KhatwaInvalidation {
   }) {
     _inv(invalidate, myTotalsProvider);
     _inv(invalidate, myStatsProvider);
+    _inv(invalidate, myAdhkarStatsProvider);
     _inv(invalidate, myFreezeProvider);
     _inv(invalidate, completedKhatmahsProvider);
     // Both app-wide boards, and the member's own line on them — placement is by
@@ -203,6 +204,7 @@ abstract final class KhatwaInvalidation {
     _inv(invalidate, groupsTodayProvider);
     _inv(invalidate, myTotalsProvider);
     _inv(invalidate, myStatsProvider);
+    _inv(invalidate, myAdhkarStatsProvider);
     _inv(invalidate, myFreezeProvider);
     _inv(invalidate, myNotificationsProvider);
     _inv(invalidate, unreadNotificationsProvider);

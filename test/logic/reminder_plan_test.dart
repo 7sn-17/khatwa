@@ -290,6 +290,27 @@ void main() {
     }
   });
 
+  test('evening copy becomes streak-aware before the day ends', () {
+    final generic = eveningWarningCopy(personalStreak: 0, groupStreak: 0);
+    expect(generic.title, 'أنهِ وردك قبل أن ينتهي اليوم');
+
+    final personal = eveningWarningCopy(personalStreak: 12, groupStreak: 0);
+    expect(personal.title, 'سلسلتك في خطر');
+    expect(personal.body, contains('12 أيام'));
+
+    final both = eveningWarningCopy(personalStreak: 3, groupStreak: 5);
+    expect(both.title, 'سلسلتك في خطر');
+    expect(both.body, contains('سلسلة المجموعة'));
+
+    final group = eveningWarningCopy(
+      personalStreak: 0,
+      groupStreak: 4,
+      groupName: 'رفقة الختمة',
+    );
+    expect(group.title, 'سلسلة المجموعة في خطر');
+    expect(group.body, contains('رفقة الختمة'));
+  });
+
   test("the service never sweeps with the plugin's blanket cancelAll", () {
     // A regression guard, not a style note: `_plugin.cancelAll()` removes
     // *every* notification the app posted, including ones that are not ours, so

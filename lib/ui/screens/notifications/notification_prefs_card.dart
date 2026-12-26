@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
+import 'package:khatwa/logic/providers/adhkar_reminder_provider.dart';
 import 'package:khatwa/logic/providers/notification_prefs_provider.dart';
 import 'package:khatwa/logic/providers/reminder_provider.dart';
 import 'package:khatwa/ui/screens/notifications/reminders_screen.dart';
@@ -76,12 +77,24 @@ class _NotificationPrefsCardState extends ConsumerState<NotificationPrefsCard> {
     setState(() => _busy = null);
   }
 
+  /// Flips the one switch that owns all three local adhkar reminders.
+  Future<void> _setAdhkar(bool enabled) async {
+    setState(() {
+      _busy = 'adhkar';
+      _error = null;
+    });
+    await ref.read(adhkarReminderEnabledProvider.notifier).set(enabled);
+    if (!mounted) return;
+    setState(() => _busy = null);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final t = KhatwaTokens.of(context);
     final prefs = ref.watch(notificationPrefsProvider);
     final master = ref.watch(reminderMasterProvider);
+    final adhkarReminder = ref.watch(adhkarReminderEnabledProvider);
     final error = _error;
     final failed = l10n.notificationsPrefsFailed;
     final values = prefs.value;
@@ -121,42 +134,63 @@ class _NotificationPrefsCardState extends ConsumerState<NotificationPrefsCard> {
       ),
     ];
 
+    final localRows = <Widget>[
+      SettingRow(
+        icon: Lu.bell,
+        title: l10n.notificationsReminders,
+        subtitle: l10n.notificationsRemindersSub,
+        // The design's first row carries both controls: the switch, and the
+        // way into the per-group times.
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Switch(
+              value: master,
+              onChanged: _busy == 'reminders'
+                  ? null
+                  : (value) => unawaited(_setMaster(value)),
+            ),
+            SizedBox(width: 6.w),
+            Icon(Lu.chevronLeft, size: 16.w, color: t.muted),
+          ],
+        ),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => const RemindersScreen()),
+        ),
+      ),
+      SettingRow(
+        icon: Lu.sparkles,
+        title: l10n.notificationsAdhkar,
+        subtitle: l10n.notificationsAdhkarSub,
+        trailing: Switch(
+          value: adhkarReminder,
+          onChanged: _busy == 'adhkar'
+              ? null
+              : (value) => unawaited(_setAdhkar(value)),
+        ),
+      ),
+    ];
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         if (values == null)
-          _LoadingOrFailed(
-            failed: prefs.hasError ? failed : null,
-            onRetry: () => ref.invalidate(notificationPrefsProvider),
+          // The two local switches belong to this device and must remain
+          // usable offline even when the server's kinds cannot be read.
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              RowsCard(children: localRows),
+              _LoadingOrFailed(
+                failed: prefs.hasError ? failed : null,
+                onRetry: () => ref.invalidate(notificationPrefsProvider),
+              ),
+            ],
           )
         else
           RowsCard(
             children: <Widget>[
-              SettingRow(
-                icon: Lu.bell,
-                title: l10n.notificationsReminders,
-                subtitle: l10n.notificationsRemindersSub,
-                // The design's first row carries both controls: the switch, and
-                // the way into the per-group times.
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    Switch(
-                      value: master,
-                      onChanged: _busy == 'reminders'
-                          ? null
-                          : (value) => unawaited(_setMaster(value)),
-                    ),
-                    SizedBox(width: 6.w),
-                    Icon(Lu.chevronLeft, size: 16.w, color: t.muted),
-                  ],
-                ),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const RemindersScreen(),
-                  ),
-                ),
-              ),
+              ...localRows,
               for (final row in rows)
                 SettingRow(
                   icon: row.icon,

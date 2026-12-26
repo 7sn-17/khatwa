@@ -2,44 +2,43 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:khatwa/core/theme/app_theme.dart';
-import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/features/mushaf/application/qcf_providers.dart';
 import 'package:khatwa/features/mushaf/application/tafsir_providers.dart';
 import 'package:khatwa/features/mushaf/data/qcf_data.dart';
+import 'package:khatwa/features/mushaf/data/reader_theme.dart';
 import 'package:khatwa/features/mushaf/data/tafsir_source.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_names.dart';
+import 'package:khatwa/features/mushaf/presentation/tafsir_highlight.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
-import 'package:khatwa/ui/widgets/design/lu_icons.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
-/// Opens the tafsir of a selection.
+/// Opens the approved tafsir sheet (v4) for a selection or a page's ayahs.
 ///
-/// [locations] are the selected `surah:ayah` locations, in reading order, and
-/// [page] is a printed page that shows them (the one the member selected them
-/// on) — the sheet needs no other context, because an ayah's explanation is
-/// keyed by its **location**, never by a page.
-///
-/// The books are **bundled**: the sheet reads them from the app, so it opens
-/// with no connection at all. Two are registered today (الميسر, then المختصر)
-/// and the picker is built from the registry, so a third is a data change.
+/// [locations] are the `surah:ayah` locations, in reading order, and [page] is
+/// a printed page that shows them. The sheet is content-sized and slides over
+/// the still-visible, dimmed mushaf.
 Future<void> showTafsirSheet(
   BuildContext context, {
   required List<String> locations,
   required int page,
+  ReaderTheme? readerTheme,
 }) {
   if (locations.isEmpty) return Future<void>.value();
+  final dark =
+      readerTheme?.isDark ?? Theme.of(context).brightness == Brightness.dark;
   return showKhatwaModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: Theme.of(context).cardColor,
+    backgroundColor: dark ? const Color(0xFF12211C) : const Color(0xFFFDFEFD),
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      borderRadius: BorderRadius.vertical(top: Radius.circular(34)),
     ),
-    builder: (context) => TafsirSheet(locations: locations, page: page),
+    builder: (context) =>
+        TafsirSheet(locations: locations, page: page, readerTheme: readerTheme),
   );
 }
 
@@ -78,26 +77,24 @@ class TafsirAyah {
   String get text => words.map((word) => word.text).join(' ');
 }
 
-/// The tafsir of a member's selection, in the app's own Arabic type.
-///
-/// One ayah or a range reads the same way: every selected ayah gets its own
-/// block — the reference, the ayah itself on a quiet ground, and the
-/// explanation under it — in order. Switching the book re-reads the
-/// explanations **without touching the selection behind the sheet**, which is
-/// the member's, not the sheet's.
-///
-/// The book's edition and the corpus's terms live in About → «المصادر
-/// والتراخيص» and nowhere else (owner, 2026-12-16c): a member reading an ayah's
-/// explanation does not need a rights line between them and the text.
+/// The tafsir sheet: ONE ayah at a time, in the approved v4 composition.
 class TafsirSheet extends ConsumerStatefulWidget {
   /// Creates the sheet.
-  const TafsirSheet({required this.locations, required this.page, super.key});
+  const TafsirSheet({
+    required this.locations,
+    required this.page,
+    this.readerTheme,
+    super.key,
+  });
 
   /// The selected `surah:ayah` locations, in reading order.
   final List<String> locations;
 
   /// A printed page that shows the selection, for gathering the ayah words.
   final int page;
+
+  /// The reader-only theme in force when the sheet opened.
+  final ReaderTheme? readerTheme;
 
   @override
   ConsumerState<TafsirSheet> createState() => _TafsirSheetState();
@@ -108,6 +105,7 @@ class _TafsirSheetState extends ConsumerState<TafsirSheet> {
   String? _sourceId;
   List<TafsirAyah>? _entries;
   bool _failed = false;
+  int _index = 0;
 
   /// Guards against a slow read of one book landing after another was picked.
   int _token = 0;
@@ -171,7 +169,10 @@ class _TafsirSheetState extends ConsumerState<TafsirSheet> {
       return;
     }
     if (!mounted || token != _token) return;
-    setState(() => _entries = entries);
+    setState(() {
+      _entries = entries;
+      if (_index >= entries.length) _index = 0;
+    });
   }
 
   void _fail(int token) {
@@ -188,25 +189,37 @@ class _TafsirSheetState extends ConsumerState<TafsirSheet> {
     unawaited(_read(++_token));
   }
 
-  /// The whole sheet as one message: each ayah, its reference and its
-  /// explanation, and — unlike the sheet itself — where the explanation came
-  /// from, because a copied or shared passage must carry its source.
+  void _selectAyah(int index) {
+    final entries = _entries;
+    if (entries == null || index < 0 || index >= entries.length) return;
+    if (index == _index) return;
+    setState(() => _index = index);
+  }
+
+  TafsirAyah? get _current {
+    final entries = _entries;
+    if (entries == null || entries.isEmpty) return null;
+    return entries[_index.clamp(0, entries.length - 1)];
+  }
+
+  /// The whole copied/shared message: the shown ayah, its tafsir, and the
+  /// source it came from.
   String _asText(AppLocalizations l10n, bool arabic) {
-    final entries = _entries ?? const <TafsirAyah>[];
+    final entry = _current;
+    if (entry == null) return '';
     final names = mushafSurahNames(l10n);
-    final buffer = StringBuffer();
-    for (final entry in entries) {
-      final name = names[entry.surah - 1];
-      buffer
-        ..writeln('$name ${entry.ayah}')
-        ..writeln(entry.text)
-        ..writeln()
-        ..writeln(entry.tafsir ?? l10n.tafsirMissing)
-        ..writeln();
-    }
+    final name = entry.surah >= 1 && entry.surah <= names.length
+        ? names[entry.surah - 1]
+        : '';
+    final buffer = StringBuffer()
+      ..writeln('$name ${entry.ayah}')
+      ..writeln(entry.text)
+      ..writeln()
+      ..writeln(entry.tafsir ?? l10n.tafsirMissing);
     final source = _manifest?.byId(_sourceId ?? '');
     if (source != null) {
       buffer
+        ..writeln()
         ..writeln(_edition(l10n, source, arabic))
         ..writeln(l10n.tafsirAttribution);
     }
@@ -220,6 +233,7 @@ class _TafsirSheetState extends ConsumerState<TafsirSheet> {
       );
 
   Future<void> _copy(bool arabic) async {
+    if (_current == null) return;
     final l10n = AppLocalizations.of(context);
     await Clipboard.setData(ClipboardData(text: _asText(l10n, arabic)));
     if (!mounted) return;
@@ -227,6 +241,7 @@ class _TafsirSheetState extends ConsumerState<TafsirSheet> {
   }
 
   Future<void> _share(bool arabic) async {
+    if (_current == null) return;
     final l10n = AppLocalizations.of(context);
     try {
       await SharePlus.instance.share(ShareParams(text: _asText(l10n, arabic)));
@@ -240,235 +255,463 @@ class _TafsirSheetState extends ConsumerState<TafsirSheet> {
     }
   }
 
-  /// What the header says under its title: the selection's own reference.
-  String _headerReference(AppLocalizations l10n) {
+  String _surahLabel(AppLocalizations l10n) {
+    final entry = _current;
+    final first =
+        entry?.surah ?? int.tryParse(widget.locations.first.split(':').first);
     final names = mushafSurahNames(l10n);
-    final locations = widget.locations;
-    final first = locations.first.split(':');
-    final last = locations.last.split(':');
-    final firstSurah = int.tryParse(first.first) ?? 0;
-    final firstName = firstSurah >= 1 && firstSurah <= names.length
-        ? names[firstSurah - 1]
+    final name = first != null && first >= 1 && first <= names.length
+        ? names[first - 1]
         : '';
-    if (locations.length == 1) return '$firstName ${first.last}';
-    final lastSurah = int.tryParse(last.first) ?? 0;
-    final lastName = lastSurah >= 1 && lastSurah <= names.length
-        ? names[lastSurah - 1]
-        : '';
-    return firstSurah == lastSurah
-        ? '$firstName ${first.last}–${last.last}'
-        : '$firstName ${first.last} - $lastName ${last.last}';
+    return l10n.mushafSurahName(name);
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final tokens = KhatwaTokens.of(context);
     final arabic = Localizations.localeOf(context).languageCode == 'ar';
+    final dark =
+        widget.readerTheme?.isDark ??
+        Theme.of(context).brightness == Brightness.dark;
+    final colors = _TafsirColors(dark: dark);
     final manifest = _manifest;
     return SafeArea(
+      top: false,
       child: ConstrainedBox(
-        // Never the whole screen: the sheet slides over the page it explains,
-        // and the member must still see the page behind it.
         constraints: BoxConstraints(
-          maxHeight: MediaQuery.sizeOf(context).height * 0.88,
+          maxHeight: MediaQuery.sizeOf(context).height * 0.78,
         ),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(18, 10, 18, 14),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              const KhatwaSheetGrabHandle(),
-              const SizedBox(height: 12),
-              _Header(
-                reference: _headerReference(l10n),
-                tokens: tokens,
-                onCopy: () => unawaited(_copy(arabic)),
-                onShare: () => unawaited(_share(arabic)),
-              ),
-              if (manifest != null && manifest.sources.length > 1) ...<Widget>[
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: <Widget>[
-                    for (final candidate in manifest.sources)
-                      _SourceChip(
-                        label: candidate.nameFor(arabic: arabic),
-                        selected: candidate.id == _sourceId,
-                        onTap: () => _pick(candidate),
+        child: ClipRRect(
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(34)),
+          child: ColoredBox(
+            color: colors.sheet,
+            child: Stack(
+              children: <Widget>[
+                Positioned(
+                  top: -90,
+                  right: -70,
+                  child: IgnorePointer(
+                    child: Container(
+                      width: 230,
+                      height: 230,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: RadialGradient(
+                          colors: <Color>[
+                            colors.emerald.withValues(
+                              alpha: dark ? 0.30 : 0.10,
+                            ),
+                            colors.emerald.withValues(alpha: 0),
+                          ],
+                        ),
                       ),
-                  ],
+                    ),
+                  ),
+                ),
+                Positioned(
+                  top: -70,
+                  left: -80,
+                  child: IgnorePointer(
+                    child: Container(
+                      width: 200,
+                      height: 200,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: RadialGradient(
+                          colors: <Color>[
+                            colors.gold.withValues(alpha: dark ? 0.16 : 0.08),
+                            colors.gold.withValues(alpha: 0),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      Center(
+                        child: Container(
+                          width: 44,
+                          height: 5,
+                          decoration: BoxDecoration(
+                            color: colors.border,
+                            borderRadius: BorderRadius.circular(99),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      _Header(
+                        title: l10n.tafsirTitle,
+                        subtitle: _surahLabel(l10n),
+                        manifest: manifest,
+                        sourceId: _sourceId,
+                        arabic: arabic,
+                        colors: colors,
+                        onPick: _pick,
+                        onCopy: () => unawaited(_copy(arabic)),
+                        onShare: () => unawaited(_share(arabic)),
+                        copyTooltip: l10n.copy,
+                        shareTooltip: l10n.share,
+                      ),
+                      const SizedBox(height: 22),
+                      Flexible(child: _body(l10n, colors)),
+                      if (_entries != null && _entries!.length > 1) ...<Widget>[
+                        const SizedBox(height: 16),
+                        _AyahNav(
+                          entries: _entries!,
+                          index: _index,
+                          colors: colors,
+                          previousTooltip: l10n.readerPrevAyah,
+                          nextTooltip: l10n.readerNextAyah,
+                          onSelect: _selectAyah,
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
               ],
-              const SizedBox(height: 16),
-              Flexible(child: _body(l10n, tokens)),
-            ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _body(AppLocalizations l10n, KhatwaTokens tokens) {
+  Widget _body(AppLocalizations l10n, _TafsirColors colors) {
     if (_failed) {
       return _Note(
         text: l10n.tafsirLoadFailed,
-        tokens: tokens,
+        colors: colors,
         retryLabel: l10n.retry,
         onRetry: () => unawaited(_open()),
       );
     }
     final entries = _entries;
     if (entries == null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 28),
-          child: KhatwaSpinner(color: tokens.muted),
-        ),
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 28),
+        child: Center(child: KhatwaSpinner(color: colors.sub)),
       );
     }
-    final names = mushafSurahNames(l10n);
-    return ListView(
-      shrinkWrap: true,
+    final entry = _current;
+    if (entry == null) {
+      return _Note(text: l10n.tafsirMissing, colors: colors);
+    }
+    final tafsir = entry.tafsir;
+    return SingleChildScrollView(
       padding: EdgeInsets.zero,
-      children: <Widget>[
-        for (final entry in entries) ...<Widget>[
-          _AyahBlock(
-            entry: entry,
-            reference: '${names[entry.surah - 1]} ${entry.ayah}',
-            missing: l10n.tafsirMissing,
-            tokens: tokens,
-          ),
-          const SizedBox(height: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          _AyahCard(entry: entry, colors: colors),
+          const SizedBox(height: 24),
+          if (tafsir == null)
+            Text(
+              l10n.tafsirMissing,
+              textDirection: TextDirection.rtl,
+              textAlign: TextAlign.justify,
+              style: _plex(15.5, FontWeight.w400, colors.sub, h: 1.95),
+            )
+          else
+            RichText(
+              textDirection: TextDirection.rtl,
+              textAlign: TextAlign.justify,
+              text: TextSpan(
+                style: _plex(17.5, FontWeight.w400, colors.ink, h: 1.95),
+                children: <InlineSpan>[
+                  for (final span in highlightTafsir(tafsir))
+                    TextSpan(
+                      text: span.text,
+                      style: switch (span.kind) {
+                        TafsirHighlightKind.emerald => TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: colors.highlightEmerald,
+                        ),
+                        TafsirHighlightKind.gold => TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: colors.highlightGold,
+                        ),
+                        null => null,
+                      },
+                    ),
+                ],
+              ),
+            ),
+          if (entry.note != null) ...<Widget>[
+            const SizedBox(height: 16),
+            Text(
+              entry.note!,
+              textDirection: TextDirection.rtl,
+              style: _plex(12.5, FontWeight.w400, colors.sub, h: 1.85),
+            ),
+          ],
         ],
-      ],
+      ),
     );
   }
 }
 
-/// The sheet's head: what is being explained, and the two things a member does
-/// with it.
+TextStyle _plex(double s, FontWeight w, Color c, {double h = 1.4}) => TextStyle(
+  fontFamily: 'IBM Plex Sans Arabic',
+  fontSize: s,
+  fontWeight: w,
+  color: c,
+  height: h,
+);
+
+/// The approved v4 sheet palette, day and night.
+class _TafsirColors {
+  const _TafsirColors({required this.dark});
+
+  final bool dark;
+
+  Color get sheet => dark ? const Color(0xFF12211C) : const Color(0xFFFDFEFD);
+  Color get ink => dark ? const Color(0xFFF2F7F4) : const Color(0xFF17302A);
+  Color get sub => dark ? const Color(0xFF93AFA3) : const Color(0xFF648076);
+  Color get border => dark ? const Color(0xFF223E35) : const Color(0xFFE1EBE4);
+  Color get segBg => dark ? const Color(0xFF0C1A15) : const Color(0xFFEFF4F1);
+  Color get emerald => const Color(0xFF0E5A4F);
+  Color get mint => const Color(0xFF2FBF9B);
+  Color get gold => const Color(0xFFC08A2E);
+  Color get goldText => const Color(0xFF9C6D1C);
+  Color get highlightEmerald => dark ? mint : emerald;
+  Color get highlightGold => dark ? const Color(0xFFE3B95C) : goldText;
+  Color get cardTop => dark ? const Color(0xFF123A31) : const Color(0xFFF2F7F3);
+  Color get cardBottom =>
+      dark ? const Color(0xFF0C2721) : const Color(0xFFEAF2EC);
+  Color get cardBorder =>
+      dark ? const Color(0xFF2C5245) : const Color(0xFFD8E4DA);
+}
+
 class _Header extends StatelessWidget {
   const _Header({
-    required this.reference,
-    required this.tokens,
+    required this.title,
+    required this.subtitle,
+    required this.manifest,
+    required this.sourceId,
+    required this.arabic,
+    required this.colors,
+    required this.onPick,
     required this.onCopy,
     required this.onShare,
+    required this.copyTooltip,
+    required this.shareTooltip,
   });
 
-  final String reference;
-  final KhatwaTokens tokens;
+  final String title;
+  final String subtitle;
+  final TafsirManifest? manifest;
+  final String? sourceId;
+  final bool arabic;
+  final _TafsirColors colors;
+  final ValueChanged<TafsirSource> onPick;
   final VoidCallback onCopy;
   final VoidCallback onShare;
+  final String copyTooltip;
+  final String shareTooltip;
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    return Row(
-      children: <Widget>[
-        // The medallion is the sheet's one piece of emphasis, so the title is
-        // not one more line of identical type.
-        Container(
-          width: 42,
-          height: 42,
-          decoration: BoxDecoration(
-            color: KhatwaColors.gold.withValues(alpha: 0.14),
-            shape: BoxShape.circle,
-          ),
-          child: const Icon(Lu.bookOpen, size: 21, color: KhatwaColors.gold),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Text(l10n.tafsirTitle, style: KhatwaText.rowTitle(tokens.ink)),
-              const SizedBox(height: 2),
-              Text(
-                reference,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textDirection: TextDirection.rtl,
-                style: KhatwaText.meta(tokens.pri),
+    final sources = manifest?.sources ?? const <TafsirSource>[];
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final controls = Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            if (sources.isNotEmpty)
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: (constraints.maxWidth - 98).clamp(120.0, 360.0),
+                ),
+                child: Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: colors.segBg,
+                    borderRadius: BorderRadius.circular(99),
+                    border: Border.all(color: colors.border),
+                  ),
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        for (final source in sources)
+                          _SourceSegment(
+                            label: source.shortNameFor(arabic: arabic),
+                            selected: source.id == sourceId,
+                            colors: colors,
+                            onTap: () => onPick(source),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
-            ],
-          ),
-        ),
-        _SheetAction(
-          icon: Lu.copy,
-          label: l10n.copy,
-          onTap: onCopy,
-          ink: tokens.ink,
-        ),
-        _SheetAction(
-          icon: Lu.share2,
-          label: l10n.share,
-          onTap: onShare,
-          ink: tokens.ink,
-        ),
-      ],
+            if (sources.isNotEmpty) const SizedBox(width: 10),
+            _IconButton(
+              icon: LucideIcons.copy,
+              tooltip: copyTooltip,
+              colors: colors,
+              onTap: onCopy,
+            ),
+            const SizedBox(width: 8),
+            _IconButton(
+              icon: LucideIcons.share2,
+              tooltip: shareTooltip,
+              colors: colors,
+              onTap: onShare,
+            ),
+          ],
+        );
+        return Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          runSpacing: 10,
+          children: <Widget>[
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  title,
+                  style: _plex(22, FontWeight.w700, colors.ink, h: 1.2),
+                ),
+                const SizedBox(height: 2),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 190),
+                  child: Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: _plex(13.5, FontWeight.w500, colors.sub, h: 1.2),
+                  ),
+                ),
+              ],
+            ),
+            controls,
+          ],
+        );
+      },
     );
   }
 }
 
-/// One ayah of the selection: its reference, the ayah itself, and its tafsir.
-///
-/// The ayah is quoted in the Quranic face the app bundles (Amiri) in the
-/// pack's own vocalised text, on a ground of its own so the eye can tell the
-/// word of Allah from the explanation of it — and the explanation follows in
-/// the app's reading face, justified and unhurried.
-class _AyahBlock extends StatelessWidget {
-  const _AyahBlock({
-    required this.entry,
-    required this.reference,
-    required this.missing,
-    required this.tokens,
+class _SourceSegment extends StatelessWidget {
+  const _SourceSegment({
+    required this.label,
+    required this.selected,
+    required this.colors,
+    required this.onTap,
   });
 
+  final String label;
+  final bool selected;
+  final _TafsirColors colors;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(99),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 34),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: selected ? colors.emerald : Colors.transparent,
+              borderRadius: BorderRadius.circular(99),
+            ),
+            child: Text(
+              label,
+              maxLines: 1,
+              style: _plex(
+                14,
+                selected ? FontWeight.w700 : FontWeight.w500,
+                selected ? Colors.white : colors.sub,
+                h: 1.25,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _IconButton extends StatelessWidget {
+  const _IconButton({
+    required this.icon,
+    required this.tooltip,
+    required this.colors,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final _TafsirColors colors;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Semantics(
+        button: true,
+        label: tooltip,
+        child: Material(
+          color: colors.segBg,
+          shape: CircleBorder(side: BorderSide(color: colors.border)),
+          child: InkWell(
+            onTap: onTap,
+            customBorder: const CircleBorder(),
+            child: SizedBox(
+              width: 40,
+              height: 40,
+              child: Icon(icon, size: 18, color: colors.sub),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AyahCard extends StatelessWidget {
+  const _AyahCard({required this.entry, required this.colors});
+
   final TafsirAyah entry;
-  final String reference;
-  final String missing;
-  final KhatwaTokens tokens;
+  final _TafsirColors colors;
 
   @override
   Widget build(BuildContext context) {
     final text = entry.text.trim();
-    final tafsir = entry.tafsir;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Stack(
+      clipBehavior: Clip.none,
       children: <Widget>[
-        Row(
-          children: <Widget>[
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: tokens.pri.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(999),
-              ),
-              child: Text(
-                reference,
-                textDirection: TextDirection.rtl,
-                style: TextStyle(
-                  fontFamily: 'IBM Plex Sans Arabic',
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                  height: 1.4,
-                  color: tokens.pri,
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        if (text.isNotEmpty)
-          Container(
-            padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+        Padding(
+          padding: const EdgeInsets.only(top: 18),
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(26, 32, 26, 26),
             decoration: BoxDecoration(
-              color: tokens.soft,
-              borderRadius: BorderRadius.circular(18),
+              gradient: LinearGradient(
+                begin: Alignment.topRight,
+                end: Alignment.bottomLeft,
+                colors: <Color>[colors.cardTop, colors.cardBottom],
+              ),
+              borderRadius: BorderRadius.circular(26),
+              border: Border.all(color: colors.cardBorder),
             ),
             child: Text(
               text,
@@ -476,101 +719,177 @@ class _AyahBlock extends StatelessWidget {
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontFamily: kQuranicFace,
-                fontSize: 25,
-                height: 2,
-                color: tokens.ink,
+                fontSize: 27.5,
+                height: 2.05,
+                color: colors.ink,
               ),
             ),
           ),
-        const SizedBox(height: 14),
-        Text(
-          tafsir ?? missing,
-          textDirection: TextDirection.rtl,
-          textAlign: TextAlign.justify,
-          style: TextStyle(
-            fontFamily: 'IBM Plex Sans Arabic',
-            fontSize: 15.5,
-            height: 2.15,
-            color: tafsir == null
-                ? tokens.muted
-                : tokens.ink.withValues(alpha: 0.92),
+        ),
+        Positioned(
+          top: 1,
+          left: 0,
+          right: 0,
+          child: Center(
+            child: Container(
+              width: 46,
+              height: 46,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: colors.sheet,
+                border: Border.all(color: colors.gold, width: 1.6),
+              ),
+              child: Text(
+                '${entry.ayah}',
+                style: _plex(15, FontWeight.w700, colors.highlightGold, h: 1.1),
+              ),
+            ),
           ),
         ),
-        if (entry.note != null) ...<Widget>[
-          const SizedBox(height: 12),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              // A quiet margin rule: a footnote is part of the book, not a
-              // second voice in the same paragraph.
-              Container(
-                width: 2,
-                height: 34,
-                margin: const EdgeInsetsDirectional.only(top: 2, end: 10),
-                decoration: BoxDecoration(
-                  color: tokens.line,
-                  borderRadius: BorderRadius.circular(1),
-                ),
-              ),
-              Expanded(
-                child: Text(
-                  entry.note!,
-                  textDirection: TextDirection.rtl,
-                  style: TextStyle(
-                    fontFamily: 'IBM Plex Sans Arabic',
-                    fontSize: 12.5,
-                    height: 1.9,
-                    color: tokens.muted,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
       ],
     );
   }
 }
 
-/// The book picker's chip.
-///
-/// It is deliberately not a one-line pill: a book's name is long, and at a
-/// large system font one line would ellipsise it. This one wraps, so the name
-/// always reads whole and the chip simply grows.
-class _SourceChip extends StatelessWidget {
-  const _SourceChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
+class _AyahNav extends StatefulWidget {
+  const _AyahNav({
+    required this.entries,
+    required this.index,
+    required this.colors,
+    required this.previousTooltip,
+    required this.nextTooltip,
+    required this.onSelect,
   });
 
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
+  final List<TafsirAyah> entries;
+  final int index;
+  final _TafsirColors colors;
+  final String previousTooltip;
+  final String nextTooltip;
+  final ValueChanged<int> onSelect;
+
+  @override
+  State<_AyahNav> createState() => _AyahNavState();
+}
+
+class _AyahNavState extends State<_AyahNav> {
+  late List<GlobalKey> _keys;
+
+  @override
+  void initState() {
+    super.initState();
+    _keys = List<GlobalKey>.generate(widget.entries.length, (_) => GlobalKey());
+  }
+
+  @override
+  void didUpdateWidget(covariant _AyahNav oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.entries.length != widget.entries.length) {
+      _keys = List<GlobalKey>.generate(
+        widget.entries.length,
+        (_) => GlobalKey(),
+      );
+    }
+    if (oldWidget.index != widget.index) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final key = _keys[widget.index.clamp(0, _keys.length - 1)];
+        final context = key.currentContext;
+        if (context != null && mounted) {
+          Scrollable.ensureVisible(
+            context,
+            alignment: 0.5,
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOut,
+          );
+        }
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final tokens = KhatwaTokens.of(context);
-    final scheme = Theme.of(context).colorScheme;
-    final foreground = selected ? scheme.onPrimary : tokens.pri;
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 40),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-        decoration: BoxDecoration(
-          color: selected ? tokens.pri : tokens.soft,
-          borderRadius: BorderRadius.circular(KhatwaRadii.chip),
-        ),
-        child: Text(
-          label,
-          textDirection: TextDirection.rtl,
-          style: TextStyle(
-            fontFamily: 'IBM Plex Sans Arabic',
-            fontSize: 13,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-            height: 1.4,
-            color: foreground,
+    final entries = widget.entries;
+    final index = widget.index.clamp(0, entries.length - 1);
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: <Widget>[
+          _ArrowButton(
+            icon: LucideIcons.chevronRight,
+            tooltip: widget.previousTooltip,
+            colors: widget.colors,
+            onTap: index > 0 ? () => widget.onSelect(index - 1) : null,
+          ),
+          const SizedBox(width: 14),
+          Flexible(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  for (var i = 0; i < entries.length; i++) ...<Widget>[
+                    _AyahDot(
+                      key: _keys[i],
+                      label: '${entries[i].ayah}',
+                      selected: i == index,
+                      colors: widget.colors,
+                      onTap: () => widget.onSelect(i),
+                    ),
+                    if (i < entries.length - 1) const SizedBox(width: 10),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 14),
+          _ArrowButton(
+            icon: LucideIcons.chevronLeft,
+            tooltip: widget.nextTooltip,
+            colors: widget.colors,
+            onTap: index < entries.length - 1
+                ? () => widget.onSelect(index + 1)
+                : null,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ArrowButton extends StatelessWidget {
+  const _ArrowButton({
+    required this.icon,
+    required this.tooltip,
+    required this.colors,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final _TafsirColors colors;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onTap != null;
+    return Tooltip(
+      message: tooltip,
+      child: Semantics(
+        button: true,
+        enabled: enabled,
+        label: tooltip,
+        child: InkResponse(
+          onTap: onTap,
+          radius: 20,
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: Icon(
+              icon,
+              size: 19,
+              color: colors.sub.withValues(alpha: enabled ? 1 : 0.28),
+            ),
           ),
         ),
       ),
@@ -578,42 +897,67 @@ class _SourceChip extends StatelessWidget {
   }
 }
 
-/// A small icon control in the sheet's header.
-class _SheetAction extends StatelessWidget {
-  const _SheetAction({
-    required this.icon,
+class _AyahDot extends StatelessWidget {
+  const _AyahDot({
     required this.label,
+    required this.selected,
+    required this.colors,
     required this.onTap,
-    required this.ink,
+    super.key,
   });
 
-  final IconData icon;
   final String label;
+  final bool selected;
+  final _TafsirColors colors;
   final VoidCallback onTap;
-  final Color ink;
 
   @override
   Widget build(BuildContext context) {
-    return IconButton(
-      onPressed: onTap,
-      tooltip: label,
-      visualDensity: VisualDensity.compact,
-      icon: Icon(icon, size: 19, color: ink),
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: InkResponse(
+        onTap: onTap,
+        radius: 24,
+        child: Container(
+          width: 38,
+          height: 38,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: selected ? colors.gold : Colors.transparent,
+            border: Border.all(
+              color: selected ? colors.gold : colors.border,
+              width: 1.2,
+            ),
+          ),
+          child: Text(
+            label,
+            maxLines: 1,
+            style: _plex(
+              13.5,
+              FontWeight.w700,
+              selected ? Colors.white : colors.sub,
+              h: 1.1,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
 
-/// A quiet statement the sheet makes in place of content.
 class _Note extends StatelessWidget {
   const _Note({
     required this.text,
-    required this.tokens,
+    required this.colors,
     this.retryLabel,
     this.onRetry,
   });
 
   final String text;
-  final KhatwaTokens tokens;
+  final _TafsirColors colors;
   final String? retryLabel;
   final VoidCallback? onRetry;
 
@@ -626,7 +970,7 @@ class _Note extends StatelessWidget {
           Text(
             text,
             textAlign: TextAlign.center,
-            style: KhatwaText.body(tokens.muted),
+            style: _plex(15, FontWeight.w400, colors.sub, h: 1.7),
           ),
           if (retryLabel != null && onRetry != null) ...<Widget>[
             const SizedBox(height: 12),

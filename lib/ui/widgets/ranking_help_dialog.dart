@@ -137,7 +137,7 @@ class _PointsTab extends StatelessWidget {
                   child: Row(
                     children: [
                       Expanded(flex: 50, child: ColoredBox(color: t.pri)),
-                      Expanded(flex: 15, child: ColoredBox(color: t.gold)),
+                      Expanded(flex: 30, child: ColoredBox(color: t.gold)),
                       Expanded(
                         flex: 25,
                         child: ColoredBox(
@@ -170,6 +170,11 @@ class _PointsTab extends StatelessWidget {
           icon: LucideIcons.fileText,
           title: l10n.rankingHelpWirdPage,
           value: l10n.rankingHelpWirdPageValue,
+        ),
+        _HelpRow(
+          icon: LucideIcons.history,
+          title: l10n.rankingHelpPointBacklog,
+          value: l10n.rankingHelpPointBacklogValue,
         ),
         _HelpRow(
           icon: LucideIcons.circleCheck,
@@ -290,6 +295,11 @@ class _BoardsTab extends StatelessWidget {
           icon: LucideIcons.userPlus,
           title: l10n.globalSortInvitations,
           value: l10n.rankingHelpInvitesNewDetail,
+        ),
+        _HelpRow(
+          icon: LucideIcons.trendingUp,
+          title: l10n.rankingHelpMovementTitle,
+          value: l10n.rankingHelpMovementDetail,
         ),
       ],
     );

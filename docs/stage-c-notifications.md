@@ -64,6 +64,35 @@ Two halves, and the split is the whole design:
 - **There is no daily digest.** The product owner deferred it; it is recorded as a
   future task in `tasks.md`, not built.
 
+## Streak alerts (2026-12-26)
+
+The owner asked for alerts before a streak breaks, when it breaks, and for the
+group too:
+
+- **Before it breaks (device-local):** the existing one-per-device evening
+  warning (`ReminderSlot.evening`, default 22:00, band 21:30–23:00) now words
+  itself from the latest personal/group streak snapshot. When today's wird is
+  unfinished and a personal streak is live it reads «سلسلتك في خطر» with the
+  streak length (mentioning the group streak too when both are live); when only
+  the group streak is live it reads «سلسلة المجموعة في خطر» with the group's
+  name. The snapshot is stored per group in `ReminderPrefsStore`
+  (`personal_streak`, `group_streak`, `group_name`, `streak_day`), updated when
+  Today reads the member's group day, and ignored if it is not today's. Still
+  one device-wide notification, never one per group.
+- **When it breaks (server, midnight job):**
+  - `streak_broken` — one per member per group whose personal streak broke
+    (assignment `missed` with a completed run before it), data `{group, days}`;
+  - `group_broken` — one per member per group when `finalize_group_day` marks
+    the group broken and its old streak was above zero, data `{group, days}`.
+  - Both are queued through `notifications_log`, rendered by
+    `send-notifications` (v26), mapped to the member's «السلسلة» switch by
+    `notification_pref_kind`, and shown in the inbox with the streak pill.
+  - Re-finalizing a day (late offline finish) deletes pending `winner`,
+    `group_frozen` and `group_broken` rows before rebuilding, so a repaired day
+    never keeps a pending break notice. `group_frozen` is unchanged for freezes.
+  - Tests: `supabase/tests/streak_break_notifications.sql`; prefs/enforcement
+    suites updated for the two new switchable kinds.
+
 ## Local-notification reliability (all of it deliberate)
 
 | # | Rule | How |
@@ -142,12 +171,18 @@ on purpose.
   rule (the first three in a group of up to 30, nobody at 31+). Everything else
   — nudge, join, decision, warning, announcement, khatmah, app broadcast — is
   never tiered.
-- **A real channel.** `send-notifications` sets
-  `android.notification.channel_id = khatwa_activity`, and
-  `ensureActivityChannel()` creates it at startup («أخبار المجموعة», high
-  importance), so a push is a heads-up with the app's name in Android's settings
-  instead of the SDK's generic "Miscellaneous". Changing one side without the
-  other silently falls back to that generic channel.
+- **Heads-up channel identity (2026-12-26).** `send-notifications` v27 sets
+  `android.notification.channel_id = khatwa_activity_v2`, and
+  `ensureActivityChannel()` creates it at startup («أخبار المجموعة», MAX
+  importance, sound + vibration), so every push is a heads-up pop-up with the
+  app's name in Android's settings. A new identity is deliberate: Android
+  freezes a channel's importance/sound at creation, so an old install's low or
+  silent channel cannot be raised in place. The manifest default channel
+  metadata names the same channel; changing one side without the other falls
+  back to an unintended channel. Local alerts use their own fresh MAX channels:
+  `wird_reminders_v2` (wird), `prayer_notifications_v2` (prayer) and
+  `adhkar_reminders_v1` (the three adhkar reminders). The foreground in-app
+  banner is unchanged.
 - **While the app is open** the system shows nothing, so the message is shown as
   the app's own banner (`KhatwaToast`, using the same icon the bell will show,
   with «عرض» to open that group's wird) — not a bare `SnackBar`, which is how a

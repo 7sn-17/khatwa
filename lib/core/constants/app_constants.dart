@@ -13,7 +13,13 @@ class AppConstants {
   static const String packageName = 'com.hasan.khatwa';
   static const String repoUrl = 'https://github.com/7sn-17/khatwa';
 
+  /// The public website every share message and shared QR points to.
+  static const String websiteUrl = 'https://7sn-17.github.io';
+
   /// Direct APK download of the latest release.
+  ///
+  /// Kept for the update flows; public share messages link the website so a
+  /// reader can choose the right version for their phone.
   static const String directDownloadUrl =
       'https://github.com/7sn-17/khatwa/releases/latest/download/Khatwa.apk';
 
@@ -37,13 +43,14 @@ class AppConstants {
     required String groupName,
     required String inviteCode,
   }) =>
-      'دعوة انضمام الى مجموعة: \n'
+      'دعوة انضمام من صديقك الى مجموعة:\n'
       '*«$groupName»*\n'
-      'لقراءة وِرد يومي من القرآن\n'
-      'في تطبيق *خطوة*. \n'
-      'كود الدعوة: $inviteCode\n'
+      'لقراءة وِرد يومي من القرآن مع اصدقائك\n'
+      'في تطبيق *خطوة*.\n'
+      'كود المجموعة:\n'
+      '$inviteCode\n'
       'لتحميل التطبيق:\n'
-      '> $directDownloadUrl';
+      '> $websiteUrl';
 
   /// The **one** invitation message the app shares — from Settings' «مشاركة
   /// التطبيق», from the invitation card and from the first-run question alike
@@ -60,11 +67,18 @@ class AppConstants {
       'تطبيق يساعدك على بناء عادة يومية لقراءة القرآن الكريم مع أصدقائك '
       'في مجموعات تفاعلية.\n'
       '\n'
+      '✨ *أهم المزايا:*\n'
+      '• وِرد يومي من القرآن الكريم مع مجموعاتك، ومتابعة الإنجاز والسلسلة.\n'
+      '• المصحف كاملاً بخطوط واضحة مع التفسير والاستماع.\n'
+      '• أذكار الصباح والمساء وأدعية يومية.\n'
+      '• مواقيت الصلاة وتنبيهاتها.\n'
+      '• لوحة ترتيب وشارات وإحصائيات تحفّزك على الاستمرار.\n'
+      '\n'
       '✨ *انضم إليّ وابدأ رحلتك:*\n'
       'استخدم كود الدعوة الخاص بي: *$referralCode*\n'
       '\n'
-      '📥 *حمل التطبيق الآن:*\n'
-      '$directDownloadUrl\n';
+      '🌐 *زُر موقعنا:*\n'
+      '$websiteUrl\n';
 
   /// Contact rows shown on the About screen (the only contact info).
   static const String whatsappNumber = '+963 984 623 461';

@@ -27,6 +27,15 @@ class AdhkarProgressService extends ChangeNotifier {
   AdhkarCategoryProgress progressFor(DateTime day, String category) =>
       _store.load(day, category);
 
+  /// The saved adhkar text font family, or null when none was chosen yet.
+  String? fontFamily() => _store.loadFontFamily();
+
+  /// Persists the adhkar text font family and notifies listeners.
+  Future<void> saveFontFamily(String family) async {
+    await _store.saveFontFamily(family);
+    notifyListeners();
+  }
+
   /// Reports one completed dhikr item to the server.
   void recordItemCompleted(AdhkarItemEvent event) {
     final sink = onItemCompleted;

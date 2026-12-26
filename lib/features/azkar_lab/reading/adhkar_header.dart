@@ -1,9 +1,13 @@
+import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_colors.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_styles.dart';
 import 'package:khatwa/ui/widgets/design/lu_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Compact header. Title/subtitle are real text; artwork is a swappable image.
+///
+/// A null [imageAsset] draws the pure-Dart Khatwa gradient instead (used by
+/// the supplication doors, which have no photograph of their own).
 class AdhkarHeader extends StatelessWidget {
   const AdhkarHeader({
     super.key,
@@ -16,7 +20,7 @@ class AdhkarHeader extends StatelessWidget {
 
   final String title;
   final String? subtitle;
-  final String imageAsset;
+  final String? imageAsset;
   final AdhkarPalette palette;
   final VoidCallback? onBack;
 
@@ -29,33 +33,64 @@ class AdhkarHeader extends StatelessWidget {
         (MediaQuery.sizeOf(context).width *
                 MediaQuery.devicePixelRatioOf(context))
             .round();
+    final image = imageAsset;
+    final tokens = KhatwaTokens.of(context);
     return SizedBox(
       height: height + top,
       child: Stack(
         fit: StackFit.expand,
         children: [
-          Image.asset(
-            imageAsset,
-            fit: BoxFit.cover,
-            cacheWidth: cacheWidth,
-            errorBuilder: (context, error, stackTrace) =>
-                ColoredBox(color: palette.card),
-          ),
-          // scrim: legibility for the title + soft blend into the page colour
-          DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  palette.headerScrim.withValues(alpha: 90 / 255),
-                  palette.headerScrim.withValues(alpha: 60 / 255),
-                  palette.headerScrim,
-                ],
-                stops: const [0, 0.55, 1],
+          if (image != null) ...<Widget>[
+            Image.asset(
+              image,
+              fit: BoxFit.cover,
+              cacheWidth: cacheWidth,
+              errorBuilder: (context, error, stackTrace) =>
+                  ColoredBox(color: palette.card),
+            ),
+            // scrim: legibility for the title + soft blend into the page colour
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    palette.headerScrim.withValues(alpha: 90 / 255),
+                    palette.headerScrim.withValues(alpha: 60 / 255),
+                    palette.headerScrim,
+                  ],
+                  stops: const [0, 0.55, 1],
+                ),
               ),
             ),
-          ),
+          ] else
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: AlignmentDirectional.topStart,
+                  end: AlignmentDirectional.bottomEnd,
+                  colors: <Color>[
+                    tokens.hero,
+                    Color.alphaBlend(
+                      tokens.pri.withValues(alpha: 0.55),
+                      tokens.hero,
+                    ),
+                  ],
+                ),
+              ),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    center: const AlignmentDirectional(0.75, -0.85),
+                    radius: 1.15,
+                    colors: <Color>[
+                      tokens.gold.withValues(alpha: 0.20),
+                      tokens.gold.withValues(alpha: 0),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           Positioned(
             top: top + 10,
             left: 14, // physical left, as in the approved layout

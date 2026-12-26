@@ -123,9 +123,10 @@ From this checkout (no Flutter SDK) only `./tool/preflight.sh` runs locally.
 
 The reading footer is now a floating bar; counters start at the required count
 and decrement to 0 (stored internally as completed taps); the default font is
-the smallest step; share sends a rendered card PNG with the app mark (not plain
-text). See `docs/adhkar-screen.md` → *1.2.1 reading polish* and the 2026-12-25
-card layout section.
+the smallest step; share sends a rendered card PNG with the unified QR badge
+(app icon, app name and website) beside the collection/count plate — no repeated
+app icon or name — and never plain text. See `docs/adhkar-screen.md` → *1.2.1
+reading polish* and the 2026-12-25 card layout section.
 
 
 ## 1.3.2 OTA — حفظ التقدّم اليومي
@@ -136,6 +137,32 @@ card layout section.
 الإتمام والإجمالي الحقيقية، فيتحدّث `AdhkarTodayCard` فوراً عبر
 `AdhkarProgressService` وينتهي التقدّم اليومي تلقائياً في اليوم التالي.
 بدون تمرير الخدمة (اختبارات القراءة القديمة) يبقى السلوك المحلي كما هو.
+
+## Device-test polish (2026-12-26)
+
+- **Count pill:** the floating remaining-count pill is now wide and filled
+  across the centre under the card (about 48% of the card width, min 140px,
+  max 220px), with a large 28px number and a tight subtle shadow clear of the
+  progress bar. It stays attached close to the card's bottom edge.
+- **Press feel:** card and pill contract immediately on pointer-down and spring
+  back on release (transform only, 90fps-friendly); the number rolls on
+  decrement; the completion check is larger, draws and pops; all of it respects
+  reduce-motion (`MediaQuery.disableAnimations`).
+- **Font picker:** the floating bar now has a font-type button beside the Aa
+  size controls. It lists the bundled adhkar fonts (`kAdhkarFontOptions`:
+  Amiri and IBM Plex Sans Arabic), previews each in its own face, applies the
+  choice immediately, persists it in `AdhkarProgressStore`/`AdhkarProgressService`
+  (`khatwa.adhkar.font.v1`), and passes it to the share-card renderer. A future
+  bundled font appears by adding one entry to `adhkar_fonts.dart`.
+- **Duas gateway:** «أبواب الأدعية» is a pure-Dart grid of library-icon cards
+  with Khatwa token gradients, large type and real counts; no adhkar photos are
+  reused. The gateway and every dua category screen use the clean centred
+  `DuaScreenHeader` (no image/header area, no placeholder, no stray border),
+  and door cards use the same `.985` press contraction/spring as the adhkar
+  category cards. See `docs/adhkar-screen.md`.
+- **Dialog sizing:** `KhatwaCelebration` and the app's dialog surfaces were
+  compacted to content-balanced padding and sizes (see `docs/adhkar-screen.md`
+  → *Dialog and overlay sizing*).
 
 ## Ranking V2 — server completion facts (2026-12-25)
 

@@ -32,7 +32,7 @@ A group wird app: a group of friends chooses a daily number of pages, and the ap
 ### 1.4 Out of Scope in This Document
 - Screen and interface design (a later, separate phase).
 - iOS and Apple Login (the app will not be published on Apple).
-- A website or Domain (no Domain will be bought, Cloudflare will not be used, and no infrastructure will be prepared for it).
+- Building or buying a website or Domain (no Domain will be bought, Cloudflare will not be used, and no infrastructure will be prepared for it). The static public landing page `https://7sn-17.github.io` is linked only from share copy and QR codes.
 - Making money in any form.
 - Audio and translation inside the reader (advanced phases, if any, in a later document). **Tafsir is no longer out of scope:** since 2026-12-16 the reader carries two bundled tafsir books (الميسر and المختصر), read offline from the selection — see `docs/mushaf-reader.md`.
 - Details of the khatmah certificate (left for the end).
@@ -170,7 +170,7 @@ The principle: **Distribute tasks, do not distribute data. There is one single s
 
 ### 6.2 Invite and Joining
 - **Invite by code only.** A 6-digit code.
-- **No invite link.** There is no website and no Domain, so there is no link.
+- **No direct invite link.** An invitation carries the group code and the public website link (`https://7sn-17.github.io`), never a link that joins automatically.
 - With the code the person **asks** to join, and the admin approves or refuses (owner's decision, 2026-12-09; before this the code joined immediately). The admin can still kick afterwards.
 - The admin can regenerate the code with one press, and the old code stops working immediately.
 - Joining a public group: from the list of public groups, without a code, and joining is immediate, with no approval.
@@ -333,50 +333,63 @@ This section is the most important change in this document, based on the product
   counted, or the wird's own, can never be counted again. A measured session also
   shrinks an open pledge past what was read, and a retry (the same idempotency
   key) is the same session, never a second one.
-- **A mazayada pays 1 a page, up to 15 pages a day** (Ranking V2, 2026-12-25);
-  pages beyond that are still recorded but earn no points. Only counted pages
-  (displayed at least 30 seconds, once per user/day/page across all groups) pay.
+- **A mazayada pays 1 a page, up to 30 pages a day** (raised 2026-12-26);
+  pages beyond that are still recorded but earn no points. A page is counted
+  once per user/day across all groups and is credited the moment the wird or the
+  bid is completed — however the member read.
 - The wird still comes first (`finish_wird_first`), a session cannot cross
   midnight (Damascus), and undoing the wird cancels a measured session while
   returning a commitment to open. See `docs/mazayada-sessions.md`.
 
-### 10.4 The Day's Points — Ranking V2 (2026-12-25)
+### 10.4 The Day's Points — Ranking V2/V3 (2026-12-25/26)
 The Ranking V2 economy replaces the earlier attendance/early/first-three formula
-for days from 2026-12-25 forward. Past days are not re-scored.
+for days from 2026-12-25 forward. Ranking V3 (2026-12-26) removes the 30-second
+page-display rule and credits pages on completion; blocked past days are
+backfilled. Past days are not otherwise re-scored.
 
 ```
 Daily points (per member, once per day across all groups):
   Wird      2 points per counted page, up to 20 pages (+ 10 completion, cap 50)
-  Extra     1 point per counted page, up to 15 pages (mazayada)
+  Extra     1 point per counted page, up to 30 pages (mazayada)
   Adhkar    morning 10 (Fajr–noon; half 5)
             evening 10 (Asr–midnight; half 5)
             sleep or prayer group 5, once daily (cap 25)
-  Streak    1–10 points on the wird-completion day
-  Rewards   +30 full week (7/7, Friday); +100 completed khatmah (604 pages)
-  Cap       absolute daily ceiling 100 (+ the two rewards)
+  Streak    unlimited, sublinear: ceil(sqrt(streak days)) on wird-completion day
+  Rewards   +15 full week (7/7, Friday); +100 completed khatmah (604 pages)
+  Cap       base 105 (wird 50 + extra 30 + adhkar 25) + streak + rewards
   Pages     counted wird + extra pages, capped at 60/day
 ```
 
 - **Wird page points require completion:** an unfinished wird earns no page or
   streak points; adhkar still count.
-- **A page counts only after 30 seconds on screen**, once per day per member
-  across all groups (`record_page_display`), with offline sync accepted within
-  48h.
+- **Finishing/marking the wird and completing a bid credit their pages
+  immediately**, however the member read (own mushaf or in-app). A completed
+  wird credits its entire assignment range: all pages count on the pages board
+  (max 60/day), but **backlog pages earn 0 points** — page points use only
+  today's due portion (or the member's own next pages when ahead), so missing
+  a day never pays like reading today's wird. Pages are counted once per day
+  per member across all groups; offline completion is accepted within the
+  existing window. There is no page-display timer; `record_page_display` is a
+  legacy no-op.
 - **A dhikr counts on counter completion** (`record_adhkar_item`); half/full
-  state is derived server-side, inhumanly fast taps are refused, and replays are
-  idempotent.
+  state is derived server-side from canonical category totals, inhumanly fast
+  taps are refused, and replays are idempotent.
 - **No before-noon bonus and no first-three bonus.** Only same-day completion
-  matters. Backlog pages still earn nothing page by page, and a freeze day earns
-  no daily points.
+  matters. Backlog pages count in the pages total only and earn 0 points;
+  today's due portion earns 2 points per page up to 20. Streak points are
+  unlimited but sublinear (`ceil(sqrt(days))`), never a flat 1/day. Full-week
+  bonus is 15 points. A freeze day earns no daily points.
 - **Worked examples:** 5-page wird completed + morning/evening adhkar + streak
-  day 3 = 5×2 + 10 + 10 + 10 + 3 = **43**; 20-page wird completed, no adhkar,
-  streak day 10+ = 40 + 10 + 10 = **60**; 10-page wird + 15 extra + half morning
-  + sleep group + streak 1 = 20 + 10 + 15 + 5 + 5 + 1 = **56**; ceiling = 50 + 15
-  + 25 + 10 = **100** (+ weekly/khatmah rewards).
+  day 3 (ceil sqrt 3 = 2) = 5×2 + 10 + 10 + 10 + 2 = **42**; 20-page wird
+  completed, no adhkar, streak day 10 (ceil sqrt 10 = 4) = 40 + 10 + 4 = **54**;
+  10-page wird + 15 extra + half morning + sleep group + streak 1 = 30 + 15 +
+  5 + 5 + 1 = **56**; base ceiling = 50 + 30 + 25 = **105** + unlimited streak
+  + weekly (15) / khatmah (100) rewards.
 
-**Billable pages:** the pages of the day's due portion, plus any extra pages of
-a completed bid. Pages a member owes from earlier days (their backlog) are
-**not** billable, because otherwise missing a day would pay.
+**Billable pages (for points):** today's due portion (or the member's own next
+pages when ahead), plus any extra pages of a completed bid. Backlog pages count
+on the pages board but earn 0 points; each distinct page is counted once per
+member/day under the 60-page cap.
 
 **Display:**
 - The winner appears first in the day's ranking, with how many pages they read today, when they finished, and how much they bid.
@@ -387,27 +400,31 @@ a completed bid. Pages a member owes from earlier days (their backlog) are
 
 ### 11.1 Points
 - The points of Section 10.4 (Ranking V2): wird, extra reading, adhkar, streak
-  and bonuses, capped at 100/day plus weekly and khatmah rewards.
+  and bonuses; base components cap at 105/day, plus unlimited sublinear streak
+  points, weekly (15) and khatmah (100) rewards.
 - Points are used for ranking, and for buying a freeze (100 points, under
   review against the new scale).
 - In the future points will have another benefit, to be decided later. Now their benefit is ranking and freeze only.
 
 ### 11.2 Ranking — Fixed Seasons and Five Classifications
-- **Classifications, in order:** الصفحات (default), النقاط, الختمات, السلسلة,
+- **Classifications, in order:** النقاط (default), الصفحات, الختمات, السلسلة,
   الدعوات.
 - **Periods:** أسبوعي (Saturday–Friday, Asia/Damascus), شهري (calendar month),
   كل الأوقات; السلسلة has no period. Seasons are fixed, not rolling windows.
 - **Ties are never decided by chance.** Primary metric, then more active days,
   then more pages; still equal, members share the place (`rank()`), never split
   by a UUID.
-- **Movement arrows** compare the current place with the previous day's
-  snapshot (`ranking_places`); last-day countdowns use the server's clock.
+- **Movement arrows** compare the current live place with the previous day's
+  snapshot (`ranking_places`) on every day, including the first day of a new
+  week/month (a season boundary never forces 0); a late write for yesterday
+  refreshes yesterday's snapshot, and a new member with no prior snapshot is
+  stable. Last-day countdowns use the server's clock.
 - **Badges (16, server-awarded):** repeatable season badges (champions,
   top-three, top-ten, perfect week), the transferable all-time leader badge, and
   one-time achievements (khatmahs, pages, extra pages, adhkar days, invitations,
   streak milestones). Celebrations are queued and marked shown server-side.
-- **Invitations confirm after the invitee completes 3 distinct days**, not
-  after the first wird.
+- **Invitations confirm on the invitee's first completed wird**, not after
+  multiple days.
 
 ---
 
@@ -429,11 +446,25 @@ All notifications mentioned from the start of the project until now, collected h
 9. **Khatmah approaching:** When 10 pages remain, and when the khatmah finishes.
 
 ### 12.3 Streak and Points Notifications
-10. **Personal streak broken:** "Your streak broke, start again tomorrow".
-11. **Group streak frozen:** "Today was not complete, the group streak froze".
-12. **Group streak broken:** "The group streak broke".
-13. **Achievement:** When reaching 7, 30, and 100 days of streak.
-14. **Freeze available:** "You collected enough points, you can get a freeze".
+10. **Streak at risk (before it breaks):** the device's evening reminder at
+    the member's chosen time (default 22:00, band 21:30–23:00) becomes
+    streak-aware while today's wird is unfinished and a personal or group
+    streak is live: «سلسلتك في خطر» with the streak length, or «سلسلة المجموعة
+    في خطر» with the group's name when only the group streak is live. Still one
+    device-wide warning, never one per group.
+11. **Personal streak broken:** at the midnight settlement, one `streak_broken`
+    notice per member per group whose personal streak broke, carrying the group
+    name and the streak length.
+12. **Group streak frozen:** "Today was not complete, the group streak froze"
+    (`group_frozen`).
+13. **Group streak broken:** when a group's streak breaks above zero, one
+    `group_broken` notice per member carrying the group name and the old streak
+    length.
+14. **Achievement:** When reaching 7, 30, and 100 days of streak
+    (`achievement`).
+15. **Freeze available:** "You collected enough points, you can get a freeze"
+    (`freeze_available`). All streak-related notices above ride the member's
+    «السلسلة» switch; a member who turns it off receives none of them.
 
 ### 12.4 The "Keep It Up" (Nudge) Button
 - In the members list, any member can press "Keep it up" on a friend who has not finished their wird yet.
@@ -445,6 +476,13 @@ All notifications mentioned from the start of the project until now, collected h
 - No one is annoyed by an app that reminds them of the Quran, but no notifications after midnight.
 - Each notification is sent only once, and is not repeated if the user has already finished.
 - The user can turn off certain types of notifications from settings (in a later phase), except for today's wird and the last warning.
+- Every app alert (server push and local reminder/prayer/adhkar notification) must be delivered as a heads-up pop-up on a fresh max-importance channel; existing installs receive new channel identities because Android freezes channel importance. The foreground in-app banner remains for messages the system does not display while the app is open.
+
+### 12.6 Local Adhkar Reminders
+- Three device-local daily reminders: morning adhkar (07:00), evening adhkar (17:00) and sleep adhkar (21:30) in Damascus wall-clock time.
+- One persisted «تذكير الأذكار» switch in Settings → الإشعارات turns all three on or off together; there are no custom times or per-category switches. It works offline and uses the existing notification permission flow.
+- Tapping each reminder opens the matching adhkar reading section (morning, evening or sleep).
+- The Statistics screen shows adhkar consistency for every dhikr category except du'a (morning, evening, sleep, after prayer, waking): current consecutive completed days (Damascus days; a day counts only when every canonical item of that category was recorded; today-incomplete keeps a live streak, a missed yesterday resets it) and total completed days, read from `my_adhkar_stats()` in one compact table.
 
 ---
 
@@ -683,7 +721,7 @@ This list is binding. No scenario is left without handling.
 17. **A large number of users at the same second:** Atomic transactions and row locks prevent duplication and confusion in the ranking.
 18. **A violating name or picture:** It can be reported (Section 13), and the app admin can ban it.
 19. **A user deletes the app and reinstalls it:** Their data on the server remains, and they log in with Google and recover their groups and streak.
-21. **A member misses a day (or several):** the next day's wird is their unread pages up to the end of that day's portion — one contiguous range — so a single finish catches them up. They are never permanently behind, and the owed pages earn no points.
+21. **A member misses a day (or several):** the next day's wird is their unread pages up to the end of that day's portion — one contiguous range — so a single finish catches them up. They are never permanently behind, and every page of the completed assignment (backlog + today's portion) counts in pages and points under the usual caps.
 22. **A member reads ahead with a bid:** they keep receiving their own next pages each day, so they never get a day off; they may reach page 604 before the group, after which they have no wird until the khatmah restarts.
 23. **A member is behind when the khatmah closes:** the khatmah closes for the group on schedule, they are marked as not completed, and the admin's restart returns everyone to page 1.
 
@@ -965,7 +1003,7 @@ row. Each side is told in its own notification (`referral_joined`), the inviter'
 sentence naming the friend.
 
 **The invitations board counts readers, not codes.** A referral stays `pending`
-until the invitee **completes 3 distinct reading days** — a trigger on
+until the invitee **completes their first wird** — a trigger on
 `completions` confirms it via `referral_qualifies` — and only confirmed referrals
 move `global_totals.invitations`, so a farm of empty Google accounts moves
 nothing.

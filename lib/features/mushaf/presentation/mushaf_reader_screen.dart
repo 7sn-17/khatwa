@@ -1,13 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khatwa/core/errors/wird_exception.dart';
 import 'package:khatwa/core/storage/shared_preferences_provider.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/core/time/damascus_time.dart';
-import 'package:khatwa/data/repositories/reading_activity_repository.dart';
 import 'package:khatwa/features/mushaf/application/mushaf_providers.dart';
 import 'package:khatwa/features/mushaf/application/qcf_providers.dart';
 import 'package:khatwa/features/mushaf/application/recitation_controller.dart';
@@ -15,17 +15,20 @@ import 'package:khatwa/features/mushaf/application/wird_reading.dart';
 import 'package:khatwa/features/mushaf/data/mushaf_metadata.dart';
 import 'package:khatwa/features/mushaf/data/mushaf_run_store.dart';
 import 'package:khatwa/features/mushaf/data/qcf_downloader.dart';
+import 'package:khatwa/features/mushaf/data/qcf_pack.dart';
+import 'package:khatwa/features/mushaf/data/reader_theme.dart';
 import 'package:khatwa/features/mushaf/data/reading_direction.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_done_card.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_names.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_share_image.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_sheets.dart';
 import 'package:khatwa/features/mushaf/presentation/qcf_page_view.dart';
+import 'package:khatwa/features/mushaf/presentation/reader_chrome.dart';
 import 'package:khatwa/features/mushaf/presentation/recitation_card.dart';
+import 'package:khatwa/features/mushaf/presentation/tafsir_sheet.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/mazayada_provider.dart';
 import 'package:khatwa/logic/providers/mushaf_reader_provider.dart';
-import 'package:khatwa/logic/providers/reading_activity_provider.dart';
 import 'package:khatwa/logic/providers/wird_provider.dart';
 import 'package:khatwa/ui/widgets/design/lu_icons.dart';
 import 'package:khatwa/ui/widgets/design/wird_message.dart';
@@ -34,6 +37,9 @@ import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
+
+/// Which glass reader panel is open over the page, if any.
+enum _ReaderPanel { none, menu, themes, goTo }
 
 /// The one Quran reader of the app.
 ///
@@ -176,16 +182,18 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
   /// captured in [build], where inherited-widget lookups belong, because the
   /// warm-up itself runs later, at idle, outside any build.
   bool _warmDark = false;
+  Color _warmInk = const Color(0xFF14110B);
   Size _warmSize = Size.zero;
   double _warmSafeTop = 0;
   double _warmSafeBottom = 0;
   double _warmPixelRatio = 1;
 
   Timer? _hideTimer;
-  Timer? _pageDisplayTimer;
-  int? _pageDisplayPage;
   bool _chromeVisible = true;
   bool _zoomed = false;
+  bool _gestureActive = false;
+  _ReaderPanel _panel = _ReaderPanel.none;
+  ReadingDirection _readingDirection = ReadingDirection.fallback;
 
   /// How fast a short gesture must be to count as a flick. A quick swipe turns
   /// the page even below the distance threshold, which is what makes every
@@ -224,8 +232,38 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
   /// animation - which is also why a zoomed gesture only ever pans.
   double _swipe = 0;
 
-  ReadingDirection get _direction =>
-      ref.read(readingDirectionControllerProvider);
+  ReadingDirection get _direction => _readingDirection;
+
+  /// Stops any pending or in-flight neighbour warm-up. Called on the gesture
+  /// path so rasterising a neighbour never competes with the member's finger.
+  void _cancelWarm() {
+    _warmTimer?.cancel();
+    _warmTimer = null;
+    _warmGeneration++;
+  }
+
+  ReaderTheme get _readerTheme => resolveReaderTheme(
+    ref.read(readerThemeControllerProvider),
+    Theme.of(context).brightness,
+  );
+
+  void _setPanel(_ReaderPanel panel) {
+    _hideTimer?.cancel();
+    setState(() {
+      _panel = panel;
+      if (panel != _ReaderPanel.none) _chromeVisible = true;
+    });
+    if (panel == _ReaderPanel.none) _scheduleHide();
+  }
+
+  void _closePanel() => _setPanel(_ReaderPanel.none);
+
+  void _toggleMenu() => _setPanel(
+    _panel == _ReaderPanel.menu ? _ReaderPanel.none : _ReaderPanel.menu,
+  );
+
+  Future<void> _selectReaderTheme(ReaderTheme theme) =>
+      ref.read(readerThemeControllerProvider.notifier).setTheme(theme);
 
   @override
   void initState() {
@@ -265,18 +303,17 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
       _wirdReading.saw(_page);
     }
     _pages = PageController(initialPage: _page - 1);
-    _trackPageDisplay(_page);
     if (widget.resumeFromSaved && saved == null) {
       // Nothing on this device (a fresh install, cleared data): the account
       // may know the page, and it is the truth — follow it once it answers, so
       // a new phone opens where the member really stopped, not page one.
       unawaited(_followAccountPosition());
     }
+    _readingDirection = ref.read(readingDirectionControllerProvider);
     _transform.addListener(_onTransform);
     // Mushaf pages are big scans: a handful in the cache is plenty, and capping
     // it is what keeps a long reading session flat in memory.
     PaintingBinding.instance.imageCache.maximumSizeBytes = 64 << 20;
-    _warm(_page);
     _scheduleNeighbourWarm(_page);
     // The two images a page can carry, decoded before a page that needs one
     // is swiped to: a first decode inside the turn is one more hitch in it.
@@ -305,8 +342,8 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
   @override
   void dispose() {
     _hideTimer?.cancel();
-    _pageDisplayTimer?.cancel();
     _warmTimer?.cancel();
+    _warmGeneration++;
     _transform
       ..removeListener(_onTransform)
       ..dispose();
@@ -390,12 +427,16 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
 
   void _onPageChanged(int index) {
     final page = clampMushafPage(index + 1);
-    setState(() => _page = page);
-    _warm(page);
+    _page = page;
+    // While the chrome is hidden nothing visible depends on the page number,
+    // so the halfway point of a drag does not rebuild the reader at all.
+    if (_chromeVisible || _panel != _ReaderPanel.none) {
+      setState(() {});
+    }
     // The reading position and the wird's progress are committed when the pages
     // settle (see [_commitPage]): this fires at the halfway point of a drag,
     // and a page the member pulled back is a page nobody read.
-    _scheduleHide();
+    if (!_gestureActive) _scheduleHide();
     // A turn always starts from the whole page. Only when it was actually
     // zoomed: assigning a fresh identity matrix notifies every page's viewer
     // even when nothing moved, in the middle of the drag.
@@ -407,6 +448,7 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
   void _goTo(int page) {
     final target = clampMushafPage(page);
     if (target == _page) return;
+    _cancelWarm();
     if ((target - _page).abs() == 1) {
       // One page: the printed page slides in, exactly like a swipe. A long jump
       // is instant on purpose — animating hundreds of pages would build every
@@ -420,7 +462,6 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
       _pages.jumpToPage(target - 1);
     }
     setState(() => _page = target);
-    _warm(target);
     // A jump is deliberate, so it is recorded at once rather than waited for.
     _commitPage(target);
     _scheduleHide();
@@ -446,7 +487,12 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
   static const double _flickWeight = 0.6;
 
   void _onGestureStart(ScaleStartDetails details) {
+    _gestureActive = true;
     _swipe = 0;
+    // The gesture path must stay light: no rasterising warm-up and no chrome
+    // timer rebuilding while the finger is turning the page.
+    _cancelWarm();
+    _hideTimer?.cancel();
     _dragFromPage = (_pages.page ?? (_page - 1).toDouble()).round();
     _dragFrom = _pages.hasClients ? _pages.position.pixels : 0;
   }
@@ -486,6 +532,7 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
   /// quick and proportional to the distance left, so a page that is almost
   /// there lands almost at once and a long throw does not float.
   Future<void> _onGestureEnd(ScaleEndDetails details) async {
+    _gestureActive = false;
     final travel = _travel;
     _swipe = 0;
     if (_zoomed || !_pages.hasClients) return;
@@ -517,37 +564,17 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
     // halfway point of a drag, so recording there would count a page the member
     // pulled back.
     _commitPage(clampMushafPage(target + 1));
+    if (_chromeVisible && _panel == _ReaderPanel.none) _scheduleHide();
   }
 
   /// Records the page the member has settled on: the account's reading
   /// position, and this session's own progress through the wird.
-  /// Starts the 30-second display timer for [page]. The server counts a page
-  /// only after this much continuous display; a turn cancels the timer.
-  void _trackPageDisplay(int page) {
-    _pageDisplayTimer?.cancel();
-    _pageDisplayPage = page;
-    final shown = DateTime.now();
-    _pageDisplayTimer = Timer(const Duration(seconds: 30), () {
-      if (!mounted || _pageDisplayPage != page || _page != page) return;
-      unawaited(
-        ref
-            .read(readingActivitySyncProvider)
-            .recordPage(
-              PageReadEvent(
-                page: page,
-                shownAt: shown,
-                completedAt: DateTime.now(),
-                groupId: widget.groupId,
-              ),
-            ),
-      );
-    });
-  }
-
+  ///
+  /// Pages are credited on finishing the wird or a bid, so the reader keeps no
+  /// page-display timer at all.
   void _commitPage(int page) {
     if (page == _committedPage) return;
     _committedPage = page;
-    _trackPageDisplay(page);
     unawaited(_remember(page));
     _noteReading(page);
     // The member has settled and is reading: this is the idle moment the
@@ -572,16 +599,20 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
   void _scheduleNeighbourWarm(int page) {
     final generation = ++_warmGeneration;
     _warmTimer?.cancel();
-    _warmTimer = Timer(
-      const Duration(milliseconds: 400),
-      () => unawaited(_warmNeighbours(page, generation)),
-    );
+    _warmTimer = Timer(const Duration(milliseconds: 80), () {
+      if (!mounted || generation != _warmGeneration) return;
+      // Light priority hints at idle, then the heavier glyph warm-up; both are
+      // cancelled the moment a new gesture starts.
+      _warm(page);
+      unawaited(_warmNeighbours(page, generation));
+    });
   }
 
   Future<void> _warmNeighbours(int page, int generation) async {
     try {
       if (!mounted || generation != _warmGeneration) return;
       final dark = _warmDark;
+      final ink = _warmInk;
       final pixelRatio = _warmPixelRatio;
       final fontSize = _warmSize.isEmpty
           ? 0.0
@@ -610,7 +641,9 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
           data,
           fontSize: fontSize,
           dark: dark,
+          ink: ink,
           pixelRatio: pixelRatio,
+          isCancelled: stale,
         );
       }
       for (final neighbour in <int>[page + 2, page - 2]) {
@@ -630,9 +663,13 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
   }
 
   void _scheduleHide() {
+    if (_panel != _ReaderPanel.none) return;
+    if (_gestureActive || !_chromeVisible) return;
     _hideTimer?.cancel();
     _hideTimer = Timer(_chromeLinger, () {
-      if (mounted) setState(() => _chromeVisible = false);
+      if (mounted && _panel == _ReaderPanel.none) {
+        setState(() => _chromeVisible = false);
+      }
     });
   }
 
@@ -645,6 +682,10 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
   void _holdChrome() => _hideTimer?.cancel();
 
   void _toggleChrome() {
+    if (_panel != _ReaderPanel.none) {
+      _closePanel();
+      return;
+    }
     setState(() => _chromeVisible = !_chromeVisible);
     if (_chromeVisible) _scheduleHide();
   }
@@ -655,7 +696,12 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
   /// chrome back on, or the bar would land under the top bar.
   void _onSelect() {
     _hideTimer?.cancel();
-    if (_chromeVisible) setState(() => _chromeVisible = false);
+    if (_panel != _ReaderPanel.none || _chromeVisible) {
+      setState(() {
+        _panel = _ReaderPanel.none;
+        _chromeVisible = false;
+      });
+    }
   }
 
   void _toggleZoom() {
@@ -691,17 +737,19 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
   }
 
   /// Opens the saved bookmarks **over** the page, never as a second screen.
-  void _openBookmarks() {
+  Future<void> _openBookmarks() async {
+    _closePanel();
     // The ayah list needs the index to know which page a saved ayah lives on;
     // asking for it now means the tap that follows is instant.
     unawaited(ref.read(qcfSearchWarmupProvider.future));
-    unawaited(
-      showMushafBookmarksSheet(
-        context,
-        onOpenPage: _goTo,
-        onOpenAyah: _openBookmarkAyah,
-      ),
+    await showMushafBookmarksSheet(
+      context,
+      onOpenPage: _goTo,
+      onOpenAyah: _openBookmarkAyah,
     );
+    if (mounted && _chromeVisible && _panel == _ReaderPanel.none) {
+      _scheduleHide();
+    }
   }
 
   /// Jumps to a bookmarked ayah and marks it, so the member sees where they
@@ -712,8 +760,14 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
     if (!mounted) return;
     for (final ayah in ayahs) {
       if (ayah.location != location) continue;
+      if (!_transform.value.isIdentity()) {
+        _transform.value = Matrix4.identity();
+        _zoomed = false;
+      }
+      _cancelWarm();
       setState(() => _seed = QcfSeed(location));
-      _goTo(ayah.page);
+      _onSelect();
+      if (ayah.page != _page) _goTo(ayah.page);
       return;
     }
   }
@@ -733,7 +787,11 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
   Future<void> _sharePage() async {
     final l10n = AppLocalizations.of(context);
     KhatwaToast.show(context, title: l10n.readerSharePreparing);
-    final file = await renderPageForSharing(_captureKeyFor(_page), page: _page);
+    final file = await renderPageForSharing(
+      _captureKeyFor(_page),
+      page: _page,
+      appName: l10n.appName,
+    );
     if (!mounted) return;
     if (file == null) {
       KhatwaToast.show(
@@ -745,10 +803,7 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
     }
     try {
       await SharePlus.instance.share(
-        ShareParams(
-          files: <XFile>[XFile(file.path, mimeType: 'image/png')],
-          subject: l10n.readerPageOf(l10n.page, _page, kMushafPageCount),
-        ),
+        ShareParams(files: <XFile>[XFile(file.path, mimeType: 'image/png')]),
       );
     } on Object {
       if (!mounted) return;
@@ -760,74 +815,145 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
     }
   }
 
-  /// Jump to a page (the same sheet the tab uses).
-  Future<void> _openGoTo() =>
-      showMushafGoToPageSheet(context, currentPage: _page, onGoTo: _goTo);
+  /// Opens the glass «الانتقال إلى صفحة» picker.
+  void _openGoToPanel() => _setPanel(_ReaderPanel.goTo);
 
-  /// The ⋮ menu: the three things a reader reaches for without leaving the
-  /// page — a jump, the theme, and the reading settings.
-  ///
-  /// Sharing has its own button in the bar (a page is often shared), and the
-  /// direction moved to the settings sheet, so neither is repeated here.
-  Future<void> _openMenu() => showKhatwaModalBottomSheet<void>(
-    context: context,
-    backgroundColor: Theme.of(context).cardColor,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-    ),
-    builder: (sheetContext) {
-      final l10n = AppLocalizations.of(sheetContext);
-      final isDark = Theme.of(sheetContext).brightness == Brightness.dark;
-      return _ReaderMenuSheet(
-        rows: <_ReaderMenuRow>[
-          _ReaderMenuRow(
-            icon: Lu.bookOpen,
-            label: l10n.goToPage,
-            onTap: () {
-              Navigator.of(sheetContext).pop();
-              unawaited(_openGoTo());
-            },
-          ),
-          _ReaderMenuRow(
-            icon: isDark ? Lu.sun : Lu.moon,
-            label: isDark ? l10n.dayMode : l10n.nightMode,
-            onTap: () {
-              Navigator.of(sheetContext).pop();
-              // The same notifier the Profile switch moves: it is what the
-              // app's theme is built from (and what persists the choice), so
-              // the reader really does flip with the page on screen. The
-              // app's own cross-fade handles the swap, so the printed page
-              // never flashes.
-              khatwaThemeNotifier.toggle();
-            },
-          ),
-          _ReaderMenuRow(
-            icon: Lu.slidersHorizontal,
-            label: l10n.readerQuickSettings,
-            onTap: () {
-              Navigator.of(sheetContext).pop();
-              unawaited(_openQuickSettings());
-            },
-          ),
-        ],
+  void _confirmGoTo(int page) {
+    _setPanel(_ReaderPanel.none);
+    _goTo(page);
+  }
+
+  /// Opens the glass reader-appearance picker.
+  void _openAppearance() => _setPanel(_ReaderPanel.themes);
+
+  /// Opens the approved tafsir sheet for every ayah printed on this page.
+  Future<void> _openTafsirForPage() async {
+    _closePanel();
+    try {
+      final runtime = await ref.read(qcfRuntimeProvider.future);
+      final page = await runtime.data.page(_page);
+      final locations = <String>[];
+      for (final line in page.lines) {
+        for (final word in line.words) {
+          if (word.location.isEmpty) continue;
+          if (!locations.contains(word.location)) locations.add(word.location);
+        }
+      }
+      if (!mounted || locations.isEmpty) return;
+      await showTafsirSheet(
+        context,
+        locations: locations,
+        page: _page,
+        readerTheme: _readerTheme,
       );
-    },
-  );
+    } on Object {
+      if (mounted) {
+        KhatwaToast.show(
+          context,
+          title: AppLocalizations.of(context).tafsirLoadFailed,
+          type: ToastType.error,
+        );
+      }
+    }
+    if (mounted && _chromeVisible && _panel == _ReaderPanel.none) {
+      _scheduleHide();
+    }
+  }
 
-  /// The bottom bar's own button: **only** how the page turns. Everything else
-  /// that used to live here has a better home (the ⋮ menu), and a settings
-  /// sheet with three choices is one glance instead of a list.
-  Future<void> _openQuickSettings() => showKhatwaModalBottomSheet<void>(
-    context: context,
-    backgroundColor: Theme.of(context).cardColor,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-    ),
-    builder: (_) => _ReaderSettingsSheet(
-      direction: ref.read(readingDirectionControllerProvider),
-      onDirection: (direction) => unawaited(_setDirection(direction)),
-    ),
-  );
+  /// Starts the existing recitation player on this page, or stops it when it
+  /// is already active.
+  Future<void> _toggleRecitationForPage() async {
+    _closePanel();
+    final controller = ref.read(recitationControllerProvider.notifier);
+    if (ref.read(recitationControllerProvider).active) {
+      await controller.stop();
+      if (mounted && _chromeVisible && _panel == _ReaderPanel.none) {
+        _scheduleHide();
+      }
+      return;
+    }
+    try {
+      final runtime = await ref.read(qcfRuntimeProvider.future);
+      final page = await runtime.data.page(_page);
+      String? first;
+      for (final line in page.lines) {
+        if (!line.isText) continue;
+        for (final word in line.words) {
+          if (!word.isVerseEnd && word.location.isNotEmpty) {
+            first = word.location;
+            break;
+          }
+        }
+        if (first != null) break;
+      }
+      if (!mounted || first == null) return;
+      _startRecitation(first);
+    } on Object {
+      // Bundled page data is local; an unexpected failure simply leaves the
+      // reader where it is.
+    }
+    if (mounted && _chromeVisible && _panel == _ReaderPanel.none) {
+      _scheduleHide();
+    }
+  }
+
+  /// Copies the page's Quran text (plain text, not glyph codes) and confirms.
+  Future<void> _copyPage() async {
+    _closePanel();
+    final l10n = AppLocalizations.of(context);
+    try {
+      final runtime = await ref.read(qcfRuntimeProvider.future);
+      final page = await runtime.data.page(_page);
+      final buffer = StringBuffer();
+      for (final line in page.lines) {
+        if (line.type == QcfLineType.basmala) {
+          if (buffer.isNotEmpty) buffer.write('\n');
+          buffer.write('بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ');
+          continue;
+        }
+        if (!line.isText) continue;
+        final parts = <String>[];
+        for (final word in line.words) {
+          if (word.isVerseEnd) {
+            if (word.text.isNotEmpty) parts.add('﴿${word.text}﴾');
+          } else if (word.text.isNotEmpty) {
+            parts.add(word.text);
+          }
+        }
+        if (parts.isEmpty) continue;
+        if (buffer.isNotEmpty) buffer.write('\n');
+        buffer.write(parts.join(' '));
+      }
+      if (!mounted) return;
+      await Clipboard.setData(ClipboardData(text: buffer.toString()));
+      if (!mounted) return;
+      KhatwaToast.show(context, title: l10n.readerPageCopied, icon: Lu.copy);
+    } on Object {
+      // Nothing was claimed on failure.
+    }
+    if (mounted && _chromeVisible && _panel == _ReaderPanel.none) {
+      _scheduleHide();
+    }
+  }
+
+  /// The progress pill's settings button: existing reading settings.
+  Future<void> _openQuickSettings() async {
+    _closePanel();
+    await showKhatwaModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Theme.of(context).cardColor,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => _ReaderSettingsSheet(
+        direction: ref.read(readingDirectionControllerProvider),
+        onDirection: (direction) => unawaited(_setDirection(direction)),
+      ),
+    );
+    if (mounted && _chromeVisible && _panel == _ReaderPanel.none) {
+      _scheduleHide();
+    }
+  }
 
   Future<void> _finishWird() async {
     final finish = widget.onFinishWird;
@@ -1093,9 +1219,13 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final tokens = KhatwaTokens.of(context);
     // Captured for the idle neighbour warm-up (see [_warmDark]).
-    _warmDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = resolveReaderTheme(
+      ref.watch(readerThemeControllerProvider),
+      Theme.of(context).brightness,
+    );
+    _warmDark = theme.isDark;
+    _warmInk = theme.ink;
     _warmSize = MediaQuery.sizeOf(context);
     _warmSafeTop = MediaQuery.viewPaddingOf(context).top;
     _warmSafeBottom = MediaQuery.viewPaddingOf(context).bottom;
@@ -1103,6 +1233,8 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
     // The page-turn direction: the pager below takes its axis from it, and
     // watching it here is what makes a change in the settings sheet rebuild.
     final direction = ref.watch(readingDirectionControllerProvider);
+    _readingDirection = direction;
+    final l10n = AppLocalizations.of(context);
     final lastWirdPage = _wirdEndPage;
     final assignmentId = widget.assignmentId;
     final groupId = widget.groupId;
@@ -1117,7 +1249,10 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
         ? null
         : ref.watch(mazayadaSessionControllerProvider(assignmentId));
     final bottomInset = MediaQuery.paddingOf(context).bottom;
-    final mazayadaHeight = session != null || _startingMazayada
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    final safeTop = MediaQuery.viewPaddingOf(context).top;
+    final mazayadaOpen = session != null || _startingMazayada;
+    final mazayadaHeight = mazayadaOpen
         ? _MazayadaBar.height + bottomInset
         : 0.0;
     // The recitation is a state, not a menu. Its card floats over the page and
@@ -1126,7 +1261,18 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
     final reciting = ref.watch(
       recitationControllerProvider.select((state) => state.active),
     );
+    final bookmarked = ref.watch(mushafBookmarksProvider).contains(_page);
     final barHeight = mazayadaHeight;
+    final chromeBottom = (mazayadaOpen ? barHeight : bottomInset) + 14;
+    final panel = _panel;
+    final onFinish =
+        _page >= lastWirdPage &&
+            !wirdCompleted &&
+            session == null &&
+            widget.onFinishWird != null
+        ? () => unawaited(_finishWird())
+        : null;
+    final panelBottom = chromeBottom + (onFinish != null ? 118 : 64) + keyboard;
     // The warm-up scheduled at open may have found no runtime yet; when it
     // lands, warm the opening page's neighbours then.
     ref.listen(qcfRuntimeProvider, (previous, next) {
@@ -1163,9 +1309,9 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
     }
     return KhatwaBackScope(
       child: Scaffold(
-        // The letterbox around a page matches the app's own mode, so a dark
-        // reading never shows a bright frame and vice versa.
-        backgroundColor: tokens.bg,
+        // The letterbox around a page follows the reader-only theme, never the
+        // app's own background.
+        backgroundColor: theme.bg.last,
         body: Stack(
           children: <Widget>[
             Positioned(
@@ -1182,39 +1328,46 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
                 top: 0,
                 left: 0,
                 right: 0,
-                child: _ReaderTopBar(
+                child: ReaderChromeTopBar(
                   page: _page,
-                  bookmarked: ref
-                      .watch(mushafBookmarksProvider)
-                      .contains(_page),
-                  onToggleBookmark: _toggleBookmark,
-                  onShowBookmarks: _openBookmarks,
-                  onShare: () => unawaited(_sharePage()),
-                  onOpenMenu: () => unawaited(_openMenu()),
+                  bookmarked: bookmarked,
+                  menuActive: panel != _ReaderPanel.none,
+                  theme: theme,
                   onClose: () => Navigator.of(context).maybePop(),
+                  onToggleBookmark: _toggleBookmark,
+                  onShowBookmarks: () => unawaited(_openBookmarks()),
+                  onShare: () => unawaited(_sharePage()),
+                  onOpenMenu: _toggleMenu,
                 ),
               ),
               Positioned(
-                bottom: barHeight,
+                bottom: chromeBottom,
                 left: 0,
                 right: 0,
-                child: _ReaderBottomBar(
-                  page: _page,
-                  onSeek: _goTo,
-                  onSeekStart: _holdChrome,
-                  onSeekEnd: _scheduleHide,
-                  onQuickSettings: () => unawaited(_openQuickSettings()),
-                  // The bar's own «إنهاء الورد» stays as the way out for a
-                  // reading the card did not cover (a member who skipped pages
-                  // inside the wird). Once the wird is finished, or a
-                  // session is open, there is nothing for it to do.
-                  onFinish:
-                      _page >= lastWirdPage &&
-                          !wirdCompleted &&
-                          session == null &&
-                          widget.onFinishWird != null
-                      ? () => unawaited(_finishWird())
-                      : null,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      if (onFinish != null)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: KhatwaGoldButton(
+                            label: l10n.finishWirdFromReader,
+                            icon: LucideIcons.circleCheck,
+                            onPressed: onFinish,
+                          ),
+                        ),
+                      ReaderProgressPill(
+                        theme: theme,
+                        page: _page,
+                        onSeek: _goTo,
+                        onSeekStart: _holdChrome,
+                        onSeekEnd: _scheduleHide,
+                        onQuickSettings: () => unawaited(_openQuickSettings()),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -1237,9 +1390,69 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
               // freshly placed one keeps clear of the strip below.
               Positioned.fill(
                 child: RecitationCard(
-                  bottomInset: bottomInset + _ReaderBottomBar.height,
+                  bottomInset: bottomInset + kReaderBottomBarHeight,
                 ),
               ),
+            if (_chromeVisible && panel != _ReaderPanel.none) ...<Widget>[
+              Positioned.fill(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _closePanel,
+                ),
+              ),
+              if (panel == _ReaderPanel.menu)
+                PositionedDirectional(
+                  top: safeTop + 66,
+                  end: 16,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {},
+                    child: ReaderMenuPanel(
+                      theme: theme,
+                      currentThemeLabel: theme.label(l10n),
+                      onAppearance: _openAppearance,
+                      onGoToPage: _openGoToPanel,
+                      onBookmarks: () => unawaited(_openBookmarks()),
+                      onTafsir: () => unawaited(_openTafsirForPage()),
+                      onRecitation: () => unawaited(_toggleRecitationForPage()),
+                      onCopyPage: () => unawaited(_copyPage()),
+                      onSettings: () => unawaited(_openQuickSettings()),
+                    ),
+                  ),
+                ),
+              if (panel == _ReaderPanel.themes)
+                Positioned(
+                  left: 16,
+                  right: 16,
+                  bottom: panelBottom,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {},
+                    child: ReaderThemePickerPanel(
+                      theme: theme,
+                      selected: theme,
+                      onSelect: (candidate) =>
+                          unawaited(_selectReaderTheme(candidate)),
+                    ),
+                  ),
+                ),
+              if (panel == _ReaderPanel.goTo)
+                Positioned(
+                  left: 16,
+                  right: 16,
+                  bottom: panelBottom,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {},
+                    child: ReaderGoToPagePanel(
+                      theme: theme,
+                      currentPage: _page,
+                      onConfirm: _confirmGoTo,
+                      onCancel: _closePanel,
+                    ),
+                  ),
+                ),
+            ],
           ],
         ),
       ),
@@ -1345,8 +1558,11 @@ class _MazayadaBar extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final tokens = KhatwaTokens.of(context);
     final waiting = starting || busy;
-    return _ChromeSurface(
-      border: Border(top: BorderSide(color: tokens.line)),
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: tokens.card.withValues(alpha: 0.94),
+        border: Border(top: BorderSide(color: tokens.line)),
+      ),
       child: SafeArea(
         top: false,
         // Exactly the height the pager is inset by, so the two can never
@@ -1401,410 +1617,6 @@ class _MazayadaBar extends StatelessWidget {
               ],
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The temporary top bar: where you are, and the actions that belong to a page.
-///
-/// Deliberately thin — one line of type, the actions on the **left** (the end
-/// of the row in Arabic, where a thumb reaches), and a 2px line of progress
-/// along the bottom edge instead of a bulky slider. The scrubbing itself lives
-/// in the bottom bar, where a finger can reach it without covering the page.
-class _ReaderTopBar extends StatelessWidget {
-  const _ReaderTopBar({
-    required this.page,
-    required this.bookmarked,
-    required this.onToggleBookmark,
-    required this.onShowBookmarks,
-    required this.onShare,
-    required this.onOpenMenu,
-    required this.onClose,
-  });
-
-  final int page;
-
-  /// Whether this page is already saved — the action's own settled state.
-  final bool bookmarked;
-
-  final VoidCallback onToggleBookmark;
-
-  /// A long press on the bookmark opens the saved list; a tap only saves.
-  final VoidCallback onShowBookmarks;
-
-  /// Shares the printed page itself (the stored PNG, untouched).
-  final VoidCallback onShare;
-
-  final VoidCallback onOpenMenu;
-  final VoidCallback onClose;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = KhatwaTokens.of(context);
-    final l10n = AppLocalizations.of(context);
-    final name = mushafSurahNames(l10n)[mushafSurahOfPage(page) - 1];
-    return _ChromeSurface(
-      border: Border(bottom: BorderSide(color: tokens.line)),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          SafeArea(
-            bottom: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(6, 2, 6, 2),
-              child: Row(
-                children: <Widget>[
-                  IconButton(
-                    onPressed: onClose,
-                    iconSize: 21,
-                    color: tokens.ink,
-                    tooltip: l10n.commonClose,
-                    icon: const Icon(LucideIcons.x),
-                  ),
-                  Expanded(
-                    child: Text(
-                      // One line, exactly what the page is: «البقرة · صفحة 3 من
-                      // 604». The page image itself carries the rest.
-                      '${l10n.mushafSurahName(name)} · '
-                      '${l10n.readerPageOf(l10n.page, page, kMushafPageCount)}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: KhatwaText.rowSub(tokens.ink),
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  // The three controls, on the inline-end side (the physical
-                  // LEFT in the Arabic layout): save this page, share the page
-                  // itself, and reach the rest without leaving the mushaf. How
-                  // the page turns lives in the settings sheet — one place per
-                  // decision, never two buttons for the same one.
-                  _ChromeIconButton(
-                    icon: bookmarked ? Lu.bookMarked : Lu.bookmark,
-                    color: bookmarked ? KhatwaColors.gold : tokens.ink,
-                    tooltip: bookmarked
-                        ? l10n.bookmarkRemove
-                        : l10n.bookmarkAdd,
-                    onPressed: onToggleBookmark,
-                    onLongPress: onShowBookmarks,
-                  ),
-                  _ChromeIconButton(
-                    icon: Lu.share2,
-                    color: tokens.ink,
-                    tooltip: l10n.readerSharePage,
-                    onPressed: onShare,
-                  ),
-                  _ChromeIconButton(
-                    icon: LucideIcons.moreVertical,
-                    color: tokens.ink,
-                    tooltip: l10n.readerMore,
-                    onPressed: onOpenMenu,
-                  ),
-                ],
-              ),
-            ),
-          ),
-          // Where the reader is in the current juz, at a glance — never a
-          // control. Measuring the whole 604-page mushaf here made the line
-          // invisible (page 3 of 604 is half a percent); the juz's own span
-          // moves visibly with every page.
-          IgnorePointer(
-            child: Semantics(
-              label: 'الجزء ${mushafJuzOfPage(page)}',
-              value: 'صفحة $page',
-              child: SizedBox(
-                width: double.infinity,
-                height: 3,
-                child: LinearProgressIndicator(
-                  value: _readerProgress(page),
-                  minHeight: 3,
-                  backgroundColor: Colors.transparent,
-                  color: tokens.pri,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Progress through the juz containing [page], 0..1.
-double _readerProgress(int page) {
-  final safe = clampMushafPage(page);
-  final juz = mushafJuzOfPage(safe);
-  final start = kMushafAjza[juz - 1].startPage;
-  final end = juz < kMushafAjza.length
-      ? kMushafAjza[juz].startPage - 1
-      : kMushafPageCount;
-  final span = end - start + 1;
-  if (span <= 0) return 0;
-  return ((safe - start + 1) / span).clamp(0.0, 1.0);
-}
-
-/// One round action in the chrome, at a comfortable tap target.
-class _ChromeIconButton extends StatelessWidget {
-  const _ChromeIconButton({
-    required this.icon,
-    required this.color,
-    required this.tooltip,
-    required this.onPressed,
-    this.onLongPress,
-  });
-
-  final IconData icon;
-  final Color color;
-  final String tooltip;
-  final VoidCallback onPressed;
-
-  /// A second, quieter action (the bookmark button's saved list).
-  final VoidCallback? onLongPress;
-
-  @override
-  Widget build(BuildContext context) => IconButton(
-    onPressed: onPressed,
-    onLongPress: onLongPress,
-    iconSize: 21,
-    color: color,
-    tooltip: tooltip,
-    icon: Icon(icon),
-  );
-}
-
-/// The temporary bottom bar: a slim scrubber, and «إنهاء الورد» in a wird.
-class _ReaderBottomBar extends StatelessWidget {
-  const _ReaderBottomBar({
-    required this.page,
-    required this.onSeek,
-    required this.onSeekStart,
-    required this.onSeekEnd,
-    required this.onQuickSettings,
-    required this.onFinish,
-  });
-
-  /// The bar's own height, before the system's bottom inset: the floating
-  /// recitation card keeps this much clear so it never lands on the chrome.
-  static const double height = 74;
-
-  final int page;
-  final ValueChanged<int> onSeek;
-
-  /// The finger has touched the scrubber: the chrome must stay up until it is
-  /// released, however long the drag lasts.
-  final VoidCallback onSeekStart;
-
-  /// The finger has left the scrubber: the idle timer may start again.
-  final VoidCallback onSeekEnd;
-
-  final VoidCallback onQuickSettings;
-  final VoidCallback? onFinish;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = KhatwaTokens.of(context);
-    final l10n = AppLocalizations.of(context);
-    return _ChromeSurface(
-      border: Border(top: BorderSide(color: tokens.line)),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              // The scrubber no longer spans the bar: the free end belongs to
-              // the reader's own quick settings, which is what makes the bar
-              // useful rather than just a ruler.
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    child: _PageScrubber(
-                      page: page,
-                      onSeek: onSeek,
-                      onSeekStart: onSeekStart,
-                      onSeekEnd: onSeekEnd,
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  _ChromeIconButton(
-                    icon: Lu.slidersHorizontal,
-                    color: tokens.ink,
-                    tooltip: l10n.readerQuickSettings,
-                    onPressed: onQuickSettings,
-                  ),
-                ],
-              ),
-              if (onFinish != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 2),
-                  child: KhatwaGoldButton(
-                    label: l10n.finishWirdFromReader,
-                    icon: LucideIcons.circleCheck,
-                    onPressed: onFinish,
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The page scrubber — a 604-page slider that has to feel like a finger, not a
-/// form control.
-///
-/// Three things keep it light, because it was the slowest touch in the app:
-///
-/// * the drag state lives **here**, not in the bar, so a moving finger rebuilds
-///   one `Slider` — not the quick-settings button and «إنهاء الورد» with it;
-/// * the `SliderThemeData` is built once per theme, instead of a `copyWith` on
-///   every frame, and the page bubble is one cached string per page instead of
-///   an ICU format on every frame;
-/// * the Material 3 slider paints **one tick mark per division** — 603 of them
-///   on a 604-page mushaf — so they are switched off. On a weak GPU that was
-///   the whole jank: the thumb lagged behind the finger.
-///
-/// Only the release jumps: `onChanged` moves the preview, one page per seek.
-class _PageScrubber extends StatefulWidget {
-  const _PageScrubber({
-    required this.page,
-    required this.onSeek,
-    required this.onSeekStart,
-    required this.onSeekEnd,
-  });
-
-  final int page;
-  final ValueChanged<int> onSeek;
-  final VoidCallback onSeekStart;
-  final VoidCallback onSeekEnd;
-
-  @override
-  State<_PageScrubber> createState() => _PageScrubberState();
-}
-
-class _PageScrubberState extends State<_PageScrubber> {
-  /// The page the finger is on while dragging; null when idle.
-  double? _seeking;
-
-  /// The bubble's text, rebuilt only when the page under the finger changes.
-  int _labelPage = 0;
-  String? _label;
-
-  SliderThemeData? _theme;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final tokens = KhatwaTokens.of(context);
-    _theme = SliderTheme.of(context).copyWith(
-      trackHeight: 2,
-      thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
-      overlayShape: const RoundSliderOverlayShape(overlayRadius: 16),
-      activeTrackColor: tokens.pri,
-      inactiveTrackColor: tokens.line,
-      thumbColor: tokens.pri,
-      tickMarkShape: SliderTickMarkShape.noTickMark,
-    );
-  }
-
-  String _labelFor(int page) {
-    final cached = _label;
-    if (cached != null && _labelPage == page) return cached;
-    final l10n = AppLocalizations.of(context);
-    _labelPage = page;
-    return _label = l10n.readerPageOf(l10n.page, page, kMushafPageCount);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final value = (_seeking ?? widget.page.toDouble()).clamp(
-      1.0,
-      kMushafPageCount.toDouble(),
-    );
-    return RepaintBoundary(
-      child: SliderTheme(
-        data: _theme ?? const SliderThemeData(),
-        child: Slider(
-          value: value,
-          min: 1,
-          max: kMushafPageCount.toDouble(),
-          divisions: kMushafPageCount - 1,
-          label: _labelFor(value.round()),
-          onChanged: (next) => setState(() => _seeking = next),
-          // The bar must never disappear under a finger that is still holding
-          // or dragging it: the first touch stops the auto-hide timer, and only
-          // the release restarts it.
-          onChangeStart: (_) => widget.onSeekStart(),
-          onChangeEnd: (next) {
-            setState(() => _seeking = null);
-            widget.onSeek(next.round());
-            widget.onSeekEnd();
-          },
-        ),
-      ),
-    );
-  }
-}
-
-/// The translucent surface the overlay bars are drawn on.
-///
-/// No `BackdropFilter` here on purpose: the page behind is a full-screen
-/// bitmap, and blurring it is a `saveLayer` on every frame of the fade.
-class _ChromeSurface extends StatelessWidget {
-  const _ChromeSurface({required this.child, required this.border});
-
-  final Widget child;
-  final Border border;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = KhatwaTokens.of(context);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: tokens.card.withValues(alpha: 0.94),
-        border: border,
-      ),
-      child: child,
-    );
-  }
-}
-
-/// «المزيد» — the two things worth reaching from inside a page without
-/// leaving it: a jump, and the page itself as a shareable image. The bookmark
-/// list rides along, because that is the other thing a reader comes back for.
-class _ReaderMenuSheet extends StatelessWidget {
-  const _ReaderMenuSheet({required this.rows});
-
-  /// The entries, in order. The sheet only draws them: every callback is the
-  /// reader's own, so nothing here needs a context of its own.
-  final List<_ReaderMenuRow> rows;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = KhatwaTokens.of(context);
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 18),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            Center(
-              child: Container(
-                width: 44,
-                height: 5,
-                decoration: BoxDecoration(
-                  color: tokens.line,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
-            ...rows,
-          ],
         ),
       ),
     );

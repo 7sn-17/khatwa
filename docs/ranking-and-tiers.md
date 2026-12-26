@@ -1,14 +1,27 @@
 # Ranking, points, and the push tiers
 
-## Ranking V2 — the current tab (2026-12-25)
+## Ranking V2/V3 — the current tab (2026-12-25/26)
 
 > This section supersedes the earlier five-board/filter description below.
 
 - **One app-wide tab**, title «الترتيب» in IBM Plex Sans Arabic, help «؟» with
   two tabs: «النقاط» and «التصنيفات». No bottom-nav change; day/night follows
   the app settings.
-- **Classifications, in order:** الصفحات (default), النقاط, الختمات, السلسلة,
+- **Classifications, in order:** النقاط (default), الصفحات, الختمات, السلسلة,
   الدعوات. «النشاط الدوري» is gone.
+- **Pages are completion facts (V3):** finishing/marking the wird and completing
+  a bid credit their pages immediately, however the member read; there is no
+  30-second display rule. A completed assignment credits its **full range**
+  (backlog + today's due portion) for the pages board, counted once per
+  member/day across groups, capped at 60/day; backlog pages earn 0 points, and
+  points use today's due portion only. Older completed catch-up days from
+  2026-12-25 were repaired by the backlog backfill. A frozen day cannot be completed;
+  streak counters stay live on the board without waiting for midnight; the
+  legacy `record_page_display` is a no-op. Past completions blocked by the old
+  rule were repaired by `backfill_completion_pages()` (counts in
+  `ranking_backfill_log`; closed-season badges reconciled where still
+  correctable). See `docs/points-economy.md` and
+  `supabase/tests/ranking_v3_completion_pages.sql`.
 - **Fixed seasons:** أسبوعي = Saturday–Friday (Asia/Damascus), شهري = calendar
   month, كل الأوقات = lifetime. السلسلة has no period. Sliding pill ~380ms and
   reduce-motion aware; the selected pill is flat (a subtle border, no blur
@@ -23,7 +36,11 @@
   `ranking_values` over `global_points_days`/`global_totals`/`referrals`/
   `khatmah_members`; `my_ranking_position`; `ranking_season_clock`;
   `snapshot_ranking_places` writes yesterday's places for the movement arrows.
-  Ties: metric, then active days, then pages, then shared `rank()`.
+  Movement always compares the live place with the previous day's snapshot —
+  even on a new week/month's first day — and is 0 only when no prior snapshot
+  exists for that member; late yesterday writes and backfills refresh the
+  snapshot, and past-day all-time snapshots are computed from that day's dated
+  facts. Ties: metric, then active days, then pages, then shared `rank()`.
 - **Podium + rows + movement arrows** match the reference. The podium is used
   for every non-empty board (1, 2 or 3 people too; missing steps are empty
   spacers so first place stays centred), with a small 10px gap before the rows
@@ -106,7 +123,11 @@ report, a khatmah finishing, an app broadcast — are **never** tiered.
 Above 30 members the group carries no Realtime stream at all, so its day view
 and ranking are refreshed by a pull. Nothing polls.
 
-## What a page is worth
+## What a page is worth (historical Stage D3 — superseded by Ranking V2/V3 above)
+
+> The formula below is kept as history. Days from 2026-12-25 use Ranking V2/V3
+> above; backlog pages now count like every other page of the completed
+> assignment.
 
 `recompute_day_points` writes, for each member-day:
 
@@ -151,12 +172,11 @@ The **«؟»** beside the filter at the top of the screen explains the whole tab
 ranking, not to one board's chips. Its first version answered "which board is
 which" and stopped there, so the question the screen actually raises — «من أين
 جاءت هذه النقاط؟» — was left open (owner's report, 2026-12-15). It now opens
-with **the economy itself**, in the order a day happens — finishing (+10), the
-wird's own pages (1 a page, up to 20), finishing before noon Damascus time (+5),
-being one of the group's first three (+3/+2/+1), and every extra page read after
-the wird (1 a page, with no cap) — then the day's range (10 to about 38, more
-with extra reading) and the two things that pay nothing: backlog pages, and
-achievements, whose khatmah is counted on its own board alone. The five boards
+with **the economy itself**, in the order a day happens — finishing (+10),
+each due page of today's wird (2 points, up to 20), backlog pages (counted on
+the pages board only, no points), extra reading (1 point a page, up to 30),
+adhkar (10/10/5, cap 25), unlimited sublinear streak (`ceil(sqrt(days))`), and
+rewards (15 full week, 100 khatmah) — then the five boards
 follow, one heading each, and the tie rule closes the window in its own section.
 Sections are separated by their headings and space, never by rules or boxes, and
 a value sits on its own line under its label so a large system font wraps

@@ -5,12 +5,14 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:khatwa/features/mushaf/application/mushaf_providers.dart';
 import 'package:khatwa/features/mushaf/application/qcf_providers.dart';
 import 'package:khatwa/features/mushaf/application/recitation_controller.dart';
 import 'package:khatwa/features/mushaf/data/mushaf_metadata.dart';
 import 'package:khatwa/features/mushaf/data/qcf_downloader.dart';
 import 'package:khatwa/features/mushaf/data/qcf_font_loader.dart';
 import 'package:khatwa/features/mushaf/data/qcf_pack.dart';
+import 'package:khatwa/features/mushaf/data/reader_theme.dart';
 import 'package:khatwa/features/mushaf/presentation/ayah_selection.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_names.dart';
 import 'package:khatwa/features/mushaf/presentation/share_ayah_card.dart';
@@ -25,8 +27,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
 /// The cream of the printed page and the ink on it (light / dark).
-const Color _paper = Color(0xFFFBF7EE);
-const Color _paperDark = Color(0xFF0B1513);
 const Color _ink = Color(0xFF14110B);
 const Color _inkDark = Color(0xFFF3EEE2);
 
@@ -206,6 +206,14 @@ class _QcfPageViewState extends ConsumerState<QcfPageView> {
       return;
     }
     final page = widget.page;
+    // A page whose pack entry and font are already in memory needs no sweep
+    // hint or loading timer: it paints in this frame. Re-hinting every cached
+    // page on every build put the downloader queue on the gesture path.
+    if (runtime.data.pageIfLoaded(page) != null &&
+        runtime.fonts.isLoaded(page)) {
+      _future = null;
+      return;
+    }
     runtime.downloader
       ..request(page)
       ..hint(<int>[
@@ -234,10 +242,17 @@ class _QcfPageViewState extends ConsumerState<QcfPageView> {
   Widget build(BuildContext context) {
     final runtime = ref.watch(qcfRuntimeProvider).value;
     final bookmarked = ref.watch(mushafAyahBookmarksProvider).toSet();
-    if (runtime == null) return const _QcfPageLoading(slow: false);
+    final theme = resolveReaderTheme(
+      ref.watch(readerThemeControllerProvider),
+      Theme.of(context).brightness,
+    );
+    if (runtime == null) {
+      return _QcfPageLoading(slow: false, theme: theme);
+    }
     if (_future == null) _begin();
     Widget body(QcfPage page) => QcfPageBody(
       page: page,
+      theme: theme,
       transform: widget.transform,
       onSingleTap: widget.onSingleTap,
       onToggleZoom: widget.onToggleZoom,
@@ -264,7 +279,7 @@ class _QcfPageViewState extends ConsumerState<QcfPageView> {
       builder: (context, snapshot) {
         final ready = snapshot.data;
         if (ready == null || !ready.fontLoaded) {
-          return _QcfPageLoading(slow: _slow);
+          return _QcfPageLoading(slow: _slow, theme: theme);
         }
         return body(ready.page);
       },
@@ -295,27 +310,34 @@ class _PageReady {
 
 /// The loading state the member sees instead of a blank page.
 class _QcfPageLoading extends StatelessWidget {
-  const _QcfPageLoading({required this.slow});
+  const _QcfPageLoading({required this.slow, required this.theme});
 
   final bool slow;
+  final ReaderTheme theme;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    return ColoredBox(
-      color: dark ? _paperDark : _paper,
+    final ink = theme.ink;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: theme.bg,
+        ),
+      ),
       child: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            KhatwaSpinner(color: dark ? _inkDark : _ink, size: 24),
+            KhatwaSpinner(color: ink, size: 24),
             const SizedBox(height: 14),
             Row(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
                 if (slow) ...<Widget>[
-                  Icon(Icons.wifi_off, size: 18, color: dark ? _inkDark : _ink),
+                  Icon(Icons.wifi_off, size: 18, color: ink),
                   const SizedBox(width: 6),
                 ],
                 Text(
@@ -323,7 +345,7 @@ class _QcfPageLoading extends StatelessWidget {
                   style: TextStyle(
                     fontFamily: 'IBM Plex Sans Arabic',
                     fontSize: 14,
-                    color: (dark ? _inkDark : _ink).withValues(alpha: 0.8),
+                    color: ink.withValues(alpha: 0.8),
                   ),
                 ),
               ],
@@ -355,11 +377,15 @@ class QcfPageBody extends StatefulWidget {
     this.wordOffset = 0,
     this.seed,
     this.captureKey,
+    this.theme,
     super.key,
   });
 
   /// The page's lines, from the bundled pack.
   final QcfPage page;
+
+  /// The reader-only theme; null follows the app's brightness.
+  final ReaderTheme? theme;
 
   /// The viewer's own matrix, so a tap can tell fit from zoomed.
   final TransformationController transform;
@@ -507,6 +533,10 @@ class _QcfPageBodyState extends State<QcfPageBody> {
     }
     if (widget.seed != null && !identical(widget.seed, old.seed)) {
       _pendingSeed = widget.seed;
+      // The page may already be built and measured (e.g. a bookmark on the
+      // page being read): apply the seed at once instead of waiting for a
+      // re-measure that will never come.
+      _applySeed(inBuild: true);
     }
   }
 
@@ -813,10 +843,7 @@ class _QcfPageBodyState extends State<QcfPageBody> {
     }
     try {
       await SharePlus.instance.share(
-        ShareParams(
-          files: <XFile>[XFile(file.path, mimeType: 'image/png')],
-          subject: reference,
-        ),
+        ShareParams(files: <XFile>[XFile(file.path, mimeType: 'image/png')]),
       );
     } on Object {
       if (!mounted) return;
@@ -849,13 +876,19 @@ class _QcfPageBodyState extends State<QcfPageBody> {
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
+    final theme =
+        widget.theme ?? readerThemeForBrightness(Theme.of(context).brightness);
+    final dark = theme.isDark;
     final family = QcfFontLoader.familyOf(widget.page.page);
     final lines = widget.page.lines;
     final palette = SelectionPalette(dark: dark);
-    final paperColour = dark ? _paperDark : _paper;
-    return ColoredBox(
-      color: paperColour,
+    final paperGradient = LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: theme.bg,
+    );
+    return DecoratedBox(
+      decoration: BoxDecoration(gradient: paperGradient),
       child: LayoutBuilder(
         builder: (context, constraints) {
           // Measure once per size, not once per build: this used to schedule
@@ -872,7 +905,7 @@ class _QcfPageBodyState extends State<QcfPageBody> {
           final view = MediaQuery.viewPaddingOf(context);
           final frame = _PageFrame.of(
             constraints,
-            dark: dark,
+            theme: theme,
             safeTop: view.top,
             safeBottom: view.bottom,
           );
@@ -893,8 +926,8 @@ class _QcfPageBodyState extends State<QcfPageBody> {
                   // lines — never the selection's own bar, a sibling above it.
                   RepaintBoundary(
                     key: widget.captureKey,
-                    child: ColoredBox(
-                      color: paperColour,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(gradient: paperGradient),
                       // The page fills the screen: the strips are the only
                       // thing outside the script (owner, 2026-12-16c — the
                       // margins and the hairline are gone).
@@ -907,7 +940,7 @@ class _QcfPageBodyState extends State<QcfPageBody> {
                             height: frame.header + frame.safeTop,
                             child: Padding(
                               padding: EdgeInsets.only(top: frame.safeTop),
-                              child: _topStrip(frame),
+                              child: _topStrip(frame, theme),
                             ),
                           ),
                           Expanded(
@@ -926,7 +959,7 @@ class _QcfPageBodyState extends State<QcfPageBody> {
                                         lines[i],
                                         family,
                                         frame.size,
-                                        dark,
+                                        theme,
                                         _lineFirst[i],
                                         frame.line,
                                         frame.bandSide,
@@ -942,7 +975,7 @@ class _QcfPageBodyState extends State<QcfPageBody> {
                               padding: EdgeInsets.only(
                                 bottom: frame.safeBottom,
                               ),
-                              child: _bottomStrip(frame),
+                              child: _bottomStrip(frame, theme),
                             ),
                           ),
                         ],
@@ -980,64 +1013,75 @@ class _QcfPageBodyState extends State<QcfPageBody> {
 
   /// The top of the page: the surah on the right, the juz opposite it.
   ///
-  /// Print's own type, not the interface's: the surah's name is set in the
-  /// Quranic face the app bundles for it (Amiri), and the strip is page
-  /// furniture — it never grows with the system font, so a large text scale
-  /// cannot spill it over the script.
-  Widget _topStrip(_PageFrame frame) {
+  /// Each label carries a soft gradient underline in the reader theme's accent,
+  /// and both are print furniture: they never grow with the system font.
+  Widget _topStrip(_PageFrame frame, ReaderTheme theme) {
     final l10n = AppLocalizations.of(context);
     final names = mushafSurahNames(l10n);
     final surahs = widget.page.surahs;
     final first = surahs.isEmpty ? 1 : surahs.first;
     final juz = mushafJuzOfPage(widget.page.page);
+    final surahText = l10n.mushafSurahName(
+      first >= 1 && first <= names.length ? names[first - 1] : '',
+    );
+    final juzText = '${l10n.juz} ${arabicDigits(juz)}';
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 10),
       child: Row(
         children: <Widget>[
           Expanded(
-            child: Text(
-              l10n.mushafSurahName(
-                first >= 1 && first <= names.length ? names[first - 1] : '',
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: _PageHeaderLabel(
+                text: surahText,
+                style: frame.nameStyle,
+                accent: theme.accent,
               ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.right,
-              textScaler: TextScaler.noScaling,
-              style: frame.nameStyle,
             ),
           ),
           const SizedBox(width: 8),
-          Text(
-            '${l10n.juz} ${arabicDigits(juz)}',
-            maxLines: 1,
-            textScaler: TextScaler.noScaling,
-            style: frame.metaStyle,
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: _PageHeaderLabel(
+                text: juzText,
+                style: frame.nameStyle,
+                accent: theme.accent,
+              ),
+            ),
           ),
         ],
       ),
     );
   }
 
-  /// The bottom of the page: the page's own number, as in print.
-  Widget _bottomStrip(_PageFrame frame) => Center(
-    child: Text(
-      arabicDigits(widget.page.page),
-      maxLines: 1,
-      textScaler: TextScaler.noScaling,
-      style: frame.metaStyle,
-    ),
+  /// The bottom of the page: the page's own number, between two accent marks.
+  Widget _bottomStrip(_PageFrame frame, ReaderTheme theme) => Row(
+    mainAxisAlignment: MainAxisAlignment.center,
+    children: <Widget>[
+      _FooterMark(color: theme.accent),
+      const SizedBox(width: 12),
+      Text(
+        arabicDigits(widget.page.page),
+        maxLines: 1,
+        textScaler: TextScaler.noScaling,
+        style: frame.metaStyle,
+      ),
+      const SizedBox(width: 12),
+      _FooterMark(color: theme.accent),
+    ],
   );
 
   Widget _line(
     QcfLine line,
     String family,
     double size,
-    bool dark,
+    ReaderTheme theme,
     int firstWord,
     double lineHeight,
     double bandSide,
   ) {
-    final ink = dark ? _inkDark : _ink;
+    final ink = theme.ink;
     switch (line.type) {
       case QcfLineType.header:
         // The approved artwork, with the surah's name in its own cartouche.
@@ -1047,6 +1091,7 @@ class _QcfPageBodyState extends State<QcfPageBody> {
           surah: line.surah ?? 1,
           height: lineHeight,
           sideInset: bandSide,
+          dark: theme.isDark,
         );
       case QcfLineType.basmala:
         // The basmala is the print's own mark, brought from the same
@@ -1360,22 +1405,37 @@ Future<void> warmQcfPageGlyphs(
   required double fontSize,
   required bool dark,
   required double pixelRatio,
+  Color? ink,
+  bool Function()? isCancelled,
 }) async {
   if (fontSize <= 0 || pixelRatio <= 0) return;
+  final cancelled = isCancelled ?? () => false;
   final style = TextStyle(
     fontFamily: QcfFontLoader.familyOf(page.page),
     fontSize: fontSize,
     height: 1,
-    color: dark ? _inkDark : _ink,
+    color: ink ?? (dark ? _inkDark : _ink),
   );
   final painters = <TextPainter>[];
   var width = 0.0;
   var height = 0.0;
   for (final line in page.lines) {
     if (!line.isText) continue;
+    if (cancelled()) {
+      for (final painter in painters) {
+        painter.dispose();
+      }
+      return;
+    }
     var x = 0.0;
     for (final word in line.words) {
       if (word.glyphs.isEmpty) continue;
+      if (cancelled()) {
+        for (final painter in painters) {
+          painter.dispose();
+        }
+        return;
+      }
       final painter = TextPainter(
         text: TextSpan(text: word.glyphs, style: style),
         textDirection: TextDirection.rtl,
@@ -1383,14 +1443,12 @@ Future<void> warmQcfPageGlyphs(
         maxLines: 1,
       )..layout();
       painters.add(painter);
-      // The same side padding the page itself puts around a word, so the
-      // words land where the printed line puts them.
       x += painter.width + fontSize * 0.12;
     }
     width = math.max(width, x);
     height += fontSize * 1.85;
   }
-  if (painters.isEmpty || width <= 0 || height <= 0) {
+  if (cancelled() || painters.isEmpty || width <= 0 || height <= 0) {
     for (final painter in painters) {
       painter.dispose();
     }
@@ -1402,6 +1460,7 @@ Future<void> warmQcfPageGlyphs(
   var y = 0.0;
   for (final line in page.lines) {
     if (!line.isText) continue;
+    if (cancelled()) break;
     var x = width;
     for (final word in line.words) {
       if (word.glyphs.isEmpty) continue;
@@ -1414,6 +1473,7 @@ Future<void> warmQcfPageGlyphs(
   }
   final picture = recorder.endRecording();
   try {
+    if (cancelled()) return;
     final image = await picture.toImage(
       (width * pixelRatio).ceil(),
       (height * pixelRatio).ceil(),
@@ -1452,10 +1512,10 @@ class _PageFrame {
     required this.bandSide,
   });
 
-  /// Measures the page for [constraints].
+  /// Measures the page for [constraints] under the reader's [theme].
   factory _PageFrame.of(
     BoxConstraints constraints, {
-    required bool dark,
+    required ReaderTheme theme,
     double safeTop = 0,
     double safeBottom = 0,
   }) {
@@ -1463,13 +1523,6 @@ class _PageFrame {
     final h = constraints.maxHeight;
     final header = math.max<double>(18, math.min<double>(30, h * 0.032));
     final footer = math.max<double>(16, math.min<double>(26, h * 0.028));
-    // The strips are the page's own print, and the page fills the screen — so
-    // they are the one thing that must sit *inside* the system bars instead of
-    // under them (owner's report, 2026-12-17: «سورة …» and «الجزء …» were
-    // unreadable behind the status icons, and the page's number sat in the
-    // gesture bar). The bars take their room from the script, never from the
-    // paper: the page still fills the screen, and the script keeps its own one
-    // size and stays a centred block.
     final textH = math.max<double>(
       1,
       h - header - footer - safeTop - safeBottom,
@@ -1479,64 +1532,98 @@ class _PageFrame {
       safeTop: safeTop,
       safeBottom: safeBottom,
     );
-    final gold = dark ? const Color(0xFFC08A2E) : const Color(0xFF8A6A2F);
+    final labelInk = theme.ink.withValues(alpha: 0.9);
     return _PageFrame(
       header: header,
       footer: footer,
-      // One slot per printed line: a full page's fifteen slots are the whole
-      // height between the strips.
       line: textH / kQcfDefaultLines,
       size: size,
       safeTop: math.max<double>(0, safeTop),
       safeBottom: math.max<double>(0, safeBottom),
-      // The band's own breathing space from the page's edges: a little wider
-      // than the strips' padding, so the artwork reads as a band the page keeps
-      // rather than a strip that happens to stop short.
       bandSide: math.max<double>(16, w * 0.05),
-      // Print's own face for the page's furniture. Amiri is the Quranic naskh
-      // the app bundles: a surah's name is not interface copy, and it is set
-      // the way a mushaf sets it.
       nameStyle: TextStyle(
         fontFamily: kQuranicFace,
-        fontSize: math.max<double>(11, header * 0.82),
+        fontSize: math.max<double>(11, header * 0.76),
         fontWeight: FontWeight.w700,
         height: 1,
-        color: gold,
+        color: labelInk,
       ),
       metaStyle: TextStyle(
         fontFamily: kQuranicFace,
         fontSize: math.max<double>(10, footer * 0.8),
+        fontWeight: FontWeight.w700,
         height: 1,
-        color: gold.withValues(alpha: dark ? 0.8 : 0.9),
+        color: labelInk,
       ),
     );
   }
 
-  /// The app bar (status bar / gesture bar) the strips must clear, and the
-  /// empty paper that is *not* script.
   final double safeTop;
-
-  /// The navigation bar's own height at the bottom of the screen.
   final double safeBottom;
-
-  /// The side space the approved surah band keeps from the page's edges.
   final double bandSide;
-
-  /// The strip at the top: the surah's name and the juz.
   final double header;
-
-  /// The strip at the bottom: the page's number.
   final double footer;
-
-  /// One printed line's slot, at the page's own script size.
   final double line;
-
-  /// The script size the page is drawn at.
   final double size;
-
-  /// The surah's name, in the Quranic face.
   final TextStyle nameStyle;
-
-  /// The juz and the page number.
   final TextStyle metaStyle;
+}
+
+/// One page header label with its accent gradient underline.
+class _PageHeaderLabel extends StatelessWidget {
+  const _PageHeaderLabel({
+    required this.text,
+    required this.style,
+    required this.accent,
+  });
+
+  final String text;
+  final TextStyle style;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: <Widget>[
+      Text(
+        text,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        textScaler: TextScaler.noScaling,
+        style: style,
+      ),
+      const SizedBox(height: 2),
+      Container(
+        width: 44,
+        height: 1.4,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(1),
+          gradient: LinearGradient(
+            colors: <Color>[
+              accent.withValues(alpha: 0),
+              accent,
+              accent.withValues(alpha: 0),
+            ],
+          ),
+        ),
+      ),
+    ],
+  );
+}
+
+/// A short accent line beside the page number.
+class _FooterMark extends StatelessWidget {
+  const _FooterMark({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 52,
+    height: 1.4,
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(1),
+      color: color.withValues(alpha: 0.75),
+    ),
+  );
 }

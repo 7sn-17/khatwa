@@ -34,8 +34,9 @@ abstract final class AdhkarStyles {
     AdhkarPalette p, {
     required double fontSize,
     required bool completed,
+    String fontFamily = arabicFontFamily,
   }) => TextStyle(
-    fontFamily: arabicFontFamily,
+    fontFamily: fontFamily,
     fontFamilyFallback: arabicFallback,
     fontSize: fontSize,
     height: 1.7,
@@ -46,8 +47,11 @@ abstract final class AdhkarStyles {
   );
 
   /// The small, faded opening line raised toward the top of the card.
-  static TextStyle prefix(AdhkarPalette p) => TextStyle(
-    fontFamily: arabicFontFamily,
+  static TextStyle prefix(
+    AdhkarPalette p, {
+    String fontFamily = arabicFontFamily,
+  }) => TextStyle(
+    fontFamily: fontFamily,
     fontFamilyFallback: arabicFallback,
     fontSize: 13.5,
     height: 1.5,

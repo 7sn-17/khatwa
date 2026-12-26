@@ -50,7 +50,7 @@ class _DhikrSheet extends StatelessWidget {
             maxHeight: MediaQuery.sizeOf(context).height * 0.8,
           ),
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 22),
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -58,8 +58,8 @@ class _DhikrSheet extends StatelessWidget {
                 Row(
                   children: <Widget>[
                     Container(
-                      width: 34,
-                      height: 34,
+                      width: 32,
+                      height: 32,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
@@ -67,11 +67,11 @@ class _DhikrSheet extends StatelessWidget {
                       ),
                       child: Icon(
                         Icons.auto_awesome,
-                        size: 17,
+                        size: 16,
                         color: t.goldText,
                       ),
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 9),
                     Expanded(
                       child: Text(
                         'أذكار اليوم',
@@ -84,10 +84,10 @@ class _DhikrSheet extends StatelessWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
                 Container(
                   width: double.infinity,
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
                     color: t.soft,
                     borderRadius: BorderRadius.circular(18),
@@ -99,12 +99,13 @@ class _DhikrSheet extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.w600,
-                      height: 1.9,
+                      height: 1.8,
                       color: t.ink,
                     ),
                   ),
                 ),
-                const SizedBox(height: 14),
+                if (repeat != null || source != null)
+                  const SizedBox(height: 10),
                 if (repeat != null)
                   _DetailRow(label: 'التكرار', value: repeat, t: t),
                 if (source != null)
@@ -129,7 +130,7 @@ class _DetailRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.only(bottom: 6),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[

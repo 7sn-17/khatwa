@@ -20,6 +20,8 @@ class TafsirSource {
     required this.editionEn,
     required this.ayahCount,
     required this.isDefault,
+    this.shortName = '',
+    this.shortNameEn = '',
   });
 
   /// Reads one source from the bundled registry.
@@ -33,6 +35,8 @@ class TafsirSource {
     editionEn: json['editionEn'] as String? ?? '',
     ayahCount: (json['ayahCount'] as num?)?.toInt() ?? 0,
     isDefault: json['default'] == true,
+    shortName: json['shortName'] as String? ?? '',
+    shortNameEn: json['shortNameEn'] as String? ?? '',
   );
 
   /// The stable id, and the folder the book's files live in.
@@ -63,10 +67,23 @@ class TafsirSource {
   /// Whether this is the book the sheet opens with.
   final bool isDefault;
 
+  /// A short selector label (e.g. «الميسّر»), falling back to [name].
+  final String shortName;
+
+  /// The short label for a non-Arabic interface.
+  final String shortNameEn;
+
   /// The name to show in an interface of [arabic], falling back when a
   /// translation is missing rather than showing nothing.
   String nameFor({required bool arabic}) =>
       arabic || nameEn.isEmpty ? name : nameEn;
+
+  /// The short name for the selector capsule, falling back to [nameFor].
+  String shortNameFor({required bool arabic}) {
+    if (arabic) return shortName.isEmpty ? name : shortName;
+    if (shortNameEn.isNotEmpty) return shortNameEn;
+    return nameEn.isEmpty ? (shortName.isEmpty ? name : shortName) : nameEn;
+  }
 
   /// The publisher to show in an interface of [arabic].
   String publisherFor({required bool arabic}) =>

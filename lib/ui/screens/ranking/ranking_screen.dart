@@ -63,7 +63,7 @@ class RankingScreen extends ConsumerStatefulWidget {
 }
 
 class _RankingScreenState extends ConsumerState<RankingScreen> {
-  RankingClassification _classification = RankingClassification.pages;
+  RankingClassification _classification = RankingClassification.points;
   RankingPeriod _period = RankingPeriod.weekly;
   Timer? _ticker;
   Duration _serverOffset = Duration.zero;
@@ -410,8 +410,8 @@ class _ClassificationChips extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final t = KhatwaTokens.of(context);
     final chips = <(RankingClassification, String, IconData)>[
-      (RankingClassification.pages, l10n.rankPages, LucideIcons.fileText),
       (RankingClassification.points, l10n.rankPoints, LucideIcons.star),
+      (RankingClassification.pages, l10n.rankPages, LucideIcons.fileText),
       (
         RankingClassification.khatmahs,
         l10n.rankKhatmahs,

@@ -1,5 +1,11 @@
 # Step: Phase 6b — the daily backlog (nobody is left behind)
 
+> **2026-12-26 update (owner):** backlog pages **count on the pages board** when
+> the catch-up wird is completed (60-page daily cap), but earn **0 points** —
+> points use today's due portion only. The old "owed pages earn nothing" rule
+> below is historical for pages; see `20261226050000_backlog_pages_no_extra_points.sql`
+> and `docs/points-economy.md`.
+
 **Date:** 2026-12-09 · **Approved by:** the product owner · **PRD refs:** §6.4,
 §7.1–§7.2, §8.1, §10.2–§10.4, §11.1, §14.4, §16
 **Migration:** `supabase/migrations/20261209202000_phase_6b_daily_backlog.sql`

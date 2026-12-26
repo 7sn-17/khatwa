@@ -26,6 +26,7 @@ import 'package:khatwa/logic/providers/name_cache.dart';
 import 'package:khatwa/logic/providers/notifications_provider.dart';
 import 'package:khatwa/logic/providers/points_provider.dart';
 import 'package:khatwa/logic/providers/profile_controller.dart';
+import 'package:khatwa/logic/providers/reminder_provider.dart';
 import 'package:khatwa/logic/providers/reports_provider.dart';
 import 'package:khatwa/logic/providers/selected_group_provider.dart';
 import 'package:khatwa/logic/providers/suggestions_provider.dart';
@@ -137,6 +138,10 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
   /// one — the optimistic state is per group, not per screen (owner's report,
   /// 2026-12-15; only the pill chooser used to reset it).
   String? _lastGroupId;
+
+  /// The last streak snapshot sent to the device's reminder service, so a
+  /// rebuild does not re-arm the evening warning on every frame.
+  String? _lastReminderStreak;
 
   /// The members whose two-a-day nudge limit the server has just told us is
   /// spent. The state itself is the server's (`UiMember.nudgesToday`); this
@@ -829,6 +834,35 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
       final members = ref.watch(groupDayProvider(current.id)).value ?? const [];
       final week = ref.watch(weekSummaryProvider(current.id)).value ?? const [];
       final account = ref.watch(accountUserProvider);
+      for (final member in members) {
+        if (member.userId != account?.id) continue;
+        final snapshot =
+            '${current.id}:${member.personalStreak}:'
+            '${member.groupStreak}:${current.name}';
+        if (snapshot != _lastReminderStreak) {
+          _lastReminderStreak = snapshot;
+          final groupId = current.id;
+          final personal = member.personalStreak;
+          final groupStreak = member.groupStreak;
+          final groupName = current.name;
+          final day = DamascusTime.dayKey(DateTime.now());
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+            unawaited(
+              ref
+                  .read(reminderServiceProvider)
+                  .updateStreakSnapshot(
+                    groupId,
+                    personalStreak: personal,
+                    groupStreak: groupStreak,
+                    groupName: groupName,
+                    day: day,
+                  ),
+            );
+          });
+        }
+        break;
+      }
       final counts = countsById[current.id];
       // Today's bids and the member's own freeze: two small reads, and the only
       // source for the bid row, every badge and the freeze chip.
