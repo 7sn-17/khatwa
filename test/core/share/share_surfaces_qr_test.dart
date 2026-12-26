@@ -91,7 +91,6 @@ void main() {
         glyphs: 'قل هو الله أحد',
         fontFamily: 'IBM Plex Sans Arabic',
         reference: 'سورة الإخلاص',
-        appName: 'خطوة',
         slogan: 'رفيقك لقراءة القرآن',
         directoryProvider: () async => dir,
       ),

@@ -38,8 +38,7 @@ abstract final class MushafAyahCard {
   /// The reference's type size.
   static const double referenceSize = 30;
 
-  /// The QR badge's size: the app icon and name live inside its centre, so
-  /// the card carries one unified mark instead of repeating both.
+  /// The QR badge's size: the large app icon lives inside its centre.
   static const double qrSize = 196;
 
   /// The slogan's type size.
@@ -109,13 +108,12 @@ abstract final class MushafAyahCard {
   /// Paints the card and returns it as an opaque PNG file, or null when it
   /// could not be encoded whole.
   ///
-  /// [appName] and [slogan] come from the caller's own localisation, so the
-  /// card speaks the app's language; [reference] is the ayah's own reference.
+  /// [slogan] comes from the caller's own localisation, so the card speaks the
+  /// app's language; [reference] is the ayah's own reference.
   static Future<File?> render({
     required String glyphs,
     required String fontFamily,
     required String reference,
-    required String appName,
     required String slogan,
     Future<Directory> Function()? directoryProvider,
   }) async {
@@ -197,7 +195,6 @@ abstract final class MushafAyahCard {
       paintShareQrBadge(
         canvas,
         rect: Rect.fromLTWH((width - qrSize) / 2, qrY, qrSize, qrSize),
-        appName: appName,
         appIcon: icon,
         palette: ShareQrPalette.khatwa,
       );

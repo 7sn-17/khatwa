@@ -1,10 +1,10 @@
 /// Pure-Dart QR encoder for Khatwa's fixed share URL.
 ///
 /// No plugin, no native code and no new asset: the matrix is computed from the
-/// fixed URL with QR Code Model 2, version 4, ECC level H (33×33, four blocks,
-/// 36 data codewords + 64 Reed–Solomon codewords), byte mode, mask 0. The high
-/// error-correction level keeps the code reliable with the centred app icon and
-/// app name that the shared QR badge draws over its middle.
+/// fixed URL with QR Code Model 2, version 3, ECC level H (29×29, two blocks,
+/// 26 data codewords + 44 Reed–Solomon codewords), byte mode, mask 0. The high
+/// error-correction level keeps the code reliable with the large centred app
+/// icon that the shared QR badge draws over its middle.
 library;
 
 /// The exact URL every shared Khatwa image opens.
@@ -15,7 +15,7 @@ class QrCode {
   /// Creates a matrix.
   const QrCode(this.size, this.modules);
 
-  /// Side length in modules (33 for version 4).
+  /// Side length in modules (29 for version 3).
   final int size;
 
   /// Row-major modules; dark = true.
@@ -29,21 +29,21 @@ class QrCode {
 /// The fixed share QR for [kKhatwaShareUrl].
 final QrCode kKhatwaShareQr = encodeQr(kKhatwaShareUrl);
 
-/// Encodes [text] as a QR Code Model 2, version 4-H, byte mode, mask 0.
+/// Encodes [text] as a QR Code Model 2, version 3-H, byte mode, mask 0.
 ///
-/// Only short URLs (up to 34 bytes) are needed here; a longer string throws
+/// Only short URLs (up to 24 bytes) are needed here; a longer string throws
 /// rather than silently producing an unscannable code.
 QrCode encodeQr(String text) {
   final bytes = text.codeUnits;
-  if (bytes.length > 34) {
-    throw ArgumentError.value(text, 'text', 'fits version 4-H byte mode');
+  if (bytes.length > 24) {
+    throw ArgumentError.value(text, 'text', 'fits version 3-H byte mode');
   }
-  const version = 4;
-  const size = version * 4 + 17; // 33
-  const dataCodewords = 36;
-  const blockCount = 4;
-  const dataPerBlock = 9;
-  const eccPerBlock = 16;
+  const version = 3;
+  const size = version * 4 + 17; // 29
+  const dataCodewords = 26;
+  const blockCount = 2;
+  const dataPerBlock = 13;
+  const eccPerBlock = 22;
 
   // --- Data codewords: byte mode, 8-bit length, bytes, terminator, pads. ---
   final bits = <int>[];
@@ -78,7 +78,7 @@ QrCode encodeQr(String text) {
     pad++;
   }
 
-  // Version 4-H has four blocks of 9 data + 16 ECC codewords; blocks are
+  // Version 3-H has two blocks of 13 data + 22 ECC codewords; blocks are
   // interleaved data-first, then ECC, per the QR specification.
   final dataBlocks = <List<int>>[];
   final eccBlocks = <List<int>>[];
@@ -153,8 +153,8 @@ QrCode encodeQr(String text) {
     setFunction(6, i, i.isEven);
   }
 
-  // Version 4 has one alignment pattern centred at (26, 26).
-  const align = size - 7; // 26
+  // Version 3 has one alignment pattern centred at (22, 22).
+  const align = size - 7; // 22
   for (var dy = -2; dy <= 2; dy++) {
     for (var dx = -2; dx <= 2; dx++) {
       final dark = dx.abs() == 2 || dy.abs() == 2 || (dx == 0 && dy == 0);

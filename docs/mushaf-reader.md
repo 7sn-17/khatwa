@@ -219,8 +219,9 @@ before opening the reader. Each ayah row has its own delete.
   share payload is the PNG alone (no caption or subject).
 - **An ayah**: `presentation/share_ayah_card.dart` renders a card — the selected
   ayahs in their own page font (verse-end medallions included), their reference,
-  one gold hairline, the smaller unified QR badge (real emerald gradient with
-  white/black wave, compact fitted centre, no icon frame), and the tagline. It is painted with a `PictureRecorder`, not captured
+  one gold hairline, the smaller unified QR badge (classic 29×29 square blocks
+  with a vertical emerald gradient, solid rounded finders, large centred app
+  icon, no border or wave), and the tagline. It is painted with a `PictureRecorder`, not captured
   from a widget, so the export cannot depend on what happens to be on screen and
   its geometry can be tested. **The card is the image** (owner, 2026-12-16c):
   the paper runs edge to edge with no inner rule and no letterboxing, and the
@@ -642,8 +643,8 @@ the one reader everywhere, and it takes effect the next time the reader opens.
    page names the three short surahs.
 10. **Share**: «مشاركة الصفحة كصورة» gives the clean page alone with no chrome,
     selection, footer, margin or QR; the ayah card carries the reference, the
-    tagline and the smaller QR badge (no gold icon frame, compact centre, wave
-    gradient; icon, name and website). Both send the image alone.
+    tagline and the smaller QR badge (29×29 blocks, large centred icon, no
+    frame, wave or name). Both send the image alone.
 11. **Reader chrome + menu**: tap the page to show the floating glass top row
     (close, title capsule, tools with a 6dp gap) and progress pill; open the
     three-dot panel and exercise all seven items (appearance, go-to page field/

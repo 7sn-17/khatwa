@@ -5,26 +5,30 @@ import 'package:khatwa/core/share/share_qr_badge.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
-  test('the default palette is a dark gradient on a light quiet tile', () {
+  test('the default palette is a dark gradient on a light ground', () {
     final palette = ShareQrPalette.khatwa;
     expect(palette.background.computeLuminance(), greaterThan(0.8));
+    expect(palette.finder.computeLuminance(), lessThan(0.1));
     expect(palette.gradientStart, isNot(palette.gradientEnd));
     expect(palette.gradientStart.computeLuminance(), lessThan(0.2));
     expect(palette.gradientEnd.computeLuminance(), lessThan(0.35));
-    expect(palette.waveLight, isNot(palette.waveDark));
   });
 
-  test('the dark palette swaps to bright modules on a dark tile', () {
+  test('the dark palette uses bright modules on a dark ground', () {
     final palette = ShareQrPalette.dark;
     expect(palette.background.computeLuminance(), lessThan(0.1));
-    expect(palette.gradientStart.computeLuminance(), greaterThan(0.7));
-    expect(palette.waveLight, isNot(palette.waveDark));
+    expect(palette.finder.computeLuminance(), greaterThan(0.7));
+    expect(palette.gradientStart, isNot(palette.gradientEnd));
+    expect(
+      palette.gradientEnd.computeLuminance(),
+      greaterThan(palette.gradientStart.computeLuminance()),
+    );
   });
 
-  testWidgets('paints the QR matrix, icon and name inside the clearing', (
+  testWidgets('paints the 29×29 matrix and large icon inside the clearing', (
     tester,
   ) async {
-    const badge = 410.0;
+    const badge = 330.0;
     final boundaryKey = GlobalKey();
     await tester.pumpWidget(
       MaterialApp(
@@ -32,7 +36,7 @@ void main() {
           body: Center(
             child: RepaintBoundary(
               key: boundaryKey,
-              child: const ShareQrBadge(size: badge, appName: 'خطوة'),
+              child: const ShareQrBadge(size: badge),
             ),
           ),
         ),
@@ -75,9 +79,9 @@ void main() {
                 (x < 7 && y < 7) ||
                 (x >= qr.size - 7 && y < 7) ||
                 (x < 7 && y >= qr.size - 7);
-            final clearing = x >= 12 && x < 21 && y >= 12 && y < 21;
+            final clearing = x >= 11 && x < 18 && y >= 11 && y < 18;
             if (finder || clearing) continue;
-            final lum = luminanceAt(40 + (x + 0.5) * 10, 40 + (y + 0.5) * 10);
+            final lum = luminanceAt(20 + (x + 0.5) * 10, 20 + (y + 0.5) * 10);
             if (qr.isDark(x, y)) {
               expect(lum, lessThan(0.5), reason: 'dark module ($x,$y)');
             } else {
@@ -86,47 +90,58 @@ void main() {
           }
         }
         // Finder ring + centre dot sample at module centres.
-        expect(luminanceAt(40 + 3.5 * 10, 40 + 0.5 * 10), lessThan(0.5));
-        expect(luminanceAt(40 + 3.5 * 10, 40 + 1.5 * 10), greaterThan(0.75));
-        expect(luminanceAt(40 + 3.5 * 10, 40 + 3.5 * 10), lessThan(0.5));
+        expect(luminanceAt(55, 25), lessThan(0.5));
+        expect(luminanceAt(55, 35), greaterThan(0.75));
+        expect(luminanceAt(55, 55), lessThan(0.5));
 
-        // Four-module quiet zone is clean on both top corners.
-        expect(luminanceAt(20, 20), greaterThan(0.9));
-        expect(luminanceAt(badge - 20, 20), greaterThan(0.9));
+        // Two-module quiet zone is clean on both top corners.
+        expect(luminanceAt(10, 10), greaterThan(0.9));
+        expect(luminanceAt(badge - 10, 10), greaterThan(0.9));
 
-        // The icon and app name occupy the clearing with non-background ink.
+        // The large icon occupies almost the whole clearing with ink.
         var centerInk = 0;
-        for (var y = 140; y < 270; y += 2) {
-          for (var x = 140; x < 270; x += 2) {
+        for (var y = 131; y < 199; y += 2) {
+          for (var x = 131; x < 199; x += 2) {
             if (luminanceAt(x.toDouble(), y.toDouble()) < 0.75) centerInk++;
           }
         }
-        expect(centerInk, greaterThan(300));
+        expect(centerInk, greaterThan(150));
 
-        // The gradient gives the top-left and bottom-right dark modules
-        // different colours (not a flat single-colour code).
-        final topLeft = bytes.sublist(
-          ((45 * image.width) + 75) * 4,
-          ((45 * image.width) + 75) * 4 + 3,
-        );
-        var foundEnd = false;
-        for (var y = qr.size - 1; y >= 20 && !foundEnd; y--) {
-          for (var x = qr.size - 1; x >= 20 && !foundEnd; x--) {
-            final clearing = x >= 12 && x < 21 && y >= 12 && y < 21;
+        // The vertical gradient gives top and bottom dark modules different
+        // colours (not a flat single-colour code).
+        List<int>? topColor;
+        List<int>? bottomColor;
+        for (var y = 0; y < qr.size && topColor == null; y++) {
+          for (var x = 0; x < qr.size && topColor == null; x++) {
             final finder =
                 (x < 7 && y < 7) ||
                 (x >= qr.size - 7 && y < 7) ||
                 (x < 7 && y >= qr.size - 7);
-            if (clearing || finder || !qr.isDark(x, y)) continue;
-            final px = (40 + (x + 0.5) * 10).round();
-            final py = (40 + (y + 0.5) * 10).round();
+            final clearing = x >= 11 && x < 18 && y >= 11 && y < 18;
+            if (finder || clearing || !qr.isDark(x, y)) continue;
+            final px = (20 + (x + 0.5) * 10).round();
+            final py = (20 + (y + 0.5) * 10).round();
             final index = (py * image.width + px) * 4;
-            final bottomRight = bytes.sublist(index, index + 3);
-            expect(bottomRight, isNot(equals(topLeft)));
-            foundEnd = true;
+            topColor = bytes.sublist(index, index + 3);
           }
         }
-        expect(foundEnd, isTrue);
+        for (var y = qr.size - 1; y >= 0 && bottomColor == null; y--) {
+          for (var x = qr.size - 1; x >= 0 && bottomColor == null; x--) {
+            final finder =
+                (x < 7 && y < 7) ||
+                (x >= qr.size - 7 && y < 7) ||
+                (x < 7 && y >= qr.size - 7);
+            final clearing = x >= 11 && x < 18 && y >= 11 && y < 18;
+            if (finder || clearing || !qr.isDark(x, y)) continue;
+            final px = (20 + (x + 0.5) * 10).round();
+            final py = (20 + (y + 0.5) * 10).round();
+            final index = (py * image.width + px) * 4;
+            bottomColor = bytes.sublist(index, index + 3);
+          }
+        }
+        expect(topColor, isNotNull);
+        expect(bottomColor, isNotNull);
+        expect(bottomColor, isNot(equals(topColor)));
         return true;
       } finally {
         image.dispose();
@@ -146,16 +161,12 @@ void main() {
             body: Center(
               child: ShareQrBadge(
                 size: 220,
-                appName: 'Step',
                 palette: ShareQrPalette(
                   background: Color(0xFFFFFFFF),
-                  gradientStart: Color(0xFF0A3A33),
-                  gradientMid: Color(0xFF0E5A4F),
-                  gradientEnd: Color(0xFF1E7E65),
-                  waveLight: Color(0xFFFFFFFF),
-                  waveDark: Color(0xFF04231D),
-                  nameColor: Color(0xFF0A3A33),
-                  borderColor: Color(0x66C08A2E),
+                  finder: Color(0xFF000000),
+                  gradientStart: Color(0xFF041F18),
+                  gradientMid: Color(0xFF0B5E45),
+                  gradientEnd: Color(0xFF15A97C),
                 ),
               ),
             ),

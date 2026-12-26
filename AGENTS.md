@@ -392,12 +392,13 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
   the full clean page alone (no footer, margin or QR); every other shared image
   (adhkar card, ayah card, prayer times, khatmah certificate) carries the
   unified Khatwa QR badge (`lib/core/share/share_qr_badge.dart` + pure-Dart
-  `qr_code.dart`, version 4-H, `https://7sn-17.github.io`): actual emerald
-  gradient with soft white/black wave ribbons over rounded connected modules,
-  rounded finders, four-module quiet zone, compact 9×9 fitted centre clearing
-  with app icon (no gold frame) above the app name, no repeated icon/name
-  lockups, smaller QR size, and light/dark palettes (`ShareQrPalette.of`; dark
-  tiles use bright mint modules). Adhkar share puts the category title big and
+  `qr_code.dart`, version 3-H, 29×29 blocks, `https://7sn-17.github.io`):
+  classic square blocks with a vertical emerald gradient, solid rounded
+  finders, no border, wave or app name, two-module quiet zone and compact 7×7
+  centre clearing holding a large app icon (96% of the clearing); light
+  palette white ground + black finders, dark palette deep pine ground + pale
+  finders and vivid emerald-to-mint blocks (`ShareQrPalette.of`; light cards
+  use light, dark cards use dark). Adhkar share puts the category title big and
   bold centred at the top with the repetition count beneath it, and the QR at
   the bottom-right; prayer share drops the prayer glyph discs, uses a compact
   panel with prayer names flush right and the location pin kept. Every share

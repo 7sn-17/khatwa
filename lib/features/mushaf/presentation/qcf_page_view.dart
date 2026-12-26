@@ -829,7 +829,6 @@ class _QcfPageBodyState extends State<QcfPageBody> {
       glyphs: _selectionGlyphs(),
       fontFamily: QcfFontLoader.familyOf(widget.page.page),
       reference: reference,
-      appName: l10n.appName,
       slogan: l10n.appTagline,
     );
     if (!mounted) return;

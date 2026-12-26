@@ -287,7 +287,6 @@ abstract final class AdhkarCardShare {
           qrSize,
           qrSize,
         ),
-        appName: appName,
         appIcon: appIcon,
         palette: ShareQrPalette.of(
           darkCard ? Brightness.dark : Brightness.light,

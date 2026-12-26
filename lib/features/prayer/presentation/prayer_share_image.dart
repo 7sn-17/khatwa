@@ -355,7 +355,6 @@ abstract final class PrayerTimesShare {
       paintShareQrBadge(
         canvas,
         rect: qrRect,
-        appName: data.appName,
         appIcon: appIcon,
         palette: ShareQrPalette.dark,
       );

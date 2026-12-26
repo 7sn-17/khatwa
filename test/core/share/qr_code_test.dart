@@ -4,10 +4,10 @@ import 'package:khatwa/core/share/qr_code.dart';
 import 'package:khatwa/core/share/share_qr_badge.dart';
 import 'package:material_ui/material_ui.dart';
 
-const int _size = 33;
-const int _eccPerBlock = 16;
-const int _blockCount = 4;
-const int _dataPerBlock = 9;
+const int _size = 29;
+const int _eccPerBlock = 22;
+const int _blockCount = 2;
+const int _dataPerBlock = 13;
 
 List<List<bool>> _reservedMap() {
   final reserved = List<List<bool>>.generate(
@@ -113,12 +113,12 @@ _DecodedQr _decodeStream(QrCode qr) {
     }
     upward = !upward;
   }
-  expect(stream.length, 100 * 8 + 7);
-  for (var i = 800; i < stream.length; i++) {
+  expect(stream.length, 70 * 8 + 7);
+  for (var i = 560; i < stream.length; i++) {
     expect(stream[i], 0, reason: 'remainder bits are zero before masking');
   }
   final codewords = <int>[];
-  for (var i = 0; i < 100; i++) {
+  for (var i = 0; i < 70; i++) {
     var value = 0;
     for (var j = 0; j < 8; j++) {
       value = (value << 1) | stream[i * 8 + j];
@@ -141,7 +141,7 @@ _DecodedQr _decodeStream(QrCode qr) {
   return _DecodedQr(
     dataBlocks: dataBlocks,
     eccBlocks: eccBlocks,
-    dataModules: positions.sublist(0, 100 * 8),
+    dataModules: positions.sublist(0, 70 * 8),
   );
 }
 
@@ -167,7 +167,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('the shared QR code', () {
-    test('uses the exact website URL and a version 4-H matrix', () {
+    test('uses the exact website URL and a version 3-H matrix', () {
       expect(kKhatwaShareUrl, 'https://7sn-17.github.io');
       expect(AppConstants.websiteUrl, kKhatwaShareUrl);
       final qr = kKhatwaShareQr;
@@ -234,7 +234,7 @@ void main() {
 
     test('finders, timing, alignment and dark module follow the spec', () {
       final qr = kKhatwaShareQr;
-      for (final origin in <(int, int)>[(0, 0), (26, 0), (0, 26)]) {
+      for (final origin in <(int, int)>[(0, 0), (22, 0), (0, 22)]) {
         for (var dy = 0; dy < 7; dy++) {
           for (var dx = 0; dx < 7; dx++) {
             final expected =
@@ -255,7 +255,7 @@ void main() {
         expect(qr.isDark(i, 7), isFalse);
         expect(qr.isDark(7, i), isFalse);
       }
-      for (var i = 8; i <= 24; i++) {
+      for (var i = 8; i <= 20; i++) {
         expect(qr.isDark(i, 6), i.isEven, reason: 'timing row $i');
         expect(qr.isDark(6, i), i.isEven, reason: 'timing column $i');
       }
@@ -263,26 +263,26 @@ void main() {
         for (var dx = -2; dx <= 2; dx++) {
           final expected =
               dx.abs() == 2 || dy.abs() == 2 || (dx == 0 && dy == 0);
-          expect(qr.isDark(26 + dx, 26 + dy), expected);
+          expect(qr.isDark(22 + dx, 22 + dy), expected);
         }
       }
-      expect(qr.isDark(8, 25), isTrue, reason: 'fixed dark module');
+      expect(qr.isDark(8, 21), isTrue, reason: 'fixed dark module');
     });
 
     test('quiet zone and centre clearing keep function patterns clear', () {
-      const badge = 410.0;
+      const badge = 330.0;
       final geometry = ShareQrGeometry.of(
         const Rect.fromLTWH(0, 0, badge, badge),
       );
       expect(geometry.moduleSize, 10);
-      expect(geometry.qrRect, const Rect.fromLTWH(40, 40, 330, 330));
-      expect(geometry.clearingRect, const Rect.fromLTWH(160, 160, 90, 90));
-      // Four modules of quiet zone on every side.
-      expect(geometry.qrRect.left - geometry.badgeRect.left, 40);
-      expect(geometry.badgeRect.right - geometry.qrRect.right, 40);
+      expect(geometry.qrRect, const Rect.fromLTWH(20, 20, 290, 290));
+      expect(geometry.clearingRect, const Rect.fromLTWH(130, 130, 70, 70));
+      // Two modules of quiet zone on every side.
+      expect(geometry.qrRect.left - geometry.badgeRect.left, 20);
+      expect(geometry.badgeRect.right - geometry.qrRect.right, 20);
       final reserved = _reservedMap();
-      for (var y = 12; y < 21; y++) {
-        for (var x = 12; x < 21; x++) {
+      for (var y = 11; y < 18; y++) {
+        for (var x = 11; x < 18; x++) {
           expect(
             reserved[y][x],
             isFalse,
@@ -295,26 +295,26 @@ void main() {
     test('centre clearing stays inside the H error-correction budget', () {
       final decoded = _decodeStream(kKhatwaShareQr);
       final damaged = List<int>.filled(_blockCount, 0);
-      for (var codeword = 0; codeword < 100; codeword++) {
-        final block = codeword < 36
+      for (var codeword = 0; codeword < 70; codeword++) {
+        final block = codeword < 26
             ? codeword % _blockCount
-            : (codeword - 36) % _blockCount;
+            : (codeword - 26) % _blockCount;
         var hit = false;
         for (var bit = 0; bit < 8; bit++) {
           final (x, y) = decoded.dataModules[codeword * 8 + bit];
-          if (x >= 12 && x < 21 && y >= 12 && y < 21) hit = true;
+          if (x >= 11 && x < 18 && y >= 11 && y < 18) hit = true;
         }
         if (hit) damaged[block]++;
       }
       for (final count in damaged) {
-        // 16 ECC codewords per block correct up to 8 unknown codeword errors.
-        expect(count, lessThanOrEqualTo(8));
+        // 22 ECC codewords per block correct up to 11 unknown codeword errors.
+        expect(count, lessThanOrEqualTo(11));
       }
     });
 
-    test('rejects text beyond version 4-H byte capacity', () {
+    test('rejects text beyond version 3-H byte capacity', () {
       expect(
-        () => encodeQr(List<String>.filled(35, 'a').join()),
+        () => encodeQr(List<String>.filled(25, 'a').join()),
         throwsArgumentError,
       );
     });
