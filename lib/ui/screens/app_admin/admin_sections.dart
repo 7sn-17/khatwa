@@ -20,6 +20,7 @@ import 'package:khatwa/ui/widgets/design/fit_name.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_group_avatar.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
+import 'package:khatwa/ui/widgets/design/verified_owner_badge.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/member_reset_sheet.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
@@ -1029,15 +1030,22 @@ class _RosterRow extends StatelessWidget {
             ),
             const SizedBox(width: 9),
             Expanded(
-              child: Text(
-                member.displayName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontSize: 13,
-                  color: t.ink,
-                ),
+              child: Row(
+                children: <Widget>[
+                  Flexible(
+                    child: Text(
+                      member.displayName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: AppTheme.fontFamily,
+                        fontSize: 13,
+                        color: t.ink,
+                      ),
+                    ),
+                  ),
+                  VerifiedOwnerBadge(userId: member.userId, size: 15),
+                ],
               ),
             ),
             if (member.isBanned) ...<Widget>[
@@ -1508,19 +1516,27 @@ class _UserCard extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
-                          KhatwaFitName(
-                            isMe
-                                ? '${user.displayName} · ${l10n.adminDashYou}'
-                                : user.displayName,
-                            textAlign: TextAlign.start,
-                            minEffectiveFontSize: 11,
-                            style: TextStyle(
-                              fontFamily: AppTheme.fontFamily,
-                              fontSize: 14.5,
-                              fontWeight: FontWeight.w700,
-                              height: 1.3,
-                              color: t.ink,
-                            ),
+                          Row(
+                            children: <Widget>[
+                              Flexible(
+                                child: KhatwaFitName(
+                                  isMe
+                                      ? '${user.displayName} · '
+                                            '${l10n.adminDashYou}'
+                                      : user.displayName,
+                                  textAlign: TextAlign.start,
+                                  minEffectiveFontSize: 11,
+                                  style: TextStyle(
+                                    fontFamily: AppTheme.fontFamily,
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.w700,
+                                    height: 1.3,
+                                    color: t.ink,
+                                  ),
+                                ),
+                              ),
+                              VerifiedOwnerBadge(userId: user.id, size: 17),
+                            ],
                           ),
                           if (user.email != null &&
                               user.email!.isNotEmpty) ...<Widget>[

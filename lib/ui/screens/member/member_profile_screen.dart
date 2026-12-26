@@ -18,6 +18,7 @@ import 'package:khatwa/ui/widgets/design/khatwa_load_gate.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_skeleton.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
 import 'package:khatwa/ui/widgets/design/lu_icons.dart';
+import 'package:khatwa/ui/widgets/design/verified_owner_badge.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -375,16 +376,24 @@ class _Head extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 10),
-        Text(
-          view.isSelf ? '${view.name} ${l10n.youInParens}' : view.name,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 24,
-            fontWeight: FontWeight.w700,
-            height: 1.35,
-            color: t.ink,
-            fontFamily: AppTheme.fontFamily,
-          ),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Flexible(
+              child: Text(
+                view.isSelf ? '${view.name} ${l10n.youInParens}' : view.name,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w700,
+                  height: 1.35,
+                  color: t.ink,
+                  fontFamily: AppTheme.fontFamily,
+                ),
+              ),
+            ),
+            VerifiedOwnerBadge(userId: view.userId, size: 21),
+          ],
         ),
       ],
     );

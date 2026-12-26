@@ -48,6 +48,7 @@ import 'package:khatwa/ui/widgets/design/khatwa_celebration.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_load_gate.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_skeleton.dart';
+import 'package:khatwa/ui/widgets/design/verified_owner_badge.dart';
 import 'package:khatwa/ui/widgets/design/points_message.dart';
 import 'package:khatwa/ui/widgets/design/wird_message.dart';
 import 'package:khatwa/ui/widgets/hero_arc.dart';
@@ -971,6 +972,7 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
                   suggestionCount:
                       ref.watch(suggestionsUnseenProvider).value ?? 0,
                   greeting: l10n.greeting,
+                  userId: myAccount?.id,
                   userName: myName,
                   avatarUrl: myAvatar,
                   onAvatarTap: widget.onOpenProfile,
@@ -1378,6 +1380,10 @@ class _NotFinishedSheetState extends State<_NotFinishedSheet> {
                                     fontFamily: AppTheme.fontFamily,
                                   ),
                                 ),
+                              ),
+                              VerifiedOwnerBadge(
+                                userId: members[i].id,
+                                size: 17,
                               ),
                               if (members[i].isCurrentUser)
                                 Container(

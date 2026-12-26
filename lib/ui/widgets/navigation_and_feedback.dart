@@ -10,6 +10,7 @@ import 'package:khatwa/logic/providers/effects_controller.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_celebration.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_megaphone.dart';
+import 'package:khatwa/ui/widgets/design/verified_owner_badge.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -845,6 +846,7 @@ class KhatwaTopBar extends StatelessWidget {
     required this.onBellTap,
     required this.userName,
     super.key,
+    this.userId,
     this.avatarUrl,
     this.greeting,
     this.unreadCount = 0,
@@ -852,6 +854,7 @@ class KhatwaTopBar extends StatelessWidget {
     this.onMegaphoneTap,
   });
 
+  final String? userId;
   final String? avatarUrl;
   final String userName;
   final String? greeting;
@@ -970,14 +973,23 @@ class KhatwaTopBar extends StatelessWidget {
                     fontFamily: AppTheme.fontFamily,
                   ),
                 ),
-                Text(
-                  userName,
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                    color: ink,
-                    fontFamily: AppTheme.fontFamily,
-                  ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Flexible(
+                      child: Text(
+                        userName,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
+                          color: ink,
+                          fontFamily: AppTheme.fontFamily,
+                        ),
+                      ),
+                    ),
+                    VerifiedOwnerBadge(userId: userId, size: 18),
+                  ],
                 ),
               ],
             ),

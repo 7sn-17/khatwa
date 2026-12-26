@@ -35,6 +35,7 @@ import 'package:khatwa/ui/widgets/design/khatwa_celebration.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_load_gate.dart';
 import 'package:khatwa/ui/widgets/design/lu_icons.dart';
+import 'package:khatwa/ui/widgets/design/verified_owner_badge.dart';
 import 'package:khatwa/ui/widgets/image_cropper.dart';
 import 'package:khatwa/ui/widgets/invite_gift_button.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
@@ -218,6 +219,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 ),
                 const SizedBox(height: 8),
                 _ProfileCard(
+                  userId: account?.id ?? profileData?.id,
                   name: name,
                   email: email,
                   avatarUrl: avatarUrl,
@@ -778,8 +780,12 @@ class _ProfileCard extends StatelessWidget {
     required this.uploading,
     required this.onTap,
     required this.onAvatarTap,
+    this.userId,
     this.avatarUrl,
   });
+
+  /// The signed-in member's id, for the verified-owner badge.
+  final String? userId;
 
   final String name;
   final String email;
@@ -845,7 +851,8 @@ class _ProfileCard extends StatelessWidget {
                             ),
                           ),
                         ),
-                        const SizedBox(width: 6),
+                        VerifiedOwnerBadge(userId: userId, size: 17),
+                        const SizedBox(width: 3),
                         // A pencil next to the name, so it is obvious the
                         // card is tappable and the name can be edited.
                         Icon(LucideIcons.pencil, size: 14, color: muted),

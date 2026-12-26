@@ -1,0 +1,88 @@
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show GlobalCupertinoLocalizations;
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:khatwa/core/theme/app_theme.dart';
+import 'package:khatwa/l10n/app_localizations.dart';
+import 'package:khatwa/logic/providers/verified_owner_provider.dart';
+import 'package:khatwa/ui/widgets/design/verified_owner_badge.dart';
+import 'package:material_ui/material_ui.dart';
+
+void main() {
+  const ownerId = 'owner-id';
+  const otherId = 'other-id';
+
+  Widget app(Widget child, {required String? owner}) => ProviderScope(
+    overrides: [verifiedOwnerIdProvider.overrideWith((ref) async => owner)],
+    child: ScreenUtilInit(
+      designSize: const Size(392.73, 800.73),
+      splitScreenMode: true,
+      builder: (context, _) => MaterialApp(
+        theme: AppTheme.light,
+        locale: const Locale('ar'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: const <LocalizationsDelegate<Object>>[
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        home: Scaffold(body: Center(child: child)),
+      ),
+    ),
+  );
+
+  testWidgets('the silver badge shows only for the verified owner', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app(
+        const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Text('المالك'),
+            VerifiedOwnerBadge(userId: ownerId),
+            Text('عضو'),
+            VerifiedOwnerBadge(userId: otherId),
+          ],
+        ),
+        owner: ownerId,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(SilverSeal), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('no badge renders when the server names no owner', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app(const VerifiedOwnerBadge(userId: ownerId), owner: null),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(SilverSeal), findsNothing);
+  });
+
+  testWidgets('tapping the badge opens the owner note at the bottom', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app(const VerifiedOwnerBadge(userId: ownerId), owner: ownerId),
+    );
+    await tester.pumpAndSettle();
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(VerifiedOwnerBadge)),
+    );
+    await tester.tap(find.byType(SilverSeal));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.verifiedOwnerTitle), findsOneWidget);
+    expect(find.text(l10n.verifiedOwnerNote), findsOneWidget);
+    await tester.tap(find.text(l10n.close));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.verifiedOwnerTitle), findsNothing);
+  });
+}

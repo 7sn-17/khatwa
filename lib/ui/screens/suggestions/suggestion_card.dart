@@ -7,6 +7,7 @@ import 'package:khatwa/data/models/suggestion.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/ui/screens/suggestions/suggestion_copy.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
+import 'package:khatwa/ui/widgets/design/verified_owner_badge.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -631,16 +632,23 @@ class _AuthorRow extends StatelessWidget {
                   fontFamily: AppTheme.fontFamily,
                 ),
               ),
-              Text(
-                author.displayName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: t.ink,
-                  fontFamily: AppTheme.fontFamily,
-                ),
+              Row(
+                children: <Widget>[
+                  Flexible(
+                    child: Text(
+                      author.displayName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: t.ink,
+                        fontFamily: AppTheme.fontFamily,
+                      ),
+                    ),
+                  ),
+                  VerifiedOwnerBadge(userId: author.id, size: 15),
+                ],
               ),
             ],
           ),
