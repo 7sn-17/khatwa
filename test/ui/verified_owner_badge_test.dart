@@ -6,17 +6,31 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
+import 'package:khatwa/data/repositories/profile_repository.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
-import 'package:khatwa/logic/providers/verified_owner_provider.dart';
+import 'package:khatwa/logic/providers/profile_provider.dart';
 import 'package:khatwa/ui/widgets/design/verified_owner_badge.dart';
 import 'package:material_ui/material_ui.dart';
+
+class _FakeProfileRepository extends ProfileRepository {
+  _FakeProfileRepository(this.owner);
+
+  final String? owner;
+
+  @override
+  Future<String?> fetchVerifiedOwnerId() async => owner;
+}
 
 void main() {
   const ownerId = 'owner-id';
   const otherId = 'other-id';
 
   Widget app(Widget child, {required String? owner}) => ProviderScope(
-    overrides: [verifiedOwnerIdProvider.overrideWith((ref) async => owner)],
+    overrides: [
+      profileRepositoryProvider.overrideWithValue(
+        _FakeProfileRepository(owner),
+      ),
+    ],
     child: ScreenUtilInit(
       designSize: const Size(392.73, 800.73),
       splitScreenMode: true,
