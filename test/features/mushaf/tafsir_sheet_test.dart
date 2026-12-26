@@ -135,8 +135,14 @@ void main() {
     expect(find.textContaining('البقرة'), findsWidgets);
     expect(find.text('الميسّر'), findsOneWidget);
     expect(find.text('المختصر'), findsOneWidget);
-    expect(find.text('تفسير الميسر للآية الأولى'), findsOneWidget);
-    expect(find.text('تفسير الميسر للآية الثانية'), findsNothing);
+    expect(
+      find.text('تفسير الميسر للآية الأولى', findRichText: true),
+      findsOneWidget,
+    );
+    expect(
+      find.text('تفسير الميسر للآية الثانية', findRichText: true),
+      findsNothing,
+    );
     // The current ayah's number is in the medallion and in its gold dot.
     expect(find.text('1'), findsNWidgets(2));
     expect(find.text('2'), findsOneWidget);
@@ -151,8 +157,14 @@ void main() {
 
     await tester.tap(find.text('2'));
     await settle(tester);
-    expect(find.text('تفسير الميسر للآية الأولى'), findsNothing);
-    expect(find.text('تفسير الميسر للآية الثانية'), findsOneWidget);
+    expect(
+      find.text('تفسير الميسر للآية الأولى', findRichText: true),
+      findsNothing,
+    );
+    expect(
+      find.text('تفسير الميسر للآية الثانية', findRichText: true),
+      findsOneWidget,
+    );
     expect(find.text('1'), findsOneWidget);
     expect(find.text('2'), findsNWidgets(2));
   });
@@ -166,7 +178,10 @@ void main() {
     await tester.tap(find.text('المختصر'));
     await settle(tester);
 
-    expect(find.text('تفسير المختصر للآية الأولى'), findsOneWidget);
+    expect(
+      find.text('تفسير المختصر للآية الأولى', findRichText: true),
+      findsOneWidget,
+    );
     await tester.tap(find.text('2'));
     await settle(tester);
     expect(
@@ -183,11 +198,17 @@ void main() {
 
     await tester.tap(find.text('2'));
     await settle(tester);
-    expect(find.text('تفسير الميسر للآية الثانية'), findsOneWidget);
+    expect(
+      find.text('تفسير الميسر للآية الثانية', findRichText: true),
+      findsOneWidget,
+    );
 
     await tester.tap(find.text('المختصر'));
     await settle(tester);
-    expect(find.text('تفسير الميسر للآية الثانية'), findsNothing);
+    expect(
+      find.text('تفسير الميسر للآية الثانية', findRichText: true),
+      findsNothing,
+    );
     expect(
       find.text('لا يتوفر تفسير لهذه الآية في هذا الكتاب.'),
       findsOneWidget,
@@ -202,7 +223,10 @@ void main() {
 
     expect(find.text('الميسّر'), findsOneWidget);
     expect(find.text('المختصر'), findsOneWidget);
-    expect(find.text('تفسير الميسر للآية الأولى'), findsOneWidget);
+    expect(
+      find.text('تفسير الميسر للآية الأولى', findRichText: true),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
 }

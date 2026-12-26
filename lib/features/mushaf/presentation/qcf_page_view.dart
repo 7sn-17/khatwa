@@ -1546,7 +1546,7 @@ class _PageFrame {
       bandSide: math.max<double>(16, w * 0.05),
       nameStyle: TextStyle(
         fontFamily: kQuranicFace,
-        fontSize: math.max<double>(11, header * 0.82),
+        fontSize: math.max<double>(11, header * 0.76),
         fontWeight: FontWeight.w700,
         height: 1,
         color: labelInk,
@@ -1595,10 +1595,10 @@ class _PageHeaderLabel extends StatelessWidget {
         textScaler: TextScaler.noScaling,
         style: style,
       ),
-      const SizedBox(height: 3),
+      const SizedBox(height: 2),
       Container(
         width: 44,
-        height: 1.6,
+        height: 1.4,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(1),
           gradient: LinearGradient(
