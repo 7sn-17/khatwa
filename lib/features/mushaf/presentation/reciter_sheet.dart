@@ -26,7 +26,6 @@ Future<void> showReciterSheet(
   return showMushafGlassSheet<void>(
     context: context,
     theme: theme,
-    maxHeightFactor: 0.86,
     builder: (sheetContext) =>
         _ReciterSheet(currentId: currentId, onPick: onPick, theme: theme),
   );

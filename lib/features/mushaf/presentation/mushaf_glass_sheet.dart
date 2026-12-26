@@ -37,7 +37,6 @@ Future<T?> showMushafGlassSheet<T>({
     context: context,
     isScrollControlled: true,
     isDismissible: isDismissible,
-    useSafeArea: false,
     backgroundColor: Colors.transparent,
     elevation: 0,
     barrierColor: resolved.glassDark
@@ -59,7 +58,7 @@ Future<T?> showMushafGlassSheet<T>({
           child: Padding(
             padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
             child: ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: maxHeight.toDouble()),
+              constraints: BoxConstraints(maxHeight: maxHeight),
               child: Material(
                 type: MaterialType.transparency,
                 child: ReaderGlass(

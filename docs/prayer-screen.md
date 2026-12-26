@@ -107,7 +107,7 @@ row toggles تنبيه / بدون. `hosting/adhan/` was deleted.
 ## Share today's prayer times (2026-12-26)
 
 The top bar adds a share icon beside the widget and settings icons. It draws
-today's prayer-times card offline with `PictureRecorder` (compact 1080×1280
+today's prayer-times card offline with `PictureRecorder` (compact 1080×1180
 PNG) in Khatwa's emerald/gold identity: localised today's date, Umm al-Qura
 Hijri date (or tabular fallback), the member's city/location with a
 location-pin mark, the five obligatory prayer times in the app's 12-hour display

@@ -8,6 +8,7 @@ import 'package:khatwa/core/storage/shared_preferences_provider.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/core/time/damascus_time.dart';
+import 'package:khatwa/data/repositories/reading_activity_repository.dart';
 import 'package:khatwa/features/mushaf/application/mushaf_providers.dart';
 import 'package:khatwa/features/mushaf/application/qcf_providers.dart';
 import 'package:khatwa/features/mushaf/application/recitation_controller.dart';
@@ -28,7 +29,6 @@ import 'package:khatwa/features/mushaf/presentation/reader_chrome.dart';
 import 'package:khatwa/features/mushaf/presentation/recitation_card.dart';
 import 'package:khatwa/features/mushaf/presentation/tafsir_sheet.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
-import 'package:khatwa/data/repositories/reading_activity_repository.dart';
 import 'package:khatwa/logic/providers/mazayada_provider.dart';
 import 'package:khatwa/logic/providers/mushaf_reader_provider.dart';
 import 'package:khatwa/logic/providers/reading_activity_provider.dart';
@@ -1819,7 +1819,6 @@ class _ReaderMenuRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fg = readerChromeFg(theme);
-    final muted = fg.withValues(alpha: 0.62);
     final active = theme.glassDark ? kReaderEmeraldBright : kReaderEmerald;
     return Container(
       margin: const EdgeInsets.only(top: 6),

@@ -673,8 +673,6 @@
   "rankingHelpIntro": "حسابُ النقاط كاملاً، ومعنى كل ترتيب من الترتيبات الخمسة.",
   "rankingHelpPointsTitle": "من أين تأتي نقاطك؟",
   "rankingHelpPointsIntro": "لا شيء هنا على المظهر أو على عدد الأيام: كل نقطة تأتي من قراءة.",
-  "rankingHelpPointFinish": "إنهاء ورد اليوم",
-  "rankingHelpPointFinishValue": "+١٠",
   "rankingHelpPointPages": "كل صفحة من ورد اليوم المستحق",
   "rankingHelpPointPagesValue": "نقطتان لكل صفحة، حتى ٢٠ صفحة",
   "rankingHelpPointEarly": "أنهيت قبل الظهر بتوقيت دمشق",

@@ -74,7 +74,7 @@ class ReaderGlass extends StatelessWidget {
             ),
             border: Border.all(
               color: border.withValues(alpha: dark ? 0.34 : 0.92),
-              width: 1.0,
+              width: 1,
             ),
           ),
           child: child,

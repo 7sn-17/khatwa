@@ -58,7 +58,7 @@ abstract final class PrayerTimesShare {
   static const double width = 1080;
 
   /// Export height in pixels — compact, with no dead space under the card.
-  static const double height = 1280;
+  static const double height = 1180;
 
   /// Renders the artwork to a complete PNG file, or null on any failure.
   static Future<File?> render({
@@ -297,12 +297,7 @@ abstract final class PrayerTimesShare {
         final rowTop = cardTop + cardPad + i * rowHeight;
         if (i > 0) {
           canvas.drawRect(
-            Rect.fromLTWH(
-              cardLeft + 28,
-              rowTop,
-              cardRight - cardLeft - 56,
-              1.0,
-            ),
+            Rect.fromLTWH(cardLeft + 28, rowTop, cardRight - cardLeft - 56, 1),
             Paint()..color = tokens.line.withValues(alpha: 0.9),
           );
         }
@@ -347,7 +342,7 @@ abstract final class PrayerTimesShare {
 
       // Footer: one unified QR badge, compact and centred under the card.
       const qrSize = 190.0;
-      final qrTop = height - qrSize - 26;
+      const qrTop = height - qrSize - 26;
       final qrRect = Rect.fromLTWH((width - qrSize) / 2, qrTop, qrSize, qrSize);
       canvas.drawRect(
         Rect.fromCenter(

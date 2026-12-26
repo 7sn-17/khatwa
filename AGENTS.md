@@ -329,12 +329,12 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
   clipped content, light/dark, large fonts; buttons use minHeight + maxLines 2;
   no nested `KhatwaDialogBody`.** Dim on route barrier (barrierColor), never
   full-screen box inside page; light/dark dims 0x5905140F/0x9905140F. No
-  `BackdropFilter` anywhere except the reader chrome glass (sigma 34, no drop
-  shadows); no blur barriers. OTA surfaces
+  `BackdropFilter` anywhere except the mushaf glass (reader chrome and its
+  overlays, sigma 46, no drop shadows); no blur barriers. OTA surfaces
   (`patch_banner.dart`, `update_dialog.dart`, `whats_new_dialog.dart`) restyle
   freely, never logic. See `docs/adhkar-screen.md` → dialog sizing.
 - **Badge explanation:** every badge shown anywhere in the app (Statistics 16-badge grid, profile/member earned grids, celebration) is tappable and opens `BadgeInfoDialog`: artwork, meaning, how-to-earn text, earned/locked state and (when the server provides a target) real progress + remaining. Badge definitions carry `howTo`; no dead badge taps.
-- **Prayer share image:** 1080×1600 offline PNG adds a vector prayer icon per time (Fajr dawn, Dhuhr sun, Asr afternoon, Maghrib sunset, Isha crescent), a location-pin icon in the refined location pill, and richer gradient/border containers for location and times; still image-only and verified complete before sharing.
+- **Prayer share image:** compact 1080×1180 offline PNG with date/Hijri/location (location-pin icon kept) and a compact times panel: time on the left, prayer name flush right, no prayer glyph discs; smaller unified QR badge at the bottom; still image-only and verified complete before sharing.
 - **Overlays/effects:** `blurEffectsProvider` (default on) gates toast shadow/
   spring via Appearance → «تقليل التأثيرات»; no blur. Reduce-motion via
   `MediaQuery.disableAnimations` honored by celebrations/adhkar/cards.
@@ -521,7 +521,7 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
 - **Push tiers:** see notifications above.
 - **Queued notifications:** statement-level trigger once per transaction;
   never per-row; never rely on caller poke.
-- **Phone notification channels (2026-12-26):** fresh MAX-importance identities so every push/local alert is heads-up even on existing installs: `khatwa_activity_v2` (sender v27 + manifest default), `wird_reminders_v2`, `prayer_notifications_v2`, `adhkar_reminders_v1`; foreground in-app banner stays. Local adhkar reminders: three fixed Damascus times (07:00/17:00/21:30), one persisted «تذكير الأذكار» switch (default on), payload taps open that reading screen; Profile shows `my_adhkar_stats()` morning/evening streaks + completed days. Prayer header share draws today's image-only PNG (1080×1600, verified complete) with date/location/five times and the unified QR badge. Mushaf tab `_Pressable` uses `StackFit.passthrough` so page/surah/juz cards fill their press cell. Duas gateway/category screens use clean borderless centred `DuaScreenHeader` (no image/header) and door cards share the `.985` press spring; door cards wrap their decorative circle in `ClipRRect` (`Clip.antiAlias`) inside the card's 22 radius so no square corner edge shows; ranking chips order النقاط، الصفحات، الختمات، السلسلة، الدعوات.
+- **Phone notification channels (2026-12-26):** fresh MAX-importance identities so every push/local alert is heads-up even on existing installs: `khatwa_activity_v2` (sender v27 + manifest default), `wird_reminders_v2`, `prayer_notifications_v2`, `adhkar_reminders_v1`; foreground in-app banner stays. Local adhkar reminders: three fixed Damascus times (07:00/17:00/21:30), one persisted «تذكير الأذكار» switch (default on), payload taps open that reading screen; Profile shows `my_adhkar_stats()` morning/evening streaks + completed days. Prayer header share draws today's compact image-only PNG (1080×1180, verified complete) with date/location/five times and the unified QR badge. Mushaf tab `_Pressable` uses `StackFit.passthrough` so page/surah/juz cards fill their press cell. Duas gateway/category screens use clean borderless centred `DuaScreenHeader` (no image/header) and door cards share the `.985` press spring; door cards wrap their decorative circle in `ClipRRect` (`Clip.antiAlias`) inside the card's 22 radius so no square corner edge shows; ranking chips order النقاط، الصفحات، الختمات، السلسلة، الدعوات.
 - **Sender deployment:** `send-notifications` `verify_jwt: false` pinned
   `supabase/config.toml`; check `list_edge_functions` after deploy; 401 in
   `net._http_response` = setting; never write `failed` rows (inbox `sent` with
