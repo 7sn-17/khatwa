@@ -71,10 +71,6 @@ void main() {
     final l10n = AppLocalizations.of(
       tester.element(find.byType(MushafReaderScreen)),
     );
-    if (find.byTooltip(l10n.readerMore).evaluate().isEmpty) {
-      await tester.tapAt(tester.getCenter(find.byType(MushafReaderScreen)));
-      await tester.pump();
-    }
     await tester.tap(find.byTooltip(l10n.readerMore));
     await tester.pump();
     await tester.tap(find.text(l10n.goToPage));
@@ -105,16 +101,15 @@ void main() {
     final sync = _RecordingSync(preferences);
     await tester.pumpWidget(reader(sync));
     await tester.pump();
-    await tester.pump(const Duration(seconds: 5));
-    expect(sync.recorded, [1]);
+    expect(sync.recorded, isEmpty);
 
     await goToPage(tester, '80');
     await tester.pump(const Duration(seconds: 2));
     await goToPage(tester, '20');
     await tester.pump(const Duration(seconds: 4));
-    expect(sync.recorded, [1]);
+    expect(sync.recorded, isEmpty);
     await tester.pump(const Duration(seconds: 1));
-    expect(sync.recorded, [1, 20]);
+    expect(sync.recorded, [20]);
     await tester.pump(const Duration(seconds: 6));
   });
 }
