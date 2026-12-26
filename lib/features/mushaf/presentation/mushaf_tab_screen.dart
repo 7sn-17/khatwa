@@ -1132,25 +1132,31 @@ class _SurahGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0);
     return GridView.builder(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 2,
         mainAxisSpacing: 10,
         crossAxisSpacing: 10,
-        childAspectRatio: 1.15,
+        // The card fills its whole grid cell now; the cell grows with large
+        // fonts so the ornament, name, count and page line never overflow.
+        mainAxisExtent: 166 + (scale - 1) * 84,
       ),
       itemCount: surahs.length,
       itemBuilder: (context, index) {
         final surah = surahs[index];
         final madani = _madaniSurahs.contains(surah);
         final startPage = kMushafSurahs[surah - 1].startPage;
+        final muted = Theme.of(context).brightness == Brightness.dark
+            ? KhatwaColors.darkMuted
+            : KhatwaColors.lightMuted;
         return _Pressable(
           onTap: () => onTap(surah),
           borderRadius: BorderRadius.circular(20),
           child: Container(
-            padding: const EdgeInsets.all(15),
+            padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: Theme.of(context).cardColor,
               border: Border.all(
@@ -1164,70 +1170,87 @@ class _SurahGrid extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: <Widget>[
                     _SurahOrnament(
                       number: surah,
                       size: 38,
                       numberColor: _emeraldFor(context),
                     ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).brightness == Brightness.dark
-                            ? KhatwaColors.darkSoft
-                            : KhatwaColors.lightSoft,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        madani ? l10n.madani : l10n.makki,
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: _emeraldFor(context),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color:
+                                Theme.of(context).brightness == Brightness.dark
+                                ? KhatwaColors.darkSoft
+                                : KhatwaColors.lightSoft,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            madani ? l10n.madani : l10n.makki,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: _emeraldFor(context),
+                            ),
+                          ),
                         ),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 10),
-                Text(
-                  '${l10n.surahNamePrefix} '
-                  '${mushafSurahNames(l10n)[surah - 1]}',
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                    height: 1.35,
+                const SizedBox(height: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: <Widget>[
+                      Flexible(
+                        child: Text(
+                          '${l10n.surahNamePrefix} '
+                          '${mushafSurahNames(l10n)[surah - 1]}',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w800,
+                            height: 1.3,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        l10n.ayahsCount(kMushafSurahs[surah - 1].ayahCount),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 12, color: muted),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 3),
-                Text(
-                  l10n.ayahsCount(kMushafSurahs[surah - 1].ayahCount),
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Theme.of(context).brightness == Brightness.dark
-                        ? KhatwaColors.darkMuted
-                        : KhatwaColors.lightMuted,
-                  ),
-                ),
-                const Spacer(),
+                const SizedBox(height: 4),
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: <Widget>[
-                    Text(
-                      '${l10n.juz} ${_juzOfPage(startPage)}',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Theme.of(context).brightness == Brightness.dark
-                            ? KhatwaColors.darkMuted
-                            : KhatwaColors.lightMuted,
+                    Expanded(
+                      child: Text(
+                        '${l10n.juz} ${_juzOfPage(startPage)}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 12, color: muted),
                       ),
                     ),
+                    const SizedBox(width: 6),
                     Text(
                       '${l10n.page} $startPage',
+                      maxLines: 1,
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w800,
@@ -1378,6 +1401,7 @@ class _JuzSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final tokens = KhatwaTokens.of(context);
+    final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -1386,14 +1410,15 @@ class _JuzSection extends StatelessWidget {
         GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             // Two columns on purpose: thirty cells in three cramped columns
             // left no room for the surah a juz begins with, which is the one
-            // thing that makes a juz recognisable.
+            // thing that makes a juz recognisable. The cell grows with large
+            // fonts and the card fills it completely.
             crossAxisCount: 2,
             mainAxisSpacing: 12,
             crossAxisSpacing: 12,
-            childAspectRatio: 2.6,
+            mainAxisExtent: 78 + (scale - 1) * 32,
           ),
           itemCount: kMushafAjza.length,
           itemBuilder: (context, index) {
@@ -1789,28 +1814,39 @@ class _PageTile extends StatelessWidget {
     return _Pressable(
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-        decoration: BoxDecoration(
-          color: tokens.card,
-          border: Border.all(color: tokens.line),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: <Widget>[
-            Text('$page', style: KhatwaText.rowTitle(tokens.ink)),
-            const SizedBox(height: 5),
-            Flexible(
-              child: Text(
-                label,
-                textAlign: TextAlign.center,
-                maxLines: 2,
+      child: MediaQuery.withClampedTextScaling(
+        // The page cell's press area is the owner-approved size; keep the
+        // fixed 78px cell and let the tiny text cap its scaling so the number
+        // and surah names never overflow it at large system fonts.
+        maxScaleFactor: 1.2,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+          decoration: BoxDecoration(
+            color: tokens.card,
+            border: Border.all(color: tokens.line),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: <Widget>[
+              Text(
+                '$page',
+                maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: KhatwaText.meta(tokens.muted),
+                style: KhatwaText.rowTitle(tokens.ink),
               ),
-            ),
-          ],
+              const SizedBox(height: 4),
+              Flexible(
+                child: Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: KhatwaText.meta(tokens.muted),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
