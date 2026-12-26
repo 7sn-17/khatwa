@@ -124,6 +124,8 @@ void main() {
 
   testWidgets('«مزايدة» answers with the session', (tester) async {
     final answer = await openCard(tester);
+    await tester.ensureVisible(find.text('مزايدة'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('مزايدة'));
     await tester.pumpAndSettle();
     expect(answer(), WirdDoneChoice.mazayada);
@@ -132,6 +134,8 @@ void main() {
 
   testWidgets('«إنهاء الورد» answers with the end', (tester) async {
     final answer = await openCard(tester);
+    await tester.ensureVisible(find.text('إنهاء الورد'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('إنهاء الورد'));
     await tester.pumpAndSettle();
     expect(answer(), WirdDoneChoice.finish);
