@@ -298,7 +298,7 @@ abstract final class PrayerTimesShare {
       const footerTop = height - 180;
       canvas.drawRect(
         Rect.fromCenter(
-          center: Offset(width / 2, footerTop - 26),
+          center: const Offset(width / 2, footerTop - 26),
           width: 190,
           height: 2,
         ),

@@ -24,11 +24,15 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     final controller = ScrollController();
     addTearDown(controller.dispose);
-    return ProviderScope(
+    final container = ProviderContainer(
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
         qcfSearchWarmupProvider.overrideWith((ref) async {}),
       ],
+    );
+    addTearDown(container.dispose);
+    return UncontrolledProviderScope(
+      container: container,
       child: MaterialApp(
         theme: AppTheme.light,
         locale: const Locale('ar'),

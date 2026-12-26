@@ -1,6 +1,7 @@
 import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/features/adhkar/application/adhkar_progress.dart';
 import 'package:khatwa/features/adhkar/data/adhkar_content.dart';
+import 'package:khatwa/features/azkar_lab/reading/adhkar_colors.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_reading_screen.dart';
 import 'package:khatwa/features/azkar_lab/reading/dua_screen_header.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
@@ -262,7 +263,7 @@ class _DuaDoorCardState extends State<_DuaDoorCard> {
                         const SizedBox(width: 5),
                         Flexible(
                           child: Text(
-                            countLabel!,
+                            countLabel,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
