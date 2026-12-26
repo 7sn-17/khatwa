@@ -13,6 +13,7 @@ import 'package:khatwa/features/prayer/application/prayer_gate.dart';
 import 'package:khatwa/features/prayer/application/prayer_providers.dart';
 import 'package:khatwa/features/updates/presentation/update_gate.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
+import 'package:khatwa/logic/providers/adhkar_reminder_provider.dart';
 import 'package:khatwa/logic/providers/reminder_provider.dart';
 import 'package:khatwa/logic/providers/theme_mode_controller.dart';
 import 'package:khatwa/ui/widgets/device_registrar.dart';
@@ -56,6 +57,7 @@ class KhatwaApp extends ConsumerWidget {
     // groups come from the device's own store.
     ref
       ..watch(reminderBootstrapProvider)
+      ..watch(adhkarReminderBootstrapProvider)
       // The prayer feature's notification plugin and travel task are prepared
       // once per launch; this schedules nothing until the member opens it.
       ..watch(prayerNotificationsBootstrapProvider);

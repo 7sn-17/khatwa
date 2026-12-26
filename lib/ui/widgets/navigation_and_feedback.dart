@@ -48,7 +48,7 @@ void Function() showKhatwaBusy(BuildContext context, String message) {
             // unbounded width and Flutter painted overflow stripes under the
             // text.
             constraints: const BoxConstraints(maxWidth: 300),
-            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 20),
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
             decoration: BoxDecoration(
               color: isDark ? KhatwaColors.darkCard : Colors.white,
               borderRadius: BorderRadius.circular(20),
@@ -2396,33 +2396,76 @@ class KhatwaDialogCard extends StatelessWidget {
     final maxHeight = (MediaQuery.sizeOf(context).height - keyboard) * 0.88;
 
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 22),
-      constraints: const BoxConstraints(maxWidth: 400),
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+      margin: const EdgeInsets.symmetric(horizontal: 20),
+      constraints: const BoxConstraints(maxWidth: 360),
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(26),
         boxShadow: const <BoxShadow>[
           BoxShadow(
             color: Color(0x6105140F),
-            blurRadius: 70,
-            offset: Offset(0, 30),
+            blurRadius: 56,
+            offset: Offset(0, 24),
           ),
         ],
       ),
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: maxHeight),
         child: KhatwaDialogBody(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+          child: Stack(
             children: <Widget>[
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Center(
+                    child: Container(
+                      width: 50,
+                      height: 50,
+                      decoration: BoxDecoration(
+                        color: soft,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(icon, size: 22, color: emerald),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    title,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 18.5,
+                      fontWeight: FontWeight.w800,
+                      color: ink,
+                      height: 1.35,
+                      fontFamily: AppTheme.fontFamily,
+                    ),
+                  ),
+                  if (subtitle != null) ...<Widget>[
+                    const SizedBox(height: 4),
+                    Text(
+                      subtitle!,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        height: 1.7,
+                        color: muted,
+                        fontFamily: AppTheme.fontFamily,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 14),
+                  child,
+                ],
+              ),
               if (onClose != null)
-                Align(
-                  alignment: AlignmentDirectional.centerEnd,
+                PositionedDirectional(
+                  top: 0,
+                  end: 0,
                   child: SizedBox(
-                    width: 34,
-                    height: 34,
+                    width: 32,
+                    height: 32,
                     child: Material(
                       color: soft,
                       shape: const CircleBorder(),
@@ -2433,50 +2476,12 @@ class KhatwaDialogCard extends StatelessWidget {
                         child: Semantics(
                           button: true,
                           label: closeLabel,
-                          child: Icon(LucideIcons.x, size: 17, color: muted),
+                          child: Icon(LucideIcons.x, size: 16, color: muted),
                         ),
                       ),
                     ),
                   ),
                 ),
-              Center(
-                child: Container(
-                  width: 54,
-                  height: 54,
-                  decoration: BoxDecoration(
-                    color: soft,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(icon, size: 24, color: emerald),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                title,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 19,
-                  fontWeight: FontWeight.w800,
-                  color: ink,
-                  height: 1.35,
-                  fontFamily: AppTheme.fontFamily,
-                ),
-              ),
-              if (subtitle != null) ...<Widget>[
-                const SizedBox(height: 5),
-                Text(
-                  subtitle!,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    height: 1.8,
-                    color: muted,
-                    fontFamily: AppTheme.fontFamily,
-                  ),
-                ),
-              ],
-              const SizedBox(height: 16),
-              child,
             ],
           ),
         ),
@@ -2532,16 +2537,17 @@ Future<bool?> showKhatwaConfirm(
             children: <Widget>[
               Center(
                 child: Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 22),
-                  padding: const EdgeInsets.fromLTRB(22, 26, 22, 20),
+                  margin: const EdgeInsets.symmetric(horizontal: 20),
+                  constraints: const BoxConstraints(maxWidth: 340),
+                  padding: const EdgeInsets.fromLTRB(20, 22, 20, 18),
                   decoration: BoxDecoration(
                     color: Theme.of(context).cardColor,
                     borderRadius: BorderRadius.circular(26),
                     boxShadow: const <BoxShadow>[
                       BoxShadow(
                         color: Color(0x6105140F),
-                        blurRadius: 70,
-                        offset: Offset(0, 30),
+                        blurRadius: 56,
+                        offset: Offset(0, 24),
                       ),
                     ],
                   ),
@@ -2550,8 +2556,8 @@ Future<bool?> showKhatwaConfirm(
                       mainAxisSize: MainAxisSize.min,
                       children: <Widget>[
                         Container(
-                          width: 58,
-                          height: 58,
+                          width: 52,
+                          height: 52,
                           // HTML: a circle medallion — danger #fdecea,
                           // primary soft.
                           decoration: BoxDecoration(
@@ -2565,20 +2571,21 @@ Future<bool?> showKhatwaConfirm(
                             shape: BoxShape.circle,
                           ),
                           alignment: Alignment.center,
-                          child: Icon(icon, size: 27, color: accent),
+                          child: Icon(icon, size: 25, color: accent),
                         ),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 10),
                         Text(
                           title,
                           textAlign: TextAlign.center,
                           style: const TextStyle(
-                            fontSize: 19,
+                            fontSize: 18.5,
                             fontWeight: FontWeight.w700,
+                            height: 1.35,
                             fontFamily: AppTheme.fontFamily,
                             decoration: TextDecoration.none,
                           ),
                         ),
-                        const SizedBox(height: 7),
+                        const SizedBox(height: 6),
                         ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 300),
                           child: Text(
@@ -2586,7 +2593,7 @@ Future<bool?> showKhatwaConfirm(
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               fontSize: 13.5,
-                              height: 1.9,
+                              height: 1.75,
                               color: Theme.of(context)
                                   .textTheme
                                   .bodyMedium
@@ -2596,12 +2603,14 @@ Future<bool?> showKhatwaConfirm(
                             ),
                           ),
                         ),
-                        const SizedBox(height: 20),
+                        const SizedBox(height: 16),
                         Row(
                           children: <Widget>[
                             Expanded(
-                              child: SizedBox(
-                                height: 54,
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  minHeight: 48,
+                                ),
                                 child: TextButton(
                                   onPressed: () =>
                                       Navigator.of(context).pop(false),
@@ -2612,19 +2621,25 @@ Future<bool?> showKhatwaConfirm(
                                       borderRadius: BorderRadius.circular(16),
                                     ),
                                     textStyle: const TextStyle(
-                                      fontSize: 15.5,
+                                      fontSize: 15,
                                       fontWeight: FontWeight.w700,
                                       fontFamily: AppTheme.fontFamily,
                                     ),
                                   ),
-                                  child: Text(cancelLabel),
+                                  child: Text(
+                                    cancelLabel,
+                                    maxLines: 2,
+                                    textAlign: TextAlign.center,
+                                  ),
                                 ),
                               ),
                             ),
                             const SizedBox(width: 9),
                             Expanded(
-                              child: SizedBox(
-                                height: 54,
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  minHeight: 48,
+                                ),
                                 child: ElevatedButton(
                                   onPressed: () =>
                                       Navigator.of(context).pop(true),
@@ -2648,12 +2663,16 @@ Future<bool?> showKhatwaConfirm(
                                       borderRadius: BorderRadius.circular(16),
                                     ),
                                     textStyle: const TextStyle(
-                                      fontSize: 15.5,
+                                      fontSize: 15,
                                       fontWeight: FontWeight.w700,
                                       fontFamily: AppTheme.fontFamily,
                                     ),
                                   ),
-                                  child: Text(confirmLabel),
+                                  child: Text(
+                                    confirmLabel,
+                                    maxLines: 2,
+                                    textAlign: TextAlign.center,
+                                  ),
                                 ),
                               ),
                             ),

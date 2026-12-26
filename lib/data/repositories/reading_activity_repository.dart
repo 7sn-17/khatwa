@@ -62,6 +62,7 @@ class PageReadEvent {
     required this.shownAt,
     required this.completedAt,
     this.groupId,
+    this.assignmentId,
   });
 
   /// Decodes a queued event.
@@ -70,6 +71,7 @@ class PageReadEvent {
     shownAt: DateTime.tryParse('${json['shown_at']}') ?? DateTime.now(),
     completedAt: DateTime.tryParse('${json['completed_at']}') ?? DateTime.now(),
     groupId: json['group_id'] as String?,
+    assignmentId: json['assignment_id'] as String?,
   );
 
   /// Mushaf page number.
@@ -78,11 +80,14 @@ class PageReadEvent {
   /// When the page settled on screen.
   final DateTime shownAt;
 
-  /// When it had stayed for 30 seconds.
+  /// When it was recorded (kept for the legacy queue shape).
   final DateTime completedAt;
 
   /// The group session, when one is open.
   final String? groupId;
+
+  /// The daily assignment whose page this is, when reading a wird.
+  final String? assignmentId;
 
   /// Encodes for the offline queue.
   Map<String, Object?> toJson() => <String, Object?>{
@@ -90,6 +95,7 @@ class PageReadEvent {
     'shown_at': shownAt.toUtc().toIso8601String(),
     'completed_at': completedAt.toUtc().toIso8601String(),
     'group_id': groupId,
+    if (assignmentId != null) 'assignment_id': assignmentId,
   };
 }
 
@@ -127,7 +133,29 @@ class ReadingActivityRepository {
     }
   }
 
-  /// Records one page display that lasted at least 30 seconds.
+  /// Records one page actually shown inside today's assignment.
+  ///
+  /// The server validates ownership, day, assignment range and frozen state;
+  /// the call is idempotent per page.
+  Future<bool> recordReadingPage({
+    required String assignmentId,
+    required int page,
+  }) async {
+    try {
+      final result = await SupabaseService.client.rpc<Object?>(
+        'record_reading_page',
+        params: <String, Object?>{'p_assignment': assignmentId, 'p_page': page},
+      );
+      return result == true;
+    } on PostgrestException catch (error) {
+      if (_permanent(error.message)) {
+        throw ReadingActivityRejected(error.message);
+      }
+      rethrow;
+    }
+  }
+
+  /// Legacy page-display event kept for old queued records only.
   Future<void> recordPageDisplay(PageReadEvent event) async {
     try {
       await SupabaseService.client.rpc<Object?>(

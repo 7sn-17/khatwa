@@ -6,8 +6,8 @@
 -- It proves the model the owner approved: a member's wird ends where the group's
 -- portion for the day ends, so a miss becomes a contiguous backlog that one
 -- finish clears; a member who read ahead keeps reading their own next pages; a
--- closed khatmah hands out nothing; and owed pages earn no points while the
--- day's portion and a bid's extra pages are billed in full.
+-- closed khatmah hands out nothing; and a completed catch-up assignment now
+-- counts its full range (backlog pages included) under the usual caps.
 
 create temp table t_check (
   n serial primary key,
@@ -123,8 +123,7 @@ begin
   values ('1.4 a closed khatmah (604) hands out nothing', x = 0,
           'assignments=' || x);
 
-  -- ===== 2. Points: the portion is billed, the backlog is not ===========
-  -- A page counts only after it was displayed for 30 seconds.
+  -- ===== 2. Points: the full assignment (backlog + due) counts ===========
   insert into public.page_reads (
     user_id, day, page, group_id, first_shown_at, counted_at
   )
@@ -159,8 +158,8 @@ begin
     where user_id = ua and source = 'daily'
       and day = (now() at time zone 'Asia/Damascus')::date;
   insert into t_check (name, ok, detail)
-  values ('2.2 a catch-up day counts unique pages once across groups',
-          x = 20 and y = 50, 'pages=' || x || ' points=' || y);
+  values ('2.2 a catch-up day counts all 40 unique pages once across groups',
+          x = 40 and y = 50, 'pages=' || x || ' points=' || y);
 
   -- ===== 3. A bid's extra pages are billed in full =====================
   insert into public.page_reads (
@@ -186,7 +185,7 @@ begin
     where group_id = gC and user_id = ua;
   insert into t_check (name, ok, detail)
   values ('3.1 the bid''s ten extra pages add 10 points and keep pointer 130',
-          x = 50 and y = 60 and pr = 130,
+          x = 60 and y = 60 and pr = 130,
           'pages=' || x || ' points=' || y || ' pointer=' || pr);
 
   -- The next day's wird continues from the bid, not from the group.

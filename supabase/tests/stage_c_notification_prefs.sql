@@ -49,12 +49,12 @@ begin
   from unnest(array[
     'nudge', 'friend_bid', 'winner', 'friend_finished',
     'khatmah_approaching', 'khatmah_finished',
-    'group_frozen', 'freeze_available'
+    'group_frozen', 'group_broken', 'streak_broken', 'freeze_available'
   ]) as t(kind)
   where public.notification_allowed(ua, t.kind);
   insert into t_check (name, ok, detail)
   values ('a member who never touched a switch gets everything',
-          allowed = 8, 'allowed=' || allowed || '/8');
+          allowed = 10, 'allowed=' || allowed || '/10');
 
   select count(*) into rows_n from public.my_notification_prefs() p;
   select count(*) into allowed from public.my_notification_prefs() p
@@ -74,14 +74,16 @@ begin
     ('khatmah_approaching', 'khatmah'),
     ('khatmah_finished', 'khatmah'),
     ('group_frozen', 'streak'),
+    ('group_broken', 'streak'),
+    ('streak_broken', 'streak'),
     ('freeze_available', 'streak'),
     ('achievement', 'streak'),
     ('weekly_summary', 'streak')
   ) as m(type, kind)
   where public.notification_pref_kind(m.type) = m.kind;
   insert into t_check (name, ok, detail)
-  values ('every switchable kind maps to its switch', allowed = 10,
-          'mapped=' || allowed || '/10');
+  values ('every switchable kind maps to its switch', allowed = 12,
+          'mapped=' || allowed || '/12');
 
   select count(*) into allowed
   from (values
@@ -108,11 +110,12 @@ begin
 
   select count(*) into allowed
   from unnest(array['friend_bid', 'winner', 'friend_finished',
-                    'khatmah_finished', 'group_frozen']) as t(kind)
+                    'khatmah_finished', 'group_frozen', 'group_broken',
+                    'streak_broken']) as t(kind)
   where public.notification_allowed(ua, t.kind);
   insert into t_check (name, ok, detail)
-  values ('the other switches are untouched', allowed = 5,
-          'still on=' || allowed || '/5');
+  values ('the other switches are untouched', allowed = 7,
+          'still on=' || allowed || '/7');
 
   -- ============ 4. the muted kind is never written =======================
   created := public.enqueue_notification(

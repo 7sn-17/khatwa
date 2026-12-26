@@ -25,6 +25,7 @@ class SurahHeaderBand extends StatelessWidget {
     required this.surah,
     required this.height,
     this.sideInset = 0,
+    this.dark,
     super.key,
   });
 
@@ -33,6 +34,9 @@ class SurahHeaderBand extends StatelessWidget {
 
   /// The printed line's height; the band fits inside it, never past it.
   final double height;
+
+  /// The reader theme's darkness; null follows the app's own brightness.
+  final bool? dark;
 
   /// The breathing space the band keeps from the page's edges, on both sides.
   ///
@@ -60,7 +64,7 @@ class SurahHeaderBand extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final names = mushafSurahNames(l10n);
-    final dark = Theme.of(context).brightness == Brightness.dark;
+    final dark = this.dark ?? Theme.of(context).brightness == Brightness.dark;
     final name = surah >= 1 && surah <= names.length ? names[surah - 1] : '';
     // The name's ink follows the artwork: the dark band's cartouche is deep
     // green, so its name is the cream of the light band, never black on black.

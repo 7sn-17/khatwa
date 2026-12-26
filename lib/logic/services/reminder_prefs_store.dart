@@ -67,6 +67,7 @@ class ReminderPrefsStore {
 
   static const String _prefix = 'reminder_';
   static const String _masterKey = 'reminder_master_enabled';
+  static const String _adhkarKey = 'reminder_adhkar_enabled';
   static const String _knownGroupsKey = 'reminder_known_groups_v1';
   static const String _batteryNoteKey = 'reminder_battery_note_dismissed';
 
@@ -81,6 +82,16 @@ class ReminderPrefsStore {
   /// Switches the master reminder switch.
   Future<void> setMasterEnabled(bool enabled) =>
       _preferences.setBool(_masterKey, enabled);
+
+  /// Whether the three local adhkar reminders are switched on.
+  ///
+  /// On by default, like the wird reminder switch; one switch owns all three
+  /// categories and none of them is configurable individually.
+  bool isAdhkarReminderEnabled() => _preferences.getBool(_adhkarKey) ?? true;
+
+  /// Persists the adhkar reminder switch.
+  Future<void> setAdhkarReminderEnabled(bool enabled) =>
+      _preferences.setBool(_adhkarKey, enabled);
 
   /// Whether reminders are on for [groupId] (on by default once the master is).
   bool isGroupEnabled(String groupId) =>
@@ -148,6 +159,46 @@ class ReminderPrefsStore {
     await _preferences.setString(_completedKey(groupId), day);
   }
 
+  /// The last known personal streak for [groupId] on this device.
+  int personalStreak(String groupId) =>
+      _preferences.getInt(_personalStreakKey(groupId)) ?? 0;
+
+  /// The last known group streak for [groupId] on this device.
+  int groupStreak(String groupId) =>
+      _preferences.getInt(_groupStreakKey(groupId)) ?? 0;
+
+  /// The last known group name for [groupId] on this device.
+  String? groupName(String groupId) =>
+      _preferences.getString(_groupNameKey(groupId));
+
+  /// The Damascus day the personal/group streak snapshot was taken, or null.
+  String? streakDay(String groupId) =>
+      _preferences.getString(_streakDayKey(groupId));
+
+  /// Records the streak snapshot used to word the device's pre-break evening
+  /// alert. Any argument left null keeps its stored value.
+  Future<void> setStreakSnapshot(
+    String groupId, {
+    int? personalStreak,
+    int? groupStreak,
+    String? groupName,
+    String? day,
+  }) async {
+    await rememberGroup(groupId);
+    if (personalStreak != null) {
+      await _preferences.setInt(_personalStreakKey(groupId), personalStreak);
+    }
+    if (groupStreak != null) {
+      await _preferences.setInt(_groupStreakKey(groupId), groupStreak);
+    }
+    if (groupName != null) {
+      await _preferences.setString(_groupNameKey(groupId), groupName);
+    }
+    if (day != null) {
+      await _preferences.setString(_streakDayKey(groupId), day);
+    }
+  }
+
   /// Whether the member dismissed the battery-optimisation note on the
   /// reminders sub-screen (Stage C, 4.7).
   ///
@@ -180,4 +231,13 @@ class ReminderPrefsStore {
       '$_prefix${groupId}_${slot.key}';
 
   String _completedKey(String groupId) => '$_prefix${groupId}_completed_on';
+
+  String _personalStreakKey(String groupId) =>
+      '$_prefix${groupId}_personal_streak';
+
+  String _groupStreakKey(String groupId) => '$_prefix${groupId}_group_streak';
+
+  String _groupNameKey(String groupId) => '$_prefix${groupId}_group_name';
+
+  String _streakDayKey(String groupId) => '$_prefix${groupId}_streak_day';
 }

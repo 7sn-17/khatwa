@@ -60,3 +60,10 @@ const String prayerPayloadPrefix = 'prayer:';
 
 bool isPrayerPayload(String? payload) =>
     payload != null && payload.startsWith(prayerPayloadPrefix);
+
+/// The prefix that marks a payload as an adhkar reminder's. The category key
+/// follows the colon (`morning`, `evening`, `sleep`).
+const String adhkarPayloadPrefix = 'adhkar:';
+
+bool isAdhkarPayload(String? payload) =>
+    payload != null && payload.startsWith(adhkarPayloadPrefix);

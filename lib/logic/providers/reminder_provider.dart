@@ -45,15 +45,31 @@ class ReminderMaster extends _$ReminderMaster {
       await service.cancelAll();
       return;
     }
-    await service.syncAll(groupIds: await _currentGroupIds());
+    final groups = await _currentGroups();
+    if (groups == null) {
+      await service.syncAll();
+      return;
+    }
+    await service.syncAll(
+      groupIds: <String>[for (final group in groups) group.id],
+      groupStreaks: <String, int>{
+        for (final group in groups) group.id: group.streak,
+      },
+      groupNames: <String, String>{
+        for (final group in groups) group.id: group.name,
+      },
+    );
   }
 
-  /// The member's current group ids, or null when they cannot be read right now
+  /// The member's current groups, or null when they cannot be read right now
   /// (offline), so the store's own known ids are used instead.
-  Future<List<String>?> _currentGroupIds() async {
+  Future<List<({String id, String name, int streak})>?> _currentGroups() async {
     try {
       final groups = await ref.read(myGroupsProvider.future);
-      return <String>[for (final group in groups) group.id];
+      return <({String id, String name, int streak})>[
+        for (final group in groups)
+          (id: group.id, name: group.name, streak: group.groupStreak ?? 0),
+      ];
     } on Object {
       return null;
     }
@@ -80,6 +96,12 @@ Future<void> reminderBootstrap(Ref ref) async {
     final groups = await ref.watch(myGroupsProvider.future);
     await service.syncAll(
       groupIds: <String>[for (final group in groups) group.id],
+      groupStreaks: <String, int>{
+        for (final group in groups) group.id: group.groupStreak ?? 0,
+      },
+      groupNames: <String, String>{
+        for (final group in groups) group.id: group.name,
+      },
     );
   } on Object {
     // Offline (or the read failed): reschedule what this device already knows

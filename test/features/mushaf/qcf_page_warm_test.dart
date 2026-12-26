@@ -100,4 +100,19 @@ void main() {
     // A page that is not stored answers null, never a throw at paint time.
     expect(await store.fontBytes(101), isNull);
   });
+
+  test('a cancelled warm-up stops before doing any rasterising work', () async {
+    var checks = 0;
+    await warmQcfPageGlyphs(
+      pageOf(100),
+      fontSize: qcfScriptSize(const Size(400, 800)),
+      dark: false,
+      pixelRatio: 3,
+      isCancelled: () {
+        checks++;
+        return true;
+      },
+    );
+    expect(checks, greaterThan(0));
+  });
 }

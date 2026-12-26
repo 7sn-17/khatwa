@@ -59,13 +59,13 @@ class _WhatsNewDialog extends StatelessWidget {
       backgroundColor: t.card,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
-      insetPadding: EdgeInsets.symmetric(horizontal: 22.w, vertical: 32.h),
+      insetPadding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 24.h),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(KhatwaRadii.panel.r),
         side: BorderSide(color: t.line),
       ),
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: 420.r),
+        constraints: BoxConstraints(maxWidth: 380.r),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -73,7 +73,7 @@ class _WhatsNewDialog extends StatelessWidget {
             _Header(label: announcement.versionName ?? '${announcement.seq}'),
             Flexible(
               child: SingleChildScrollView(
-                padding: EdgeInsetsDirectional.fromSTEB(20.w, 18.h, 20.w, 4.h),
+                padding: EdgeInsetsDirectional.fromSTEB(18.w, 14.h, 18.w, 2.h),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
@@ -84,20 +84,25 @@ class _WhatsNewDialog extends StatelessWidget {
               ),
             ),
             Padding(
-              padding: EdgeInsetsDirectional.fromSTEB(20.w, 16.h, 20.w, 18.h),
-              child: SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  style: FilledButton.styleFrom(
-                    minimumSize: Size(48, 50.h),
-                    backgroundColor: t.pri,
-                  ),
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: Text(
-                    l10n.whatsNewOk,
-                    style: TextStyle(
-                      fontSize: 15.sp,
-                      fontWeight: FontWeight.w700,
+              padding: EdgeInsetsDirectional.fromSTEB(18.w, 12.h, 18.w, 14.h),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: 46.h),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(48, 46),
+                      backgroundColor: t.pri,
+                    ),
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: Text(
+                      l10n.whatsNewOk,
+                      maxLines: 2,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 15.sp,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ),
@@ -133,43 +138,43 @@ class _Header extends StatelessWidget {
         ),
       ),
       child: Padding(
-        padding: EdgeInsetsDirectional.fromSTEB(20.w, 22.h, 20.w, 20.h),
+        padding: EdgeInsetsDirectional.fromSTEB(18.w, 18.h, 18.w, 16.h),
         child: Column(
           children: <Widget>[
             Container(
-              width: 58.w,
-              height: 58.w,
+              width: 50.w,
+              height: 50.w,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: t.gold2.withValues(alpha: 0.16),
                 border: Border.all(color: t.gold2.withValues(alpha: 0.6)),
               ),
-              child: Icon(Lu.sparkles, size: 26.w, color: t.gold2),
+              child: Icon(Lu.sparkles, size: 23.w, color: t.gold2),
             ),
-            SizedBox(height: 12.h),
+            SizedBox(height: 9.h),
             Text(
               l10n.whatsNewTitle,
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontSize: 20.sp,
+                fontSize: 19.sp,
                 fontWeight: FontWeight.w800,
                 color: Colors.white,
                 height: 1.2,
               ),
             ),
-            SizedBox(height: 6.h),
+            SizedBox(height: 4.h),
             Text(
               l10n.whatsNewIntro,
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 12.5.sp,
                 color: const Color(0xCCE9F3EF),
-                height: 1.5,
+                height: 1.4,
               ),
             ),
-            SizedBox(height: 12.h),
+            SizedBox(height: 9.h),
             Container(
-              padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 5.h),
+              padding: EdgeInsets.symmetric(horizontal: 11.w, vertical: 4.h),
               decoration: BoxDecoration(
                 color: t.gold2.withValues(alpha: 0.16),
                 borderRadius: BorderRadius.circular(KhatwaRadii.pill.r),

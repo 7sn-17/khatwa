@@ -1,13 +1,13 @@
-import 'package:khatwa/core/theme/app_theme.dart';
-import 'package:khatwa/core/theme/design_tokens.dart';
+import 'package:khatwa/features/mushaf/data/reader_theme.dart';
 import 'package:khatwa/features/mushaf/data/recitation_reciters.dart';
+import 'package:khatwa/features/mushaf/presentation/mushaf_glass_sheet.dart';
+import 'package:khatwa/features/mushaf/presentation/reader_chrome.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
 import 'package:khatwa/ui/widgets/design/lu_icons.dart';
-import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Opens the reciters over the page.
+/// Opens the reciters over the page as the reader's frosted glass sheet.
 ///
 /// A sheet, never a screen: choosing a voice is a moment, not a place, and the
 /// member must not lose the page they were listening to. Picking one answers
@@ -22,23 +22,25 @@ Future<void> showReciterSheet(
   required int currentId,
   required ValueChanged<Reciter> onPick,
 }) {
-  return showKhatwaModalBottomSheet<void>(
+  final theme = mushafGlassThemeOf(context);
+  return showMushafGlassSheet<void>(
     context: context,
-    isScrollControlled: true,
-    backgroundColor: Theme.of(context).cardColor,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-    ),
+    theme: theme,
     builder: (sheetContext) =>
-        _ReciterSheet(currentId: currentId, onPick: onPick),
+        _ReciterSheet(currentId: currentId, onPick: onPick, theme: theme),
   );
 }
 
 class _ReciterSheet extends StatefulWidget {
-  const _ReciterSheet({required this.currentId, required this.onPick});
+  const _ReciterSheet({
+    required this.currentId,
+    required this.onPick,
+    required this.theme,
+  });
 
   final int currentId;
   final ValueChanged<Reciter> onPick;
+  final ReaderTheme theme;
 
   @override
   State<_ReciterSheet> createState() => _ReciterSheetState();
@@ -61,7 +63,11 @@ class _ReciterSheetState extends State<_ReciterSheet> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final tokens = KhatwaTokens.of(context);
+    final theme = widget.theme;
+    final fg = readerChromeFg(theme);
+    final muted = fg.withValues(alpha: 0.62);
+    final active = theme.glassDark ? kReaderEmeraldBright : kReaderEmerald;
+    final gold = theme.glassDark ? const Color(0xFFE3B95C) : kReaderGoldText;
     final matches = searchReciters(_query.text);
     final word = <Reciter>[
       for (final reciter in matches)
@@ -76,87 +82,104 @@ class _ReciterSheetState extends State<_ReciterSheet> {
       child: ConstrainedBox(
         // Never the whole screen: the page being listened to stays behind it.
         constraints: BoxConstraints(
-          maxHeight: MediaQuery.sizeOf(context).height * 0.82,
+          maxHeight: MediaQuery.sizeOf(context).height * 0.76,
         ),
         child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            16,
-            10,
-            16,
-            MediaQuery.viewInsetsOf(context).bottom + 10,
-          ),
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              const Center(child: KhatwaSheetGrabHandle()),
-              const SizedBox(height: 14),
+              Center(
+                child: Container(
+                  width: 44,
+                  height: 5,
+                  decoration: BoxDecoration(
+                    color: fg.withValues(alpha: 0.26),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
               Row(
                 children: [
                   Container(
-                    width: 46,
-                    height: 46,
+                    width: 44,
+                    height: 44,
                     decoration: BoxDecoration(
-                      color: tokens.soft,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: tokens.line),
+                      color: active.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(15),
+                      border: Border.all(color: active.withValues(alpha: 0.24)),
                     ),
-                    child: Icon(Lu.volume2, size: 21, color: tokens.pri),
+                    child: Icon(Lu.volume2, size: 20, color: active),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 11),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           l10n.reciters,
-                          style: KhatwaText.rowTitle(
-                            tokens.ink,
-                          ).copyWith(fontSize: 20, fontWeight: FontWeight.w800),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontFamily: 'IBM Plex Sans Arabic',
+                            fontSize: 19,
+                            fontWeight: FontWeight.w800,
+                            color: fg,
+                          ),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           l10n.reciterHint,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: KhatwaText.body(tokens.muted)
-                              .copyWith(fontSize: 12.5, height: 1.4),
+                          style: TextStyle(
+                            fontFamily: 'IBM Plex Sans Arabic',
+                            fontSize: 12,
+                            height: 1.4,
+                            color: muted,
+                          ),
                         ),
                       ],
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
               _SearchField(
                 controller: _query,
                 hint: l10n.reciterSearchHint,
-                tokens: tokens,
+                fg: fg,
+                muted: muted,
+                active: active,
                 onChanged: (_) => setState(() {}),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               Flexible(
                 child: matches.isEmpty
                     ? _EmptyReciters(
-                        tokens: tokens,
+                        muted: muted,
                         text: l10n.reciterSearchEmpty,
                       )
                     : ListView(
                         key: const ValueKey('reciter_sheet_list'),
                         shrinkWrap: true,
-                        padding: const EdgeInsets.only(bottom: 6),
+                        padding: const EdgeInsets.only(bottom: 4),
                         children: <Widget>[
                           if (word.isNotEmpty) ...[
                             _GroupHeader(
                               label: l10n.reciterGroupWord,
                               count: word.length,
-                              tokens: tokens,
+                              muted: muted,
+                              active: active,
+                              fg: fg,
                             ),
                             for (final reciter in word)
                               _ReciterRow(
                                 reciter: reciter,
                                 selected: reciter.id == widget.currentId,
-                                tokens: tokens,
+                                theme: theme,
                                 l10n: l10n,
                                 onTap: () => _pick(reciter),
                               ),
@@ -165,13 +188,15 @@ class _ReciterSheetState extends State<_ReciterSheet> {
                             _GroupHeader(
                               label: l10n.reciterGroupAyah,
                               count: ayah.length,
-                              tokens: tokens,
+                              muted: muted,
+                              active: gold,
+                              fg: fg,
                             ),
                             for (final reciter in ayah)
                               _ReciterRow(
                                 reciter: reciter,
                                 selected: reciter.id == widget.currentId,
-                                tokens: tokens,
+                                theme: theme,
                                 l10n: l10n,
                                 onTap: () => _pick(reciter),
                               ),
@@ -188,23 +213,27 @@ class _ReciterSheetState extends State<_ReciterSheet> {
 }
 
 class _EmptyReciters extends StatelessWidget {
-  const _EmptyReciters({required this.tokens, required this.text});
+  const _EmptyReciters({required this.muted, required this.text});
 
-  final KhatwaTokens tokens;
+  final Color muted;
   final String text;
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 34),
+    padding: const EdgeInsets.symmetric(vertical: 30),
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(Lu.search, size: 30, color: tokens.muted),
+        Icon(Lu.search, size: 28, color: muted),
         const SizedBox(height: 10),
         Text(
           text,
           textAlign: TextAlign.center,
-          style: KhatwaText.body(tokens.muted),
+          style: TextStyle(
+            fontFamily: 'IBM Plex Sans Arabic',
+            fontSize: 13.5,
+            color: muted,
+          ),
         ),
       ],
     ),
@@ -216,12 +245,16 @@ class _GroupHeader extends StatelessWidget {
   const _GroupHeader({
     required this.label,
     required this.count,
-    required this.tokens,
+    required this.muted,
+    required this.active,
+    required this.fg,
   });
 
   final String label;
   final int count;
-  final KhatwaTokens tokens;
+  final Color muted;
+  final Color active;
+  final Color fg;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -231,20 +264,28 @@ class _GroupHeader extends StatelessWidget {
         Expanded(
           child: Text(
             label,
-            style: KhatwaText.meta(tokens.muted)
-                .copyWith(fontWeight: FontWeight.w700, letterSpacing: 0.2),
+            style: TextStyle(
+              fontFamily: 'IBM Plex Sans Arabic',
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.2,
+              color: muted,
+            ),
           ),
         ),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
           decoration: BoxDecoration(
-            color: tokens.soft,
+            color: active.withValues(alpha: 0.16),
             borderRadius: BorderRadius.circular(999),
           ),
           child: Text(
             '$count',
-            style: KhatwaText.meta(tokens.pri).copyWith(
+            style: TextStyle(
+              fontFamily: 'IBM Plex Sans Arabic',
+              fontSize: 11.5,
               fontWeight: FontWeight.w800,
+              color: active,
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
@@ -259,28 +300,32 @@ class _SearchField extends StatelessWidget {
   const _SearchField({
     required this.controller,
     required this.hint,
-    required this.tokens,
+    required this.fg,
+    required this.muted,
+    required this.active,
     required this.onChanged,
   });
 
   final TextEditingController controller;
   final String hint;
-  final KhatwaTokens tokens;
+  final Color fg;
+  final Color muted;
+  final Color active;
   final ValueChanged<String> onChanged;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      constraints: const BoxConstraints(minHeight: 48),
-      padding: const EdgeInsets.symmetric(horizontal: 14),
+      constraints: const BoxConstraints(minHeight: 46),
+      padding: const EdgeInsets.symmetric(horizontal: 13),
       decoration: BoxDecoration(
-        color: tokens.soft,
+        color: fg.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: tokens.line),
+        border: Border.all(color: active.withValues(alpha: 0.28)),
       ),
       child: Row(
         children: <Widget>[
-          Icon(Lu.search, size: 18, color: tokens.muted),
+          Icon(Lu.search, size: 18, color: muted),
           const SizedBox(width: 8),
           Expanded(
             child: TextField(
@@ -288,12 +333,21 @@ class _SearchField extends StatelessWidget {
               controller: controller,
               onChanged: onChanged,
               textInputAction: TextInputAction.search,
-              style: KhatwaText.body(tokens.ink),
+              style: TextStyle(
+                fontFamily: 'IBM Plex Sans Arabic',
+                fontSize: 13.5,
+                color: fg,
+              ),
+              cursorColor: active,
               decoration: InputDecoration(
                 isDense: true,
                 border: InputBorder.none,
                 hintText: hint,
-                hintStyle: KhatwaText.body(tokens.muted.withValues(alpha: 0.8)),
+                hintStyle: TextStyle(
+                  fontFamily: 'IBM Plex Sans Arabic',
+                  fontSize: 13.5,
+                  color: muted.withValues(alpha: 0.85),
+                ),
               ),
             ),
           ),
@@ -304,7 +358,7 @@ class _SearchField extends StatelessWidget {
                 controller.clear();
                 onChanged('');
               },
-              child: Icon(Lu.x, size: 17, color: tokens.muted),
+              child: Icon(Lu.x, size: 17, color: muted),
             ),
         ],
       ),
@@ -316,89 +370,114 @@ class _ReciterRow extends StatelessWidget {
   const _ReciterRow({
     required this.reciter,
     required this.selected,
-    required this.tokens,
+    required this.theme,
     required this.l10n,
     required this.onTap,
   });
 
   final Reciter reciter;
   final bool selected;
-  final KhatwaTokens tokens;
+  final ReaderTheme theme;
   final AppLocalizations l10n;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final badgeColor = reciter.wordTimings ? tokens.pri : KhatwaColors.gold;
+    final fg = readerChromeFg(theme);
+    final muted = fg.withValues(alpha: 0.6);
+    final active = theme.glassDark ? kReaderEmeraldBright : kReaderEmerald;
+    final gold = theme.glassDark ? const Color(0xFFE3B95C) : kReaderGoldText;
+    final badgeColor = reciter.wordTimings ? active : gold;
+    final fill = fg.withValues(alpha: theme.glassDark ? 0.075 : 0.055);
+    final border = selected
+        ? active.withValues(alpha: 0.85)
+        : fg.withValues(alpha: theme.glassDark ? 0.16 : 0.12);
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          key: ValueKey('reciter_row_${reciter.id}'),
-          onTap: onTap,
+      child: Container(
+        decoration: BoxDecoration(
+          color: selected ? active.withValues(alpha: 0.12) : fill,
           borderRadius: BorderRadius.circular(18),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-            decoration: BoxDecoration(
-              color: selected ? tokens.soft : tokens.bg.withValues(alpha: 0.55),
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(
-                color: selected ? tokens.pri : tokens.line,
-                width: selected ? 1.6 : 1,
+          border: Border.all(color: border, width: selected ? 1.6 : 1),
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            key: ValueKey('reciter_row_${reciter.id}'),
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(18),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+              child: Row(
+                children: <Widget>[
+                  _ReciterAvatar(
+                    reciter: reciter,
+                    fg: fg,
+                    active: active,
+                    muted: muted,
+                  ),
+                  const SizedBox(width: 11),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          reciter.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontFamily: 'IBM Plex Sans Arabic',
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w700,
+                            height: 1.3,
+                            color: fg,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          reciter.style ?? '',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontFamily: 'IBM Plex Sans Arabic',
+                            fontSize: 11.5,
+                            color: muted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: badgeColor.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      reciter.wordTimings
+                          ? l10n.reciterWordByWord
+                          : l10n.reciterAyahByAyah,
+                      style: TextStyle(
+                        fontFamily: 'IBM Plex Sans Arabic',
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                        color: badgeColor,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Icon(
+                    selected ? Lu.circleCheck : Lu.chevronLeft,
+                    size: 19,
+                    color: selected ? active : muted,
+                  ),
+                ],
               ),
-            ),
-            child: Row(
-              children: <Widget>[
-                _ReciterAvatar(reciter: reciter, tokens: tokens),
-                const SizedBox(width: 11),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        reciter.name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: KhatwaText.rowTitle(tokens.ink)
-                            .copyWith(fontSize: 14.5, height: 1.3),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        reciter.style ?? '',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: KhatwaText.meta(tokens.muted),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: badgeColor.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(
-                    reciter.wordTimings
-                        ? l10n.reciterWordByWord
-                        : l10n.reciterAyahByAyah,
-                    style: KhatwaText.meta(badgeColor)
-                        .copyWith(fontWeight: FontWeight.w700, fontSize: 10.5),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Icon(
-                  selected ? Lu.circleCheck : Lu.chevronLeft,
-                  size: 19,
-                  color: selected ? tokens.pri : tokens.muted,
-                ),
-              ],
             ),
           ),
         ),
@@ -408,10 +487,17 @@ class _ReciterRow extends StatelessWidget {
 }
 
 class _ReciterAvatar extends StatelessWidget {
-  const _ReciterAvatar({required this.reciter, required this.tokens});
+  const _ReciterAvatar({
+    required this.reciter,
+    required this.fg,
+    required this.active,
+    required this.muted,
+  });
 
   final Reciter reciter;
-  final KhatwaTokens tokens;
+  final Color fg;
+  final Color active;
+  final Color muted;
 
   @override
   Widget build(BuildContext context) {
@@ -419,11 +505,11 @@ class _ReciterAvatar extends StatelessWidget {
       width: 42,
       height: 42,
       decoration: BoxDecoration(
-        color: tokens.soft,
+        color: active.withValues(alpha: 0.16),
         shape: BoxShape.circle,
-        border: Border.all(color: tokens.line),
+        border: Border.all(color: fg.withValues(alpha: 0.12)),
       ),
-      child: Icon(Lu.volume2, size: 18, color: tokens.pri),
+      child: Icon(Lu.volume2, size: 18, color: active),
     );
     final url = reciter.photoUrl;
     if (url == null || url.isEmpty) return fallback;

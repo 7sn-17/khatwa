@@ -1085,7 +1085,13 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
           onFullStatistics: member.isCurrentUser
               ? () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
-                    builder: (_) => const StatisticsScreen(),
+                    builder: (_) => StatisticsScreen(
+                      onGroupTap: (group) => Navigator.of(context).push(
+                        KhatwaSubRoute<void>(
+                          builder: (_) => GroupScreen(group: group),
+                        ),
+                      ),
+                    ),
                   ),
                 )
               : null,

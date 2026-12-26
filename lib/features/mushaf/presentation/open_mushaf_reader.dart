@@ -1,5 +1,4 @@
 import 'package:khatwa/features/mushaf/presentation/mushaf_reader_screen.dart';
-import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Opens the one Quran reader — the only way in.
@@ -40,7 +39,7 @@ Future<void> openMushafReader(
   String? highlightLocation,
 }) {
   return Navigator.of(context).push(
-    KhatwaSubRoute<void>(
+    _MushafReaderRoute<void>(
       builder: (_) => MushafReaderScreen(
         initialPage: initialPage,
         wirdPages: wirdPages,
@@ -53,4 +52,33 @@ Future<void> openMushafReader(
       ),
     ),
   );
+}
+
+/// A light, quick reader entrance: a short fade with a tiny rise, no scale
+/// layer and no 380ms wait — the page should feel like it opens under the
+/// hand, not play an animation while the reader assembles.
+class _MushafReaderRoute<T> extends PageRouteBuilder<T> {
+  _MushafReaderRoute({required WidgetBuilder builder})
+    : super(
+        pageBuilder: (context, animation, _) => builder(context),
+        transitionDuration: const Duration(milliseconds: 240),
+        reverseTransitionDuration: const Duration(milliseconds: 200),
+        transitionsBuilder: (context, animation, secondaryAnimation, child) {
+          final curved = CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutCubic,
+            reverseCurve: Curves.easeInCubic,
+          );
+          return FadeTransition(
+            opacity: curved,
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(0, 0.018),
+                end: Offset.zero,
+              ).animate(curved),
+              child: child,
+            ),
+          );
+        },
+      );
 }

@@ -530,4 +530,51 @@ void main() {
     expect(surah.top, greaterThanOrEqualTo(body.top + 23.5));
     expect(number.bottom, lessThanOrEqualTo(body.bottom - 47.5));
   });
+
+  testWidgets('a new seed on the same page selects the ayah at once', (
+    tester,
+  ) async {
+    final page = pageOf(3);
+    final location = page.lines
+        .firstWhere((line) => line.isText)
+        .words
+        .first
+        .location;
+    final transform = TransformationController();
+    addTearDown(transform.dispose);
+    Widget body(QcfSeed? seed) => MaterialApp(
+      locale: const Locale('ar'),
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Scaffold(
+        body: QcfPageBody(
+          page: page,
+          transform: transform,
+          onSingleTap: () {},
+          onToggleZoom: () {},
+          onSelect: () {},
+          onListen: (_) {},
+          seed: seed,
+          bookmarkedAyahs: const <String>{},
+          onToggleBookmark: (_) {},
+        ),
+      ),
+    );
+
+    await tester.pumpWidget(body(null));
+    await tester.pumpAndSettle();
+    expect(find.byType(AyahSelectionBar), findsNothing);
+
+    // The page is already built and measured; a bookmark tap asks for this
+    // ayah on the same page, and it must be selected without waiting for a
+    // re-measure that never happens.
+    await tester.pumpWidget(body(QcfSeed(location)));
+    await tester.pumpAndSettle();
+    expect(find.byType(AyahSelectionBar), findsOneWidget);
+  });
 }

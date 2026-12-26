@@ -33,6 +33,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
 
     expect(find.text('مواقيت الصلاة'), findsOneWidget);
+    // Share today's times sits beside the existing widget and settings icons.
+    expect(find.byKey(const ValueKey('prayer_share_button')), findsOneWidget);
+    expect(find.byKey(const ValueKey('prayer_widgets_button')), findsOneWidget);
     expect(find.text('المواقيت'), findsOneWidget);
     expect(find.text('صلاتي'), findsOneWidget);
     expect(find.text('تدبّر'), findsNothing);

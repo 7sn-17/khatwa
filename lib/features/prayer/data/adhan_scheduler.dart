@@ -19,7 +19,9 @@ class RepoAdhanScheduler implements AdhanScheduler {
 
   final FlutterLocalNotificationsPlugin _plugin;
 
-  static const String prayerNotificationChannelId = 'prayer_notifications';
+  // Fresh identity: an existing install may already own the old channel with
+  // frozen importance/sound, so the v2 channel is created at max importance.
+  static const String prayerNotificationChannelId = 'prayer_notifications_v2';
 
   static bool _responseHandlerRegistered = false;
   bool _ready = false;
@@ -156,7 +158,7 @@ class RepoAdhanScheduler implements AdhanScheduler {
         prayerNotificationChannelId,
         'تنبيهات الصلاة',
         description: 'تنبيه صوتي عادي عند دخول وقت الصلاة.',
-        importance: Importance.high,
+        importance: Importance.max,
       ),
     );
   }
@@ -166,8 +168,8 @@ class RepoAdhanScheduler implements AdhanScheduler {
       prayerNotificationChannelId,
       'تنبيهات الصلاة',
       channelDescription: 'تنبيه صوتي عادي عند دخول وقت الصلاة.',
-      importance: Importance.high,
-      priority: Priority.high,
+      importance: Importance.max,
+      priority: Priority.max,
       category: AndroidNotificationCategory.reminder,
       visibility: NotificationVisibility.public,
     ),

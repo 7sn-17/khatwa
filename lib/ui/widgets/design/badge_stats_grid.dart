@@ -2,7 +2,9 @@ import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/data/models/badge_models.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
+import 'package:khatwa/ui/widgets/badge_info_dialog.dart';
 import 'package:khatwa/ui/widgets/design/badges.dart';
+import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// All 16 badges in the three statistics groups (المواسم، كل الأوقات،
@@ -150,46 +152,52 @@ class _BadgeStatCard extends StatelessWidget {
       stateLabel = l10n.statsBadgeLocked;
     }
 
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-      decoration: BoxDecoration(
-        color: earned && badge.kind == BadgeKind.allTime
-            ? (t.isDark ? t.soft : KhatwaColors.goldSoft)
-            : t.card,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: earned ? t.gold.withValues(alpha: 0.45) : t.line,
+    return KhatwaPressScale(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => showBadgeInfoDialog(context, badge: badge, progress: data),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+          decoration: BoxDecoration(
+            color: earned && badge.kind == BadgeKind.allTime
+                ? (t.isDark ? t.soft : KhatwaColors.goldSoft)
+                : t.card,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: earned ? t.gold.withValues(alpha: 0.45) : t.line,
+            ),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              BadgeMedal(badge, size: 74, locked: !earned),
+              const SizedBox(height: 2),
+              Text(
+                badge.name,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  height: 1.35,
+                  color: earned ? t.ink : t.muted,
+                  fontFamily: AppTheme.fontFamily,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                stateLabel,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w700,
+                  height: 1.35,
+                  color: earned ? t.goldText : t.muted,
+                  fontFamily: AppTheme.fontFamily,
+                ),
+              ),
+            ],
+          ),
         ),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          BadgeMedal(badge, size: 74, locked: !earned),
-          const SizedBox(height: 2),
-          Text(
-            badge.name,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              height: 1.35,
-              color: earned ? t.ink : t.muted,
-              fontFamily: AppTheme.fontFamily,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            stateLabel,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 10.5,
-              fontWeight: FontWeight.w700,
-              height: 1.35,
-              color: earned ? t.goldText : t.muted,
-              fontFamily: AppTheme.fontFamily,
-            ),
-          ),
-        ],
       ),
     );
   }

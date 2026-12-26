@@ -624,7 +624,10 @@ _NotifStyle _notifStyle(String type, AppLocalizations l10n) => switch (type) {
     tile: _goldTile,
     kind: l10n.notifKindWinner,
   ),
-  'group_streak_frozen' => (
+  'group_streak_frozen' ||
+  'group_frozen' ||
+  'group_broken' ||
+  'streak_broken' => (
     icon: LucideIcons.flame,
     tile: _goldTile,
     kind: l10n.notifKindSlsla,

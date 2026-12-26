@@ -225,47 +225,48 @@ class _UpdateShell extends StatelessWidget {
     final body = this.body;
     return Dialog(
       backgroundColor: card,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 22),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
       child: ConstrainedBox(
         constraints: BoxConstraints(
+          maxWidth: 360,
           maxHeight: MediaQuery.sizeOf(context).height * 0.85,
         ),
         // The whole card scrolls inside its cap: at a large system font on a
         // short phone, the dialog moves instead of painting overflow stripes.
         child: SingleChildScrollView(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 22, 20, 18),
+            padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                // HTML `.update-ic`: 58px, radius 19, soft bg, emerald icon.
+                // HTML `.update-ic`: soft rounded square, emerald icon.
                 Align(
                   child: Container(
-                    width: 58,
-                    height: 58,
+                    width: 52,
+                    height: 52,
                     decoration: BoxDecoration(
                       color: soft,
-                      borderRadius: BorderRadius.circular(19),
+                      borderRadius: BorderRadius.circular(17),
                     ),
                     alignment: Alignment.center,
-                    child: Icon(icon, size: 27, color: pri),
+                    child: Icon(icon, size: 24, color: pri),
                   ),
                 ),
-                const SizedBox(height: 11),
+                const SizedBox(height: 9),
                 Text(
                   title,
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontSize: 20,
+                    fontSize: 19,
                     fontWeight: FontWeight.w800,
-                    height: 1.5,
+                    height: 1.35,
                     color: ink,
                     fontFamily: AppTheme.fontFamily,
                   ),
                 ),
-                const SizedBox(height: 5),
+                const SizedBox(height: 4),
                 Align(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 300),
@@ -274,15 +275,15 @@ class _UpdateShell extends StatelessWidget {
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 13,
-                        height: 1.7,
+                        height: 1.6,
                         color: muted,
                         fontFamily: AppTheme.fontFamily,
                       ),
                     ),
                   ),
                 ),
-                if (body != null) ...<Widget>[const SizedBox(height: 4), body],
-                const SizedBox(height: 14),
+                if (body != null) ...<Widget>[const SizedBox(height: 2), body],
+                const SizedBox(height: 12),
                 actions,
               ],
             ),
@@ -582,7 +583,7 @@ class _UpdatePrimaryButton extends StatelessWidget {
     final pri = isDark ? KhatwaColors.emeraldDark : KhatwaColors.emerald;
     final fg = isDark ? const Color(0xFF07332B) : Colors.white;
     return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 54, maxHeight: 96),
+      constraints: const BoxConstraints(minHeight: 48, maxHeight: 96),
       child: Material(
         color: pri,
         borderRadius: BorderRadius.circular(16),
@@ -655,7 +656,7 @@ class _UpdateGhostButton extends StatelessWidget {
           // A minimum, never a fixed height: a busy or wrapping label grows the
           // control instead of spilling out of it.
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 54, maxHeight: 96),
+            constraints: const BoxConstraints(minHeight: 48, maxHeight: 96),
             child: Material(
               color: card,
               shape: RoundedRectangleBorder(

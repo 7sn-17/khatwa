@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:khatwa/core/storage/shared_preferences_provider.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/features/adhkar/application/adhkar_progress.dart';
+import 'package:khatwa/features/adhkar/data/adhkar_content.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_reader_screen.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_tab_screen.dart';
 import 'package:khatwa/features/prayer/presentation/prayer_entry_screen.dart';
@@ -13,12 +14,15 @@ import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
 import 'package:khatwa/logic/providers/notifications_provider.dart';
+import 'package:khatwa/logic/providers/open_adhkar_provider.dart';
 import 'package:khatwa/logic/providers/open_suggestion_provider.dart';
 import 'package:khatwa/logic/providers/open_today_provider.dart';
 import 'package:khatwa/logic/providers/ranking_provider.dart';
 import 'package:khatwa/logic/providers/reading_activity_provider.dart';
 import 'package:khatwa/logic/providers/selected_group_provider.dart';
+import 'package:khatwa/ui/models/adhkar_category_view.dart';
 import 'package:khatwa/ui/screens/adhkar/adhkar_landing_screen.dart';
+import 'package:khatwa/ui/screens/adhkar/open_adhkar_category.dart';
 import 'package:khatwa/ui/screens/groups/groups_screen.dart';
 import 'package:khatwa/ui/screens/login/login_screen.dart';
 import 'package:khatwa/ui/screens/notifications/notifications_screen.dart';
@@ -320,6 +324,12 @@ class _AppShellState extends ConsumerState<AppShell> {
         (_) => _showSuggestion(waitingSuggestion),
       );
     }
+    final waitingAdhkar = ref.read(openAdhkarProvider);
+    if (waitingAdhkar != null) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _showAdhkar(waitingAdhkar),
+      );
+    }
   }
 
   /// Shows what the app was asked for: the Today tab, choosing [request]'s
@@ -346,6 +356,44 @@ class _AppShellState extends ConsumerState<AppShell> {
       unawaited(_pager.goTo(0));
     }
     ref.read(openTodayProvider.notifier).consumed();
+  }
+
+  /// Opens the adhkar reading screen for a tapped adhkar reminder.
+  ///
+  /// The bundled content is local, so this works offline; if it somehow cannot
+  /// be read, the landing screen is the honest fallback rather than a dead tap.
+  void _showAdhkar(String categoryKey) {
+    if (!mounted) return;
+    ref.read(openAdhkarProvider.notifier).consumed();
+    final category = switch (categoryKey) {
+      'morning' => AdhkarCategoryId.morning,
+      'evening' => AdhkarCategoryId.evening,
+      'sleep' => AdhkarCategoryId.sleep,
+      _ => null,
+    };
+    if (category == null) return;
+    unawaited(() async {
+      try {
+        final content = await AdhkarContent.load();
+        if (!mounted) return;
+        await openAdhkarCategory(
+          context,
+          category,
+          content: content,
+          progress: ref.read(adhkarProgressProvider),
+          day: DateTime.now(),
+        );
+      } on Object {
+        if (!mounted) return;
+        await Navigator.of(context).push(
+          KhatwaSubRoute<void>(
+            builder: (_) => AdhkarLandingScreen(
+              progressService: ref.read(adhkarProgressProvider),
+            ),
+          ),
+        );
+      }
+    }());
   }
 
   /// Opens «رأيك مسموع» on [suggestionId].
@@ -500,6 +548,11 @@ class _AppShellState extends ConsumerState<AppShell> {
       WidgetsBinding.instance.addPostFrameCallback(
         (_) => _showSuggestion(next),
       );
+    });
+    // A tapped adhkar reminder opens its own category screen.
+    ref.listen(openAdhkarProvider, (_, next) {
+      if (next == null) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _showAdhkar(next));
     });
     // A badge earned in-session (or queued while away) pops as soon as the
     // server read is refreshed by a points/adhkar/page change.

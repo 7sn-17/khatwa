@@ -87,16 +87,17 @@ class _WirdDoneCardState extends State<_WirdDoneCard>
         canPop: false,
         child: Center(
           child: Container(
-            margin: const EdgeInsets.symmetric(horizontal: 22),
-            padding: const EdgeInsets.fromLTRB(22, 26, 22, 20),
+            margin: const EdgeInsets.symmetric(horizontal: 20),
+            constraints: const BoxConstraints(maxWidth: 340),
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
             decoration: BoxDecoration(
               color: Theme.of(context).cardColor,
               borderRadius: BorderRadius.circular(26),
               boxShadow: const <BoxShadow>[
                 BoxShadow(
                   color: Color(0x6105140F),
-                  blurRadius: 70,
-                  offset: Offset(0, 30),
+                  blurRadius: 56,
+                  offset: Offset(0, 24),
                 ),
               ],
             ),
@@ -110,28 +111,28 @@ class _WirdDoneCardState extends State<_WirdDoneCard>
                         ? LucideIcons.check
                         : LucideIcons.bookOpen,
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 10),
                   _DoneBadge(
                     label: widget.completed
                         ? l10n.wirdDoneBadge
                         : l10n.wirdBeyondBadge,
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
                   Text(
                     widget.completed
                         ? l10n.wirdDoneTitle
                         : l10n.wirdBeyondTitle,
                     textAlign: TextAlign.center,
                     style: KhatwaText.rowTitle(tokens.ink)
-                        .copyWith(fontSize: 19, height: 1.6),
+                        .copyWith(fontSize: 18.5, height: 1.4),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 6),
                   Text(
                     widget.completed ? l10n.wirdDoneBody : l10n.wirdBeyondBody,
                     textAlign: TextAlign.center,
-                    style: KhatwaText.body(tokens.muted).copyWith(height: 1.9),
+                    style: KhatwaText.body(tokens.muted).copyWith(height: 1.7),
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 12),
                   _PagesPill(
                     label: l10n.wirdDonePages(widget.pages),
                     color: gold,
@@ -139,7 +140,7 @@ class _WirdDoneCardState extends State<_WirdDoneCard>
                         ? KhatwaColors.gold.withValues(alpha: 0.16)
                         : const Color(0xFFFBF3DF),
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 16),
                   KhatwaGoldButton(
                     label: l10n.finishWirdFromReader,
                     icon: LucideIcons.circleCheck,
@@ -176,12 +177,11 @@ class _Medallion extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final ring = isDark ? KhatwaColors.goldTextDark : KhatwaColors.gold;
     return SizedBox(
-      width: 84,
-      height: 84,
+      width: 72,
+      height: 72,
       child: AnimatedBuilder(
         animation: play,
         builder: (context, child) {
-          // The check lands a touch after the ring has started.
           // The check lands a touch after the ring has started.
           final pop = Curves.easeOutBack.transform(
             const Interval(0.25, 1).transform(play.value),
@@ -190,7 +190,7 @@ class _Medallion extends StatelessWidget {
             alignment: Alignment.center,
             children: <Widget>[
               CustomPaint(
-                size: const Size.square(84),
+                size: const Size.square(72),
                 painter: _RingPainter(progress: play.value, color: ring),
               ),
               Transform.scale(
@@ -205,9 +205,9 @@ class _Medallion extends StatelessWidget {
                     ),
                   ),
                   child: SizedBox(
-                    width: 58,
-                    height: 58,
-                    child: Icon(icon, size: 28, color: const Color(0xFF3D2C05)),
+                    width: 50,
+                    height: 50,
+                    child: Icon(icon, size: 25, color: const Color(0xFF3D2C05)),
                   ),
                 ),
               ),

@@ -1,4 +1,5 @@
 import 'package:khatwa/data/models/profile.dart';
+import 'package:khatwa/logic/providers/adhkar_reminder_provider.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
 import 'package:khatwa/logic/providers/avatar_cache.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
@@ -151,6 +152,7 @@ class ProfileController extends _$ProfileController {
   /// left, so the next one must not inherit them.
   Future<void> _clearReminders() async {
     await ref.read(reminderServiceProvider).cancelAll();
+    await ref.read(adhkarReminderServiceProvider).cancelAll();
     await ref.read(reminderPrefsStoreProvider).clearAll();
   }
 }

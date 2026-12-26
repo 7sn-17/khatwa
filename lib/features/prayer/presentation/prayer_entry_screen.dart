@@ -8,7 +8,6 @@ import 'package:khatwa/features/prayer/presentation/prayer_entry_theme.dart';
 import 'package:khatwa/features/prayer/presentation/prayer_screen.dart';
 import 'package:khatwa/features/prayer/presentation/settings_screens.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
-import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -140,25 +139,23 @@ class _PrayerEntryScreenState extends ConsumerState<PrayerEntryScreen> {
         title: 'موقعك ومواقيت الصلاة',
         subtitle:
             'نستخدم موقعك لحساب المواقيت على جهازك فقط، ولا يُرسل إلى أي جهة.',
-        child: KhatwaDialogBody(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              KhatwaButton(
-                label: 'استخدام موقعي الحالي',
-                icon: LucideIcons.locateFixed,
-                expand: true,
-                onPressed: () => Navigator.of(dialogContext).pop('gps'),
-              ),
-              const SizedBox(height: 10),
-              KhatwaButton(
-                label: 'اختيار المدينة يدوياً',
-                kind: KhatwaButtonKind.ghost,
-                expand: true,
-                onPressed: () => Navigator.of(dialogContext).pop('manual'),
-              ),
-            ],
-          ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            KhatwaButton(
+              label: 'استخدام موقعي الحالي',
+              icon: LucideIcons.locateFixed,
+              expand: true,
+              onPressed: () => Navigator.of(dialogContext).pop('gps'),
+            ),
+            const SizedBox(height: 10),
+            KhatwaButton(
+              label: 'اختيار المدينة يدوياً',
+              kind: KhatwaButtonKind.ghost,
+              expand: true,
+              onPressed: () => Navigator.of(dialogContext).pop('manual'),
+            ),
+          ],
         ),
       ),
     );
@@ -280,55 +277,52 @@ class _PrayerPermissionsDialogState extends State<_PrayerPermissionsDialog>
       subtitle:
           'لتعمل المواقيت والتنبيهات كما ينبغي. يمكنك تغييرها لاحقاً من '
           'إعدادات التنبيهات.',
-      child: KhatwaDialogBody(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _PermissionTile(
-              icon: LucideIcons.bellRing,
-              title: 'الإشعارات',
-              line: 'ليصلك تنبيه الصلاة',
-              granted: _notifications,
-              actionLabel: 'تفعيل',
-              busy: _busy,
-              onAction: () =>
-                  unawaited(_act(sch.requestNotificationPermission)),
-            ),
-            _PermissionTile(
-              icon: LucideIcons.alarmClock,
-              title: 'المنبهات الدقيقة',
-              line: 'ليأتي التنبيه في وقته',
-              granted: _exact,
-              actionLabel: 'فتح الإعدادات',
-              busy: _busy,
-              onAction: () => unawaited(_act(sch.requestExactAlarmPermission)),
-            ),
-            _PermissionTile(
-              icon: LucideIcons.locateFixed,
-              title: 'الموقع',
-              line: 'لحساب المواقيت على جهازك فقط',
-              granted: _location,
-              actionLabel: 'استخدام موقعي',
-              secondaryLabel: 'اختيار مدينة',
-              busy: _busy,
-              onAction: () => Navigator.of(context).pop('gps'),
-              onSecondary: () => Navigator.of(context).pop('manual'),
-            ),
-            const SizedBox(height: 12),
-            KhatwaButton(
-              label: 'تم',
-              expand: true,
-              onPressed: () => Navigator.of(context).pop(),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'يمكنك دائماً تفعيل أي إذن لاحقاً من إعدادات التنبيهات ← '
-              'الأذونات.',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12, color: tok.muted),
-            ),
-          ],
-        ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _PermissionTile(
+            icon: LucideIcons.bellRing,
+            title: 'الإشعارات',
+            line: 'ليصلك تنبيه الصلاة',
+            granted: _notifications,
+            actionLabel: 'تفعيل',
+            busy: _busy,
+            onAction: () => unawaited(_act(sch.requestNotificationPermission)),
+          ),
+          _PermissionTile(
+            icon: LucideIcons.alarmClock,
+            title: 'المنبهات الدقيقة',
+            line: 'ليأتي التنبيه في وقته',
+            granted: _exact,
+            actionLabel: 'فتح الإعدادات',
+            busy: _busy,
+            onAction: () => unawaited(_act(sch.requestExactAlarmPermission)),
+          ),
+          _PermissionTile(
+            icon: LucideIcons.locateFixed,
+            title: 'الموقع',
+            line: 'لحساب المواقيت على جهازك فقط',
+            granted: _location,
+            actionLabel: 'استخدام موقعي',
+            secondaryLabel: 'اختيار مدينة',
+            busy: _busy,
+            onAction: () => Navigator.of(context).pop('gps'),
+            onSecondary: () => Navigator.of(context).pop('manual'),
+          ),
+          const SizedBox(height: 12),
+          KhatwaButton(
+            label: 'تم',
+            expand: true,
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'يمكنك دائماً تفعيل أي إذن لاحقاً من إعدادات التنبيهات ← '
+            'الأذونات.',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 12, color: tok.muted),
+          ),
+        ],
       ),
     );
   }

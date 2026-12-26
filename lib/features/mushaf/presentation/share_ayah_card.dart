@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
 import 'package:khatwa/core/media/png_check.dart';
+import 'package:khatwa/core/share/share_qr_badge.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -37,15 +38,15 @@ abstract final class MushafAyahCard {
   /// The reference's type size.
   static const double referenceSize = 30;
 
-  /// The mark's type size.
-  static const double markSize = 40;
+  /// The QR badge's size: the large app icon lives inside its centre.
+  static const double qrSize = 196;
 
   /// The slogan's type size.
   static const double sloganSize = 28;
 
   /// The shortest card. A one-line ayah still gets a card of its own
   /// proportions rather than a strip of paper.
-  static const double minHeight = 640;
+  static const double minHeight = 760;
 
   /// The card's ground (paper, day and night alike: a shared card is read in
   /// someone else's chat, not in the sharer's theme).
@@ -70,8 +71,11 @@ abstract final class MushafAyahCard {
   /// How far the reference stands from the ornament.
   static const double _ruleGap = 42;
 
-  /// How far the ornament stands from the mark.
-  static const double _markGap = 34;
+  /// How far the ornament stands from the QR badge.
+  static const double _qrGap = 42;
+
+  /// How far the slogan stands below the QR badge.
+  static const double _sloganGap = 18;
 
   /// The height the card will take for [glyphs]: it grows with the ayah, so a
   /// long verse is never clipped and a short one is never lost in paper.
@@ -87,9 +91,9 @@ abstract final class MushafAyahCard {
         referenceSize * 1.35 +
         _ruleGap +
         2 +
-        _markGap +
-        markSize * 1.3 +
-        10 +
+        _qrGap +
+        qrSize +
+        _sloganGap +
         sloganSize * 1.3;
     return math.max(minHeight, block + padding * 2);
   }
@@ -104,14 +108,14 @@ abstract final class MushafAyahCard {
   /// Paints the card and returns it as an opaque PNG file, or null when it
   /// could not be encoded whole.
   ///
-  /// [appName] and [slogan] come from the caller's own localisation, so the
-  /// card speaks the app's language; [reference] is the ayah's own reference.
+  /// [slogan] comes from the caller's own localisation, so the card speaks the
+  /// app's language; [reference] is the ayah's own reference.
   static Future<File?> render({
     required String glyphs,
     required String fontFamily,
     required String reference,
-    required String appName,
     required String slogan,
+    Future<Directory> Function()? directoryProvider,
   }) async {
     final style = TextStyle(
       fontFamily: fontFamily,
@@ -135,18 +139,6 @@ abstract final class MushafAyahCard {
       textDirection: TextDirection.rtl,
     )..layout(maxWidth: width - padding * 2);
 
-    final markPainter = TextPainter(
-      text: TextSpan(
-        text: appName,
-        style: const TextStyle(
-          fontFamily: 'IBM Plex Sans Arabic',
-          fontSize: markSize,
-          fontWeight: FontWeight.w800,
-          color: ink,
-        ),
-      ),
-      textDirection: TextDirection.rtl,
-    )..layout(maxWidth: width - padding * 2);
     final sloganPainter = TextPainter(
       text: TextSpan(
         text: slogan,
@@ -167,9 +159,9 @@ abstract final class MushafAyahCard {
         referencePainter.height +
         _ruleGap +
         2 +
-        _markGap +
-        markSize * 1.3 +
-        10 +
+        _qrGap +
+        qrSize +
+        _sloganGap +
         sloganPainter.height;
     var y = (height - block) / 2;
     final ayahY = y;
@@ -177,15 +169,8 @@ abstract final class MushafAyahCard {
     final referenceY = y;
     y += referencePainter.height + _ruleGap;
     final ruleY = y;
-    y += 2 + _markGap;
-    final markY = y;
-    final sloganY = markY + markSize * 1.3 + 10;
-
-    // The mark's icon sits beside the name, both centred as one lockup.
-    const iconSize = 68.0;
-    const iconGap = 18.0;
-    final lockupWidth = iconSize + iconGap + markPainter.width;
-    final lockupLeft = (width - lockupWidth) / 2;
+    final qrY = ruleY + 2 + _qrGap;
+    final sloganY = qrY + qrSize + _sloganGap;
     const ruleWidth = 132.0;
 
     ui.Image? icon;
@@ -201,24 +186,17 @@ abstract final class MushafAyahCard {
         ..drawRect(
           Rect.fromLTWH((width - ruleWidth) / 2, ruleY, ruleWidth, 2),
           Paint()..color = rule,
-        )
-        ..drawImageRect(
-          mark,
-          Rect.fromLTWH(0, 0, mark.width.toDouble(), mark.height.toDouble()),
-          Rect.fromLTWH(lockupLeft, markY, iconSize, iconSize),
-          Paint(),
         );
       ayah.paint(canvas, Offset(padding, ayahY));
       referencePainter.paint(
         canvas,
         Offset((width - referencePainter.width) / 2, referenceY),
       );
-      markPainter.paint(
+      paintShareQrBadge(
         canvas,
-        Offset(
-          lockupLeft + iconSize + iconGap,
-          markY + (iconSize - markSize * 1.3) / 2,
-        ),
+        rect: Rect.fromLTWH((width - qrSize) / 2, qrY, qrSize, qrSize),
+        appIcon: icon,
+        palette: ShareQrPalette.khatwa,
       );
       sloganPainter.paint(
         canvas,
@@ -237,7 +215,11 @@ abstract final class MushafAyahCard {
           data.lengthInBytes,
         );
         if (!isCompletePng(bytes)) return null;
-        return await _write(bytes, 'khatwa-ayah.png');
+        return await _write(
+          bytes,
+          'khatwa-ayah.png',
+          directoryProvider: directoryProvider,
+        );
       } finally {
         image.dispose();
       }
@@ -268,10 +250,20 @@ abstract final class MushafAyahCard {
   }
 
   /// Writes a share artefact into the OS temporary directory.
-  static Future<File?> _write(Uint8List bytes, String name) async {
+  static Future<File?> _write(
+    Uint8List bytes,
+    String name, {
+    Future<Directory> Function()? directoryProvider,
+  }) async {
     try {
-      final temp = await getTemporaryDirectory();
-      final directory = Directory('${temp.path}/share');
+      final Directory directory;
+      if (directoryProvider != null) {
+        final base = await directoryProvider();
+        directory = Directory('${base.path}/share');
+      } else {
+        final temp = await getTemporaryDirectory();
+        directory = Directory('${temp.path}/share');
+      }
       if (!directory.existsSync()) directory.createSync(recursive: true);
       final target = File('${directory.path}/$name');
       await target.writeAsBytes(bytes, flush: true);

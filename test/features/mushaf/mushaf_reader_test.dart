@@ -5,14 +5,30 @@ import 'package:flutter_localizations/flutter_localizations.dart'
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:khatwa/core/storage/shared_preferences_provider.dart';
+import 'package:khatwa/data/repositories/reading_position_repository.dart';
 import 'package:khatwa/features/mushaf/application/mushaf_providers.dart';
 import 'package:khatwa/features/mushaf/data/reading_direction.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_reader_screen.dart';
 import 'package:khatwa/features/mushaf/presentation/qcf_page_view.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
+import 'package:khatwa/logic/providers/mushaf_reader_provider.dart';
+import 'package:khatwa/logic/services/mushaf_prefs_store.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+class _NoopPositionRepository implements ReadingPositionRepository {
+  @override
+  Future<AccountReadingPosition?> fetch() async => null;
+
+  @override
+  Future<AccountReadingPosition?> save({
+    required int page,
+    required DateTime at,
+    String? idempotencyKey,
+  }) async => AccountReadingPosition(page: page, updatedAt: at);
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -216,4 +232,154 @@ void main() {
       await settleOverlay(tester);
     },
   );
+
+  testWidgets('the three-dot menu opens and go-to page jumps to the page', (
+    tester,
+  ) async {
+    await tester.pumpWidget(reader());
+    await tester.pump();
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(MushafReaderScreen)),
+    );
+
+    await tester.tap(find.byTooltip(l10n.readerMore));
+    await tester.pump();
+    expect(find.text(l10n.readerAppearance), findsOneWidget);
+    expect(find.text(l10n.goToPage), findsOneWidget);
+    expect(find.text(l10n.mushafBookmarksTab), findsOneWidget);
+    expect(find.text(l10n.tafsirTitle), findsOneWidget);
+    expect(find.text(l10n.readerMenuRecitation), findsOneWidget);
+    expect(find.text(l10n.readerCopyPage), findsOneWidget);
+    expect(find.text(l10n.readerQuickSettings), findsOneWidget);
+
+    await tester.tap(find.text(l10n.goToPage));
+    await tester.pump();
+    expect(find.byType(TextField), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '5');
+    await tester.pump();
+    await tester.tap(find.text(l10n.readerGo));
+    await tester.pump();
+    expect(currentPage(tester), 5);
+
+    await settleOverlay(tester);
+  });
+
+  testWidgets('the go-to panel stays visible while the keyboard is open', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(400, 800)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(reader());
+    await tester.pump();
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(MushafReaderScreen)),
+    );
+    await tester.tap(find.byTooltip(l10n.readerMore));
+    await tester.pump();
+    await tester.tap(find.text(l10n.goToPage));
+    await tester.pump();
+    expect(find.byType(TextField), findsOneWidget);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    await tester.pump();
+    final field = tester.getRect(find.byType(TextField));
+    expect(field.top, greaterThanOrEqualTo(0));
+    expect(field.bottom, lessThanOrEqualTo(500));
+    expect(tester.takeException(), isNull);
+    await settleOverlay(tester);
+  });
+
+  testWidgets('a wird resumes at a saved page inside its range', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    preferences = await SharedPreferences.getInstance();
+    const userId = 'account-resume';
+    final user = User.fromJson(<String, dynamic>{
+      'id': userId,
+      'aud': 'authenticated',
+      'role': 'authenticated',
+      'email': 'resume@khatwa.test',
+      'app_metadata': <String, dynamic>{'provider': 'google'},
+      'user_metadata': <String, dynamic>{'full_name': 'قارئ'},
+      'created_at': '2026-12-26T08:00:00.000Z',
+    })!;
+    await MushafPrefsStore(preferences).writePosition(
+      userId,
+      StoredReadingPosition(page: 34, updatedAt: DateTime(2026, 12, 26, 10)),
+    );
+    final container = ProviderContainer(
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(preferences),
+        currentUserProvider.overrideWithValue(user),
+        readingPositionRepositoryProvider.overrideWithValue(
+          _NoopPositionRepository(),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(
+          locale: Locale('ar'),
+          localizationsDelegates: [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: MushafReaderScreen(
+            initialPage: 20,
+            wirdPages: <int>[
+              20,
+              21,
+              22,
+              23,
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34,
+              35,
+              36,
+            ],
+            wirdStart: 20,
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(currentPage(tester), 34);
+    await settleOverlay(tester);
+  });
+
+  testWidgets('picking a reader theme persists it without changing the app', (
+    tester,
+  ) async {
+    await tester.pumpWidget(reader());
+    await tester.pump();
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(MushafReaderScreen)),
+    );
+
+    await tester.tap(find.byTooltip(l10n.readerMore));
+    await tester.pump();
+    await tester.tap(find.text(l10n.readerAppearance));
+    await tester.pump();
+    expect(find.text(l10n.readerThemesMushafOnly), findsOneWidget);
+    await tester.tap(find.text(l10n.readerThemeDark));
+    await tester.pump();
+    expect(preferences.getString('mushaf_reader_theme_v1'), 'dark');
+
+    await settleOverlay(tester);
+  });
 }

@@ -3,11 +3,13 @@ import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khatwa/core/storage/shared_preferences_provider.dart';
-import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
+import 'package:khatwa/features/mushaf/application/mushaf_providers.dart';
 import 'package:khatwa/features/mushaf/application/recitation_controller.dart';
+import 'package:khatwa/features/mushaf/data/reader_theme.dart';
 import 'package:khatwa/features/mushaf/data/recitation_reciters.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_names.dart';
+import 'package:khatwa/features/mushaf/presentation/reader_chrome.dart';
 import 'package:khatwa/features/mushaf/presentation/reciter_sheet.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/ui/widgets/design/lu_icons.dart';
@@ -125,6 +127,10 @@ class _RecitationCardState extends ConsumerState<RecitationCard> {
     final l10n = AppLocalizations.of(context);
     final state = ref.watch(recitationControllerProvider);
     final controller = ref.read(recitationControllerProvider.notifier);
+    final theme = resolveReaderTheme(
+      ref.watch(readerThemeControllerProvider),
+      Theme.of(context).brightness,
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -154,6 +160,7 @@ class _RecitationCardState extends ConsumerState<RecitationCard> {
                 child: _Card(
                   state: state,
                   l10n: l10n,
+                  theme: theme,
                   onToggle: () => unawaited(controller.toggle()),
                   onSkip: (delta) => unawaited(controller.skipVerse(delta)),
                   onClose: () => unawaited(controller.stop()),
@@ -187,6 +194,7 @@ class _Card extends StatelessWidget {
   const _Card({
     required this.state,
     required this.l10n,
+    required this.theme,
     required this.onToggle,
     required this.onSkip,
     required this.onClose,
@@ -196,6 +204,7 @@ class _Card extends StatelessWidget {
 
   final RecitationState state;
   final AppLocalizations l10n;
+  final ReaderTheme theme;
   final VoidCallback onToggle;
   final ValueChanged<int> onSkip;
   final VoidCallback onClose;
@@ -204,7 +213,9 @@ class _Card extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tokens = KhatwaTokens.of(context);
+    final fg = readerChromeFg(theme);
+    final muted = fg.withValues(alpha: 0.62);
+    final active = theme.glassDark ? kReaderEmeraldBright : kReaderEmerald;
     final names = mushafSurahNames(l10n);
     final chapter = state.chapter;
     final surahName = chapter != null && chapter >= 1 && chapter <= names.length
@@ -212,121 +223,104 @@ class _Card extends StatelessWidget {
         : '';
     final ayah = state.location?.split(':').last;
     final reference = ayah == null ? surahName : '$surahName $ayah';
-    return Material(
-      color: Colors.transparent,
-      child: Container(
-        decoration: BoxDecoration(
-          color: tokens.card,
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: tokens.line),
-          // The card floats over a printed page: its shadow is what keeps it a
-          // card and not a hole in the page.
-          boxShadow: const <BoxShadow>[
-            BoxShadow(
-              color: Color(0x2E000000),
-              blurRadius: 18,
-              offset: Offset(0, 6),
-            ),
-          ],
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 10, 8, 0),
-              child: Row(
-                children: <Widget>[
-                  // The drag affordance: the one thing on the card that says
-                  // "you may move me".
-                  Icon(Lu.ellipsisVertical, size: 16, color: tokens.line),
-                  const SizedBox(width: 6),
-                  Container(
-                    width: 30,
-                    height: 30,
-                    decoration: BoxDecoration(
-                      color: tokens.pri.withValues(alpha: 0.12),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(Lu.waves, size: 16, color: tokens.pri),
+    return ReaderGlass(
+      theme: theme,
+      radius: 22,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 8, 0),
+            child: Row(
+              children: <Widget>[
+                // The drag affordance: the one thing on the card that says
+                // "you may move me".
+                Icon(Lu.ellipsisVertical, size: 16, color: muted),
+                const SizedBox(width: 6),
+                Container(
+                  width: 30,
+                  height: 30,
+                  decoration: BoxDecoration(
+                    color: active.withValues(alpha: 0.16),
+                    shape: BoxShape.circle,
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        Text(
-                          state.preparing ? l10n.listenPreparing : reference,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: KhatwaText.rowTitle(tokens.ink)
-                              .copyWith(fontSize: 13.5),
-                        ),
-                        const SizedBox(height: 1),
-                        Text(
-                          state.reciter?.label ?? '',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: KhatwaText.meta(tokens.muted)
-                              .copyWith(fontSize: 11.5),
-                        ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: onClose,
-                    tooltip: l10n.listenClose,
-                    visualDensity: VisualDensity.compact,
-                    iconSize: 18,
-                    color: tokens.muted,
-                    icon: const Icon(Lu.x),
-                  ),
-                ],
-              ),
-            ),
-            // The reciter is a control of its own, named and chevroned: the
-            // member never has to guess that a sheikh's name is a button.
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 2, 12, 0),
-              child: Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: _ReciterButton(
-                  label: state.reciter?.label ?? l10n.reciters,
-                  enabled: onChooseReciter != null,
-                  onTap: onChooseReciter,
+                  child: Icon(Lu.waves, size: 16, color: active),
                 ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Text(
+                        state.preparing ? l10n.listenPreparing : reference,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: KhatwaText.rowTitle(fg).copyWith(fontSize: 13.5),
+                      ),
+                      const SizedBox(height: 1),
+                      Text(
+                        state.reciter?.label ?? '',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: KhatwaText.meta(muted).copyWith(fontSize: 11.5),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  onPressed: onClose,
+                  tooltip: l10n.listenClose,
+                  visualDensity: VisualDensity.compact,
+                  iconSize: 18,
+                  color: muted,
+                  icon: const Icon(Lu.x),
+                ),
+              ],
+            ),
+          ),
+          // The reciter is a control of its own, named and chevroned: the
+          // member never has to guess that a sheikh's name is a button.
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 2, 12, 0),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: _ReciterButton(
+                label: state.reciter?.label ?? l10n.reciters,
+                theme: theme,
+                enabled: onChooseReciter != null,
+                onTap: onChooseReciter,
               ),
             ),
-            const SizedBox(height: 6),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-              child: state.failed
-                  ? _FailedRow(l10n: l10n, tokens: tokens, onRetry: onRetry)
-                  : _Transport(
-                      state: state,
-                      l10n: l10n,
-                      tokens: tokens,
-                      onToggle: onToggle,
-                      onSkip: onSkip,
-                    ),
+          ),
+          const SizedBox(height: 6),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+            child: state.failed
+                ? _FailedRow(l10n: l10n, theme: theme, onRetry: onRetry)
+                : _Transport(
+                    state: state,
+                    l10n: l10n,
+                    theme: theme,
+                    onToggle: onToggle,
+                    onSkip: onSkip,
+                  ),
+          ),
+          // How far through the ayah the voice is: a hairline, never a
+          // second slider. Full width and 3 px so it is visible on every
+          // screen density.
+          SizedBox(
+            width: double.infinity,
+            height: 3,
+            child: LinearProgressIndicator(
+              key: const ValueKey('recitation_progress'),
+              value: state.ayahProgress,
+              minHeight: 3,
+              backgroundColor: Colors.transparent,
+              color: theme.glassDark ? const Color(0xFFE3B95C) : kReaderGold,
             ),
-            // How far through the ayah the voice is: a hairline, never a
-            // second slider. Full width and 3 px so it is visible on every
-            // screen density.
-            SizedBox(
-              width: double.infinity,
-              height: 3,
-              child: LinearProgressIndicator(
-                key: const ValueKey('recitation_progress'),
-                value: state.ayahProgress,
-                minHeight: 3,
-                backgroundColor: Colors.transparent,
-                color: KhatwaColors.gold,
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -336,55 +330,60 @@ class _Card extends StatelessWidget {
 class _ReciterButton extends StatelessWidget {
   const _ReciterButton({
     required this.label,
+    required this.theme,
     required this.enabled,
     required this.onTap,
   });
 
   final String label;
+  final ReaderTheme theme;
   final bool enabled;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final tokens = KhatwaTokens.of(context);
+    final fg = readerChromeFg(theme);
+    final muted = fg.withValues(alpha: 0.58);
+    final active = theme.glassDark ? kReaderEmeraldBright : kReaderEmerald;
+    final color = enabled ? active : muted;
     return Semantics(
       button: true,
       label: l10n.reciters,
-      child: Material(
-        color: tokens.soft,
-        borderRadius: BorderRadius.circular(999),
-        child: InkWell(
-          onTap: enabled ? onTap : null,
+      child: Container(
+        decoration: BoxDecoration(
+          color: fg.withValues(alpha: theme.glassDark ? 0.10 : 0.08),
           borderRadius: BorderRadius.circular(999),
-          child: Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(10, 6, 8, 6),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                Icon(
-                  Lu.volume2,
-                  size: 14,
-                  color: enabled ? tokens.pri : tokens.muted,
-                ),
-                const SizedBox(width: 6),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 190),
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: KhatwaText.meta(enabled ? tokens.pri : tokens.muted)
-                        .copyWith(fontWeight: FontWeight.w600),
+          border: Border.all(
+            color: fg.withValues(alpha: theme.glassDark ? 0.18 : 0.12),
+          ),
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: enabled ? onTap : null,
+            borderRadius: BorderRadius.circular(999),
+            child: Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(10, 6, 8, 6),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Icon(Lu.volume2, size: 14, color: color),
+                  const SizedBox(width: 6),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 190),
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: KhatwaText.meta(color)
+                          .copyWith(fontWeight: FontWeight.w600),
+                    ),
                   ),
-                ),
-                const SizedBox(width: 2),
-                Icon(
-                  Lu.chevronDown,
-                  size: 14,
-                  color: enabled ? tokens.pri : tokens.muted,
-                ),
-              ],
+                  const SizedBox(width: 2),
+                  Icon(Lu.chevronDown, size: 14, color: color),
+                ],
+              ),
             ),
           ),
         ),
@@ -398,26 +397,29 @@ class _Transport extends StatelessWidget {
   const _Transport({
     required this.state,
     required this.l10n,
-    required this.tokens,
+    required this.theme,
     required this.onToggle,
     required this.onSkip,
   });
 
   final RecitationState state;
   final AppLocalizations l10n;
-  final KhatwaTokens tokens;
+  final ReaderTheme theme;
   final VoidCallback onToggle;
   final ValueChanged<int> onSkip;
 
   @override
   Widget build(BuildContext context) {
+    final fg = readerChromeFg(theme);
+    final muted = fg.withValues(alpha: 0.6);
+    final active = theme.glassDark ? kReaderEmeraldBright : kReaderEmerald;
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: <Widget>[
         _RoundButton(
           icon: LucideIcons.skipBack,
           label: l10n.listenPrevious,
-          color: tokens.ink,
+          color: fg,
           onTap: () => onSkip(-1),
         ),
         const SizedBox(width: 10),
@@ -425,11 +427,11 @@ class _Transport extends StatelessWidget {
           SizedBox(
             width: 46,
             height: 46,
-            child: Center(child: KhatwaSpinner(color: tokens.muted, size: 20)),
+            child: Center(child: KhatwaSpinner(color: muted, size: 20)),
           )
         else
           Material(
-            color: tokens.pri,
+            color: active,
             shape: const CircleBorder(),
             child: InkWell(
               customBorder: const CircleBorder(),
@@ -440,7 +442,7 @@ class _Transport extends StatelessWidget {
                 child: Icon(
                   state.playing ? LucideIcons.pause : LucideIcons.play,
                   size: 22,
-                  color: Theme.of(context).colorScheme.onPrimary,
+                  color: Colors.white,
                 ),
               ),
             ),
@@ -449,7 +451,7 @@ class _Transport extends StatelessWidget {
         _RoundButton(
           icon: LucideIcons.skipForward,
           label: l10n.listenNext,
-          color: tokens.ink,
+          color: fg,
           onTap: () => onSkip(1),
         ),
       ],
@@ -485,27 +487,34 @@ class _RoundButton extends StatelessWidget {
 class _FailedRow extends StatelessWidget {
   const _FailedRow({
     required this.l10n,
-    required this.tokens,
+    required this.theme,
     required this.onRetry,
   });
 
   final AppLocalizations l10n;
-  final KhatwaTokens tokens;
+  final ReaderTheme theme;
   final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
+    final fg = readerChromeFg(theme);
+    final muted = fg.withValues(alpha: 0.65);
+    final active = theme.glassDark ? kReaderEmeraldBright : kReaderEmerald;
     return Row(
       children: <Widget>[
         Expanded(
           child: Text(
             l10n.listenFailed,
             maxLines: 2,
-            style: KhatwaText.body(tokens.muted),
+            style: KhatwaText.body(muted),
           ),
         ),
         if (onRetry != null)
-          TextButton(onPressed: onRetry, child: Text(l10n.retry)),
+          TextButton(
+            onPressed: onRetry,
+            style: TextButton.styleFrom(foregroundColor: active),
+            child: Text(l10n.retry),
+          ),
       ],
     );
   }

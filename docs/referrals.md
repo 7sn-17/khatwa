@@ -135,7 +135,12 @@ per-row subquery — and the app never sorts: it asks for a board and draws it.
   2026-12-13). It is fixed Arabic, off the l10n pipeline (it lands in WhatsApp,
   and the reader's language has nothing to do with the sharer's), and the share
   control waits for the code before it opens the sheet: a broken invitation is
-  the one outcome that is never allowed.
+  the one outcome that is never allowed. It lists the app's key features (daily
+  group wird, mushaf with tafsir and listening, adhkar and duas, prayer times
+  and reminders, ranking/badges/statistics) and links the website
+  (`https://7sn-17.github.io`) rather than an APK. `AppConstants.shareInviteAr`
+  is the matching group invitation: group name, daily-wird line, group code and
+  the same website link.
 
 ## Redeem is idempotent, and a reader counts at once (2026-12-15)
 

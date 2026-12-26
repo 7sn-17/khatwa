@@ -56,11 +56,13 @@ acts, so the member lands with the ayah selected.
 - The script **fills the screen** (`_PageFrame`): no margin, no hairline, no
   frame (owner, 2026-12-16c). The only things outside it are a thin strip at the
   top carrying «سورة …» on the right and «الجزء …» on the left, and one at the
-  bottom carrying the page's own number. The strips never scale with the system
-  font — they are page furniture, and they must never spill over the script.
-  Numbers that belong to the page itself (its number, the juz) are written in the
-  Arabic-Indic digits of print (`arabicDigits`); every interface number in the
-  app keeps its own form.
+  bottom carrying the page's own number. Since the v4 reader handoff (2026-12-26)
+  each top label carries a soft gradient underline in the active reader theme's
+  accent, and the page number sits between two short accent marks. The strips
+  never scale with the system font — they are page furniture, and they must never
+  spill over the script. Numbers that belong to the page itself (its number, the
+  juz) are written in the Arabic-Indic digits of print (`arabicDigits`); every
+  interface number in the app keeps its own form.
 - **The surah's name is print, not interface copy**: it is set in the Quranic
   naskh the app bundles (Amiri, OFL, `assets/fonts/amiri/`), in the strip and
   inside the band's cartouche.
@@ -77,8 +79,12 @@ acts, so the member lands with the ayah selected.
   `assets/images/basmala.png`, brought from the same repository as the page fonts,
   grey-and-alpha so the page's ink tints it (near-black by day, ivory at night,
   one file). It is never re-typed as app text.
-- **Night mode is the theme's colours**, never a colour filter: the page has a
-  light and a dark paper, and the ink follows. Switching mode needs no reload.
+- **Nine reader-only themes** (2026-12-26): فاتح، كريمي، رملي، وردي هادئ، أخضر
+  ناعم، بني ورقي، داكن، أزرق ليلي، أسود نقي. Each recolours the page paper
+  gradient, ink, header/footer underlines and the chrome glass tint; the choice
+  persists in `mushaf_reader_theme_v1` and never changes the app-wide theme.
+  Until the member picks one, the reader follows the app's light/dark mode.
+  Switching needs no reload and never uses a colour filter.
 - **The page is never blank while it loads.** `_QcfPageLoading` shows a spinner
   and «جاري تحميل الصفحة» on the page's own paper, and a small weak-signal icon
   once the wait is slow — so an uncached page reads as "downloading", not
@@ -98,21 +104,46 @@ acts, so the member lands with the ayah selected.
 
 ## The reader's chrome
 
-Chrome is a temporary overlay, one decision per control.
+Chrome is a temporary overlay, one decision per control, following the approved
+option A (v3 handoff, 2026-12-26):
 
-- The **top bar** is close (the physical right in Arabic), «سورة …» +
-  «صفحة N من 604», then — on the inline-end side — **the page bookmark** (a tap
-  saves or clears the page, a long press opens the saved list), **share** (sends
-  the page as the reader draws it), and **«⋮»** (jump to a page, the day/night
-  switch, reading settings).
-- The **bottom bar** is a scrubber plus the settings button, whose sheet holds
-  **only the three directions**. «إنهاء الورد» appears only in a wird, only at
-  its last page. Chrome hides after four seconds — but **only while nothing is
-  being used**: touching the scrubber cancels the timer and releasing restarts
-  it, so a long precise drag never loses the bar.
-- `_PageScrubber` owns the drag state (a moving finger rebuilds one `Slider`),
-  caches the slider theme and the page bubble, and switches the Material 3 tick
-  marks **off** — a 604-page slider would otherwise paint 603 of them per frame.
+- **Floating frosted glass** (`presentation/reader_chrome.dart`): stronger
+  `BackdropFilter` blur (sigma 46), **no drop shadow**, one thin luminous
+  border, a more translucent tinted gradient harmoniously from the reader
+  theme. Every mushaf overlay uses this same glass (`showMushafGlassSheet`:
+  bookmarks, go-to page, reciters, tafsir, reading settings and the recitation
+  card). Dialogs/barriers still draw none.
+- **Top row**: close circle, title capsule («سورة …» + «صفحة N من 604»), and a
+  tools capsule (bookmark, share, three-dot) with exactly **6dp** between the
+  title and tools capsules. The bookmark tap saves/clears the page and a long
+  press opens the saved list; the three-dot button glows emerald when a panel is
+  open.
+- **Floating progress pill at the bottom**: settings icon, emerald scrubber
+  (1–604, no tick marks), and the current page number chip that updates live
+  while dragging, not only on release. Touching the scrubber cancels the
+  auto-hide timer and releasing restarts it. «إنهاء الورد» remains a gold
+  button above the pill only in a wird, only at its last page. The reader uses
+  `resizeToAvoidBottomInset: false`; the go-to panel lifts above the keyboard
+  and stays visible while typing. The reader enters through a short fade/rise
+  route (no scale layer, 240ms) and saves the page at settle and on app pause.
+- **Three-dot glass panel** — every item functional: مظهر القارئ (shows the
+  current theme), الانتقال إلى صفحة (glass picker with editable «X من 604»
+  field, matching surah/juz, 1–604 slider, انتقال/إلغاء), العلامات (bookmarks
+  sheet; page and ayah taps navigate), التفسير (tafsir sheet for the page's
+  ayahs), التلاوة (starts/stops the existing recitation player on this page),
+  نسخ الصفحة (copies the page's plain Quran text with a confirmation), and
+  إعدادات القراءة (existing reading settings). There is no «حجم خط الآيات» item.
+- **Theme picker glass panel**: nine preview circles with «ع» in each theme's
+  ink, label «للمصحف فقط», selected circle carries a gold ring; taps persist
+  immediately and keep the panel open to compare themes.
+- **Page-turn performance**: warm-up timers and any in-flight glyph rasterisation
+  are cancelled on gesture start; the page drag hides the glass chrome so no
+  blur recomputes over a moving page; the gesture path schedules no downloader
+  queue or neighbour rasterisation; the halfway point does not rebuild the
+  reader; positions commit on settle and on app pause. The pager keeps one
+  neighbour page either side (3 pages, not 5) and neighbour glyph warm-up waits
+  for the route entrance to finish before running at idle; it stops immediately
+  if the member starts another turn.
 
 ## Selection and the floating bar
 
@@ -169,27 +200,34 @@ Two kinds, both device-local (shared preferences, no server schema, no sync):
   clears them again when all are already saved) — "come back to this verse".
 
 A bookmarked ayah's line carries a **slim emerald ribbon in the page's own
-margin**, never over a word. The bookmarks sheet (`mushaf_sheets.dart`) lists the
-saved pages and the saved ayahs together: a page row jumps to the page, an ayah
-row jumps to it and selects it, and each ayah row has its own delete.
+margin**, never over a word. The bookmarks sheet (`mushaf_sheets.dart`) is the
+same frosted glass as the reader chrome, with distinct page and ayah sections,
+round leading glyphs, pill counts and clear glass rows. Both the Mushaf tab and
+the reader pass an ayah tap handler: a saved ayah opens its page and selects
+the ayah (including same-page seed updates), resets zoom and raises the
+selection bar; the tab entry resolves the ayah's page through the QCF index
+before opening the reader. Each ayah row has its own delete.
 
 ## Sharing
 
 - **The page**: captured from the page's own `RepaintBoundary` — the paper, the
   surah band, the basmala and the lines, and **never** the chrome or the
   selection bar — at `pixelRatio: 3`, so the shared image is the page the member
-  is looking at. Nothing is re-drawn and nothing is a screenshot of the screen.
-  The export waits for the fonts, verifies the PNG is whole, and says one honest
-  sentence when it is not.
+  is looking at. Nothing is appended around it: the shared image is the full
+  clean page alone — no footer, margin, watermark or QR badge. The export
+  verifies the PNG is whole and says one honest sentence when it is not; the
+  share payload is the PNG alone (no caption or subject).
 - **An ayah**: `presentation/share_ayah_card.dart` renders a card — the selected
   ayahs in their own page font (verse-end medallions included), their reference,
-  one gold hairline, and «خطوة» + the tagline with the app's mark. It is painted
-  with a `PictureRecorder`, not captured from a widget, so the export cannot
-  depend on what happens to be on screen and its geometry can be tested.
-  **The card is the image** (owner, 2026-12-16c): the paper runs edge to edge
-  with no inner rule and no letterboxing, and the whole composition is centred —
-  so a short ayah keeps a card of its own proportions instead of being pushed to
-  the top of a void.
+  one gold hairline, the smaller unified QR badge (classic 29×29 square blocks
+  with a vertical emerald gradient, solid rounded finders, large centred app
+  icon, no border or wave), and the tagline. It is painted with a `PictureRecorder`, not captured
+  from a widget, so the export cannot depend on what happens to be on screen and
+  its geometry can be tested. **The card is the image** (owner, 2026-12-16c):
+  the paper runs edge to edge with no inner rule and no letterboxing, and the
+  whole composition is centred — so a short ayah keeps a card of its own
+  proportions instead of being pushed to the top of a void. The share payload is
+  the PNG alone.
 
 ## Tafsir
 
@@ -220,15 +258,19 @@ connection at all — like the printed page itself.
 - **Keyed by location, never by page.** `TafsirStore.ayah(source, surah, ayah)`
   is a lookup on `surah:ayah`, so an ayah the printed mushaf splits across two
   pages still reads as one, complete explanation.
-- **The sheet** (`presentation/tafsir_sheet.dart`) is a **reading surface**
-  (owner, 2026-12-16c): a head with a gold medallion, the title and the
-  selection's own reference; then, per ayah, a small emerald reference pill, the
-  ayah quoted on a soft ground of its own, and the explanation justified under
-  it in an unhurried line height — with a footnote set off by a quiet margin rule
-  when the book published one. Switching between الميسر and المختصر re-reads the
-  explanations **without touching the selection**, which belongs to the page
-  behind the sheet. A large system font wraps and the picker's chips grow rather
-  than ellipsise: nothing truncates, nothing overflows.
+- **The sheet** (`presentation/tafsir_sheet.dart`, approved v4 2026-12-26) is
+  a content-sized glass sheet (max 78% height) over the dimmed mushaf: ONE ayah
+  at a time in the Quranic face (Amiri) on a clean flat card with a small gold
+  number medallion, and its tafsir typeset justified with comfortable line
+  height and key phrases highlighted emerald (faith/action) and gold (mercy/
+  reward). The header carries «التفسير» + the surah name at the start and a
+  scalable source-selector capsule (short labels from the manifest, e.g.
+  الميسّر/المختصر) beside copy/share at the top; no repeated reference pills or
+  per-ayah labels. Selected/page ayahs navigate with small numbered dots and two
+  arrows in RTL order (no big prev/next buttons). Copy/share act on the shown
+  ayah + its tafsir + source, with the selected book named as such (الميسّر /
+  المختصر). Switching books re-reads the same position. Large system fonts wrap
+  rather than overflow.
 - **The ayah inside the sheet is the Quranic face** (Amiri) in the pack's own
   fully vocalised text — the same words, never re-typed by us — because a sheet
   is a reading surface, not the printed page: a glyph is meaningful only in its
@@ -325,10 +367,11 @@ flows with no gap.
   chevron — because tapping a sheikh's name was a button nobody could guess. It
   is drawn above the mazayada strip and keeps the reader's bottom bar clear, so
   a freshly placed card never lands on the chrome.
-  The sheet behind it (`presentation/reciter_sheet.dart`) says beside each name
-  whether it reads word by word or ayah by ayah; the list is long enough to have
-  a search field. It sits outside the auto-hiding chrome: a recitation is a
-  state, not a menu.
+  The glass sheet behind it (`presentation/reciter_sheet.dart`) says beside each
+  name whether it reads word by word or ayah by ayah; the list is long enough to
+  have a search field, and every reciter has a portrait image link so no row
+  falls back to a blank placeholder. It sits outside the auto-hiding chrome: a
+  recitation is a state, not a menu.
 - **The page follows the voice.** `RecitationController.cursor` is a
   `ValueNotifier<RecitationCursor?>` — the ayah and the word — and the page's wash
   listens to it **alone**, so five word changes a second never rebuild a page.
@@ -408,6 +451,12 @@ surah (or surahs) printed on it, from `mushafSurahsOnPage` in
 `data/mushaf_metadata.dart`. **No thumbnail, no image, no font load** — a page's
 script means nothing outside its own page font, so a live preview would cost a
 download and a family load per cell to say what one line of text says exactly.
+
+The shared `_Pressable` wrapper uses `StackFit.passthrough`, so the visible card
+in every grid cell (الصفحات، السور، الأجزاء) receives the grid's tight cell
+constraints and fills exactly the same width/height as its press/ripple area;
+page tiles keep the page number and surah names centred in that full cell. There
+are no dead gaps around a narrower card, and the fix applies to all three grids.
 
 The bookmarks are **not** a fourth tab: they are one bottom sheet
 (`mushaf_sheets.dart`), opened from the quick tools row or from the reader. The
@@ -585,18 +634,44 @@ the one reader everywhere, and it takes effect the next time the reader opens.
    tap selects the ayah; drag each handle to extend ayah by ayah, across lines;
    «نسخ» gives the plain text with the reference; «مشاركة» gives the card.
 7. **Bookmarks**: «علامة» marks the selection and a ribbon appears in the margin;
-   the sheet lists the ayah, jumps to it with the ayah selected, and deletes it.
+   the sheet lists the ayah, jumps to it with the ayah selected (including when
+   the ayah is on the page already open), and deletes it. A page bookmark jumps
+   to its page.
 8. **Search**: type `الرحمن` — the ayah results appear and a tap lands on the page
    with the ayah highlighted. A single letter is not searched.
 9. **Grid**: الصفحات shows 604 tiles with page numbers and surah names; the last
    page names the three short surahs.
-10. **Share**: «مشاركة الصفحة كصورة» gives the page with no chrome and no
-    selection; the ayah card carries the reference and the app's mark.
-11. **Night mode**: switch while the reader is open — the page takes the theme's
-    colours with no reload and keeps its page and zoom.
-12. **Storage**: after the update, the retired `mushaf_hafs_v1` folder is gone
+10. **Share**: «مشاركة الصفحة كصورة» gives the clean page alone with no chrome,
+    selection, footer, margin or QR; the ayah card carries the reference, the
+    tagline and the smaller QR badge (29×29 blocks, large centred icon, no
+    frame, wave or name). Both send the image alone.
+11. **Reader chrome + menu**: tap the page to show the floating glass top row
+    (close, title capsule, tools with a 6dp gap) and progress pill; open the
+    three-dot panel and exercise all seven items (appearance, go-to page field/
+    surah+juz/slider, bookmarks, tafsir, recitation toggle, copy page, reading
+    settings). Copy page confirms with a toast.
+12. **Reader themes**: pick each of the nine themes — paper, ink, header/footer
+    underlines and chrome glass change only inside the reader, the selected
+    circle has a gold ring, and the choice survives closing/reopening. The app
+    theme stays unchanged.
+13. **Tafsir sheet v4**: select an ayah and tap «تفسير» — content-sized sheet
+    over dimmed mushaf, one ayah in Amiri with gold number medallion, source
+    capsule الميسّر/المختصر beside copy/share, highlighted tafsir, numbered dots
+    and arrows in RTL order. Switch books and navigate dots; copy/share act on
+    the shown ayah.
+14. **Page turn feel**: turn pages quickly — the page follows the finger 1:1
+    with no warm-up burst, chrome steps aside during the drag and returns on
+    settle; position saves on settle and on app pause; opening the reader is a
+    quick fade/rise without a freeze.
+15. **Type and tap**: open go-to page and tap the field — the keyboard appears
+    and the panel stays visible above it; drag the progress scrubber and watch
+    the page number update live before release.
+16. **Live reading**: open a backlog assignment, read a few pages and leave the
+    app; reopening resumes at the page reached, and the pages/points appear on
+    the ranking before pressing «أنهيت وردي».
+15. **Storage**: after the update, the retired `mushaf_hafs_v1` folder is gone
     and the phone has not kept two copies of the mushaf.
-13. **The tab's four sections** (سور / أجزاء / صفحات / بحث) all open the right
+16. **The tab's four sections** (سور / أجزاء / صفحات / بحث) all open the right
     page, and nothing in them loads a page font.
 
 ## Sequential reading and the completion card (updated 2026-12-19)
@@ -662,14 +737,13 @@ any page beyond the daily portion:
   بطاقة التلاوة العائمة ما زالت تنقل آيةً آية وتنتقل للسورة المجاورة عند
   الطرف.
 
-## Ranking V2 — a page counts after 30 seconds (2026-12-25)
+## Ranking V3 — pages credit on completion (2026-12-26)
 
-When a page settles in the reader (`_commitPage` and the opening page), a
-30-second timer starts for that page; turning away cancels it. When it fires,
-`ReadingActivitySync.recordPage` calls `record_page_display(page, shownAt,
-completedAt, groupId)`; offline events are queued and retried (server accepts up
-to 48h, idempotent per user/day/page). The server counts each page once per
-member/day across all groups and only credits it inside a completed wird's
-billable range or a completed mazayada range; the points/counters live in the
-Ranking V2 economy (`docs/points-economy.md`). A page simply opening and closing
-does not earn points.
+The reader keeps **no page-display timer** any more. Finishing/marking the wird
+and completing a bid credit their pages immediately on the server, however the
+member read (in-app or from their own mushaf). The server counts each page once
+per member/day across all groups inside the completed wird's billable range or
+a completed bid's pages, and the legacy `record_page_display` RPC is a harmless
+no-op for older installed clients. The points/counters live in the Ranking
+V2/V3 economy (`docs/points-economy.md`); past completions blocked by the old
+30-second rule were backfilled by migration `20261226010000`.

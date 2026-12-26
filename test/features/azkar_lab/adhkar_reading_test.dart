@@ -167,6 +167,46 @@ void main() {
     expect(size('b'), AdhkarStyles.minFontSize + AdhkarStyles.fontStep);
   });
 
+  testWidgets('the floating bar picks a bundled font and persists it', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final prefs = await SharedPreferences.getInstance();
+    final service = AdhkarProgressService(AdhkarProgressStore(prefs));
+    final day = DateTime(2026, 12, 20);
+    await _pump(
+      tester,
+      progressService: service,
+      progressCategory: AdhkarCategoryId.morning,
+      progressDay: day,
+    );
+
+    String family(String id) => tester
+        .widget<Text>(find.byKey(ValueKey('text_$id')))
+        .style!
+        .fontFamily!;
+    expect(family('a'), AdhkarStyles.arabicFontFamily);
+
+    await tester.tap(find.byKey(const ValueKey('font_family')));
+    await tester.pumpAndSettle();
+    expect(find.text('نوع الخط'), findsOneWidget);
+    await tester.tap(
+      find.byKey(const ValueKey('font_option_IBM Plex Sans Arabic')),
+    );
+    await tester.pumpAndSettle();
+    expect(family('a'), 'IBM Plex Sans Arabic');
+    expect(service.fontFamily(), 'IBM Plex Sans Arabic');
+
+    await _pump(
+      tester,
+      progressService: service,
+      progressCategory: AdhkarCategoryId.morning,
+      progressDay: day,
+    );
+    expect(family('a'), 'IBM Plex Sans Arabic');
+    service.dispose();
+  });
+
   testWidgets('prefix, reference and note render around the dhikr', (
     tester,
   ) async {

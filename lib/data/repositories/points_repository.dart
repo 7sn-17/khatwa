@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 import 'package:khatwa/core/errors/points_exception.dart';
+import 'package:khatwa/data/models/adhkar_stats.dart';
 import 'package:khatwa/data/models/day_stat.dart';
 import 'package:khatwa/data/models/global_rank_row.dart';
 import 'package:khatwa/data/models/group_bid.dart';
@@ -202,6 +203,16 @@ class PointsRepository {
     return <DayStat>[
       for (final row in data) DayStat.fromJson(row as Map<String, Object?>),
     ];
+  }
+
+  /// The caller's own morning/evening adhkar streaks and completed days.
+  ///
+  /// One small read over the member's real recorded items, computed on the
+  /// server's Damascus day boundaries.
+  Future<AdhkarStats> fetchMyAdhkarStats() async {
+    final data = await SupabaseService.client.rpc<Object?>('my_adhkar_stats');
+    final row = data is List ? data.first : data;
+    return AdhkarStats.fromJson(row! as Map<String, Object?>);
   }
 
   /// The caller's freeze counter: balance, price, stored freezes, buyable.

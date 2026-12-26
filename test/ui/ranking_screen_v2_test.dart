@@ -152,15 +152,40 @@ void main() {
       )
       .data!;
 
+  testWidgets('chips read points, pages, khatmahs, streak, invitations', (
+    tester,
+  ) async {
+    await pumpRanking(tester, repository: _FakeRankingRepository());
+    final l10n = l10nOf(tester);
+    final labels = <String>[
+      l10n.rankPoints,
+      l10n.rankPages,
+      l10n.rankKhatmahs,
+      l10n.streak,
+      l10n.globalSortInvitations,
+    ];
+    final xs = <double>[
+      for (final label in labels) tester.getCenter(find.text(label)).dx,
+    ];
+    // The row is RTL: the first chip is the rightmost one.
+    for (var i = 1; i < xs.length; i++) {
+      expect(
+        xs[i - 1],
+        greaterThan(xs[i]),
+        reason: '${labels[i - 1]} must come before ${labels[i]}',
+      );
+    }
+  });
+
   testWidgets('empty-state copy matches the selected classification', (
     tester,
   ) async {
     await pumpRanking(tester, repository: _FakeRankingRepository());
     final l10n = l10nOf(tester);
-    expect(find.text(l10n.rankEmptyPages), findsOneWidget);
+    expect(find.text(l10n.rankEmptyPoints), findsOneWidget);
 
     for (final (label, detail) in <(String, String)>[
-      (l10n.rankPoints, l10n.rankEmptyPoints),
+      (l10n.rankPages, l10n.rankEmptyPages),
       (l10n.rankKhatmahs, l10n.rankEmptyKhatmahs),
       (l10n.streak, l10n.rankEmptyStreak),
       (l10n.globalSortInvitations, l10n.rankEmptyInvitations),
@@ -177,13 +202,13 @@ void main() {
   testWidgets('one-person board still uses the podium design', (tester) async {
     final repository = _FakeRankingRepository(
       rows: {
-        (RankingClassification.pages, RankingPeriod.weekly): [
+        (RankingClassification.points, RankingPeriod.weekly): [
           _row(id: 'solo', name: 'Solo Reader', place: 1, value: 300),
         ],
       },
       positions: {
         (
-          RankingClassification.pages,
+          RankingClassification.points,
           RankingPeriod.weekly,
         ): const RankingPosition(
           place: 1,
@@ -199,8 +224,8 @@ void main() {
     expect(find.text('Solo Reader'), findsOneWidget);
     expect(find.byIcon(LucideIcons.crown), findsOneWidget);
     expect(find.text('300'), findsOneWidget);
-    expect(find.text(l10n.rankUnitPages), findsOneWidget);
-    expect(find.byIcon(LucideIcons.fileText), findsWidgets);
+    expect(find.text(l10n.rankUnitPoints), findsOneWidget);
+    expect(find.byIcon(LucideIcons.star), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 
@@ -255,24 +280,24 @@ void main() {
     await pumpRanking(tester, repository: repository);
     final l10n = l10nOf(tester);
 
-    expect(myRankValue(tester), '300');
-    expect(
-      find.descendant(
-        of: find.byKey(const ValueKey('my-rank-value')),
-        matching: find.byIcon(LucideIcons.fileText),
-      ),
-      findsOneWidget,
-    );
-
-    await tester.ensureVisible(find.text(l10n.rankPoints));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(l10n.rankPoints));
-    await tester.pumpAndSettle();
     expect(myRankValue(tester), '120');
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('my-rank-value')),
         matching: find.byIcon(LucideIcons.star),
+      ),
+      findsOneWidget,
+    );
+
+    await tester.ensureVisible(find.text(l10n.rankPages));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.rankPages));
+    await tester.pumpAndSettle();
+    expect(myRankValue(tester), '300');
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('my-rank-value')),
+        matching: find.byIcon(LucideIcons.fileText),
       ),
       findsOneWidget,
     );
@@ -301,7 +326,7 @@ void main() {
     const myLongName = 'أنا عبد الرحمن محمد الأنصاري';
     final repository = _FakeRankingRepository(
       rows: {
-        (RankingClassification.pages, RankingPeriod.weekly): [
+        (RankingClassification.points, RankingPeriod.weekly): [
           _row(id: 'l1', name: latinPodium, place: 1, value: 500),
           _row(id: 'l2', name: arabicPodium, place: 2, value: 420),
           _row(id: 'l3', name: 'Short', place: 3, value: 200),
@@ -310,7 +335,7 @@ void main() {
       },
       positions: {
         (
-          RankingClassification.pages,
+          RankingClassification.points,
           RankingPeriod.weekly,
         ): const RankingPosition(
           place: 4,

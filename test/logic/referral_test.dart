@@ -77,8 +77,29 @@ void main() {
       final text = AppConstants.referralShareAr(referralCode: 'HASA');
       expect(text, contains('*HASA*'));
       expect(text, contains('تطبيق خطوة - رفيقك لقراءة القرآن'));
+      expect(text, contains('أهم المزايا'));
+      expect(text, contains('وِرد يومي'));
+      expect(text, contains('المصحف'));
+      expect(text, contains('أذكار الصباح والمساء'));
+      expect(text, contains('مواقيت الصلاة'));
+      expect(text, contains('لوحة ترتيب وشارات'));
       expect(text, contains('انضم إليّ وابدأ رحلتك'));
-      expect(text, contains(AppConstants.directDownloadUrl));
+      expect(text, contains(AppConstants.websiteUrl));
+      expect(text, isNot(contains(AppConstants.directDownloadUrl)));
+    });
+
+    test('the group invitation names the group, code and website', () {
+      final text = AppConstants.shareInviteAr(
+        groupName: 'رفقة القرآن',
+        inviteCode: 'QQ2P',
+      );
+      expect(text, contains('دعوة انضمام من صديقك الى مجموعة'));
+      expect(text, contains('*«رفقة القرآن»*'));
+      expect(text, contains('مع اصدقائك'));
+      expect(text, contains('في تطبيق *خطوة*.'));
+      expect(text, contains('كود المجموعة:\nQQ2P'));
+      expect(text, contains('> ${AppConstants.websiteUrl}'));
+      expect(text, isNot(contains(AppConstants.directDownloadUrl)));
     });
 
     test('is never built with an empty code', () {

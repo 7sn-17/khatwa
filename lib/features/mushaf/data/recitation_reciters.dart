@@ -212,8 +212,20 @@ const List<Reciter> kWordReciters = <Reciter>[
         'https://static.qurancdn.com/images/reciters/11/'
         'khalifa-al-tunaiji-profile.jpeg',
   ),
-  Reciter(id: 170, name: 'خالد الجليل'),
-  Reciter(id: 172, name: 'هادي توري'),
+  Reciter(
+    id: 170,
+    name: 'خالد الجليل',
+    photoUrl:
+        'https://media.way2quran.com/imgs/'
+        'khalid-al-galilee.jpg?v=1783802751592',
+  ),
+  Reciter(
+    id: 172,
+    name: 'هادي توري',
+    photoUrl:
+        'https://media.way2quran.com/imgs/'
+        'muhammad-al-hadi-toure.jpg?v=1777836331460',
+  ),
   Reciter(
     id: 168,
     name: 'محمد صديق المنشاوي',
@@ -381,7 +393,14 @@ const List<Reciter> kWordReciters = <Reciter>[
 /// the honest answer — a word is never invented from a pace. Every one of them
 /// carries the ayah's own window for every surah.
 const List<Reciter> kAyahReciters = <Reciter>[
-  Reciter(id: 11, name: 'عبد المحسن القاسم', wordTimings: false),
+  Reciter(
+    id: 11,
+    name: 'عبد المحسن القاسم',
+    wordTimings: false,
+    photoUrl:
+        'https://media.way2quran.com/imgs/'
+        'abdul-mohsen-al-qasim.jpeg?v=1782713643544',
+  ),
   Reciter(
     id: 13,
     name: 'سعد الغامدي',
@@ -390,9 +409,28 @@ const List<Reciter> kAyahReciters = <Reciter>[
         'https://static.qurancdn.com/images/reciters/16/'
         'saad-al-ghamdi-profile.png',
   ),
-  Reciter(id: 14, name: 'فارس عباد', wordTimings: false),
-  Reciter(id: 17, name: 'سهل ياسين', wordTimings: false),
-  Reciter(id: 18, name: 'صلاح بوخاطر', wordTimings: false),
+  Reciter(
+    id: 14,
+    name: 'فارس عباد',
+    wordTimings: false,
+    photoUrl:
+        'https://media.way2quran.com/imgs/'
+        'fares-abbad.jpg?v=1780253464799',
+  ),
+  Reciter(
+    id: 17,
+    name: 'سهل ياسين',
+    wordTimings: false,
+    photoUrl: 'https://media.way2quran.com/imgs/sahl-yassin.jpg',
+  ),
+  Reciter(
+    id: 18,
+    name: 'صلاح بوخاطر',
+    wordTimings: false,
+    photoUrl:
+        'https://media.way2quran.com/imgs/'
+        'salah-boukhatir.jpg?v=1780235037871',
+  ),
   Reciter(
     id: 19,
     name: 'أحمد بن علي العجمي',
@@ -401,16 +439,78 @@ const List<Reciter> kAyahReciters = <Reciter>[
         'https://static.qurancdn.com/images/reciters/22/'
         'Ahmed-ibn-Ali-al-Ajmy-profile.png',
   ),
-  Reciter(id: 43, name: 'صلاح البدير', wordTimings: false),
-  Reciter(id: 44, name: 'عزيز عليلى', wordTimings: false),
-  Reciter(id: 88, name: 'مصطفى إسماعيل', wordTimings: false),
-  Reciter(id: 91, name: 'محمد الطبلاوي', wordTimings: false),
-  Reciter(id: 104, name: 'ناصر القطامي', wordTimings: false),
-  Reciter(id: 124, name: 'عبد الله المطرود', wordTimings: false),
-  Reciter(id: 126, name: 'أحمد نعينع', wordTimings: false),
-  Reciter(id: 127, name: 'أكرم العلاقمي', wordTimings: false),
-  Reciter(id: 128, name: 'علي حجاج السويسي', wordTimings: false),
-  Reciter(id: 129, name: 'محمود علي البنا', wordTimings: false),
+  Reciter(
+    id: 43,
+    name: 'صلاح البدير',
+    wordTimings: false,
+    photoUrl: 'https://media.way2quran.com/imgs/salah-al-badir.jpg',
+  ),
+  Reciter(
+    id: 44,
+    name: 'عزيز عليلى',
+    wordTimings: false,
+    photoUrl: 'https://recitid.ai/reciters/aziz_alili.jpg',
+  ),
+  Reciter(
+    id: 88,
+    name: 'مصطفى إسماعيل',
+    wordTimings: false,
+    photoUrl:
+        'https://media.way2quran.com/imgs/'
+        'mustafa-ismail.jpg?v=1781113959630',
+  ),
+  Reciter(
+    id: 91,
+    name: 'محمد الطبلاوي',
+    wordTimings: false,
+    photoUrl:
+        'https://media.way2quran.com/imgs/'
+        'muhammad-mahmoud-al-tablawi.jpg?v=1781224190335',
+  ),
+  Reciter(
+    id: 104,
+    name: 'ناصر القطامي',
+    wordTimings: false,
+    photoUrl: 'https://media.way2quran.com/imgs/naser-al-katamy.jpg',
+  ),
+  Reciter(
+    id: 124,
+    name: 'عبد الله المطرود',
+    wordTimings: false,
+    photoUrl:
+        'https://media.way2quran.com/imgs/'
+        'abdullah-al-matroud.jpg?v=1780249608430',
+  ),
+  Reciter(
+    id: 126,
+    name: 'أحمد نعينع',
+    wordTimings: false,
+    photoUrl:
+        'https://media.way2quran.com/imgs/'
+        'ahmed-nainaa.jpg?v=1779908018401',
+  ),
+  Reciter(
+    id: 127,
+    name: 'أكرم العلاقمي',
+    wordTimings: false,
+    photoUrl:
+        'https://media.way2quran.com/imgs/'
+        'akram-al-alaqmi.jpeg?v=1790975439288',
+  ),
+  Reciter(
+    id: 128,
+    name: 'علي حجاج السويسي',
+    wordTimings: false,
+    photoUrl:
+        'https://media.way2quran.com/imgs/'
+        'ali-hjaj-al-swysy.jpg?v=1788654580086',
+  ),
+  Reciter(
+    id: 129,
+    name: 'محمود علي البنا',
+    wordTimings: false,
+    photoUrl: 'https://media.way2quran.com/imgs/mahmoud-ali-al-banna.jpg',
+  ),
   Reciter(
     id: 158,
     name: 'عبد الله علي جابر',
@@ -435,9 +535,30 @@ const List<Reciter> kAyahReciters = <Reciter>[
         'https://static.qurancdn.com/images/reciters/24/'
         'Bandar-Baleela-profile.png',
   ),
-  Reciter(id: 162, name: 'عبد الله عواد الجهني', wordTimings: false),
-  Reciter(id: 163, name: 'عبد الله بصفر', wordTimings: false),
-  Reciter(id: 169, name: 'محمد جبريل', wordTimings: false),
+  Reciter(
+    id: 162,
+    name: 'عبد الله عواد الجهني',
+    wordTimings: false,
+    photoUrl:
+        'https://media.way2quran.com/imgs/'
+        'abdullah-al-juhani.jpg?v=1777513933129',
+  ),
+  Reciter(
+    id: 163,
+    name: 'عبد الله بصفر',
+    wordTimings: false,
+    photoUrl:
+        'https://media.way2quran.com/imgs/'
+        'abdullah-basfar.jpg?v=1778575529796',
+  ),
+  Reciter(
+    id: 169,
+    name: 'محمد جبريل',
+    wordTimings: false,
+    photoUrl:
+        'https://media.way2quran.com/imgs/'
+        'muhammad-jibril.jpg?v=1782795294626',
+  ),
 ];
 
 /// Every reciter the app offers, the word-by-word ones first.

@@ -1,4 +1,5 @@
 import 'package:khatwa/core/storage/shared_preferences_provider.dart';
+import 'package:khatwa/features/mushaf/data/reader_theme.dart';
 import 'package:khatwa/features/mushaf/data/reading_direction.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -25,5 +26,32 @@ class ReadingDirectionController extends _$ReadingDirectionController {
     await ref
         .read(sharedPreferencesProvider)
         .setString(key, direction.storageKey);
+  }
+}
+
+/// The reader-only mushaf theme, persisted on the device.
+///
+/// Null means the member has not chosen yet: the reader then follows the app's
+/// own light/dark mode. Picking any of the nine themes stores its id and never
+/// changes the app-wide theme.
+@Riverpod(keepAlive: true)
+class ReaderThemeController extends _$ReaderThemeController {
+  /// Shared-preferences key holding the chosen theme id.
+  static const String key = 'mushaf_reader_theme_v1';
+
+  @override
+  String? build() {
+    final stored = ref.watch(sharedPreferencesProvider).getString(key);
+    if (stored == null) return null;
+    for (final theme in kReaderThemes) {
+      if (theme.id == stored) return stored;
+    }
+    return null;
+  }
+
+  /// Persists [theme] as the reader's appearance.
+  Future<void> setTheme(ReaderTheme theme) async {
+    state = theme.id;
+    await ref.read(sharedPreferencesProvider).setString(key, theme.id);
   }
 }

@@ -48,7 +48,14 @@ Three parts, in this order, and the third is fixed (owner, 2026-12-14 — the
    > إصدار كبير في «خطوة»: صار للدعوة مكان، وللورد إيقاعه الصحيح، وعلى الأجهزة
    > الأقدم بابٌ يُفتح.
 
-2. **The bullets** — what changed, for the member, with no internal detail.
+2. **Grouped headings** — a few short headings, each prefixed with a bullet
+   point `•`, no emoji; under each, one or two lines saying what the member can
+   now see or feel, with no repetition, no internal detail, and no external app
+   or source names (never name Athkari):
+
+   > • ترتيب جديد كلياً
+   > لوحة واحدة للصفحات والنقاط والختمات والسلسلة والدعوات، بمنصّة للثلاثة
+   > الأوائل وبطاقة «ترتيبك»، وتنقّل بين الأسبوع والشهر وكل الأوقات.
 
 3. **The closing du'a, verbatim, every single release:**
 
@@ -58,8 +65,8 @@ The lead line changes; the conclusion is a **signature** — copy it exactly, ne
 reword it, never drop it, never swap it for a call to action.
 
 A **patch** card (`release_notes/patch_ar.txt`) is the deliberate exception: it
-stays short — a few lines, no lead line and no closing — because it is a card
-shown after a restart, not a release page.
+stays short — grouped headings prefixed `•` only, no lead line and no closing —
+because it is a card shown after a restart, not a release page.
 
 ## 3. Ship
 
@@ -292,11 +299,13 @@ Both channels carry the same notes (`release_notes/ar.txt` for a release,
 `release_notes/patch_ar.txt` for a patch), and the rules are enforced, not
 trusted:
 
-* a **short friendly lead line** written fresh for that version, then **up to
-  six short bullets** — only what a member can see or feel;
-* **Arabic only**, no heavy emoji, about eight lines at most;
+* a **short friendly lead line** written fresh for that version, then **a few
+  short headings each prefixed `•`** with one or two lines under each — only
+  what a member can see or feel, no repetition;
+* **Arabic only**, **no emoji**, concise;
 * **no internal wording and no code terms** — no migration, RPC, CI, OTA, Edge
-  Function, database, admin or penalty detail, no developer names;
+  Function, database, admin or penalty detail, no developer names, and no
+  external app or source names (never name Athkari);
 * a **release** closes with the du'a verbatim («نسأل الله أن يجعل «خطوة» عوناً
   لك على وردك، وأن يتقبّل منك.»); a **patch card** stays short, with no lead line
   and no closing.
