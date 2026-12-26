@@ -53,7 +53,13 @@ User? currentUser(Ref ref) {
   // `session`): a reader opened before the stream's first event must already
   // know whose reading position it is saving.
   ref.watch(authStateChangesProvider);
-  return ref.watch(authRepositoryProvider).currentSession?.user;
+  try {
+    return ref.watch(authRepositoryProvider).currentSession?.user;
+  } on Object {
+    // Widget tests and pre-bootstrap paths have no Supabase instance: treat
+    // them as signed out instead of failing the whole provider graph.
+    return null;
+  }
 }
 
 /// What the app needs about the signed-in user, with no Supabase type leaking

@@ -349,12 +349,19 @@ void paintShareQrBadge(
   );
   canvas.restore();
 
-  // Carve the finders' white inner rings after the wave so they stay crisp.
-  for (final (_, inner) in finders) {
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(inner, Radius.circular(module * 1.35)),
-      Paint()..color = colors.background,
-    );
+  // Carve the finders' white inner rings after the wave so they stay crisp,
+  // then restore the gradient centre dot over the ring.
+  final dotFill = Paint()
+    ..shader = gradient
+    ..style = PaintingStyle.fill
+    ..isAntiAlias = true;
+  for (final (outer, inner) in finders) {
+    canvas
+      ..drawRRect(
+        RRect.fromRectAndRadius(inner, Radius.circular(module * 1.35)),
+        Paint()..color = colors.background,
+      )
+      ..drawCircle(outer.center, module * 1.5, dotFill);
   }
 
   // Compact centre clearing: no visible frame, just a fitted quiet patch.
