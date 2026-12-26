@@ -363,25 +363,28 @@ Daily points (per member, once per day across all groups):
 - **Wird page points require completion:** an unfinished wird earns no page or
   streak points; adhkar still count.
 - **Finishing/marking the wird and completing a bid credit their pages
-  immediately**, however the member read (own mushaf or in-app). Pages are
-  counted once per day per member across all groups (max 60/day), with offline
-  completion accepted within the existing window. There is no page-display
-  timer; `record_page_display` is a legacy no-op.
+  immediately**, however the member read (own mushaf or in-app). A completed
+  wird credits its entire assignment range (including backlog pages), because
+  every page of the assignment is read that day. Pages are counted once per
+  day per member across all groups (max 60/day), with offline completion
+  accepted within the existing window. There is no page-display timer;
+  `record_page_display` is a legacy no-op.
 - **A dhikr counts on counter completion** (`record_adhkar_item`); half/full
   state is derived server-side from canonical category totals, inhumanly fast
   taps are refused, and replays are idempotent.
 - **No before-noon bonus and no first-three bonus.** Only same-day completion
-  matters. Backlog pages still earn nothing page by page, and a freeze day earns
-  no daily points.
+  matters. A completed assignment counts its **full range** — today's due
+  portion plus any backlog pages caught up — under the same 20-page wird points
+  cap and 60-page daily cap; a freeze day earns no daily points.
 - **Worked examples:** 5-page wird completed + morning/evening adhkar + streak
   day 3 = 5×2 + 10 + 10 + 10 + 3 = **43**; 20-page wird completed, no adhkar,
   streak day 10+ = 40 + 10 + 10 = **60**; 10-page wird + 15 extra + half morning
   + sleep group + streak 1 = 20 + 10 + 15 + 5 + 5 + 1 = **56**; ceiling = 50 + 15
   + 25 + 10 = **100** (+ weekly/khatmah rewards).
 
-**Billable pages:** the pages of the day's due portion, plus any extra pages of
-a completed bid. Pages a member owes from earlier days (their backlog) are
-**not** billable, because otherwise missing a day would pay.
+**Billable pages:** every page of the completed assignment range — today's due
+portion plus any backlog pages caught up — plus any extra pages of a completed
+bid, each distinct page counted once per member/day under the 60-page cap.
 
 **Display:**
 - The winner appears first in the day's ranking, with how many pages they read today, when they finished, and how much they bid.
@@ -405,8 +408,11 @@ a completed bid. Pages a member owes from earlier days (their backlog) are
 - **Ties are never decided by chance.** Primary metric, then more active days,
   then more pages; still equal, members share the place (`rank()`), never split
   by a UUID.
-- **Movement arrows** compare the current place with the previous day's
-  snapshot (`ranking_places`); last-day countdowns use the server's clock.
+- **Movement arrows** compare the current live place with the previous day's
+  snapshot (`ranking_places`) on every day, including the first day of a new
+  week/month (a season boundary never forces 0); a late write for yesterday
+  refreshes yesterday's snapshot, and a new member with no prior snapshot is
+  stable. Last-day countdowns use the server's clock.
 - **Badges (16, server-awarded):** repeatable season badges (champions,
   top-three, top-ten, perfect week), the transferable all-time leader badge, and
   one-time achievements (khatmahs, pages, extra pages, adhkar days, invitations,
@@ -709,7 +715,7 @@ This list is binding. No scenario is left without handling.
 17. **A large number of users at the same second:** Atomic transactions and row locks prevent duplication and confusion in the ranking.
 18. **A violating name or picture:** It can be reported (Section 13), and the app admin can ban it.
 19. **A user deletes the app and reinstalls it:** Their data on the server remains, and they log in with Google and recover their groups and streak.
-21. **A member misses a day (or several):** the next day's wird is their unread pages up to the end of that day's portion — one contiguous range — so a single finish catches them up. They are never permanently behind, and the owed pages earn no points.
+21. **A member misses a day (or several):** the next day's wird is their unread pages up to the end of that day's portion — one contiguous range — so a single finish catches them up. They are never permanently behind, and every page of the completed assignment (backlog + today's portion) counts in pages and points under the usual caps.
 22. **A member reads ahead with a bid:** they keep receiving their own next pages each day, so they never get a day off; they may reach page 604 before the group, after which they have no wird until the khatmah restarts.
 23. **A member is behind when the khatmah closes:** the khatmah closes for the group on schedule, they are marked as not completed, and the admin's restart returns everyone to page 1.
 

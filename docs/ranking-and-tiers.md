@@ -11,8 +11,10 @@
   الدعوات. «النشاط الدوري» is gone.
 - **Pages are completion facts (V3):** finishing/marking the wird and completing
   a bid credit their pages immediately, however the member read; there is no
-  30-second display rule. Only completed assignments/bids count, once per
-  member/day across groups, capped at 60/day. A frozen day cannot be completed;
+  30-second display rule. A completed assignment credits its **full range**
+  (backlog + today's due portion), counted once per member/day across groups,
+  capped at 60/day; older completed catch-up days from 2026-12-25 were repaired
+  by the backlog backfill. A frozen day cannot be completed;
   streak counters stay live on the board without waiting for midnight; the
   legacy `record_page_display` is a no-op. Past completions blocked by the old
   rule were repaired by `backfill_completion_pages()` (counts in
@@ -33,7 +35,11 @@
   `ranking_values` over `global_points_days`/`global_totals`/`referrals`/
   `khatmah_members`; `my_ranking_position`; `ranking_season_clock`;
   `snapshot_ranking_places` writes yesterday's places for the movement arrows.
-  Ties: metric, then active days, then pages, then shared `rank()`.
+  Movement always compares the live place with the previous day's snapshot —
+  even on a new week/month's first day — and is 0 only when no prior snapshot
+  exists for that member; late yesterday writes and backfills refresh the
+  snapshot, and past-day all-time snapshots are computed from that day's dated
+  facts. Ties: metric, then active days, then pages, then shared `rank()`.
 - **Podium + rows + movement arrows** match the reference. The podium is used
   for every non-empty board (1, 2 or 3 people too; missing steps are empty
   spacers so first place stays centred), with a small 10px gap before the rows
@@ -116,7 +122,11 @@ report, a khatmah finishing, an app broadcast — are **never** tiered.
 Above 30 members the group carries no Realtime stream at all, so its day view
 and ranking are refreshed by a pull. Nothing polls.
 
-## What a page is worth
+## What a page is worth (historical Stage D3 — superseded by Ranking V2/V3 above)
+
+> The formula below is kept as history. Days from 2026-12-25 use Ranking V2/V3
+> above; backlog pages now count like every other page of the completed
+> assignment.
 
 `recompute_day_points` writes, for each member-day:
 

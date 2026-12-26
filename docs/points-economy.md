@@ -26,9 +26,12 @@ Daily points (per member, once per day across all groups):
 ```
 
 - **No before-noon bonus and no first-three bonus.** Time of day never matters;
-  only same-day completion. Backlog pages still earn nothing page by page.
+  only same-day completion. A completed assignment credits and counts its full
+  range — today's due portion plus any backlog pages caught up — under the same
+  20-page wird cap and 60-page daily cap.
 - **Completing the wird or a bid credits its pages immediately**, however the
-  member read (own mushaf or in-app). There is no page-display timer; pages are
+  member read (own mushaf or in-app). A completed assignment credits every page
+  in its task range, backlog included. There is no page-display timer; pages are
   counted once per member/day across all groups (`page_reads` is the server-side
   credited-page ledger, cap 60/day). `record_page_display` is a legacy no-op.
 - **Adhkar are completed item by item** (`record_adhkar_item`), with half/full
@@ -41,7 +44,7 @@ Daily points (per member, once per day across all groups):
   frozen days cannot leak pages), a frozen day cannot be completed, streak
   counters stay live on the board whenever a day/streak is recomputed, and
   `backfill_completion_pages()` credits past completions from 2026-12-25 onward
-  whose pages were blocked by the 30-second rule. It recomputes affected days,
+  whose pages were blocked by the 30-second rule or by the old backlog exclusion. It recomputes affected days,
   refreshes totals/badges/leader, reconciles affected closed-season badges where
   still correctable, refreshes movement snapshots, and records counts in
   `ranking_backfill_log` (also in `supabase/tests/ranking_v3_completion_pages.sql`).

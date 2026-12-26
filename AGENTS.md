@@ -515,7 +515,8 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
     (Asr–midnight), half 5; sleep or prayer group 5 once daily (cap 25).
     **Streak:** 1–10 on wird completion day. **Rewards:** +30 full week (7/7
     Friday), +100 completed khatmah. **Daily ceiling 100** (+rewards); counted
-    pages cap 60/day; backlog 0; freeze day no daily points; no before-noon/
+    pages cap 60/day; a completed assignment credits its full range including
+    backlog pages (same caps); freeze day no daily points; no before-noon/
     first-three bonus.
   - **Integrity (V3):** completing/marking the wird and completing a bid credit
     their pages immediately, however the member read; no 30-second page-display
@@ -524,14 +525,16 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
     streak counters live on board whenever day/streak recomputed; dhikr counts
     on item completion (`record_adhkar_item`), canonical category totals, fast
     taps refused, idempotent; `ReadingActivitySync` queues adhkar offline.
-    Past 30s-blocked completions from 2026-12-25 repaired by
-    `backfill_completion_pages()` (counts in `ranking_backfill_log`; closed-
-    season badges reconciled where correctable).
+    Past 30s-blocked completions and missing backlog pages from 2026-12-25
+    repaired by `backfill_completion_pages()` (counts in
+    `ranking_backfill_log`; closed-season badges reconciled where correctable).
   - **Seasons/ranking:** fixed Sat–Fri week/calendar month/all-time; five
     classifications النقاط (default), الصفحات, الختمات, السلسلة, الدعوات
     («النشاط الدوري» gone); `get_ranking_board`/`my_ranking_position`/
-    `ranking_season_clock`; movement from `ranking_places`; ties metric →
-    active days → pages, shared `rank()`; my-rank card in-flow emerald hero
+    `ranking_season_clock`; movement always compares live place with previous
+    day's `ranking_places` snapshot (season boundaries do not zero it; late
+    yesterday writes refresh it; historical all-time snapshots use dated facts);
+    ties metric → active days → pages, shared `rank()`; my-rank card in-flow emerald hero
     radius 18 avatar 44 gold «أنت», no progress bar/«ينقصك».
   - **Badges (16, server-side):** repeatable season counters, current
     `khatwa_leader` (transfers), one-time achievements; fixed season closing in
