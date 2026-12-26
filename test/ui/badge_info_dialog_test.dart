@@ -64,6 +64,10 @@ void main() {
   testWidgets('tapping any badge card in the statistics grid opens its info', (
     tester,
   ) async {
+    tester.view
+      ..physicalSize = const Size(392.73, 1400)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final stats = <BadgeProgressData>[
       for (final badge in KhatwaBadges.all)
         BadgeProgressData(
