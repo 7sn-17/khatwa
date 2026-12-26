@@ -154,7 +154,7 @@ abstract final class AdhkarCardShare {
         (heading == null ? 0.0 : heading.height + headerGap) + subtitle.height;
     final bodyTop = topInset + headerHeight + 36;
     const qrMargin = 36.0;
-    const qrSize = 132.0;
+    const qrSize = 118.0;
     const footerGap = 28.0;
     const landscapeHeight = width * AdhkarAssets.landscapeHeightRatio;
     final block =

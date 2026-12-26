@@ -249,7 +249,7 @@ List<AdhkarCategoryView> duaCategories(
         DuaCategoryId.healing => LucideIcons.sparkles,
         DuaCategoryId.study => LucideIcons.bookOpen,
         DuaCategoryId.forgiveness => LucideIcons.rotateCw,
-        DuaCategoryId.prayer => LucideIcons.bookOpenCheck,
+        DuaCategoryId.prayer => LucideIcons.bookOpen,
         DuaCategoryId.sleep => LucideIcons.moonStar,
         DuaCategoryId.daily => LucideIcons.house,
         DuaCategoryId.protection => LucideIcons.shield,

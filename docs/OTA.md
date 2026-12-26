@@ -131,7 +131,11 @@ Releases and nowhere else:
 
 CI keeps the mirrors in step: the release job commits `updates/update.json` and
 upserts the `update` row; the `OTA patch` workflow does the same for
-`updates/patch.json` and the `patch` row. The Supabase write needs the optional
+`updates/patch.json` and the `patch` row. Both jobs also **purge jsDelivr's
+leading copy** immediately after committing their catalog — the patch workflow
+missed that purge once, which is why patch 34 (2026-12-25) was live on raw,
+GitHub Releases and Supabase but invisible to clients whose first mirror was a
+stale jsDelivr copy. The Supabase write needs the optional
 `SUPABASE_SERVICE_ROLE_KEY` secret and skips itself (with a warning) when it is
 absent; a stale row is harmless, because an older catalog simply never looks
 newer than the installed build.
@@ -561,6 +565,14 @@ at `~/keys/khatwa/flutter_patcher_keys.txt`. CI's `patch` job signs with it.
 
 `patch` refuses a change it cannot carry and exits non-zero, so a bad patch is
 never published.
+
+> **Icon fonts and OTA.** Release builds use Flutter's `--tree-shake-icons`, so
+> the host APK's icon fonts contain only the glyphs referenced when that host
+> was built. A Dart-only patch that starts using a new Lucide glyph (for
+> example a new `LucideIcons.*` or `Lu.*` icon) can fall back to a system font
+> and show CJK characters on the old host, even though the patch is complete.
+> Patch-safe changes therefore reuse glyphs already used by the host (or draw
+> with `CustomPaint`); new glyphs belong in a full APK host release.
 
 ## Keeping OTA healthy
 

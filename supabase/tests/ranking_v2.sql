@@ -471,8 +471,10 @@ begin
     day, classification, period, user_id, place
   )
   values
-    (week_end_date - 1, 'points', 'weekly', ua, 3),
-    (week_end_date - 1, 'points', 'weekly', ub, 1);
+    (week_start_date, 'points', 'weekly', ua, 3),
+    (week_start_date, 'points', 'weekly', ub, 1),
+    (week_end_date - 1, 'points', 'weekly', ua, 1),
+    (week_end_date - 1, 'points', 'weekly', ub, 2);
   perform set_config('request.jwt.claims',
                      json_build_object('sub', ua)::text, true);
   execute 'set local role authenticated';

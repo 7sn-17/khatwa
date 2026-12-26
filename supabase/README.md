@@ -1721,6 +1721,8 @@ Four additive migrations (no old migration edited), plus the V3 completion-credi
 | `20261226080000_live_reading_progress.sql` | Adds `page_reads.is_live` and `record_reading_page(assignment, page)` for the reader; live pages count on the pages board and earn due-page points before completion while undo keeps live pages. Test: `live_reading_progress.sql` |
 | `20261226100000_admin_adjust_user_totals.sql` | Adds `member_adjustments`, `adjusted_global_points_days`, `member_points_pages()`, `remove_latest_credited_pages()` and app-admin-only `admin_adjust_user_totals(user, reason, pages_target, points_target, auto_points)`; pages reductions delete newest credited pages and recompute, additions/points-only changes are durable adjustments included in totals, rankings, balance and points sources; global reset clears them. Test: `admin_adjust_user_totals.sql` |
 | `20261226110000_verified_owner_badge.sql` | Adds protected `profiles.is_verified_owner`, marks the owner email (`hasantaha5689@gmail.com`) and keeps `handle_new_user()` assigning it; `verified_owner()` returns only the verified member id/name/avatar to authenticated clients. Test: `verified_owner_badge.sql` |
+| `20261226120000_ranking_period_movement.sql` | `get_ranking_board` weekly/monthly movement compares the live place with the current season's start-day snapshot (never the previous week/month); all-time compares with yesterday. Test: `backlog_pages_and_ranking_movement.sql`, `ranking_v2.sql` |
+| `20261226130000_reader_live_dwell.sql` | `record_reading_page` accepts live pages outside today's assignment as extra pages (pages board/ranking, cap 60/day); `recompute_user_day` unions completed-bid pages and live extra pages; the reader waits five seconds before recording. Test: `live_reading_progress.sql` |
 
 Notes:
 - All new tables have RLS enabled and no client grants; the app only uses the
@@ -1758,3 +1760,9 @@ Notes:
   and `adjusted_global_points_days` exist, `admin_adjust_user_totals` is
   present, one profile is flagged `is_verified_owner`, and `verified_owner()`
   returns that member id.
+- **Applied to the remote project `nauuumdjpdqnqgcdtwkb` on 2026-12-27**:
+  `20261226120000_ranking_period_movement` and
+  `20261226130000_reader_live_dwell`. Verified live: `get_ranking_board` uses
+  the in-season start-day snapshot, `record_reading_page` accepts live pages
+  outside the assignment, and `recompute_user_day` includes the live extra
+  union.

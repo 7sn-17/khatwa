@@ -37,6 +37,8 @@ declare
   fr record;
   prev_day date;
   h date := (now() at time zone 'Asia/Damascus')::date - 1;
+  d2 date;
+  m2 date;
 begin
   insert into auth.users (
     id, instance_id, aud, role, email, encrypted_password,
@@ -126,14 +128,14 @@ begin
           format('pages=%s wird_pages=%s wird_points=%s summary=%s',
                  x, y, z, j));
 
-  -- ===== 3. Movement works on a season's first day ======================
-  -- Pick the current week's Saturday (the first day of the weekly season).
-  -- Yesterday is outside the season; the board must still compare with
-  -- yesterday's snapshot rather than forcing movement to 0.
-  d := public.week_start_of(today);
+  -- ===== 3. Movement stays inside the current season ====================
+  -- Weekly/monthly movement compares with the season's own start-day
+  -- snapshot, never with the previous period; all-time keeps yesterday.
+  d := public.week_start_of(today) - 14;
   prev_day := d - 1;
 
   delete from public.global_points_days where user_id in (ua, ub);
+  delete from public.ranking_places where user_id in (ua, ub);
   insert into public.global_points_days (
     user_id, day, points, pages, wird_pages, wird_points
   )
@@ -153,10 +155,75 @@ begin
   ) where user_id = ua;
   execute 'reset role';
   insert into t_check (name, ok, detail)
-  values ('3.1 first day of the week still shows real movement from yesterday',
-          fr.place = 1 and fr.value = 20 and fr.movement = 2,
+  values ('3.1 first day of the week ignores the previous week snapshot',
+          fr.place = 1 and fr.value = 20 and fr.movement = 0,
           format('place=%s value=%s movement=%s prev_day=%s week_start=%s',
                  fr.place, fr.value, fr.movement, prev_day, d));
+
+  -- Later in the same week: compare with the week's start-day snapshot, not
+  -- with yesterday's snapshot.
+  d2 := d + 2;
+  insert into public.global_points_days (
+    user_id, day, points, pages, wird_pages, wird_points
+  )
+  values
+    (ua, d2, 20, 10, 10, 20),
+    (ub, d2, 10, 5, 5, 10);
+  insert into public.ranking_places (
+    day, classification, period, user_id, place
+  )
+  values
+    (d, 'points', 'weekly', ua, 3),
+    (d, 'points', 'weekly', ub, 1),
+    (d2 - 1, 'points', 'weekly', ua, 1),
+    (d2 - 1, 'points', 'weekly', ub, 2)
+  on conflict (day, classification, period, user_id)
+  do update set place = excluded.place;
+
+  perform set_config('request.jwt.claims',
+                     json_build_object('sub', ua)::text, true);
+  execute 'set local role authenticated';
+  select * into fr from public.get_ranking_board(
+    'points', 'weekly', 100, 0, d2
+  ) where user_id = ua;
+  execute 'reset role';
+  insert into t_check (name, ok, detail)
+  values ('3.2 weekly movement compares with the week start, not yesterday',
+          fr.place = 1 and fr.movement = 2,
+          format('place=%s movement=%s', fr.place, fr.movement));
+
+  -- Monthly follows the same rule: baseline is the first day of the month.
+  m2 := (date_trunc('month', today) - interval '1 month')::date;
+  d2 := m2 + 2;
+  delete from public.global_points_days where user_id in (ua, ub);
+  insert into public.global_points_days (
+    user_id, day, points, pages, wird_pages, wird_points
+  )
+  values
+    (ua, d2, 30, 15, 15, 20),
+    (ub, d2, 10, 5, 5, 10);
+  insert into public.ranking_places (
+    day, classification, period, user_id, place
+  )
+  values
+    (m2, 'points', 'monthly', ua, 4),
+    (m2, 'points', 'monthly', ub, 1),
+    (d2 - 1, 'points', 'monthly', ua, 1),
+    (d2 - 1, 'points', 'monthly', ub, 2)
+  on conflict (day, classification, period, user_id)
+  do update set place = excluded.place;
+
+  perform set_config('request.jwt.claims',
+                     json_build_object('sub', ua)::text, true);
+  execute 'set local role authenticated';
+  select * into fr from public.get_ranking_board(
+    'points', 'monthly', 100, 0, d2
+  ) where user_id = ua;
+  execute 'reset role';
+  insert into t_check (name, ok, detail)
+  values ('3.3 monthly movement compares with the month start, not yesterday',
+          fr.place = 1 and fr.movement = 3,
+          format('place=%s movement=%s', fr.place, fr.movement));
 
   -- ===== 4. A past all-time snapshot uses that day's facts ==============
   -- ua has 10 pages yesterday and another 5 today. Ranking yesterday all-time

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,6 +23,11 @@ class _RecordingScheduler extends InMemoryAdhanScheduler {
   }
 }
 
+class _SlowActivateController extends PrayerController {
+  @override
+  Future<void> activate() => Completer<void>().future;
+}
+
 class _RecordingLocation extends InMemoryLocationService {
   final List<String> calls = <String>[];
 
@@ -39,6 +46,19 @@ class _RecordingLocation extends InMemoryLocationService {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('the prayer screen opens while native activation is slow', () async {
+    final controller = _SlowActivateController();
+    final container = ProviderContainer(
+      overrides: [prayerControllerProvider.overrideWithValue(controller)],
+    );
+    addTearDown(container.dispose);
+    final ready = await container
+        .read(prayerReadyProvider.future)
+        .timeout(const Duration(seconds: 2));
+    expect(identical(ready, controller), isTrue);
+    controller.dispose();
+  });
 
   testWidgets('first entry asks for location first, then shows permissions', (
     tester,

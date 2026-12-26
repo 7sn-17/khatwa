@@ -9,7 +9,9 @@
 `20261226040000_backlog_pages_and_ranking_movement.sql`,
 `20261226050000_backlog_pages_no_extra_points.sql`,
 `20261226070000_remove_wird_completion_bonus.sql`,
-`20261226080000_live_reading_progress.sql`.
+`20261226080000_live_reading_progress.sql`,
+`20261226120000_ranking_period_movement.sql`,
+`20261226130000_reader_live_dwell.sql`.
 **History is never re-scored** except for the V3 repair that credits past
 completions whose pages were blocked by the old 30-second rule (see below) and
 the removal of the +10 completion bonus, which recomputes launch-day rows. The
@@ -34,11 +36,17 @@ Daily points (per member, once per day across all groups):
 - **No completion bonus.** Finishing the daily wird pays **no** extra 10
   points: the wird is 2 points per due page up to 20 pages (cap 40). Completion
   still unlocks extra-page and streak points, and weekly/khatmah progress.
-- **Live page progress.** `record_reading_page(assignment, page)` credits a
-  page actually shown inside today's assignment immediately (`page_reads.is_live`),
-  so the pages board and due-page points move while the member reads, before
-  «أنهيت وردي». Pages outside the assignment are refused; completion credits
-  its full range; undo keeps live-read pages and drops completion-credited ones.
+- **Live page progress (five-second dwell).** The reader waits five continuous
+  seconds on a page before calling `record_reading_page(assignment, page)`;
+  jumping to a page and leaving sooner records nothing, while «أنهيت وردي»
+  still credits the full assignment immediately. A live page inside today's
+  assignment counts on the pages board and earns due-page points before
+  completion (`page_reads.is_live`). A live page outside the assignment range is
+  recorded as an extra live page: it counts in the pages total/ranking (cap
+  60/day) and is kept when the member turns back to an earlier page; it follows
+  the existing extra-points rule (paid only once the wird is done). Completion
+  credits its full assignment range; undo keeps every live-read page and drops
+  completion-credited ones.
 - **No before-noon bonus and no first-three bonus.** Time of day never matters;
   only same-day completion. A completed assignment credits its full range for
   the pages board (cap 60/day), but backlog pages earn 0 points; page points use

@@ -4,7 +4,6 @@ import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/verified_owner_provider.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
-import 'package:khatwa/ui/widgets/design/lu_icons.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -14,12 +13,13 @@ import 'package:material_ui/material_ui.dart';
 /// silent for everyone else. Tapping opens the short owner note at the bottom.
 class VerifiedOwnerBadge extends StatelessWidget {
   /// Creates a badge for [userId].
-  const VerifiedOwnerBadge({required this.userId, this.size = 17, super.key});
+  const VerifiedOwnerBadge({required this.userId, this.size = 20, super.key});
 
   /// The member whose name this badge follows; null renders nothing.
   final String? userId;
 
-  /// Visual diameter of the silver seal.
+  /// Visual size of the silver check mark (slightly larger than the old
+  /// circular seal, with no enclosing circle).
   final double size;
 
   @override
@@ -55,7 +55,7 @@ class _LiveVerifiedOwnerBadge extends ConsumerWidget {
         behavior: HitTestBehavior.opaque,
         onTap: () => showVerifiedOwnerNote(context),
         child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: 3.w, vertical: 2.h),
+          padding: EdgeInsets.symmetric(horizontal: 2.w, vertical: 1.h),
           child: SilverSeal(size: size),
         ),
       ),
@@ -63,50 +63,92 @@ class _LiveVerifiedOwnerBadge extends ConsumerWidget {
   }
 }
 
-/// The silver verification seal itself.
+/// The silver verification mark itself: a bevelled, metallic check drawn
+/// directly with no circle, ribbon or logo inside.
 class SilverSeal extends StatelessWidget {
-  /// Creates a seal of [size].
-  const SilverSeal({this.size = 17, super.key});
+  /// Creates a silver check mark of [size].
+  const SilverSeal({this.size = 20, super.key});
 
-  /// Visual diameter.
+  /// Visual height of the mark; the width follows the check's own shape.
   final double size;
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: size,
-    height: size,
-    decoration: BoxDecoration(
-      shape: BoxShape.circle,
-      gradient: const LinearGradient(
+  Widget build(BuildContext context) {
+    final s = size * 1.15;
+    return SizedBox(
+      width: s,
+      height: s * 0.86,
+      child: const CustomPaint(painter: _SilverCheckPainter()),
+    );
+  }
+}
+
+class _SilverCheckPainter extends CustomPainter {
+  const _SilverCheckPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final path = Path()
+      ..moveTo(w * 0.12, h * 0.53)
+      ..lineTo(w * 0.39, h * 0.80)
+      ..quadraticBezierTo(w * 0.44, h * 0.86, w * 0.49, h * 0.78)
+      ..lineTo(w * 0.89, h * 0.15);
+
+    final shadow = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = h * 0.24
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..color = const Color(0x40000000);
+    canvas
+      ..save()
+      ..translate(0, h * 0.055)
+      ..drawPath(path, shadow)
+      ..restore();
+
+    final outline = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = h * 0.30
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..color = const Color(0xFF7B8795);
+    canvas.drawPath(path, outline);
+
+    final fill = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = h * 0.23
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..shader = const LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
         colors: <Color>[
-          Color(0xFFF9FBFD),
-          Color(0xFFD8DEE6),
-          Color(0xFF98A5B4),
+          Color(0xFFFFFFFF),
+          Color(0xFFEFF3F7),
+          Color(0xFFC4CED9),
+          Color(0xFF8C99A8),
         ],
-        stops: <double>[0, 0.52, 1],
-      ),
-      border: Border.all(
-        color: Colors.white.withValues(alpha: 0.9),
-        width: 0.7,
-      ),
-      boxShadow: const <BoxShadow>[
-        BoxShadow(
-          color: Color(0x33000000),
-          blurRadius: 2.5,
-          offset: Offset(0, 1),
-        ),
-      ],
-    ),
-    child: Center(
-      child: Icon(
-        Lu.badgeCheck,
-        size: size * 0.66,
-        color: const Color(0xFF3E4D5A),
-      ),
-    ),
-  );
+        stops: <double>[0, 0.32, 0.70, 1],
+      ).createShader(Rect.fromLTWH(0, 0, w, h));
+    canvas.drawPath(path, fill);
+
+    final shine = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = h * 0.065
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..color = const Color(0xB3FFFFFF);
+    canvas
+      ..save()
+      ..translate(-w * 0.012, -h * 0.04)
+      ..drawPath(path, shine)
+      ..restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _SilverCheckPainter oldDelegate) => false;
 }
 
 /// Opens the Twitter-style bottom note explaining the owner badge.
@@ -156,12 +198,18 @@ class _VerifiedOwnerNote extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 18),
-                  const Center(child: SilverSeal(size: 50)),
+                  const Center(child: SilverSeal(size: 66)),
                   const SizedBox(height: 12),
                   Text(
                     l10n.verifiedOwnerTitle,
                     textAlign: TextAlign.center,
                     style: KhatwaText.dialogTitle(t.ink),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    l10n.verifiedOwnerSubtitle,
+                    textAlign: TextAlign.center,
+                    style: KhatwaText.rowTitle(t.pri),
                   ),
                   const SizedBox(height: 8),
                   Text(

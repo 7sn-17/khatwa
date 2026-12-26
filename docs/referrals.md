@@ -104,7 +104,9 @@ per-row subquery — and the app never sorts: it asks for a board and draws it.
 * **First run**: after the two permission prompts, once, «هل لديك كود دعوة؟» with
   «تأكيد» and «تخطي». A skip is a real answer and is never asked again; a valid
   code ends in the celebration; a refused one states one sentence in place and
-  keeps what was typed.
+  keeps what was typed. The first-run copy **does not** show the
+  «ليس معك كود؟ اعرض كودك وشاركه» link: showing a new member their own code
+  belongs in Settings, not in the prompt asking for a friend's code.
 * **The redeem modal** (`RedeemInviteDialog`, `showRedeemInviteDialog`) is the
   **one** redeem surface: the first-run question and the Settings gift both open
   it, so the field, the refusals, the success state and the server call cannot
@@ -122,11 +124,13 @@ per-row subquery — and the app never sorts: it asks for a board and draws it.
   screen's title. It opens the modal; once a code has been redeemed it is a
   **checkmark** for ever, and tapping it says «لقد قمت بتفعيل كود دعوة مسبقاً»
   instead of opening a field that cannot work.
-* **«كودك» is the modal's second face** (owner, 2026-12-13): a link under the
-  field turns the window into the member's **own** code — big and tappable to
-  copy, with «نسخ الكود» and «مشاركة الدعوة» (the one ready message) — and a link
-  under it returns to entering a friend's. The large invitation card is gone; its
-  two jobs are the gift and «مشاركة التطبيق».
+* **«كودك» is the modal's second face** (owner, 2026-12-13): in the Settings
+  gift, a link under the field turns the window into the member's **own** code —
+  big and tappable to copy, with «نسخ الكود» and «مشاركة الدعوة» (the one ready
+  message) — and a link under it returns to entering a friend's. The first-run
+  prompt passes `showOwnCode: false`, so that route into the own-code face is
+  hidden there. The large invitation card is gone; its two jobs are the gift and
+  «مشاركة التطبيق».
 * **The ranking's «؟»** sits in the screen's header beside the filter and
   explains **all five boards** (`RankingHelpDialog`) — invitations included —
   because the question belongs to the screen, not to one board.

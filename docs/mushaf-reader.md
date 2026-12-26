@@ -456,7 +456,10 @@ own and never changes the rule.
 
 The page tiles are pure text drawn in Khatwa's own type: the page number and the
 surah (or surahs) printed on it, from `mushafSurahsOnPage` in
-`data/mushaf_metadata.dart`. **No thumbnail, no image, no font load** — a page's
+`data/mushaf_metadata.dart`. Every tile reserves the same two-line label slot
+and padding (with tighter 8dp gaps) so one-surah and three-surah pages align;
+the grid's tile height follows the member's text scale instead of clamping or
+clipping the names. **No thumbnail, no image, no font load** — a page's
 script means nothing outside its own page font, so a live preview would cost a
 download and a family load per cell to say what one line of text says exactly.
 
@@ -674,9 +677,13 @@ the one reader everywhere, and it takes effect the next time the reader opens.
 15. **Type and tap**: open go-to page and tap the field — the keyboard appears
     and the panel stays visible above it; drag the progress scrubber and watch
     the page number update live before release.
-16. **Live reading**: open a backlog assignment, read a few pages and leave the
-    app; reopening resumes at the page reached, and the pages/points appear on
-    the ranking before pressing «أنهيت وردي».
+16. **Live reading**: open a backlog assignment, read a few pages (staying at
+    least five seconds on each page) and leave the app; reopening resumes at
+    the page reached, and the pages/points appear on the ranking before pressing
+    «أنهيت وردي». Jumping to a page and leaving it in under five seconds records
+    nothing. Extra pages read outside the assignment also count on the pages
+    board, and turning back to an earlier page never removes a page already
+    counted.
 15. **Storage**: after the update, the retired `mushaf_hafs_v1` folder is gone
     and the phone has not kept two copies of the mushaf.
 16. **The tab's four sections** (سور / أجزاء / صفحات / بحث) all open the right
@@ -745,13 +752,17 @@ any page beyond the daily portion:
   بطاقة التلاوة العائمة ما زالت تنقل آيةً آية وتنتقل للسورة المجاورة عند
   الطرف.
 
-## Ranking V3 — pages credit on completion (2026-12-26)
+## Ranking V3 — pages credit on completion + five-second live reading (2026-12-26/27)
 
-The reader keeps **no page-display timer** any more. Finishing/marking the wird
-and completing a bid credit their pages immediately on the server, however the
-member read (in-app or from their own mushaf). The server counts each page once
-per member/day across all groups inside the completed wird's billable range or
-a completed bid's pages, and the legacy `record_page_display` RPC is a harmless
-no-op for older installed clients. The points/counters live in the Ranking
-V2/V3 economy (`docs/points-economy.md`); past completions blocked by the old
-30-second rule were backfilled by migration `20261226010000`.
+Finishing/marking the wird and completing a bid credit their pages immediately
+on the server, however the member read (in-app or from their own mushaf). The
+reader additionally credits a page it actually shows only after the member
+stays on that page for **five continuous seconds** (a jump, quick turn, or app
+pause cancels the timer); «أنهيت وردي» never needs that timer. Live pages inside
+the assignment count toward due-page points; live pages outside the assignment
+range count as extra pages on the pages board/ranking and are never removed by
+turning back to an earlier page. The server counts each page once per
+member/day across all groups, and the legacy `record_page_display` RPC is a
+harmless no-op for older installed clients. The points/counters live in the
+Ranking V2/V3 economy (`docs/points-economy.md`); past completions blocked by
+the old 30-second rule were backfilled by migration `20261226010000`.

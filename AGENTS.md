@@ -152,7 +152,10 @@ Absolute `package:khatwa/...` imports; `package:material_ui/material_ui.dart`
   the gesture path; commit on settle), position saved on settle and on app
   pause to `reading_positions` (single account position; device first, account
   behind first frame); reading an assignment's page also calls
-  `record_reading_page` so pages/points move live before «أنهيت وردي»; surah
+  `record_reading_page` only after five continuous seconds on it so pages/points
+  move live before «أنهيت وردي» (completion still credits its full range);
+  live pages outside the assignment count as extra pages and survive turning
+  back; surah
   band and ayah share cards as documented; page share is the clean page alone
   (no footer, margin or QR); no second reader/WebView/image viewer. Reader
   chrome is a calm light glass (small chrome only: BackdropFilter sigma 18, no
@@ -321,7 +324,8 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
   subtitle/content, body capped to remaining height after keyboard and
   scrollable, close overlaid top-end not a dead row). No fixed palette; emerald
   emphasis not ground. `RedeemInviteDialog` is the one invitation modal (first
-  run + Settings gift; enter/mine/celebration). `RankingHelpDialog` explains
+  run + Settings gift; enter/mine/celebration; the first-run prompt hides the
+  own-code link). `RankingHelpDialog` explains
   boards. `showKhatwaConfirm` for confirmations; `KhatwaCelebration` is the one
   special-moment card (`confetti` true/false; no Opacity/BackdropFilter/
   ClipRRect; single controller; first frame correct; pixel test
@@ -337,7 +341,7 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
   (`patch_banner.dart`, `update_dialog.dart`, `whats_new_dialog.dart`) restyle
   freely, never logic. See `docs/adhkar-screen.md` → dialog sizing.
 - **Badge explanation:** every badge shown anywhere in the app (Statistics 16-badge grid, profile/member earned grids, celebration) is tappable and opens `BadgeInfoDialog`: artwork, meaning, how-to-earn text, earned/locked state and (when the server provides a target) real progress + remaining. Badge definitions carry `howTo`; no dead badge taps.
-- **Verified owner badge:** the owner account (`hasantaha5689@gmail.com`) is flagged server-side by `profiles.is_verified_owner` (protected trigger; `handle_new_user` sets it; `verified_owner()` exposes only the id). `VerifiedOwnerBadge` shows the silver `SilverSeal` beside that member's name on profile/Today top bar, member profile, ranking podium/list/my-rank, group roster/bidders/ranking, Today pending list, admin users/rosters, group-settings members, reports/penalties and admin suggestion authors; tapping opens the bottom owner note. Fail-soft without a provider scope; see `docs/owner-verification-badge.md`.
+- **Verified owner badge:** the owner account (`hasantaha5689@gmail.com`) is flagged server-side by `profiles.is_verified_owner` (protected trigger; `handle_new_user` sets it; `verified_owner()` exposes only the id). `VerifiedOwnerBadge` shows the standalone bevelled silver check mark (`SilverSeal`, custom-painted with no circle/logo/icon font) beside that member's name on profile/Today top bar, member profile, ranking podium/list/my-rank, group roster/bidders/ranking, Today pending list, admin users/rosters, group-settings members, reports/penalties and admin suggestion authors; tapping opens the bottom owner note with distinct title/subtitle/description. Fail-soft without a provider scope; see `docs/owner-verification-badge.md`.
 - **Prayer share image:** compact 1080×1180 offline PNG with date/Hijri/location (location-pin icon kept) and a compact times panel: time on the left, prayer name flush right, no prayer glyph discs; smaller unified QR badge at the bottom; still image-only and verified complete before sharing.
 - **Overlays/effects:** `blurEffectsProvider` (default on) gates toast shadow/
   spring via Appearance → «تقليل التأثيرات»; no blur. Reduce-motion via
@@ -581,12 +585,15 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
     before-noon/first-three bonus.
   - **Integrity (V3 + live reading):** completing/marking the wird and
     completing a bid credit their pages immediately, however the member read;
-    `record_reading_page(assignment, page)` records each page actually shown in
-    today's assignment (live `page_reads.is_live`) so pages and due-page points
-    move before completion; pages outside the assignment are refused; undo
-    keeps live pages and drops completion-credited pages; no 30-second
-    page-display rule (`record_page_display` legacy no-op); only valid
-    assignment/bid pages count, once per user/day across groups; frozen day
+    `record_reading_page(assignment, page)` records a page only after the
+    reader dwells five continuous seconds on it (live `page_reads.is_live`) so
+    pages and due-page points move before completion; a live page outside the
+    assignment range counts as an extra page on the pages board/ranking and is
+    not deleted when turning back; undo keeps live pages and drops
+    completion-credited pages; finishing still credits the full assignment
+    immediately; no 30-second page-display rule (`record_page_display` legacy
+    no-op); only valid assignment/bid pages earn points, once per user/day
+    across groups; frozen day
     cannot be completed; streak counters live on board whenever day/streak
     recomputed; dhikr counts on item completion (`record_adhkar_item`),
     canonical category totals, fast taps refused, idempotent;
@@ -598,13 +605,16 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
     invite-first-wird rules and repairs launch days; `20261226060000` extends
     `my_adhkar_stats()` to all dhikr categories except du'a; `20261226070000`
     removes the +10 completion bonus and recomputes launch days;
-    `20261226080000` adds live reading progress.
+    `20261226080000` adds live reading progress; `20261226130000` adds the
+    five-second dwell and extra live pages; `20261226120000` keeps ranking
+    movement inside the current season.
   - **Seasons/ranking:** fixed Sat–Fri week/calendar month/all-time; five
     classifications النقاط (default), الصفحات, الختمات, السلسلة, الدعوات
     («النشاط الدوري» gone); `get_ranking_board`/`my_ranking_position`/
-    `ranking_season_clock`; movement always compares live place with previous
-    day's `ranking_places` snapshot (season boundaries do not zero it; late
-    yesterday writes refresh it; historical all-time snapshots use dated facts);
+    `ranking_season_clock`; weekly/monthly movement compares live place with the current
+    season's start-day `ranking_places` snapshot (never the previous week or
+    month); all-time keeps yesterday's snapshot; late writes refresh snapshots;
+    historical all-time snapshots use dated facts;
     ties metric → active days → pages, shared `rank()`; my-rank card in-flow emerald hero
     radius 18 avatar 44 gold «أنت», no progress bar/«ينقصك».
   - **Badges (16, server-side):** repeatable season counters, current
@@ -637,7 +647,9 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
     `20261226080000` live reading progress. Tests:
     `ranking_v2.sql`, `ranking_v3_completion_pages.sql`,
     `backlog_pages_and_ranking_movement.sql`, `live_reading_progress.sql`,
-    `streak_break_notifications.sql`, `adhkar_profile_stats.sql` + full harness.
+    `streak_break_notifications.sql`, `adhkar_profile_stats.sql` + full harness
+    (migration `20261226120000` ranking movement inside the season;
+    `20261226130000` dwell + extra live pages).
   - **App-admin lists/stats:** «المستخدِمون» newest activity first
     (`coalesce(auth.users.last_sign_in_at, profiles.created_at)`), compact rows
     (avatar/name/email/groups/pages) with four actions expanding under one row
