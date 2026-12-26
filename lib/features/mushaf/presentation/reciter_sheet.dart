@@ -77,6 +77,22 @@ class _ReciterSheetState extends State<_ReciterSheet> {
       for (final reciter in matches)
         if (!reciter.wordTimings) reciter,
     ];
+    final slots = <_ReciterSlot>[
+      if (word.isNotEmpty)
+        _ReciterSlot.header(
+          label: l10n.reciterGroupWord,
+          count: word.length,
+          active: active,
+        ),
+      for (final reciter in word) _ReciterSlot.reciter(reciter),
+      if (ayah.isNotEmpty)
+        _ReciterSlot.header(
+          label: l10n.reciterGroupAyah,
+          count: ayah.length,
+          active: gold,
+        ),
+      for (final reciter in ayah) _ReciterSlot.reciter(reciter),
+    ];
     return SafeArea(
       top: false,
       child: ConstrainedBox(
@@ -104,14 +120,14 @@ class _ReciterSheetState extends State<_ReciterSheet> {
               Row(
                 children: [
                   Container(
-                    width: 44,
-                    height: 44,
+                    width: 46,
+                    height: 46,
                     decoration: BoxDecoration(
-                      color: active.withValues(alpha: 0.16),
-                      borderRadius: BorderRadius.circular(15),
-                      border: Border.all(color: active.withValues(alpha: 0.24)),
+                      color: active.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: active.withValues(alpha: 0.26)),
                     ),
-                    child: Icon(Lu.volume2, size: 20, color: active),
+                    child: Icon(Lu.volume2, size: 21, color: active),
                   ),
                   const SizedBox(width: 11),
                   Expanded(
@@ -144,6 +160,27 @@ class _ReciterSheetState extends State<_ReciterSheet> {
                       ],
                     ),
                   ),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: active.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      '${matches.length}',
+                      style: TextStyle(
+                        fontFamily: 'IBM Plex Sans Arabic',
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: active,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(height: 12),
@@ -162,46 +199,31 @@ class _ReciterSheetState extends State<_ReciterSheet> {
                         muted: muted,
                         text: l10n.reciterSearchEmpty,
                       )
-                    : ListView(
+                    : ListView.builder(
                         key: const ValueKey('reciter_sheet_list'),
                         shrinkWrap: true,
                         padding: const EdgeInsets.only(bottom: 4),
-                        children: <Widget>[
-                          if (word.isNotEmpty) ...[
-                            _GroupHeader(
-                              label: l10n.reciterGroupWord,
-                              count: word.length,
+                        itemCount: slots.length,
+                        itemBuilder: (context, index) {
+                          final slot = slots[index];
+                          if (slot.reciter == null) {
+                            return _GroupHeader(
+                              label: slot.label!,
+                              count: slot.count!,
                               muted: muted,
-                              active: active,
+                              active: slot.active!,
                               fg: fg,
-                            ),
-                            for (final reciter in word)
-                              _ReciterRow(
-                                reciter: reciter,
-                                selected: reciter.id == widget.currentId,
-                                theme: theme,
-                                l10n: l10n,
-                                onTap: () => _pick(reciter),
-                              ),
-                          ],
-                          if (ayah.isNotEmpty) ...[
-                            _GroupHeader(
-                              label: l10n.reciterGroupAyah,
-                              count: ayah.length,
-                              muted: muted,
-                              active: gold,
-                              fg: fg,
-                            ),
-                            for (final reciter in ayah)
-                              _ReciterRow(
-                                reciter: reciter,
-                                selected: reciter.id == widget.currentId,
-                                theme: theme,
-                                l10n: l10n,
-                                onTap: () => _pick(reciter),
-                              ),
-                          ],
-                        ],
+                            );
+                          }
+                          final reciter = slot.reciter!;
+                          return _ReciterRow(
+                            reciter: reciter,
+                            selected: reciter.id == widget.currentId,
+                            theme: theme,
+                            l10n: l10n,
+                            onTap: () => _pick(reciter),
+                          );
+                        },
                       ),
               ),
             ],
@@ -210,6 +232,25 @@ class _ReciterSheetState extends State<_ReciterSheet> {
       ),
     );
   }
+}
+
+/// One lazily built slot of the reciter list: a group header or one reader.
+class _ReciterSlot {
+  const _ReciterSlot.header({
+    required this.label,
+    required this.count,
+    required this.active,
+  }) : reciter = null;
+
+  const _ReciterSlot.reciter(this.reciter)
+    : label = null,
+      count = null,
+      active = null;
+
+  final String? label;
+  final int? count;
+  final Color? active;
+  final Reciter? reciter;
 }
 
 class _EmptyReciters extends StatelessWidget {
@@ -388,17 +429,17 @@ class _ReciterRow extends StatelessWidget {
     final active = theme.glassDark ? kReaderEmeraldBright : kReaderEmerald;
     final gold = theme.glassDark ? const Color(0xFFE3B95C) : kReaderGoldText;
     final badgeColor = reciter.wordTimings ? active : gold;
-    final fill = fg.withValues(alpha: theme.glassDark ? 0.075 : 0.055);
+    final fill = fg.withValues(alpha: theme.glassDark ? 0.07 : 0.05);
     final border = selected
-        ? active.withValues(alpha: 0.85)
-        : fg.withValues(alpha: theme.glassDark ? 0.16 : 0.12);
+        ? active.withValues(alpha: 0.80)
+        : fg.withValues(alpha: theme.glassDark ? 0.15 : 0.11);
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Container(
         decoration: BoxDecoration(
-          color: selected ? active.withValues(alpha: 0.12) : fill,
+          color: selected ? active.withValues(alpha: 0.13) : fill,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: border, width: selected ? 1.6 : 1),
+          border: Border.all(color: border, width: selected ? 1.5 : 1),
         ),
         child: Material(
           color: Colors.transparent,
@@ -407,7 +448,7 @@ class _ReciterRow extends StatelessWidget {
             onTap: onTap,
             borderRadius: BorderRadius.circular(18),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
               child: Row(
                 children: <Widget>[
                   _ReciterAvatar(

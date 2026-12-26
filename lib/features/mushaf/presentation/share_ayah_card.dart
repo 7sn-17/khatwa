@@ -39,7 +39,7 @@ abstract final class MushafAyahCard {
   static const double referenceSize = 30;
 
   /// The QR badge's size: the large app icon lives inside its centre.
-  static const double qrSize = 196;
+  static const double qrSize = 168;
 
   /// The slogan's type size.
   static const double sloganSize = 28;

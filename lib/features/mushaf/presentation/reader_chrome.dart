@@ -24,14 +24,21 @@ const double kReaderBottomBarHeight = 74;
 Color readerChromeFg(ReaderTheme theme) =>
     theme.glassDark ? Colors.white : const Color(0xFF17302A);
 
-/// The approved iOS-style frosted glass: strong blur, NO drop shadow, one
-/// thin luminous border, tinted harmoniously by the reader theme.
+/// The reader's calm glass surface: no drop shadow, one thin luminous border,
+/// tinted harmoniously by the reader theme.
+///
+/// Small chrome elements keep a light blur (sigma 18) so the page still shows
+/// through softly without the heavy save-layer cost of the old sigma-46 glass.
+/// Large overlays and the floating recitation card pass [blurred] false and
+/// use the same theme-tinted surface flat, which keeps opening the tafsir /
+/// reciter sheets and ticking recitation progress smooth on every device.
 class ReaderGlass extends StatelessWidget {
   const ReaderGlass({
     required this.theme,
     required this.radius,
     required this.child,
     this.padding = EdgeInsets.zero,
+    this.blurred = true,
     super.key,
   });
 
@@ -40,46 +47,69 @@ class ReaderGlass extends StatelessWidget {
   final Widget child;
   final EdgeInsets padding;
 
+  /// Whether this surface uses the light backdrop blur.
+  final bool blurred;
+
   @override
   Widget build(BuildContext context) {
     final dark = theme.glassDark;
-    final tintedTop = Color.lerp(
-      Colors.white,
-      theme.accent,
-      dark ? 0.13 : 0.04,
-    )!;
-    final tintedBottom = Color.lerp(
-      Colors.white,
-      theme.accent,
-      dark ? 0.07 : 0.02,
-    )!;
-    final border = Color.lerp(Colors.white, theme.accent, 0.10)!;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(radius),
-      child: BackdropFilter(
-        // Stronger frosted glass: a deep blur under a more translucent tint
-        // and a brighter luminous edge, still with no drop shadow.
-        filter: ImageFilter.blur(sigmaX: 46, sigmaY: 46),
-        child: Container(
-          padding: padding,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(radius),
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: <Color>[
-                tintedTop.withValues(alpha: dark ? 0.44 : 0.72),
-                tintedBottom.withValues(alpha: dark ? 0.28 : 0.50),
-              ],
-            ),
-            border: Border.all(
-              color: border.withValues(alpha: dark ? 0.34 : 0.92),
-              width: 1,
-            ),
-          ),
-          child: child,
+    final border = Color.lerp(Colors.white, theme.accent, 0.11)!;
+    final List<Color> colors;
+    if (blurred) {
+      final tintedTop = Color.lerp(
+        Colors.white,
+        theme.accent,
+        dark ? 0.10 : 0.04,
+      )!;
+      final tintedBottom = Color.lerp(
+        Colors.white,
+        theme.accent,
+        dark ? 0.06 : 0.02,
+      )!;
+      colors = <Color>[
+        tintedTop.withValues(alpha: dark ? 0.26 : 0.82),
+        tintedBottom.withValues(alpha: dark ? 0.14 : 0.68),
+      ];
+    } else {
+      // Opaque-enough theme paper for overlays that carry read-heavy content
+      // or update while the player ticks; nothing behind them needs blurring.
+      final topBase = dark ? theme.paper : Colors.white;
+      final bottomBase = dark ? theme.bg.last : theme.bg.first;
+      final solidTop = Color.lerp(topBase, theme.accent, dark ? 0.10 : 0.03)!;
+      final solidBottom = Color.lerp(
+        bottomBase,
+        theme.accent,
+        dark ? 0.05 : 0.02,
+      )!;
+      colors = <Color>[
+        solidTop.withValues(alpha: dark ? 0.97 : 0.98),
+        solidBottom.withValues(alpha: dark ? 0.95 : 0.97),
+      ];
+    }
+    final surface = Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(radius),
+        gradient: LinearGradient(
+          begin: blurred ? Alignment.topCenter : Alignment.topLeft,
+          end: blurred ? Alignment.bottomCenter : Alignment.bottomRight,
+          colors: colors,
+        ),
+        border: Border.all(
+          color: border.withValues(alpha: dark ? 0.28 : 0.88),
+          width: blurred ? 0.8 : 1,
         ),
       ),
+      child: child,
+    );
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(radius),
+      child: blurred
+          ? BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+              child: surface,
+            )
+          : surface,
     );
   }
 }
@@ -386,6 +416,7 @@ class ReaderMenuPanel extends StatelessWidget {
       child: ReaderGlass(
         theme: theme,
         radius: 24,
+        blurred: false,
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
         child: SizedBox(
           width: width,
@@ -492,7 +523,7 @@ class _MenuRow extends StatelessWidget {
   }
 }
 
-/// The glass reader-theme picker: nine preview circles, selected gold ring.
+/// The reader-theme picker: twelve preview circles, selected gold ring.
 class ReaderThemePickerPanel extends StatelessWidget {
   const ReaderThemePickerPanel({
     required this.theme,
@@ -517,6 +548,7 @@ class ReaderThemePickerPanel extends StatelessWidget {
       child: ReaderGlass(
         theme: theme,
         radius: 26,
+        blurred: false,
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
         child: SingleChildScrollView(
           child: Column(

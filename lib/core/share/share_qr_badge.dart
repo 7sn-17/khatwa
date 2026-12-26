@@ -5,10 +5,10 @@ import 'package:material_ui/material_ui.dart';
 
 /// The colours of one shared QR badge.
 ///
-/// [khatwa] is the light palette: a pure white ground, black finders and a
-/// vertical deep-emerald-to-emerald block gradient. [dark] is the night
-/// palette: a deep pine ground, pale finders and a vivid emerald-to-mint
-/// gradient. Both share the same geometry and scannability.
+/// [khatwa] is the light palette: a pure white ground, black finders and the
+/// dark-mode emerald fading into deep emerald for scannability. [dark] is the
+/// night palette: a deep pine ground, pale finders and a vivid
+/// emerald-to-mint gradient. Both share the same geometry and scannability.
 class ShareQrPalette {
   /// Creates a palette.
   const ShareQrPalette({
@@ -38,9 +38,9 @@ class ShareQrPalette {
   static const ShareQrPalette khatwa = ShareQrPalette(
     background: Color(0xFFFFFFFF),
     finder: Color(0xFF000000),
-    gradientStart: Color(0xFF041F18),
-    gradientMid: Color(0xFF0B5E45),
-    gradientEnd: Color(0xFF15A97C),
+    gradientStart: Color(0xFF19B88D),
+    gradientMid: Color(0xFF15A97C),
+    gradientEnd: Color(0xFF0B5E45),
   );
 
   /// The dark palette: deep pine with luminous emerald-to-mint blocks.

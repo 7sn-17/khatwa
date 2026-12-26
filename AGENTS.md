@@ -155,19 +155,21 @@ Absolute `package:khatwa/...` imports; `package:material_ui/material_ui.dart`
   `record_reading_page` so pages/points move live before «أنهيت وردي»; surah
   band and ayah share cards as documented; page share is the clean page alone
   (no footer, margin or QR); no second reader/WebView/image viewer. Reader
-  chrome is the stronger approved iOS-style glass (BackdropFilter sigma 46,
-  no drop shadows, thin luminous border; 6dp title/tools gap), and **every**
-  mushaf overlay uses the same glass via `showMushafGlassSheet`: close circle,
-  title capsule, tools capsule (bookmark/share/three-dot), floating progress
-  pill (page number updates live while dragging), bookmarks, go-to-page,
-  reciters, tafsir, reading settings and recitation card. Three-dot menu items
-  all functional (appearance, go-to page glass picker with field/surah+juz/
-  slider, bookmarks, tafsir, recitation toggle, copy page, reading settings);
-  go-to panel stays visible above the keyboard (`resizeToAvoidBottomInset:
-  false`). Reciter list carries a portrait for every reciter; saved ayahs use
-  the glass sheet design and navigate from both the tab and reader. Nine
-  reader-only themes (فاتح، كريمي، رملي، وردي هادئ، أخضر ناعم، بني ورقي، داكن،
-  أزرق ليلي، أسود نقي) recolour page/ink/underlines/chrome and persist in
+  chrome is a calm light glass (small chrome only: BackdropFilter sigma 18, no
+  drop shadows, thin luminous border; 6dp title/tools gap); **large overlays**
+  (bookmarks, go-to, reciters, tafsir, settings, menu/theme/go-to panels) and
+  the recitation card use flat theme-tinted surfaces with **no BackdropFilter**
+  so opening sheets and ticking recitation stay smooth; close circle, title
+  capsule, tools capsule (bookmark/share/three-dot) and floating progress pill
+  (page number updates live while dragging) compose the top/bottom chrome.
+  Three-dot menu items all functional (appearance, go-to picker with field/
+  surah+juz/slider, bookmarks, tafsir, recitation toggle, copy page, reading
+  settings); go-to panel stays visible above the keyboard
+  (`resizeToAvoidBottomInset: false`). Reciter list is lazy-built, carries a
+  portrait for every reciter; saved ayahs use the sheet design and navigate
+  from both the tab and reader. Twelve reader-only themes (فاتح، كريمي، رملي،
+  وردي هادئ، أخضر ناعم، زيتوني هادئ، بحري فاتح، بني ورقي، داكن، أزرق ليلي،
+  أرجواني ليلي، أسود نقي) recolour page/ink/underlines/chrome and persist in
   `mushaf_reader_theme_v1`; default follows app brightness. Tafsir sheet v4:
   content-sized glass sheet, one ayah at a time in Amiri with gold number
   medallion, top source selector capsule + copy/share, highlighted
@@ -329,8 +331,9 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
   clipped content, light/dark, large fonts; buttons use minHeight + maxLines 2;
   no nested `KhatwaDialogBody`.** Dim on route barrier (barrierColor), never
   full-screen box inside page; light/dark dims 0x5905140F/0x9905140F. No
-  `BackdropFilter` anywhere except the mushaf glass (reader chrome and its
-  overlays, sigma 46, no drop shadows); no blur barriers. OTA surfaces
+  `BackdropFilter` anywhere except small mushaf chrome (sigma 18, no drop
+  shadows); large reader overlays and the recitation card use flat tinted
+  surfaces; no blur barriers. OTA surfaces
   (`patch_banner.dart`, `update_dialog.dart`, `whats_new_dialog.dart`) restyle
   freely, never logic. See `docs/adhkar-screen.md` → dialog sizing.
 - **Badge explanation:** every badge shown anywhere in the app (Statistics 16-badge grid, profile/member earned grids, celebration) is tappable and opens `BadgeInfoDialog`: artwork, meaning, how-to-earn text, earned/locked state and (when the server provides a target) real progress + remaining. Badge definitions carry `howTo`; no dead badge taps.
@@ -396,9 +399,10 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
   classic square blocks with a vertical emerald gradient, solid rounded
   finders, no border, wave or app name, two-module quiet zone and compact 7×7
   centre clearing holding a large app icon (96% of the clearing); light
-  palette white ground + black finders, dark palette deep pine ground + pale
-  finders and vivid emerald-to-mint blocks (`ShareQrPalette.of`; light cards
-  use light, dark cards use dark). Adhkar share puts the category title big and
+  palette white ground + black finders with the dark-mode emerald fading into
+  deep emerald, dark palette deep pine ground + pale finders and vivid
+  emerald-to-mint blocks (`ShareQrPalette.of`; light cards use light, dark
+  cards use dark). Adhkar share puts the category title big and
   bold centred at the top with the repetition count beneath it, and the QR at
   the bottom-right; prayer share drops the prayer glyph discs, uses a compact
   panel with prayer names flush right and the location pin kept. Every share
