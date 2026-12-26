@@ -66,7 +66,7 @@ class ShareQrPalette {
     background: KhatwaColors.darkCard,
     gradientStart: const Color(0xFFF2FFF9),
     gradientMid: const Color(0xFFB7F7E3),
-    gradientEnd: KhatwaColors.emeraldBright,
+    gradientEnd: const Color(0xFF2FBF9B),
     waveLight: Colors.white,
     waveDark: const Color(0xFF04241E),
     nameColor: KhatwaColors.darkInk,

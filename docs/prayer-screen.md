@@ -107,18 +107,19 @@ row toggles تنبيه / بدون. `hosting/adhan/` was deleted.
 ## Share today's prayer times (2026-12-26)
 
 The top bar adds a share icon beside the widget and settings icons. It draws
-today's prayer-times card offline with `PictureRecorder` (1080×1600 PNG) in
-Khatwa's emerald/gold identity: localised today's date, Umm al-Qura Hijri date
-(or tabular fallback), the member's city/location with a location-pin mark, the
-five obligatory prayer times in the app's 12-hour display each with its own
-vector icon (Fajr dawn, Dhuhr sun, Asr afternoon, Maghrib sunset, Isha crescent)
-in refined gradient/border containers, and the unified Khatwa QR badge at the
-bottom (app icon centred above the app name, gradient rounded modules on a
-quiet white tile, encoding `https://7sn-17.github.io` with version 4-H error
-correction). The separate footer icon/name lockup is gone because the badge now
-carries both once. The PNG is checked for the complete signature + `IEND` (and
-read back after writing) before `SharePlus` is called with the file alone — no
-caption, subject or text.
+today's prayer-times card offline with `PictureRecorder` (compact 1080×1280
+PNG) in Khatwa's emerald/gold identity: localised today's date, Umm al-Qura
+Hijri date (or tabular fallback), the member's city/location with a
+location-pin mark, the five obligatory prayer times in the app's 12-hour display
+in one compact gradient/border panel with the time on the left and the prayer
+name flush to the right edge (no prayer glyph discs), and the smaller unified
+Khatwa QR badge at the bottom (app icon centred above the app name, real
+emerald gradient with white/black wave, compact fitted centre, no icon frame,
+dark palette matching the card, encoding `https://7sn-17.github.io` with
+version 4-H error correction). The separate footer icon/name lockup is gone
+because the badge now carries both once. The PNG is checked for the complete
+signature + `IEND` (and read back after writing) before `SharePlus` is called
+with the file alone — no caption, subject or text.
 Any render/share failure shows one honest Arabic sentence and never shares a
 partial image. No monthly view is added. Test: `test/features/prayer/prayer_share_test.dart`.
 

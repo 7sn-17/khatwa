@@ -147,23 +147,33 @@ Absolute `package:khatwa/...` imports; `package:material_ui/material_ui.dart`
   Never draw app text on a page; surah band images verbatim in their cartouche;
   two strips only (surah/juz top with theme-accent gradient underlines, page
   number bottom between two accent marks) clearing system bars; one script size;
-  basmala image tinted; page turns under finger (cancel warm-up on gesture start;
-  no downloader queue/rebuild work on the gesture path; commit on settle),
-  position saved on settle to `reading_positions` (single account position;
-  device first, account behind first frame); surah band and ayah share cards as
-  documented; no second reader/WebView/image viewer. Reader chrome is the
-  approved iOS-style glass (BackdropFilter sigma 34, no drop shadows, thin
-  luminous border; 6dp title/tools gap): close circle, title capsule, tools
-  capsule (bookmark/share/three-dot), floating glass progress pill; three-dot
-  menu items all functional (appearance, go-to page glass picker with field/
-  surah+juz/slider, bookmarks, tafsir, recitation toggle, copy page, reading
-  settings). Nine reader-only themes (فاتح، كريمي، رملي، وردي هادئ، أخضر ناعم،
-  بني ورقي، داكن، أزرق ليلي، أسود نقي) recolour page/ink/underlines/chrome and
-  persist in `mushaf_reader_theme_v1`; default follows app brightness. Tafsir
-  sheet v4: content-sized dimmed sheet, one ayah at a time in Amiri with gold
-  number medallion, top source selector capsule + copy/share, highlighted
-  emerald/gold tafsir, numbered dots/arrows; bookmarked ayah taps navigate and
-  select (including same-page seed update).
+  basmala image tinted; page turns under finger (cancel warm-up on gesture
+  start; chrome steps aside during a drag; no downloader queue/rebuild work on
+  the gesture path; commit on settle), position saved on settle and on app
+  pause to `reading_positions` (single account position; device first, account
+  behind first frame); reading an assignment's page also calls
+  `record_reading_page` so pages/points move live before «أنهيت وردي»; surah
+  band and ayah share cards as documented; page share is the clean page alone
+  (no footer, margin or QR); no second reader/WebView/image viewer. Reader
+  chrome is the stronger approved iOS-style glass (BackdropFilter sigma 46,
+  no drop shadows, thin luminous border; 6dp title/tools gap), and **every**
+  mushaf overlay uses the same glass via `showMushafGlassSheet`: close circle,
+  title capsule, tools capsule (bookmark/share/three-dot), floating progress
+  pill (page number updates live while dragging), bookmarks, go-to-page,
+  reciters, tafsir, reading settings and recitation card. Three-dot menu items
+  all functional (appearance, go-to page glass picker with field/surah+juz/
+  slider, bookmarks, tafsir, recitation toggle, copy page, reading settings);
+  go-to panel stays visible above the keyboard (`resizeToAvoidBottomInset:
+  false`). Reciter list carries a portrait for every reciter; saved ayahs use
+  the glass sheet design and navigate from both the tab and reader. Nine
+  reader-only themes (فاتح، كريمي، رملي، وردي هادئ، أخضر ناعم، بني ورقي، داكن،
+  أزرق ليلي، أسود نقي) recolour page/ink/underlines/chrome and persist in
+  `mushaf_reader_theme_v1`; default follows app brightness. Tafsir sheet v4:
+  content-sized glass sheet, one ayah at a time in Amiri with gold number
+  medallion, top source selector capsule + copy/share, highlighted
+  emerald/gold tafsir, numbered dots/arrows; copy/share includes the ayah plus
+  the selected tafsir named as الميسّر / المختصر; bookmarked ayah taps navigate
+  and select (including same-page seed update).
 - **Mushaf text selection/recitation** (`docs/mushaf-reader.md`): whole-ayah
   selection with two taps, handles snap to ayah boundaries; plain `text` field
   only; recitation follows word/ayah timings from the source (never invent a
@@ -378,14 +388,21 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
   real high-res crop from `CropGeometry.sourceRect`), never raw upload +
   `BoxFit.cover`. Shared exports wait for painted frame, verify exact size and
   complete PNG `IEND`, retry smaller; mushaf page boundary captured not screen;
-  fail with one sentence. **Every shared image** (adhkar card, ayah card, page
-  footer, prayer times, khatmah certificate) carries the unified Khatwa QR badge
-  (`lib/core/share/share_qr_badge.dart` + pure-Dart `qr_code.dart`, version 4-H,
-  `https://7sn-17.github.io`): gradient app-colour rounded modules, rounded
-  finders, four-module quiet zone, app icon centred above the app name in a
-  cleared middle; no repeated app icon/name lockups, always light quiet tile,
-  and every share payload is image-only (no caption/subject/text). The QR
-  encoder has zero imports/dependencies; adding it is OTA-safe.
+  fail with one sentence. **Shared image exceptions:** the mushaf page share is
+  the full clean page alone (no footer, margin or QR); every other shared image
+  (adhkar card, ayah card, prayer times, khatmah certificate) carries the
+  unified Khatwa QR badge (`lib/core/share/share_qr_badge.dart` + pure-Dart
+  `qr_code.dart`, version 4-H, `https://7sn-17.github.io`): actual emerald
+  gradient with soft white/black wave ribbons over rounded connected modules,
+  rounded finders, four-module quiet zone, compact 9×9 fitted centre clearing
+  with app icon (no gold frame) above the app name, no repeated icon/name
+  lockups, smaller QR size, and light/dark palettes (`ShareQrPalette.of`; dark
+  tiles use bright mint modules). Adhkar share puts the category title big and
+  bold centred at the top with the repetition count beneath it, and the QR at
+  the bottom-right; prayer share drops the prayer glyph discs, uses a compact
+  panel with prayer names flush right and the location pin kept. Every share
+  payload is image-only (no caption/subject/text). The QR encoder has zero
+  imports/dependencies; adding it is OTA-safe.
 - **Invitation copy:** `AppConstants.referralShareAr` lists the key features
   (daily group wird, mushaf with tafsir/listening, adhkar/duas, prayer times,
   ranking/badges/statistics) and links the website `https://7sn-17.github.io`
@@ -543,31 +560,38 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
   (`docs/points-economy.md`, `docs/ranking-and-tiers.md`, PRD §10.4/§11). Older
   "10 + 1/page + before-noon + first-three" scale is historical; days from
   2026-12-25 use:
-  - **Wird:** 2 points per **due** page up to 20 + 10 completion (cap 50);
-    unfinished wird earns no page/streak points (adhkar still count). Backlog
-    pages count in the pages total (capped 60/day) but earn **0 points**.
-    **Extra:** 1/counted page up to 30. **Adhkar:** morning 10 (Fajr–noon)/
-    evening 10 (Asr–midnight), half 5; sleep or prayer group 5 once daily (cap
-    25). **Streak:** unlimited, sublinear `ceil(sqrt(streak days))` on wird
-    completion day (never flat 1/day). **Rewards:** +15 full week (7/7
-    Friday), +100 completed khatmah. **Base daily cap 105** (wird 50 + extra 30
-    + adhkar 25) + unlimited streak + rewards; counted pages cap 60/day; a
-    completed assignment credits its full range for pages, due-only for
-    points; freeze day no daily points; no before-noon/first-three bonus.
-  - **Integrity (V3):** completing/marking the wird and completing a bid credit
-    their pages immediately, however the member read; no 30-second page-display
-    rule (`record_page_display` legacy no-op); only completed assignments/bids
-    count, once per user/day across groups; frozen day cannot be completed;
-    streak counters live on board whenever day/streak recomputed; dhikr counts
-    on item completion (`record_adhkar_item`), canonical category totals, fast
-    taps refused, idempotent; `ReadingActivitySync` queues adhkar offline.
-    Past 30s-blocked completions and missing backlog pages from 2026-12-25
-    repaired by `backfill_completion_pages()` (counts in
-    `ranking_backfill_log`; closed-season badges reconciled where correctable).
-    `20261226050000` applies the backlog-no-points / extra-30 / streak-sqrt /
-    weekly-15 / invite-first-wird rules and repairs launch days;
-    `20261226060000` extends `my_adhkar_stats()` to all dhikr categories except
-    du'a.
+  - **Wird:** 2 points per **due** page up to 20 (cap 40; no completion bonus
+    since owner removed it 2026-12-26 evening). Completion still unlocks extra
+    and streak points; adhkar still count while unfinished. Backlog pages count
+    in the pages total (capped 60/day) but earn **0 points**. **Extra:** 1/counted
+    page up to 30. **Adhkar:** morning 10 (Fajr–noon)/evening 10 (Asr–midnight),
+    half 5; sleep or prayer group 5 once daily (cap 25). **Streak:** unlimited,
+    sublinear `ceil(sqrt(streak days))` on wird completion day (never flat
+    1/day). **Rewards:** +15 full week (7/7 Friday), +100 completed khatmah.
+    **Base daily cap 95** (wird 40 + extra 30 + adhkar 25) + unlimited streak +
+    rewards; counted pages cap 60/day; a completed assignment credits its full
+    range for pages, due-only for points; freeze day no daily points; no
+    before-noon/first-three bonus.
+  - **Integrity (V3 + live reading):** completing/marking the wird and
+    completing a bid credit their pages immediately, however the member read;
+    `record_reading_page(assignment, page)` records each page actually shown in
+    today's assignment (live `page_reads.is_live`) so pages and due-page points
+    move before completion; pages outside the assignment are refused; undo
+    keeps live pages and drops completion-credited pages; no 30-second
+    page-display rule (`record_page_display` legacy no-op); only valid
+    assignment/bid pages count, once per user/day across groups; frozen day
+    cannot be completed; streak counters live on board whenever day/streak
+    recomputed; dhikr counts on item completion (`record_adhkar_item`),
+    canonical category totals, fast taps refused, idempotent;
+    `ReadingActivitySync` queues adhkar and live pages offline. Past
+    30s-blocked completions and missing backlog pages from 2026-12-25 repaired
+    by `backfill_completion_pages()` (counts in `ranking_backfill_log`;
+    closed-season badges reconciled where correctable). `20261226050000`
+    applies the backlog-no-points / extra-30 / streak-sqrt / weekly-15 /
+    invite-first-wird rules and repairs launch days; `20261226060000` extends
+    `my_adhkar_stats()` to all dhikr categories except du'a; `20261226070000`
+    removes the +10 completion bonus and recomputes launch days;
+    `20261226080000` adds live reading progress.
   - **Seasons/ranking:** fixed Sat–Fri week/calendar month/all-time; five
     classifications النقاط (default), الصفحات, الختمات, السلسلة, الدعوات
     («النشاط الدوري» gone); `get_ranking_board`/`my_ranking_position`/
@@ -602,8 +626,10 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
     reads/celebrations, `20261225040000` daily points source + admin users
     order, `20261226010000` completion-credit V3 + backfill,
     `20261226020000` streak break notifications,
-    `20261226030000` `my_adhkar_stats`. Tests:
+    `20261226030000` `my_adhkar_stats`, `20261226070000` no completion bonus,
+    `20261226080000` live reading progress. Tests:
     `ranking_v2.sql`, `ranking_v3_completion_pages.sql`,
+    `backlog_pages_and_ranking_movement.sql`, `live_reading_progress.sql`,
     `streak_break_notifications.sql`, `adhkar_profile_stats.sql` + full harness.
   - **App-admin lists/stats:** «المستخدِمون» newest activity first
     (`coalesce(auth.users.last_sign_in_at, profiles.created_at)`), compact rows

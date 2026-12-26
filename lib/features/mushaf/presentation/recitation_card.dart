@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khatwa/core/storage/shared_preferences_provider.dart';
+import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/features/mushaf/application/mushaf_providers.dart';
 import 'package:khatwa/features/mushaf/application/recitation_controller.dart';
 import 'package:khatwa/features/mushaf/data/reader_theme.dart';

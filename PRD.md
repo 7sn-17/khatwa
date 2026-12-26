@@ -349,19 +349,24 @@ backfilled. Past days are not otherwise re-scored.
 
 ```
 Daily points (per member, once per day across all groups):
-  Wird      2 points per counted page, up to 20 pages (+ 10 completion, cap 50)
+  Wird      2 points per due page, up to 20 pages (cap 40; no completion bonus)
   Extra     1 point per counted page, up to 30 pages (mazayada)
   Adhkar    morning 10 (Fajr–noon; half 5)
             evening 10 (Asr–midnight; half 5)
             sleep or prayer group 5, once daily (cap 25)
   Streak    unlimited, sublinear: ceil(sqrt(streak days)) on wird-completion day
   Rewards   +15 full week (7/7, Friday); +100 completed khatmah (604 pages)
-  Cap       base 105 (wird 50 + extra 30 + adhkar 25) + streak + rewards
+  Cap       base 95 (wird 40 + extra 30 + adhkar 25) + streak + rewards
   Pages     counted wird + extra pages, capped at 60/day
 ```
 
-- **Wird page points require completion:** an unfinished wird earns no page or
-  streak points; adhkar still count.
+- **No completion bonus:** finishing the daily wird does not add a separate 10
+  points; the daily portion pays only its 2 points per due page (up to 20).
+- **Live page progress:** the reader calls `record_reading_page` for each page
+  actually shown inside today's assignment, so pages and due-page points count
+  before the member presses «أنهيت وردي». Completion still credits the full
+  assignment range, unlocks extra/streak points, and is the only route to
+  weekly/khatmah progress.
 - **Finishing/marking the wird and completing a bid credit their pages
   immediately**, however the member read (own mushaf or in-app). A completed
   wird credits its entire assignment range: all pages count on the pages board
@@ -380,10 +385,10 @@ Daily points (per member, once per day across all groups):
   unlimited but sublinear (`ceil(sqrt(days))`), never a flat 1/day. Full-week
   bonus is 15 points. A freeze day earns no daily points.
 - **Worked examples:** 5-page wird completed + morning/evening adhkar + streak
-  day 3 (ceil sqrt 3 = 2) = 5×2 + 10 + 10 + 10 + 2 = **42**; 20-page wird
-  completed, no adhkar, streak day 10 (ceil sqrt 10 = 4) = 40 + 10 + 4 = **54**;
-  10-page wird + 15 extra + half morning + sleep group + streak 1 = 30 + 15 +
-  5 + 5 + 1 = **56**; base ceiling = 50 + 30 + 25 = **105** + unlimited streak
+  day 3 (ceil sqrt 3 = 2) = 5×2 + 10 + 10 + 2 = **32**; 20-page wird
+  completed, no adhkar, streak day 10 (ceil sqrt 10 = 4) = 40 + 4 = **44**;
+  10-page wird + 15 extra + half morning + sleep group + streak 1 = 20 + 15 +
+  5 + 5 + 1 = **46**; base ceiling = 40 + 30 + 25 = **95** + unlimited streak
   + weekly (15) / khatmah (100) rewards.
 
 **Billable pages (for points):** today's due portion (or the member's own next
@@ -400,7 +405,7 @@ member/day under the 60-page cap.
 
 ### 11.1 Points
 - The points of Section 10.4 (Ranking V2): wird, extra reading, adhkar, streak
-  and bonuses; base components cap at 105/day, plus unlimited sublinear streak
+  and bonuses; base components cap at 95/day, plus unlimited sublinear streak
   points, weekly (15) and khatmah (100) rewards.
 - Points are used for ranking, and for buying a freeze (100 points, under
   review against the new scale).

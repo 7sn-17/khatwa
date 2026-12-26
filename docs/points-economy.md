@@ -7,27 +7,38 @@
 `20261225030000_ranking_v2_profile_badges_reads.sql`,
 `20261226010000_ranking_v3_completion_pages.sql`,
 `20261226040000_backlog_pages_and_ranking_movement.sql`,
-`20261226050000_backlog_pages_no_extra_points.sql`.
+`20261226050000_backlog_pages_no_extra_points.sql`,
+`20261226070000_remove_wird_completion_bonus.sql`,
+`20261226080000_live_reading_progress.sql`.
 **History is never re-scored** except for the V3 repair that credits past
-completions whose pages were blocked by the old 30-second rule (see below). The
+completions whose pages were blocked by the old 30-second rule (see below) and
+the removal of the +10 completion bonus, which recomputes launch-day rows. The
 earlier formula below describes days before 2026-12-25; days from 2026-12-25
 forward use this one.
 
 ```
 Daily points (per member, once per day across all groups):
-  Wird      2 points per due page, up to 20 pages, + 10 completion
-            (cap 50); backlog pages count for pages only, 0 points; pages earn
-            nothing until the wird is completed
+  Wird      2 points per due page, up to 20 pages (cap 40; no completion
+            bonus); live-read pages count immediately, backlog pages count
+            for pages only, 0 points
   Extra     1 point per counted page, up to 30 pages (mazayada)
   Adhkar    morning 10 (Fajr–noon, half 5)
             evening 10 (Asr–midnight, half 5)
             sleep or prayer group 5, once daily (cap 25)
   Streak    unlimited, sublinear: ceil(sqrt(streak days)) on wird-completion day
   Rewards   +15 full week (7/7, Friday); +100 completed khatmah (604 pages)
-  Cap       base 105 (50 wird + 30 extra + 25 adhkar) + streak + rewards
+  Cap       base 95 (40 wird + 30 extra + 25 adhkar) + streak + rewards
   Pages     counted wird + extra pages, capped at 60/day
 ```
 
+- **No completion bonus.** Finishing the daily wird pays **no** extra 10
+  points: the wird is 2 points per due page up to 20 pages (cap 40). Completion
+  still unlocks extra-page and streak points, and weekly/khatmah progress.
+- **Live page progress.** `record_reading_page(assignment, page)` credits a
+  page actually shown inside today's assignment immediately (`page_reads.is_live`),
+  so the pages board and due-page points move while the member reads, before
+  «أنهيت وردي». Pages outside the assignment are refused; completion credits
+  its full range; undo keeps live-read pages and drops completion-credited ones.
 - **No before-noon bonus and no first-three bonus.** Time of day never matters;
   only same-day completion. A completed assignment credits its full range for
   the pages board (cap 60/day), but backlog pages earn 0 points; page points use
@@ -57,14 +68,15 @@ Daily points (per member, once per day across all groups):
 - **Freeze:** the price stays at **100** for now. Recommendation for the owner:
   raise it to **150** (~3 typical days at the new scale instead of ~2), pending
   explicit approval — not changed in this migration.
-- **Worked examples (all verified by `supabase/tests/ranking_v2.sql` and
-  `ranking_v3_completion_pages.sql`):** 5-page wird + morning/evening + streak
-  day 3 (2 points) = 42; 20-page wird + streak day 10 (4 points) = 54; 10-page
-  wird + 15 extra + half morning + sleep + streak 1 = 56; a fresh completed
-  5-page wird credits 5 pages and 21 points (10 page points + 10 completion + 1
-  streak) immediately; a completed 4-page bid adds 4 pages and 4 points; the
-  same page in two groups counts once; undo takes the pages/points back; frozen
-  day = 0; base daily max 105 + streak + rewards.
+- **Worked examples (all verified by `supabase/tests/ranking_v2.sql`,
+  `ranking_v3_completion_pages.sql` and `live_reading_progress.sql`):** 5-page
+  wird + morning/evening + streak day 3 (2 points) = 32; 20-page wird + streak
+  day 10 (4 points) = 44; 10-page wird + 15 extra + half morning + sleep +
+  streak 1 = 46; a fresh completed 5-page wird credits 5 pages and 11 points (10
+  page points + 1 streak) immediately; a completed 4-page bid adds 4 pages and
+  4 points; the same page in two groups counts once; undo keeps live-read
+  pages and drops completion-credited pages; frozen day = 0; base daily max 95
+  + streak + rewards.
 - **Ties:** primary metric, then more active days, then more pages; still equal
   share the place (`rank()`, never a UUID).
 - **Badges and seasons:** 16 server-awarded badges, repeatable season counters,

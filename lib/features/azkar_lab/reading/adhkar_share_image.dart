@@ -110,26 +110,24 @@ abstract final class AdhkarCardShare {
     // Header: the category title big and bold, then the repetition count,
     // both centred at the top of the card.
     final headingText = title?.trim() ?? '';
-    final heading =
-        headingText.isEmpty || headingText == appName.trim()
-              ? null
-              : TextPainter(
-                  text: TextSpan(
-                    text: headingText,
-                    style: TextStyle(
-                      fontFamily: 'IBM Plex Sans Arabic',
-                      fontSize: 44,
-                      fontWeight: FontWeight.w800,
-                      height: 1.25,
-                      color: palette.textPrimary,
-                    ),
-                  ),
-                  textDirection: TextDirection.rtl,
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  ellipsis: '…',
-                )
-          ..layout(maxWidth: width - padding * 2);
+    final heading = headingText.isEmpty || headingText == appName.trim()
+        ? null
+        : (TextPainter(
+            text: TextSpan(
+              text: headingText,
+              style: TextStyle(
+                fontFamily: 'IBM Plex Sans Arabic',
+                fontSize: 44,
+                fontWeight: FontWeight.w800,
+                height: 1.25,
+                color: palette.textPrimary,
+              ),
+            ),
+            textDirection: TextDirection.rtl,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            ellipsis: '…',
+          )..layout(maxWidth: width - padding * 2));
     final countText = item.repeat == 1
         ? 'تُقال مرة واحدة'
         : 'تُقال ${_arabicDigits(item.repeat)} مرات';
