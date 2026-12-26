@@ -59,7 +59,7 @@ void main() {
         GlobalCupertinoLocalizations.delegate,
       ],
       supportedLocales: AppLocalizations.supportedLocales,
-      home: const MushafReaderScreen(
+      home: MushafReaderScreen(
         initialPage: 1,
         assignmentId: 'assignment-1',
         resumeFromSaved: false,
