@@ -4197,7 +4197,8 @@ class _GsGhostButton extends StatelessWidget {
         child: InkWell(
           onTap: onPressed,
           child: Container(
-            height: 50,
+            constraints: const BoxConstraints(minHeight: 48),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             decoration: BoxDecoration(
               border: Border.all(color: line),
               borderRadius: BorderRadius.circular(14),
@@ -4210,13 +4211,17 @@ class _GsGhostButton extends StatelessWidget {
                   Icon(icon, size: 17, color: ink),
                   const SizedBox(width: 7),
                 ],
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: ink,
-                    fontFamily: AppTheme.fontFamily,
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 2,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: ink,
+                      fontFamily: AppTheme.fontFamily,
+                    ),
                   ),
                 ),
               ],
@@ -4380,18 +4385,19 @@ class _ConfirmDialog extends StatelessWidget {
     return Material(
       type: MaterialType.transparency,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 22),
+        padding: const EdgeInsets.symmetric(horizontal: 20),
         child: Container(
-          padding: const EdgeInsets.fromLTRB(22, 26, 22, 20),
+          constraints: const BoxConstraints(maxWidth: 340),
+          padding: const EdgeInsets.fromLTRB(20, 22, 20, 18),
           decoration: BoxDecoration(
             color: card,
             border: Border.all(color: line),
-            borderRadius: BorderRadius.circular(28),
+            borderRadius: BorderRadius.circular(26),
             boxShadow: const <BoxShadow>[
               BoxShadow(
                 color: Color(0x59051912),
-                blurRadius: 70,
-                offset: Offset(0, 30),
+                blurRadius: 56,
+                offset: Offset(0, 24),
               ),
             ],
           ),
@@ -4399,26 +4405,26 @@ class _ConfirmDialog extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               Container(
-                width: 58,
-                height: 58,
+                width: 52,
+                height: 52,
                 decoration: BoxDecoration(
                   color: primary ? soft : dangerTile,
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
                   primary ? LucideIcons.shield : LucideIcons.trash2,
-                  size: 26,
+                  size: 24,
                   color: primary ? pri : dangerFg,
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 10),
               Text(
                 title,
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  fontSize: 19,
+                  fontSize: 18.5,
                   fontWeight: FontWeight.w800,
-                  height: 1.55,
+                  height: 1.4,
                   color: ink,
                   fontFamily: AppTheme.fontFamily,
                   // No Material ancestor inside showGeneralDialog's
@@ -4427,7 +4433,7 @@ class _ConfirmDialog extends StatelessWidget {
                   decoration: TextDecoration.none,
                 ),
               ),
-              const SizedBox(height: 7),
+              const SizedBox(height: 6),
               ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 300),
                 child: Text(
@@ -4435,14 +4441,14 @@ class _ConfirmDialog extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 13.5,
-                    height: 1.9,
+                    height: 1.75,
                     color: muted,
                     fontFamily: AppTheme.fontFamily,
                     decoration: TextDecoration.none,
                   ),
                 ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
               Row(
                 children: <Widget>[
                   Expanded(
@@ -4463,10 +4469,15 @@ class _ConfirmDialog extends StatelessWidget {
                         child: InkWell(
                           onTap: () => Navigator.of(context).pop(true),
                           child: Container(
-                            height: 54,
+                            constraints: const BoxConstraints(minHeight: 48),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 6,
+                            ),
                             alignment: Alignment.center,
                             child: Text(
                               confirmLabel,
+                              maxLines: 2,
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontSize: 14.5,

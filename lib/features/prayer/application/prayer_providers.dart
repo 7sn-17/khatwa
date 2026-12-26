@@ -61,6 +61,14 @@ Future<PrayerController> prayerReady(Ref ref) async {
 @riverpod
 Future<void> prayerNotificationsBootstrap(Ref ref) async {
   PrayerWidgetService.ensureThemeListener();
-  await ref.watch(prayerSchedulerProvider).init();
+  final scheduler = ref.watch(prayerSchedulerProvider);
+  await scheduler.init();
   await ref.watch(prayerTravelProvider).init();
+  // A member who already saved settings has prayer alarms armed on this
+  // device. Re-arm them on the fresh heads-up channel at launch too, so an
+  // existing install does not wait for the next visit to the prayer screen.
+  final saved = await ref.watch(prayerStoreProvider).loadSettings();
+  if (saved != null) {
+    await scheduler.reschedule(saved);
+  }
 }

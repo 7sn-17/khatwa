@@ -238,12 +238,10 @@ class _PrayerWidgetGalleryScreenState extends State<PrayerWidgetGalleryScreen> {
             subtitle:
                 'افتح الشاشة الرئيسية مطولاً، اختر «الأدوات» أو «الودجات»، '
                 'ثم ابحث عن «خطوة» وأضف التصميم الذي اخترته.',
-            child: KhatwaDialogBody(
-              child: KhatwaButton(
-                label: 'حسناً',
-                expand: true,
-                onPressed: () => Navigator.of(dialogContext).pop(),
-              ),
+            child: KhatwaButton(
+              label: 'حسناً',
+              expand: true,
+              onPressed: () => Navigator.of(dialogContext).pop(),
             ),
           ),
         );
@@ -1466,89 +1464,85 @@ class _PrayerColorPickerDialogState extends State<_PrayerColorPickerDialog> {
       icon: LucideIcons.palette,
       title: 'اختر لوناً',
       subtitle: _hexColor(_argb),
-      child: KhatwaDialogBody(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 220),
-                child: AspectRatio(
-                  aspectRatio: 1,
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      final size = Size(
-                        constraints.maxWidth,
-                        constraints.maxHeight,
-                      );
-                      return GestureDetector(
-                        key: const ValueKey('color_wheel_picker'),
-                        behavior: HitTestBehavior.opaque,
-                        onPanDown: (d) => _onWheel(d.localPosition, size),
-                        onPanUpdate: (d) => _onWheel(d.localPosition, size),
-                        child: CustomPaint(
-                          painter: _HueWheelPainter(hsv: _hsv),
-                        ),
-                      );
-                    },
-                  ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 210),
+              child: AspectRatio(
+                aspectRatio: 1,
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final size = Size(
+                      constraints.maxWidth,
+                      constraints.maxHeight,
+                    );
+                    return GestureDetector(
+                      key: const ValueKey('color_wheel_picker'),
+                      behavior: HitTestBehavior.opaque,
+                      onPanDown: (d) => _onWheel(d.localPosition, size),
+                      onPanUpdate: (d) => _onWheel(d.localPosition, size),
+                      child: CustomPaint(painter: _HueWheelPainter(hsv: _hsv)),
+                    );
+                  },
                 ),
               ),
             ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Container(
-                  width: 30,
-                  height: 30,
-                  decoration: BoxDecoration(
-                    color: color,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: tok.line, width: 2),
-                  ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: color,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: tok.line, width: 2),
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'الإضاءة',
-                    style: TextStyle(fontSize: 13, color: tok.muted),
-                  ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'الإضاءة',
+                  style: TextStyle(fontSize: 13, color: tok.muted),
                 ),
-                Text(
-                  _hexColor(_argb),
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontFeatures: [FontFeature.tabularFigures()],
-                  ),
+              ),
+              Text(
+                _hexColor(_argb),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontFeatures: [FontFeature.tabularFigures()],
                 ),
-              ],
-            ),
-            Slider(
-              key: const ValueKey('color_picker_value'),
-              value: _hsv.value,
-              onChanged: (v) => _set(_hsv.withValue(v)),
-            ),
-            const SizedBox(height: 4),
-            Row(
-              children: [
-                Expanded(
-                  child: TextButton(
-                    onPressed: () => Navigator.of(context).pop<int>(),
-                    child: const Text('إلغاء'),
-                  ),
+              ),
+            ],
+          ),
+          Slider(
+            key: const ValueKey('color_picker_value'),
+            value: _hsv.value,
+            onChanged: (v) => _set(_hsv.withValue(v)),
+          ),
+          const SizedBox(height: 2),
+          Row(
+            children: [
+              Expanded(
+                child: TextButton(
+                  onPressed: () => Navigator.of(context).pop<int>(),
+                  child: const Text('إلغاء'),
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: FilledButton(
-                    key: const ValueKey('color_picker_done'),
-                    onPressed: () => Navigator.of(context).pop<int>(_argb),
-                    child: const Text('تم'),
-                  ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: FilledButton(
+                  key: const ValueKey('color_picker_done'),
+                  onPressed: () => Navigator.of(context).pop<int>(_argb),
+                  child: const Text('تم'),
                 ),
-              ],
-            ),
-          ],
-        ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

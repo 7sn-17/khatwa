@@ -1,14 +1,24 @@
 # Ranking, points, and the push tiers
 
-## Ranking V2 — the current tab (2026-12-25)
+## Ranking V2/V3 — the current tab (2026-12-25/26)
 
 > This section supersedes the earlier five-board/filter description below.
 
 - **One app-wide tab**, title «الترتيب» in IBM Plex Sans Arabic, help «؟» with
   two tabs: «النقاط» and «التصنيفات». No bottom-nav change; day/night follows
   the app settings.
-- **Classifications, in order:** الصفحات (default), النقاط, الختمات, السلسلة,
+- **Classifications, in order:** النقاط (default), الصفحات, الختمات, السلسلة,
   الدعوات. «النشاط الدوري» is gone.
+- **Pages are completion facts (V3):** finishing/marking the wird and completing
+  a bid credit their pages immediately, however the member read; there is no
+  30-second display rule. Only completed assignments/bids count, once per
+  member/day across groups, capped at 60/day. A frozen day cannot be completed;
+  streak counters stay live on the board without waiting for midnight; the
+  legacy `record_page_display` is a no-op. Past completions blocked by the old
+  rule were repaired by `backfill_completion_pages()` (counts in
+  `ranking_backfill_log`; closed-season badges reconciled where still
+  correctable). See `docs/points-economy.md` and
+  `supabase/tests/ranking_v3_completion_pages.sql`.
 - **Fixed seasons:** أسبوعي = Saturday–Friday (Asia/Damascus), شهري = calendar
   month, كل الأوقات = lifetime. السلسلة has no period. Sliding pill ~380ms and
   reduce-motion aware; the selected pill is flat (a subtle border, no blur

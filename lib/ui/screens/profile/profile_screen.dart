@@ -28,8 +28,10 @@ import 'package:khatwa/logic/providers/referral_provider.dart';
 import 'package:khatwa/logic/providers/selected_group_provider.dart';
 import 'package:khatwa/ui/screens/about/about_screen.dart';
 import 'package:khatwa/ui/screens/app_admin/admin_dashboard_screen.dart';
+import 'package:khatwa/ui/screens/group/group_screen.dart';
 import 'package:khatwa/ui/screens/notifications/notification_prefs_card.dart';
 import 'package:khatwa/ui/screens/statistics/statistics_screen.dart';
+import 'package:khatwa/ui/widgets/adhkar_consistency_card.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_celebration.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_load_gate.dart';
@@ -111,6 +113,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     ref
       ..invalidate(profileControllerProvider)
       ..invalidate(myTotalsProvider)
+      ..invalidate(myAdhkarStatsProvider)
       ..invalidate(myFreezeProvider)
       ..invalidate(myGroupsProvider)
       // The invitation facts are the member's own too: the gift's
@@ -123,6 +126,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       await Future.wait<Object?>(<Future<Object?>>[
         ref.read(profileControllerProvider.future),
         ref.read(myTotalsProvider.future),
+        ref.read(myAdhkarStatsProvider.future),
         ref.read(myFreezeProvider.future),
         ref.read(myGroupsProvider.future),
         ref.read(referralStatsProvider.future),
@@ -255,10 +259,24 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     freezesLabel: l10n.freezeAvailableLabel,
                     onOpenStatistics: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
-                        builder: (_) => const StatisticsScreen(),
+                        builder: (_) => StatisticsScreen(
+                          onGroupTap: (group) => Navigator.of(context).push(
+                            KhatwaSubRoute<void>(
+                              builder: (_) => GroupScreen(group: group),
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                   ),
+                ),
+                const SizedBox(height: 10),
+                KhatwaLoadGate(
+                  value: ref.watch(myAdhkarStatsProvider),
+                  skeleton: const AdhkarConsistencySkeleton(),
+                  onRetry: () => ref.invalidate(myAdhkarStatsProvider),
+                  builder: (context, stats) =>
+                      AdhkarConsistencyCard(stats: stats),
                 ),
                 // The invitation hub used to sit here as a large card. It is a
                 // single gold gift in the header now (owner, 2026-12-13):
@@ -1667,16 +1685,17 @@ class _NameEditDialogState extends State<_NameEditDialog> {
       type: MaterialType.transparency,
       child: Center(
         child: Container(
-          margin: const EdgeInsets.symmetric(horizontal: 22),
-          padding: const EdgeInsets.fromLTRB(22, 24, 22, 20),
+          margin: const EdgeInsets.symmetric(horizontal: 20),
+          constraints: const BoxConstraints(maxWidth: 340),
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
           decoration: BoxDecoration(
             color: card,
             borderRadius: BorderRadius.circular(26),
             boxShadow: const <BoxShadow>[
               BoxShadow(
                 color: Color(0x6105140F),
-                blurRadius: 70,
-                offset: Offset(0, 30),
+                blurRadius: 56,
+                offset: Offset(0, 24),
               ),
             ],
           ),
@@ -1695,7 +1714,7 @@ class _NameEditDialogState extends State<_NameEditDialog> {
                     decoration: TextDecoration.none,
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
                 TextField(
                   controller: _controller,
                   autofocus: true,
@@ -1749,12 +1768,12 @@ class _NameEditDialogState extends State<_NameEditDialog> {
                     ),
                   ),
                 ],
-                const SizedBox(height: 18),
+                const SizedBox(height: 16),
                 Row(
                   children: <Widget>[
                     Expanded(
-                      child: SizedBox(
-                        height: 54,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 48),
                         child: TextButton(
                           onPressed: _saving
                               ? null
@@ -1766,19 +1785,23 @@ class _NameEditDialogState extends State<_NameEditDialog> {
                               borderRadius: BorderRadius.circular(16),
                             ),
                             textStyle: const TextStyle(
-                              fontSize: 15.5,
+                              fontSize: 15,
                               fontWeight: FontWeight.w700,
                               fontFamily: AppTheme.fontFamily,
                             ),
                           ),
-                          child: Text(l10n.cancel),
+                          child: Text(
+                            l10n.cancel,
+                            maxLines: 2,
+                            textAlign: TextAlign.center,
+                          ),
                         ),
                       ),
                     ),
                     const SizedBox(width: 9),
                     Expanded(
-                      child: SizedBox(
-                        height: 54,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 48),
                         child: ElevatedButton(
                           onPressed: canSave ? () => unawaited(_save()) : null,
                           style: ElevatedButton.styleFrom(
@@ -1793,7 +1816,7 @@ class _NameEditDialogState extends State<_NameEditDialog> {
                               borderRadius: BorderRadius.circular(16),
                             ),
                             textStyle: const TextStyle(
-                              fontSize: 15.5,
+                              fontSize: 15,
                               fontWeight: FontWeight.w700,
                               fontFamily: AppTheme.fontFamily,
                             ),
@@ -1804,10 +1827,20 @@ class _NameEditDialogState extends State<_NameEditDialog> {
                                   children: <Widget>[
                                     KhatwaSpinner(size: 16, color: onAccent),
                                     const SizedBox(width: 8),
-                                    Text(l10n.saving),
+                                    Flexible(
+                                      child: Text(
+                                        l10n.saving,
+                                        maxLines: 2,
+                                        textAlign: TextAlign.center,
+                                      ),
+                                    ),
                                   ],
                                 )
-                              : Text(l10n.save),
+                              : Text(
+                                  l10n.save,
+                                  maxLines: 2,
+                                  textAlign: TextAlign.center,
+                                ),
                         ),
                       ),
                     ),

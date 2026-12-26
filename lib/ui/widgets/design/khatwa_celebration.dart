@@ -280,11 +280,11 @@ class _KhatwaCelebrationState extends State<KhatwaCelebration>
                   scale: 0.85 + 0.15 * springT,
                   child: RepaintBoundary(
                     child: Container(
-                      width: 300,
-                      padding: const EdgeInsets.fromLTRB(26, 30, 26, 24),
+                      constraints: const BoxConstraints(maxWidth: 300),
+                      padding: const EdgeInsets.fromLTRB(22, 22, 22, 18),
                       decoration: BoxDecoration(
                         color: cardColor,
-                        borderRadius: BorderRadius.circular(28),
+                        borderRadius: BorderRadius.circular(26),
                       ),
                       child: Stack(
                         children: <Widget>[
@@ -301,15 +301,15 @@ class _KhatwaCelebrationState extends State<KhatwaCelebration>
                             mainAxisSize: MainAxisSize.min,
                             children: <Widget>[
                               SizedBox(
-                                width: 96,
-                                height: 96,
+                                width: 78,
+                                height: 78,
                                 child: Stack(
                                   alignment: Alignment.center,
                                   children: <Widget>[
                                     // The track is painted from the very
                                     // first frame, so the box is never empty.
                                     CustomPaint(
-                                      size: const Size(96, 96),
+                                      size: const Size(78, 78),
                                       painter: _RingPainter(
                                         progress: ring,
                                         trackColor: track,
@@ -326,13 +326,14 @@ class _KhatwaCelebrationState extends State<KhatwaCelebration>
                                   ],
                                 ),
                               ),
-                              const SizedBox(height: 14),
+                              const SizedBox(height: 12),
                               Text(
                                 widget.title,
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
-                                  fontSize: 19,
+                                  fontSize: 18.5,
                                   fontWeight: FontWeight.w700,
+                                  height: 1.3,
                                   color: ink,
                                   fontFamily: AppTheme.fontFamily,
                                   // A raw overlay entry has no Material
@@ -341,13 +342,13 @@ class _KhatwaCelebrationState extends State<KhatwaCelebration>
                                   decoration: TextDecoration.none,
                                 ),
                               ),
-                              const SizedBox(height: 5),
+                              const SizedBox(height: 4),
                               Text(
                                 widget.detail,
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
                                   fontSize: 13.5,
-                                  height: 1.8,
+                                  height: 1.65,
                                   color: muted,
                                   fontFamily: AppTheme.fontFamily,
                                   decoration: TextDecoration.none,
@@ -386,7 +387,7 @@ class _KhatwaCelebrationState extends State<KhatwaCelebration>
     if (marked != null) {
       return marked;
     }
-    return Icon(widget.icon, size: 44, color: tone.withValues(alpha: alpha));
+    return Icon(widget.icon, size: 38, color: tone.withValues(alpha: alpha));
   }
 }
 
@@ -407,10 +408,11 @@ class _RingPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
-    const double stroke = 6;
+    const double stroke = 5;
+    final radius = size.width / 2 - 6;
     canvas.drawCircle(
       center,
-      42,
+      radius,
       Paint()
         ..color = trackColor
         ..style = PaintingStyle.stroke
@@ -420,7 +422,7 @@ class _RingPainter extends CustomPainter {
       return;
     }
     canvas.drawArc(
-      Rect.fromCircle(center: center, radius: 42),
+      Rect.fromCircle(center: center, radius: radius),
       -1.5708,
       6.28318 * progress,
       false,

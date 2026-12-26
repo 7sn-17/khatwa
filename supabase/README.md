@@ -32,14 +32,15 @@ Crashlytics only; never Firestore, never Firebase Auth.
 - `tests/` — SQL verification scripts (`phase_1_*`) runnable with the Supabase
   MCP `execute_sql` tool or `psql`.
   > **Edge Functions are deployed through the MCP tool** (`deploy_edge_function`),
-  > which versions them: `send-notifications` is at **v23** (it addresses FCM by
+  > which versions them: `send-notifications` is at **v27** (it addresses FCM by
   > **Firebase Installation ID** — `message.fid`, not the deprecated
   > `message.token` — and delivers a row that cannot be pushed into the inbox
   > instead of losing it: no registered device, a dead FID FCM answers
   > `NOT_FOUND` for, or retries exhausted; it also renders the weekly summary,
   > the personal milestones and the app-admin warning, corrects the retry guard
   > to read `row.attempts`, and delivers a `push_enabled = false` row without
-  > calling FCM). The version
+  > calling FCM; v26 added `streak_broken`/`group_broken`; v27 switches pushes
+  > to the fresh `khatwa_activity_v2` MAX channel for heads-up delivery). The version
   > and `verify_jwt` setting are shown by `list_edge_functions`; a deployed
   > change must be made **with** the deploy, never by editing the repo file
   > alone, or the repo and the live function disagree.
@@ -1702,14 +1703,17 @@ A hand-run rollback lives in `supabase/rollbacks/`, deliberately outside
 
 ## Ranking V2 — points, pages, adhkar, badges, seasons and profile (`2026-12-25`)
 
-Three additive migrations (no old migration edited):
+Four additive migrations (no old migration edited), plus the V3 completion-credit repair:
 
 | Migration | What it adds |
 | --- | --- |
-| `20261225010000_ranking_v2_points_pages_adhkar.sql` | `page_reads` + `record_page_display` (30s display, once per user/day/page across groups, 48h offline); `adhkar_item_completions` + `record_adhkar_item` (item completion, `too_fast`, idempotent); new score columns on `global_points_days`/`points_ledger` (`wird_points`, `extra_pages`, `adhkar_points`, `streak_points`, `reward_points`, `referral_points`); `weekly_bonuses`/`khatmah_bonuses`; `recompute_user_day` and the new per-member day ceiling; `my_points_sources`, updated `my_stats`/`my_totals`; Damascus solar Fajr/Asr helpers; invitations confirm on **3 distinct completed days** via `referral_qualifies`; future khatmah +100 trigger; old-day breakdown backfill only (never rescores) |
+| `20261225010000_ranking_v2_points_pages_adhkar.sql` | `page_reads` (credited-page ledger) + legacy `record_page_display`; `adhkar_item_completions` + `record_adhkar_item` (item completion, `too_fast`, idempotent); new score columns on `global_points_days`/`points_ledger` (`wird_points`, `extra_pages`, `adhkar_points`, `streak_points`, `reward_points`, `referral_points`); `weekly_bonuses`/`khatmah_bonuses`; `recompute_user_day` and the new per-member day ceiling; `my_points_sources`, updated `my_stats`/`my_totals`; Damascus solar Fajr/Asr helpers; invitations confirm on **3 distinct completed days** via `referral_qualifies`; future khatmah +100 trigger; old-day breakdown backfill only (never rescores) |
 | `20261225020000_ranking_v2_badges_seasons_ranking.sql` | `badge_awards`, `badge_celebrations`, `badge_leaders`, `season_closures`, `ranking_places`; 16-badge `award_badge`/`evaluate_user_badges`/`evaluate_leader_badge`; fixed `season_bounds` (Sat–Fri week / calendar month / all-time); `close_season` (full-week +30, perfect week, champions/top3/top10, counters/celebrations); `ranking_values`, `get_ranking_board`, `my_ranking_position`, `ranking_season_clock`, `snapshot_ranking_places`; real-history badge/season backfill; `run_midnight_job` closes seasons and snapshots places |
 | `20261225030000_ranking_v2_profile_badges_reads.sql` | `member_earned_badges`, `member_week_strip`; V2 `member_profile_summary` (general streak + join date, no role on general, earned badges only; existing penalty/capability shape kept for admin/security contracts); `my_badge_stats` (all 16 with locked/progress); celebration reads/mark-shown RPCs; tie-break update on legacy leaderboard RPC |
 | `20261225040000_ranking_v2_device_fixes.sql` | `my_points_sources_today()` reads the caller's authoritative `global_points_days` row for the current Asia/Damascus day (five sources, `total` = exact sum; no row returns zeroes); `admin_users_list` orders by `coalesce(auth.users.last_sign_in_at, profiles.created_at)` descending (newest activity first), preserving search, signature and grants |
+| `20261226010000_ranking_v3_completion_pages.sql` | **Ranking V3 completion credit:** finishing/marking the wird and completing a bid credit pages immediately (no 30-second display rule); `record_page_display` becomes a legacy no-op; `credit_assignment_pages`/`credit_bid_pages`; `on_completion_inserted`, `complete_wird` (frozen day refused), `complete_bid`, `record_mazayada_session` (exact pages), `complete_mazayada` credit pages; `recompute_user_day` counts only completed assignments/bids, distinct across groups, cap 60/day, and syncs streak counters live; `recompute_streaks` syncs `global_totals`; `record_adhkar_item` uses canonical category totals and bounds start time; `ranking_backfill_log`, `reconcile_season_badges`, `backfill_completion_pages()` repair past 30s-blocked completions from 2026-12-25 onward (recompute, badges/leader, snapshots, closed-season reconciliation) and log counts. Tests: `ranking_v2.sql`, `ranking_v3_completion_pages.sql` |
+| `20261226020000_streak_break_notifications.sql` | `notifications_log` gains `streak_broken` and `group_broken`; `notification_pref_kind` maps both to the `streak` switch; `finalize_group_day` queues `group_broken` (with old streak length and group name) beside `group_frozen` and rebuilds pending rows on re-finalize; `notify_streak_breaks(p_day)` queues one `streak_broken` per member/group with a broken live streak; `run_midnight_job` calls it after `notify_streak_milestones`. Tests: `streak_break_notifications.sql`, updated notification pref/enforcement suites |
+| `20261226030000_adhkar_profile_stats.sql` | `my_adhkar_stats()` returns the caller's morning/evening adhkar streak and total completed Damascus days from real `adhkar_item_completions`, checking every canonical item (`adhkar_category_total`) per day; today-incomplete keeps a live streak through yesterday, a missed yesterday resets to zero; security definer, auth-only execute. Test: `adhkar_profile_stats.sql` |
 
 Notes:
 - All new tables have RLS enabled and no client grants; the app only uses the

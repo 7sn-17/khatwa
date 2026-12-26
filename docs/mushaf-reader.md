@@ -409,6 +409,12 @@ surah (or surahs) printed on it, from `mushafSurahsOnPage` in
 script means nothing outside its own page font, so a live preview would cost a
 download and a family load per cell to say what one line of text says exactly.
 
+The shared `_Pressable` wrapper uses `StackFit.passthrough`, so the visible card
+in every grid cell (الصفحات، السور، الأجزاء) receives the grid's tight cell
+constraints and fills exactly the same width/height as its press/ripple area;
+page tiles keep the page number and surah names centred in that full cell. There
+are no dead gaps around a narrower card, and the fix applies to all three grids.
+
 The bookmarks are **not** a fourth tab: they are one bottom sheet
 (`mushaf_sheets.dart`), opened from the quick tools row or from the reader. The
 same file owns the shared go-to-page sheet the tab and the reader both use.
@@ -662,14 +668,13 @@ any page beyond the daily portion:
   بطاقة التلاوة العائمة ما زالت تنقل آيةً آية وتنتقل للسورة المجاورة عند
   الطرف.
 
-## Ranking V2 — a page counts after 30 seconds (2026-12-25)
+## Ranking V3 — pages credit on completion (2026-12-26)
 
-When a page settles in the reader (`_commitPage` and the opening page), a
-30-second timer starts for that page; turning away cancels it. When it fires,
-`ReadingActivitySync.recordPage` calls `record_page_display(page, shownAt,
-completedAt, groupId)`; offline events are queued and retried (server accepts up
-to 48h, idempotent per user/day/page). The server counts each page once per
-member/day across all groups and only credits it inside a completed wird's
-billable range or a completed mazayada range; the points/counters live in the
-Ranking V2 economy (`docs/points-economy.md`). A page simply opening and closing
-does not earn points.
+The reader keeps **no page-display timer** any more. Finishing/marking the wird
+and completing a bid credit their pages immediately on the server, however the
+member read (in-app or from their own mushaf). The server counts each page once
+per member/day across all groups inside the completed wird's billable range or
+a completed bid's pages, and the legacy `record_page_display` RPC is a harmless
+no-op for older installed clients. The points/counters live in the Ranking
+V2/V3 economy (`docs/points-economy.md`); past completions blocked by the old
+30-second rule were backfilled by migration `20261226010000`.

@@ -1,6 +1,7 @@
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/ui/screens/adhkar/adhkar_image_slots.dart';
 import 'package:khatwa/ui/widgets/design/adhkar_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// A category on the Adhkar screen, in the order the grid lays it out.
@@ -243,19 +244,19 @@ List<AdhkarCategoryView> duaCategories(
         DuaCategoryId.morningEvening => AdhkarImageSlot.image02,
       },
       badge: switch (id) {
-        DuaCategoryId.distress => AdhkarIcons.misc,
-        DuaCategoryId.provision => AdhkarIcons.morning,
-        DuaCategoryId.healing => AdhkarIcons.reminder,
-        DuaCategoryId.study => AdhkarIcons.categories,
-        DuaCategoryId.forgiveness => AdhkarIcons.evening,
-        DuaCategoryId.prayer => AdhkarIcons.afterPrayer,
-        DuaCategoryId.sleep => AdhkarIcons.sleep,
-        DuaCategoryId.daily => AdhkarIcons.misc,
-        DuaCategoryId.protection => AdhkarIcons.reminder,
-        DuaCategoryId.nature => AdhkarIcons.morning,
-        DuaCategoryId.afterlife => AdhkarIcons.evening,
-        DuaCategoryId.general => AdhkarIcons.duas,
-        DuaCategoryId.morningEvening => AdhkarIcons.morning,
+        DuaCategoryId.distress => LucideIcons.heart,
+        DuaCategoryId.provision => LucideIcons.sprout,
+        DuaCategoryId.healing => LucideIcons.sparkles,
+        DuaCategoryId.study => LucideIcons.bookOpen,
+        DuaCategoryId.forgiveness => LucideIcons.rotateCw,
+        DuaCategoryId.prayer => LucideIcons.bookOpenCheck,
+        DuaCategoryId.sleep => LucideIcons.moonStar,
+        DuaCategoryId.daily => LucideIcons.house,
+        DuaCategoryId.protection => LucideIcons.shield,
+        DuaCategoryId.nature => LucideIcons.cloudSun,
+        DuaCategoryId.afterlife => LucideIcons.feather,
+        DuaCategoryId.general => LucideIcons.messageCircle,
+        DuaCategoryId.morningEvening => LucideIcons.sunset,
       },
       crop: Alignment.centerLeft,
       count: counts?[id],

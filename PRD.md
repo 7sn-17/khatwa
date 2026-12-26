@@ -334,15 +334,18 @@ This section is the most important change in this document, based on the product
   shrinks an open pledge past what was read, and a retry (the same idempotency
   key) is the same session, never a second one.
 - **A mazayada pays 1 a page, up to 15 pages a day** (Ranking V2, 2026-12-25);
-  pages beyond that are still recorded but earn no points. Only counted pages
-  (displayed at least 30 seconds, once per user/day/page across all groups) pay.
+  pages beyond that are still recorded but earn no points. A page is counted
+  once per user/day across all groups and is credited the moment the wird or the
+  bid is completed — however the member read.
 - The wird still comes first (`finish_wird_first`), a session cannot cross
   midnight (Damascus), and undoing the wird cancels a measured session while
   returning a commitment to open. See `docs/mazayada-sessions.md`.
 
-### 10.4 The Day's Points — Ranking V2 (2026-12-25)
+### 10.4 The Day's Points — Ranking V2/V3 (2026-12-25/26)
 The Ranking V2 economy replaces the earlier attendance/early/first-three formula
-for days from 2026-12-25 forward. Past days are not re-scored.
+for days from 2026-12-25 forward. Ranking V3 (2026-12-26) removes the 30-second
+page-display rule and credits pages on completion; blocked past days are
+backfilled. Past days are not otherwise re-scored.
 
 ```
 Daily points (per member, once per day across all groups):
@@ -359,12 +362,14 @@ Daily points (per member, once per day across all groups):
 
 - **Wird page points require completion:** an unfinished wird earns no page or
   streak points; adhkar still count.
-- **A page counts only after 30 seconds on screen**, once per day per member
-  across all groups (`record_page_display`), with offline sync accepted within
-  48h.
+- **Finishing/marking the wird and completing a bid credit their pages
+  immediately**, however the member read (own mushaf or in-app). Pages are
+  counted once per day per member across all groups (max 60/day), with offline
+  completion accepted within the existing window. There is no page-display
+  timer; `record_page_display` is a legacy no-op.
 - **A dhikr counts on counter completion** (`record_adhkar_item`); half/full
-  state is derived server-side, inhumanly fast taps are refused, and replays are
-  idempotent.
+  state is derived server-side from canonical category totals, inhumanly fast
+  taps are refused, and replays are idempotent.
 - **No before-noon bonus and no first-three bonus.** Only same-day completion
   matters. Backlog pages still earn nothing page by page, and a freeze day earns
   no daily points.
@@ -393,7 +398,7 @@ a completed bid. Pages a member owes from earlier days (their backlog) are
 - In the future points will have another benefit, to be decided later. Now their benefit is ranking and freeze only.
 
 ### 11.2 Ranking — Fixed Seasons and Five Classifications
-- **Classifications, in order:** الصفحات (default), النقاط, الختمات, السلسلة,
+- **Classifications, in order:** النقاط (default), الصفحات, الختمات, السلسلة,
   الدعوات.
 - **Periods:** أسبوعي (Saturday–Friday, Asia/Damascus), شهري (calendar month),
   كل الأوقات; السلسلة has no period. Seasons are fixed, not rolling windows.
@@ -429,11 +434,25 @@ All notifications mentioned from the start of the project until now, collected h
 9. **Khatmah approaching:** When 10 pages remain, and when the khatmah finishes.
 
 ### 12.3 Streak and Points Notifications
-10. **Personal streak broken:** "Your streak broke, start again tomorrow".
-11. **Group streak frozen:** "Today was not complete, the group streak froze".
-12. **Group streak broken:** "The group streak broke".
-13. **Achievement:** When reaching 7, 30, and 100 days of streak.
-14. **Freeze available:** "You collected enough points, you can get a freeze".
+10. **Streak at risk (before it breaks):** the device's evening reminder at
+    the member's chosen time (default 22:00, band 21:30–23:00) becomes
+    streak-aware while today's wird is unfinished and a personal or group
+    streak is live: «سلسلتك في خطر» with the streak length, or «سلسلة المجموعة
+    في خطر» with the group's name when only the group streak is live. Still one
+    device-wide warning, never one per group.
+11. **Personal streak broken:** at the midnight settlement, one `streak_broken`
+    notice per member per group whose personal streak broke, carrying the group
+    name and the streak length.
+12. **Group streak frozen:** "Today was not complete, the group streak froze"
+    (`group_frozen`).
+13. **Group streak broken:** when a group's streak breaks above zero, one
+    `group_broken` notice per member carrying the group name and the old streak
+    length.
+14. **Achievement:** When reaching 7, 30, and 100 days of streak
+    (`achievement`).
+15. **Freeze available:** "You collected enough points, you can get a freeze"
+    (`freeze_available`). All streak-related notices above ride the member's
+    «السلسلة» switch; a member who turns it off receives none of them.
 
 ### 12.4 The "Keep It Up" (Nudge) Button
 - In the members list, any member can press "Keep it up" on a friend who has not finished their wird yet.
@@ -445,6 +464,13 @@ All notifications mentioned from the start of the project until now, collected h
 - No one is annoyed by an app that reminds them of the Quran, but no notifications after midnight.
 - Each notification is sent only once, and is not repeated if the user has already finished.
 - The user can turn off certain types of notifications from settings (in a later phase), except for today's wird and the last warning.
+- Every app alert (server push and local reminder/prayer/adhkar notification) must be delivered as a heads-up pop-up on a fresh max-importance channel; existing installs receive new channel identities because Android freezes channel importance. The foreground in-app banner remains for messages the system does not display while the app is open.
+
+### 12.6 Local Adhkar Reminders
+- Three device-local daily reminders: morning adhkar (07:00), evening adhkar (17:00) and sleep adhkar (21:30) in Damascus wall-clock time.
+- One persisted «تذكير الأذكار» switch in Settings → الإشعارات turns all three on or off together; there are no custom times or per-category switches. It works offline and uses the existing notification permission flow.
+- Tapping each reminder opens the matching adhkar reading section (morning, evening or sleep).
+- The member's Profile/Statistics area shows morning and evening adhkar consistency separately: current consecutive completed days (Damascus days; a day counts only when every canonical item of that category was recorded; today-incomplete keeps a live streak, a missed yesterday resets it) and total completed days, read from `my_adhkar_stats()`.
 
 ---
 

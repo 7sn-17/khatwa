@@ -8,10 +8,13 @@ import 'package:khatwa/features/adhkar/data/adhkar_content.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_assets.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_card.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_colors.dart';
+import 'package:khatwa/features/azkar_lab/reading/adhkar_font_picker.dart';
+import 'package:khatwa/features/azkar_lab/reading/adhkar_fonts.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_header.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_item.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_share_image.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_styles.dart';
+import 'package:khatwa/features/azkar_lab/reading/dua_screen_header.dart';
 import 'package:khatwa/features/azkar_lab/reading/font_size_controls.dart';
 import 'package:khatwa/features/azkar_lab/reading/overall_progress.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
@@ -37,6 +40,7 @@ class AdhkarReadingScreen extends StatefulWidget {
     this.subtitle,
     this.variant = AdhkarVariant.day,
     this.headerImageAsset = 'assets/adhkar/adhkar_image_01.jpg',
+    this.plainHeader = false,
     this.onShareImage,
     this.progressService,
     this.progressCategory,
@@ -48,7 +52,13 @@ class AdhkarReadingScreen extends StatefulWidget {
   final String? subtitle;
   final List<AdhkarItem> items;
   final AdhkarVariant variant;
-  final String headerImageAsset;
+
+  /// The header artwork; null draws the pure-Dart Khatwa gradient header.
+  final String? headerImageAsset;
+
+  /// Supplication screens have no image/header area at all: a clean centred
+  /// title/subtitle header on the page ground replaces [AdhkarHeader].
+  final bool plainHeader;
 
   /// Production uses the card-image renderer; tests can inject a handler.
   final AdhkarShareHandler? onShareImage;
@@ -75,6 +85,7 @@ class _AdhkarReadingScreenState extends State<AdhkarReadingScreen> {
   late List<DateTime?> _startedAt;
   late final DateTime _progressDay;
   double _fontSize = AdhkarStyles.defaultFontSize;
+  String _fontFamily = AdhkarStyles.arabicFontFamily;
   bool _precached = false;
 
   @override
@@ -84,6 +95,10 @@ class _AdhkarReadingScreenState extends State<AdhkarReadingScreen> {
     _startedAt = List<DateTime?>.filled(widget.items.length, null);
     _progressDay = widget.progressDay ?? DateTime.now();
     final service = widget.progressService;
+    final savedFont = service?.fontFamily();
+    if (savedFont != null) {
+      _fontFamily = adhkarFontOptionFor(savedFont).family;
+    }
     final key = _localCategoryKey;
     if (service != null && key != null) {
       final saved = service.progressFor(_progressDay, key);
@@ -123,12 +138,15 @@ class _AdhkarReadingScreenState extends State<AdhkarReadingScreen> {
     final width = (MediaQuery.sizeOf(context).width * dpr).round();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      unawaited(
-        precacheImage(
-          ResizeImage(AssetImage(widget.headerImageAsset), width: width),
-          context,
-        ),
-      );
+      final headerImage = widget.headerImageAsset;
+      if (!widget.plainHeader && headerImage != null) {
+        unawaited(
+          precacheImage(
+            ResizeImage(AssetImage(headerImage), width: width),
+            context,
+          ),
+        );
+      }
       for (final path in <String>[
         AdhkarAssets.landscape(widget.variant),
         AdhkarAssets.cornerOrnament(widget.variant),
@@ -241,6 +259,7 @@ class _AdhkarReadingScreenState extends State<AdhkarReadingScreen> {
       variant: widget.variant,
       appName: appName,
       title: widget.title,
+      fontFamily: _fontFamily,
     );
     if (!ok && mounted) {
       ScaffoldMessenger.of(context)
@@ -264,6 +283,15 @@ class _AdhkarReadingScreenState extends State<AdhkarReadingScreen> {
     ),
   );
 
+  void _changeFontFamily(String family) {
+    final option = adhkarFontOptionFor(family);
+    setState(() => _fontFamily = option.family);
+    final service = widget.progressService;
+    if (service != null) {
+      unawaited(service.saveFontFamily(option.family));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = AdhkarPalette.fromTokens(KhatwaTokens.of(context));
@@ -281,20 +309,26 @@ class _AdhkarReadingScreenState extends State<AdhkarReadingScreen> {
                 physics: const ClampingScrollPhysics(),
                 slivers: [
                   SliverToBoxAdapter(
-                    child: AdhkarHeader(
-                      title: widget.title,
-                      subtitle: widget.subtitle,
-                      imageAsset: widget.headerImageAsset,
-                      palette: overlay,
-                      onBack: () => Navigator.maybePop(context),
-                    ),
+                    child: widget.plainHeader
+                        ? DuaScreenHeader(
+                            title: widget.title,
+                            subtitle: widget.subtitle,
+                            onBack: () => Navigator.maybePop(context),
+                          )
+                        : AdhkarHeader(
+                            title: widget.title,
+                            subtitle: widget.subtitle,
+                            imageAsset: widget.headerImageAsset,
+                            palette: overlay,
+                            onBack: () => Navigator.maybePop(context),
+                          ),
                   ),
                   SliverPadding(
                     padding: const EdgeInsets.fromLTRB(
                       AdhkarStyles.screenHPadding,
                       12,
                       AdhkarStyles.screenHPadding,
-                      118,
+                      174,
                     ),
                     sliver: SliverList(
                       delegate: SliverChildBuilderDelegate(
@@ -308,6 +342,7 @@ class _AdhkarReadingScreenState extends State<AdhkarReadingScreen> {
                             item: widget.items[i],
                             count: _counts[i],
                             fontSize: _fontSize,
+                            fontFamily: _fontFamily,
                             palette: p,
                             variant: widget.variant,
                             onRepeat: () => _repeat(i),
@@ -346,6 +381,17 @@ class _AdhkarReadingScreenState extends State<AdhkarReadingScreen> {
       canIncrease: _fontSize < AdhkarStyles.maxFontSize,
       canDecrease: _fontSize > AdhkarStyles.minFontSize,
     );
+    final fontButton = AdhkarFontButton(
+      palette: p,
+      family: _fontFamily,
+      onTap: () => unawaited(
+        showAdhkarFontPicker(
+          context,
+          selected: _fontFamily,
+          onSelected: _changeFontFamily,
+        ),
+      ),
+    );
     return Container(
       key: const ValueKey('adhkar_floating_bar'),
       decoration: BoxDecoration(
@@ -361,28 +407,30 @@ class _AdhkarReadingScreenState extends State<AdhkarReadingScreen> {
         ],
       ),
       padding: const EdgeInsets.fromLTRB(14, 11, 14, 11),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          if (constraints.maxWidth < 330) {
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [progress, const SizedBox(height: 10), font],
-            );
-          }
-          return Row(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          progress,
+          const SizedBox(height: 10),
+          Row(
             textDirection: TextDirection.rtl,
             children: [
-              Expanded(child: progress),
+              Expanded(
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: fontButton,
+                ),
+              ),
               Container(
                 width: 1,
-                height: 38,
-                margin: const EdgeInsets.symmetric(horizontal: 12),
+                height: 34,
+                margin: const EdgeInsets.symmetric(horizontal: 8),
                 color: p.divider,
               ),
               font,
             ],
-          );
-        },
+          ),
+        ],
       ),
     );
   }

@@ -317,6 +317,13 @@ MANIFEST_PERMISSIONS = (
 #     white square in the status bar.
 MANIFEST_META_DATA = (
     ("firebase_messaging_installation_id_enabled", "value", "true"),
+    # The same fresh max-importance channel ensureActivityChannel() creates;
+    # a payload that omits channel_id still lands on the heads-up channel.
+    (
+        "com.google.firebase.messaging.default_notification_channel_id",
+        "value",
+        "khatwa_activity_v2",
+    ),
     (
         "com.google.firebase.messaging.default_notification_icon",
         "resource",

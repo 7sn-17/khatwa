@@ -11,7 +11,8 @@ Status: **audit only. Nothing here is built.** The release is on hold.
 | The provider | `lib/logic/providers/reminder_provider.dart` |
 | The screen | `lib/ui/screens/notifications/reminders_screen.dart` |
 | The manifest side | `tool/patch_android_release.py` (`android/` is generated, not committed) |
-| Channel | `wird_reminders` / «تذكيرات الورد», `Importance.high`, created in `init()` |
+| Channel | `wird_reminders_v2` / «تذكيرات الورد», `Importance.max` (fresh identity for existing installs), created in `init()` |
+| Adhkar reminders | `AdhkarReminderService` / `adhkar_reminder_plan.dart`, one persisted «تذكير الأذكار» switch (default on), morning 07:00 / evening 17:00 / sleep 21:30 Damascus, channel `adhkar_reminders_v1` (`Importance.max`); tap opens that adhkar section via `OpenAdhkar` |
 
 Slots (`ReminderSlot`, Damascus wall-clock, 12-hour UI):
 
@@ -121,6 +122,27 @@ on-device checklist.
 Still open: the non-repeating 2–3-day planner, user-level (not
 known-groups) scheduling, the permission/exact-alarm status rows, the settings
 screen, and the tests.
+
+## 2026-12-26 — heads-up channels and adhkar reminders
+
+All local alert channels moved to fresh MAX-importance identities so existing
+installs are not stuck on an old low/silent channel: `wird_reminders_v2`,
+`prayer_notifications_v2` and `adhkar_reminders_v1`; the prayer bootstrap
+re-arms saved prayer settings on launch so already-scheduled alarms move over
+without opening the prayer screen. The single «تذكير الأذكار» switch arms or
+cancels all three daily adhkar reminders together (device-local, offline, dated
+one-shots in Damascus time) and is separate from the wird master switch.
+
+## 2026-12-26 — streak-aware evening warning
+
+The single device-wide evening warning now checks the latest per-group streak
+snapshot (`ReminderPrefsStore.personalStreak` / `.groupStreak` / `.groupName` /
+`.streakDay`, written by Today from the group day view). When today's wird is
+still unfinished and the snapshot is for today, its copy is «سلسلتك في خطر»
+(with the streak length, and the group streak when both are live) or «سلسلة
+المجموعة في خطر» (with the group name when only the group streak is live); with
+no live streak it keeps the generic day-end wording. It remains one notification
+per device and is cancelled as soon as the wird is finished.
 
 ## 2026-12-25 — group picker, battery prompt and afternoon check
 
