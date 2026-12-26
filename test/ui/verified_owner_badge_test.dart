@@ -108,6 +108,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(l10n.verifiedOwnerTitle), findsOneWidget);
     expect(find.text(l10n.verifiedOwnerNote), findsOneWidget);
+    await tester.ensureVisible(find.text(l10n.close));
     await tester.tap(find.text(l10n.close));
     await tester.pumpAndSettle();
     expect(find.text(l10n.verifiedOwnerTitle), findsNothing);

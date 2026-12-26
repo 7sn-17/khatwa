@@ -113,6 +113,7 @@ class SilverSeal extends StatelessWidget {
 Future<void> showVerifiedOwnerNote(BuildContext context) =>
     showKhatwaModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => const _VerifiedOwnerNote(),
     );
@@ -128,48 +129,55 @@ class _VerifiedOwnerNote extends StatelessWidget {
       top: false,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-          decoration: BoxDecoration(
-            color: t.card,
-            borderRadius: BorderRadius.circular(26),
-            border: Border.all(color: t.line),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height * 0.82,
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              Center(
-                child: Container(
-                  width: 42,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: t.muted.withValues(alpha: 0.35),
-                    borderRadius: BorderRadius.circular(999),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+            decoration: BoxDecoration(
+              color: t.card,
+              borderRadius: BorderRadius.circular(26),
+              border: Border.all(color: t.line),
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Center(
+                    child: Container(
+                      width: 42,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: t.muted.withValues(alpha: 0.35),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                    ),
                   ),
-                ),
+                  const SizedBox(height: 18),
+                  const Center(child: SilverSeal(size: 50)),
+                  const SizedBox(height: 12),
+                  Text(
+                    l10n.verifiedOwnerTitle,
+                    textAlign: TextAlign.center,
+                    style: KhatwaText.dialogTitle(t.ink),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    l10n.verifiedOwnerNote,
+                    textAlign: TextAlign.center,
+                    style: KhatwaText.rowSub(t.muted),
+                  ),
+                  const SizedBox(height: 18),
+                  KhatwaButton(
+                    label: l10n.close,
+                    expand: true,
+                    onPressed: () => Navigator.of(context).maybePop(),
+                  ),
+                ],
               ),
-              const SizedBox(height: 18),
-              const Center(child: SilverSeal(size: 50)),
-              const SizedBox(height: 12),
-              Text(
-                l10n.verifiedOwnerTitle,
-                textAlign: TextAlign.center,
-                style: KhatwaText.dialogTitle(t.ink),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                l10n.verifiedOwnerNote,
-                textAlign: TextAlign.center,
-                style: KhatwaText.rowSub(t.muted),
-              ),
-              const SizedBox(height: 18),
-              KhatwaButton(
-                label: l10n.close,
-                expand: true,
-                onPressed: () => Navigator.of(context).maybePop(),
-              ),
-            ],
+            ),
           ),
         ),
       ),
