@@ -1760,3 +1760,9 @@ Notes:
   and `adjusted_global_points_days` exist, `admin_adjust_user_totals` is
   present, one profile is flagged `is_verified_owner`, and `verified_owner()`
   returns that member id.
+- **Applied to the remote project `nauuumdjpdqnqgcdtwkb` on 2026-12-27**:
+  `20261226120000_ranking_period_movement` and
+  `20261226130000_reader_live_dwell`. Verified live: `get_ranking_board` uses
+  the in-season start-day snapshot, `record_reading_page` accepts live pages
+  outside the assignment, and `recompute_user_day` includes the live extra
+  union.
