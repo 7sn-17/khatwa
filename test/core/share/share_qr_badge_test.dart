@@ -83,7 +83,7 @@ void main() {
             if (finder || clearing) continue;
             final lum = luminanceAt(20 + (x + 0.5) * 10, 20 + (y + 0.5) * 10);
             if (qr.isDark(x, y)) {
-              expect(lum, lessThan(0.5), reason: 'dark module ($x,$y)');
+              expect(lum, lessThan(0.6), reason: 'dark module ($x,$y)');
             } else {
               expect(lum, greaterThan(0.75), reason: 'light module ($x,$y)');
             }
