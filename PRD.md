@@ -345,7 +345,9 @@ This section is the most important change in this document, based on the product
 The Ranking V2 economy replaces the earlier attendance/early/first-three formula
 for days from 2026-12-25 forward. Ranking V3 (2026-12-26) removes the 30-second
 page-display rule and credits pages on completion; blocked past days are
-backfilled. Past days are not otherwise re-scored.
+backfilled. The +10 daily-wird completion bonus was removed the same day (base
+cap now 95) and launch-day rows were recomputed; past days are not otherwise
+re-scored.
 
 ```
 Daily points (per member, once per day across all groups):

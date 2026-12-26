@@ -343,7 +343,7 @@ abstract final class PrayerTimesShare {
       // Footer: one unified QR badge, compact and centred under the card.
       const qrSize = 190.0;
       const qrTop = height - qrSize - 26;
-      final qrRect = Rect.fromLTWH((width - qrSize) / 2, qrTop, qrSize, qrSize);
+      const qrRect = Rect.fromLTWH((width - qrSize) / 2, qrTop, qrSize, qrSize);
       canvas.drawRect(
         Rect.fromCenter(
           center: Offset(width / 2, qrRect.top - 22),

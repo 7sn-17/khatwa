@@ -333,7 +333,7 @@ void main() {
           supportedLocales: AppLocalizations.supportedLocales,
           home: MushafReaderScreen(
             initialPage: 20,
-            wirdPages: const <int>[
+            wirdPages: <int>[
               20,
               21,
               22,
